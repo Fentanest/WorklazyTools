@@ -245,6 +245,8 @@ test("cover figures reach tooltips, history rows, and the detail sheet", () => {
 });
 
 test("the public-data validator accepts the company-code aggregate and rejects listed-code reuse", async () => {
+  const tmpDirs: string[] = [];
+  try {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -290,6 +292,7 @@ test("the public-data validator accepts the company-code aggregate and rejects l
   });
   const layOut = (holdings: unknown[]) => {
     const dir = mkdtempSync(join(tmpdir(), "ft-combined-"));
+    tmpDirs.push(dir);
     const snap = skeleton(holdings);
     const bytes = Buffer.from(JSON.stringify(snap));
     mkdirSync(join(dir, DATA_SUBPATH, "snapshots"), { recursive: true });
@@ -307,6 +310,9 @@ test("the public-data validator accepts the company-code aggregate and rejects l
   await assert.rejects(validatePublicData(layOut([baseHolding, { ...combined, stockCode: "001040" }])));
   // 종목코드 중복도 그대로 거절된다.
   await assert.rejects(validatePublicData(layOut([baseHolding, { ...baseHolding, quantity: "1" }])));
+  } finally {
+    for (const dir of tmpDirs) fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a combined-basis A1 never compares with the 보통주 group", () => {
@@ -428,6 +434,8 @@ test("cover figures render with the mandated label and never affect deltas", asy
 });
 
 test("the public-data validator accepts cover figures on holdings and events", async () => {
+  const tmpDirs: string[] = [];
+  try {
   const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
@@ -469,6 +477,7 @@ test("the public-data validator accepts cover figures on holdings and events", a
     holdings: [holding], events: [snapEvent], history: [],
   };
   const dir = mkdtempSync(join(tmpdir(), "ft-title-"));
+  tmpDirs.push(dir);
   const bytes = Buffer.from(JSON.stringify(snap));
   mkdirSync(join(dir, DATA_SUBPATH, "snapshots"), { recursive: true });
   writeFileSync(join(dir, DATA_SUBPATH, "snapshots", `${version}.json`), bytes);
@@ -482,6 +491,7 @@ test("the public-data validator accepts cover figures on holdings and events", a
   bad.holdings[0].titleQuantity = "not-a-number";
   bad.datasetVersion = "c".repeat(64);
   const dir2 = mkdtempSync(join(tmpdir(), "ft-title-bad-"));
+  tmpDirs.push(dir2);
   const bytes2 = Buffer.from(JSON.stringify(bad));
   mkdirSync(join(dir2, DATA_SUBPATH, "snapshots"), { recursive: true });
   writeFileSync(join(dir2, DATA_SUBPATH, "snapshots", `${bad.datasetVersion}.json`), bytes2);
@@ -490,4 +500,7 @@ test("the public-data validator accepts cover figures on holdings and events", a
     snapshotPath: `snapshots/${bad.datasetVersion}.json`, snapshotSha256: createHash("sha256").update(bytes2).digest("hex"),
   }));
   await assert.rejects(validatePublicData(dir2));
+  } finally {
+    for (const dir of tmpDirs) fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
