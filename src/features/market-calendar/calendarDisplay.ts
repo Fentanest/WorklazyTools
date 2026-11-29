@@ -98,8 +98,11 @@ export function dateDescriptions(row: CalendarRow | undefined, text: Translate, 
   const result: string[] = []
   const reasons = dateReasonKeys(row)
   const rawReasons = dateRawReasons(row)
-  if (row.status === 'closed' && reasons.length === 0 && rawReasons.length === 0) {
-    result.push(text('closedDetail'))
+  // No day-name lines (mapped names or undecided special/reason): the day's
+  // own status heads the description on both closed and open days, so the
+  // bold first line is never a guidance sentence.
+  if (reasons.length === 0 && rawReasons.length === 0) {
+    result.push(text(row.status === 'closed' ? 'closedDetail' : 'openDetail'))
   } else {
     result.push(...reasons.flatMap(key => {
       if (key === 'earlyClose') {

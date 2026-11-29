@@ -20,7 +20,7 @@ test('duplicate publisher notes and internal records are hidden, with one early-
   assert.deepEqual(dateDescriptions({ ...sample, status: 'unknown', sessions: [] }, text('ko')), ['아직 확정되지 않은 일정'])
 })
 
-test('holiday reasons are concise and deduplicated; notes stay separate guidance lines', () => {
+test('holiday reasons are concise and deduplicated across special and notes', () => {
   assert.deepEqual(dateDescriptions({ ...row, venue: 'krx', status: 'closed', sessions: [], special: '신정', notes: ['특수일: 신정', '신정', '현행판 기준'] }, text('ko')), ['신정 휴장'])
   assert.deepEqual(dateDescriptions({ ...row, status: 'closed', sessions: [], special: '연말휴장일' }, text('en')), ['Closed for the year-end holiday'])
   const weekend = { ...row, status: 'closed', sessions: [], sources: [{ id: 'rule:weekend', url: 'urn:market-calendar:rule:weekend', quote: '주말' }] }
@@ -173,11 +173,13 @@ test('real 2027 nasdaq rows: guidance-only open day has no dot, undecided texts 
       'Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes.'], sources: [] }
   assert.equal(dateHasSpecialMark(guidanceDay), false)
   assert.deepEqual(dateDescriptions(guidanceDay, text('ko')), [
+    '개장일',
     '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.',
     'SEC 승인을 전제로 Nasdaq이 뉴욕 시간 21:00~다음 날 03:55에 새 야간 거래 시간대를 열어요.',
     '23시간 거래일 전환은 현재 2026년 12월 6일 일요일 예정이며, SIP 준비와 SEC 규정 변경이 전제돼요.',
   ])
   assert.deepEqual(dateDescriptions(guidanceDay, text('en')), [
+    'Market open',
     'The overnight session end time may change. Check follow-up notices for updates.',
     'Subject to SEC approval, Nasdaq will introduce a new trading session from 9 p.m. to 3:55 a.m. ET.',
     "The industry's move to a 23-hour trading day is currently planned for Sunday, December 6, 2026, pending SIP readiness and any applicable SEC rule changes.",
@@ -209,7 +211,7 @@ test('real 2027 nasdaq rows: guidance-only open day has no dot, undecided texts 
   assert.deepEqual(dateDescriptions(undecidedClosed, text('en')), ['Closed for Half-Day Observance'])
   const undecidedNote: CalendarRow = { ...guidanceDay, notes: ['Overnight session hours pending confirmation'] }
   assert.deepEqual(dateNoteLines(undecidedNote, text('ko')), ['Overnight session hours pending confirmation'])
-  assert.deepEqual(dateDescriptions(undecidedNote, text('ko'))[0], 'Overnight session hours pending confirmation')
+  assert.deepEqual(dateDescriptions(undecidedNote, text('ko')), ['개장일', 'Overnight session hours pending confirmation'])
 })
 
 test('nasdaq generic-legend cell dot follows the same-day nyse reference line', () => {
