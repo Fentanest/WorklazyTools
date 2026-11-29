@@ -168,6 +168,10 @@ jobs:
         # verification; an absent or corrupt pair only hides saved KRX excerpts.
         run: python3 scripts/copy-market-calendar.py market-calendar-state/public/v1 dist/data/market-calendar/v1 --fallback-published
 
+      - name: Check deployed market calendar text coverage
+        continue-on-error: true # Keep checker failures visible without blocking deployment.
+        run: node --experimental-strip-types scripts/check-market-calendar-copy.mjs dist/data/market-calendar/v1
+
       - name: Run unit tests
         run: npm run test:unit
 

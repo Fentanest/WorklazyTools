@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { auditTsxTree } from "./i18n-literal-audit.mjs";
-import { hasPublicationTextMapping } from '../src/features/market-calendar/calendarDisplay.ts';
+import { checkPublicationTextCoverage } from './check-market-calendar-copy.mjs';
 
 const langs = ["ko", "en"];
 let hasError = false;
@@ -73,20 +73,12 @@ for (const lang of langs) {
 // Optional real publication coverage, including dynamic reasons and scope codes.
 // No network or data-branch mutation is needed for this check.
 if (process.env.WORKLAZY_MCAL_DATA_DIR) {
-  const directory = process.env.WORKLAZY_MCAL_DATA_DIR;
-  const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
-  const values = manifest.scopes.map(scope => scope.reason).filter(Boolean);
-  for (const file of manifest.files) {
-    const rows = JSON.parse(fs.readFileSync(path.join(directory, file.path), 'utf8'));
-    for (const row of rows) values.push(...[row.special, row.reason, ...row.notes].filter(Boolean));
+  const { checked, unmapped } = checkPublicationTextCoverage(process.env.WORKLAZY_MCAL_DATA_DIR);
+  for (const value of unmapped) {
+    console.error(`Market calendar publication text has no display/hide decision: ${value}`);
+    hasError = true;
   }
-  for (const value of new Set(values)) {
-    if (!hasPublicationTextMapping(value)) {
-      console.error(`Market calendar publication text has no display/hide decision: ${value}`);
-      hasError = true;
-    }
-  }
-  console.log(`Checked ${new Set(values).size} distinct published calendar texts.`);
+  console.log(`Checked ${checked} distinct published calendar texts.`);
 }
 
 
