@@ -39,7 +39,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # If dependencies are missing, run sudo npx playwright install-deps chromium once on the self-hosted runner.
+      - run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            npx playwright install chromium
+            # Check Chromium's runtime libraries without starting a browser session.
+            chromium_path=$(node -p 'require("playwright").chromium.executablePath()')
+            if ! "$chromium_path" --version; then
+              echo "::error::Chromium executable check failed. If system dependencies are missing, run sudo npx playwright install-deps chromium once on this runner."
+              exit 1
+            fi
+          else
+            npx playwright install --with-deps chromium
+          fi
       - name: Build and execute banner cases
         run: |
           mkdir -p "$PB_JOB_ROOT"/{tmp,cache,config,data,runtime}
