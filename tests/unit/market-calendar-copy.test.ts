@@ -207,3 +207,13 @@ test('real 2027 nasdaq rows: guidance-only open day has no dot, undecided texts 
   assert.deepEqual(dateNoteLines(undecidedNote, text('ko')), ['Overnight session hours pending confirmation'])
   assert.deepEqual(dateDescriptions(undecidedNote, text('ko'))[0], 'Overnight session hours pending confirmation')
 })
+
+test('nasdaq generic-legend cell dot follows the same-day nyse reference line', () => {
+  const nasdaq: CalendarRow = { date: '20270101', venue: 'nasdaq', status: 'closed', sessions: [],
+    special: 'Exchange Holiday', reason: null, notes: ['야간 세션 미확인 (2026-12-31 저녁 거래일 귀속)'], sources: [] }
+  const nyse: CalendarRow = { date: '20270101', venue: 'nyse', status: 'closed', sessions: [],
+    special: 'New Year’s Day', reason: null, notes: [], sources: [] }
+  assert.equal(dateHasSpecialMark(nasdaq, nyse), true)
+  assert.equal(dateHasSpecialMark(nasdaq, undefined), false)
+  assert.equal(dateHasSpecialMark(nasdaq, { ...nyse, date: '20270102' }), false)
+})

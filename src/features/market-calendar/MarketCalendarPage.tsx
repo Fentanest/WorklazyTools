@@ -6,7 +6,7 @@ import { PageHeader, SectionCard } from '../../components/ui'
 import { UtilityPage } from '../../components/UtilitySurface'
 import { ToolGuideWrapper } from '../../components/ToolGuideWrapper'
 import type { TranslationResources } from '../../i18n/resources'
-import { loadCalendar, isOld, venues, type Venue, type CalendarView } from './loadCalendar'
+import { loadCalendar, isOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
 import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, koreaSessionRange, sessionClockRange, sessionNameKey, sortSessions } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection } from './calendarSelection'
 import './market-calendar.css'
@@ -62,6 +62,9 @@ export function MarketCalendarPage() {
     return () => setAdIneligible('marketCalendarUnpublished', false)
   }, [adIneligible])
   const byDay = new Map(rows.map(row => [Number(row.date.slice(6)), row]))
+  const nyseByDay = view.status === 'ready' && venue === 'nasdaq'
+    ? new Map(view.rows.filter(r => r.venue === 'nyse' && r.date.startsWith(`${year}${String(month).padStart(2, '0')}`)).map(row => [Number(row.date.slice(6)), row]))
+    : new Map<number, CalendarRow>()
   const selected = byDay.get(day)
   const nyseSameDay = view.status === 'ready' && venue === 'nasdaq'
     ? view.rows.find(row => row.venue === 'nyse' && row.date === selected?.date)
@@ -117,7 +120,7 @@ export function MarketCalendarPage() {
               return <td key={column}>{d > 0 && d <= count && <button
                 className={`mcal-day mcal-${row?.status ?? 'missing'}`} aria-pressed={d === day}
                 aria-label={`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} ${text(row?.status ?? 'missing')}`}
-                onClick={() => select({ day: d })}><strong>{d}</strong><span>{text(!row ? 'missingShort' : row.status === 'unknown' ? 'unknownShort' : row.status)}</span>{row && dateHasSpecialMark(row) && <span className="mcal-special">•</span>}</button>}</td>
+                onClick={() => select({ day: d })}><strong>{d}</strong><span>{text(!row ? 'missingShort' : row.status === 'unknown' ? 'unknownShort' : row.status)}</span>{row && dateHasSpecialMark(row, nyseByDay.get(d)) && <span className="mcal-special">•</span>}</button>}</td>
             })}
           </tr>)}</tbody>
         </table>

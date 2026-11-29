@@ -68,9 +68,12 @@ export function dateNoteLines(row: CalendarRow, text: Translate): string[] {
 }
 
 // The calendar dot marks special/reason days only; notes-only days are unmarked.
-export function dateHasSpecialMark(row: CalendarRow): boolean {
+// A Nasdaq generic-legend day also earns the dot when the same-day NYSE row
+// supplies the holiday name shown in the description reference line.
+export function dateHasSpecialMark(row: CalendarRow, nyseRow?: CalendarRow): boolean {
   if (row.status === 'unknown') return false
-  return [row.special, row.reason].filter((v): v is string => Boolean(v)).some(value => publicationTextKey(value) !== null)
+  if ([row.special, row.reason].filter((v): v is string => Boolean(v)).some(value => publicationTextKey(value) !== null)) return true
+  return nyseHolidayNameKey(row, nyseRow) !== null
 }
 
 export function dateDescriptions(row: CalendarRow | undefined, text: Translate, nyseRow?: CalendarRow): string[] {
