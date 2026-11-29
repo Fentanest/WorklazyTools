@@ -43,28 +43,59 @@ export function sessionClockRange(session: CalendarRow['sessions'][number], text
   return `${startLabel}–${displayClock(session.end)}`
 }
 
-export function dateCopyKeys(row: CalendarRow): CalendarTextKey[] {
+export function dateReasonKeys(row: CalendarRow): CalendarTextKey[] {
   if (row.status === 'unknown') return []
-  const keys = [row.special, row.reason, ...row.notes].filter((v): v is string => Boolean(v)).map(publicationTextKey).filter((v): v is CalendarTextKey => typeof v === 'string')
+  const keys = [row.special, row.reason].filter((v): v is string => Boolean(v)).map(publicationTextKey).filter((v): v is CalendarTextKey => typeof v === 'string')
   if (row.status === 'closed' && row.sources.some(source => source.url === 'urn:market-calendar:rule:weekend')) keys.push('weekend')
   return [...new Set(keys)].filter(key => row.status === 'open' || !['earlyClose', 'noPreMarket', 'yearOpen'].includes(key))
 }
 
+// Undecided special/reason texts are shown verbatim instead of being dropped.
+function dateRawReasons(row: CalendarRow): string[] {
+  if (row.status === 'unknown') return []
+  return [...new Set([row.special, row.reason].filter((v): v is string => Boolean(v)).filter(v => publicationTextKey(v) === undefined))]
+}
+
+// Notes are guidance sentences, never the day's closure reason.
+export function dateNoteLines(row: CalendarRow, text: Translate): string[] {
+  if (row.status === 'unknown') return []
+  const lines = row.notes.filter((v): v is string => Boolean(v)).flatMap(note => {
+    const key = publicationTextKey(note)
+    if (key === null) return []
+    return [typeof key === 'string' ? text(key) : note]
+  })
+  return [...new Set(lines)]
+}
+
+// The calendar dot marks special/reason days only; notes-only days are unmarked.
+export function dateHasSpecialMark(row: CalendarRow): boolean {
+  if (row.status === 'unknown') return false
+  return [row.special, row.reason].filter((v): v is string => Boolean(v)).some(value => publicationTextKey(value) !== null)
+}
+
 export function dateDescriptions(row: CalendarRow | undefined, text: Translate, nyseRow?: CalendarRow): string[] {
   if (!row || row.status === 'unknown') return [text('unknown')]
-  const keys = dateCopyKeys(row)
-  const descriptions = keys.flatMap(key => {
-    if (key === 'earlyClose') {
-      if (row.status !== 'open') return []
-      const end = row.sessions.find(s => s.code === 'regular' || s.code === 'main')?.end
-      const zone = text(row.venue === 'nyse' || row.venue === 'nasdaq' ? 'newYorkTime' : 'koreaTime')
-      return [end ? text('earlyCloseAt', { time: displayClock(end), zone }) : text('earlyClose')]
-    }
-    if (key === 'noPreMarket' && row.status !== 'open') return []
-    const reason = text(key)
-    return [row.status === 'closed' && key !== 'yearOpen' ? text('closedFor', { reason }) : reason]
-  })
-  const result = descriptions.length ? [...new Set(descriptions)] : [text(row.status === 'closed' ? 'closedDetail' : 'openDetail')]
+  const result: string[] = []
+  const reasons = dateReasonKeys(row)
+  const rawReasons = dateRawReasons(row)
+  if (row.status === 'closed' && reasons.length === 0 && rawReasons.length === 0) {
+    result.push(text('closedDetail'))
+  } else {
+    result.push(...reasons.flatMap(key => {
+      if (key === 'earlyClose') {
+        if (row.status !== 'open') return []
+        const end = row.sessions.find(s => s.code === 'regular' || s.code === 'main')?.end
+        const zone = text(row.venue === 'nyse' || row.venue === 'nasdaq' ? 'newYorkTime' : 'koreaTime')
+        return [end ? text('earlyCloseAt', { time: displayClock(end), zone }) : text('earlyClose')]
+      }
+      if (key === 'noPreMarket' && row.status !== 'open') return []
+      const reason = text(key)
+      return [row.status === 'closed' && key !== 'yearOpen' ? text('closedFor', { reason }) : reason]
+    }))
+    result.push(...rawReasons.map(raw => row.status === 'closed' ? text('closedFor', { reason: raw }) : raw))
+  }
+  result.push(...dateNoteLines(row, text))
+  if (result.length === 0) result.push(text(row.status === 'closed' ? 'closedDetail' : 'openDetail'))
   const nyseKey = nyseHolidayNameKey(row, nyseRow)
   if (nyseKey) {
     const reference = text('nyseHolidayReference', { reason: text(nyseKey) })

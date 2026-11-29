@@ -1,25 +1,26 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Settings } from 'luxon'
-import { dateCopyKeys, dateDescriptions, formatLastUpdated, koreaSessionRange, officialSources, publicationTextKey, type CalendarTextKey } from '../../src/features/market-calendar/calendarDisplay.ts'
+import { dateDescriptions, dateHasSpecialMark, dateNoteLines, dateReasonKeys, formatLastUpdated, koreaSessionRange, officialSources, publicationTextKey, type CalendarTextKey } from '../../src/features/market-calendar/calendarDisplay.ts'
 import type { CalendarRow } from '../../src/features/market-calendar/loadCalendar.ts'
 import ko from '../../src/locales/ko/features.json' with { type: 'json' }
 import en from '../../src/locales/en/features.json' with { type: 'json' }
 const row: CalendarRow = { date: '20261127', venue: 'nyse', status: 'open', special: null, reason: null, sessions: [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' }], notes: [], sources: [] }
 const text = (lang: 'ko' | 'en') => (key: CalendarTextKey, values: Record<string, string | number> = {}) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, String(v)), (lang === 'ko' ? ko : en).marketCalendar[key])
 
-test('duplicate publisher notes and internal records are hidden, with one early-close explanation', () => {
-  const sample = { ...row, notes: ['현행판 기준', ...Array(5).fill('새 내부 메모'), '조기폐장: 13:00 종료', '특수일: Early Close', '공식 2026 조기폐장 일정의 미국 동부 현지시각 13:00 적용.'] }
+test('reasons come from special and reason only; notes are guidance, undecided texts stay verbatim', () => {
+  const sample = { ...row, notes: ['현행판 기준', '새 내부 메모', '야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'] }
   const before = structuredClone(sample)
-  assert.deepEqual(dateCopyKeys(sample), ['earlyClose'])
-  assert.deepEqual(dateDescriptions(sample, text('ko')), ['조기폐장 · 13:00 마감 (뉴욕 시간)'])
-  assert.deepEqual(dateDescriptions(sample, text('en')), ['Early close at 13:00 (New York time)'])
+  assert.deepEqual(dateReasonKeys(sample), [])
+  assert.equal(dateHasSpecialMark(sample), false)
+  assert.deepEqual(dateNoteLines(sample, text('ko')), ['새 내부 메모', '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.'])
+  assert.deepEqual(dateDescriptions(sample, text('ko')), ['새 내부 메모', '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.'])
   assert.deepEqual(sample, before, 'public API rows must remain byte-equivalent data')
   assert.deepEqual(dateDescriptions({ ...sample, status: 'unknown', sessions: [] }, text('ko')), ['아직 확정되지 않은 일정'])
 })
 
-test('holiday reasons are concise and deduplicated across special and notes', () => {
-  assert.deepEqual(dateDescriptions({ ...row, venue: 'krx', status: 'closed', sessions: [], special: '신정', notes: ['특수일: 신정', '신정', '현행판 기준'] }, text('ko')), ['신정 휴장'])
+test('holiday reasons are concise and deduplicated; notes stay separate guidance lines', () => {
+  assert.deepEqual(dateDescriptions({ ...row, venue: 'krx', status: 'closed', sessions: [], special: '신정', notes: ['특수일: 신정', '신정', '현행판 기준'] }, text('ko')), ['신정 휴장', '신정'])
   assert.deepEqual(dateDescriptions({ ...row, status: 'closed', sessions: [], special: '연말휴장일' }, text('en')), ['Closed for the year-end holiday'])
   assert.deepEqual(dateDescriptions({ ...row, status: 'closed', sources: [{ id: 'rule:weekend', url: 'urn:market-calendar:rule:weekend', quote: '주말' }] }, text('ko')), ['주말 휴장'])
 })
@@ -88,12 +89,12 @@ test('proxy-based rows show which market the decision came from, in Korean and E
     [closed('nasdaq', 'NYSE 연간표에 따른 종일 휴장, Nasdaq 자체 연간표 미확인'), 'nyseAnnualProxyClosure', 'NYSE 연간표(Nasdaq 자체 연간표 미확인) 휴장', 'Closed for the NYSE annual calendar (Nasdaq calendar unconfirmed)'],
   ]
   for (const [sample, key, koText, enText] of cases) {
-    assert.deepEqual(dateCopyKeys(sample), [key])
+    assert.deepEqual(dateReasonKeys(sample), [key])
     assert.deepEqual(dateDescriptions(sample, text('ko')), [koText])
     assert.deepEqual(dateDescriptions(sample, text('en')), [enText])
   }
   const weekday: CalendarRow = { ...row, venue: 'nasdaq', status: 'open', reason: 'NYSE 연간표 기준, Nasdaq 자체 연간표 미확인', notes: [] }
-  assert.deepEqual(dateCopyKeys(weekday), ['nyseAnnualProxyWeekday'])
+  assert.deepEqual(dateReasonKeys(weekday), ['nyseAnnualProxyWeekday'])
   assert.deepEqual(dateDescriptions(weekday, text('ko')), ['NYSE 연간표 기준, Nasdaq 자체 연간표 미확인'])
   assert.deepEqual(dateDescriptions(weekday, text('en')), ['Based on the NYSE annual calendar (Nasdaq calendar unconfirmed)'])
 })
@@ -109,59 +110,75 @@ test('opening ceremony and csat day are visible; bare memos stay hidden without 
   assert.equal(publicationTextKey('특수일'), null)
   assert.equal(publicationTextKey('Early close at 1:00 p.m.'), null)
   const ceremony = open('krx', '증시 개장식', ['특수일', '현행판 기준'], krxAuction)
-  assert.deepEqual(dateCopyKeys(ceremony), ['openingCeremonyLabel'])
+  assert.deepEqual(dateReasonKeys(ceremony), ['openingCeremonyLabel'])
   assert.deepEqual(dateDescriptions(ceremony, text('ko')), ['증시 개장식'])
   assert.deepEqual(dateDescriptions(ceremony, text('en')), ['Market opening ceremony'])
   const csat = open('krx', '대학수학능력시험일', ['특수일', '현행판 기준'], krxAuction)
-  assert.deepEqual(dateCopyKeys(csat), ['csatDayLabel'])
+  assert.deepEqual(dateReasonKeys(csat), ['csatDayLabel'])
   assert.deepEqual(dateDescriptions(csat, text('ko')), ['대학수학능력시험일'])
   assert.deepEqual(dateDescriptions(csat, text('en')), ['College Scholastic Ability Test day'])
   const yearOpen = open('nxt', '연초 개장일', ['특수일', '현행판 기준'], krxAuction)
-  assert.deepEqual(dateCopyKeys(yearOpen), ['yearOpen'])
+  assert.deepEqual(dateReasonKeys(yearOpen), ['yearOpen'])
   assert.deepEqual(dateDescriptions(yearOpen, text('ko')), ['연초 개장일'])
   const nasdaqEarly = open('nasdaq', 'Early Close', ['Early close at 1:00 p.m.'], row.sessions)
-  assert.deepEqual(dateCopyKeys(nasdaqEarly), ['earlyClose'])
+  assert.deepEqual(dateReasonKeys(nasdaqEarly), ['earlyClose'])
   assert.deepEqual(dateDescriptions(nasdaqEarly, text('ko')), ['조기폐장 · 13:00 마감 (뉴욕 시간)'])
   assert.deepEqual(dateDescriptions(nasdaqEarly, text('en')), ['Early close at 13:00 (New York time)'])
   const nyseEarly = open('nyse', 'Early Close', ['특수일'], row.sessions)
-  assert.deepEqual(dateCopyKeys(nyseEarly), ['earlyClose'])
+  assert.deepEqual(dateReasonKeys(nyseEarly), ['earlyClose'])
   assert.deepEqual(dateDescriptions(nyseEarly, text('en')), ['Early close at 13:00 (New York time)'])
 })
 
-test('nasdaq generic legend shows the same-day nyse holiday name as a reference', () => {
+test('nasdaq holiday shows closed detail, guidance sentence and the same-day nyse holiday name', () => {
+  assert.equal(publicationTextKey('Exchange Holiday'), null)
+  assert.equal(publicationTextKey('야간 세션 미확인 (2027-12-23 저녁 거래일 귀속)'), 'overnightUnconfirmed')
   const nasdaq: CalendarRow = { date: '20270101', venue: 'nasdaq', status: 'closed', sessions: [],
     special: 'Exchange Holiday', reason: null, notes: ['야간 세션 미확인 (2026-12-31 저녁 거래일 귀속)'], sources: [] }
   const nyse: CalendarRow = { date: '20270101', venue: 'nyse', status: 'closed', sessions: [],
     special: 'New Year’s Day', reason: null, notes: [], sources: [] }
-  assert.deepEqual(dateCopyKeys(nasdaq), ['overnightUnconfirmed'])
+  assert.deepEqual(dateReasonKeys(nasdaq), [])
+  assert.equal(dateHasSpecialMark(nasdaq), false)
   assert.deepEqual(dateDescriptions(nyse, text('ko')), ['신정 휴장'])
   assert.deepEqual(dateDescriptions(nyse, text('en')), ['Closed for New Year’s Day'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('ko')), ['야간 거래 미확인 휴장'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), nyse), ['야간 거래 미확인 휴장', '뉴욕증권거래소 기준 신정'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('en'), nyse), ['Closed for Overnight session unconfirmed', 'New Year’s Day (per NYSE)'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), { ...nyse, date: '20270102' }), ['야간 거래 미확인 휴장'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko')), ['휴장일', '전날 저녁에 시작하는 야간 거래는 아직 확인되지 않았어요.'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), nyse),
+    ['휴장일', '전날 저녁에 시작하는 야간 거래는 아직 확인되지 않았어요.', '뉴욕증권거래소 기준 신정'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('en'), nyse),
+    ['Market closed', 'The overnight session that would start the previous evening is not confirmed yet.', 'New Year’s Day (per NYSE)'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), { ...nyse, date: '20270102' }),
+    ['휴장일', '전날 저녁에 시작하는 야간 거래는 아직 확인되지 않았어요.'])
   const nasdaqEarly: CalendarRow = { date: '20271126', venue: 'nasdaq', status: 'open', sessions: row.sessions,
     special: 'Market Close at 1PM ET', reason: null, notes: ['야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'], sources: [] }
   const nyseEarly: CalendarRow = { date: '20271126', venue: 'nyse', status: 'open', sessions: row.sessions,
     special: 'Early Close', reason: null, notes: [], sources: [] }
-  assert.deepEqual(dateCopyKeys(nasdaqEarly), ['earlyClose', 'overnightEndChangeable'])
+  assert.deepEqual(dateReasonKeys(nasdaqEarly), ['earlyClose'])
+  assert.deepEqual(dateNoteLines(nasdaqEarly, text('ko')), ['야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.'])
   assert.deepEqual(dateDescriptions(nasdaqEarly, text('ko'), nyseEarly), dateDescriptions(nasdaqEarly, text('ko')))
   assert.deepEqual(dateDescriptions(nasdaqEarly, text('en'), nyseEarly), dateDescriptions(nasdaqEarly, text('en')))
 })
 
-test('real 2027 publication texts resolve to decided display without silent omission', () => {
-  assert.equal(publicationTextKey('Exchange Holiday'), null)
+test('real 2027 nasdaq rows: guidance-only open day has no dot, undecided texts stay verbatim', () => {
   assert.equal(publicationTextKey('Market Close at 1PM ET'), 'earlyClose')
-  assert.equal(publicationTextKey('야간 세션 미확인 (2027-12-23 저녁 거래일 귀속)'), 'overnightUnconfirmed')
   assert.equal(publicationTextKey('야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'), 'overnightEndChangeable')
   assert.equal(publicationTextKey('Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.'), 'overnightPreconditionSession')
   assert.equal(publicationTextKey('Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes.'), 'overnightPreconditionTransition')
   assert.equal(publicationTextKey('collection:tiered_answer_unresolved:nasdaq-notice-eta2026-17; collection:tiered_answer_unresolved:nasdaq-notice-eta2026-27'), null)
-  const holiday: CalendarRow = { date: '20271224', venue: 'nasdaq', status: 'closed', sessions: [],
-    special: 'Exchange Holiday', reason: null, notes: ['야간 세션 미확인 (2027-12-23 저녁 거래일 귀속)'], sources: [] }
-  const nyseHoliday: CalendarRow = { date: '20271224', venue: 'nyse', status: 'closed', sessions: [],
-    special: 'Christmas Day', reason: null, notes: [], sources: [] }
-  assert.deepEqual(dateDescriptions(holiday, text('ko'), nyseHoliday), ['야간 거래 미확인 휴장', '뉴욕증권거래소 기준 크리스마스'])
+  const guidanceDay: CalendarRow = { date: '20270104', venue: 'nasdaq', status: 'open', sessions: row.sessions,
+    special: null, reason: null,
+    notes: ['야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨',
+      'Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.',
+      'Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes.'], sources: [] }
+  assert.equal(dateHasSpecialMark(guidanceDay), false)
+  assert.deepEqual(dateDescriptions(guidanceDay, text('ko')), [
+    '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.',
+    'SEC 승인을 전제로 Nasdaq이 뉴욕 시간 21:00~다음 날 03:55에 새 야간 거래 시간대를 열어요.',
+    '23시간 거래일 전환은 현재 2026년 12월 6일 일요일 예정이며, SIP 준비와 SEC 규정 변경이 전제돼요.',
+  ])
+  assert.deepEqual(dateDescriptions(guidanceDay, text('en')), [
+    'The overnight session end time may change. Check follow-up notices for updates.',
+    'Subject to SEC approval, Nasdaq will introduce a new trading session from 9 p.m. to 3:55 a.m. ET.',
+    "The industry's move to a 23-hour trading day is currently planned for Sunday, December 6, 2026, pending SIP readiness and any applicable SEC rule changes.",
+  ])
   const early: CalendarRow = { date: '20271126', venue: 'nasdaq', status: 'open',
     sessions: [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' },
       { code: 'overnight', start: '21:00:00', end: '03:55:00', tz: 'America/New_York' }],
@@ -172,7 +189,7 @@ test('real 2027 publication texts resolve to decided display without silent omis
   assert.deepEqual(dateDescriptions(early, text('ko')), [
     '조기폐장 · 13:00 마감 (뉴욕 시간)',
     '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.',
-    'SEC 승인을 전제로 Nasdaq이 9 p.m.–3:55 a.m.(ET) 새 야간 거래 시간대를 시작해요.',
+    'SEC 승인을 전제로 Nasdaq이 뉴욕 시간 21:00~다음 날 03:55에 새 야간 거래 시간대를 열어요.',
     '23시간 거래일 전환은 현재 2026년 12월 6일 일요일 예정이며, SIP 준비와 SEC 규정 변경이 전제돼요.',
   ])
   assert.deepEqual(dateDescriptions(early, text('en')), [
@@ -181,4 +198,12 @@ test('real 2027 publication texts resolve to decided display without silent omis
     'Subject to SEC approval, Nasdaq will introduce a new trading session from 9 p.m. to 3:55 a.m. ET.',
     "The industry's move to a 23-hour trading day is currently planned for Sunday, December 6, 2026, pending SIP readiness and any applicable SEC rule changes.",
   ])
+  const undecidedClosed: CalendarRow = { date: '20270104', venue: 'nasdaq', status: 'closed', sessions: [],
+    special: 'Half-Day Observance', reason: null, notes: [], sources: [] }
+  assert.equal(dateHasSpecialMark(undecidedClosed), true)
+  assert.deepEqual(dateDescriptions(undecidedClosed, text('ko')), ['Half-Day Observance 휴장'])
+  assert.deepEqual(dateDescriptions(undecidedClosed, text('en')), ['Closed for Half-Day Observance'])
+  const undecidedNote: CalendarRow = { ...guidanceDay, notes: ['Overnight session hours pending confirmation'] }
+  assert.deepEqual(dateNoteLines(undecidedNote, text('ko')), ['Overnight session hours pending confirmation'])
+  assert.deepEqual(dateDescriptions(undecidedNote, text('ko'))[0], 'Overnight session hours pending confirmation')
 })
