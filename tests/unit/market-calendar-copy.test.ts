@@ -127,3 +127,22 @@ test('opening ceremony and csat day are visible; bare memos stay hidden without 
   assert.deepEqual(dateCopyKeys(nyseEarly), ['earlyClose'])
   assert.deepEqual(dateDescriptions(nyseEarly, text('en')), ['Early close at 13:00 (New York time)'])
 })
+
+test('nasdaq generic legend shows the same-day nyse holiday name as a reference', () => {
+  const nasdaq: CalendarRow = { date: '20270101', venue: 'nasdaq', status: 'closed', sessions: [],
+    special: 'Exchange Holiday', reason: null, notes: ['야간 세션 미확인 (2026-12-31 저녁 거래일 귀속)'], sources: [] }
+  const nyse: CalendarRow = { date: '20270101', venue: 'nyse', status: 'closed', sessions: [],
+    special: 'New Year’s Day', reason: null, notes: [], sources: [] }
+  assert.deepEqual(dateDescriptions(nyse, text('ko')), ['신정 휴장'])
+  assert.deepEqual(dateDescriptions(nyse, text('en')), ['Closed for New Year’s Day'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko')), ['휴장일'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), nyse), ['휴장일', '뉴욕증권거래소 기준 신정'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('en'), nyse), ['Market closed', 'New Year’s Day (per NYSE)'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), { ...nyse, date: '20270102' }), ['휴장일'])
+  const nasdaqEarly: CalendarRow = { date: '20271126', venue: 'nasdaq', status: 'open', sessions: row.sessions,
+    special: 'Market Close at 1PM ET', reason: null, notes: ['야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'], sources: [] }
+  const nyseEarly: CalendarRow = { date: '20271126', venue: 'nyse', status: 'open', sessions: row.sessions,
+    special: 'Early Close', reason: null, notes: [], sources: [] }
+  assert.deepEqual(dateDescriptions(nasdaqEarly, text('ko'), nyseEarly), dateDescriptions(nasdaqEarly, text('ko')))
+  assert.deepEqual(dateDescriptions(nasdaqEarly, text('en'), nyseEarly), dateDescriptions(nasdaqEarly, text('en')))
+})

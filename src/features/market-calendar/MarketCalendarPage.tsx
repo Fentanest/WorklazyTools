@@ -63,7 +63,10 @@ export function MarketCalendarPage() {
   }, [adIneligible])
   const byDay = new Map(rows.map(row => [Number(row.date.slice(6)), row]))
   const selected = byDay.get(day)
-  const descriptions = dateDescriptions(selected, text)
+  const nyseSameDay = view.status === 'ready' && venue === 'nasdaq'
+    ? view.rows.find(row => row.venue === 'nyse' && row.date === selected?.date)
+    : undefined
+  const descriptions = dateDescriptions(selected, text, nyseSameDay)
   const updated = manifest ? formatLastUpdated(manifest.created_at, i18n.language) : null
   const warnings = [...new Set([
     (!scope || !scope.included || scope.validity === 'held') ? text('pendingScope') : scope.validity === 'stale' ? text('stale') : null,

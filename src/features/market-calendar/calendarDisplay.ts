@@ -21,6 +21,19 @@ export function publicationTextKey(value: string): CalendarTextKey | null | unde
 }
 export const hasPublicationTextMapping = (value: string) => publicationTextKey(value) !== undefined
 
+// Nasdaq annual-calendar legends carry no holiday name; the same-date NYSE row
+// holds the translatable name. Display only, never written back to publication.
+const nasdaqGenericLegends = new Set(['exchange holiday', 'market close at 1pm et'])
+const nonHolidayKeys: ReadonlySet<CalendarTextKey> = new Set(['earlyClose', 'weekend', 'yearOpen', 'noPreMarket'])
+export function nyseHolidayNameKey(nasdaqRow: CalendarRow | undefined, nyseRow: CalendarRow | undefined): CalendarTextKey | null {
+  if (!nasdaqRow || !nyseRow) return null
+  if (nasdaqRow.venue !== 'nasdaq' || nyseRow.venue !== 'nyse' || nasdaqRow.date !== nyseRow.date) return null
+  if (!nasdaqRow.special || !nasdaqGenericLegends.has(normalizeCopy(nasdaqRow.special))) return null
+  if (nyseRow.status !== 'closed' || !nyseRow.special) return null
+  const key = publicationTextKey(nyseRow.special)
+  return typeof key === 'string' && !nonHolidayKeys.has(key) ? key : null
+}
+
 type Translate = (key: CalendarTextKey, values?: Record<string, string | number>) => string
 export const displayClock = (value: string) => value.replace(/^(\d{2}:\d{2}):00$/, '$1')
 
@@ -37,7 +50,7 @@ export function dateCopyKeys(row: CalendarRow): CalendarTextKey[] {
   return [...new Set(keys)].filter(key => row.status === 'open' || !['earlyClose', 'noPreMarket', 'yearOpen'].includes(key))
 }
 
-export function dateDescriptions(row: CalendarRow | undefined, text: Translate): string[] {
+export function dateDescriptions(row: CalendarRow | undefined, text: Translate, nyseRow?: CalendarRow): string[] {
   if (!row || row.status === 'unknown') return [text('unknown')]
   const keys = dateCopyKeys(row)
   const descriptions = keys.flatMap(key => {
@@ -51,7 +64,13 @@ export function dateDescriptions(row: CalendarRow | undefined, text: Translate):
     const reason = text(key)
     return [row.status === 'closed' && key !== 'yearOpen' ? text('closedFor', { reason }) : reason]
   })
-  return descriptions.length ? [...new Set(descriptions)] : [text(row.status === 'closed' ? 'closedDetail' : 'openDetail')]
+  const result = descriptions.length ? [...new Set(descriptions)] : [text(row.status === 'closed' ? 'closedDetail' : 'openDetail')]
+  const nyseKey = nyseHolidayNameKey(row, nyseRow)
+  if (nyseKey) {
+    const reference = text('nyseHolidayReference', { reason: text(nyseKey) })
+    if (!result.includes(reference)) result.push(reference)
+  }
+  return result
 }
 
 export function formatLastUpdated(value: string, language: string): string | null {

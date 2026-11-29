@@ -3359,6 +3359,7 @@
     "nxtNoticeProxyClosure": "NXT notice (no KRX notice confirmed)",
     "nyseAnnualProxyWeekday": "Based on the NYSE annual calendar (Nasdaq calendar unconfirmed)",
     "nyseAnnualProxyClosure": "the NYSE annual calendar (Nasdaq calendar unconfirmed)",
+    "nyseHolidayReference": "{{reason}} (per NYSE)",
     "openingCeremonyLabel": "Market opening ceremony",
     "csatDayLabel": "College Scholastic Ability Test day",
     "sources": "View official notice",
