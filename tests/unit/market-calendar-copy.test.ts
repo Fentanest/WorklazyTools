@@ -8,21 +8,24 @@ import en from '../../src/locales/en/features.json' with { type: 'json' }
 const row: CalendarRow = { date: '20261127', venue: 'nyse', status: 'open', special: null, reason: null, sessions: [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' }], notes: [], sources: [] }
 const text = (lang: 'ko' | 'en') => (key: CalendarTextKey, values: Record<string, string | number> = {}) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, String(v)), (lang === 'ko' ? ko : en).marketCalendar[key])
 
-test('reasons come from special and reason only; notes are guidance, undecided texts stay verbatim', () => {
-  const sample = { ...row, notes: ['현행판 기준', '새 내부 메모', '야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'] }
+test('duplicate publisher notes and internal records are hidden, with one early-close explanation', () => {
+  const sample = { ...row, notes: ['현행판 기준', ...Array(5).fill('새 내부 메모'), '조기폐장: 13:00 종료', '특수일: Early Close', '공식 2026 조기폐장 일정의 미국 동부 현지시각 13:00 적용.'] }
   const before = structuredClone(sample)
-  assert.deepEqual(dateReasonKeys(sample), [])
-  assert.equal(dateHasSpecialMark(sample), false)
-  assert.deepEqual(dateNoteLines(sample, text('ko')), ['새 내부 메모', '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.'])
-  assert.deepEqual(dateDescriptions(sample, text('ko')), ['새 내부 메모', '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.'])
+  assert.deepEqual(dateReasonKeys(sample), ['earlyClose'])
+  assert.equal(dateHasSpecialMark(sample), true)
+  assert.deepEqual(dateNoteLines(sample, text('ko')), ['새 내부 메모'])
+  assert.deepEqual(dateDescriptions(sample, text('ko')), ['조기폐장 · 13:00 마감 (뉴욕 시간)', '새 내부 메모'])
+  assert.deepEqual(dateDescriptions(sample, text('en')), ['Early close at 13:00 (New York time)', '새 내부 메모'])
   assert.deepEqual(sample, before, 'public API rows must remain byte-equivalent data')
   assert.deepEqual(dateDescriptions({ ...sample, status: 'unknown', sessions: [] }, text('ko')), ['아직 확정되지 않은 일정'])
 })
 
 test('holiday reasons are concise and deduplicated; notes stay separate guidance lines', () => {
-  assert.deepEqual(dateDescriptions({ ...row, venue: 'krx', status: 'closed', sessions: [], special: '신정', notes: ['특수일: 신정', '신정', '현행판 기준'] }, text('ko')), ['신정 휴장', '신정'])
+  assert.deepEqual(dateDescriptions({ ...row, venue: 'krx', status: 'closed', sessions: [], special: '신정', notes: ['특수일: 신정', '신정', '현행판 기준'] }, text('ko')), ['신정 휴장'])
   assert.deepEqual(dateDescriptions({ ...row, status: 'closed', sessions: [], special: '연말휴장일' }, text('en')), ['Closed for the year-end holiday'])
-  assert.deepEqual(dateDescriptions({ ...row, status: 'closed', sources: [{ id: 'rule:weekend', url: 'urn:market-calendar:rule:weekend', quote: '주말' }] }, text('ko')), ['주말 휴장'])
+  const weekend = { ...row, status: 'closed', sessions: [], sources: [{ id: 'rule:weekend', url: 'urn:market-calendar:rule:weekend', quote: '주말' }] }
+  assert.deepEqual(dateDescriptions(weekend, text('ko')), ['주말 휴장'])
+  assert.equal(dateHasSpecialMark(weekend), true)
 })
 
 test('last update is one readable Korea timestamp with no raw ISO or generation identifier', () => {
@@ -192,6 +195,7 @@ test('real 2027 nasdaq rows: guidance-only open day has no dot, undecided texts 
     'SEC 승인을 전제로 Nasdaq이 뉴욕 시간 21:00~다음 날 03:55에 새 야간 거래 시간대를 열어요.',
     '23시간 거래일 전환은 현재 2026년 12월 6일 일요일 예정이며, SIP 준비와 SEC 규정 변경이 전제돼요.',
   ])
+  assert.equal(dateHasSpecialMark(early), true)
   assert.deepEqual(dateDescriptions(early, text('en')), [
     'Early close at 13:00 (New York time)',
     'The overnight session end time may change. Check follow-up notices for updates.',

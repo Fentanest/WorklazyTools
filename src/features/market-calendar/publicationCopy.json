@@ -166,6 +166,12 @@
     "필수 expected 근거 미확보:": null,
     "nasdaq-2027-annual": null
   },
+  "guidance": [
+    "overnightUnconfirmed",
+    "overnightEndChangeable",
+    "overnightPreconditionSession",
+    "overnightPreconditionTransition"
+  ],
   "patterns": [
     {
       "pattern": "^조기(?:폐장|종료)\\s*:\\s*13:00(?::00)?\\s*(?:종료|폐장)?[.]?$",

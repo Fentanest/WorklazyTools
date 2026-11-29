@@ -21,6 +21,13 @@ export function publicationTextKey(value: string): CalendarTextKey | null | unde
 }
 export const hasPublicationTextMapping = (value: string) => publicationTextKey(value) !== undefined
 
+// Guidance-sentence keys are declared once in publicationCopy.json. A text's
+// kind is decided only by this set, never by which slot it came from.
+// Day-name keys (every mapped key not in this set) merge across slots like
+// main; guidance keys render verbatim after the day-name lines.
+const guidanceKeys = new Set<CalendarTextKey>(publicationCopy.guidance as CalendarTextKey[])
+const isGuidanceKey = (key: CalendarTextKey) => guidanceKeys.has(key)
+
 // Nasdaq annual-calendar legends carry no holiday name; the same-date NYSE row
 // holds the translatable name. Display only, never written back to publication.
 const nasdaqGenericLegends = new Set(['exchange holiday', 'market close at 1pm et'])
@@ -45,34 +52,44 @@ export function sessionClockRange(session: CalendarRow['sessions'][number], text
 
 export function dateReasonKeys(row: CalendarRow): CalendarTextKey[] {
   if (row.status === 'unknown') return []
-  const keys = [row.special, row.reason].filter((v): v is string => Boolean(v)).map(publicationTextKey).filter((v): v is CalendarTextKey => typeof v === 'string')
+  const keys = [row.special, row.reason, ...row.notes]
+    .filter((v): v is string => Boolean(v))
+    .map(publicationTextKey)
+    .filter((v): v is CalendarTextKey => typeof v === 'string' && !isGuidanceKey(v))
   if (row.status === 'closed' && row.sources.some(source => source.url === 'urn:market-calendar:rule:weekend')) keys.push('weekend')
   return [...new Set(keys)].filter(key => row.status === 'open' || !['earlyClose', 'noPreMarket', 'yearOpen'].includes(key))
 }
 
-// Undecided special/reason texts are shown verbatim instead of being dropped.
+// Undecided special/reason texts are shown in the day-name slot instead of
+// being dropped. Undecided notes are handled by dateNoteLines.
 function dateRawReasons(row: CalendarRow): string[] {
   if (row.status === 'unknown') return []
   return [...new Set([row.special, row.reason].filter((v): v is string => Boolean(v)).filter(v => publicationTextKey(v) === undefined))]
 }
 
-// Notes are guidance sentences, never the day's closure reason.
+// Guidance sentences (any slot) plus undecided notes, in row order. Day-name
+// keys never appear here; hidden (null) texts stay hidden.
 export function dateNoteLines(row: CalendarRow, text: Translate): string[] {
   if (row.status === 'unknown') return []
-  const lines = row.notes.filter((v): v is string => Boolean(v)).flatMap(note => {
-    const key = publicationTextKey(note)
+  const slots = [
+    ...[row.special, row.reason].filter((v): v is string => Boolean(v)).map(value => ({ value, guidanceSlot: false })),
+    ...row.notes.filter((v): v is string => Boolean(v)).map(value => ({ value, guidanceSlot: true })),
+  ]
+  const lines = slots.flatMap(({ value, guidanceSlot }) => {
+    const key = publicationTextKey(value)
     if (key === null) return []
-    return [typeof key === 'string' ? text(key) : note]
+    if (typeof key === 'string') return isGuidanceKey(key) ? [text(key)] : []
+    return guidanceSlot ? [value] : []
   })
   return [...new Set(lines)]
 }
 
-// The calendar dot marks special/reason days only; notes-only days are unmarked.
-// A Nasdaq generic-legend day also earns the dot when the same-day NYSE row
-// supplies the holiday name shown in the description reference line.
+// The calendar dot marks day-name days only: mapped day names, undecided
+// special/reason texts, or a same-day NYSE holiday reference. Guidance-only
+// days and hidden internal records are unmarked.
 export function dateHasSpecialMark(row: CalendarRow, nyseRow?: CalendarRow): boolean {
   if (row.status === 'unknown') return false
-  if ([row.special, row.reason].filter((v): v is string => Boolean(v)).some(value => publicationTextKey(value) !== null)) return true
+  if (dateReasonKeys(row).length > 0 || dateRawReasons(row).length > 0) return true
   return nyseHolidayNameKey(row, nyseRow) !== null
 }
 
