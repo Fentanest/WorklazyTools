@@ -152,9 +152,16 @@
     "증시 개장식": "openingCeremonyLabel",
     "대학수학능력시험일": "csatDayLabel",
     "특수일": null,
-    "Early close at 1:00 p.m.": null
+    "Early close at 1:00 p.m.": null,
+    "Exchange Holiday": null,
+    "Market Close at 1PM ET": "earlyClose",
+    "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨": "overnightEndChangeable",
+    "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.": "overnightPreconditionSession",
+    "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes.": "overnightPreconditionTransition"
   },
   "prefix": {
+    "야간 세션 미확인": "overnightUnconfirmed",
+    "collection:": null,
     "special 불일치:": null,
     "필수 expected 근거 미확보:": null,
     "nasdaq-2027-annual": null

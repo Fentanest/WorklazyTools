@@ -133,16 +133,52 @@ test('nasdaq generic legend shows the same-day nyse holiday name as a reference'
     special: 'Exchange Holiday', reason: null, notes: ['야간 세션 미확인 (2026-12-31 저녁 거래일 귀속)'], sources: [] }
   const nyse: CalendarRow = { date: '20270101', venue: 'nyse', status: 'closed', sessions: [],
     special: 'New Year’s Day', reason: null, notes: [], sources: [] }
+  assert.deepEqual(dateCopyKeys(nasdaq), ['overnightUnconfirmed'])
   assert.deepEqual(dateDescriptions(nyse, text('ko')), ['신정 휴장'])
   assert.deepEqual(dateDescriptions(nyse, text('en')), ['Closed for New Year’s Day'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('ko')), ['휴장일'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), nyse), ['휴장일', '뉴욕증권거래소 기준 신정'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('en'), nyse), ['Market closed', 'New Year’s Day (per NYSE)'])
-  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), { ...nyse, date: '20270102' }), ['휴장일'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko')), ['야간 거래 미확인 휴장'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), nyse), ['야간 거래 미확인 휴장', '뉴욕증권거래소 기준 신정'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('en'), nyse), ['Closed for Overnight session unconfirmed', 'New Year’s Day (per NYSE)'])
+  assert.deepEqual(dateDescriptions(nasdaq, text('ko'), { ...nyse, date: '20270102' }), ['야간 거래 미확인 휴장'])
   const nasdaqEarly: CalendarRow = { date: '20271126', venue: 'nasdaq', status: 'open', sessions: row.sessions,
     special: 'Market Close at 1PM ET', reason: null, notes: ['야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'], sources: [] }
   const nyseEarly: CalendarRow = { date: '20271126', venue: 'nyse', status: 'open', sessions: row.sessions,
     special: 'Early Close', reason: null, notes: [], sources: [] }
+  assert.deepEqual(dateCopyKeys(nasdaqEarly), ['earlyClose', 'overnightEndChangeable'])
   assert.deepEqual(dateDescriptions(nasdaqEarly, text('ko'), nyseEarly), dateDescriptions(nasdaqEarly, text('ko')))
   assert.deepEqual(dateDescriptions(nasdaqEarly, text('en'), nyseEarly), dateDescriptions(nasdaqEarly, text('en')))
+})
+
+test('real 2027 publication texts resolve to decided display without silent omission', () => {
+  assert.equal(publicationTextKey('Exchange Holiday'), null)
+  assert.equal(publicationTextKey('Market Close at 1PM ET'), 'earlyClose')
+  assert.equal(publicationTextKey('야간 세션 미확인 (2027-12-23 저녁 거래일 귀속)'), 'overnightUnconfirmed')
+  assert.equal(publicationTextKey('야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨'), 'overnightEndChangeable')
+  assert.equal(publicationTextKey('Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.'), 'overnightPreconditionSession')
+  assert.equal(publicationTextKey('Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes.'), 'overnightPreconditionTransition')
+  assert.equal(publicationTextKey('collection:tiered_answer_unresolved:nasdaq-notice-eta2026-17; collection:tiered_answer_unresolved:nasdaq-notice-eta2026-27'), null)
+  const holiday: CalendarRow = { date: '20271224', venue: 'nasdaq', status: 'closed', sessions: [],
+    special: 'Exchange Holiday', reason: null, notes: ['야간 세션 미확인 (2027-12-23 저녁 거래일 귀속)'], sources: [] }
+  const nyseHoliday: CalendarRow = { date: '20271224', venue: 'nyse', status: 'closed', sessions: [],
+    special: 'Christmas Day', reason: null, notes: [], sources: [] }
+  assert.deepEqual(dateDescriptions(holiday, text('ko'), nyseHoliday), ['야간 거래 미확인 휴장', '뉴욕증권거래소 기준 크리스마스'])
+  const early: CalendarRow = { date: '20271126', venue: 'nasdaq', status: 'open',
+    sessions: [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' },
+      { code: 'overnight', start: '21:00:00', end: '03:55:00', tz: 'America/New_York' }],
+    special: 'Market Close at 1PM ET', reason: null,
+    notes: ['야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨',
+      'Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.',
+      'Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes.'], sources: [] }
+  assert.deepEqual(dateDescriptions(early, text('ko')), [
+    '조기폐장 · 13:00 마감 (뉴욕 시간)',
+    '야간 종료 시각은 바뀔 수 있어요. 후속 공지로 안내해 드려요.',
+    'SEC 승인을 전제로 Nasdaq이 9 p.m.–3:55 a.m.(ET) 새 야간 거래 시간대를 시작해요.',
+    '23시간 거래일 전환은 현재 2026년 12월 6일 일요일 예정이며, SIP 준비와 SEC 규정 변경이 전제돼요.',
+  ])
+  assert.deepEqual(dateDescriptions(early, text('en')), [
+    'Early close at 13:00 (New York time)',
+    'The overnight session end time may change. Check follow-up notices for updates.',
+    'Subject to SEC approval, Nasdaq will introduce a new trading session from 9 p.m. to 3:55 a.m. ET.',
+    "The industry's move to a 23-hour trading day is currently planned for Sunday, December 6, 2026, pending SIP readiness and any applicable SEC rule changes.",
+  ])
 })
