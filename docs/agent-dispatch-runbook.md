@@ -84,6 +84,10 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 - 조사 호출 순서(2026-11-28, argon 대체): `antigravity/gemini-4-hydrogen-high` → 실제 한도 초과가 로그·상태로 확인되면 `antigravity/gemini-3.8-flash-high` 로 같은 작업을 다시 호출 → 그것도 한도 초과면 Terra. 한도 초과가 아닌 오류를 이 전환으로 처리하지 않는다. 묶음 Neon 이 한도에 걸리면 다른 모델로 대신 띄우지 않고 총괄이 그 묶음의 Neon 몫을 이어받는다.
 - `--sandbox`(셸이 `connecting to sandbox server ... connection reset by peer`로 전부 실패)와 `--mode plan`은 쓰지 않는다.
 - 기동 직후 꺼지거나 빈 결과면 `get_agent_activity`·agy 로그로 원인(인증·한도·모델 ID·신뢰 질문)을 확인하고, 고칠 수 있는 원인을 고친 뒤 같은 값으로 한 번만 다시 띄운다.
+- **Gemini 쿼터 확인(2026-11-29 사용자 지시, safetyreport·mytradingdesk 와 같음):** Neon·Hydrogen·Flash 세션이 「Individual quota reached … Resets in …」로 멈추면 그 문구만 믿고 며칠 못 쓴다고 판단하지 않는다. 먼저 `cd /tmp && agy -p "/usage"` 로 실제 남은 양을 본다(모델 호출 없음, 쿼터를 쓰지 않음). 출력의 `Gemini Models  Five Hour Limit Remaining  <%>  <재충전 UTC>` 와 `Gemini Models  Weekly Limit Remaining  <%>  <재충전 UTC>` 두 줄로 5시간 한도와 주간 한도를 나눠 원장에 적는다.
+  - 둘 다 남았는데 세션만 쿼터 오류면 그 세션이 잘못된 쿼터 오류에 갇힌 것이다(11-29 실측: 5시간 77~88%·주간 19~21% 남았는데 Paseo 세션들이 「Resets in 102h」). 그 세션을 정리하고 **같은 모델로 새 세션**을 띄워 보고서·진행 상황을 인계한다. 다른 모델로 바꾸지 않는다.
+  - 실제로 0% 면 그 한도의 재충전 시각까지(5시간 한도면 몇 시간, 주간 한도면 그 날짜) 기다리고, 그동안은 「한도」 규칙대로 총괄이 Neon 몫을 하고 전용 세션은 Opus(`opus-ops`)가 맡는다. 조사는 Hydrogen → Flash → Terra 순서지만 Gemini 세 모델은 같은 계정 쿼터를 함께 쓴다.
+  - Gemini 계정은 다른 프로젝트 총괄과 함께 쓴다. Neon 을 여러 개 띄우기 전에 주간 잔량을 확인한다.
 
 ## 1. 실행 유형과 worktree
 
