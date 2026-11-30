@@ -27395,11 +27395,6 @@
         "quote": "Opens: 9:30 am Eastern Time Zone; Closes: 4:00 pm Eastern Time Zone"
       },
       {
-        "id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
-        "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
-        "quote": "pre-market trading hours are 4:00 am to 9:30 am, Eastern Time Zone. After hours runs from 4:00 pm to 8:00 pm, Eastern Time Zone."
-      },
-      {
         "id": "nasdaq-notice-eta2026-38",
         "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-38",
         "quote": "Effective August 10, 2026, The Nasdaq Stock Market"
@@ -41108,7 +41103,7 @@
       },
       {
         "code": "after",
-        "start": "13:00:00",
+        "start": "16:00:00",
         "end": "17:00:00",
         "tz": "America/New_York"
       }
@@ -41119,11 +41114,6 @@
         "id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
         "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
         "quote": "Early CloseNovember 27, 20261:00 p.m."
-      },
-      {
-        "id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
-        "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
-        "quote": "pre-market trading hours are 4:00 am to 9:30 am, Eastern Time Zone."
       },
       {
         "id": "nasdaq-notice-eta2026-69",
@@ -41143,16 +41133,6 @@
       {
         "id": "nasdaq-notice-eta2026-69",
         "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
-        "quote": "5:00 p.m."
-      },
-      {
-        "id": "nasdaq-notice-eta2026-69",
-        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
-        "quote": "8:00 p.m."
-      },
-      {
-        "id": "nasdaq-notice-eta2026-69",
-        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
         "quote": "Nasdaq U.S. Equities"
       },
       {
@@ -41164,6 +41144,16 @@
         "id": "nasdaq-notice-eta2026-69",
         "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
         "quote": "EARLY CLOSING TIME (ET)"
+      },
+      {
+        "id": "nasdaq-notice-eta2026-69",
+        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
+        "quote": "5:00 p.m."
+      },
+      {
+        "id": "nasdaq-notice-eta2026-69",
+        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
+        "quote": "8:00 p.m."
       }
     ],
     "reason": null,
