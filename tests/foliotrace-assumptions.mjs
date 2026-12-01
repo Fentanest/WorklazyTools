@@ -53,21 +53,24 @@ try {
           assert.match(await page.getByTestId('foliotrace-assumption-summary').innerText(), lang === 'ko' ? /17종목 가운데 수량 가정 16종목/ : /16 quantity-assumed securities among 17 priced/);
           assert.match(await page.getByTestId('foliotrace-assumption-summary').innerText(), /220,522,672,863/);
           assert.equal(await page.getByTestId('foliotrace-history-chart').getAttribute('data-point-count'), '20');
-          const changes = page.getByTestId('foliotrace-method-changes');
-          assert.equal(await changes.locator('time').first().getAttribute('datetime'), '2026-11-11');
-          assert.match(await changes.innerText(), /2 → 3/);
-          await changes.locator('summary').click();
-          assert.equal(await changes.locator('tbody tr').count(), 20);
-          assert.equal(await changes.locator('tbody tr').last().locator('td').last().innerText(), '3');
-          await page.waitForFunction(label => window.__ftLabels.some(text => text.includes(label)), lang === 'ko' ? '방법 3' : 'Method 3');
-          await page.locator('.foliotrace-trend').screenshot({ path: path.join(out, `${id}-history.png`), style: shotStyle, animations: 'disabled' });
-          const cellsFit = await changes.locator('tbody tr').first().evaluate(row => {
-            const cells = [...row.children].map(cell => cell.getBoundingClientRect());
+          assert.equal(await page.getByTestId('foliotrace-method-changes').count(), 0);
+          const records = page.getByTestId('foliotrace-history-records');
+          assert.equal(await records.count(), 1);
+          assert.match(await records.locator('summary').innerText(), lang === 'ko' ? /평가 이력/ : /Valuation history/);
+          await records.locator('summary').click();
+          assert.equal(await records.locator('tbody tr').count(), 20);
+          const cellsFit = await records.locator('tbody tr').first().evaluate(row => {
+            if (row.children.length !== 2 || row.children[0].tagName !== 'TH' || row.children[1].tagName !== 'TD') return false;
             const text = row.children[1]; const range = document.createRange(); range.selectNodeContents(text);
-            return range.getBoundingClientRect().right <= cells[2].left;
+            return range.getBoundingClientRect().right <= row.children[1].getBoundingClientRect().right;
           });
-          assert.ok(cellsFit, 'exact amount and method columns do not overlap');
-          await changes.locator('summary').click();
+          assert.ok(cellsFit, 'history rows keep the two-column (th + td) structure without cell overlap');
+          assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/);
+          assert.ok(!(await page.evaluate(() => window.__ftLabels)).some(text => /방법\s*[123]|Method\s*[123]/.test(text)), 'canvas labels carry no method marking');
+          assert.doesNotMatch(await page.locator('.foliotrace-faq').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/);
+          assert.doesNotMatch(await page.locator('#foliotrace-holdings').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/);
+          await page.locator('.foliotrace-trend').screenshot({ path: path.join(out, `${id}-history.png`), style: shotStyle, animations: 'disabled' });
+          await records.locator('summary').click();
           const label = lang === 'ko' ? '수량 가정' : 'Quantity assumed';
           const rowLabel = lang === 'ko' ? '증자 뒤 수량 미확인' : 'Post-offering quantity unconfirmed';
           const groups = ['KOSPI', 'KOSDAQ'];
@@ -97,6 +100,7 @@ try {
           assert.equal(await detail.locator('a').getAttribute('href'), 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260811900495');
           assert.ok(await page.locator('.foliotrace-detail-panel').evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'detail text stays within the panel');
           assert.doesNotMatch(await page.locator('.foliotrace-detail-panel').innerText(), /rights_offering_not_subscribed|corporate_action_/);
+          assert.doesNotMatch(await page.locator('.foliotrace-detail-panel').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/);
           const detailAxe = await new AxeBuilder({ page }).include('.foliotrace-detail-panel').analyze();
           await fs.writeFile(path.join(out, `${id}-detail-axe.json`), JSON.stringify(detailAxe.violations, null, 2));
           assert.deepEqual(detailAxe.violations.map(v => ({ id: v.id, impact: v.impact })), []);
@@ -109,6 +113,16 @@ try {
           assert.equal(await page.getByTestId('foliotrace-assumption-summary').count(), 0);
           assert.equal(await page.getByTestId('foliotrace-method-changes').count(), 0);
           assert.equal(await page.getByTestId('foliotrace-history-chart').getAttribute('data-point-count'), '7');
+          const oldRecords = page.getByTestId('foliotrace-history-records');
+          assert.equal(await oldRecords.count(), 1);
+          assert.match(await oldRecords.locator('summary').innerText(), lang === 'ko' ? /평가 이력/ : /Valuation history/);
+          await oldRecords.locator('summary').click();
+          assert.equal(await oldRecords.locator('tbody tr').count(), 7);
+          assert.ok(await oldRecords.locator('tbody tr').first().evaluate(row =>
+            row.children.length === 2 && row.children[0].tagName === 'TH' && row.children[1].tagName === 'TD'),
+            'history rows keep the two-column (th + td) structure');
+          assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/);
+          await oldRecords.locator('summary').click();
           await page.locator('.foliotrace-trend').screenshot({ path: path.join(out, `${id}-history.png`), style: shotStyle, animations: 'disabled' });
           assert.equal(await page.locator('#foliotrace-holdings .foliotrace-table tbody tr, #foliotrace-holdings .foliotrace-mrow').count(), data.holdings.length);
           // Audit the changed filter/empty-state controls on old data; the existing full-list

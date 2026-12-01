@@ -28,7 +28,8 @@ for (const name of ['chart-snapshot-20261103', 'assumption-replay-20261113']) te
       if (name.startsWith('assumption')) {
         assert.match(html, /220522672863/);
         assert.match(html, lang === 'ko' ? /수량 가정 16종목/ : /16 quantity-assumed/);
-        assert.match(html, lang === 'ko' ? /평가 방법 3/ : /valuation method 3/);
+        assert.doesNotMatch(html, /평가 방법|방법\s*[123]|valuation method|method[- ]?[123]|methodology/i);
+        assert.equal((await validatePublicData(root)).snapshot.portfolio.methodologyVersion, snapshot.portfolio.methodologyVersion);
         assert.match(html, lang === 'ko' ? /증자 뒤 수량 미확인/ : /Quantity after rights offering unconfirmed/);
       } else assert.doesNotMatch(html, /quantity-assumed|수량 가정/);
     }

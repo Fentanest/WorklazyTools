@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { validSnapshot, loadFolioTraceSnapshot } from '../../src/features/foliotrace/data/loadSnapshot.ts';
 import { holdingStatus, filterHoldings, assumptionSummary, quantityAssumptionLabel, exclusionReasonLabel, filingChangesForHoldings } from '../../src/features/foliotrace/ui/holdings.ts';
-import { chartHistory } from '../../src/features/foliotrace/ui/history.ts';
+import { chartHistory, HISTORY_COPY } from '../../src/features/foliotrace/ui/history.ts';
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/foliotrace/${name}.json`, import.meta.url), 'utf8'));
 const fresh = read('assumption-replay-20261113');
@@ -85,16 +85,25 @@ test('mixed methods allow only current v3 with the named historical v2 policy; o
   }
 });
 
-test('method change date and original versions survive projection, including missing legacy methods', () => {
+test('chart projection keeps dates and exact values while hiding methodology metadata', () => {
   const model = chartHistory(fresh.history, fresh.valuationSeries, fresh);
-  assert.deepEqual(model.methodChanges, [{ tradeDate: '2026-11-11', from: '2', to: '3' }]);
-  assert.equal(model.points.at(-1)?.methodologyVersion, '3');
-  assert.ok(model.points.slice(0, -1).every(p => p.methodologyVersion === '2'));
-  const history = structuredClone(fresh.history); delete history.at(-2).methodologyVersion;
-  const missing = chartHistory(history, fresh.valuationSeries, fresh);
-  assert.equal(missing.points.at(-2)?.methodologyVersion, undefined);
-  assert.deepEqual(missing.methodChanges, [{ tradeDate: '2026-11-11', from: undefined, to: '3' }]);
-  assert.deepEqual(chartHistory(old.history).methodChanges, []);
+  assert.equal(model.points.length, 20);
+  assert.deepEqual(model.points.map(p => p.tradeDate), [...model.points.map(p => p.tradeDate)].sort());
+  const byDay = new Map([...(fresh.valuationSeries?.points ?? []), ...fresh.history].map(p => [p.tradeDate, p.estimatedValue]));
+  for (const point of model.points) assert.equal(point.estimatedValue, byDay.get(point.tradeDate));
+  assert.equal('methodChanges' in model, false);
+  assert.ok(model.points.every(p => !('methodologyVersion' in p)));
+  const mixed = structuredClone(fresh.history); delete mixed.at(-2).methodologyVersion;
+  const missing = chartHistory(mixed, fresh.valuationSeries, fresh);
+  assert.equal(missing.points.length, 20);
+  assert.equal('methodChanges' in missing, false);
+  assert.ok(missing.points.every(p => !('methodologyVersion' in p)));
+  assert.deepEqual(chartHistory(old.history).points.map(p => p.tradeDate), old.history.map(h => h.tradeDate));
+  assert.equal('methodChanges' in chartHistory(old.history), false);
+  // Contract data still carries methodologyVersion; only the display projection hides it.
+  assert.equal(fresh.portfolio.methodologyVersion, '3');
+  assert.ok(fresh.history.every(h => typeof h.methodologyVersion === 'string'));
+  assert.equal(validSnapshot(fresh, fresh.datasetVersion), true);
 });
 
 test('quantity assumptions are never coloured as a reported trade', () => {
@@ -105,9 +114,17 @@ test('quantity assumptions are never coloured as a reported trade', () => {
 });
 
 
-test('missing method metadata neither hides a known change nor invents a repeated change', () => {
-  const point = fresh.history[0];
-  const history = ['2', undefined, '3', undefined, '3'].map((methodologyVersion, i) =>
-    ({ ...point, tradeDate: `2026-10-${20 + i}`, methodologyVersion }));
-  assert.deepEqual(chartHistory(history).methodChanges, [{ tradeDate: '2026-10-22', from: undefined, to: '3' }]);
+test('history copy and sources expose no methodology wording', () => {
+  assert.equal(HISTORY_COPY.ko.records, '평가 이력');
+  assert.equal(HISTORY_COPY.en.records, 'Valuation history');
+  assert.equal(HISTORY_COPY.ko.amount, '평가금액');
+  assert.equal(HISTORY_COPY.en.amount, 'Value (KRW)');
+  for (const lang of ['ko', 'en'] as const)
+    for (const text of Object.values(HISTORY_COPY[lang])) assert.doesNotMatch(text, /방법|Method/);
+  for (const file of ['src/features/foliotrace/ui/HistoryChart.tsx', 'src/features/foliotrace/ui/history.ts',
+    'src/locales/ko/guides.json', 'src/locales/en/guides.json']) {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+    if (!source.includes('foliotrace')) continue;
+    assert.doesNotMatch(source, /createSeriesMarkers|tooltipMethod|foliotrace-method-changes|평가 방법|방법 3|방법 2|Valuation method|Method 3|method-3/);
+  }
 });

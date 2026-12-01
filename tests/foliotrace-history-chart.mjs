@@ -86,8 +86,12 @@ try {
         });
         assert.equal(await chart.getAttribute('data-point-count'), '19');
         const region = page.locator('.foliotrace-trend');
-        assert.equal(await region.locator('.foliotrace-trend-summary, figcaption, details, .foliotrace-block-hint').count(), 0);
-        assert.doesNotMatch(await region.innerText(), /재구성|공개값|≤|종목 수 미제공|Reconstructed|Published|Counts not provided/);
+        assert.equal(await region.locator('.foliotrace-trend-summary, .foliotrace-block-hint, [data-testid="foliotrace-method-changes"]').count(), 0);
+        const records = region.getByTestId('foliotrace-history-records');
+        assert.equal(await records.count(), 1);
+        assert.equal(await records.locator('details').evaluate(node => node.open), false);
+        assert.match(await records.locator('summary').innerText(), lang === 'ko' ? /평가 이력/ : /Valuation history/);
+        assert.doesNotMatch(await region.innerText(), /재구성|공개값|≤|종목 수 미제공|Reconstructed|Published|Counts not provided|평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/);
         await page.waitForFunction(lang => window.__f6Text.some(text => lang === 'ko' ? text.includes('조원') : /₩.*T/.test(text)), lang);
         // A single native canvas path must span all 19 points, including the former origin boundary.
         const strokes = await chart.evaluate(node => {
@@ -99,7 +103,7 @@ try {
         assert.ok(strokes.every(path => path.arcs === 0 && path.dashes.length === 0), 'no point markers or dashed segments');
         const tooltip = await hoverDay(page, dates, reconstruction.points[4].tradeDate);
         assert.equal((await tooltip.innerText()).split('\n').length, 3);
-        assert.doesNotMatch(await tooltip.innerText(), /재구성|추정|공개|≤|Reconstructed|Estimated|Published/);
+        assert.doesNotMatch(await tooltip.innerText(), /재구성|추정|공개|≤|Reconstructed|Estimated|Published|평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/);
         const tipBounds = await tooltip.boundingBox(), plotBounds = await region.locator('.foliotrace-trend-plot').boundingBox();
         assert.ok(tipBounds.x >= plotBounds.x && tipBounds.y >= plotBounds.y);
         assert.ok(tipBounds.x + tipBounds.width <= plotBounds.x + plotBounds.width + 1);

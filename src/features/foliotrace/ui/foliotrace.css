@@ -1559,7 +1559,7 @@ th.foliotrace-num,
   }
 }
 
-/* History has three content-sized columns, unlike the fixed holdings table. */
+/* History has content-sized columns, unlike the fixed holdings table. */
 .foliotrace-history-table {
   table-layout: auto;
 }
