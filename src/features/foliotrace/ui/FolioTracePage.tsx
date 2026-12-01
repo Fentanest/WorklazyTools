@@ -66,7 +66,8 @@ import { XIcon } from "lucide-react";
 import { getFaqsForPath } from "./faq";
 import delistedReference from "../data/delistedReference.json";
 import { HistoryChart } from "./HistoryChart";
-import { LISTING_MARKETS, groupHoldingsByMarket, marketAllocation, marketReferenceDate, marketSourceUrl, marketReferenceAgeDays, MARKET_REFERENCE_MAX_AGE_DAYS } from "./markets";
+import { LISTING_MARKETS, groupHoldingsByMarket, marketAllocation, marketSegments, marketReferenceDate, marketSourceUrl, marketReferenceAgeDays, MARKET_REFERENCE_MAX_AGE_DAYS } from "./markets";
+import { MarketDonut } from "./MarketDonut";
 import type { ListingMarket } from "./markets";
 
 const delistedItems = [...delistedReference.items].sort((a, b) =>
@@ -128,7 +129,7 @@ const STR = {
     topWeightsDesc: "평가할 수 있는 종목의 전체 금액을 기준으로 계산한 비중입니다. 검색·필터를 바꿔도 이 기준은 같습니다.",
     tableTitle: "종목 표",
     marketKospi: "코스피", marketKosdaq: "코스닥", marketKonex: "코넥스", marketUnknown: "기타·시장 미확인",
-    marketChart: "시장별 보유 비중", marketTotal: "평가 포함 보유액 합계",
+    marketChart: "시장별 보유 비중", marketTotal: "평가 포함 보유액 합계", marketCenter: "합계",
     marketChartNote: "평가할 수 있는 전체 보유액 기준입니다. 검색·필터와 무관하며, 평가 제외 종목은 금액 합계에서 뺍니다. 코넥스·시장 미확인 금액도 확인되면 분모에 포함합니다.",
     marketUnavailable: "시장별 비중을 계산할 수 없습니다.",
     marketPriced: "평가 포함 {priced}/{total}종목",
@@ -365,7 +366,7 @@ const STR = {
     topWeightsDesc: "Shares of the total value we can estimate. Search and filters do not change the total.",
     tableTitle: "Holdings table",
     marketKospi: "KOSPI", marketKosdaq: "KOSDAQ", marketKonex: "KONEX", marketUnknown: "Other / market unconfirmed",
-    marketChart: "Holdings by market", marketTotal: "Total priced holdings",
+    marketChart: "Holdings by market", marketTotal: "Total priced holdings", marketCenter: "Total",
     marketChartNote: "Based on all holdings we can value, independent of search and filters. Unpriced holdings are excluded from the amount. Priced KONEX and unconfirmed-market holdings remain in the denominator.",
     marketUnavailable: "Market shares cannot be calculated.",
     marketPriced: "{priced}/{total} securities priced",
@@ -802,6 +803,8 @@ function ReadyView({
 
   const marketGroups = useMemo(() => groupHoldingsByMarket(snapshot.holdings), [snapshot.holdings]);
   const allocation = useMemo(() => marketAllocation(snapshot.holdings), [snapshot.holdings]);
+  const allocationSegments = useMemo(() => marketSegments(allocation), [allocation]);
+  const allocationCenter = compactKrw(allocation.total, lang);
   const filteredMarkets = useMemo(() => Object.fromEntries(LISTING_MARKETS.map(market => {
     const { query, quality, sortKey } = marketFilters[market];
     return [market, sortHoldings(filterHoldings(marketGroups[market], query, quality), sortKey)];
@@ -1309,57 +1312,59 @@ function ReadyView({
               </ul>
             )}
           </section>
-
-          {excludedGroups.total > 0 && (
-            <section className="foliotrace-panel foliotrace-excluded" aria-labelledby="foliotrace-excluded-h">
-              <h2 id="foliotrace-excluded-h" className="foliotrace-h3">{t.excludedTitle.replace("{n}", formatCount(excludedGroups.total))}</h2>
-              <dl className="foliotrace-excluded-list">
-                {excludedGroups.rows.map(([label, count]) => (
-                  <div key={label}><dt>{label}</dt><dd className="foliotrace-num">{formatCount(count)}</dd></div>
-                ))}
-              </dl>
-              <p className="foliotrace-note">{excludedFootText}</p>
-              <a className="foliotrace-more-link" href="#foliotrace-holdings" onClick={() => setMarketFilters(current => Object.fromEntries(LISTING_MARKETS.map(market =>
-                  [market, { ...current[market], query: "", quality: "unpriced" }])) as Record<ListingMarket, MarketFilters>)}>
-                {t.excludedView}
-              </a>
-            </section>
-          )}
         </aside>
       </div>
 
-      <section id="foliotrace-holdings" className="foliotrace-block" aria-labelledby="foliotrace-holdings-h">
-        <h2 id="foliotrace-holdings-h" className="foliotrace-h2">
-          {t.tableAll} <span className="foliotrace-count foliotrace-num">{formatCount(snapshot.holdings.length)}</span>
-        </h2>
-        <figure className="foliotrace-market-allocation" aria-labelledby="foliotrace-market-chart-h">
-          <h3 id="foliotrace-market-chart-h" className="foliotrace-h3">{t.marketChart}</h3>
-          <figcaption className="foliotrace-block-hint">{t.marketChartNote}</figcaption>
-          <p className="foliotrace-market-total">{t.marketTotal}: <strong>{breakableValue(formatKrw(allocation.total, lang))}</strong></p>
+      <div className="foliotrace-summary-pair">
+        <figure className="foliotrace-panel foliotrace-market-allocation" aria-labelledby="foliotrace-market-chart-h">
+          <h2 id="foliotrace-market-chart-h" className="foliotrace-h3">{t.marketChart}</h2>
+          <figcaption className="foliotrace-note">{t.marketChartNote}</figcaption>
+          <p className="foliotrace-market-total">{t.marketTotal}: <strong className="foliotrace-num">{breakableValue(formatKrw(allocation.total, lang))}</strong></p>
           {!allocation.available && <p role="status">{t.marketUnavailable}</p>}
-          <ul className="foliotrace-market-bars">
-            {LISTING_MARKETS.filter(market => market === "KOSPI" || market === "KOSDAQ" || allocation.markets[market].count > 0).map(market => {
-              const value = allocation.markets[market];
-              return <li key={market} data-allocation-market={market}>
-                <div className="foliotrace-market-bar-heading">
-                  <strong>{marketLabels[market]}</strong>
-                  <span>{value.percent === null ? "—" : formatPct(value.percent)}</span>
-                  <span className="foliotrace-market-value">{breakableValue(formatKrw(value.amount, lang))}</span>
-                </div>
-                {allocation.available && <div className="foliotrace-market-track" aria-hidden="true">
-                  <span data-market-fill={market} style={{ width: `${value.percent}%` }} />
-                </div>}
-                <small>{t.marketPriced.replace("{priced}", formatCount(value.pricedCount)).replace("{total}", formatCount(value.count))}</small>
-              </li>;
-            })}
-          </ul>
-          <p className="foliotrace-block-hint"><a href={marketSourceUrl} target="_blank" rel="noreferrer">{t.marketReference.replace("{date}", marketReferenceDate)}</a></p>
+          <div className="foliotrace-market-body">
+            <MarketDonut segments={allocationSegments}
+              center={allocationCenter && { label: t.marketCenter, value: allocationCenter.text }} />
+            <ul className="foliotrace-market-legend">
+              {LISTING_MARKETS.filter(market => market === "KOSPI" || market === "KOSDAQ" || allocation.markets[market].count > 0).map(market => {
+                const value = allocation.markets[market];
+                return <li key={market} data-allocation-market={market}>
+                  {allocationSegments.length > 0 && <span className="foliotrace-market-swatch" data-market-swatch={market} aria-hidden="true" />}
+                  <strong className="foliotrace-market-name">{marketLabels[market]}</strong>
+                  <span className="foliotrace-market-pct foliotrace-num">{value.percent === null ? "—" : formatPct(value.percent)}</span>
+                  <span className="foliotrace-market-value foliotrace-num">{breakableValue(formatKrw(value.amount, lang))}</span>
+                  <small className="foliotrace-market-priced">{t.marketPriced.replace("{priced}", formatCount(value.pricedCount)).replace("{total}", formatCount(value.count))}</small>
+                </li>;
+              })}
+            </ul>
+          </div>
+          <p className="foliotrace-block-hint foliotrace-market-source"><a href={marketSourceUrl} target="_blank" rel="noreferrer">{t.marketReference.replace("{date}", marketReferenceDate)}</a></p>
           {referenceAge !== null && referenceAge > MARKET_REFERENCE_MAX_AGE_DAYS && (
             <p className="foliotrace-reference-notice" role="note">{t.marketReferenceOld
               .replace("{days}", formatCount(referenceAge)).replace("{reference}", marketReferenceDate)
               .replace("{valuation}", snapshot.valuationTradeDate ?? "—")}</p>
           )}
         </figure>
+        {excludedGroups.total > 0 && (
+          <section className="foliotrace-panel foliotrace-excluded" aria-labelledby="foliotrace-excluded-h">
+            <h2 id="foliotrace-excluded-h" className="foliotrace-h3">{t.excludedTitle.replace("{n}", formatCount(excludedGroups.total))}</h2>
+            <dl className="foliotrace-excluded-list">
+              {excludedGroups.rows.map(([label, count]) => (
+                <div key={label}><dt>{label}</dt><dd className="foliotrace-num">{formatCount(count)}</dd></div>
+              ))}
+            </dl>
+            <p className="foliotrace-note">{excludedFootText}</p>
+            <a className="foliotrace-more-link foliotrace-excluded-view" href="#foliotrace-holdings" onClick={() => setMarketFilters(current => Object.fromEntries(LISTING_MARKETS.map(market =>
+                [market, { ...current[market], query: "", quality: "unpriced" }])) as Record<ListingMarket, MarketFilters>)}>
+              {t.excludedView}
+            </a>
+          </section>
+        )}
+      </div>
+
+      <section id="foliotrace-holdings" className="foliotrace-block" aria-labelledby="foliotrace-holdings-h">
+        <h2 id="foliotrace-holdings-h" className="foliotrace-h2">
+          {t.tableAll} <span className="foliotrace-count foliotrace-num">{formatCount(snapshot.holdings.length)}</span>
+        </h2>
         {marketTabs && <div className="foliotrace-market-tabs" role="tablist" aria-label={t.marketTabs}>
           {(["KOSPI", "KOSDAQ"] as const).map(market => <button key={market} type="button" role="tab"
             id={`foliotrace-market-tab-${market}`} data-market-tab={market}

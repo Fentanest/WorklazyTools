@@ -102,3 +102,38 @@ export function marketAllocation(holdings: readonly Holding[]) {
   }
   return { total: decimalText(total, scale), available, markets };
 }
+
+export interface MarketSegment {
+  market: ListingMarket;
+  /** Fractions of the full circle, 0..1. Visual geometry only; labels use the exact allocation text. */
+  start: number;
+  end: number;
+}
+
+const SEGMENT_RESOLUTION = 1_000_000n;
+
+/**
+ * Donut geometry from the exact market amounts. Boundaries come from the running
+ * BigInt sum, so slices are contiguous, the first starts at 0 and the last ends at
+ * exactly 1 — the circle always closes on the same total the legend shows, whatever
+ * the two-decimal rounding of each percentage. Markets without a positive amount get
+ * no slice, and an unavailable allocation draws nothing.
+ */
+export function marketSegments(allocation: ReturnType<typeof marketAllocation>): MarketSegment[] {
+  if (!allocation.available) return [];
+  const parts = LISTING_MARKETS.map(market => ({ market, part: decimalParts(allocation.markets[market].amount) }));
+  const scale = Math.max(0, ...parts.map(({ part }) => part?.scale ?? 0));
+  const units = parts.map(({ market, part }) => ({ market, units: part ? part.units * 10n ** BigInt(scale - part.scale) : 0n }));
+  const total = units.reduce((sum, { units }) => sum + units, 0n);
+  if (total <= 0n) return [];
+  const position = (sum: bigint) => Number((sum * SEGMENT_RESOLUTION + total / 2n) / total) / Number(SEGMENT_RESOLUTION);
+  const segments: MarketSegment[] = [];
+  let running = 0n;
+  for (const { market, units: amount } of units) {
+    if (amount <= 0n) continue;
+    const start = position(running);
+    running += amount;
+    segments.push({ market, start, end: position(running) });
+  }
+  return segments;
+}

@@ -323,62 +323,203 @@
   white-space: normal;
 }
 
+/* Market shares and the exclusion summary share one row, 1:1. */
+.foliotrace-summary-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 1.5rem;
+}
+
+/* No exclusions: the market card takes the whole row instead of leaving half empty. */
+.foliotrace-summary-pair > :only-child {
+  grid-column: 1 / -1;
+}
+
 .foliotrace-market-allocation {
-  margin: 1rem 0 0;
-  padding: 1.2rem;
-  border: 1px solid var(--separator, rgba(60, 60, 67, 0.13));
-  border-radius: 18px;
-  background: var(--bg-solid, #ffffff);
+  margin: 0;
+  padding: 1.5rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
 }
 
 .foliotrace-market-total {
-  margin: 0.8rem 0 1rem;
+  margin: 0;
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
 
-.foliotrace-market-bars {
-  display: grid;
-  gap: 1rem;
+/* Capped so a full-row card (no exclusions) keeps each percentage next to its name. */
+.foliotrace-market-body {
+  max-width: 42rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem 1.75rem;
+}
+
+.foliotrace-market-donut {
+  position: relative;
+  flex: 0 0 auto;
+  width: 10.5rem;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+
+.foliotrace-market-donut svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.foliotrace-market-donut circle {
+  fill: none;
+}
+
+.foliotrace-market-donut-track {
+  stroke: var(--bg-muted, rgba(118, 118, 128, 0.08));
+}
+
+.foliotrace-market-donut-gap {
+  stroke: var(--bg-solid, #ffffff);
+  stroke-width: 1.2;
+}
+
+.foliotrace-market-donut [data-market-slice="KOSPI"],
+.foliotrace-market-swatch[data-market-swatch="KOSPI"] {
+  stroke: var(--brand, #e8502f);
+  background: var(--brand, #e8502f);
+}
+
+.foliotrace-market-donut [data-market-slice="KOSDAQ"],
+.foliotrace-market-swatch[data-market-swatch="KOSDAQ"] {
+  stroke: var(--sky, #159bd7);
+  background: var(--sky, #159bd7);
+}
+
+.foliotrace-market-donut [data-market-slice="KONEX"],
+.foliotrace-market-swatch[data-market-swatch="KONEX"] {
+  stroke: var(--tool-icon-utility-fg, #947340);
+  background: var(--tool-icon-utility-fg, #947340);
+}
+
+.foliotrace-market-donut [data-market-slice="UNKNOWN"],
+.foliotrace-market-swatch[data-market-swatch="UNKNOWN"] {
+  stroke: var(--label-tertiary, #909098);
+  background: var(--label-tertiary, #909098);
+}
+
+/* The hole is 66% of the ring; the summary stays inside it at any language. */
+.foliotrace-market-donut-center {
+  position: absolute;
+  inset: 22%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.foliotrace-market-donut-center small {
+  font-size: 0.72rem;
+  color: var(--label-secondary, #636369);
+}
+
+.foliotrace-market-donut-center strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--label, #18181b);
+}
+
+.foliotrace-market-legend {
+  flex: 1 1 14rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.foliotrace-market-bar-heading {
-  display: flex;
+.foliotrace-market-legend > li {
+  display: grid;
+  grid-template-columns: 0.7rem minmax(0, 1fr) auto;
   align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  font-variant-numeric: tabular-nums;
+  gap: 0.1rem 0.6rem;
+  font-size: 0.88rem;
 }
 
-.foliotrace-market-value {
-  margin-left: auto;
+.foliotrace-market-swatch {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: center;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+}
+
+.foliotrace-market-name {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.foliotrace-market-bars small {
+.foliotrace-market-pct {
+  grid-column: 3;
+  grid-row: 1;
+  font-weight: 700;
+  text-align: right;
+}
+
+.foliotrace-market-value,
+.foliotrace-market-priced {
+  grid-column: 2 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Exact amounts wrap at digit groups instead of overflowing the narrow column. */
+.foliotrace-market-legend .foliotrace-market-value {
+  white-space: normal;
+  text-align: left;
+  color: var(--label, #18181b);
+}
+
+.foliotrace-market-priced {
+  font-size: 0.78rem;
   color: var(--label-secondary, #636369);
 }
 
-.foliotrace-market-track {
-  overflow: hidden;
-  height: 0.55rem;
-  margin: 0.35rem 0;
-  border-radius: 99px;
-  background: var(--bg-muted, rgba(118, 118, 128, 0.08));
+.foliotrace-market-source {
+  margin: auto 0 0;
 }
 
-.foliotrace-market-track > span {
-  display: block;
-  height: 100%;
-  background: var(--brand-on-bg, var(--brand, #e8502f));
+.foliotrace-excluded-view {
+  margin-top: auto;
 }
 
-.foliotrace-market-track > [data-market-fill="KOSDAQ"],
-.foliotrace-market-track > [data-market-fill="KONEX"],
-.foliotrace-market-track > [data-market-fill="UNKNOWN"] {
-  background: var(--label-secondary, #636369);
+@media (max-width: 900px) {
+  .foliotrace-summary-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .foliotrace-market-allocation {
+    padding: 1.25rem;
+  }
+  .foliotrace-market-donut {
+    width: 9.5rem;
+  }
 }
 
 @media (max-width: 900px) {

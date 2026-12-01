@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import type { Holding } from '../../src/features/foliotrace/contracts.ts';
 import { validSnapshot } from '../../src/features/foliotrace/data/loadSnapshot.ts';
-import { groupHoldingsByMarket, marketAllocation, marketOf, marketReferenceAgeDays, MARKET_REFERENCE_MAX_AGE_DAYS } from '../../src/features/foliotrace/ui/markets.ts';
+import { groupHoldingsByMarket, marketAllocation, marketOf, marketReferenceAgeDays, marketSegments, MARKET_REFERENCE_MAX_AGE_DAYS } from '../../src/features/foliotrace/ui/markets.ts';
 
 function holding(stockCode: string, estimatedValue: string | null): Holding {
   return { stockCode, estimatedValue } as Holding;
@@ -73,4 +73,24 @@ test('market reference age is measured against valuation day in UTC, with a stri
   assert.equal(marketReferenceAgeDays('2026-11-02', '2026-11-03'), 0);
   assert.equal(marketReferenceAgeDays(null), null);
   assert.equal(marketReferenceAgeDays('2026-02-30'), null);
+});
+
+test('donut slices close the circle on the published total, including a thin KOSDAQ slice', () => {
+  // Shape of the published 2026-12 snapshot: KOSPI 97.81%, KOSDAQ 2.19%, no KONEX/other value.
+  const result = marketAllocation([holding('005930', '321300550512087'), holding('086520', '7210794705560'), holding('005935', null)]);
+  assert.equal(result.markets.KOSDAQ.percent, '2.19');
+  const segments = marketSegments(result);
+  assert.deepEqual(segments.map(s => s.market), ['KOSPI', 'KOSDAQ']);
+  assert.equal(segments[0].start, 0); assert.equal(segments[1].end, 1);
+  assert.equal(segments[0].end, segments[1].start);
+  assert.ok(Math.abs(segments[1].end - segments[1].start - 0.0219) < 0.0001);
+});
+
+test('donut slices follow every priced market in the fixture and draw nothing when shares are unavailable', () => {
+  const snapshot = JSON.parse(readFileSync(new URL('../fixtures/foliotrace/market-holdings.json', import.meta.url), 'utf8'));
+  const segments = marketSegments(marketAllocation(snapshot.holdings));
+  assert.deepEqual(segments.map(s => s.market), ['KOSPI', 'KOSDAQ', 'KONEX', 'UNKNOWN']);
+  for (let i = 1; i < segments.length; i++) assert.equal(segments[i].start, segments[i - 1].end);
+  assert.equal(segments[0].start, 0); assert.equal(segments.at(-1)?.end, 1);
+  assert.deepEqual(marketSegments(marketAllocation([holding('005930', null)])), []);
 });
