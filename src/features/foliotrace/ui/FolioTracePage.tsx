@@ -43,7 +43,7 @@ import {
   formatCount,
   formatKrw,
   formatPct,
-  formatPctShort,
+  formatPercentagePoint,
   formatQty,
   hasReceiptNo,
   holdingKeyOf,
@@ -584,9 +584,9 @@ const EVENT_KIND: Record<Lang, Record<FilingEvent["kind"], string>> = {
   },
 };
 
-function observedPercent(value: string | null, kind?: Holding["ownershipNumericKind"], short = false): string {
+function observedPercent(value: string | null, kind?: Holding["ownershipNumericKind"], lang: Lang = "ko"): string {
   if (value === null) return "—";
-  const rendered = short ? formatPctShort(value) : formatPct(value);
+  const rendered = formatPct(value, lang);
   if (kind === "lower_bound") return `≥${rendered}`;
   if (kind === "upper_bound") return `≤${rendered}`;
   if (kind === "estimated") return `≈${rendered}`;
@@ -595,11 +595,11 @@ function observedPercent(value: string | null, kind?: Holding["ownershipNumericK
 
 /** Tooltip for an ownership figure: value, its basis, and the filed percentage when they differ. */
 function ownershipTitle(h: Holding, lang: Lang): string {
-  const parts = [observedPercent(h.companyOwnershipPercent, h.ownershipNumericKind)];
+  const parts = [observedPercent(h.companyOwnershipPercent, h.ownershipNumericKind, lang)];
   const basis = ratioBasisLabel(h.ratioBasisKind ?? null, lang);
   if (basis) parts.push(basis);
   if (h.reportedCompanyOwnershipPercent != null) {
-    parts.push(`${STR[lang].reportedOriginal} ${formatPct(h.reportedCompanyOwnershipPercent)}` +
+    parts.push(`${STR[lang].reportedOriginal} ${formatPct(h.reportedCompanyOwnershipPercent, lang)}` +
       (reportedIsCombinedBasis(h.ratioBasisKind, h.ratioDenominatorReport, h.securityKind === "preferred") ? ` ${STR[lang].reportedCombinedBasis}` : ""));
   }
   const cancellation = denominatorCancellationLabel(h.ratioDenominatorCancellationReceipts, lang);
@@ -610,11 +610,11 @@ function ownershipTitle(h: Holding, lang: Lang): string {
 }
 
 function eventOwnershipTitle(event: FilingEvent, lang: Lang): string {
-  const parts = [observedPercent(event.companyOwnershipPercent, event.numericKind)];
+  const parts = [observedPercent(event.companyOwnershipPercent, event.numericKind, lang)];
   const basis = ratioBasisLabel(event.ratioBasisKind ?? null, lang);
   if (basis) parts.push(basis);
   if (event.reportedCompanyOwnershipPercent != null) {
-    parts.push(`${STR[lang].reportedOriginal} ${formatPct(event.reportedCompanyOwnershipPercent)}` +
+    parts.push(`${STR[lang].reportedOriginal} ${formatPct(event.reportedCompanyOwnershipPercent, lang)}` +
       (reportedIsCombinedBasis(event.ratioBasisKind, event.ratioDenominatorReport, false) ? ` ${STR[lang].reportedCombinedBasis}` : ""));
   }
   const cancellation = denominatorCancellationLabel(event.ratioDenominatorCancellationReceipts, lang);
@@ -1044,18 +1044,18 @@ function ReadyView({
                   return (
                     <li key={holdingKey(h)}>
                       <button type="button" className="foliotrace-mrow" onClick={() => setSelectedCode(holdingKey(h))}
-                        title={`${ownershipTitle(h, lang)} · ${formatPct(h.portfolioWeightPercent)}`}>
+                        title={`${ownershipTitle(h, lang)} · ${formatPct(h.portfolioWeightPercent, lang)}`}>
                         <span className="foliotrace-mrow-name">{h.name} <span className="foliotrace-code-plain foliotrace-num">{h.stockCode}</span></span>
                         <span className="foliotrace-mrow-value foliotrace-num">{amountText(h)}</span>
                         <span className="foliotrace-mrow-sub foliotrace-num">
                           <FilingChangeValue value={`${formatQty(h.quantity)}${lang === "ko" ? t.mQty : ` ${t.mQty}`}`}
                             direction={change?.quantity ?? null} delta={change?.quantityDelta ?? null} metric="quantity" lang={lang} />
                           {" · "}{t.mOwn}{" "}
-                          <FilingChangeValue value={observedPercent(h.companyOwnershipPercent, h.ownershipNumericKind, true)}
+                          <FilingChangeValue value={observedPercent(h.companyOwnershipPercent, h.ownershipNumericKind, lang)}
                             direction={change?.ownership ?? null} delta={change?.ownershipDelta ?? null}
                             basisChanged={filingBasisChanges.get(h) === true} metric="ownership" lang={lang} />
                         </span>
-                        <span className="foliotrace-mrow-weight foliotrace-num">{t.mWeight} {formatPctShort(h.portfolioWeightPercent)}</span>
+                        <span className="foliotrace-mrow-weight foliotrace-num">{t.mWeight} {formatPct(h.portfolioWeightPercent, lang)}</span>
                         <span className="foliotrace-mrow-note">{t.colClose}: {h.quote ? `${formatKrw(h.quote.close, lang)} · ${h.quote.tradeDate}` : "—"}</span>
                         <span className="foliotrace-mrow-note">{t.colHoldingDate}: {h.holdingDate ?? t.unknownDate} · {t.eventReceipt}: {h.receiptDate}</span>
                         {h.quantityAdjustment && (
@@ -1104,7 +1104,7 @@ function ReadyView({
                               delta={filingChanges.get(h)?.quantityDelta ?? null} metric="quantity" lang={lang} />
                           </td>
                           <td className="foliotrace-num" title={ownershipTitle(h, lang)}>
-                            <FilingChangeValue value={observedPercent(h.companyOwnershipPercent, h.ownershipNumericKind, true)}
+                            <FilingChangeValue value={observedPercent(h.companyOwnershipPercent, h.ownershipNumericKind, lang)}
                               direction={filingChanges.get(h)?.ownership ?? null} delta={filingChanges.get(h)?.ownershipDelta ?? null}
                               basisChanged={filingBasisChanges.get(h) === true} metric="ownership" lang={lang} />
                           </td>
@@ -1114,7 +1114,7 @@ function ReadyView({
                           <td className="foliotrace-num foliotrace-strong foliotrace-col-value" title={h.estimatedValue === null ? undefined : formatKrw(h.estimatedValue, lang)}>
                             {amountText(h)}
                           </td>
-                          <td className="foliotrace-num foliotrace-col-weight" title={formatPct(h.portfolioWeightPercent)}>{formatPctShort(h.portfolioWeightPercent)}</td>
+                          <td className="foliotrace-num foliotrace-col-weight" title={formatPct(h.portfolioWeightPercent, lang)}>{formatPct(h.portfolioWeightPercent, lang)}</td>
                           <td className="foliotrace-receipt-date foliotrace-col-date" title={`${t.eventReceipt}: ${h.receiptDate}`}>{h.holdingDate ?? t.unknownDate}</td>
                         </tr>
                       );
@@ -1263,10 +1263,10 @@ function ReadyView({
                       {h.name} <span className="foliotrace-code-plain foliotrace-num">{h.stockCode}</span>
                       {h.quantityAssumption && <small className="foliotrace-row-reason">{quantityAssumptionTitle(h.quantityAssumption.code, lang)}</small>}
                     </span>
-                    <span className="foliotrace-bar-track" role="img" aria-label={`${h.name} ${formatPct(h.portfolioWeightPercent)}`}>
+                    <span className="foliotrace-bar-track" role="img" aria-label={`${h.name} ${formatPct(h.portfolioWeightPercent, lang)}`}>
                       <span className="foliotrace-bar-fill" style={{ width: `${maxWeight > 0 ? (w / maxWeight) * 100 : 0}%` }} />
                     </span>
-                    <span className="foliotrace-num foliotrace-bar-value" title={formatPct(h.portfolioWeightPercent)}>{formatPctShort(h.portfolioWeightPercent)}</span>
+                    <span className="foliotrace-num foliotrace-bar-value" title={formatPct(h.portfolioWeightPercent, lang)}>{formatPct(h.portfolioWeightPercent, lang)}</span>
                     <span className="foliotrace-num foliotrace-bar-amount">{amountText(h)}</span>
                   </li>
                 );
@@ -1302,7 +1302,7 @@ function ReadyView({
                       <span className="foliotrace-recent-value foliotrace-num">
                         <span><FilingChangeValue value={`${formatQty(event.quantity)}${lang === "ko" ? "주" : " shares"}`}
                           direction={change?.quantity ?? null} delta={change?.quantityDelta ?? null} metric="quantity" lang={lang} /></span>
-                        <span title={eventOwnershipTitle(event, lang)}><FilingChangeValue value={observedPercent(event.companyOwnershipPercent, event.numericKind, true)}
+                        <span title={eventOwnershipTitle(event, lang)}><FilingChangeValue value={observedPercent(event.companyOwnershipPercent, event.numericKind, lang)}
                           direction={change?.ownership ?? null} delta={change?.ownershipDelta ?? null}
                           basisChanged={eventBasisChanges.get(event) === true} metric="ownership" lang={lang} /></span>
                       </span>
@@ -1330,7 +1330,7 @@ function ReadyView({
                 return <li key={market} data-allocation-market={market}>
                   {allocationSegments.length > 0 && <span className="foliotrace-market-swatch" data-market-swatch={market} aria-hidden="true" />}
                   <strong className="foliotrace-market-name">{marketLabels[market]}</strong>
-                  <span className="foliotrace-market-pct foliotrace-num">{value.percent === null ? "—" : formatPct(value.percent)}</span>
+                  <span className="foliotrace-market-pct foliotrace-num">{value.percent === null ? "—" : value.belowMinPercent ? formatPct("0.001", lang) : formatPct(value.percent, lang)}</span>
                   <span className="foliotrace-market-value foliotrace-num">{breakableValue(formatKrw(value.amount, lang))}</span>
                   <small className="foliotrace-market-priced">{t.marketPriced.replace("{priced}", formatCount(value.pricedCount)).replace("{total}", formatCount(value.count))}</small>
                 </li>;
@@ -1424,10 +1424,10 @@ function ReadyView({
                   <div className="foliotrace-event-values">
                     <span>{t.eventQuantity}: <span className="foliotrace-num"><FilingChangeValue value={event.quantity === null ? t.eventUnknown : formatQty(event.quantity)}
                       direction={change?.quantity ?? null} delta={change?.quantityDelta ?? null} metric="quantity" lang={lang} /></span></span>
-                    <span>{t.eventOwnership}: <span className="foliotrace-num" title={eventOwnershipTitle(event, lang)}><FilingChangeValue value={event.companyOwnershipPercent === null ? t.eventUnknown : observedPercent(event.companyOwnershipPercent, event.numericKind)}
+                    <span>{t.eventOwnership}: <span className="foliotrace-num" title={eventOwnershipTitle(event, lang)}><FilingChangeValue value={event.companyOwnershipPercent === null ? t.eventUnknown : observedPercent(event.companyOwnershipPercent, event.numericKind, lang)}
                       direction={change?.ownership ?? null} delta={change?.ownershipDelta ?? null}
                       basisChanged={eventBasisChanges.get(event) === true} metric="ownership" lang={lang} /></span></span>
-                    {event.percentagePointChange != null && <span>{t.eventPointChange.replace("{amount}", String(event.percentagePointChange))}</span>}
+                    {event.percentagePointChange != null && <span>{t.eventPointChange.replace("{amount}", formatPercentagePoint(event.percentagePointChange, lang))}</span>}
                   </div>
                   {event.ratioDenominatorCancellationReceipts && (
                     <small className="foliotrace-row-reason">{denominatorCancellationLabel(event.ratioDenominatorCancellationReceipts, lang)}</small>
@@ -1576,11 +1576,11 @@ function ReadyView({
               </div>
               <div>
                 <dt>{t.colWeight}</dt>
-                <dd className="foliotrace-num">{formatPct(selected.portfolioWeightPercent)}</dd>
+                <dd className="foliotrace-num">{formatPct(selected.portfolioWeightPercent, lang)}</dd>
               </div>
               <div>
                 <dt>{t.colOwnership}</dt>
-                <dd className="foliotrace-num" title={ownershipTitle(selected, lang)}><FilingChangeValue value={observedPercent(selected.companyOwnershipPercent, selected.ownershipNumericKind)}
+                <dd className="foliotrace-num" title={ownershipTitle(selected, lang)}><FilingChangeValue value={observedPercent(selected.companyOwnershipPercent, selected.ownershipNumericKind, lang)}
                   direction={filingChanges.get(selected)?.ownership ?? null} delta={filingChanges.get(selected)?.ownershipDelta ?? null}
                   basisChanged={filingBasisChanges.get(selected) === true} metric="ownership" lang={lang} /></dd>
               </div>
@@ -1605,7 +1605,7 @@ function ReadyView({
                     )}
                     {selected.reportedCompanyOwnershipPercent != null && (
                       <small className="foliotrace-row-reason">
-                        {t.reportedOriginal} {formatPct(selected.reportedCompanyOwnershipPercent)}
+                        {t.reportedOriginal} {formatPct(selected.reportedCompanyOwnershipPercent, lang)}
                         {reportedIsCombinedBasis(selected.ratioBasisKind, selected.ratioDenominatorReport, selected.securityKind === "preferred") ? ` ${t.reportedCombinedBasis}` : ""}
                       </small>
                     )}
@@ -1650,7 +1650,7 @@ function ReadyView({
               )}
               {(selected.observationStatus === "verified_scoped" || selected.observationStatus === "same_basis_conflict") && selected.directBaseline && (
                 <div><dt>{t.directBaseline}</dt><dd>
-                  {selected.directBaseline.ownershipPercent === null ? "—" : formatPct(selected.directBaseline.ownershipPercent)}
+                  {selected.directBaseline.ownershipPercent === null ? "—" : formatPct(selected.directBaseline.ownershipPercent, lang)}
                   {` · ${t.detailHoldingDate}: ${selected.directBaseline.holdingDate ?? t.unknownDate}`}
                   {selected.directBaseline.receiptDate && ` · ${t.eventReceipt}: ${selected.directBaseline.receiptDate}`}
                   <small className="foliotrace-row-reason">{selected.observationStatus === "same_basis_conflict" ? t.verifiedObservationConflict : t.issuerScopeComparison}</small>
@@ -1668,7 +1668,7 @@ function ReadyView({
                       </small>}
                   </dd></div>
                   <div><dt>{t.directBaseline}</dt><dd>
-                    {selected.directBaseline?.ownershipPercent == null ? "—" : formatPct(selected.directBaseline.ownershipPercent)}
+                    {selected.directBaseline?.ownershipPercent == null ? "—" : formatPct(selected.directBaseline.ownershipPercent, lang)}
                     {` · ${t.detailHoldingDate}: ${selected.directBaseline?.holdingDate ?? t.unknownDate}`}
                     {selected.directBaseline?.receiptDate && ` · ${t.eventReceipt}: ${selected.directBaseline.receiptDate}`}
                     <small className="foliotrace-row-reason">{t.issuerScopeComparison}</small>
@@ -1732,7 +1732,7 @@ function ReadyView({
                 <h3 className="foliotrace-detail-h3">{t.verifiedObservationTitle}</h3>
                 {selectedObservations.map((observation) => (
                   <p key={observation.observationKey}>
-                    {observation.basisDate} · {observedPercent(observation.ownershipPercent, observation.numericKind)}
+                    {observation.basisDate} · {observedPercent(observation.ownershipPercent, observation.numericKind, lang)}
                     {" · "}{observation.reason === "same_basis_conflict" ? t.verifiedObservationConflict :
                       observation.reason === "direct_basis_unverified" ? t.directBasisPending :
                       observation.appliedToHolding ? t.verifiedObservationApplied : t.verifiedObservationPending}

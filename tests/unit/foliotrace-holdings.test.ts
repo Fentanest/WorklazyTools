@@ -14,6 +14,7 @@ import {
   formatKstTimestamp,
   formatPctShort,
   formatPct,
+  formatPercentagePoint,
   formatQty,
   hasReceiptNo,
   holdingStatus,
@@ -89,14 +90,33 @@ test("financial display preserves >2^53 decimal strings exactly", () => {
   assert.equal(formatKrw("9007199254740993", "ko"), "₩9,007,199,254,740,993");
   assert.equal(formatKrw("9007199254740993", "en"), "₩9,007,199,254,740,993");
   assert.equal(formatQty("9007199254740993"), "9,007,199,254,740,993");
-  assert.equal(formatPct("9007199254740993"), "9,007,199,254,740,993%");
+  assert.equal(formatPct("9007199254740993"), "9,007,199,254,740,993.00%");
 });
 
-test("financial display preserves fractional digits without rounding", () => {
-  assert.equal(formatKrw("1234567.891", "ko"), "₩1,234,567.891");
-  assert.equal(formatQty("1000.5000"), "1,000.5000");
-  assert.equal(formatPct("12.3456"), "12.3456%");
+test("screen percents round to two decimals (real public values 9.949702, 0.000264)", () => {
+  assert.equal(formatPct("12.3456"), "12.35%");
   assert.equal(formatPct("6.10"), "6.10%");
+  assert.equal(formatPct("9.949702"), "9.95%");
+  assert.equal(formatPct("28.298641"), "28.30%");
+  assert.equal(formatPct("9.2"), "9.20%");
+  assert.equal(formatPct("0.005"), "0.01%");
+  assert.equal(formatPct("9.995"), "10.00%");
+  assert.equal(formatPct("0"), "0.00%");
+  assert.equal(formatPct("-0.00"), "0.00%");
+  assert.equal(formatPct("0.004"), "0.01% 미만");
+  assert.equal(formatPct("0.000264"), "0.01% 미만");
+  assert.equal(formatPct("0.004", "en"), "<0.01%");
+  assert.equal(formatPct("0.000264", "en"), "<0.01%");
+  assert.equal(formatPct("-0.004"), "−0.01% 미만");
+  assert.equal(formatPct("-0.004", "en"), "−<0.01%");
+  assert.equal(formatPctShort("9.949702"), "9.95%");
+  assert.equal(formatPctShort("0.000264"), "0.01% 미만");
+  assert.equal(formatPercentagePoint("0.25", "ko"), "0.25");
+  assert.equal(formatPercentagePoint("0", "ko"), "0.00");
+  assert.equal(formatPercentagePoint("0.001", "ko"), "0.01 미만");
+  assert.equal(formatPercentagePoint("-0.001", "ko"), "−0.01 미만");
+  assert.equal(formatPercentagePoint("0.001", "en"), "<0.01");
+  assert.equal(formatPercentagePoint("-0.001", "en"), "−<0.01");
 });
 
 test("quantity and won labels omit only all-zero fractional digits", () => {
@@ -104,7 +124,7 @@ test("quantity and won labels omit only all-zero fractional digits", () => {
   assert.equal(formatKrw("114196460716685.0", "ko"), "₩114,196,460,716,685");
   assert.equal(formatKrw("114196460716685.000", "en"), "₩114,196,460,716,685");
   assert.equal(formatQty("2120278.010"), "2,120,278.010");
-  assert.equal(formatPct("5.0"), "5.0%");
+  assert.equal(formatPct("5.0"), "5.00%");
 });
 
 test("financial display renders null and non-decimal input as em-dash, never NaN", () => {
@@ -480,7 +500,8 @@ test("short percent rounds half up on the string and counts get separators", () 
   assert.equal(formatPctShort("7.76447"), "7.76%");
   assert.equal(formatPctShort("7.765"), "7.77%");
   assert.equal(formatPctShort("9.995"), "10.00%");
-  assert.equal(formatPctShort("0.004"), "0.00%");
+  assert.equal(formatPctShort("0.004"), "0.01% 미만");
+  assert.equal(formatPctShort("0.004", "en"), "<0.01%");
   assert.equal(formatPctShort("9"), "9.00%");
   assert.equal(formatPctShort(null), "—");
   assert.equal(formatCount(1175), "1,175");

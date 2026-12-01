@@ -126,7 +126,8 @@ try {
       holdings: snapshot.holdings.map(h => ({ ...h, estimatedValue: null, portfolioWeightPercent: null, quote: null, valuationExclusionReason: 'corporate_action_pending' })) };
     const { page, context, errors } = await setup('en', 'light-coral', false, data);
     try {
-      assert.equal(await page.locator('.foliotrace-market-track').count(), 0);
+      assert.equal(await page.locator('.foliotrace-market-donut').count(), 0);
+      assert.equal(await page.locator('[data-market-swatch]').count(), 0);
       assert.match(await page.locator('.foliotrace-market-allocation').innerText(), /Market shares cannot be calculated/);
       assert.equal(await page.locator('.foliotrace-result-count .foliotrace-num').allTextContents().then(values => values.reduce((a, b) => a + +b, 0)), 6);
       assert.deepEqual(errors, []);

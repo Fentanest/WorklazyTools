@@ -89,6 +89,15 @@ test("exact signed differences use shares and percentage points in both language
   assert.equal(formatFilingDelta("59757", "quantity", "ko"), "+59,757주");
   assert.equal(formatFilingDelta("-18774", "quantity", "en"), "−18,774 shares");
   assert.equal(formatFilingDelta("-0.13", "ownership", "ko"), "−0.13%p");
+  assert.equal(formatFilingDelta("-0.024562", "ownership", "ko"), "−0.02%p");
+  assert.equal(formatFilingDelta("0.006592", "ownership", "ko"), "+0.01%p");
+  assert.equal(formatFilingDelta("-0.2", "ownership", "ko"), "−0.20%p");
+  assert.equal(formatFilingDelta("0.001984", "ownership", "ko"), "+0.01%p 미만");
+  assert.equal(formatFilingDelta("0.001984", "ownership", "en"), "+<0.01%p");
+  assert.equal(formatFilingDelta("-0.004606", "ownership", "ko"), "−0.01%p 미만");
+  assert.equal(formatFilingDelta("-0.004606", "ownership", "en"), "−<0.01%p");
+  assert.equal(formatFilingDelta("0", "ownership", "ko"), "0%p");
+  assert.equal(formatFilingDelta("0.00", "ownership", "en"), "0%p");
   assert.equal(formatFilingDelta("0", "quantity", "ko"), "0주");
   assert.equal(filingDeltaLabel("59757", "quantity", "ko"), "수량 +59,757주");
   assert.equal(filingDeltaLabel("-0.13", "ownership", "en"), "Ownership −0.13%p");

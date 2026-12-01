@@ -52,6 +52,14 @@ test('unknown market value stays in the denominator; null prices do not become z
   assert.equal(result.markets.KOSPI.count, 2); assert.equal(result.markets.KOSPI.pricedCount, 1);
 });
 
+test('a dust-size market amount flags below-minimum instead of showing 0.00%', () => {
+  const result = marketAllocation([holding('005930', '100000'), holding('086520', '1')]);
+  assert.equal(result.available, true);
+  assert.equal(result.markets.KOSDAQ.percent, '0.00');
+  assert.equal(result.markets.KOSDAQ.belowMinPercent, true);
+  assert.equal(result.markets.KOSPI.belowMinPercent, false);
+});
+
 test('zero, unavailable and negative amounts do not fabricate a usable percentage', () => {
   for (const rows of [[], [holding('005930', null)], [holding('005930', '0')], [holding('005930', '-1'), holding('086520', '2')]]) {
     const result = marketAllocation(rows); assert.equal(result.available, false);

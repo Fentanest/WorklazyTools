@@ -71,6 +71,7 @@ export interface MarketValue {
   pricedCount: number;
   amount: string;
   percent: string | null;
+  belowMinPercent: boolean;
 }
 
 /** Full unfiltered portfolio; money and percent text use scaled integers, never floating point. */
@@ -84,7 +85,7 @@ export function marketAllocation(holdings: readonly Holding[]) {
   }
   const units: Record<ListingMarket, bigint> = { KOSPI: 0n, KOSDAQ: 0n, KONEX: 0n, UNKNOWN: 0n };
   const markets: Record<ListingMarket, MarketValue> = Object.fromEntries(LISTING_MARKETS.map(market =>
-    [market, { count: 0, pricedCount: 0, amount: '0', percent: null }])) as Record<ListingMarket, MarketValue>;
+    [market, { count: 0, pricedCount: 0, amount: '0', percent: null, belowMinPercent: false }])) as Record<ListingMarket, MarketValue>;
   const byCorp = marketByCorpCode(holdings);
   for (let i = 0; i < holdings.length; i++) {
     const market = marketOfHolding(holdings[i], byCorp), part = parts[i];
@@ -98,6 +99,7 @@ export function marketAllocation(holdings: readonly Holding[]) {
     if (available) {
       const percent = (units[market] * 10000n + total / 2n) / total;
       markets[market].percent = `${percent / 100n}.${(percent % 100n).toString().padStart(2, '0')}`;
+      markets[market].belowMinPercent = units[market] > 0n && percent === 0n;
     }
   }
   return { total: decimalText(total, scale), available, markets };

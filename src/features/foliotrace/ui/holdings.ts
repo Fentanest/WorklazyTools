@@ -132,24 +132,63 @@ export function formatCount(value: number): string {
   return groupInt(String(Math.trunc(value)));
 }
 
+/** True when the parsed decimal is not exactly zero (any nonzero digit). */
+function isNonZeroDecimal(parsed: ParsedDecimal): boolean {
+  return /[1-9]/.test(parsed.int) || /[1-9]/.test(parsed.frac);
+}
+
+/** Absolute value scaled by 100, rounded half up on the decimal string. */
+function roundAbsToTwo(parsed: ParsedDecimal): string {
+  const digits = BigInt(parsed.int + parsed.frac.padEnd(2, "0").slice(0, 2));
+  const roundUp = parsed.frac.length > 2 && parsed.frac.charCodeAt(2) >= 53;
+  return (roundUp ? digits + 1n : digits).toString();
+}
+
+function renderRoundedTwo(scaled: string): string {
+  const padded = scaled.padStart(3, "0");
+  return `${groupInt(padded.slice(0, -2))}.${padded.slice(-2)}`;
+}
+
 /**
  * Percent with exactly 2 decimals, rounded half up on the decimal string.
  * Display only: the exact value belongs in a title/tooltip and the detail sheet.
+ * A nonzero value that rounds to 0.00 reads as below-minimum ("0.01% 미만").
  */
-export function formatPctShort(value: string | null): string {
+export function formatPct(value: string | null, lang: Lang = "ko"): string {
   const parsed = parseDecimal(value);
   if (parsed === null) return "—";
-  const digits = BigInt(parsed.int + parsed.frac.padEnd(2, "0").slice(0, 2));
-  const roundUp = parsed.frac.length > 2 && parsed.frac.charCodeAt(2) >= 53;
-  const scaled = (roundUp ? digits + 1n : digits).toString().padStart(3, "0");
-  const neg = parsed.neg && scaled !== "000";
-  return `${neg ? "-" : ""}${groupInt(scaled.slice(0, -2))}.${scaled.slice(-2)}%`;
+  if (!isNonZeroDecimal(parsed)) return "0.00%";
+  const scaled = roundAbsToTwo(parsed);
+  if (scaled === "0") {
+    return parsed.neg
+      ? (lang === "ko" ? "−0.01% 미만" : "−<0.01%")
+      : (lang === "ko" ? "0.01% 미만" : "<0.01%");
+  }
+  const text = `${renderRoundedTwo(scaled)}%`;
+  return parsed.neg ? `−${text}` : text;
 }
 
-export function formatPct(value: string | null): string {
+/** Unified with formatPct: every percent label shares the two-decimal rule. */
+export function formatPctShort(value: string | null, lang: Lang = "ko"): string {
+  return formatPct(value, lang);
+}
+
+/**
+ * Percentage-point change (event.percentagePointChange) with 2 decimals.
+ * Below-minimum nonzero values read "0.01 미만" (ko) / "<0.01" (en).
+ */
+export function formatPercentagePoint(value: string | null, lang: Lang): string {
   const parsed = parseDecimal(value);
   if (parsed === null) return "—";
-  return `${renderExact(parsed)}%`;
+  if (!isNonZeroDecimal(parsed)) return "0.00";
+  const scaled = roundAbsToTwo(parsed);
+  if (scaled === "0") {
+    return parsed.neg
+      ? (lang === "ko" ? "−0.01 미만" : "−<0.01")
+      : (lang === "ko" ? "0.01 미만" : "<0.01");
+  }
+  const text = renderRoundedTwo(scaled);
+  return parsed.neg ? `−${text}` : text;
 }
 
 export function formatQty(value: string | null): string {
@@ -204,9 +243,22 @@ function deltaDirection(delta: string | null): FilingChangeDirection {
 }
 
 export function formatFilingDelta(delta: string, metric: "quantity" | "ownership", lang: Lang): string {
-  const sign = delta.startsWith("-") ? "−" : delta === "0" ? "" : "+";
-  const amount = formatQty(delta.replace(/^-/, ""));
-  return `${sign}${amount}${metric === "ownership" ? "%p" : lang === "ko" ? "주" : " shares"}`;
+  if (metric === "quantity") {
+    const sign = delta.startsWith("-") ? "−" : delta === "0" ? "" : "+";
+    const amount = formatQty(delta.replace(/^-/, ""));
+    return `${sign}${amount}${lang === "ko" ? "주" : " shares"}`;
+  }
+  const parsed = parseDecimal(delta);
+  if (parsed === null) return "—";
+  if (!isNonZeroDecimal(parsed)) return "0%p";
+  const scaled = roundAbsToTwo(parsed);
+  if (scaled === "0") {
+    return parsed.neg
+      ? (lang === "ko" ? "−0.01%p 미만" : "−<0.01%p")
+      : (lang === "ko" ? "+0.01%p 미만" : "+<0.01%p");
+  }
+  const text = `${renderRoundedTwo(scaled)}%p`;
+  return parsed.neg ? `−${text}` : `+${text}`;
 }
 
 export function filingDeltaLabel(delta: string, metric: "quantity" | "ownership", lang: Lang): string {
@@ -357,7 +409,7 @@ export function titleFiguresText(
   const qty = parseDecimal(figure.titleQuantity);
   const ratio = parseDecimal(figure.titleCompanyOwnershipPercent);
   if (qty === null || ratio === null) return null;   // malformed strings never render
-  return `${TITLE_FILING_FIGURES[lang]} ${renderAmount(qty)}${lang === "ko" ? "주" : " shares"}·${renderExact(ratio)}%`;
+  return `${TITLE_FILING_FIGURES[lang]} ${renderAmount(qty)}${lang === "ko" ? "주" : " shares"}·${formatPct(figure.titleCompanyOwnershipPercent, lang)}`;
 }
 
 /** Raw reported events only; corrections, first reports and indirect estimates stay neutral. */
