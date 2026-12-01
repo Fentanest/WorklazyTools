@@ -121,10 +121,13 @@ test('history copy and sources expose no methodology wording', () => {
   assert.equal(HISTORY_COPY.en.amount, 'Value (KRW)');
   for (const lang of ['ko', 'en'] as const)
     for (const text of Object.values(HISTORY_COPY[lang])) assert.doesNotMatch(text, /방법|Method/);
-  for (const file of ['src/features/foliotrace/ui/HistoryChart.tsx', 'src/features/foliotrace/ui/history.ts',
-    'src/locales/ko/guides.json', 'src/locales/en/guides.json']) {
+  for (const file of ['src/features/foliotrace/ui/HistoryChart.tsx', 'src/features/foliotrace/ui/history.ts']) {
     const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
-    if (!source.includes('foliotrace')) continue;
-    assert.doesNotMatch(source, /createSeriesMarkers|tooltipMethod|foliotrace-method-changes|평가 방법|방법 3|방법 2|Valuation method|Method 3|method-3/);
+    assert.doesNotMatch(source, /createSeriesMarkers|tooltipMethod|foliotrace-method-changes|평가 방법|방법 3|방법 2|Valuation method|Method 3|method-3/i);
+  }
+  for (const file of ['src/locales/ko/guides.json', 'src/locales/en/guides.json']) {
+    const source = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(JSON.stringify(JSON.parse(source).foliotrace),
+      /createSeriesMarkers|tooltipMethod|foliotrace-method-changes|평가 방법|방법 3|방법 2|Valuation method|Method 3|method-3/i);
   }
 });

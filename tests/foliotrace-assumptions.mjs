@@ -61,14 +61,16 @@ try {
           assert.equal(await records.locator('tbody tr').count(), 20);
           const cellsFit = await records.locator('tbody tr').first().evaluate(row => {
             if (row.children.length !== 2 || row.children[0].tagName !== 'TH' || row.children[1].tagName !== 'TD') return false;
-            const text = row.children[1]; const range = document.createRange(); range.selectNodeContents(text);
-            return range.getBoundingClientRect().right <= row.children[1].getBoundingClientRect().right;
+            const th = row.children[0].getBoundingClientRect(), td = row.children[1].getBoundingClientRect();
+            if (!(th.right <= td.left + 0.5)) return false;
+            const range = document.createRange(); range.selectNodeContents(row.children[1]);
+            return range.getBoundingClientRect().right <= td.right + 1;
           });
           assert.ok(cellsFit, 'history rows keep the two-column (th + td) structure without cell overlap');
-          assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/);
-          assert.ok(!(await page.evaluate(() => window.__ftLabels)).some(text => /방법\s*[123]|Method\s*[123]/.test(text)), 'canvas labels carry no method marking');
-          assert.doesNotMatch(await page.locator('.foliotrace-faq').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/);
-          assert.doesNotMatch(await page.locator('#foliotrace-holdings').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/);
+          assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/i);
+          assert.ok(!(await page.evaluate(() => window.__ftLabels)).some(text => /방법\s*[123]|Method\s*[123]/i.test(text)), 'canvas labels carry no method marking');
+          assert.doesNotMatch(await page.locator('.foliotrace-faq').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/i);
+          assert.doesNotMatch(await page.locator('#foliotrace-holdings').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/i);
           await page.locator('.foliotrace-trend').screenshot({ path: path.join(out, `${id}-history.png`), style: shotStyle, animations: 'disabled' });
           await records.locator('summary').click();
           const label = lang === 'ko' ? '수량 가정' : 'Quantity assumed';
@@ -100,7 +102,7 @@ try {
           assert.equal(await detail.locator('a').getAttribute('href'), 'https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260811900495');
           assert.ok(await page.locator('.foliotrace-detail-panel').evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'detail text stays within the panel');
           assert.doesNotMatch(await page.locator('.foliotrace-detail-panel').innerText(), /rights_offering_not_subscribed|corporate_action_/);
-          assert.doesNotMatch(await page.locator('.foliotrace-detail-panel').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/);
+          assert.doesNotMatch(await page.locator('.foliotrace-detail-panel').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]/i);
           const detailAxe = await new AxeBuilder({ page }).include('.foliotrace-detail-panel').analyze();
           await fs.writeFile(path.join(out, `${id}-detail-axe.json`), JSON.stringify(detailAxe.violations, null, 2));
           assert.deepEqual(detailAxe.violations.map(v => ({ id: v.id, impact: v.impact })), []);
@@ -121,7 +123,7 @@ try {
           assert.ok(await oldRecords.locator('tbody tr').first().evaluate(row =>
             row.children.length === 2 && row.children[0].tagName === 'TH' && row.children[1].tagName === 'TD'),
             'history rows keep the two-column (th + td) structure');
-          assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/);
+          assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/i);
           await oldRecords.locator('summary').click();
           await page.locator('.foliotrace-trend').screenshot({ path: path.join(out, `${id}-history.png`), style: shotStyle, animations: 'disabled' });
           assert.equal(await page.locator('#foliotrace-holdings .foliotrace-table tbody tr, #foliotrace-holdings .foliotrace-mrow').count(), data.holdings.length);
