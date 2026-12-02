@@ -515,7 +515,7 @@
   },
   "textTools": {
     "title": "Text Cleanup & Merge Guide",
-    "intro": "Clean duplicate lines, check Korean phrasing, or join TXT files with your own notes between them.",
+    "intro": "Remove duplicate lines, check Korean phrasing, or join TXT files with your own notes between them.",
     "description": "Cleans up spaces, line breaks, and duplicate lines in pasted text according to the selected method. In Merge files & notes, arrange pasted text and TXT files in one list and join them into a single file.",
     "blocks": [
       {
