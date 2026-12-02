@@ -94,7 +94,7 @@ test("PDF finish subpaths preserve distinct metadata and per-path FAQs with the 
 });
 
 test("new document tools expose matching Korean and English static FAQs", () => {
-  for (const [route, expectedCount] of [["/tools/document-redactor", 3], ["/tools/document-generator", 3], ["/tools/document-compare", 5], ["/tools/pdf-compare", 3], ["/tools/office-editor", 5]] as const) {
+  for (const [route, expectedCount] of [["/tools/document-redactor", 6], ["/tools/document-generator", 6], ["/tools/document-compare", 5], ["/tools/pdf-compare", 5], ["/tools/office-editor", 5]] as const) {
     const koreanFaq = getSeoDefinition("ko", route).faq;
     const englishFaq = getSeoDefinition("en", route).faq;
     assert.equal(koreanFaq?.length, expectedCount);
@@ -108,7 +108,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.equal(textMergerFaq?.length, 3);
     assert.ok(textMergerFaq?.every((item) => item.question && item.answer));
     const excelFaq = getSeoDefinition(language, "/tools/excel-merger").faq;
-    assert.equal(excelFaq?.length, 3);
+    assert.equal(excelFaq?.length, 5);
     assert.ok(excelFaq?.every((item) => item.question && item.answer));
     const excelCompareFaq = getSeoDefinition(language, "/tools/excel-compare").faq;
     assert.equal(excelCompareFaq?.length, 5);
@@ -116,7 +116,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.ok(excelCompareFaq?.some((item) => /중복 키|duplicate key/i.test(`${item.question} ${item.answer}`)));
     assert.ok(excelCompareFaq?.some((item) => /머리글|header/i.test(`${item.question} ${item.answer}`)));
     const excelCleanerFaq = getSeoDefinition(language, "/tools/excel-cleaner").faq;
-    assert.equal(excelCleanerFaq?.length, 3);
+    assert.equal(excelCleanerFaq?.length, 6);
     assert.ok(excelCleanerFaq?.every((item) => item.question && item.answer));
     const pdfFaq = getSeoDefinition(language, "/tools/pdf-editor").faq;
     assert.equal(pdfFaq?.length, 4);

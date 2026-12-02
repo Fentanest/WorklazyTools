@@ -326,13 +326,13 @@
       {
         "title": "How the generator picks and places characters",
         "paragraphs": [
-          "The browser supplies random values through crypto.getRandomValues. The generator draws at least one character from each enabled group, then fills the remaining positions. When mapping random numbers to character indexes, it discards numbers that would make some indexes occur more often. A Fisher–Yates shuffle mixes the resulting characters so a selected group has no fixed position."
+          "The browser supplies cryptographically secure random values. The generator draws at least one character from each enabled group, then fills the remaining positions. When mapping random numbers to character indexes, it discards numbers that would make some indexes occur more often. It shuffles the characters at random so a selected group has no fixed position."
         ]
       },
       {
         "title": "Checking an existing password and reading the score",
         "paragraphs": [
-          "Paste an existing password into the editable result field to check it locally. The zxcvbn estimator accounts for guesses such as words from its common and English dictionaries and sequences of adjacent keys. It reports a score from 0 through 4 and an estimate in bits based on how many guesses may be needed.",
+          "Paste an existing password into the editable result field to check it locally. The strength check considers patterns that are easy to guess, such as words from common and English dictionaries and sequences of adjacent keys. It reports a score from 0 through 4 and an estimate in bits based on how many guesses may be needed.",
           "There is no Korean-specific dictionary, so the score alone gives limited guidance for Korean words and names. The time estimate assumes fast offline guessing against a leaked hash. An account password already used elsewhere should get its own replacement even if it scored well."
         ]
       }
@@ -1441,7 +1441,11 @@
         "faq_3",
         "faq_4",
         "faq_5",
+        "faq_6",
+        "faq_8",
+        "faq_10",
         "new_faq_12",
+        "new_faq_13",
         "new_faq_14"
       ]
     },
