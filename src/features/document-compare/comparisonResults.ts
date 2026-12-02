@@ -28,8 +28,10 @@ export function createComparisonReportArtifact(
   const suffix = documentKind === "HWP"
     ? language === "en" ? "HWP-comparison-report" : "HWP-비교보고서"
     : language === "en" ? "comparison-report" : "비교보고서";
+  const reportBlob = new Blob([buffer], { type: EXCEL_MIME });
   return {
-    reportUrl: URL.createObjectURL(new Blob([buffer], { type: EXCEL_MIME })),
+    reportBlob,
+    reportUrl: URL.createObjectURL(reportBlob),
     reportFileName: `${base}_${suffix}.xlsx`,
   };
 }

@@ -52,7 +52,7 @@ export function HomePage() {
     .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
 
   return (
-    <div className="page home-page page-enter">
+    <div className="page home-page page-enter" data-ad-content-ready="true">
       <section className="wl-hero">
         <div className="wl-hero-copy">
           <span className="wl-hero-badge"><Sparkles size={15} /> {t("home.kicker")}</span>

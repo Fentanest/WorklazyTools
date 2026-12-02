@@ -1,3 +1,4 @@
+import { purgeExpiredDocumentHandoffs, takeTransferredDocumentOwner } from "../app/documentHandoff";
 import { PERSONALIZATION_KEYS, personalization, toolIdForPersonalization } from "../app/personalization";
 import { purgeExpired } from "../app/persistentHandoff";
 import { revealShellFocus, revealShellTab } from "../app/shellFocus";
@@ -6,6 +7,7 @@ import { FileDropProvider } from "./FileDropProvider";
 import { isVideoDirectPath, videoParentAssetUrl } from "../features/video-studio/videoDirectPaths";
 import { isRedactorDocument, isRedactorPath } from "../app/redactorIsolation";
 import { VIDEO_STUDIO_PUBLIC, documentReadiness, safeAnalyticsPage } from "../app/publicService";
+import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { stripSiteBasePath, withSiteBasePath } from "../app/siteBasePath";
 import {
   CircleHelp,
@@ -21,7 +23,7 @@ import {
   SunMoon,
   X,
 } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export const FocusModeContext = createContext<(mode: "standard" | "editor") => void>(() => {});
 export function useFocusMode() { return useContext(FocusModeContext); }
@@ -111,7 +113,10 @@ const primaryNavigation = [
   { to: "/about", labelKey: "navigation.about", icon: CircleHelp, end: true },
 ];
 export function AppShell() {
-  useEffect(() => { void purgeExpired().catch(() => undefined); }, []);
+  useEffect(() => {
+    void purgeExpiredDocumentHandoffs().catch(() => {});
+    void purgeExpired().catch(() => undefined);
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [focusMode, setFocusMode] = useState<"standard" | "editor">("standard");
   useEffect(() => {
@@ -269,7 +274,7 @@ export function AppShell() {
     if (!unsavedActive) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       // Recovery can clear the registry before React removes this listener.
-      if (hasUnsavedWork()) event.preventDefault();
+      if (hasUnsavedWork(takeTransferredDocumentOwner())) event.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -352,22 +357,21 @@ export function AppShell() {
   }, []);
   const routeIdentity = `${location.key}:${location.pathname}`;
   const [contentReadyIdentity, setContentReadyIdentity] = useState<string | null>(null);
-  const [adReadyIdentity, setAdReadyIdentity] = useState<string | null>(null);
+  const [adEligibleIdentity, setAdEligibleIdentity] = useState<string | null>(null);
   const [unavailableAdIdentity, setUnavailableAdIdentity] = useState<string | null>(null);
-  useEffect(() => {
+  const adIneligible = useSyncExternalStore(subscribeAdEligibility, isAdIneligible);
+  useLayoutEffect(() => {
     const main = document.getElementById("main-content");
     if (!main) return;
     const reconcile = () => {
-      const next = main.querySelector(".tool-route-loading, [data-route-error]") ? null : routeIdentity;
-      setContentReadyIdentity((current) => current === next ? current : next);
-      const unavailable = Boolean(main.querySelector('[data-testid="document-expired-result"], [data-ad-unavailable]'));
-      setUnavailableAdIdentity((current) => current === (unavailable ? routeIdentity : null) ? current : (unavailable ? routeIdentity : null));
-      const adNext = next && !unavailable ? routeIdentity : null;
-      setAdReadyIdentity((current) => current === adNext ? current : adNext);
+      const { contentReady, terminalIneligible, adEligible } = readAdContent(main);
+      setContentReadyIdentity(contentReady ? routeIdentity : null);
+      setUnavailableAdIdentity(terminalIneligible ? routeIdentity : null);
+      setAdEligibleIdentity(adEligible ? routeIdentity : null);
     };
     reconcile();
     const observer = new MutationObserver(reconcile);
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ad-unavailable"] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ad-content-ready", "data-ad-unavailable"] });
     return () => observer.disconnect();
   }, [routeIdentity]);
   const readiness = documentReadiness(location.pathname, {
@@ -380,9 +384,9 @@ export function AppShell() {
   // from an ad-bearing SPA document must become its own document. It then has
   // no AdSense script, so this transition cannot loop or request another ad.
   const terminalAdState = readiness === "unavailable" || unavailableAdIdentity === routeIdentity;
-  const terminalAdDocumentTransition = terminalAdState && Boolean(document.querySelector("script[data-worklazy-adsense]"));
+  const terminalAdDocumentTransition = terminalAdState && hasAdScriptPresent();
   const pageReady = readiness === "ready" && contentReadyIdentity === routeIdentity && routeMetadataSafe && !terminalAdDocumentTransition;
-  const adReady = pageReady && adReadyIdentity === routeIdentity;
+  const adReady = pageReady && adEligibleIdentity === routeIdentity && !adIneligible;
 
   useEffect(() => {
     setMobileMenuOpen(false);

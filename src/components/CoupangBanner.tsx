@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-import { isAdIneligible } from "../app/adEligibility";
 import { stripSiteBasePath } from "../app/siteBasePath";
 import { isThirdPartyBlockedForQa } from "./localQa";
 
@@ -15,8 +14,8 @@ function bannerSource(size: "mobile" | "desktop", direct: boolean) {
   const width = size === "mobile" ? 280 : 1030;
   const height = size === "mobile" ? 160 : 190;
   const id = size === "mobile" ? 1034218 : 1034406;
-  // The redactor's strict CSP and the Office/XLS require-corp documents cannot
-  // run the loader. Use its cross-origin widget URL there. Elsewhere, run the
+  // The redactor's strict CSP and document-to-PDF isolation cannot run the
+  // loader. Use its cross-origin widget URL there. Elsewhere, run the
   // documented loader in an opaque-origin frame, apart from editor files.
   if (direct) {
     const params = new URLSearchParams({
@@ -30,7 +29,6 @@ function bannerSource(size: "mobile" | "desktop", direct: boolean) {
 }
 
 export function CoupangBanner({ routeKey }: { routeKey: string }) {
-  const [ineligible, setIneligible] = useState(() => isAdIneligible());
   const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_BANNER_QUERY).matches);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -46,22 +44,15 @@ export function CoupangBanner({ routeKey }: { routeKey: string }) {
   }, [frameKey]);
 
   useEffect(() => {
-    const update = () => setIneligible(isAdIneligible());
-    update();
-    window.addEventListener("wl-ad-eligibility-changed", update);
-    return () => window.removeEventListener("wl-ad-eligibility-changed", update);
-  }, []);
-
-  useEffect(() => {
     const media = window.matchMedia(MOBILE_BANNER_QUERY);
     const update = () => setMobile(media.matches);
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
 
-  if (!import.meta.env.PROD || isThirdPartyBlockedForQa() || ineligible || isAdIneligible() || failedKey === frameKey) return null;
+  if (!import.meta.env.PROD || isThirdPartyBlockedForQa() || failedKey === frameKey) return null;
 
-  const direct = /\/tools\/(?:document-redactor|office-editor\/app|pdf-converter\/document-to-pdf|excel-merger\/xls-preserve)\/?$/.test(routeKey);
+  const direct = /\/tools\/(?:document-redactor|pdf-converter\/document-to-pdf)\/?$/.test(routeKey);
   const english = /^\/en(?:\/|$)/.test(stripSiteBasePath(window.location.pathname, import.meta.env.BASE_URL) ?? "");
   return (
     <section className="coupang-banner" aria-label={english ? "Coupang Partners advertisement" : "쿠팡 파트너스 광고"}>

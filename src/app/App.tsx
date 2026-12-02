@@ -2,7 +2,7 @@ import { isToolPublished } from "./publicService";
 import type { PdfOrganizePreset } from "../features/pdf-editor/pdfOrganizeDirect";
 import type { PdfConvertPreset } from "../features/pdf-editor/pdfConvertDirect";
 import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
-import { Outlet, Route, Routes, useParams } from "react-router-dom";
+import { createRoutesFromElements, matchRoutes, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { ToolReady } from "../components/RouteErrorBoundary";
@@ -13,6 +13,7 @@ import { DocumentCompareSessionProvider } from "../features/document-compare/doc
 import { AboutPage } from "../pages/AboutPage";
 import { ContactPage } from "../pages/ContactPage";
 import { HomePage } from "../pages/HomePage";
+import { NotFoundPage } from "../pages/NotFoundPage";
 import { LicensesPage } from "../pages/LicensesPage";
 import { PrivacyPage } from "../pages/PrivacyPage";
 import { TermsPage } from "../pages/TermsPage";
@@ -22,7 +23,7 @@ import { RouteErrorPage } from "../pages/RouteErrorPage";
 import { UnavailableToolPage } from "../pages/UnavailableToolPage";
 import type { PdfFinishPreset, PdfToolMode } from "../features/pdf-editor/types";
 import type { QrMode } from "../features/qr-studio/QrStudioPage";
-import { InvalidLanguageRedirect, LocalizedNavigate, useAppLanguage } from "../i18n/routing";
+import { InvalidLanguageRedirect, LocalizedNavigate } from "../i18n/routing";
 import { isAppLanguage } from "../i18n/languages";
 
 const DocumentMarkdownPage = lazy(() => import("../features/document-markdown/DocumentMarkdownPage").then(module => ({ default: module.DocumentMarkdownPage })));
@@ -58,12 +59,42 @@ const MarketCalendarPage = lazy(() => import("../features/market-calendar/Market
 const FolioTraceRoute = lazy(() => import("../features/foliotrace/FolioTraceRoute").then((module) => ({ default: module.FolioTraceRoute })));
 const VideoStudioPage = __VIDEO_STUDIO_PUBLIC__ ? lazy(() => import("../features/video-studio/VideoStudioPage").then((module) => ({ default: module.VideoStudioPage }))) : null;
 
+const localizedAliasRoutes = (
+  <>
+    <Route path="tools/pdf-editor/image-to-pdf" element={<LocalizedNavigate to="/tools/pdf-converter/image-to-pdf" />} />
+    <Route path="tools/pdf-editor/pdf-to-image" element={<LocalizedNavigate to="/tools/pdf-converter/pdf-to-image" />} />
+    <Route path="tools/pdf-editor/convert" element={<LocalizedNavigate to="/tools/pdf-converter/pdf-to-document" />} />
+    <Route path="tools/pdf-editor/ocr" element={<LocalizedNavigate to="/tools/pdf-converter/pdf-to-document/ocr" />} />
+    <Route path="tools/word-compare/*" element={<LocalizedNavigate to="/tools/document-compare" />} />
+    <Route path="tools/hwp-compare/*" element={<LocalizedNavigate to="/tools/document-compare" />} />
+    <Route path="hwp-editor" element={<LocalizedNavigate to="/tools/hwp-editor" />} />
+    <Route path="audio-studio" element={<LocalizedNavigate to="/tools/audio-studio" />} />
+    <Route path="image-studio" element={<LocalizedNavigate to="/tools/image-studio" />} />
+    <Route path="text-merger" element={<LocalizedNavigate to="/tools/text-merger" />} />
+    <Route path="text-tools" element={<LocalizedNavigate to="/tools/text-tools" />} />
+    <Route path="text-formatter" element={<LocalizedNavigate to="/tools/text-formatter" />} />
+    <Route path="work-calculator" element={<LocalizedNavigate to="/tools/work-calculator" />} />
+    <Route path="timezone-calculator" element={<LocalizedNavigate to="/tools/timezone-calculator" />} />
+    <Route path="payroll-calculator" element={<LocalizedNavigate to="/tools/payroll-calculator" />} />
+    <Route path="document-redactor" element={<LocalizedNavigate to="/tools/document-redactor" />} />
+    <Route path="document-generator" element={<LocalizedNavigate to="/tools/document-generator" />} />
+    <Route path="image-privacy" element={<LocalizedNavigate to="/tools/image-privacy" />} />
+    <Route path="security-tools" element={<LocalizedNavigate to="/tools/security-tools" />} />
+    <Route path="qr-studio" element={<LocalizedNavigate to="/tools/qr-studio" />} />
+    <Route path="data-converter" element={<LocalizedNavigate to="/tools/data-converter" />} />
+    {__VIDEO_STUDIO_PUBLIC__ && <Route path="video-studio/*" element={<LocalizedNavigate to="/tools/video-studio/" />} />}
+  </>
+);
+const aliasMatches = createRoutesFromElements(localizedAliasRoutes);
+const isAliasPath = (path: string) => matchRoutes(aliasMatches, path) !== null || /^\/video-studio(?:\/|$)/i.test(path);
+
 export function App() {
   return (
     <Routes>
       <Route index element={<LanguageLandingPage />} />
       <Route path=":lang" element={<LanguageLayout />}>
         <Route path="error" element={<RouteErrorPage />} />
+        {localizedAliasRoutes}
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
           <Route path="tools" element={<ToolsPage />} />
@@ -86,10 +117,6 @@ export function App() {
           <Route path="tools/pdf-converter/pdf-to-document/ocr" element={<LazyToolRoute label="PDF OCR"><PdfConverterPage mode="pdf-to-document" convertPreset={{ purpose: "ocr", format: "searchable-pdf", pageRange: "" }} /></LazyToolRoute>} />
           <Route path="tools/pdf-converter/pdf-to-document" element={<LazyToolRoute label="PDF to document"><PdfConverterPage mode="pdf-to-document" /></LazyToolRoute>} />
           <Route path="tools/pdf-converter/pdf-to-image" element={<LazyToolRoute label="PDF to image"><PdfConverterPage mode="pdf-to-image" /></LazyToolRoute>} />
-          <Route path="tools/pdf-editor/image-to-pdf" element={<LocalizedNavigate to="/tools/pdf-converter/image-to-pdf" />} />
-          <Route path="tools/pdf-editor/pdf-to-image" element={<LocalizedNavigate to="/tools/pdf-converter/pdf-to-image" />} />
-          <Route path="tools/pdf-editor/convert" element={<LocalizedNavigate to="/tools/pdf-converter/pdf-to-document" />} />
-          <Route path="tools/pdf-editor/ocr" element={<LocalizedNavigate to="/tools/pdf-converter/pdf-to-document/ocr" />} />
           <Route path="tools/pdf-editor/finish" element={<PdfRoute mode="finish" finishPreset={{ initialTab: "page-numbers" }} />} />
           <Route path="tools/pdf-editor/page-numbers" element={<PdfRoute mode="finish" finishPreset={{ initialTab: "page-numbers" }} />} />
           <Route path="tools/pdf-editor/header-footer" element={<PdfRoute mode="finish" finishPreset={{ initialTab: "header-footer" }} />} />
@@ -100,8 +127,6 @@ export function App() {
             <Route path="results/:pairNumber" element={<LazyToolRoute label="Document comparison results"><DocumentCompareResultPage /></LazyToolRoute>} />
           </Route>
           <Route path="tools/pdf-compare" element={<PublishedComparison id="pdf-compare"><LazyToolRoute label="PDF compare"><PdfComparePage /></LazyToolRoute></PublishedComparison>} />
-          <Route path="tools/word-compare/*" element={<LocalizedNavigate to="/tools/document-compare" />} />
-          <Route path="tools/hwp-compare/*" element={<LocalizedNavigate to="/tools/document-compare" />} />
           <Route path="tools/hwp-editor" element={<LazyToolRoute label="HWP editor"><HwpEditorPage /></LazyToolRoute>} />
           <Route path="tools/office-editor" element={<LazyToolRoute label="Office editor"><OfficeEditorPage /></LazyToolRoute>} />
           <Route path="tools/office-editor/app" element={<LazyToolRoute label="Office editor workspace"><OfficeEditorAppPage /></LazyToolRoute>} />
@@ -133,31 +158,16 @@ export function App() {
           <Route path="tools/qr-studio" element={<QrRoute mode="create" />} />
           <Route path="tools/qr-studio/bulk" element={<QrRoute mode="bulk" />} />
           <Route path="tools/data-converter" element={<LazyToolRoute label="Table Data Converter"><DataConverterPage /></LazyToolRoute>} />
-          <Route path="hwp-editor" element={<LocalizedNavigate to="/tools/hwp-editor" />} />
-          <Route path="video-studio/*" element={__VIDEO_STUDIO_PUBLIC__ ? <LocalizedNavigate to="/tools/video-studio/" /> : <UnavailableToolPage />} />
-          <Route path="audio-studio" element={<LocalizedNavigate to="/tools/audio-studio" />} />
-          <Route path="image-studio" element={<LocalizedNavigate to="/tools/image-studio" />} />
-          <Route path="text-merger" element={<LocalizedNavigate to="/tools/text-merger" />} />
-          <Route path="text-tools" element={<LocalizedNavigate to="/tools/text-tools" />} />
-          <Route path="text-formatter" element={<LocalizedNavigate to="/tools/text-formatter" />} />
-          <Route path="work-calculator" element={<LocalizedNavigate to="/tools/work-calculator" />} />
-          <Route path="timezone-calculator" element={<LocalizedNavigate to="/tools/timezone-calculator" />} />
-          <Route path="payroll-calculator" element={<LocalizedNavigate to="/tools/payroll-calculator" />} />
-          <Route path="document-redactor" element={<LocalizedNavigate to="/tools/document-redactor" />} />
-          <Route path="document-generator" element={<LocalizedNavigate to="/tools/document-generator" />} />
-          <Route path="image-privacy" element={<LocalizedNavigate to="/tools/image-privacy" />} />
-          <Route path="security-tools" element={<LocalizedNavigate to="/tools/security-tools" />} />
-          <Route path="qr-studio" element={<LocalizedNavigate to="/tools/qr-studio" />} />
-          <Route path="data-converter" element={<LocalizedNavigate to="/tools/data-converter" />} />
-          <Route path="about" element={<AboutPage />} />
-          <Route path="privacy" element={<PrivacyPage />} />
-          <Route path="terms" element={<TermsPage />} />
-          <Route path="contact" element={<ContactPage />} />
-          <Route path="licenses" element={<LicensesPage />} />
-          <Route path="*" element={<LocalizedNavigate to="/" />} />
+          {!__VIDEO_STUDIO_PUBLIC__ && <Route path="video-studio/*" element={<UnavailableToolPage />} />}
+          <Route path="about" element={<div data-ad-content-ready="true"><AboutPage /></div>} />
+          <Route path="privacy" element={<div data-ad-unavailable="true"><PrivacyPage /></div>} />
+          <Route path="terms" element={<div data-ad-unavailable="true"><TermsPage /></div>} />
+          <Route path="contact" element={<div data-ad-unavailable="true"><ContactPage /></div>} />
+          <Route path="licenses" element={<div data-ad-unavailable="true"><LicensesPage /></div>} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
-      <Route path="*" element={<InvalidLanguageRedirect />} />
+      <Route path="*" element={<InvalidLanguageRedirect isAliasPath={isAliasPath} />} />
     </Routes>
   );
 }
@@ -172,7 +182,7 @@ function LanguageLayout() {
     document.documentElement.lang = lang;
   }, [i18n, lang]);
 
-  if (!isAppLanguage(lang)) return <InvalidLanguageRedirect />;
+  if (!isAppLanguage(lang)) return <InvalidLanguageRedirect isAliasPath={isAliasPath} />;
   return <Outlet />;
 }
 

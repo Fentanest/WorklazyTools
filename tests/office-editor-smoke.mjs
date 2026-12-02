@@ -25,6 +25,16 @@ const browser = await puppeteer.launch({
 
 try {
   await checkPersistentHandoff(browser);
+  if (process.env.OFFICE_HANDOFF_ONLY === "1" && process.env.OFFICE_LANDING_SMOKE === "1") {
+    const page = await browser.newPage();
+    try {
+      await fenceNetwork(page);
+      await checkLandingDrop(page);
+      console.log("# office landing cases 1");
+    } finally {
+      await page.close();
+    }
+  }
   if (process.env.OFFICE_HANDOFF_ONLY !== "1") {
   const page = await browser.newPage();
   await fenceNetwork(page);
@@ -49,28 +59,7 @@ try {
   if (topBarExists) throw new Error("TopBar should be hidden in Office Editor mode.");
   console.log("TopBar is hidden in editor mode.");
 
-  await page.goto(`${baseUrl}/ko/tools/office-editor?guide=1`, { waitUntil: "networkidle0" });
-  await page.waitForSelector("[data-testid='office-landing-drop'] [data-ui-part=drop-target]");
-  const landingBoundary = await page.evaluate(() => ({
-    ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
-    dropHint: document.querySelector("[data-testid='office-landing-drop']")?.textContent || "",
-  }));
-  if (!landingBoundary.dropHint) throw new Error(`Office landing drop is incomplete: ${JSON.stringify(landingBoundary)}`);
-  await dropFile(page, "[data-testid='office-landing-drop'] [data-ui-part=drop-target]", documentPath);
-  await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
-  await page.waitForSelector("[data-tool-page='office-editor-app']");
-  const boundary = await page.evaluate(() => ({
-    isolated: crossOriginIsolated,
-    marker: Boolean(document.querySelector('meta[name="worklazy-office-isolation"]')),
-    noIndex: document.querySelector('meta[name="robots"]')?.content || "",
-    ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
-    googleAnalytics: Boolean(document.querySelector("script[data-worklazy-google-analytics]")),
-    naverAnalytics: Boolean(document.querySelector("script[data-worklazy-naver-analytics]")),
-  }));
-  if (!boundary.isolated || !boundary.marker || boundary.noIndex !== "noindex, nofollow"
-    || boundary.ads || boundary.googleAnalytics || boundary.naverAnalytics) {
-    throw new Error(`Office workspace boundary is incomplete: ${JSON.stringify(boundary)}`);
-  }
+  await checkLandingDrop(page);
 
   await page.evaluate(() => {
     window.__officeProgressSamples = [];
@@ -257,6 +246,32 @@ async function createKoreanSpreadsheet(filePath) {
 
 // Native IndexedDB contract samples, using compiled product modules without a
 // storage mock. Kept in the Office smoke so the existing runtime checks remain.
+async function checkLandingDrop(page) {
+  await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
+  await page.waitForSelector("[data-testid='office-landing-drop'] [data-ui-part=drop-target]");
+  await page.waitForSelector('[data-ui-component="tool-guide"]');
+  assert.equal(new URL(page.url()).pathname, "/ko/tools/office-editor/");
+  await page.waitForSelector('[data-tool-page="office-editor"][data-ad-content-ready="true"]');
+  await dropFile(page, "[data-testid='office-landing-drop'] [data-ui-part=drop-target]", documentPath);
+  await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
+  await page.waitForFunction(() => crossOriginIsolated && navigator.serviceWorker?.controller
+    && document.querySelector("[data-tool-page='office-editor-app'][data-ad-unavailable]")
+    && document.querySelector('meta[name="robots"]')?.content === "noindex, nofollow", { timeout: 60_000 });
+  const boundary = await page.evaluate(() => ({
+    isolated: crossOriginIsolated,
+    marker: Boolean(document.querySelector('meta[name="worklazy-office-isolation"]')),
+    noIndex: document.querySelector('meta[name="robots"]')?.content || "",
+    ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
+    googleAnalytics: Boolean(document.querySelector("script[data-worklazy-google-analytics]")),
+    naverAnalytics: Boolean(document.querySelector("script[data-worklazy-naver-analytics]")),
+  }));
+  if (!boundary.isolated || !boundary.marker || boundary.noIndex !== "noindex, nofollow"
+    || boundary.ads || boundary.googleAnalytics || boundary.naverAnalytics) {
+    throw new Error(`Office workspace boundary is incomplete: ${JSON.stringify(boundary)}`);
+  }
+  console.log("Office guide remains on the landing route and a file drop opens the isolated ad-free workspace.");
+}
+
 async function fenceNetwork(page) {
   await page.setRequestInterception(true);
   page.on("request", (request) => {

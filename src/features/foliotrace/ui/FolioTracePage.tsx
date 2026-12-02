@@ -740,7 +740,7 @@ export function FolioTracePage({ lang, view, onRefresh }: FolioTracePageProps) {
             ? t.schemaErrorDesc
             : t.loading;
     return (
-      <UtilityPage toolId="foliotrace" className="foliotrace-page">
+      <UtilityPage toolId="foliotrace" className="foliotrace-page" adState={view.status === "loading" ? "pending" : "unavailable"}>
         <PageHeader eyebrow={t.eyebrow} title={title} description={desc} />
         <SectionCard title={title} description={view.message ?? desc}>
           {view.status === "loading" ? (
