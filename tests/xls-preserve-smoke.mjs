@@ -138,7 +138,7 @@ try {
     }
     await page.click('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"]');
     await page.waitForFunction(() => location.search.includes("formula=1") && location.search.includes("format=0"));
-    await page.reload({ waitUntil: "networkidle0" });
+    await withRetentionDialogs(page, "beforeunload", () => page.reload({ waitUntil: "networkidle0" }));
     await page.waitForSelector('[data-ui-part="toggle-switch"][aria-label="XLS 수식 보존"][aria-checked="true"]');
 
     await page.evaluate(() => {
@@ -234,7 +234,7 @@ try {
       throw new Error(`A degraded legacy input retained formulas or formatting: ${JSON.stringify(degradedSheet)}`);
     }
 
-    await page.reload({ waitUntil: "networkidle0" });
+    await withRetentionDialogs(page, "beforeunload", () => page.reload({ waitUntil: "networkidle0" }));
     await page.waitForSelector('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"][aria-checked="true"]');
     await (await page.$('input[type="file"]')).uploadFile(sourceXlsx, sheetJsFailureXls);
     await page.waitForFunction(() => document.querySelector(".ui-operation-current-message")?.textContent?.includes("값 경로도 실패.xls"));
@@ -285,9 +285,8 @@ try {
     } finally {
       await runtimeFailureContext.close();
     }
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.click('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"]');
-    await page.waitForFunction(() => location.pathname.endsWith("/tools/excel-merger/") && !location.search);
+    await confirmRetentionNavigation(page, "XLS 서식 보존", "/tools/excel-merger/");
+    await page.waitForFunction(() => !location.search);
     if (pageErrors.length) throw new Error(`XLS preservation browser errors:\n${pageErrors.join("\n")}`);
     console.log(`Excel retention smoke passed: four XLSX states, three XLS preservation states, ${preparation.samples.length} progress states, and all three degradation branches.`);
   } finally {
@@ -311,6 +310,13 @@ async function readRetentionToggles(page) {
 }
 
 async function confirmRetentionNavigation(page, label, destination) {
+  await withRetentionDialogs(page, "confirm", async () => {
+    await page.click(`[data-ui-part="toggle-switch"][aria-label="${label}"]`);
+    await page.waitForFunction((path) => location.pathname.endsWith(path), {}, destination);
+  });
+}
+
+async function withRetentionDialogs(page, firstType, navigate) {
   const dialogs = [];
   const handleDialog = async (dialog) => {
     dialogs.push(dialog.type());
@@ -321,12 +327,11 @@ async function confirmRetentionNavigation(page, label, destination) {
   try {
     // Retention has its own confirmation and the current files can also
     // trigger the browser's unload confirmation during the same navigation.
-    await page.click(`[data-ui-part="toggle-switch"][aria-label="${label}"]`);
-    await page.waitForFunction((path) => location.pathname.endsWith(path), {}, destination);
-    if (dialogs[0] !== "confirm" || dialogs.slice(1).some(type => type !== "beforeunload")) {
+    await navigate();
+    if (dialogs[0] !== firstType || dialogs.slice(1).some(type => type !== "beforeunload")) {
       throw new Error(`Unexpected retention navigation dialogs: ${JSON.stringify(dialogs)}`);
     }
-    console.log(`XLS retention navigation to ${destination}: ${dialogs.join(", ")}`);
+    console.log(`XLS retention navigation to ${new URL(page.url()).pathname}: ${dialogs.join(", ")}`);
   } finally {
     page.off("dialog", handleDialog);
   }
