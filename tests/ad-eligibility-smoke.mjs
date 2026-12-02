@@ -29,7 +29,7 @@ const PORT = Number(process.env.RECOVERY_TEST_PORT || "4182");
 const CHROME = process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome";
 const DISCRIMINATE = process.argv.includes("--discriminate");
 const ONLY = (process.argv.find((arg) => arg.startsWith("--only=")) ?? "").slice("--only=".length);
-const TEXT_MERGER_CHUNK = "TextMergerPage-";
+const TEXT_TOOLS_CHUNK_PREFIX = "TextToolsPage-";
 const unexpectedDialogEvents = [];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -319,7 +319,7 @@ async function checkS2(browser, server, lang) {
 async function scenarioS3(browser, server) {
   return [await runCase("S3-delay", async () => {
     resetServer(server);
-    server.state.asset = TEXT_MERGER_CHUNK;
+    server.state.asset = TEXT_TOOLS_CHUNK_PREFIX;
     server.state.delay = 2000;
     server.state.remaining = Infinity;
     const tracked = await newTrackedContext(browser, server, { consent: "granted" });
@@ -357,7 +357,7 @@ async function scenarioS3(browser, server) {
 async function scenarioS4(browser, server) {
   return [await runCase("S4-chunk-failure", async () => {
     resetServer(server);
-    server.state.asset = TEXT_MERGER_CHUNK;
+    server.state.asset = TEXT_TOOLS_CHUNK_PREFIX;
     server.state.fault = "404";
     server.state.remaining = Infinity;
     const tracked = await newTrackedContext(browser, server, { consent: "granted" });
@@ -406,7 +406,7 @@ async function scenarioS4(browser, server) {
       assert.equal(tracked.counters.stub, 0, "S4: no stub served");
       assertNoRealNetwork(tracked.counters, "S4");
       const requests = server.state.requests.slice(mark);
-      const chunk404 = requests.filter((entry) => entry.pathname.includes(TEXT_MERGER_CHUNK) && entry.status === 404).length;
+      const chunk404 = requests.filter((entry) => entry.pathname.includes(TEXT_TOOLS_CHUNK_PREFIX) && entry.status === 404).length;
       // Contract: chunk must fail on initial load AND after the single recovery reload
       assert.ok(chunk404 >= 2, `S4: chunk must fail on initial load and after the single recovery reload (got ${chunk404})`);
       // Verify recovery reload happened (docCommits shows document reloads)
@@ -431,7 +431,7 @@ async function scenarioS4(browser, server) {
       const evidence = await screenshot(tracked.page, "S4-final-observation").catch(() => null);
       await fs.writeFile(path.join(ARTIFACT_DIR, "S4-diagnostics.json"), `${JSON.stringify({
         recoveryEvents, navigationEvents, observation, docs: tracked.docs, docCommits: tracked.docCommits,
-        chunk404Count: requests.filter((entry) => entry.pathname.includes(TEXT_MERGER_CHUNK) && entry.status === 404).length,
+        chunk404Count: requests.filter((entry) => entry.pathname.includes(TEXT_TOOLS_CHUNK_PREFIX) && entry.status === 404).length,
         serverRequests: requests, counters: counterSnapshot(tracked.counters), evidence,
       }, null, 2)}\n`);
       resetServer(server);
@@ -1380,6 +1380,11 @@ function isExpectedStubFailure(error) {
 }
 
 async function main() {
+  const assetsDir = path.join(DIST_ROOT, "assets");
+  const distAssets = await fs.readdir(assetsDir);
+  const chunk = distAssets.find((f) => f.startsWith(TEXT_TOOLS_CHUNK_PREFIX) && f.endsWith(".js"));
+  assert.ok(chunk, `S3/S4: ${TEXT_TOOLS_CHUNK_PREFIX}*.js chunk missing in ${assetsDir}`);
+
   await fs.mkdir(ARTIFACT_DIR, { recursive: true });
   const { runHead, distMtime } = await buildProvenance();
   const server = await startRecoveryServer({ root: DIST_ROOT, port: PORT });
