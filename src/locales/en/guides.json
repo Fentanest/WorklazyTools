@@ -20,6 +20,30 @@
         "paragraphs": [
           "Choose Banner URL in step 1 and paste an s.click.aliexpress.com/e/ URL. Enter width and height manually if bz is missing or invalid. Size changes affect only the iframe viewport and preserve the original URL. Review the disclosure and copy the code. The tool connects to the external site only when you select Load actual banner. URL mode is not saved in editing files."
         ]
+      },
+      {
+        "title": "Building a comparison banner from a product list",
+        "paragraphs": [
+          "For an event page, import a table with image URLs, promotion links and product names. Select the sheet and actual header row, then check that the image and promotion fields point to the correct columns. Include the products you want, choose a design and verify that each picture, price and destination belongs to the same product. Download the project JSON separately from the embed code if you plan to resume editing."
+        ]
+      },
+      {
+        "title": "File and embed compatibility",
+        "paragraphs": [
+          "Product-list inputs are XLS, XLSX and CSV, up to 20 MiB per file. For a password-protected workbook or an HTML table with an XLS extension, prepare a valid XLSX or CSV copy. Use direct HTML where the host accepts it, or try an iframe to isolate the layout from the parent page. If the site builder strips iframes, embedded documents or scripts, inspect the saved page to see which features still work."
+        ]
+      },
+      {
+        "title": "External images and existing banner URLs",
+        "paragraphs": [
+          "The spreadsheet is read in your browser. Displaying product photos contacts the external image addresses in the sheet. For an existing AliExpress banner, choose Banner URL and paste a supported short link. If dimensions are unavailable, enter the viewport width and height manually. Those values control the iframe’s visible area. The remote banner and images remain at their external addresses."
+        ]
+      },
+      {
+        "title": "When products or previews are missing",
+        "paragraphs": [
+          "Check the sheet’s header row and the mapping for image and promotion links. Correct the sheet or reassign blank or incorrect columns in the import panel. For missing preview images, verify that the image URLs are accessible. If the embed fails only on the live page, check its embed policy and iframe height. If the clipboard is unavailable, copy from the code field or use the download controls."
+        ]
       }
     ],
     "faq": {
@@ -59,6 +83,30 @@
         "title": "Batch conversion and downloads",
         "paragraphs": [
           "Selecting multiple files opens a serial queue. Add up to 20 files, 50 MiB each and 200 MiB total input. Cancel or retry files individually, and download successful Markdown files individually or in a combined ZIP. Up to 128 MiB of results are retained; combined ZIP creation supports up to 64 MiB of results."
+        ]
+      },
+      {
+        "title": "Moving a manual to a text-based wiki",
+        "paragraphs": [
+          "Convert a DOCX manual to Markdown when moving its headings, instructions and simple tables into a wiki. Check heading levels and list order in the result, then copy what you need or name and download the MD file. For a spreadsheet checklist, check that each sheet’s expected columns are present. For a presentation, compare slide order and headings with the original."
+        ]
+      },
+      {
+        "title": "Formats and per-file size",
+        "paragraphs": [
+          "Supported inputs are DOCX, XLSX, XLS, PPTX and PDF, with a limit of 50 MiB per file. A PDF with selectable text can supply text for extraction. Multiple selections open the batch panel, where you can review results file by file. Mix fewer files at a time if you need to identify a failed input. Resave older DOC or PPT files as DOCX or PPTX in an application that can open the source."
+        ]
+      },
+      {
+        "title": "Text extraction and source fidelity",
+        "paragraphs": [
+          "Use Markdown for the text and tables you need to carry over. Fonts, print layout, complex tables and spreadsheet formulas can differ or be lost. Check the reading order in PDFs with parallel columns or side notes. Keep the source when fidelity matters, and use the Markdown copy for search and editing."
+        ]
+      },
+      {
+        "title": "When extraction is empty or stalls",
+        "paragraphs": [
+          "Try selecting and copying a sentence in the source PDF. If the page is a scan with no selectable text, use the PDF converter’s OCR first. For a protected file, work from an unlocked copy you are authorized to use. Check your connection if preparation files could not download. If conversion times out on a large document, try a smaller copy with a few pages."
         ]
       }
     ],
@@ -320,6 +368,30 @@
         "paragraphs": [
           "Indentation makes JSON structures easier to read. Spaces within quotes are part of the value and should be distinguished from formatting spaces. A successful format or syntax check does not guarantee safe execution. If you need to execute the code, review it in a separate test environment after verifying permissions and impact."
         ]
+      },
+      {
+        "title": "Reviewing a dense response or query",
+        "paragraphs": [
+          "To check a one-line JSON response for missing order items, select JSON and Pretty, then use indentation to make the array boundaries visible. For a SQL review, format a query with several joins so the conditions are easier to compare. Before pasting the changes back, compare field names, parentheses and quoted values with the original."
+        ]
+      },
+      {
+        "title": "Inputs and output modes",
+        "paragraphs": [
+          "Paste JSON, SQL or XML to indent or compact it. For SQL, choose the available dialect that matches your database. JSON compaction parses and serializes the value, and the XML check reports locations for syntax issues such as bad tags or attributes. Use the destination system to verify query results or schema constraints."
+        ]
+      },
+      {
+        "title": "Numbers, comments and significant spacing",
+        "paragraphs": [
+          "Check that long numeric identifiers such as order numbers are quoted as strings if every digit must survive. If you see a large-integer warning, correct the source and format it again before copying. SQL compaction can change the form of line comments. Check their meaning and verify the query in your environment. For XML with meaningful text whitespace, open the compacted result in the receiving application first."
+        ]
+      },
+      {
+        "title": "Working from a syntax error location",
+        "paragraphs": [
+          "For JSON, inspect the reported position for unquoted keys, trailing commas or an unclosed array. For XML, check that the opening and closing tags agree near the displayed line and column. For unexpected SQL formatting, verify the dialect and try the statements individually. After changing formats, check which input produced the text in the result panel before copying it."
+        ]
       }
     ],
     "faq": {
@@ -368,6 +440,30 @@
         "title": "Examples and Selection Help",
         "paragraphs": [
           "In this example, values are shown as strings. Check the converted output before using it in another program."
+        ]
+      },
+      {
+        "title": "Moving a registration list between systems",
+        "paragraphs": [
+          "If your registration system exports CSV and the recipient accepts JSON, choose CSV as the source and JSON as the result. Compare column names, row counts and empty cells with what you expect. Keep postal codes and registration IDs as strings when leading zeroes matter. Try a few rows in the receiving application and check that values land in the intended fields."
+        ]
+      },
+      {
+        "title": "Input structures the converter can read",
+        "paragraphs": [
+          "Load CSV, JSON or an HTML table from a file, or paste the source text. CSV uses the first row for headings. JSON accepts an array of objects or an array of rows. Object keys become columns, and row arrays receive numbered column names. In HTML, the first table row supplies headings. If a page contains several tables, paste the intended table by itself so you can verify which rows are included."
+        ]
+      },
+      {
+        "title": "Values and formatting to verify",
+        "paragraphs": [
+          "The converter moves table cells as text. HTML markup and styling are removed, while nested JSON values become serialized text inside a cell. Check data types and presentation separately if you need to convert the result again. When headings are blank or rows have different widths, compare any warnings with the resulting columns, missing values and source data."
+        ]
+      },
+      {
+        "title": "Resolving parsing errors or garbled characters",
+        "paragraphs": [
+          "If a comma inside a name or a line break inside a note pushes data into another CSV column, check the enclosing double quotes. If your JSON has a top-level object, extract the array that represents the table. For missing HTML rows, use markup with table rows and cells. If a file opens with garbled text, resave a copy as UTF-8 or paste correctly decoded text."
         ]
       }
     ],
@@ -422,6 +518,30 @@
         "title": "Examples and Selection Help",
         "paragraphs": [
           "Review the merged list on the right to ensure the order and content are correct before downloading."
+        ]
+      },
+      {
+        "title": "Making one file from notes and typed headings",
+        "paragraphs": [
+          "Load separate TXT notes from each team and add a manual entry for each department and date. Order the cards heading, notes, next heading and next notes, then use a blank line between items to make the breaks visible. Review the output for missing sections before copying or downloading it. Put headings that must appear in the result into the text of a manual entry."
+        ]
+      },
+      {
+        "title": "Supported input and join options",
+        "paragraphs": [
+          "Load files with a TXT extension and edit their contents alongside manually typed entries. Join entries with a newline, blank line, space, comma or custom separator. Choosing a comma adds a delimiter without quoting commas or line breaks already in the text. Use the table converter to check rows and columns when you need structured CSV."
+        ]
+      },
+      {
+        "title": "Whitespace and item order",
+        "paragraphs": [
+          "Trimming affects whitespace and line breaks at an entry’s edges. If indentation matters, inspect a result with trimming turned off. Excluding empty entries also drops cards that contain only spaces. Use a blank-line separator or keep empty cards when the gaps are intentional. The output follows the visible card order, so arrange it first if you need chronological or alphabetical order."
+        ]
+      },
+      {
+        "title": "When files are skipped or text is garbled",
+        "paragraphs": [
+          "If an input was skipped, check its TXT extension and whether the original app can read it. For garbled text, save a UTF-8 TXT copy in the original editor or paste text that displays correctly into a manual entry. Extra blank lines may already be present at the end of an item. After changing the options or order, run the merge again and check the fresh output."
         ]
       }
     ],
@@ -491,6 +611,30 @@
         "title": "Examples and Selection Help",
         "paragraphs": [
           "A line break in the middle of a sentence can be merged into a space, while a list of city names should keep each item on its own line. Preview part of the result first and choose the method that fits sentences or lists."
+        ]
+      },
+      {
+        "title": "Cleaning up an announcement copied from chat",
+        "paragraphs": [
+          "Keep the date, venue and supplies on separate lines when moving an announcement from chat into a notice. Paste the draft, trim each line, and try removing duplicates where repeated instructions serve no purpose. Deduplication keeps the first line with the same text after trimming its edges. Review intentional repeats under different headings before copying the result."
+        ]
+      },
+      {
+        "title": "Applying a naming convention",
+        "paragraphs": [
+          "For a list of configuration keys, select camelCase, snake_case, kebab-case or Title Case to match the destination. For example, Order Number becomes order_number in snake_case. Conversion applies to each line. Separate the names from any notes before processing them, and update references in the original code or documentation where needed."
+        ]
+      },
+      {
+        "title": "Reading the Korean writing suggestions",
+        "paragraphs": [
+          "Run the Korean check to find familiar spacing mistakes such as a missing space in the expression for ‘can check’. Review the matched text, proposed spelling and occurrence count before editing the sentence in your source document. The check looks for specific spacing and spelling patterns. Review brand names, proper nouns and intended meaning in context. Suggestions appear separately and leave the input intact."
+        ]
+      },
+      {
+        "title": "When spacing or line breaks change",
+        "paragraphs": [
+          "Use line trimming for addresses or lists that need their line boundaries. Try a small sample before collapsing spaces in a table aligned with spaces, since its columns can shift. Each action starts from the current input. To apply two operations in sequence, review the first result, paste it into the input and run the next operation."
         ]
       }
     ],
@@ -654,6 +798,30 @@
         "title": "Examples and Selection Help",
         "paragraphs": [
           "You can inspect and remove hidden metadata such as GPS coordinates and device-owner information. Names, addresses, or numbers visibly shown in the picture are not hidden metadata and require separate image editing."
+        ]
+      },
+      {
+        "title": "Sharing a batch of photos on a public board",
+        "paragraphs": [
+          "Select the JPG, PNG or WebP photos you want to post and run metadata removal. The results show whether location, capture time or device details were read from the source. Download a single output image or extract the ZIP for a batch, then verify the files you intend to attach. Keep original and cleaned copies in separate folders if their names are easy to confuse."
+        ]
+      },
+      {
+        "title": "Image input and output compatibility",
+        "paragraphs": [
+          "Select up to 50 JPG, PNG or WebP images at once. Export HEIC or HEIF as a supported format in your phone or photo app first. The tool re-encodes image pixels, so output size or compression can differ. Check the downloaded extension and open the result if image quality or transparency matters."
+        ]
+      },
+      {
+        "title": "Information to review after removing tags",
+        "paragraphs": [
+          "Faces, address signs, vehicle plates and location details visible in the picture remain in its pixels. Downloaded filenames may keep part of the original name, so rename outputs if a name or location appears there. Review both the actual picture and its filename before sharing. Use a separate image edit if visible details also need to be covered."
+        ]
+      },
+      {
+        "title": "When tags are absent or a batch fails",
+        "paragraphs": [
+          "A photo without a location tag may have a blank location field. To inspect the cleaned copy, clear the current selection and open the downloaded image separately. If batch processing stops, try individual images to identify the file that cannot be read and check it in a photo viewer. Smaller batches reduce memory pressure with high-resolution photos."
         ]
       }
     ],
@@ -1798,6 +1966,30 @@
         "paragraphs": [
           "You can select a file while the editing environment is preparing, but wait until preparation is complete before opening it. Follow the current opening and download status, then reopen the saved file to verify the result."
         ]
+      },
+      {
+        "title": "Editing a copy of a proposal or inventory sheet",
+        "paragraphs": [
+          "Open one document in the workspace to update a schedule paragraph in a DOCX proposal or a few cells in an XLSX inventory. After preparation, make the changes and use Save and download. Open the output in the original application to check fonts, formulas or page breaks. In the downloads folder, confirm which file is the revision before sharing it."
+        ]
+      },
+      {
+        "title": "Files and workspace preparation",
+        "paragraphs": [
+          "Supported documents are DOCX, DOC and ODT. For spreadsheets use XLSX, XLS or ODS, and for presentations use PPTX, PPT or ODP. Download the current revision before opening the next document. Initial preparation downloads editor assets and needs a stable connection and browser storage. The selected document stays on your device."
+        ]
+      },
+      {
+        "title": "What to check in the destination application",
+        "paragraphs": [
+          "Macro execution and external document updates are blocked when opening a file. Verify workbooks whose cells depend on macros and reports linked to other documents in the destination environment. For files with special objects or desktop-only fonts, check text widths, formulas, table borders and slide layout. Keep a source copy and verify the downloaded edits before sharing them."
+        ]
+      },
+      {
+        "title": "If preparation stalls or no file downloads",
+        "paragraphs": [
+          "For an initial download error, check your connection and available browser storage. If the guide page cannot hand the file over, close Office workspace tabs and confirm that site storage is allowed. If saving fails after editing, keep the current page open and try Save and download again, then check your downloads. For a persistent open error, check the extension and try a small copy that opens in the original application."
+        ]
       }
     ],
     "faq": {
@@ -2376,6 +2568,30 @@
         "paragraphs": [
           "Four items to check before submission: 1. Changes in the total page count, 2. Where tables break across pages, 3. Line breaks affected by unsupported substitute fonts, 4. Whether the final saved file format matches your requirements."
         ]
+      },
+      {
+        "title": "Updating a notice and its attendance table",
+        "paragraphs": [
+          "Keep the original HWP notice, open a copy, and update the date and attendance table cells in the editor. Save with a distinct name so recipients can tell the revision from the earlier notice. Reopen the saved file to verify the edits, then check fonts and page breaks in the Hancom application your recipients use. For printing, inspect page numbers and tables that cross a page boundary."
+        ]
+      },
+      {
+        "title": "Choosing an input and output format",
+        "paragraphs": [
+          "The editor opens and saves HWP, HWPX and HML. If someone else will edit the result, confirm which format they can open and choose it when saving. Switching formats can affect headers, tables, pictures and special objects as well as body text. When working through several submissions, save and verify each document before opening the next."
+        ]
+      },
+      {
+        "title": "Recovery drafts and downloaded files",
+        "paragraphs": [
+          "A recovery draft in your browser can help you resume a session. Use the save controls to download the document for sharing or editing on another device. Clearing site data or switching profiles or devices can make an earlier draft unavailable. When working on a shared device, check both the downloads folder and any saved recovery drafts for sensitive material."
+        ]
+      },
+      {
+        "title": "If a file will not open or the saved copy looks different",
+        "paragraphs": [
+          "Check for an HWP, HWPX or HML extension and verify that your usual editor can open the source. If one file fails, resave a copy in that application and see whether the problem remains. If text moves to the next page, check whether the destination has the same fonts. Report persistent problems with a one-page example containing no private data and include the steps that reproduce the issue."
+        ]
       }
     ],
     "faq": {
@@ -2591,6 +2807,30 @@
           "The date details link the official notice for that schedule together with its quote.",
           "Check the refresh time and guidance on the screen before trading.",
           "For KRX regulations, copy the official Korean rule name and article to search the KRX Rules Service. Available saved excerpts include the collection time and saved-source hash."
+        ]
+      },
+      {
+        "title": "Planning around a US session from Korea",
+        "paragraphs": [
+          "For a team that reviews earnings after the New York close, pick NYSE or Nasdaq and select the release date. Compare the New York session time with the source notice, then record the Korean time for the same session. A US close can fall on the following calendar day in Korea, so check the date boundary as well as the clock. Switch venues to check the status and source for the same date separately."
+        ]
+      },
+      {
+        "title": "Venues and sessions",
+        "paragraphs": [
+          "The venue selector covers KRX, NXT, NYSE and Nasdaq. The calendar groups dates by the selected exchange’s local calendar, while the detail panel lists the sessions and times available in the published data. To compare a Korean venue with a US venue, align the month and day, change venues and check the venue name in the detail heading. Your broker can confirm which of those sessions it supports."
+        ]
+      },
+      {
+        "title": "Closed dates and unconfirmed data",
+        "paragraphs": [
+          "Treat an explicit closure separately from a date with missing or unconfirmed data. Applying the ordinary hours to an unconfirmed date can miss a delayed opening or a special session. If a date is marked as special, select it and review the explanation and sessions together. Check the appropriate notices for intraday changes, broker order hours and security-specific trading halts."
+        ]
+      },
+      {
+        "title": "When the calendar is empty or stale",
+        "paragraphs": [
+          "Check the displayed venue, year and month first. Coverage of another venue or a past year gives no confirmation for the date you selected. If the page warns that the data is stale, use Refresh, then compare the update time below the calendar with the source listed on the date. If the date is still missing, consult the exchange notice before including it in a team announcement or trading plan."
         ]
       }
     ],

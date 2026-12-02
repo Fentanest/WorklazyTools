@@ -42,18 +42,19 @@ for(const row of rows){
   else if(row.path==='/tools/pdf-editor/convert')assert.ok(destinationText.includes('mode="pdf-to-document"'),`Redirect destination lacks converter feature ${row.redirectTo}`);
   assert.equal(row.redirectTarget,`/ko${row.redirectTo}`);
   assert.equal(row.sitemap,false);
-  assert.ok(row.canonical === row.redirectTo,`Redirect canonical must be its destination ${row.path}`);
+  assert.equal(row.canonical, '/tools/pdf-converter', `Redirect canonical must be the converter root ${row.path}`);
  } else if(row.owner==='pdf-finish'){
   // S-B: finish subpaths render with initialTab, not purpose.
   assert.ok(!routeText.includes('LocalizedNavigate'),`Finish subpath must render, not redirect ${row.path}`);
   assert.ok(routeText.includes(`initialTab: "${row.initialTab}"`),`Missing typed initialTab ${row.path}`);
-  assert.equal(row.canonical,'self');
+  assert.equal(row.canonical, '/tools/pdf-editor');
   assert.equal(row.redirectTarget,`/ko${row.path}`);
-  assert.equal(row.sitemap,true);
+  assert.equal(row.sitemap,false);
  } else {
-  assert.equal(row.canonical,'self');
+  const selfCanonical = row.owner === 'video-studio' || row.owner === 'excel-merger';
+  assert.equal(row.canonical, selfCanonical ? 'self' : row.path.slice(0, row.path.lastIndexOf('/')));
   assert.equal(row.redirectTarget,`/ko${row.path}`);
-  assert.equal(row.sitemap,true);
+  assert.equal(row.sitemap, selfCanonical);
   if(row.owner!=='excel-merger')assert.ok(routeText.includes(`purpose: "${row.purpose}"`),`Missing typed purpose ${row.path}`);
   assert.ok(!routeText.includes('LocalizedNavigate'),`Purpose redirects instead of rendering ${row.path}`);
  }
@@ -62,7 +63,7 @@ for(const row of rows){
 if (!process.argv.includes('--core')) {
   // D3 full SEO/static/deployment contract (Sol integration).
   // Run with: node --experimental-strip-types tests/direct-entry-contract.mjs
-  const { getSeoDefinition, getSocialImageDefinition } = await import('../src/app/seo.ts');
+  const { canonicalSeoPath, getSeoDefinition, getSocialImageDefinition } = await import('../src/app/seo.ts');
   const sitemap = await fs.readFile(path.join(root, 'dist/sitemap.xml'), 'utf8');
   for (const row of rows) {
     if(row.videoPublic && !VIDEO_STUDIO_PUBLIC){
@@ -75,6 +76,8 @@ if (!process.argv.includes('--core')) {
       continue;
     }
     const slug = row.path.slice(1);
+    const canonicalPath = row.canonical === 'self' ? row.path : row.canonical;
+    assert.equal(canonicalSeoPath(row.path), canonicalPath);
     for (const language of row.locales) {
       const definition = getSeoDefinition(language, row.path);
       assert.ok(definition.title && definition.description, `Missing SEO title/description ${language} ${row.path}`);
@@ -85,10 +88,7 @@ if (!process.argv.includes('--core')) {
       assert.ok(html.includes(definition.title), `Static page lacks its SEO title ${language} ${row.path}`);
       assert.ok(html.includes(`https://worklazy.net/${social.path}`), `Static page lacks its social image ${language} ${row.path}`);
       assert.ok(html.includes(`<link rel="alternate" hreflang="x-default" href="https://worklazy.net/en/${slug}/" />`), `Static page lacks x-default hreflang ${language} ${row.path}`);
-      // S3 (T4): per-row canonical tag; redirect rows point at the converter destination.
-      const expectedCanonical = row.redirectTo
-        ? `https://worklazy.net/${language}${row.redirectTo}/`
-        : `https://worklazy.net/${language}${row.path}/`;
+      const expectedCanonical = `https://worklazy.net/${language}${canonicalPath}/`;
       assert.ok(html.includes(`<link rel="canonical" href="${expectedCanonical}" />`), `Static canonical mismatch ${language} ${row.path}`);
     }
     if(row.sitemap){

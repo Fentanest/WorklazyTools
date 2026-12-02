@@ -4,6 +4,8 @@ import { useToolGuideData } from "../hooks/useToolGuideData";
 import { Card } from "./ui/card";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
+import { canonicalSeoPath, normalizeSeoPath } from "../app/seo";
+import { stripLanguagePrefix } from "../i18n/languages";
 
 class GuideErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { hasError: boolean }> {
   constructor(props: any) {
@@ -24,12 +26,7 @@ class GuideErrorBoundary extends Component<{ children: ReactNode; fallback: Reac
 function InnerToolGuide({ slug, children }: { slug: string; children?: ReactNode }) {
   const data = useToolGuideData(slug);
   const location = useLocation();
-  const { i18n } = useTranslation();
-  
-  let path = location.pathname.replace(new RegExp(`^/(${i18n.language}|en|ko)`), "");
-  if (!path) path = "/";
-  if (!path.startsWith("/")) path = "/" + path;
-  if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
+  const path = normalizeSeoPath(stripLanguagePrefix(location.pathname));
 
   let matchedPathFaqs = data.pathFaqs?.[path];
   if (!matchedPathFaqs) {
@@ -63,13 +60,13 @@ function InnerToolGuide({ slug, children }: { slug: string; children?: ReactNode
       }
     }
   }
-  const combinedBlocks = [...data.blocks, ...matchedPathBlocks];
+  const blocks = matchedPathBlocks.length || canonicalSeoPath(path) !== path ? matchedPathBlocks : data.blocks;
   
   return (
     <ToolGuide
       title={data.title}
       description={data.description}
-      blocks={combinedBlocks}
+      blocks={blocks}
       faq={faqs}
     >
       {children}

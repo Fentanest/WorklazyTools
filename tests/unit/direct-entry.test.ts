@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { canonicalSeoPath } from "../../src/app/seo.ts";
 import { pdfOrganizeDirty } from "../../src/features/pdf-editor/pdfOrganizeDirect.ts";
 import { pdfConvertDirty } from "../../src/features/pdf-editor/pdfConvertDirect.ts";
 import { imageDirectDirty } from "../../src/features/image-studio/imageDirect.ts";
@@ -46,11 +47,15 @@ test("independent fixture fixes eighteen rows, sixteen static additions, fifteen
   for (const row of rows) {
     assert.deepEqual(row.locales, ["ko", "en"]);
     if (row.redirectTo) {
-      assert.equal(row.canonical, row.redirectTo);
+      assert.equal(row.canonical, "/tools/pdf-converter");
+      assert.equal(canonicalSeoPath(row.redirectTo), row.canonical);
       assert.equal(row.redirectTarget, `/ko${row.redirectTo}`);
     } else {
-      assert.equal(row.canonical, "self");
       assert.equal(row.redirectTarget, `/ko${row.path}`);
     }
+    assert.equal(row.sitemap, row.canonical === "self");
+    const canonical = row.canonical === "self" ? row.path : row.canonical;
+    assert.equal(canonicalSeoPath(row.path), canonical);
+    assert.equal(canonicalSeoPath(canonical), canonical);
   }
 });

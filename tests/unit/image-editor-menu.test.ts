@@ -24,7 +24,7 @@ test("image editor is first in the shared media catalog and its URLs stay unchan
   assert.equal(tools.filter(t=>t.category==="media")[0].id,"image-studio");
   assert.equal(tools.find(t=>t.id==="image-studio")?.path,"/tools/image-studio");
   for(const path of ["/tools/image-studio","/tools/image-studio/resize","/tools/image-studio/mosaic","/tools/image-studio/watermark"]) {
-    assert.equal(canonicalSeoPath(path),path);
+    assert.equal(canonicalSeoPath(path),"/tools/image-studio");
     assert.match(getSocialImageDefinition("ko",path).path,/^social\/tools\/image-studio(?:-(?:resize|mosaic|watermark))?-ko\.png$/);
   }
 });

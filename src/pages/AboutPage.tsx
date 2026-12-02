@@ -5,6 +5,11 @@ import { PageHeader, SectionCard } from "../components/ui";
 
 export function AboutPage() {
   const { t } = useTranslation("pages");
+  const sections = t("about.sections", { returnObjects: true }) as {
+    title: string;
+    paragraphs: string[];
+    items?: string[];
+  }[];
   return (
     <div className="page standard-page page-enter">
       <PageHeader eyebrow="ABOUT" title={t("about.title")} description={t("about.description")} />
@@ -22,6 +27,16 @@ export function AboutPage() {
           </div>
         </SectionCard>
       </div>
+
+      <article className="prose-card">
+        {sections.map(({ title, paragraphs, items }) => (
+          <section key={title}>
+            <h2>{title}</h2>
+            {paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {items ? <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul> : null}
+          </section>
+        ))}
+      </article>
 
       <SectionCard title={t("about.appearanceTitle")} description={t("about.appearanceDescription")}>
         <div className="appearance-preview">

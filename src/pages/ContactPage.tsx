@@ -3,8 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "../components/ui";
 
-const GITHUB_ISSUES = "https://github.com/Fentanest/WorklazyTools/issues";
-
 export function ContactPage() {
   const { t } = useTranslation("pages");
   const reportItems = t("contact.reportItems", { returnObjects: true }) as string[];
@@ -18,7 +16,7 @@ export function ContactPage() {
           <p className="mb-2 text-sm font-extrabold tracking-[.14em] text-muted-foreground">GITHUB</p>
           <h2>{t("contact.githubTitle")}</h2>
           <p className="my-[9px] mb-3.5 max-w-[600px] text-sm leading-relaxed text-muted-foreground">{t("contact.githubDescription")}</p>
-          <a className="secondary-button" href={GITHUB_ISSUES} target="_blank" rel="noreferrer">{t("contact.githubAction")} <ExternalLink size={15} /></a>
+          <a className="secondary-button" href={t("contact.githubUrl")} target="_blank" rel="noreferrer">{t("contact.githubAction")} <ExternalLink size={15} /></a>
         </div>
       </section>
 
@@ -37,6 +35,7 @@ export function ContactPage() {
 
       <article className="prose-card">
         <h2>{t("contact.reportTitle")}</h2>
+        <p>{t("contact.reportDescription")}</p>
         <ol>
           {reportItems.map((item) => <li key={item}>{item}</li>)}
         </ol>

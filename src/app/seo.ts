@@ -228,7 +228,7 @@ export const seoByPath: Record<string, SeoDefinition> = {
   "/tools/pdf-editor/rotate": {
     title: "PDF 회전 저장 - 페이지 방향 바꾸기 | Worklazy Tools",
     description: "방향이 잘못된 PDF 페이지를 선택하여 올바른 방향으로 회전시키고 저장하세요.",
-    application: { name: "PDF 회전", featureList: ["페이지 선택 회전", "向き 바로잡기", "첫 작업 안내", "자동 회전 없음"] },
+    application: { name: "PDF 회전", featureList: ["페이지 선택 회전", "방향 바로잡기", "첫 작업 안내", "자동 회전 없음"] },
   },
   "/tools/pdf-editor/ocr": {
     title: "스캔 PDF OCR - 검색 가능한 PDF 만들기 | Worklazy Tools",
@@ -530,12 +530,24 @@ export function normalizeSeoPath(pathname: string) {
   return pathname.replace(/\/+$/, "") || "/";
 }
 
+const presetCanonicalParents = {
+  "pdf-converter": ["image-to-pdf", "pdf-to-image", "document-to-pdf", "pdf-to-document", "pdf-to-document/ocr"],
+  "pdf-editor": ["merge", "split", "delete", "rotate", "finish", "page-numbers", "header-footer", "watermark", "stamp"],
+  "image-studio": ["resize", "mosaic", "watermark"],
+  "audio-studio": ["trim"],
+  "qr-studio": ["bulk"],
+};
+const presetCanonicals = new Map<string, string>();
+for (const [tool, presets] of Object.entries(presetCanonicalParents)) {
+  for (const preset of presets) presetCanonicals.set(`/tools/${tool}/${preset}`, `/tools/${tool}`);
+}
+for (const alias of ["convert", "ocr", "image-to-pdf", "pdf-to-image"]) {
+  presetCanonicals.set(`/tools/pdf-editor/${alias}`, "/tools/pdf-converter");
+}
+
 export function canonicalSeoPath(pathname: string) {
   const path = normalizeSeoPath(pathname);
-  if (path === "/tools/pdf-editor/convert") return "/tools/pdf-converter/pdf-to-document";
-  if (path === "/tools/pdf-editor/ocr") return "/tools/pdf-converter/pdf-to-document/ocr";
-  if (path === "/tools/pdf-editor/image-to-pdf" || path === "/tools/pdf-editor/pdf-to-image") return path.replace("pdf-editor", "pdf-converter");
-  return path;
+  return presetCanonicals.get(path) ?? path;
 }
 
 export function getSiteBaseUrl() {

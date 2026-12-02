@@ -1,7 +1,7 @@
 {
   "about": {
     "title": "Get small, repetitive tasks done easily",
-    "description": "Worklazy Tools is a collection of tools designed to handle repetitive tasks directly in your browser, such as merging files, comparing content, and organizing materials for sharing. We focus on reducing the hassle of switching between multiple programs for simple tasks. ",
+    "description": "Worklazy Tools is a collection of tools designed to handle repetitive tasks directly in your browser, such as merging files, comparing content, and organizing materials for sharing. We focus on reducing the hassle of switching between multiple programs for simple tasks.",
     "localTitle": "Your files stay on your device",
     "localDescription": "Selected files, entered passwords, and operation results are not transmitted to external servers. With the exception of specified caches such as recovery local drafts for HWP/Office or program files, all task data is erased when you close the tab.",
     "privacyTitle": "Privacy",
@@ -16,18 +16,55 @@
     "appearanceTitle": "Appearance",
     "appearanceDescription": "You can manually select light mode, dark mode, or a high-contrast theme according to your usage environment.",
     "light": "Light",
-    "dark": "Dark"
+    "dark": "Dark",
+    "sections": [
+      {
+        "title": "Why we built Worklazy Tools",
+        "paragraphs": [
+          "Combining team spreadsheets, comparing a revision with the original, or preparing files to share can mean switching between several programs. Worklazy Tools brings those small, recurring jobs into a browser tab."
+        ]
+      },
+      {
+        "title": "What you can do",
+        "paragraphs": [
+          "Choose from seven areas based on the file you have and the result you need."
+        ],
+        "items": [
+          "Spreadsheets: combine department reports or locate edited cells.",
+          "Documents and PDFs: make one PDF from several files, organize pages or compare document contents.",
+          "Images and audio: resize a picture for sharing or save a short section of a recording.",
+          "Text and data: clean up copied text or make JSON, SQL and XML easier to read.",
+          "Work calculators: count business days or find a meeting time across time zones.",
+          "Security and sharing: remove location tags from photos or make a QR code for an information page.",
+          "Investment research: check exchange holidays and shortened sessions or explore public disclosures."
+        ]
+      },
+      {
+        "title": "How to check where files are processed",
+        "paragraphs": [
+          "Open the Network tab in your browser developer tools and try a conversion with a small sample file. While selecting the file and saving the result, inspect any outgoing requests and check whether their bodies include the file. Page assets, fonts, conversion components and public-data requests such as calendar feeds can appear in the Network tab.",
+          "Your selected files, entered passwords and generated results stay on your device. The Privacy Policy describes connection data used for analytics and ads, along with items that can remain in browser storage."
+        ]
+      },
+      {
+        "title": "Support and maintenance",
+        "paragraphs": [
+          "Each tool guide lists its inputs and explains what carries over to the result. Fonts, layout, formulas or special objects can change during conversion, and available device memory affects how large a file you can process. Keep the original and open important outputs in the app where you plan to use them.",
+          "When supported formats or behavior change, we update the corresponding tool guidance. Report recurring problems or suggest a format in GitHub Issues with steps and a safe example."
+        ]
+      }
+    ]
   },
   "contact": {
     "title": "Contact, ideas & bug reports",
-    "description": "We review bug reports and feature suggestions through our public developer channel.",
+    "description": "Use public GitHub Issues for questions about the tools, bug reports and feature suggestions. Include the affected page and describe what you were doing.",
     "githubTitle": "Tell us about bugs and improvements",
-    "githubDescription": "Include reproduction steps, your browser, the file format and the exact error shown on screen so we can investigate.",
+    "githubDescription": "Search existing issues for the tool and symptom before opening a new one. If an issue already describes the same problem, add your environment and steps there. For a new report, put the tool name and symptom in the title.",
     "githubAction": "Open GitHub Issues",
     "ideaTitle": "Feature suggestions",
-    "ideaDescription": "Tell us which file task you repeat and the input and output you need. Replace personal or confidential company data with sample data.",
+    "ideaDescription": "Describe the task you repeat, how often you do it, where you get stuck, and what result would help. Include the input and output formats and use invented data in any examples.",
     "privacyTitle": "Privacy questions",
-    "privacyDescription": "Do not include file names, original documents or real passwords. Redact sensitive content from screenshots before sharing.",
+    "privacyDescription": "See the Privacy Policy for local file processing, browser storage, removal controls, analytics and ads. You can ask follow-up questions in the public issue tracker without identifying yourself. Leave out file names, original documents and real passwords. Check your address bar, file paths and visible results for sensitive details if you share a screenshot.",
     "reportTitle": "Useful details for a bug report",
     "reportItems": [
       "Operating system and browser name and version",
@@ -35,7 +72,9 @@
       "The merge, comparison, conversion, encoding or image-editing mode and scope you selected",
       "The last progress-log step and exact error",
       "A minimal, redacted reproduction file only when it is safe to share"
-    ]
+    ],
+    "reportDescription": "List what you tried, what you expected, and what happened instead. If the issue also occurs in a fresh tab or with a small sample file, mention that in the report.",
+    "githubUrl": "https://github.com/Fentanest/WorklazyTools/issues"
   },
   "privacy": {
     "title": "Privacy Policy",
@@ -90,8 +129,9 @@
         "paragraphs": [
           "Google Analytics 4 and Naver Analytics can process page paths, referrals, visit and click times, and browser or device categories. Tool-menu events contain only the tool identifier and menu location.",
           "File names, contents and sizes, entered text, payroll and passwords, QR results, generated output and detailed errors are not included in analytics events. Google Signals and ad personalization are disabled in Google Analytics.",
-          "Google AdSense and advertising partners may use cookies, web beacons, IP addresses and identifiers for ad delivery, measurement and abuse prevention. Available pages are not excluded by tool type; ad and analytics requests may start once a normal screen is ready. Ads are not requested on redirect, preparation or empty error screens.",
-          "Coupang Partners banners appear above the footer on tool pages, including the expanded HWP editing view without overlapping the work area. They are not shown while a tool is loading or has failed. Banner code runs in an iframe separate from the work area; selected files and tool inputs are not passed to it. Coupang may receive ordinary connection data and use identifiers for ad delivery and measurement. The operator may earn a commission from purchases through the banner."
+          "Google AdSense and advertising partners may use cookies, web beacons, IP addresses and identifiers for ad delivery, measurement and abuse prevention.",
+          "Ads can be requested only on public, indexable screens where publisher content is visible. Ads are not requested on workspace, error or loading screens or on Contact, Terms, Privacy Policy or Licenses pages. Visit analytics follow separate conditions.",
+          "Coupang Partners banners follow the same ad eligibility rules and may appear above the footer on eligible tool pages without overlapping the work area. Banners appear in a separate iframe. Selected files and tool inputs stay within the tool. Coupang may receive ordinary connection data and use identifiers for ad delivery and measurement. The operator may earn a commission from purchases through a banner."
         ]
       },
       {

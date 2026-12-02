@@ -7,9 +7,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/merge",
     "readySelector": "[data-direct-purpose=\"merge\"]",
@@ -32,9 +32,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/split",
     "readySelector": "[data-direct-purpose=\"split\"]",
@@ -59,9 +59,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/delete",
     "readySelector": "[data-direct-purpose=\"delete\"]",
@@ -85,9 +85,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/rotate",
     "readySelector": "[data-direct-purpose=\"rotate\"]",
@@ -111,7 +111,7 @@
       "ko",
       "en"
     ],
-    "canonical": "/tools/pdf-converter/pdf-to-document/ocr",
+    "canonical": "/tools/pdf-converter",
     "indexable": true,
     "sitemap": false,
     "static": true,
@@ -139,7 +139,7 @@
       "ko",
       "en"
     ],
-    "canonical": "/tools/pdf-converter/pdf-to-document",
+    "canonical": "/tools/pdf-converter",
     "indexable": true,
     "sitemap": false,
     "static": true,
@@ -166,9 +166,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/image-studio",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/image-studio/resize",
     "readySelector": "[data-direct-purpose=\"resize\"]",
@@ -193,9 +193,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/image-studio",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/image-studio/mosaic",
     "readySelector": "[data-direct-purpose=\"mosaic\"]",
@@ -221,9 +221,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/image-studio",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/image-studio/watermark",
     "readySelector": "[data-direct-purpose=\"watermark\"]",
@@ -337,9 +337,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/audio-studio",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/audio-studio/trim",
     "readySelector": "[data-direct-purpose=\"trim\"]",
@@ -388,9 +388,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/page-numbers",
     "hreflang": {
@@ -409,9 +409,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/header-footer",
     "hreflang": {
@@ -430,9 +430,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/watermark",
     "hreflang": {
@@ -451,9 +451,9 @@
       "ko",
       "en"
     ],
-    "canonical": "self",
+    "canonical": "/tools/pdf-editor",
     "indexable": true,
-    "sitemap": true,
+    "sitemap": false,
     "static": true,
     "redirectTarget": "/ko/tools/pdf-editor/stamp",
     "hreflang": {

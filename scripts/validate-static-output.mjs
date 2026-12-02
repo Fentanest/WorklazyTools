@@ -84,6 +84,40 @@ export function assertStaticPrivacySectionsHtml(html, { sections, cleanerRecipes
   }
 }
 
+export function assertStaticPolicySectionsHtml(html, { titles, filePath = "static policy output" }) {
+  const { document } = new JSDOM(html).window;
+  const headings = [...document.querySelectorAll("main.seo-static-fallback > h2")];
+  const hidden = (node) => {
+    for (let element = node; element; element = element.parentElement) {
+      if (element.matches('[hidden], [aria-hidden="true"]') || element.style.display === "none" || element.style.visibility === "hidden") return true;
+    }
+    return false;
+  };
+  if (!titles.length || headings.length !== titles.length || headings.some((heading, index) => heading.textContent !== titles[index] || hidden(heading))) {
+    throw new Error(`${filePath}: missing, hidden or out-of-order static policy headings`);
+  }
+  for (const heading of headings) {
+    let hasParagraph = false;
+    for (let node = heading.nextElementSibling; node && node.tagName !== "H2"; node = node.nextElementSibling) {
+      if ([node, ...node.querySelectorAll("*")].some(hidden)) throw new Error(`${filePath}: hidden static policy content in ${heading.textContent}`);
+      if (node.tagName === "P" && node.textContent.trim()) hasParagraph = true;
+    }
+    if (!hasParagraph) throw new Error(`${filePath}: missing static policy paragraph in ${heading.textContent}`);
+  }
+}
+
+const CANONICAL_PRESETS = {
+  "tools/pdf-editor": ["merge", "split", "delete", "rotate", "finish", "page-numbers", "header-footer", "watermark", "stamp"],
+  "tools/pdf-converter": ["image-to-pdf", "pdf-to-image", "document-to-pdf", "pdf-to-document", "pdf-to-document/ocr"],
+  "tools/image-studio": ["resize", "mosaic", "watermark"],
+  "tools/audio-studio": ["trim"],
+  "tools/qr-studio": ["bulk"],
+};
+const canonicalParents = new Map(Object.entries(CANONICAL_PRESETS).flatMap(([parent, children]) => children.map((child) => [`${parent}/${child}`, parent])));
+for (const alias of ["convert", "ocr", "image-to-pdf", "pdf-to-image"]) {
+  canonicalParents.set(`tools/pdf-editor/${alias}`, "tools/pdf-converter");
+}
+
 async function main() {
 const { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, COMPARISON_TOOL_IDS, isComparisonPathPublished } = await import("../src/app/publicServiceConfig.mjs");
 
@@ -111,7 +145,7 @@ const rhwpEditorVersion = packageJson.dependencies?.["@rhwp/editor"];
 if (!rhwpCoreVersion || rhwpCoreVersion !== rhwpEditorVersion) throw new Error("Pinned rhwp core/editor versions do not match.");
 const stickerManifest = JSON.parse(await fs.readFile("src/features/image-studio/stickers.manifest.json", "utf8"));
 
-const routes = ["tools/product-banner",
+const routes = ["tools/product-banner", "tools/market-calendar",
   "", "tools", "tools/foliotrace", "tools/excel-merger", "tools/excel-compare", "tools/excel-cleaner", "tools/document-generator", "tools/document-compare", "tools/pdf-compare",
   "tools/document-markdown",
   "tools/pdf-converter", "tools/pdf-converter/image-to-pdf", "tools/pdf-converter/pdf-to-image", "tools/pdf-converter/document-to-pdf", "tools/pdf-converter/pdf-to-document", "tools/pdf-converter/pdf-to-document/ocr",
@@ -127,6 +161,7 @@ const routes = ["tools/product-banner",
   "about", "privacy", "terms", "contact", "licenses",
 ].filter(route=>isComparisonPathPublished(route));
 const socialSlugByRoute = {
+  "tools/market-calendar": "market-calendar",
   "tools/image-compare": "image-compare",
   "tools/folder-compare": "folder-compare",
   "tools/text-compare": "text-compare",
@@ -225,11 +260,10 @@ for (const route of routes) {
   const faqExpectation = faqExpectations[`/${route}`];
   if (faqExpectation) assertStaticFaqHtml(html, { filePath, expectedQuestion: faqExpectation[language] });
   if (html.includes("#/")) throw new Error(`${filePath} still contains a hash route.`);
-  // S-B: finish and its four subpaths are self-canonical (each page points to itself).
-  if (["tools/pdf-editor/finish", "tools/pdf-editor/page-numbers", "tools/pdf-editor/header-footer", "tools/pdf-editor/watermark", "tools/pdf-editor/stamp"].includes(route)) {
-    const expectedCanonical = `https://worklazy.net/${language}/${route}/`;
+  if (canonicalParents.has(route)) {
+    const expectedCanonical = `https://worklazy.net/${language}/${canonicalParents.get(route)}/`;
     if (!html.includes(`<link rel="canonical" href="${expectedCanonical}" />`) || !html.includes(`<meta property="og:url" content="${expectedCanonical}" />`)) {
-      throw new Error(`${filePath} does not use the expected self canonical URL ${expectedCanonical}.`);
+      throw new Error(`${filePath} does not point to its parent canonical ${expectedCanonical}.`);
     }
   }
   // S7/B1: tool pages carry 2-4 related self-canonical links plus the parent hub link.
@@ -246,35 +280,40 @@ for (const route of routes) {
       // I4: related targets must pass the comparison publication judgment.
       const targetRoute = href.replace(/^\/ko\/|^\/en\//, "").replace(/\/$/, "");
       if (!isComparisonPathPublished(`/${targetRoute}`)) throw new Error(`${filePath} links to unpublished comparison route ${href}.`);
+      if (canonicalParents.has(targetRoute)) throw new Error(`${filePath} links to non-canonical preset ${href}.`);
     }
   }
 }
 }
 
-// B1: hub static bodies list every public tool by category with name + one-line description.
+// The catalog lists all public tools; the home offers a sample and every category.
+const categoryIds = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
 for (const language of ["ko", "en"]) {
-  for (const hubRoute of ["", "tools"]) {
+  const homeTools = ["excel-merger", "pdf-editor", "image-studio", "text-tools"].map((slug) => `tools/${slug}`);
+  const catalogTools = routes.filter((route) => /^tools\/[^/]+$/.test(route) || route.startsWith("tools/video-studio/"));
+  for (const [hubRoute, expectedRoutes] of [["", homeTools], ["tools", catalogTools]]) {
     const filePath = path.join("dist", language, hubRoute, "index.html");
     const html = await fs.readFile(filePath, "utf8");
     const fallback = html.match(/<main class="seo-static-fallback">([\s\S]*?)<\/main>/)?.[1] ?? "";
-    // B1: hubs list top-level public tools (single-segment tools/<id>); subpaths ride on related links.
-    const hubExpected = routes.filter((route) => route && route !== "error" && route.split("/").length === 2);
-    for (const route of hubExpected) {
-      if (!route || route === "error") continue;
+    for (const route of expectedRoutes) {
       const expected = `/${language}/${route}/`;
-      if (!fallback.includes(`<a href="${expected}">`)) throw new Error(`${filePath} hub is missing public tool link ${expected}.`);
+      if (!fallback.includes(`<a href="${expected}">`)) throw new Error(`${filePath} is missing public tool link ${expected}.`);
     }
-    if (VIDEO_STUDIO_PUBLIC) {
-      for (const route of ["tools/video-studio", "tools/video-studio/trim", "tools/video-studio/merge", "tools/video-studio/extract-audio"]) {
-        if (!fallback.includes(`/${language}/${route}/`)) throw new Error(`${filePath} hub is missing public video link ${route}.`);
+    if (!hubRoute) {
+      const toolLinks = [...fallback.matchAll(/<a href="\/[^/]+\/tools\/[^"?]+\/">/g)];
+      if (toolLinks.length !== homeTools.length || !fallback.includes(`<a href="/${language}/tools/">`)) {
+        throw new Error(`${filePath} must list the representative tools and link to the full catalog.`);
       }
-    } else {
-      for (const route of ["tools/video-studio", "tools/video-studio/trim", "tools/video-studio/merge", "tools/video-studio/extract-audio"]) {
-        if (fallback.includes(`${route}/`)) throw new Error(`${filePath} hub must not link unpublished ${route}.`);
+      for (const id of categoryIds) {
+        if (!fallback.includes(`<a href="/${language}/tools/?category=${id}">`)) throw new Error(`${filePath} lacks category link ${id}.`);
       }
+      if (!fallback.includes("<ol>") || (fallback.match(/<ol>(.*?)<\/ol>/)?.[1].match(/<li>/g) ?? []).length !== 3) throw new Error(`${filePath} lacks the three steps.`);
     }
-    for (const unpublished of ["tools/office-editor/app", "tools/excel-merger/xls-preserve", "tools/word-compare", "tools/hwp-compare"]) {
-      if (fallback.includes(`${unpublished}/`)) throw new Error(`${filePath} hub must not link unpublished ${unpublished}.`);
+    const unpublished = ["tools/office-editor/app", "tools/excel-merger/xls-preserve", "tools/word-compare", "tools/hwp-compare"];
+    if (!VIDEO_STUDIO_PUBLIC) unpublished.push("tools/video-studio");
+    if (!COMPARISON_PORT_PUBLIC) unpublished.push(...COMPARISON_TOOL_IDS.map((id) => `tools/${id}`));
+    for (const route of unpublished) {
+      if (fallback.includes(`${route}/`)) throw new Error(`${filePath} must not link unpublished ${route}.`);
     }
   }
 }
@@ -284,6 +323,22 @@ for (const language of ["ko", "en"]) {
 {
   const filePath = path.join("dist", "index.html");
   const html = await fs.readFile(filePath, "utf8");
+  const { document } = new JSDOM(html).window;
+  const rootCanonical = document.querySelector('link[rel="canonical"]')?.getAttribute("href");
+  const robots = document.querySelector('meta[name="robots"]')?.getAttribute("content");
+  if (rootCanonical !== "https://worklazy.net/" || !robots?.startsWith("index, follow")) throw new Error(`${filePath}: root canonical or robots changed.`);
+  for (const language of ["ko", "en"]) {
+    const { landing } = JSON.parse(await fs.readFile(`src/locales/${language}/common.json`, "utf8"));
+    const section = document.querySelector(`main.seo-static-fallback > section[lang="${language}"]`);
+    const items = [...(section?.querySelectorAll("li") ?? [])].map((item) => item.textContent);
+    const paragraphs = [...(section?.querySelectorAll("p") ?? [])].map((p) => p.textContent);
+    if (section?.querySelector("h2")?.textContent !== landing.intro.title
+      || !paragraphs.includes(landing.intro.description) || !paragraphs.includes(landing.intro.local)
+      || items.length !== 7 || JSON.stringify(items) !== JSON.stringify(landing.intro.categories)
+      || !section.querySelector(`a[href="/${language}/"]`) || !section.querySelector(`a[href="/${language}/tools/"]`)) {
+      throw new Error(`${filePath}: incomplete ${language} landing introduction.`);
+    }
+  }
   const expectedTitle = "무료 브라우저 업무 도구 · Free Work Tools | Worklazy Tools";
   const expectedDescription = "설치 없이 엑셀·PDF·문서·이미지 작업하는 무료 도구. Free browser tools for everyday work.";
   const expectedUrl = "https://worklazy.net/";
@@ -394,19 +449,12 @@ const [ads, robots, sitemap, notFound] = await Promise.all([
 
 // S1/S2: sitemap holds only self-canonical public pages; every loc matches its HTML canonical and is not noindex.
 {
-  // S-B final: finish subpaths are self-canonical. Only the four converter
-  // aliases stay non-canonical (canonicalSeoPath maps them to /tools/pdf-converter/*).
-  const NON_CANONICAL = new Set([
-    "tools/pdf-editor/convert",
-    "tools/pdf-editor/ocr",
-    "tools/pdf-editor/image-to-pdf",
-    "tools/pdf-editor/pdf-to-image",
-  ]);
-  const isSelfCanonical = (route) => !NON_CANONICAL.has(route);
+  const isSelfCanonical = (route) => !canonicalParents.has(route);
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   const locSet = new Set(locs);
+  if (locs.length !== locSet.size) throw new Error("sitemap.xml contains duplicate locations.");
   // Non-canonical aliases and noindex error must be absent (T4: sitemap:false means assert absence).
-  for (const alias of ["tools/pdf-editor/convert", "tools/pdf-editor/ocr", "tools/pdf-editor/image-to-pdf", "tools/pdf-editor/pdf-to-image"]) {
+  for (const alias of canonicalParents.keys()) {
     for (const language of ["ko", "en"]) {
       if (locSet.has(`https://worklazy.net/${language}/${alias}/`)) throw new Error(`sitemap.xml must not contain non-canonical alias ${language}/${alias}.`);
     }
@@ -426,10 +474,9 @@ const [ads, robots, sitemap, notFound] = await Promise.all([
     if (!isSelfCanonical(route)) throw new Error(`sitemap.xml contains non-canonical route ${loc}.`);
   }
   for (const route of routes) {
-    if (!route) continue;
     if (!isSelfCanonical(route)) continue;
     for (const language of ["ko", "en"]) {
-      if (!locSet.has(`https://worklazy.net/${language}/${route}/`)) throw new Error(`sitemap.xml is missing self-canonical ${language}/${route}.`);
+      if (!locSet.has(`https://worklazy.net/${language}/${route ? `${route}/` : ""}`)) throw new Error(`sitemap.xml is missing self-canonical ${language}/${route}.`);
     }
   }
   console.log(`Sitemap canonical check passed: ${locs.length} locs, all self-canonical and indexable.`);
@@ -593,19 +640,6 @@ if (!robots.includes("https://worklazy.net/sitemap.xml")) throw new Error("robot
 if (sitemap.includes("/worklazytools/")) throw new Error("sitemap.xml still contains the repository subpath.");
 if (sitemap.includes("/tools/office-editor/app/") || sitemap.includes("/tools/excel-merger/xls-preserve/") || sitemap.includes("/tools/word-compare/") || sitemap.includes("/tools/hwp-compare/")) throw new Error("sitemap.xml contains a workspace or retired comparison route.");
 if (!VIDEO_STUDIO_PUBLIC && sitemap.includes("/tools/video-studio/")) throw new Error("sitemap.xml contains unpublished Video Studio routes.");
-// S1/S2 + S-B: non-canonical aliases and noindex error stay out of the sitemap.
-const SITEMAP_EXCLUDED = new Set([
-  "error",
-  "tools/pdf-editor/convert",
-  "tools/pdf-editor/ocr",
-  "tools/pdf-editor/image-to-pdf",
-  "tools/pdf-editor/pdf-to-image",
-]);
-for (const route of routes) {
-  if (!route || SITEMAP_EXCLUDED.has(route)) continue;
-  if (route && !sitemap.includes(`/ko/${route}/`)) throw new Error(`sitemap.xml is missing ko/${route}.`);
-  if (route && !sitemap.includes(`/en/${route}/`)) throw new Error(`sitemap.xml is missing en/${route}.`);
-}
 if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"')) throw new Error("sitemap.xml is missing multilingual alternate links.");
 
 // RSS: each language feed mirrors the sitemap judgment (item links are a subset
@@ -663,17 +697,28 @@ const [koreanPages, englishPages] = await Promise.all([
   fs.readFile("src/locales/ko/pages.json", "utf8"),
   fs.readFile("src/locales/en/pages.json", "utf8"),
 ]);
-for (const [language, pages] of [["ko", koreanPages], ["en", englishPages]]) {
+const libraries = JSON.parse(koreanPages).licenses.libraries;
+for (const [language, source] of [["ko", koreanPages], ["en", englishPages]]) {
+  const { about, contact, licenses, privacy, terms } = JSON.parse(source);
   const filePath = path.join("dist", language, "privacy", "index.html");
-  const privacy = JSON.parse(pages).privacy;
   assertStaticPrivacySectionsHtml(await fs.readFile(filePath, "utf8"), {
     sections: privacy.sections,
     cleanerRecipes: privacy.cleanerRecipes,
     filePath,
   });
+  const titlesByRoute = {
+    about: [about.localTitle, about.privacyTitle, ...about.sections.map(({ title }) => title), about.appearanceTitle],
+    contact: [contact.githubTitle, contact.ideaTitle, contact.privacyTitle, contact.reportTitle],
+    licenses: [licenses.summaryTitle, licenses.ownTitle, licenses.brandTitle, licenses.thirdTitle, ...libraries.map(({ name }) => name), licenses.ffmpegTitle],
+    terms: [...terms.sections.map(({ title }) => title), terms.backupTitle, terms.verifyTitle],
+  };
+  for (const [route, titles] of Object.entries(titlesByRoute)) {
+    const filePath = path.join("dist", language, route, "index.html");
+    assertStaticPolicySectionsHtml(await fs.readFile(filePath, "utf8"), { titles, filePath });
+  }
 }
-if (!koreanPages.includes("정상 공개 페이지는 도구 종류만으로 제외하지 않으며")
-  || !englishPages.includes("Available pages are not excluded by tool type")
+if (!koreanPages.includes("광고는 게시자 콘텐츠가 표시된 공개 색인 화면에서만 요청할 수 있습니다. 작업·오류·준비 화면과 문의·약관·개인정보처리방침·라이선스 화면에서는 광고를 요청하지 않습니다. 방문 분석에는 별도의 실행 조건이 적용됩니다.")
+  || !englishPages.includes("Ads can be requested only on public, indexable screens where publisher content is visible. Ads are not requested on workspace, error or loading screens or on Contact, Terms, Privacy Policy or Licenses pages. Visit analytics follow separate conditions.")
   || koreanPages.includes("방문 분석도 불러오지 않습니다")
   || englishPages.includes("do not load visit analytics")) {
   throw new Error("The privacy policy does not describe the current advertising and analytics policy accurately.");

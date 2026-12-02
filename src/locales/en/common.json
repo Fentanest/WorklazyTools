@@ -32,7 +32,23 @@
     "descriptionSecondary": "선택한 언어는 이 브라우저에만 저장됩니다.",
     "recommended": "Browser recommendation",
     "continueKo": "한국어로 계속",
-    "continueEn": "Continue in English"
+    "continueEn": "Continue in English",
+    "intro": {
+      "title": "Everyday work tools in your browser",
+      "description": "Worklazy Tools is a free collection for organizing documents and PDFs, comparing spreadsheets, and editing images and audio. Open the tool you need without installing software or creating an account.",
+      "local": "The files you select, passwords you enter, and results you create stay on your device. Your browser handles the work, and you can save the result locally when you are ready.",
+      "categories": [
+        "Spreadsheets — merge tables and find changed cells.",
+        "Documents and PDFs — organize pages and compare document contents.",
+        "Images and audio — edit pictures and trim a recording to the part you need.",
+        "Text and data — clean up text or format JSON, SQL and XML.",
+        "Work calculators — check business days, time zones and payroll figures.",
+        "Security and sharing — remove photo location data or make a QR code.",
+        "Investment research — check exchange calendars and explore public disclosures."
+      ],
+      "home": "English home",
+      "tools": "All tools in English"
+    }
   },
   "navigation": {
     "browse": "Explore",

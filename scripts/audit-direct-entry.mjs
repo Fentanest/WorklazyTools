@@ -71,6 +71,8 @@ const SKIP_FILES = ["tests/visual-artifacts/", "tests/visual-baselines/"];
 // They assert non-membership and must never become registrations.
 const NEGATIVE_FIXTURES = new Map([
   ["tests/unit/direct-entry.test.ts", new Set(["tools/video-studio/unknown", "tools/video-studio/trim/child"])],
+  // Path-normalization test inputs, not direct-entry route registrations.
+  ["tests/unit/tool-state.test.ts", new Set(["tools/pdf-editor//watermark", "tools/pdf-editor/../finish"])],
 ]);
 const DIRECT_FAMILY = /^tools\/(pdf-editor|image-studio|video-studio|audio-studio)(\/|$)/;
 // Base tool roots and pre-existing subpaths are known; only purpose

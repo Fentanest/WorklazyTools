@@ -14,11 +14,12 @@ const languages = ["ko", "en"];
 const { canonicalSeoPath, getSeoDefinition, getSocialImageDefinition, toolSlugByPath } = await import("../src/app/seo.ts");
 const { getGuideData, getGuideKeyForPath } = await import("../src/i18n/guideData.ts");
 const { relatedToolsFor } = await import("../src/app/relatedTools.ts");
-const koToolsJson = JSON.parse(await fs.readFile(path.join(sourceRoot, "src/locales/ko/tools.json"), "utf8"));
-const enToolsJson = JSON.parse(await fs.readFile(path.join(sourceRoot, "src/locales/en/tools.json"), "utf8"));
-const privacyCopy = Object.fromEntries(await Promise.all(languages.map(async (language) => {
-  const pages = JSON.parse(await fs.readFile(path.join(sourceRoot, `src/locales/${language}/pages.json`), "utf8"));
-  return [language, pages.privacy];
+const copyByLanguage = Object.fromEntries(await Promise.all(languages.map(async (language) => {
+  const entries = await Promise.all(["common", "pages", "tools"].map(async (name) => {
+    const text = await fs.readFile(path.join(sourceRoot, `src/locales/${language}/${name}.json`), "utf8");
+    return [name, JSON.parse(text)];
+  }));
+  return [language, Object.fromEntries(entries)];
 })));
 const TOOL_CATEGORY = {
   "market-calendar": "investment-research",
@@ -53,6 +54,7 @@ const TOOL_CATEGORY = {
   "qr-studio": "security-share",
   "data-converter": "spreadsheets",
 };
+const HOME_TOOLS = ["excel-merger", "pdf-editor", "image-studio", "text-tools"];
 const CATEGORY_ORDER = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
 
 const toolRoutes = ["image-studio", "product-banner",
@@ -89,7 +91,7 @@ for (const language of languages) {
     const directory = path.join(outputDirectory, language, route);
     await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(directory, "index.html"), html);
-    // S1/S2: non-canonical (16 paths) and noindex error stay as HTML but leave the sitemap.
+    // Non-canonical presets and noindex error pages stay available by direct URL.
     if (!isNoindexRoute && isSelfCanonical) generated.push({ language, route, canonical: routeUrl });
   }
 }
@@ -194,18 +196,17 @@ function makePage(language, route) {
   const pathname = route ? `/${route}` : "/";
   const definition = getSeoDefinition(language, pathname);
   const socialImage = getSocialImageDefinition(language, pathname);
-  
-  let blocks = [];
-  if (route === "privacy") {
-    // Share the client policy's copy; the storage-clearing action requires JS.
-    const copy = privacyCopy[language];
-    blocks = [...copy.sections, { title: copy.cleanerRecipes.title, paragraphs: [copy.cleanerRecipes.description] }];
-  }
-  const slug = toolSlugByPath[pathname] || Object.keys(toolSlugByPath).find(p => pathname.startsWith(p + "/")) && toolSlugByPath[Object.keys(toolSlugByPath).find(p => pathname.startsWith(p + "/"))];
-  if (slug) {
-    const guideKey = getGuideKeyForPath(slug, pathname);
+
+  const parentPath = Object.hasOwn(toolSlugByPath, pathname)
+    ? pathname
+    : Object.keys(toolSlugByPath).find((target) => pathname.startsWith(target + "/"));
+  const copy = copyByLanguage[language].pages[route];
+  let blocks = copy ? policyBlocks(language, route, copy) : [];
+  if (parentPath) {
+    const guideKey = getGuideKeyForPath(toolSlugByPath[parentPath], pathname);
     const guide = getGuideData(language, guideKey);
-    blocks = [...(guide.blocks || []), ...(guide.pathBlocks?.[pathname] || [])];
+    const pathBlocks = guide.pathBlocks?.[pathname];
+    blocks = pathBlocks?.length || canonicalSeoPath(pathname) !== pathname ? pathBlocks ?? [] : guide.blocks;
   }
 
   return {
@@ -213,19 +214,57 @@ function makePage(language, route) {
     route,
     title: definition.title,
     description: definition.description,
-    heading: definition.title.split(/\s(?:\||—|-)\s/)[0],
+    heading: copy?.title ?? definition.title.split(/\s(?:\||—|-)\s/)[0],
+    intro: copy?.description ?? definition.description,
+    date: route === "terms" ? copy.date : null,
     application: definition.application?.name ?? null,
     highlights: definition.application?.featureList ?? [],
     faq: definition.faq ?? [],
     blocks,
     related: relatedLinkItems(language, pathname),
-    hubGroups: (route === "" || route === "tools") ? hubLinkGroups(language) : null,
+    hub: route === "" ? homeBody(language) : route === "tools" ? catalogBody(language) : "",
     socialImage,
   };
 }
 
+function policyBlocks(language, route, copy) {
+  switch (route) {
+    case "about":
+      return [
+        { title: copy.localTitle, paragraphs: [copy.localDescription] },
+        { title: copy.privacyTitle, paragraphs: [copy.items.uploadDescription, copy.items.accountDescription, copy.items.transparentDescription] },
+        ...copy.sections,
+        { title: copy.appearanceTitle, paragraphs: [copy.appearanceDescription] },
+      ];
+    case "contact":
+      return [
+        { title: copy.githubTitle, paragraphs: [copy.githubDescription], link: { href: copy.githubUrl, label: copy.githubAction } },
+        { title: copy.ideaTitle, paragraphs: [copy.ideaDescription] },
+        { title: copy.privacyTitle, paragraphs: [copy.privacyDescription] },
+        { title: copy.reportTitle, paragraphs: [copy.reportDescription], items: copy.reportItems, ordered: true },
+      ];
+    case "terms":
+      return [...copy.sections, { title: copy.backupTitle, paragraphs: [copy.backupText] }, { title: copy.verifyTitle, paragraphs: [copy.verifyText] }];
+    case "privacy":
+      return [...copy.sections, { title: copy.cleanerRecipes.title, paragraphs: [copy.cleanerRecipes.description] }];
+    case "licenses":
+      return [
+        { title: copy.summaryTitle, paragraphs: [copy.summary] },
+        { title: copy.ownTitle, paragraphs: copy.own, link: { href: new URL("legal/worklazy-license.txt", siteUrl).href, label: copy.ownLink } },
+        { title: copy.brandTitle, paragraphs: [copy.brand] },
+        { title: copy.thirdTitle, paragraphs: [copy.third], link: { href: new URL("legal/third-party-licenses.txt", siteUrl).href, label: copy.thirdLink } },
+        ...copyByLanguage.ko.pages.licenses.libraries.map((library) => ({
+          title: library.name,
+          paragraphs: [language === "ko" ? `${library.purpose} · ${library.license}` : library.license],
+          link: { href: library.url, label: copy.sourceLink },
+        })),
+        { title: copy.ffmpegTitle, paragraphs: [copy.ffmpeg] },
+      ];
+  }
+}
+
 function linkTitle(language, targetPath) {
-  const toolsJson = language === "ko" ? koToolsJson : enToolsJson;
+  const toolsJson = copyByLanguage[language].tools;
   const topSlug = targetPath.split("/")[2];
   if (targetPath === `/tools/${topSlug}` && toolsJson.items?.[topSlug]?.title) return toolsJson.items[topSlug].title;
   const definition = getSeoDefinition(language, targetPath);
@@ -237,8 +276,11 @@ function linkDescription(language, targetPath) {
 }
 
 function relatedLinkItems(language, pathname) {
-  return relatedToolsFor(pathname)
-    .filter((target) => canonicalSeoPath(target) === target)
+  const canonical = canonicalSeoPath(pathname);
+  const candidates = [...relatedToolsFor(pathname)];
+  if (canonical !== pathname) candidates.push(...relatedToolsFor(canonical));
+  const publishedCandidates = (paths) => [...new Set(paths.map(canonicalSeoPath))]
+    .filter((target) => target !== pathname)
     // I4: related links pass the same publication judgment as the static pages.
     .filter((target) => isComparisonPathPublished(target))
     .filter((target) => {
@@ -246,19 +288,23 @@ function relatedLinkItems(language, pathname) {
       if (target === "/tools/office-editor/app" || target === "/tools/excel-merger/xls-preserve") return false;
       if (target === "/tools/word-compare" || target === "/tools/hwp-compare") return false;
       return true;
-    })
+    });
+  const direct = publishedCandidates(candidates);
+  // Consolidation can leave two formerly distinct links pointing at one tool.
+  const related = direct.length < 2 ? publishedCandidates([...direct, ...direct.flatMap(relatedToolsFor)]) : direct;
+  return related
     .slice(0, 4)
     .map((target) => ({ href: `/${language}${target}/`, title: linkTitle(language, target), description: linkDescription(language, target) }));
 }
 
 function hubLinkGroups(language) {
-  const toolsJson = language === "ko" ? koToolsJson : enToolsJson;
+  const toolsJson = copyByLanguage[language].tools;
   const groups = [];
   for (const categoryId of CATEGORY_ORDER) {
     const category = toolsJson.categories?.[categoryId];
     if (!category) continue;
-    const items = toolRoutes
-      .filter((slug) => TOOL_CATEGORY[slug] === categoryId)
+    const items = [...toolRoutes, ...videoChildRoutes.map((route) => route.slice("tools/".length))]
+      .filter((slug) => TOOL_CATEGORY[slug.split("/")[0]] === categoryId)
       .map((slug) => {
         const target = `/tools/${slug}`;
         if (canonicalSeoPath(target) !== target) return null;
@@ -268,6 +314,32 @@ function hubLinkGroups(language) {
     if (items.length) groups.push({ category: category.label, items });
   }
   return groups;
+}
+
+function catalogBody(language) {
+  return hubLinkGroups(language).map((group) => `<section><h2>${escapeHtml(group.category)}</h2>${renderToolList(group.items)}</section>`).join("");
+}
+
+function homeBody(language) {
+  const { home } = copyByLanguage[language].common;
+  const { categories, items } = copyByLanguage[language].tools;
+  const steps = ["select", "process", "save"].map((step) =>
+    `<li><strong>${escapeHtml(home.steps[`${step}Title`].replace(/^\d+\.\s*/, ""))}</strong> ${escapeHtml(home.steps[`${step}Description`])}</li>`).join("");
+  return [
+    `<section><h2>${escapeHtml(home.localTitle)}</h2><p>${escapeHtml(home.localDescription)}</p></section>`,
+    `<section><h2>${escapeHtml(home.howTitle)}</h2><ol>${steps}</ol></section>`,
+    `<section><h2>${escapeHtml(home.availableTitle)}</h2>${renderToolList(HOME_TOOLS.map((slug) => ({
+      href: `/${language}/tools/${slug}/`,
+      title: items[slug].title,
+      description: items[slug].description,
+    })))}</section>`,
+    `<section><h2>${escapeHtml(home.scenariosLabel)}</h2><ul>${CATEGORY_ORDER.map((category) =>
+      `<li><a href="/${language}/tools/?category=${category}">${escapeHtml(categories[category].label)}</a></li>`).join("")}</ul><p><a href="/${language}/tools/">${escapeHtml(home.browse)}</a></p></section>`,
+  ].join("");
+}
+
+function renderToolList(items) {
+  return `<ul>${items.map((item) => `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a> - ${escapeHtml(item.description)}</li>`).join("")}</ul>`;
 }
 
 function renderPage(template, page, canonical) {
@@ -338,7 +410,12 @@ function renderLanding(template) {
     `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
     `<meta name="twitter:image:alt" content="${escapeHtml(socialImage.alt)}" />`,
   ].join("\n    ");
-  return template.replace(/<html[^>]*>/, '<html lang="en">').replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(description)}" />`).replace("</head>", `    ${head}\n  </head>`).replace('<div id="root"></div>', '<div id="root"><main class="seo-static-fallback"><p class="eyebrow">WORKLAZY TOOLS</p><h1>Choose your language<br><span lang="ko">언어를 선택하세요</span></h1><p><a href="/en/">Continue in English</a> · <a href="/ko/">한국어로 계속</a></p></main></div>');
+  const content = ["en", "ko"].map((language) => {
+    const { landing } = copyByLanguage[language].common;
+    const { intro } = landing;
+    return `<section lang="${language}"><h2>${escapeHtml(intro.title)}</h2><p>${escapeHtml(intro.description)}</p><p>${escapeHtml(intro.local)}</p><ul>${intro.categories.map((category) => `<li>${escapeHtml(category)}</li>`).join("")}</ul><p><a href="/${language}/">${escapeHtml(intro.home)}</a> · <a href="/${language}/tools/">${escapeHtml(intro.tools)}</a></p></section>`;
+  }).join("");
+  return template.replace(/<html[^>]*>/, '<html lang="en">').replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(description)}" />`).replace("</head>", `    ${head}\n  </head>`).replace('<div id="root"></div>', `<div id="root"><main class="seo-static-fallback"><p class="eyebrow">WORKLAZY TOOLS</p><h1>Choose your language<br><span lang="ko">언어를 선택하세요</span></h1><p><a href="/en/">Continue in English</a> · <a href="/ko/">한국어로 계속</a></p>${content}</main></div>`);
 }
 
 function renderOfficeApp(template, language) {
@@ -398,14 +475,18 @@ function staticBody(page) {
   const isKo = page.language === "ko";
   // S6 (T5): keep the page description once; the shared intro sentence is removed.
   const sections = (page.highlights ?? []).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
-  const blocks = (page.blocks ?? []).map((item) => `<h2>${escapeHtml(item.title)}</h2>` + (item.paragraphs ?? []).map(p => `<p>${escapeHtml(p)}</p>`).join("") + (item.items?.length ? `<ul>${item.items.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul>` : "")).join("");
+  const blocks = page.blocks.map((item) => {
+    const tag = item.ordered ? "ol" : "ul";
+    const paragraphs = (item.paragraphs ?? []).map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+    const list = item.items?.length ? `<${tag}>${item.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</${tag}>` : "";
+    const link = item.link ? `<p><a href="${escapeHtml(item.link.href)}">${escapeHtml(item.link.label)}</a></p>` : "";
+    return `<h2>${escapeHtml(item.title)}</h2>${paragraphs}${list}${link}`;
+  }).join("");
   const faq = (page.faq ?? []).map((item) => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join("");
-  // B1: hub pages list every public tool by category with name + one-line description.
-  const hub = page.hubGroups ? page.hubGroups.map((group) => `<section><h2>${escapeHtml(group.category)}</h2><ul>${group.items.map((item) => `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a> - ${escapeHtml(item.description)}</li>`).join("")}</ul></section>`).join("") : "";
   // S7/B1: tool pages end with 2-4 related tools plus the parent hub link.
   const related = (page.related?.length ? `<section><h2>${isKo ? "관련 도구" : "Related tools"}</h2><ul>${page.related.map((item) => `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a> - ${escapeHtml(item.description)}</li>`).join("")}</ul></section>` : "")
     + ((page.route && page.route !== "" && page.route !== "tools" && page.route !== "error") ? `<p><a href="/${page.language}/tools/">${isKo ? "모든 도구 보기" : "Browse all tools"}</a></p>` : "");
-  return `<main class="seo-static-fallback"><nav aria-label="${isKo ? "주요 페이지" : "Primary pages"}"><a href="/${page.language}/">${isKo ? "홈" : "Home"}</a><a href="/${page.language}/tools/">${isKo ? "모든 도구" : "All tools"}</a></nav><p class="eyebrow">WORKLAZY TOOLS</p><h1>${escapeHtml(page.heading)}</h1><p>${escapeHtml(page.description)}</p>${sections ? `<ul>${sections}</ul>` : ""}${blocks}${faq ? `<section><h2>${isKo ? "자주 묻는 질문" : "Frequently asked questions"}</h2>${faq}</section>` : ""}${related}${hub}</main>`;
+  return `<main class="seo-static-fallback"><nav aria-label="${isKo ? "주요 페이지" : "Primary pages"}"><a href="/${page.language}/">${isKo ? "홈" : "Home"}</a><a href="/${page.language}/tools/">${isKo ? "모든 도구" : "All tools"}</a></nav><p class="eyebrow">WORKLAZY TOOLS</p><h1>${escapeHtml(page.heading)}</h1><p>${escapeHtml(page.intro)}</p>${page.date ? `<p>${escapeHtml(page.date)}</p>` : ""}${sections ? `<ul>${sections}</ul>` : ""}${blocks}${faq ? `<section><h2>${isKo ? "자주 묻는 질문" : "Frequently asked questions"}</h2>${faq}</section>` : ""}${related}${page.hub}</main>`;
 }
 
 function createRssFeed(language, items) {

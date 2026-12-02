@@ -16,18 +16,55 @@
     "appearanceTitle": "화면 스타일",
     "appearanceDescription": "사용 환경에 맞춰 라이트 모드, 다크 모드와 고대비 테마 등을 수동으로 선택할 수 있습니다.",
     "light": "라이트",
-    "dark": "다크"
+    "dark": "다크",
+    "sections": [
+      {
+        "title": "반복 업무를 줄이기 위해 만들었습니다",
+        "paragraphs": [
+          "팀에서 받은 엑셀을 하나로 모으거나 수정본을 원본과 비교하고, 공유하기 전 문서와 사진을 정리하는 데 여러 프로그램을 오갈 때가 있습니다. Worklazy Tools는 그런 짧고 반복적인 작업을 브라우저 탭에서 끝낼 수 있도록 만들었습니다."
+        ]
+      },
+      {
+        "title": "할 수 있는 작업",
+        "paragraphs": [
+          "아래 일곱 업무 영역에서 입력 파일과 필요한 결과에 맞는 도구를 고를 수 있습니다."
+        ],
+        "items": [
+          "엑셀·스프레드시트에서 부서별 표를 합치고 수정된 셀을 확인합니다.",
+          "문서·PDF에서 여러 PDF를 한 파일로 합치고, 용도에 맞춰 페이지를 정리하거나 문서 내용을 비교합니다.",
+          "이미지·오디오에서 공유용 그림 크기를 바꾸고 녹음에서 필요한 구간을 저장합니다.",
+          "텍스트·데이터에서 복사한 문장을 정리하고 JSON, SQL, XML을 읽기 좋게 정렬합니다.",
+          "업무 계산에서 영업일을 세거나 여러 지역의 회의 시각을 맞춥니다.",
+          "보안·공유에서 사진의 위치 태그를 제거하고 안내 페이지의 QR 코드를 만듭니다.",
+          "투자·리서치에서 거래소의 휴장·단축 거래 시간을 확인하고 전자공시를 살펴봅니다."
+        ]
+      },
+      {
+        "title": "파일이 어디에서 처리되는지 확인하는 방법",
+        "paragraphs": [
+          "브라우저 개발자 도구의 네트워크 탭을 열고, 민감정보가 없는 작은 예제 파일을 골라 변환해 보세요. 파일 선택부터 결과 저장까지 요청 목록을 살펴보고 외부 요청이 있으면 본문에 파일이 포함되는지 확인할 수 있습니다. 처음에 페이지, 글꼴, 변환에 필요한 프로그램 파일을 내려받거나 공개 데이터 도구에서 일정이나 공시 정보를 가져오는 요청은 파일 업로드와 구별할 수 있습니다.",
+          "도구에 넣은 파일도, 입력한 암호도, 변환 결과도 서버에 전송하지 않습니다. 방문 분석과 광고 요청에서 쓰는 일반 접속 정보와 브라우저에 남는 저장 항목은 개인정보처리방침에서 확인할 수 있습니다."
+        ]
+      },
+      {
+        "title": "지원 범위와 유지관리",
+        "paragraphs": [
+          "각 도구의 가이드에서 입력 형식과 결과에 남는 항목을 안내합니다. 복잡한 문서의 글꼴, 배치, 수식이나 특수 개체는 변환 후 달라질 수 있고, 큰 파일은 기기의 사용 가능한 메모리에 영향을 받습니다. 중요한 파일은 원본을 보관하고 실제로 사용할 앱에서 결과를 확인해 주세요.",
+          "지원 형식이나 동작을 바꿀 때에는 해당 도구의 안내에 반영합니다. 반복해서 발생하는 문제나 지원이 필요한 형식은 GitHub Issues에 재현 단계와 예제를 남겨 주세요."
+        ]
+      }
+    ]
   },
   "contact": {
     "title": "문의·건의·버그 제보",
-    "description": "버그·오류 제보와 기능 제안은 공개 개발자 채널에서 확인합니다.",
+    "description": "도구 이용 문의, 버그 제보, 기능 제안은 공개 GitHub Issues에 남겨 주세요. 페이지 주소와 상황을 함께 적으면 어떤 동작을 확인해야 하는지 파악할 수 있습니다.",
     "githubTitle": "버그와 개선 의견을 알려주세요.",
-    "githubDescription": "재현 순서, 사용한 브라우저, 파일 형식과 화면에 표시된 오류 문구를 함께 적으면 확인에 도움이 됩니다.",
+    "githubDescription": "새 이슈를 열기 전에 같은 도구와 증상으로 올라온 이슈가 있는지 검색해 주세요. 같은 문제라면 새 글을 만들기보다 기존 이슈에 사용 환경과 재현 단계를 추가해 주세요. 제목에는 도구 이름과 증상을 적어 주세요.",
     "githubAction": "GitHub Issues에 문의·건의·버그 제보",
     "ideaTitle": "기능 제안",
-    "ideaDescription": "어떤 파일 작업을 반복하고 있는지, 원하는 입력과 결과 형식을 알려주세요. 개인정보나 회사 기밀은 예시 데이터로 바꿔 작성해 주세요.",
+    "ideaDescription": "어떤 일을 얼마나 자주 반복하는지, 지금은 어떤 단계에서 막히는지, 어떤 결과가 필요한지 설명해 주세요. 입력과 출력 형식을 함께 적고 예시가 필요하면 가상의 자료를 사용해 주세요.",
     "privacyTitle": "개인정보 문의",
-    "privacyDescription": "파일 이름, 문서 원본, 실제 암호를 문의 내용에 포함하지 마세요. 민감한 화면은 내용을 가린 뒤 공유해 주세요.",
+    "privacyDescription": "파일의 처리 위치, 브라우저에 남는 정보와 삭제 방법, 방문 분석·광고는 개인정보처리방침에서 확인할 수 있습니다. 추가 문의는 공개 이슈에 개인을 식별할 수 있는 정보 없이 남겨 주세요. 파일명, 원본 문서, 실제 암호는 올리지 말고, 화면을 첨부할 때는 이름뿐 아니라 주소창, 경로, 결과에 민감한 내용이 없는지도 확인해 주세요.",
     "reportTitle": "버그·오류 제보에 포함하면 좋은 내용",
     "reportItems": [
       "사용한 운영체제와 브라우저 이름·버전",
@@ -35,7 +72,9 @@
       "선택한 병합·비교·변환·인코딩·이미지 편집 방식과 적용 범위",
       "진행 로그의 마지막 단계와 오류 문구",
       "민감한 내용을 제거한 최소 재현 파일(공유 가능한 경우에만)"
-    ]
+    ],
+    "reportDescription": "무엇을 하려고 했는지, 어떤 결과를 예상했는지, 실제로 무슨 일이 생겼는지를 순서대로 적어 주세요. 같은 문제가 새 탭이나 작은 예제 파일에서도 발생하는지 확인하면 문제를 좁히는 데 도움이 됩니다.",
+    "githubUrl": "https://github.com/Fentanest/WorklazyTools/issues"
   },
   "privacy": {
     "title": "개인정보처리방침",
@@ -90,8 +129,9 @@
         "paragraphs": [
           "Google Analytics 4와 Naver Analytics는 페이지 경로, 유입 경로, 방문·클릭 시각, 브라우저·기기 종류를 처리할 수 있습니다. 도구 메뉴 이벤트에는 도구 식별자와 메뉴 위치만 포함합니다.",
           "파일 이름·내용·크기, 입력한 텍스트·급여·비밀번호, QR 결과, 생성 결과와 상세 오류는 분석 이벤트에 포함하지 않습니다. Google Analytics의 Google Signals와 광고 개인화는 사용하지 않습니다.",
-          "Google AdSense와 광고 파트너는 광고 제공·측정·부정 사용 방지를 위해 쿠키, 웹 비콘, IP 주소와 식별자를 사용할 수 있습니다. 정상 공개 페이지는 도구 종류만으로 제외하지 않으며 화면이 준비되면 광고·방문 분석 요청을 시작할 수 있습니다. 이동·초기화 중이거나 내용 없는 오류 화면에는 광고를 요청하지 않습니다.",
-          "쿠팡 파트너스 배너는 도구 페이지의 푸터 위에 표시합니다. HWP 집중 편집 화면을 포함하되 작업 영역과 겹치지 않게 배치합니다. 도구 준비·오류 화면에는 표시하지 않습니다. 배너 코드는 작업 화면과 분리된 iframe에서 실행하며 선택한 파일이나 도구 입력값을 배너로 전달하지 않습니다. 쿠팡에는 일반 접속 정보가 전달될 수 있고 광고 제공·측정에 식별자가 사용될 수 있습니다. 배너를 통한 구매 시 운영자에게 수수료가 지급될 수 있습니다."
+          "Google AdSense와 광고 파트너는 광고 제공·측정·부정 사용 방지를 위해 쿠키, 웹 비콘, IP 주소와 식별자를 사용할 수 있습니다.",
+          "광고는 게시자 콘텐츠가 표시된 공개 색인 화면에서만 요청할 수 있습니다. 작업·오류·준비 화면과 문의·약관·개인정보처리방침·라이선스 화면에서는 광고를 요청하지 않습니다. 방문 분석에는 별도의 실행 조건이 적용됩니다.",
+          "쿠팡 파트너스 배너에도 같은 광고 표시 조건을 적용하며, 적격한 도구 페이지에서는 작업 영역과 겹치지 않게 푸터 위에 표시할 수 있습니다. 배너는 분리된 iframe에 표시하며 도구에서 선택한 파일이나 입력값을 배너로 전달하지 않습니다. 쿠팡에는 일반 접속 정보가 전달될 수 있고 광고 제공·측정에 식별자가 사용될 수 있습니다. 배너를 통한 구매 시 운영자에게 수수료가 지급될 수 있습니다."
         ]
       },
       {
@@ -203,6 +243,182 @@
     "thirdLink": "제3자 라이선스 전문 묶음",
     "sourceLink": "공식 소스와 라이선스 확인",
     "ffmpegTitle": "FFmpeg 소스 제공",
-    "ffmpeg": "FFmpeg WebAssembly 코어에는 Worklazy 자체 조건이 아닌 GPL-2.0-or-later가 우선합니다. 대응 소스, 빌드 정보와 고지는 ffmpeg.wasm 저장소와 배포 고지 묶음에서 확인할 수 있으며 결과 미디어와 코덱 관련 의무는 지역과 용도에 따라 사용자가 확인해야 합니다."
+    "ffmpeg": "FFmpeg WebAssembly 코어에는 Worklazy 자체 조건이 아닌 GPL-2.0-or-later가 우선합니다. 대응 소스, 빌드 정보와 고지는 ffmpeg.wasm 저장소와 배포 고지 묶음에서 확인할 수 있으며 결과 미디어와 코덱 관련 의무는 지역과 용도에 따라 사용자가 확인해야 합니다.",
+    "libraries": [
+      {
+        "name": "Ascentspark React Image Editor 1.3.0 · local fork 263b8cf",
+        "license": "MIT",
+        "url": "https://github.com/ascentspark/react-image-editor/tree/125ae084c4f68dc516702440e4e0d20ab17e581c",
+        "purpose": "브라우저 이미지 편집 · 고정 로컬 포크"
+      },
+      {
+        "name": "MODNet · Xenova ONNX conversion",
+        "license": "Apache-2.0",
+        "url": "https://github.com/ZHKKKe/MODNet/tree/28165a451e4610c9d77cfdf925a94610bb2810fb",
+        "purpose": "인물 배경 제거 · Xenova 고정 변환 가중치"
+      },
+      {
+        "name": "BiRefNet-512 · Studio Ludens ONNX conversion",
+        "license": "MIT · Copyright (c) 2024 ZhengPeng / Copyright (c) 2026 Studio Ludens V.O.F.",
+        "url": "https://huggingface.co/studioludens/birefnet-lite-512/tree/962e67969ec6acec9c19fab76acee4f5e22e990c",
+        "purpose": "사물·제품 배경 제거 · 고정 커뮤니티 변환 후보"
+      },
+      {
+        "name": "Microsoft MarkItDown 0.1.8 document converters",
+        "license": "MIT",
+        "url": "https://github.com/microsoft/markitdown",
+        "purpose": "공식 Python 변환기로 Markdown 추출 · 브라우저용 지연 로딩 진입점 적용"
+      },
+      {
+        "name": "PptxGenJS 4.0.1",
+        "license": "MIT",
+        "url": "https://github.com/gitbrent/PptxGenJS",
+        "purpose": "PDF 추출 텍스트와 이미지로 편집 가능한 PPTX 생성"
+      },
+      {
+        "name": "rhwp / @rhwp/core·@rhwp/editor 0.9.0",
+        "license": "MIT",
+        "url": "https://github.com/edwardkim/rhwp",
+        "purpose": "HWP·HWPX·HML 문서 해석, 편집기 UI와 파일 저장"
+      },
+      {
+        "name": "ZetaOffice / LibreOffice browser build snapshot 2026-08-25",
+        "license": "MPL-2.0",
+        "url": "https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2",
+        "purpose": "Writer·Calc·Impress 브라우저 편집 화면"
+      },
+      {
+        "name": "ZetaJS 1.2.0",
+        "license": "MIT",
+        "url": "https://github.com/allotropia/zetajs",
+        "purpose": "LibreOffice UNO JavaScript 연결"
+      },
+      {
+        "name": "Nanum Gothic",
+        "license": "SIL OFL-1.1",
+        "url": "https://github.com/google/fonts/tree/main/ofl/nanumgothic",
+        "purpose": "브라우저 오피스 편집기의 한글 표시와 대체 글꼴"
+      },
+      {
+        "name": "JSDoc legacy Word reader snapshot 821695a",
+        "license": "0BSD",
+        "url": "https://github.com/Alpaq92/JSDoc",
+        "purpose": "Word 97–2003 DOC 문서 해석"
+      },
+      {
+        "name": "ffmpeg.wasm / @ffmpeg/core·@ffmpeg/core-mt 0.12.10",
+        "license": "GPL-2.0-or-later",
+        "url": "https://github.com/ffmpegwasm/ffmpeg.wasm",
+        "purpose": "브라우저 단일·멀티스레드 비디오 및 오디오 인코딩"
+      },
+      {
+        "name": "@ffmpeg/ffmpeg 0.12.15",
+        "license": "MIT",
+        "url": "https://github.com/ffmpegwasm/ffmpeg.wasm",
+        "purpose": "FFmpeg WebAssembly Worker API"
+      },
+      {
+        "name": "coi-serviceworker 0.1.7",
+        "license": "MIT",
+        "url": "https://github.com/gzuidhof/coi-serviceworker",
+        "purpose": "GitHub Pages 비디오·오피스 작업 화면의 교차 출처 격리"
+      },
+      {
+        "name": "Fabric.js 7.4.0",
+        "license": "MIT",
+        "url": "https://github.com/fabricjs/fabric.js",
+        "purpose": "대화형 이미지 레이어 편집"
+      },
+      {
+        "name": "gifenc 1.0.3",
+        "license": "MIT",
+        "url": "https://github.com/mattdesl/gifenc",
+        "purpose": "이미지 프레임 GIF 인코딩"
+      },
+      {
+        "name": "ExcelJS 4.4.0",
+        "license": "MIT",
+        "url": "https://github.com/exceljs/exceljs",
+        "purpose": "XLSX·CSV 읽기와 쓰기"
+      },
+      {
+        "name": "SheetJS 0.20.3",
+        "license": "Apache-2.0",
+        "url": "https://git.sheetjs.com/sheetjs/sheetjs",
+        "purpose": "XLS·XLSB·XLSM 입력 해석"
+      },
+      {
+        "name": "PDF.js 6.2.108",
+        "license": "Apache-2.0",
+        "url": "https://github.com/mozilla/pdf.js",
+        "purpose": "PDF 페이지 해석과 화면 렌더링"
+      },
+      {
+        "name": "pdf-lib 1.17.1",
+        "license": "MIT",
+        "url": "https://github.com/Hopding/pdf-lib",
+        "purpose": "PDF 병합·추출·회전과 결과 생성"
+      },
+      {
+        "name": "Tesseract.js 7.0.0",
+        "license": "Apache-2.0",
+        "url": "https://github.com/naptha/tesseract.js",
+        "purpose": "브라우저 OCR"
+      },
+      {
+        "name": "change-case",
+        "license": "MIT",
+        "url": "https://github.com/blakeembrey/change-case",
+        "purpose": "텍스트 케이스 변환"
+      },
+      {
+        "name": "sql-formatter·fast-xml-parser",
+        "license": "MIT",
+        "url": "https://github.com/sql-formatter-org/sql-formatter",
+        "purpose": "SQL·XML 포맷과 문법 검사"
+      },
+      {
+        "name": "date-fns·Luxon",
+        "license": "MIT",
+        "url": "https://github.com/date-fns/date-fns",
+        "purpose": "영업일·연차·IANA 타임존 계산"
+      },
+      {
+        "name": "d3-geo·TopoJSON Client·World Atlas",
+        "license": "ISC / Natural Earth Public Domain",
+        "url": "https://github.com/d3/d3-geo",
+        "purpose": "세계지도 투영·TopoJSON 변환과 Natural Earth 국가 경계 렌더링"
+      },
+      {
+        "name": "ExifReader",
+        "license": "MPL-2.0",
+        "url": "https://github.com/mattiasw/ExifReader",
+        "purpose": "사진 EXIF 메타데이터 읽기"
+      },
+      {
+        "name": "zxcvbn-ts",
+        "license": "MIT",
+        "url": "https://github.com/zxcvbn-ts/zxcvbn",
+        "purpose": "비밀번호 패턴과 강도 분석"
+      },
+      {
+        "name": "qrcode·jsQR",
+        "license": "MIT / Apache-2.0",
+        "url": "https://github.com/soldair/node-qrcode",
+        "purpose": "QR 코드 생성과 이미지 디코딩"
+      },
+      {
+        "name": "Papa Parse",
+        "license": "MIT",
+        "url": "https://github.com/mholt/PapaParse",
+        "purpose": "CSV 파싱과 직렬화"
+      },
+      {
+        "name": "React·React Router",
+        "license": "MIT",
+        "url": "https://github.com/facebook/react",
+        "purpose": "사용자 인터페이스와 브라우저 라우팅"
+      }
+    ]
   }
 }

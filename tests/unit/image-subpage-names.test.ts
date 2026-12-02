@@ -20,7 +20,7 @@ for (const [slug, name, englishTitle] of entries) test(`image ${slug} uses the n
   assert.doesNotMatch(`${ko.title} ${ko.description} ${ko.application?.name}`, /사진/);
   assert.equal(getSeoDefinition("en", path).title, englishTitle);
   for (const language of ["ko", "en"] as const) {
-    assert.equal(canonicalSeoPath(path), path);
+    assert.equal(canonicalSeoPath(path), "/tools/image-studio");
     assert.equal(getSocialImageDefinition(language, path).path, `social/tools/image-studio-${slug}-${language}.png`);
     assert.equal(getSocialImageDefinition(language, path).alt, getSeoDefinition(language, path).title);
   }

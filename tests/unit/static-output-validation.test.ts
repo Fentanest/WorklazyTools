@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { assertStaticFaqHtml, assertStaticPrivacyRecipesHtml, assertStaticPrivacySectionsHtml } from "../../scripts/validate-static-output.mjs";
+import { assertStaticFaqHtml, assertStaticPolicySectionsHtml, assertStaticPrivacyRecipesHtml, assertStaticPrivacySectionsHtml } from "../../scripts/validate-static-output.mjs";
+
+test("policy fallback requires visible localized sections and body paragraphs", () => {
+  const cases = [
+    ["기능 제안", "어떤 결과가 필요한지 설명해 주세요."],
+    ["Feature suggestions", "Describe the task you repeat."],
+  ];
+  for (const [title, paragraph] of cases) {
+    const expected = { titles: [title] };
+    const page = (content: string) => `<main class="seo-static-fallback">${content}</main>`;
+    const heading = `<h2>${title}</h2>`;
+    const body = `<p>${paragraph}</p>`;
+    assert.doesNotThrow(() => assertStaticPolicySectionsHtml(page(heading + body), expected));
+    assert.throws(() => assertStaticPolicySectionsHtml(page(""), expected), /static policy headings/);
+    assert.throws(() => assertStaticPolicySectionsHtml(page(heading), expected), /static policy paragraph/);
+    assert.throws(() => assertStaticPolicySectionsHtml(page(heading + `<p hidden>${paragraph}</p>`), expected), /hidden static policy content/);
+  }
+});
 
 const expectedQuestion = "Can it perfectly restore Word or Excel structure?";
 

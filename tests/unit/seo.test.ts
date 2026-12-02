@@ -73,7 +73,7 @@ test("English tool titles do not fall back to a generic browser-tool label", () 
   }
 });
 
-test("PDF finish subpaths are self-canonical with distinct metadata and per-path FAQs", () => {
+test("PDF finish subpaths preserve distinct metadata and per-path FAQs with the editor canonical", () => {
   for (const language of ["ko", "en"] as const) {
     const routes = ["/tools/pdf-editor/finish", "/tools/pdf-editor/page-numbers", "/tools/pdf-editor/header-footer", "/tools/pdf-editor/watermark", "/tools/pdf-editor/stamp"];
     assert.equal(new Set(routes.map((route) => getSeoDefinition(language, route).title)).size, 5);
@@ -86,11 +86,11 @@ test("PDF finish subpaths are self-canonical with distinct metadata and per-path
     };
     for (const route of routes) assert.equal(getSeoDefinition(language, route).faq?.length, expectedCounts[route]);
   }
-  assert.equal(canonicalSeoPath("/tools/pdf-editor/finish"), "/tools/pdf-editor/finish");
-  assert.equal(canonicalSeoPath("/tools/pdf-editor/page-numbers"), "/tools/pdf-editor/page-numbers");
-  assert.equal(canonicalSeoPath("/tools/pdf-editor/header-footer/"), "/tools/pdf-editor/header-footer");
-  assert.equal(canonicalSeoPath("/tools/pdf-editor/watermark/"), "/tools/pdf-editor/watermark");
-  assert.equal(canonicalSeoPath("/tools/pdf-editor/stamp"), "/tools/pdf-editor/stamp");
+  assert.equal(canonicalSeoPath("/tools/pdf-editor/finish"), "/tools/pdf-editor");
+  assert.equal(canonicalSeoPath("/tools/pdf-editor/page-numbers"), "/tools/pdf-editor");
+  assert.equal(canonicalSeoPath("/tools/pdf-editor/header-footer/"), "/tools/pdf-editor");
+  assert.equal(canonicalSeoPath("/tools/pdf-editor/watermark/"), "/tools/pdf-editor");
+  assert.equal(canonicalSeoPath("/tools/pdf-editor/stamp"), "/tools/pdf-editor");
 });
 
 test("new document tools expose matching Korean and English static FAQs", () => {
@@ -137,7 +137,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
 
 test("moved image conversion URLs canonicalize to the converter and expose local image conversion metadata", () => {
   for (const mode of ["image-to-pdf", "pdf-to-image"]) {
-    assert.equal(canonicalSeoPath(`/tools/pdf-editor/${mode}/`), `/tools/pdf-converter/${mode}`);
+    assert.equal(canonicalSeoPath(`/tools/pdf-editor/${mode}/`), "/tools/pdf-converter");
     for (const language of ["ko", "en"] as const) {
       const definition = getSeoDefinition(language, `/tools/pdf-converter/${mode}`);
       assert.ok(definition.application);
