@@ -13,7 +13,7 @@ export function DocumentRedactorFallback() {
     receive: files => ({ status: "rejected", accepted: [], rejected: files.map(file => ({ file, reasonCode: "unavailable" })) }) });
   useUnsavedWorkGuard("redactor-handoff-fallback", handoff.recoveryFiles.length > 0, { kind: "files", scopePath: "/tools/document-redactor" });
   return (
-    <UtilityPage toolId="document-redactor" adEligible={false}>
+    <UtilityPage toolId="document-redactor" adState="unavailable">
       <header className="mb-5">
         <h1 className="text-2xl font-extrabold">{c.title}</h1>
         <p className="mt-2 text-muted-foreground">{c.description}</p>

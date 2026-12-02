@@ -1,3 +1,5 @@
+import { hasDocumentHandoff, navigateWithDocumentHandoff, stageDocumentHandoff, takeDocumentHandoff } from "../../app/documentHandoff";
+import { hasAdScriptPresent } from "../../app/adEligibility";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import type { IntakeContext } from "../../app/memoryHandoff";
@@ -22,6 +24,15 @@ import { getRhwpStudioUrl } from "../../config/rhwp";
 import { cn } from "../../lib/utils";
 import { useFocusMode } from "../../components/AppShell";
 
+interface HwpOpenRecovery {
+  files: File[];
+}
+
+interface HwpWorkspaceHandoff {
+  file: File;
+  recovery?: HwpOpenRecovery;
+}
+
 type ExportFormat = "hwp" | "hwpx" | "hml";
 type ProgressMessageKey = `hwpEditor.${keyof TranslationResources["features"]["hwpEditor"]}`;
 type ProgressTranslate = (key: ProgressMessageKey, options?: Record<string, string | number>) => string;
@@ -32,6 +43,11 @@ export function HwpEditorPage() {
   const { t: ht } = useTranslation("common");
   const [files, setFiles] = useState<File[]>([]);
   const [editorReady, setEditorReady] = useState(false);
+  const [initializationFailed, setInitializationFailed] = useState(false);
+  const [focusWorkspace, setFocusWorkspace] = useState(() => hasDocumentHandoff("hwp-editor"));
+  const restoreRequest = useRef<Promise<HwpWorkspaceHandoff | undefined>>(undefined);
+  const [restoredRecovery, setRestoredRecovery] = useState<HwpOpenRecovery>();
+  const recoveryRef = useRef<HwpOpenRecovery | undefined>(undefined);
   const [documentOpen, setDocumentOpen] = useState(false);
   const [documentName, setDocumentName] = useState("");
   const [pageCount, setPageCount] = useState(0);
@@ -80,6 +96,7 @@ export function HwpEditorPage() {
       editorRef.current = undefined;
       containerRef.current?.replaceChildren();
       setEditorReady(false);
+      setInitializationFailed(false);
       if (!pendingOpen.current) {
         progressCopyRef.current.clear();
         initializationRef.current.progress.start(initializationRef.current.progressT("hwpEditor.preparing"));
@@ -108,8 +125,9 @@ export function HwpEditorPage() {
       };
       editorPromiseRef.current = initialize();
       editorPromiseRef.current.catch((error) => {
-        if (!disposed && attempt === instance && !pendingOpen.current && !(error instanceof DOMException && error.name === "AbortError")) {
-          initializationRef.current.progress.fail(normalizeEditorError(error, initializationRef.current.progressT, initializationRef.current.i18n.resolvedLanguage === "en"));
+        if (!disposed && attempt === instance && !(error instanceof DOMException && error.name === "AbortError")) {
+          setInitializationFailed(true);
+          if (!pendingOpen.current) initializationRef.current.progress.fail(normalizeEditorError(error, initializationRef.current.progressT, initializationRef.current.i18n.resolvedLanguage === "en"));
         }
       });
     };
@@ -142,7 +160,7 @@ export function HwpEditorPage() {
     progress.reset();
     restartEditorRef.current?.();
   };
-  const openDocument = async (nextFile: File, context?: IntakeContext) => {
+  const openDocument = async (nextFile: File, context?: IntakeContext, restored = false) => {
     if (pendingOpen.current) cancelOpen();
     const generation = ++openGeneration.current;
     pendingOpen.current = true;
@@ -161,6 +179,22 @@ export function HwpEditorPage() {
       let saveState: HmlSaveState | undefined;
       try { saveState = await editor.getHmlSaveState(); } catch { /* Optional capability. */ }
       if (!current()) return false;
+      if (!restored && !documentOpen && hasAdScriptPresent()) {
+        const destination = window.location.href;
+        try {
+          const staged = await stageDocumentHandoff<HwpWorkspaceHandoff>("hwp-editor", destination, { file: nextFile, recovery: recoveryRef.current }, () =>
+            current() && window.location.href === destination);
+          if (!staged) {
+            if (current()) progress.fail(progressT("hwpEditor.operationError"));
+            return false;
+          }
+          navigateWithDocumentHandoff("hwp-editor", () => window.location.replace(destination));
+          return true;
+        } catch {
+          if (current()) progress.fail(progressT("hwpEditor.operationError"));
+          return false;
+        }
+      }
       setFiles([nextFile]); setPageCount(result.pageCount); setDocumentOpen(true);
       setDocumentName(nextFile.name); setHmlSaveState(saveState);
       // Install ownership synchronously, before the delivery releases originals.
@@ -175,6 +209,28 @@ export function HwpEditorPage() {
       if (pendingHandoff.current === generation) pendingHandoff.current = undefined;
     }
   };
+  const openDocumentRef = useRef(openDocument);
+  openDocumentRef.current = openDocument;
+  useEffect(() => {
+    if (!focusWorkspace) return;
+    let active = true;
+    restoreRequest.current ??= takeDocumentHandoff<HwpWorkspaceHandoff>("hwp-editor");
+    void restoreRequest.current.then(async transfer => {
+      if (!active) return;
+      if (!transfer) throw new Error("Missing editor transfer");
+      setRestoredRecovery(transfer.recovery);
+      setFiles([transfer.file]);
+      await openDocumentRef.current(transfer.file, undefined, true);
+    }).catch(() => {
+      if (active) initializationRef.current.progress.fail(initializationRef.current.progressT("hwpEditor.operationError"));
+    }).finally(() => {
+      if (!active) return;
+      restoreRequest.current = undefined;
+      setFocusWorkspace(false);
+    });
+    return () => { active = false; };
+  }, [focusWorkspace]);
+
   const handoff = useHandoffReceiver("hwp-editor", {
     kind: "inspection",
     invalidate: () => { if (pendingHandoff.current === openGeneration.current) cancelOpen(); },
@@ -184,7 +240,7 @@ export function HwpEditorPage() {
         return { status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "format" })) };
       // A route handoff must never replace an existing document or an active
       // manual open. Keep the incoming original in the recovery notice instead.
-      if (documentOpen || pendingOpen.current || exporting)
+      if (focusWorkspace || documentOpen || pendingOpen.current || exporting)
         return { status: "rejected", accepted: [], rejected: [{ file: input, reasonCode: "busy" }] };
       const opening = openDocument(input, context);
       pendingHandoff.current = openGeneration.current;
@@ -193,9 +249,18 @@ export function HwpEditorPage() {
         rejected: accepted ? [] : [{ file: input, reasonCode: "inspection" }] };
     },
   });
+  const hasIncomingRecovery = handoff.notReceived || Boolean(handoff.result && handoff.recoveryFiles.length);
+  const recovery = hasIncomingRecovery ? { files: handoff.recoveryFiles } : restoredRecovery;
+  recoveryRef.current = recovery;
+  const dismissRecovery = () => {
+    if (hasIncomingRecovery) handoff.dismiss();
+    setRestoredRecovery(undefined);
+  };
+
   useUnsavedWorkGuard("hwp-editor", files.length > 0 || documentOpen, { kind: "files", scopePath: "/tools/hwp-editor" });
 
   const selectFiles = (next: File[]) => {
+    if (focusWorkspace) return;
     if (pendingOpen.current) cancelOpen();
     // A manual selection supersedes the delivery even after its inspection ends.
     openGeneration.current++;
@@ -258,20 +323,19 @@ export function HwpEditorPage() {
   return (
     <UtilityPage
       toolId="hwp-editor"
-      adEligible={!documentOpen && editorReady && progress.status !== "error"}
-      adPauseOnly
+      adState={focusWorkspace || documentOpen || initializationFailed ? "unavailable" : !editorReady || progress.status === "running" ? "pending" : "ready"}
       flush={documentOpen}
       className={documentOpen ? "relative z-20 m-0 flex h-dvh w-full max-w-none flex-col overflow-hidden bg-background p-2 [animation:none] max-[820px]:p-0" : undefined}
     >
-      {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 shrink-0 flex-col items-start gap-2" data-handoff-recovery>
-        <p>{ht(handoff.recoveryFiles.length ? "handoff.partial" : "handoff.notReceived", { count: handoff.recoveryFiles.length })}</p>
-        <ul className="max-w-full break-all">{handoff.recoveryFiles.map((file, index) => <li key={index}>{file.name}</li>)}</ul>
+      {recovery && <UtilityNotice kind="warning" role="status" className="mb-4 shrink-0 flex-col items-start gap-2" data-handoff-recovery>
+        <p>{ht(recovery.files.length ? "handoff.partial" : "handoff.notReceived", { count: recovery.files.length })}</p>
+        <ul className="max-w-full break-all">{recovery.files.map((file, index) => <li key={index}>{file.name}</li>)}</ul>
         <div className="flex flex-wrap gap-2">
-          {!!handoff.recoveryFiles.length && <Button type="button" variant="outline" onClick={() => {
-            for (const file of handoff.recoveryFiles) downloadBlob(file, file.name);
-            setTimeout(handoff.dismiss, 0);
+          {!!recovery.files.length && <Button type="button" variant="outline" onClick={() => {
+            for (const file of recovery.files) downloadBlob(file, file.name);
+            setTimeout(dismissRecovery, 0);
           }}>{ht("handoff.downloadReceived")}</Button>}
-          <Button type="button" variant="ghost" onClick={handoff.dismiss}>{ht("handoff.close")}</Button>
+          <Button type="button" variant="ghost" onClick={dismissRecovery}>{ht("handoff.close")}</Button>
         </div>
       </UtilityNotice>}
       {!documentOpen && <>

@@ -565,7 +565,7 @@ export function ExcelMergerPage() {
   });
   const handoff = preserveLegacyXls ? persistentHandoff : memoryHandoff;
   return (
-    <UtilityPage toolId="excel-merger" adEligible={!preserveLegacyXls}><div ref={intakeRoot} className="contents">
+    <UtilityPage toolId="excel-merger" adState={preserveLegacyXls ? "unavailable" : "ready"}><div ref={intakeRoot} className="contents">
       {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
         <p>{ht(handoff.recoveryFiles.length ? "handoff.partial" : "handoff.notReceived", { count: handoff.recoveryFiles.length })}</p>
         <ul className="max-w-full break-all">{handoff.recoveryFiles.map((file, index) => <li key={index}>{file.name}</li>)}</ul>

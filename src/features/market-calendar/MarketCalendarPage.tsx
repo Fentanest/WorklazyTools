@@ -81,7 +81,7 @@ export function MarketCalendarPage() {
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 4 + i))))
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)))
 
-  return <UtilityPage toolId="market-calendar" adEligible={!adIneligible}><div className="market-calendar space-y-6">
+  return <UtilityPage toolId="market-calendar" adState={adIneligible ? view.status === "loading" ? "pending" : "unavailable" : "ready"}><div className="market-calendar space-y-6">
     <PageHeader eyebrow={text('eyebrow')} title={text('title')} description={text('description')}>
       <button className="mcal-control" onClick={() => {
         setAdIneligible('marketCalendarUnpublished', true)

@@ -82,9 +82,9 @@ export function clearUnsavedWork(toolId: string): void {
 }
 
 /** True when at least one tool currently holds work worth protecting. */
-export function hasUnsavedWork(): boolean {
-  for (const entry of entries.values()) {
-    if (entry.hasWork) return true;
+export function hasUnsavedWork(exceptTool?: string): boolean {
+  for (const [toolId, entry] of entries) {
+    if (toolId !== exceptTool && entry.hasWork) return true;
   }
   return false;
 }

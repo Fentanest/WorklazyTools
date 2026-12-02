@@ -28,7 +28,17 @@ export function subscribeAdEligibility(onChange: () => void) {
 export function readAdContent(main: Pick<HTMLElement, "querySelector">) {
   const contentReady = !main.querySelector(".tool-route-loading, [data-route-error]");
   const terminalIneligible = Boolean(main.querySelector('[data-testid="document-expired-result"], [data-ad-unavailable]'));
-  const adEligible = contentReady && !terminalIneligible && !main.querySelector("[data-ad-paused]")
+  const adEligible = contentReady && !terminalIneligible
     && Boolean(main.querySelector('[data-ad-content-ready="true"]'));
   return { contentReady, terminalIneligible, adEligible };
+}
+
+let adScript: HTMLScriptElement | undefined;
+
+export function setAdScript(script: HTMLScriptElement) {
+  adScript = script;
+}
+
+export function hasAdScriptPresent() {
+  return adScript?.isConnected === true;
 }

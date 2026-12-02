@@ -16,7 +16,7 @@ test("AppShell keeps SEO, analytics, ad isolation, navigation, and redirect owne
   assert.doesNotMatch(appShellSource, /isAdFreePath|adFree/);
   assert.doesNotMatch(appShellSource, /PrivacyConsentBanner|resetPrivacyConsent|consentSettings/);
   assert.match(appShellSource, /readAdContent\(main\)/);
-  assert.match(appShellSource, /attributeFilter: \["data-ad-content-ready", "data-ad-unavailable", "data-ad-paused"\]/);
+  assert.match(appShellSource, /attributeFilter: \["data-ad-content-ready", "data-ad-unavailable"\]/);
   assert.match(appShellSource, /adReady = pageReady && adEligibleIdentity === routeIdentity && !adIneligible/);
   assert.match(appShellSource, /terminalAdState = readiness === "unavailable" \|\| unavailableAdIdentity === routeIdentity/);
   assert.match(appShellSource, /isVideoDirectPath\(location\.pathname/);

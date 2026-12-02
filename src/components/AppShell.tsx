@@ -1,3 +1,4 @@
+import { purgeExpiredDocumentHandoffs, takeTransferredDocumentOwner } from "../app/documentHandoff";
 import { PERSONALIZATION_KEYS, personalization, toolIdForPersonalization } from "../app/personalization";
 import { purgeExpired } from "../app/persistentHandoff";
 import { revealShellFocus, revealShellTab } from "../app/shellFocus";
@@ -6,7 +7,7 @@ import { FileDropProvider } from "./FileDropProvider";
 import { isVideoDirectPath, videoParentAssetUrl } from "../features/video-studio/videoDirectPaths";
 import { isRedactorDocument, isRedactorPath } from "../app/redactorIsolation";
 import { VIDEO_STUDIO_PUBLIC, documentReadiness, safeAnalyticsPage } from "../app/publicService";
-import { isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
+import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { stripSiteBasePath, withSiteBasePath } from "../app/siteBasePath";
 import {
   CircleHelp,
@@ -112,7 +113,10 @@ const primaryNavigation = [
   { to: "/about", labelKey: "navigation.about", icon: CircleHelp, end: true },
 ];
 export function AppShell() {
-  useEffect(() => { void purgeExpired().catch(() => undefined); }, []);
+  useEffect(() => {
+    void purgeExpiredDocumentHandoffs().catch(() => {});
+    void purgeExpired().catch(() => undefined);
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [focusMode, setFocusMode] = useState<"standard" | "editor">("standard");
   useEffect(() => {
@@ -270,7 +274,7 @@ export function AppShell() {
     if (!unsavedActive) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       // Recovery can clear the registry before React removes this listener.
-      if (hasUnsavedWork()) event.preventDefault();
+      if (hasUnsavedWork(takeTransferredDocumentOwner())) event.preventDefault();
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
@@ -367,7 +371,7 @@ export function AppShell() {
     };
     reconcile();
     const observer = new MutationObserver(reconcile);
-    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ad-content-ready", "data-ad-unavailable", "data-ad-paused"] });
+    observer.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ad-content-ready", "data-ad-unavailable"] });
     return () => observer.disconnect();
   }, [routeIdentity]);
   const readiness = documentReadiness(location.pathname, {
@@ -380,7 +384,7 @@ export function AppShell() {
   // from an ad-bearing SPA document must become its own document. It then has
   // no AdSense script, so this transition cannot loop or request another ad.
   const terminalAdState = readiness === "unavailable" || unavailableAdIdentity === routeIdentity;
-  const terminalAdDocumentTransition = terminalAdState && Boolean(document.querySelector("script[data-worklazy-adsense]"));
+  const terminalAdDocumentTransition = terminalAdState && hasAdScriptPresent();
   const pageReady = readiness === "ready" && contentReadyIdentity === routeIdentity && routeMetadataSafe && !terminalAdDocumentTransition;
   const adReady = pageReady && adEligibleIdentity === routeIdentity && !adIneligible;
 

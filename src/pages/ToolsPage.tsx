@@ -1,5 +1,5 @@
 import { ArrowRight, LayoutGrid, List, Search } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -39,6 +39,7 @@ export function ToolsPage() {
   const requestedCategory = filters.get("category");
   const activeCategory: CategoryFilter = isToolCategory(requestedCategory) ? requestedCategory : "all";
   const normalizedQuery = normalizeSearchText(query);
+  const searchInput = useRef<HTMLInputElement>(null);
 
   // Migrate old ?q= links into route state before this page becomes eligible
   // for third-party SDKs. New searches never put free text in the URL.
@@ -69,6 +70,7 @@ export function ToolsPage() {
     .filter((group) => group.tools.length > 0), [activeCategory, from, action, query, toolCategories, tools]);
 
   const visibleToolCount = groupedTools.reduce((count, group) => count + group.tools.length, 0);
+  const showSuggestions = visibleToolCount === 0 && Boolean(normalizedQuery);
   const selectFilter = (key: "category" | "from" | "do", value: string) => {
     // Read at event time: a preceding navigation may not have rendered yet.
     const next = new URLSearchParams(normalizeToolsSearch(window.location.search));
@@ -84,14 +86,13 @@ export function ToolsPage() {
   return (
     <div
       className="page standard-page page-enter tools-index-page"
-      data-ad-content-ready={visibleToolCount > 0 ? "true" : undefined}
+      data-ad-content-ready={visibleToolCount > 0 || showSuggestions ? "true" : undefined}
       data-ad-unavailable={visibleToolCount === 0 && !normalizedQuery ? "true" : undefined}
-      data-ad-paused={visibleToolCount === 0 && normalizedQuery ? "true" : undefined}
     >
       <PageHeader eyebrow={t("tools:index.eyebrow")} title={t("tools:index.title")} description={t("tools:index.description")} />
       <div className="tool-search">
         <Search size={19} />
-        <input data-testid="tools-search-input" value={query} onChange={(event) => setSearchDraft({ routeKey: location.key, query: event.target.value })} placeholder={t("tools:index.searchPlaceholder")} aria-label={t("tools:index.searchLabel")} />
+        <input ref={searchInput} data-testid="tools-search-input" value={query} onChange={(event) => setSearchDraft({ routeKey: location.key, query: event.target.value })} placeholder={t("tools:index.searchPlaceholder")} aria-label={t("tools:index.searchLabel")} />
         {normalizedQuery && <span className="tool-search-count" data-testid="tools-search-status" role="status" aria-atomic="true">{t("common:format.tools", { count: visibleToolCount })}</span>}
       </div>
 
@@ -148,7 +149,26 @@ export function ToolsPage() {
         })}
       </div>
 
-      {!visibleToolCount && <div className="empty-search"><Search size={25} /><strong>{t("tools:index.emptyTitle")}</strong><span>{t("tools:index.emptyDescription")}</span></div>}
+      {!visibleToolCount && <div className="empty-search">
+        <Search size={25} /><strong>{t("tools:index.emptyTitle")}</strong><span>{t("tools:index.emptyDescription")}</span>
+        {showSuggestions && <button type="button" className="font-semibold text-primary underline" onClick={() => {
+          setSearchDraft({ routeKey: location.key, query: "" });
+          searchInput.current?.focus();
+        }}>{language === "ko" ? "검색어 지우기" : "Clear search"}</button>}
+      </div>}
+      {showSuggestions && <section className="tool-category-groups mt-6" data-testid="tools-empty-suggestions">
+        <h2 className="text-xl font-bold">{language === "ko" ? "분야별 도구 살펴보기" : "Explore tools by category"}</h2>
+        {toolCategories.map(category => (
+          <section className="tool-category-section" key={category.id}>
+            <header className="tool-category-heading"><span><h3>{category.label}</h3><p>{category.description}</p></span></header>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 px-4 pb-4">
+              {tools.filter(tool => tool.category === category.id).slice(0, 3).map(tool => (
+                <li key={tool.id}><Link className="font-semibold text-primary underline" to={tool.path}>{tool.title}</Link></li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </section>}
     </div>
   );
 }

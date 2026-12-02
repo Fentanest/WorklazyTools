@@ -1,3 +1,6 @@
+import { hasDocumentHandoff, takeDocumentHandoff } from "../../app/documentHandoff";
+import { useAppLanguage } from "../../i18n/routing";
+import { restoreDocumentCompareResults, resumePendingTrackedResults, type DocumentCompareSnapshot } from "./documentCompareHandoff";
 import { defaultFormattingMask, type FormattingMask } from "./formattingMask";
 import { createContext, type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
@@ -10,17 +13,19 @@ export interface DocumentPairResult {
   pairNumber: number;
   result: WordCompareResult;
   reportUrl?: string;
+  reportBlob?: Blob;
   reportFileName?: string;
   reportUnavailable?: boolean;
   originalBeforeUrl?: string;
   originalAfterUrl?: string;
   trackedUrl?: string;
+  trackedBlob?: Blob;
   trackedFileName?: string;
   /** The tracked DOCX follows the screen result: pending until it arrives or is unavailable. */
   trackedStatus?: "pending" | "ready" | "unavailable";
 }
 
-interface DocumentCompareSessionValue {
+export interface DocumentCompareSessionValue {
   beforeFiles: File[];
   setBeforeFiles: Dispatch<SetStateAction<File[]>>;
   afterFiles: File[];
@@ -59,6 +64,9 @@ interface DocumentCompareSessionValue {
 const DocumentCompareSessionContext = createContext<DocumentCompareSessionValue | null>(null);
 
 export function DocumentCompareSessionProvider() {
+  const language = useAppLanguage();
+  const [restoring, setRestoring] = useState(() => hasDocumentHandoff("document-compare"));
+  const restoreRequest = useRef<Promise<DocumentCompareSnapshot | undefined>>(undefined);
   const [beforeFiles, setBeforeFiles] = useState<File[]>([]);
   const [afterFiles, setAfterFiles] = useState<File[]>([]);
   const [passwords, setPasswords] = useState<Record<string, string>>({});
@@ -80,6 +88,46 @@ export function DocumentCompareSessionProvider() {
   useEffect(() => () => background.current?.abort(), []);
   const updateResult = useCallback((pairNumber: number, update: (current: DocumentPairResult) => DocumentPairResult) => replaceResults((current) => current.map((item) => item.pairNumber === pairNumber ? update(item) : item)), [replaceResults]);
   const clearResults = useCallback(() => { adoptBackground(undefined); clearComparisonResults(); }, [adoptBackground, clearComparisonResults]);
+  useEffect(() => {
+    if (!restoring) return;
+    let active = true;
+    restoreRequest.current ??= takeDocumentHandoff<DocumentCompareSnapshot>("document-compare");
+    void restoreRequest.current.then(snapshot => {
+      if (!active || !snapshot) return;
+      const restored = restoreDocumentCompareResults(snapshot);
+      setBeforeFiles(snapshot.beforeFiles);
+      setAfterFiles(snapshot.afterFiles);
+      setPasswords(snapshot.passwords);
+      setWebOutput(snapshot.webOutput);
+      setExcelOutput(snapshot.excelOutput);
+      setTrackedOutput(snapshot.trackedOutput);
+      setRewriteRevisionAuthor(snapshot.rewriteRevisionAuthor);
+      setRevisionAuthor(snapshot.revisionAuthor);
+      setFormattingMask(snapshot.formattingMask);
+      setFormatting(snapshot.formatting);
+      setTables(snapshot.tables);
+      setMetadata(snapshot.metadata);
+      replaceResults(restored);
+      if (restored.some(pair => pair.trackedStatus === "pending")) {
+        const controller = new AbortController();
+        adoptBackground(controller);
+        void resumePendingTrackedResults(snapshot, language, controller.signal, updateResult)
+          .catch(() => { /* The resume function marks pending files unavailable while preserving screen results. */ })
+          .finally(() => releaseBackground(controller));
+      }
+    }).catch(() => { /* An absent or unreadable transfer displays the existing expired-result state. */ })
+      .finally(() => {
+        if (!active) return;
+        restoreRequest.current = undefined;
+        setRestoring(false);
+      });
+    return () => { active = false; };
+  }, [adoptBackground, language, releaseBackground, replaceResults, restoring, updateResult]);
+
+  if (restoring) return <div data-ad-unavailable="true" className="tool-route-loading" role="status">
+    {language === "ko" ? "비교 결과를 여는 중입니다." : "Opening comparison results."}
+  </div>;
+
   return <DocumentCompareSessionContext.Provider value={{
     beforeFiles,
     setBeforeFiles,

@@ -1,3 +1,7 @@
+import { navigateWithDocumentHandoff, stageDocumentHandoff } from "../../app/documentHandoff";
+import { withSiteBasePath } from "../../app/siteBasePath";
+import { hasAdScriptPresent } from "../../app/adEligibility";
+import { comparisonPair, createDocumentCompareSnapshot, documentCompareOptions, trackedArtifact } from "./documentCompareHandoff";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
@@ -27,7 +31,7 @@ import { compareDocumentFilePairs, inspectPairs } from "./documentCompareClient"
 import { fileKey, useDocumentCompareSession } from "./documentCompareSession";
 import { DocumentFileColumn } from "./DocumentFileColumn";
 import { DocumentPairingPreview } from "./DocumentPairingPreview";
-import { isSupportedDocumentName, stripDocumentExtension } from "./filePairs";
+import { isSupportedDocumentName } from "./filePairs";
 import { useDocumentPairFiles } from "./useDocumentPairFiles";
 
 export function DocumentComparePage() {
@@ -36,6 +40,35 @@ export function DocumentComparePage() {
   const L = (ko: string, en: string) => language === "en" ? en : ko;
   const resultBasePath = useLocalizedPath("/tools/document-compare/results");
   const session = useDocumentCompareSession();
+  const latestSession = useRef(session);
+  latestSession.current = session;
+  const stagingResult = useRef(false);
+  const [openingResult, setOpeningResult] = useState(false);
+  const openResult = async (pairNumber: number) => {
+    if (stagingResult.current) return;
+    const path = `${resultBasePath}/${pairNumber}`;
+    const source = window.location.href;
+    const snapshot = createDocumentCompareSnapshot(session);
+    const pair = session.results.find(item => item.pairNumber === pairNumber);
+    if (!pair) return;
+    stagingResult.current = true;
+    setOpeningResult(true);
+    setError(null);
+    try {
+      const destination = new URL(withSiteBasePath(path, import.meta.env.BASE_URL), source).href;
+      const staged = await stageDocumentHandoff("document-compare", destination, snapshot, () =>
+        window.location.href === source && latestSession.current.results.some(item => item.originalBeforeUrl === pair.originalBeforeUrl));
+      if (!staged) throw new Error("Comparison changed during transfer");
+      navigateWithDocumentHandoff("document-compare", () => window.location.assign(destination));
+    } catch {
+      setError(L("비교 결과를 임시 보관하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 결과를 다시 열어 주세요.",
+        "The comparison could not be held in this browser. Check site storage and open the result again."));
+    } finally {
+      stagingResult.current = false;
+      setOpeningResult(false);
+    }
+  };
+
   const [nativeOnly, setNativeOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,20 +172,13 @@ export function DocumentComparePage() {
     const pairCount = session.beforeFiles.length;
     let showing: Promise<void> | undefined;
     try {
-      const pairs = session.beforeFiles.map((beforeFile, index) => ({
-        beforeFile,
-        afterFile: session.afterFiles[index],
-        beforePassword: session.passwords[fileKey(beforeFile)] || undefined,
-        afterPassword: session.passwords[fileKey(session.afterFiles[index])] || undefined,
-      }));
+      const pairs = session.beforeFiles.map((_, index) => comparisonPair(session, index));
       const tracking = session.trackedOutput;
       const screens = new Map<number, WordCompareResult>(), arrived = new Map<number, { buffer?: ArrayBuffer; warnings: string[] }>();
       const applyTracked = (index: number, buffer: ArrayBuffer | undefined) => session.updateResult(index + 1, (current) => ({
         ...current,
         result: { ...current.result },
-        trackedUrl: buffer ? URL.createObjectURL(new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })) : undefined,
-        trackedFileName: buffer ? trackedFileName(index + 1, current.result.beforeName, current.result.afterName, language) : undefined,
-        trackedStatus: buffer ? "ready" : "unavailable",
+        ...trackedArtifact(buffer, index + 1, current.result.beforeName, current.result.afterName, language),
       }));
       const show = async () => {
         const results = pairs.map((_, index) => screens.get(index)!);
@@ -192,15 +218,7 @@ export function DocumentComparePage() {
             ? L(`${results.length}개 문서 쌍의 비교 결과를 만들었습니다. Word 변경 추적 파일은 이어서 만듭니다.`, `Created comparison results for ${results.length} document pairs. Tracked-changes Word files follow.`)
             : L(`${results.length}개 문서 쌍의 결과를 모두 만들었습니다.`, `Created results for all ${results.length} document pairs.`));
       };
-      const workerResults = await compareDocumentFilePairs(pairs, {
-        formatting: session.formatting,
-        formattingMask: session.formattingMask,
-        tables: session.tables,
-        metadata: session.metadata,
-        trackedDocument: session.trackedOutput,
-        rewriteRevisionAuthor: session.trackedOutput && session.rewriteRevisionAuthor,
-        revisionAuthor: session.revisionAuthor.trim() || "Worklazy Tools",
-      }, (nextProgress, message) => {
+      const workerResults = await compareDocumentFilePairs(pairs, documentCompareOptions(session), (nextProgress, message) => {
         if (!shown) operation.update(session.excelOutput ? Math.round(nextProgress * 0.8) : nextProgress, message);
       }, language, controller.signal, {
         onScreen: (index, result) => { screens.set(index, result); if (screens.size === pairs.length && !showing) showing = show(); },
@@ -358,7 +376,12 @@ export function DocumentComparePage() {
           <span className="grid size-9 place-items-center rounded-xl bg-primary text-sm font-extrabold text-primary-foreground">{item.pairNumber}</span>
           <div className="grid min-w-0 grid-cols-[minmax(0,auto)_auto_minmax(0,auto)] items-center justify-start gap-2 max-[720px]:grid-cols-1 max-[720px]:gap-1"><strong className="max-w-52 overflow-hidden text-ellipsis whitespace-nowrap text-sm">{item.result.beforeName}</strong><span className="text-muted-foreground max-[720px]:hidden">→</span><strong className="max-w-52 overflow-hidden text-ellipsis whitespace-nowrap text-sm">{item.result.afterName}</strong><small className="col-span-full text-xs text-muted-foreground max-[720px]:col-span-1">{item.result.changes.length ? L(`${item.result.changes.length}개 변경 발견`, `${item.result.changes.length} changes found`) : L("변경 없음", "No changes")}</small></div>
           <div className="flex flex-wrap items-center justify-end gap-2 max-[720px]:col-span-full max-[720px]:grid max-[720px]:grid-cols-2 [&>*]:min-h-9 [&>*]:justify-center">
-            {session.webOutput && <Button render={<Link to={`${resultBasePath}/${item.pairNumber}`} data-testid="document-view-result" />} variant="secondary" className="rounded-xl font-bold"><TextSearch size={15} /> {L("웹 비교 보기", "View web comparison")}</Button>}
+            {session.webOutput && <Button render={<Link to={`${resultBasePath}/${item.pairNumber}`} data-testid="document-view-result" />}
+              aria-disabled={openingResult} onClick={event => {
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !hasAdScriptPresent()) return;
+                event.preventDefault();
+                void openResult(item.pairNumber);
+              }} variant="secondary" className="rounded-xl font-bold"><TextSearch size={15} /> {L("웹 비교 보기", "View web comparison")}</Button>}
             {item.reportUrl && <Button render={<a href={item.reportUrl} download={item.reportFileName} data-testid="document-excel-download" />} className="rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90" onClick={() => setSaved(true)}><Download size={15} /> {L("Excel 보고서", "Excel report")}</Button>}
             {item.reportUrl && <FileShareButton url={item.reportUrl} fileName={item.reportFileName || L("문서-비교보고서.xlsx", "document-comparison-report.xlsx")} />}
             {item.trackedStatus === "pending" && <Button type="button" variant="secondary" disabled className="rounded-xl font-bold" data-testid="document-tracked-pending"><LoaderCircle className="animate-spin" size={15} /> {L("Word 변경 추적 만드는 중", "Creating tracked Word file")}</Button>}
@@ -376,11 +399,6 @@ export function DocumentComparePage() {
 
 function isHwpName(name: string) {
   return /\.(hwp|hwpx)$/i.test(name);
-}
-
-function trackedFileName(pairNumber: number, beforeName: string, afterName: string, language: "ko" | "en") {
-  const base = `${pairNumber}_${stripDocumentExtension(beforeName)}_vs_${stripDocumentExtension(afterName)}`.replace(/[\\/:*?"<>|]/g, "_");
-  return `${base.slice(0, 120)}_${language === "en" ? "tracked-changes" : "변경추적"}.docx`;
 }
 
 function comparisonErrorMessage(reason: unknown, language: "ko" | "en") {
