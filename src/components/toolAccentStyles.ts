@@ -20,7 +20,6 @@ export function getToolIconTone(toolId: string): IconTone {
     "video-studio": "media",
     "audio-studio": "media",
 
-    "text-merger": "utility",
     "text-tools": "utility",
     "text-formatter": "utility",
     "work-calculator": "utility",

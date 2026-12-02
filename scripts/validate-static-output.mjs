@@ -155,7 +155,7 @@ const routes = ["tools/product-banner", "tools/market-calendar",
   "tools/hwp-editor", "tools/office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["tools/video-studio", "tools/video-studio/trim", "tools/video-studio/merge", "tools/video-studio/extract-audio"] : []), "tools/audio-studio", "tools/audio-studio/trim", "tools/image-studio",
   "tools/image-studio/resize", "tools/image-studio/mosaic", "tools/image-studio/watermark",
   "tools/pdf-editor/merge", "tools/pdf-editor/split", "tools/pdf-editor/delete", "tools/pdf-editor/rotate", "tools/pdf-editor/ocr",
-  "tools/image-compare", "tools/folder-compare", "tools/text-compare", "tools/text-merger", "tools/text-tools", "tools/text-formatter", "tools/work-calculator",
+  "tools/image-compare", "tools/folder-compare", "tools/text-compare", "tools/text-tools", "tools/text-formatter", "tools/work-calculator",
   "tools/document-redactor", "tools/timezone-calculator", "tools/payroll-calculator", "tools/image-privacy",
   "tools/security-tools", "tools/qr-studio", "tools/qr-studio/bulk", "tools/data-converter",
   "about", "privacy", "terms", "contact", "licenses",
@@ -176,7 +176,7 @@ const socialSlugByRoute = {
   "tools/video-studio/trim": "video-studio-trim", "tools/video-studio/merge": "video-studio-merge", "tools/video-studio/extract-audio": "video-studio-extract-audio",
   "tools/audio-studio": "audio-studio", "tools/audio-studio/trim": "audio-studio-trim", "tools/image-studio": "image-studio",
   "tools/image-studio/resize": "image-studio-resize", "tools/image-studio/mosaic": "image-studio-mosaic", "tools/image-studio/watermark": "image-studio-watermark",
-  "tools/pdf-editor/merge": "pdf-editor-merge", "tools/pdf-editor/split": "pdf-editor-split", "tools/pdf-editor/delete": "pdf-editor-delete", "tools/pdf-editor/rotate": "pdf-editor-rotate", "tools/pdf-editor/ocr": "pdf-editor-ocr", "tools/text-merger": "text-merger", "tools/text-tools": "text-tools",
+  "tools/pdf-editor/merge": "pdf-editor-merge", "tools/pdf-editor/split": "pdf-editor-split", "tools/pdf-editor/delete": "pdf-editor-delete", "tools/pdf-editor/rotate": "pdf-editor-rotate", "tools/pdf-editor/ocr": "pdf-editor-ocr", "tools/text-tools": "text-tools",
   "tools/text-formatter": "code-formatter", "tools/work-calculator": "workday-calculator", "tools/timezone-calculator": "world-time-planner",
   "tools/document-redactor": "document-redactor",
   "tools/payroll-calculator": "payroll-calculator", "tools/image-privacy": "photo-metadata-remover", "tools/security-tools": "password-generator",
@@ -309,7 +309,7 @@ for (const language of ["ko", "en"]) {
       }
       if (!fallback.includes("<ol>") || (fallback.match(/<ol>(.*?)<\/ol>/)?.[1].match(/<li>/g) ?? []).length !== 3) throw new Error(`${filePath} lacks the three steps.`);
     }
-    const unpublished = ["tools/office-editor/app", "tools/excel-merger/xls-preserve", "tools/word-compare", "tools/hwp-compare"];
+    const unpublished = ["tools/office-editor/app", "tools/excel-merger/xls-preserve", "tools/word-compare", "tools/hwp-compare", "tools/text-merger"];
     if (!VIDEO_STUDIO_PUBLIC) unpublished.push("tools/video-studio");
     if (!COMPARISON_PORT_PUBLIC) unpublished.push(...COMPARISON_TOOL_IDS.map((id) => `tools/${id}`));
     for (const route of unpublished) {
@@ -446,6 +446,23 @@ const [ads, robots, sitemap, notFound] = await Promise.all([
   fs.readFile("dist/sitemap.xml", "utf8"),
   fs.readFile("dist/404.html", "utf8"),
 ]);
+
+for (const prefix of ["", "ko", "en"]) {
+  const filePath = path.join("dist", prefix, "tools/text-merger/index.html");
+  const canonical = `https://worklazy.net/${prefix || "ko"}/tools/text-tools/`;
+  const target = `${canonical}?tab=merge`;
+  const html = await fs.readFile(filePath, "utf8");
+  const document = new JSDOM(html).window.document;
+  const robotsTags = document.querySelectorAll('meta[name="robots"]');
+  const canonicalTags = document.querySelectorAll('link[rel="canonical"]');
+  if (robotsTags.length !== 1 || robotsTags[0].content !== "noindex, follow"
+    || canonicalTags.length !== 1 || canonicalTags[0].href !== canonical
+    || document.querySelector('meta[http-equiv="refresh"]')?.content !== `0;url=${target}`
+    || document.querySelector("#root a")?.href !== target
+    || ![...document.scripts].some((script) => script.textContent === `location.replace(${JSON.stringify(target)});`)) {
+    throw new Error(`${filePath} does not redirect to the merge tab with its parent canonical.`);
+  }
+}
 
 // S1/S2: sitemap holds only self-canonical public pages; every loc matches its HTML canonical and is not noindex.
 {
@@ -638,7 +655,7 @@ if (!robots.includes("Sitemap:")) throw new Error("robots.txt does not point to 
 if (!notFound.includes('name="robots" content="noindex, nofollow"') || !notFound.includes('id="root"')) throw new Error("GitHub Pages SPA 404 fallback is missing or indexable.");
 if (!robots.includes("https://worklazy.net/sitemap.xml")) throw new Error("robots.txt does not use the custom root domain.");
 if (sitemap.includes("/worklazytools/")) throw new Error("sitemap.xml still contains the repository subpath.");
-if (sitemap.includes("/tools/office-editor/app/") || sitemap.includes("/tools/excel-merger/xls-preserve/") || sitemap.includes("/tools/word-compare/") || sitemap.includes("/tools/hwp-compare/")) throw new Error("sitemap.xml contains a workspace or retired comparison route.");
+if (sitemap.includes("/tools/office-editor/app/") || sitemap.includes("/tools/excel-merger/xls-preserve/") || sitemap.includes("/tools/word-compare/") || sitemap.includes("/tools/hwp-compare/") || sitemap.includes("/tools/text-merger/")) throw new Error("sitemap.xml contains a workspace or retired route.");
 if (!VIDEO_STUDIO_PUBLIC && sitemap.includes("/tools/video-studio/")) throw new Error("sitemap.xml contains unpublished Video Studio routes.");
 if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"')) throw new Error("sitemap.xml is missing multilingual alternate links.");
 
@@ -666,7 +683,7 @@ if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"
     }
     const guids = items.map((item) => item.querySelector("guid")?.textContent?.trim() ?? "");
     if (guids.some((guid, index) => guid !== itemLinks[index])) throw new Error(`${rssPath} guid must equal the canonical item link.`);
-    for (const forbidden of ["tools/pdf-editor/convert/", "tools/pdf-editor/ocr/", "tools/pdf-editor/image-to-pdf/", "tools/pdf-editor/pdf-to-image/", "/error/", "tools/office-editor/app/", "tools/excel-merger/xls-preserve/", "tools/word-compare/", "tools/hwp-compare/"]) {
+    for (const forbidden of ["tools/pdf-editor/convert/", "tools/pdf-editor/ocr/", "tools/pdf-editor/image-to-pdf/", "tools/pdf-editor/pdf-to-image/", "/error/", "tools/office-editor/app/", "tools/excel-merger/xls-preserve/", "tools/word-compare/", "tools/hwp-compare/", "tools/text-merger/"]) {
       if (rss.includes(`/${language}/${forbidden.replace(/^\//, "")}`)) throw new Error(`${rssPath} contains excluded address ${forbidden}.`);
     }
     if (!VIDEO_STUDIO_PUBLIC && rss.includes("/tools/video-studio/")) throw new Error(`${rssPath} contains unpublished video routes.`);

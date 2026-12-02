@@ -32,10 +32,10 @@ test("public tools are eligible by readiness, not an old tool-type ad or analyti
 });
 
 test("browser URL and router path use the same deployment-base coordinates", () => {
-  assert.equal(withSiteBasePath("/ko/tools/text-merger/", "/"), "/ko/tools/text-merger/");
-  assert.equal(withSiteBasePath("/ko/tools/text-merger/", "/worklazytools/"), "/worklazytools/ko/tools/text-merger/");
-  assert.equal(stripSiteBasePath("/worklazytools/ko/tools/text-merger/", "/worklazytools/"), "/ko/tools/text-merger/");
-  assert.equal(stripSiteBasePath("/ko/tools/text-merger/", "/worklazytools/"), null);
+  assert.equal(withSiteBasePath("/ko/tools/text-tools/", "/"), "/ko/tools/text-tools/");
+  assert.equal(withSiteBasePath("/ko/tools/text-tools/", "/worklazytools/"), "/worklazytools/ko/tools/text-tools/");
+  assert.equal(stripSiteBasePath("/worklazytools/ko/tools/text-tools/", "/worklazytools/"), "/ko/tools/text-tools/");
+  assert.equal(stripSiteBasePath("/ko/tools/text-tools/", "/worklazytools/"), null);
 });
 
 test("analytics metadata accepts only known routes and fixed parameters", () => {
@@ -43,6 +43,10 @@ test("analytics metadata accepts only known routes and fixed parameters", () => 
     path: "/en/tools/pdf-editor/merge/", title: "Worklazy Tools · tools · pdf-editor · merge",
   });
   assert.equal(safeAnalyticsPage("/ko/tools/pdf-editor/", "?file=secret.pdf"), null);
+  assert.equal(safeAnalyticsPage("/ko/tools/text-tools/", "?tab=merge")?.path, "/ko/tools/text-tools/");
+  assert.equal(safeAnalyticsPage("/en/tools/text-tools/", "?tab=merge&file=secret.txt"), null);
+  assert.equal(safeAnalyticsPage("/en/tools/text-tools/", "?tab=unexpected"), null);
+  assert.equal(safeAnalyticsPage("/en/tools/text-merger/"), null);
   assert.equal(safeAnalyticsPage("/ko/tools/", "?category=media")?.path, "/ko/tools/");
   assert.equal(safeAnalyticsPage("/en/tools/", "?category=documents")?.path, "/en/tools/");
   assert.equal(safeAnalyticsPage("/ko/tools/", "?category=media&q=secret.pdf"), null);

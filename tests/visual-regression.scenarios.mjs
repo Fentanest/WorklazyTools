@@ -63,7 +63,6 @@ const migratedToolIds = new Set([
   "text-tools",
   "data-converter",
   "timezone-calculator",
-  "text-merger",
   "hwp-editor",
   "office-editor",
   "document-compare",
@@ -643,11 +642,6 @@ const interactionDefinitions = Object.freeze({
       assertSelector: "[data-testid='image-studio-tabs'] button:nth-child(4).active",
     }),
   ]),
-  "text-merger": Object.freeze({
-    stateId: "interaction-comma-separator",
-    actions: [{ type: "select", selector: "[data-testid='text-merger-separator']", value: "comma" }],
-    assertSelector: "[data-testid='text-merger-separator']",
-  }),
   "text-formatter": Object.freeze({
     stateId: "interaction-format-result",
     actions: [
@@ -738,15 +732,23 @@ const interactionDefinitions = Object.freeze({
     ],
     assertSelector: "[data-testid='image-privacy-result']",
   }),
-  "text-tools": Object.freeze({
-    stateId: "interaction-text-cleanup",
-    actions: [
-      { type: "replace-text", selector: "[data-testid='text-tools-input']", value: "할수  있습니다\n할수  있습니다" },
-      { type: "click", selector: "[data-testid='text-actions'] button:nth-child(2)", elementIndex: 0 },
-      { type: "wait-value-includes", selector: "[data-testid='text-tools-output']", value: "할수 있습니다" },
-    ],
-    assertSelector: "[data-testid='text-tools-editors']",
-  }),
+  "text-tools": Object.freeze([
+    Object.freeze({
+      stateId: "interaction-text-cleanup",
+      actions: [
+        { type: "replace-text", selector: "[data-testid='text-tools-input']", value: "할수  있습니다\n할수  있습니다" },
+        { type: "click", selector: "[data-testid='text-actions'] button:nth-child(2)", elementIndex: 0 },
+        { type: "wait-value-includes", selector: "[data-testid='text-tools-output']", value: "할수 있습니다" },
+      ],
+      assertSelector: "[data-testid='text-tools-editors']",
+    }),
+    Object.freeze({
+      path: "/tools/text-tools/?tab=merge",
+      stateId: "interaction-comma-separator",
+      actions: [{ type: "select", selector: "[data-testid='text-merger-separator']", value: "comma" }],
+      assertSelector: "[data-testid='text-merger-separator']",
+    }),
+  ]),
 });
 
 const interactionScenariosFor = (route) => {
@@ -774,7 +776,12 @@ const interactionScenariosFor = (route) => {
 
 const toolScenarios = availableToolRoutes.flatMap((route) => {
   const interactions = interactionScenariosFor(route);
-  return [initialScenarioFor(route), bottomScenarioFor(route), ...interactions];
+  const scenarios = [initialScenarioFor(route), bottomScenarioFor(route), ...interactions];
+  if (route.toolId === "text-tools") {
+    const mergeTab = { ...route, id: "text-tools-merge", path: "/tools/text-tools/?tab=merge" };
+    scenarios.push(initialScenarioFor(mergeTab), bottomScenarioFor(mergeTab));
+  }
+  return scenarios;
 });
 
 const pdfFinishScenarios = [

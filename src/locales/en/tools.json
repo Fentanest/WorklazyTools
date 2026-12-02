@@ -281,33 +281,26 @@
       ],
       "synonyms": ["png", "jpg", "image resizer", "pixelate", "mosaic", "resize", "blur", "face mosaic", "photo editor"]
     },
-    "text-merger": {
-      "tagline": "Combine text and TXT files",
-      "title": "Batch Merge Text Files",
-      "shortTitle": "Text Merger",
-      "description": "Order multiple TXT files and combine them into a single file using custom separators like line breaks or commas.",
-      "eyebrow": "TEXT PRODUCTIVITY",
-      "highlights": [
-        "Pasted text",
-        "TXT files",
-        "Unified reordering",
-        "Copy & download"
-      ],
-      "synonyms": ["text merger"]
-    },
     "text-tools": {
-      "tagline": "Tidy spaces, line breaks and duplicate lines",
-      "title": "Remove Line Breaks and Spaces",
-      "shortTitle": "Text Cleaner",
-      "description": "Remove unnecessary spaces, line breaks, and duplicate lines. Also supports case conversion and Korean grammar checks.",
+      "tagline": "Clean up text, check Korean writing and merge TXT files",
+      "title": "Text Cleanup & Merge",
+      "shortTitle": "Text Cleanup & Merge",
+      "description": "Remove extra spaces and lines, check Korean writing, or merge TXT files and notes in your chosen order.",
       "eyebrow": "TEXT PRODUCTIVITY",
       "highlights": [
         "Whitespace cleanup",
-        "Duplicate line removal",
-        "Case conversion",
-        "Korean writing guide"
+        "Korean writing check",
+        "TXT merge",
+        "Case conversion"
       ],
-      "synonyms": ["text tools"]
+      "synonyms": [
+        "text tools",
+        "text merger",
+        "merge text files",
+        "combine TXT",
+        "text cleaner",
+        "remove line breaks"
+      ]
     },
     "text-formatter": {
       "tagline": "Format and validate JSON, SQL and XML",

@@ -66,7 +66,7 @@ test("React page renders the shared FAQ entries visibly (FT-10)", () => {
   // The former failure: guide paragraphs existed but no FAQ was rendered
   // after React mount replaced the static fallback.
   assert.match(pageSource, /getFaqsForPath/);
-  assert.match(pageSource, /<details key/);
+  assert.match(pageSource, /<details open key/);
   assert.match(pageSource, /<summary>\{entry\.question\}<\/summary>/);
   assert.match(cssSource, /\.foliotrace-faq/);
 });

@@ -9,7 +9,7 @@ const toolRoutes = [
   "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/document-generator", "/tools/document-compare", "/tools/pdf-compare", "/tools/pdf-editor",
   "/tools/pdf-editor/convert", "/tools/hwp-editor", "/tools/office-editor",
   "/tools/pdf-editor/finish", "/tools/pdf-editor/page-numbers", "/tools/pdf-editor/header-footer", "/tools/pdf-editor/watermark", "/tools/pdf-editor/stamp",
-  "/tools/video-studio", "/tools/audio-studio", "/tools/image-studio", "/tools/text-merger", "/tools/text-tools",
+  "/tools/video-studio", "/tools/audio-studio", "/tools/image-studio", "/tools/text-tools",
   "/tools/text-formatter", "/tools/work-calculator", "/tools/timezone-calculator", "/tools/payroll-calculator",
   "/tools/document-redactor", "/tools/image-privacy", "/tools/security-tools", "/tools/qr-studio", "/tools/qr-studio/bulk", "/tools/data-converter",
 ];
@@ -30,7 +30,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
       "/tools/document-generator": "워드 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
       "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
-      "/tools/text-merger": "텍스트 파일 합치기 - TXT·메모 순서대로 병합 | Worklazy Tools",
+      "/tools/text-tools": "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
     },
     en: {
       "/tools/video-studio": "Online Video Editor - Trim, Merge & Convert | Worklazy Tools",
@@ -46,7 +46,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
       "/tools/document-generator": "Word Mail Merge | Template-based Bulk Document Generator",
       "/tools/office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
-      "/tools/text-merger": "Merge Text Files - Combine TXT & Notes | Worklazy Tools",
+      "/tools/text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
     },
   } as const;
 
@@ -104,9 +104,14 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.ok(englishFaq?.every((item) => item.question && item.answer));
   }
   for (const language of ["ko", "en"] as const) {
-    const textMergerFaq = getSeoDefinition(language, "/tools/text-merger").faq;
-    assert.equal(textMergerFaq?.length, 3);
-    assert.ok(textMergerFaq?.every((item) => item.question && item.answer));
+    const textToolsFaq = getSeoDefinition(language, "/tools/text-tools").faq;
+    assert.equal(textToolsFaq?.length, 9);
+    assert.ok(textToolsFaq?.every((item) => item.question && item.answer));
+    const mergeQuestions = language === "ko"
+      ? ["직접 입력을 TXT 파일 사이에 놓을 수 있나요?", "붙여넣은 글이나 TXT 파일이 서버로 전송되나요?", "불러온 TXT 내용을 수정하면 원본 파일도 바뀌나요?"]
+      : ["Can pasted text be placed between TXT files?", "Are pasted text or TXT files sent to a server?", "Does editing loaded TXT content change the original file?"];
+    assert.deepEqual(textToolsFaq?.filter((item) => mergeQuestions.includes(item.question)).map((item) => item.question), mergeQuestions);
+    assert.equal(canonicalSeoPath("/tools/text-merger/"), "/tools/text-tools");
     const excelFaq = getSeoDefinition(language, "/tools/excel-merger").faq;
     assert.equal(excelFaq?.length, 5);
     assert.ok(excelFaq?.every((item) => item.question && item.answer));
@@ -129,7 +134,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.equal(qrBulkFaq?.length, 3);
     assert.ok(qrBulkFaq?.every((item) => item.question && item.answer));
   }
-  for (const route of ["/tools/text-merger", "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/pdf-editor", "/tools/video-studio", "/tools/qr-studio/bulk"] as const) {
+  for (const route of ["/tools/text-tools", "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/pdf-editor", "/tools/video-studio", "/tools/qr-studio/bulk"] as const) {
     assert.equal(getSeoDefinition("ko", route).faq?.length, getSeoDefinition("en", route).faq?.length, `${route} FAQ counts differ between ko and en`);
   }
 });

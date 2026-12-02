@@ -45,7 +45,7 @@ try {
   await context.route("**/*", captureRoute);
   const page = await context.newPage();
   try {
-    await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector('script[data-worklazy-google-analytics][data-loaded="true"]') && typeof window.wcs_do === "function");
     await page.waitForLoadState("networkidle");
     const sentinel = "WL_SYNTHETIC_FILENAME_PASSWORD_CONTENT_4f52";
@@ -101,7 +101,7 @@ try {
     await fs.mkdir(evidenceDirectory, { recursive: true });
     await fs.writeFile(path.join(evidenceDirectory, "result.json"), JSON.stringify({
       sdkIdentity, browser: await browser.version(), networkRule: "only local dist and exact SDK bytes; all other external requests aborted",
-      routes: ["/ko/tools/text-merger/ -> /ko/tools (synthetic query in router state only)", "/ko/tools?category=media -> /ko/tools (new search resets category)", "/ko/tools/?q=<synthetic> -> /ko/tools/ (legacy URL migration)", "/ko/tools/document-redactor/ (direct CSP document)", ...isolatedPages.map((entry) => entry.route)],
+      routes: ["/ko/tools/text-tools/ -> /ko/tools (synthetic query in router state only)", "/ko/tools?category=media -> /ko/tools (new search resets category)", "/ko/tools/?q=<synthetic> -> /ko/tools/ (legacy URL migration)", "/ko/tools/document-redactor/ (direct CSP document)", ...isolatedPages.map((entry) => entry.route)],
       redactorState,
       isolatedPages,
       syntheticToken: sentinel, egress, leakedCount: leaked.length,

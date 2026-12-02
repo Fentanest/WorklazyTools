@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { Copy, KeyRound, RefreshCw, Shield, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -44,7 +45,7 @@ export function SecurityToolsPage() {
   };
   const meterColors = ["bg-red-500", "bg-red-500", "bg-amber-500", "bg-green-600", "bg-blue-600"];
   return <UtilityPage toolId="security-tools">
-    <PageHeader eyebrow="PASSWORD GENERATOR" title={t("security.title")} description={t("security.description")} />
+    <PageHeader intro={<ToolIntro toolId="security-tools" guideSlug="security" />} eyebrow="PASSWORD GENERATOR" title={t("security.title")} description={t("security.description")} />
     <UtilitySectionCard title={t("security.generateTitle")}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-2xl border border-input bg-muted p-2.5 text-primary" data-testid="password-output"><KeyRound size={22} /><UtilityInput className="border-0 bg-transparent px-2 font-mono text-base ring-0 focus-visible:ring-0" value={password} onChange={(event) => setPassword(event.target.value)} aria-label={t("security.passwordLabel")} /><Button variant="secondary" size="icon" className="rounded-xl text-primary" type="button" aria-label={t("security.copyLabel")} onClick={() => void copyPassword()}><Copy size={18} /></Button></div>
       <span className="sr-only" aria-live="polite">{copied ? t("security.copied") : ""}</span>

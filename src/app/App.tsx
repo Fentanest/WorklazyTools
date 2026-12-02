@@ -39,7 +39,6 @@ const DocumentGeneratorPage = lazy(() => import("../features/document-generator/
 const ProductBannerPage = lazy(() => import("../features/product-banner/ProductBannerPage").then((module) => ({ default: module.ProductBannerPage })));
 const AudioStudioPage = lazy(() => import("../features/audio-studio/AudioStudioPage").then((module) => ({ default: module.AudioStudioPage })));
 const ImageStudioPage = lazy(() => import("../features/image-studio/ImageStudioPage").then((module) => ({ default: module.ImageStudioPage })));
-const TextMergerPage = lazy(() => import("../features/text-merger/TextMergerPage").then((module) => ({ default: module.TextMergerPage })));
 const TextToolsPage = lazy(() => import("../features/text-tools/TextToolsPage").then((module) => ({ default: module.TextToolsPage })));
 const TextComparePage = lazy(() => import("../features/text-compare/TextComparePage").then((module) => ({ default: module.TextComparePage })));
 const ImageComparePage = lazy(() => import("../features/image-compare/ImageComparePage").then((module) => ({ default: module.ImageComparePage })));
@@ -70,7 +69,8 @@ const localizedAliasRoutes = (
     <Route path="hwp-editor" element={<LocalizedNavigate to="/tools/hwp-editor" />} />
     <Route path="audio-studio" element={<LocalizedNavigate to="/tools/audio-studio" />} />
     <Route path="image-studio" element={<LocalizedNavigate to="/tools/image-studio" />} />
-    <Route path="text-merger" element={<LocalizedNavigate to="/tools/text-merger" />} />
+    <Route path="tools/text-merger" element={<LocalizedNavigate to="/tools/text-tools?tab=merge" />} />
+    <Route path="text-merger" element={<LocalizedNavigate to="/tools/text-tools?tab=merge" />} />
     <Route path="text-tools" element={<LocalizedNavigate to="/tools/text-tools" />} />
     <Route path="text-formatter" element={<LocalizedNavigate to="/tools/text-formatter" />} />
     <Route path="work-calculator" element={<LocalizedNavigate to="/tools/work-calculator" />} />
@@ -143,7 +143,6 @@ export function App() {
           <Route path="tools/image-studio/resize" element={<LazyToolRoute label="Image Editor"><ImageStudioPage preset={{ purpose: "resize", tab: "editor", panel: "size", interactionMode: "select" }} /></LazyToolRoute>} />
           <Route path="tools/image-studio/mosaic" element={<LazyToolRoute label="Image Editor"><ImageStudioPage preset={{ purpose: "mosaic", tab: "editor", panel: "effect", interactionMode: "effect", regionEffect: "mosaic" }} /></LazyToolRoute>} />
           <Route path="tools/image-studio/watermark" element={<LazyToolRoute label="Image Editor"><ImageStudioPage preset={{ purpose: "watermark", tab: "editor", panel: "text", interactionMode: "select", text: "" }} /></LazyToolRoute>} />
-          <Route path="tools/text-merger" element={<LazyToolRoute label="Text Merger"><TextMergerPage /></LazyToolRoute>} />
           <Route path="tools/text-tools" element={<LazyToolRoute label="Text Tools"><TextToolsPage /></LazyToolRoute>} />
           <Route path="tools/text-compare" element={<PublishedComparison id="text-compare"><LazyToolRoute label="Text compare"><TextComparePage /></LazyToolRoute></PublishedComparison>} />
           <Route path="tools/image-compare" element={<PublishedComparison id="image-compare"><LazyToolRoute label="Image compare"><ImageComparePage /></LazyToolRoute></PublishedComparison>} />

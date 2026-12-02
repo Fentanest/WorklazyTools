@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { Banknote, Calculator, Landmark, ShieldCheck } from "lucide-react";
 import { useState } from "react";
@@ -32,7 +33,7 @@ export function PayrollCalculatorPage() {
   const fieldGridClassName = "grid grid-cols-3 gap-[11px] max-[620px]:grid-cols-1";
 
   return <UtilityPage toolId="payroll-calculator">
-    <PageHeader eyebrow="PAYROLL" title={t("payroll.title")} description={t("payroll.description")}><PrivacyBanner compact /></PageHeader>
+    <PageHeader intro={<ToolIntro toolId="payroll-calculator" guideSlug="payroll" />} eyebrow="PAYROLL" title={t("payroll.title")} description={t("payroll.description")}><PrivacyBanner compact /></PageHeader>
     <UtilityNotice className="mt-1 mb-[18px]" kind="success"><strong>{t("payroll.koreanNotice")}</strong></UtilityNotice>
     <div className="mb-4 mt-1 rounded-2xl bg-muted p-1" data-testid="payroll-mode"><SegmentedControl value={mode} onChange={setMode} label={t("payroll.modeLabel")} options={[{ value: "weekly", label: t("payroll.weekly") }, { value: "net", label: t("payroll.net") }, { value: "severance", label: t("payroll.severance") }]} /></div>
     {mode === "weekly" && <><UtilitySectionCard title={t("payroll.conditions")}><div className={fieldGridClassName}><NumberInput label={t("payroll.weeklyHours")} value={hours} onChange={setHours} suffix={t("payroll.hours")} /><NumberInput label={t("payroll.hourlyWage")} value={wage} onChange={setWage} suffix={t("payroll.won")} /></div></UtilitySectionCard><PayrollHero icon={<Banknote />} value={won.format(weekly.allowance)} label={weekly.eligible ? t("payroll.weeklyEligible", { hours: weekly.paidHours.toFixed(1) }) : t("payroll.weeklyIneligible")} /></>}

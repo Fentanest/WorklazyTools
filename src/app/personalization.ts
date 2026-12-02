@@ -8,6 +8,7 @@ export const PERSONALIZATION_KEYS = {
 type Kind = keyof typeof PERSONALIZATION_KEYS;
 type StorageAccess = () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const toolIds = new Set(tools.map(tool => tool.id));
+const retiredTextMergerId = "text-merger";
 const empty = { recent: [] as readonly string[], favorites: [] as readonly string[], recentEnabled: true, favoritesEnabled: true };
 
 /** Only published tool IDs cross the storage boundary. Invalid bytes stay untouched. */
@@ -20,11 +21,13 @@ export function createPersonalizationStore(storage: StorageAccess) {
       const raw = storage().getItem(PERSONALIZATION_KEYS[kind]);
       if (raw === null) return { ids: [] as string[], enabled: true };
       const ids: unknown = JSON.parse(raw);
-      if (!Array.isArray(ids) || ids.length > (kind === "recent" ? 6 : toolIds.size)
-        || !ids.every(id => typeof id === "string" && toolIds.has(id)) || new Set(ids).size !== ids.length) {
+      if (!Array.isArray(ids) || ids.length > (kind === "recent" ? 6 : toolIds.size + Number(ids.includes(retiredTextMergerId)))
+        || !ids.every(id => typeof id === "string" && (toolIds.has(id) || id === retiredTextMergerId))
+        || new Set(ids).size !== ids.length) {
         return { ids: [] as string[], enabled: false };
       }
-      return { ids: ids as string[], enabled: true };
+      const currentIds = (ids as string[]).map(id => id === retiredTextMergerId ? "text-tools" : id);
+      return { ids: [...new Set(currentIds)], enabled: true };
     } catch { return { ids: [] as string[], enabled: false }; }
   }
   function load() {

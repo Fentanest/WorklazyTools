@@ -25,14 +25,14 @@ for (const base of ["/", "/worklazytools/"]) {
     for (const language of ["ko", "en"]) {
       for (const mobile of [false, true]) {
         const dom = new JSDOM(`<html lang="${language}"><body><div id="root"></div></body></html>`, {
-          url: `https://example.test${base}${language}/tools/text-merger/`,
+          url: `https://example.test${base}${language}/tools/text-tools/`,
         });
         globalThis.window = dom.window;
         globalThis.document = dom.window.document;
         window.matchMedia = () => ({ matches: mobile, addEventListener() {}, removeEventListener() {} });
         const root = createRoot(document.getElementById("root"));
         try {
-          await act(async () => root.render(React.createElement(CoupangBanner, { routeKey: "/tools/text-merger" })));
+          await act(async () => root.render(React.createElement(CoupangBanner, { routeKey: "/tools/text-tools" })));
           const expected = language === "en" ? "Coupang Partners advertisement" : "쿠팡 파트너스 광고";
           const frame = document.querySelector("iframe");
           assert.equal(frame?.title, expected, `${base}${language}: iframe title`);

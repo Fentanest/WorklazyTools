@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import JSZip from "jszip";
 import { useMemoryHandoff } from "../../components/AppShell";
@@ -84,7 +85,7 @@ export function ImagePrivacyPage() {
         </div>
       </UtilityNotice>}
 
-    <PageHeader eyebrow="IMAGE PRIVACY" title={t("imagePrivacy.title")} description={t("imagePrivacy.description")}><PrivacyBanner compact /></PageHeader>
+    <PageHeader intro={<ToolIntro toolId="image-privacy" guideSlug="imagePrivacy" />} eyebrow="IMAGE PRIVACY" title={t("imagePrivacy.title")} description={t("imagePrivacy.description")}><PrivacyBanner compact /></PageHeader>
     <UtilitySectionCard title={t("imagePrivacy.select")} description={t("imagePrivacy.selectHelp")}><FileDropZone disabled={busy} files={files} onFiles={next => selectFiles(next)} accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple hint={t("imagePrivacy.hint")} accent="sky" /><div className="mt-3"><UtilityNotice>{t("imagePrivacy.compatibility")}</UtilityNotice></div><div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full"><PrimaryButton accent="sky" disabled={!files.length} loading={busy} onClick={() => void execute()}><ShieldCheck size={18} /> {t("imagePrivacy.execute")}</PrimaryButton></div></UtilitySectionCard>
     {error && <UtilityNotice className="mb-3.5" kind="error" role="alert">{error}</UtilityNotice>}
     {result && <UtilitySectionCard

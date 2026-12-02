@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { setAdIneligible } from '../../app/adEligibility'
 import { useTranslation } from 'react-i18next'
@@ -82,7 +83,7 @@ export function MarketCalendarPage() {
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)))
 
   return <UtilityPage toolId="market-calendar" adState={adIneligible ? view.status === "loading" ? "pending" : "unavailable" : "ready"}><div className="market-calendar space-y-6">
-    <PageHeader eyebrow={text('eyebrow')} title={text('title')} description={text('description')}>
+    <PageHeader intro={<ToolIntro toolId="market-calendar" guideSlug="market-calendar" />} eyebrow={text('eyebrow')} title={text('title')} description={text('description')}>
       <button className="mcal-control" onClick={() => {
         setAdIneligible('marketCalendarUnpublished', true)
         setView({ status: 'loading' })

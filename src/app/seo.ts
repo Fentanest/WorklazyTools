@@ -91,7 +91,6 @@ const socialImageSlugByPath: Record<string, string> = {
   "/tools/video-studio": "video-studio",
   "/tools/audio-studio": "audio-studio",
   "/tools/image-studio": "image-studio",
-  "/tools/text-merger": "text-merger",
   "/tools/text-tools": "text-tools",
   "/tools/text-formatter": "code-formatter",
   "/tools/work-calculator": "workday-calculator",
@@ -295,15 +294,10 @@ export const seoByPath: Record<string, SeoDefinition> = {
     description: "이미지 크기 조절, 자르기, 모자이크, 필터 적용 및 자유 그리기 기능을 제공하는 다목적 이미지 편집기입니다.",
     application: { name: "이미지 편집", featureList: ["사진·레이어 통합 편집", "선택 영역 모자이크·블러", "블러 강도 조절", "연필·붓·지우개", "Undo·Redo", "자르기·이미지·캔버스 크기 조절", "내보내기 크기 지정", "텍스트·도형·스티커 레이어", "인물·사물 배경 제거", "SVG·JSON·템플릿 병합 내보내기", "일괄 리사이즈", "워터마크", "콜라주", "GIF 애니메이션"] },
   },
-  "/tools/text-merger": {
-    title: "텍스트 파일 합치기 - TXT·메모 순서대로 병합 | Worklazy Tools",
-    description: "여러 TXT 파일을 원하는 순서대로 정렬하고 줄바꿈이나 쉼표 등의 구분자로 하나로 합치세요.",
-    application: { name: "텍스트 병합", featureList: ["직접 입력 텍스트 추가", "여러 TXT 파일 불러오기", "직접 입력과 파일 통합 순서 변경", "구분자 선택", "앞뒤 공백 제거", "빈 텍스트 제외", "결과 복사와 TXT 다운로드"] },
-  },
   "/tools/text-tools": {
-    title: "텍스트 정리 - 줄바꿈·공백·중복 줄 제거 | Worklazy Tools",
-    description: "불필요한 공백과 줄바꿈, 중복 줄을 제거하고 대소문자 변환 및 한국어 문장 검사를 실행하세요.",
-    application: { name: "텍스트 정돈", featureList: ["공백 정돈", "줄바꿈 합치기", "중복 줄 제거", "Camel Case", "Snake Case", "Kebab Case", "한국어 띄어쓰기 가이드"] },
+    title: "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
+    description: "공백·줄바꿈·중복 줄을 정리하고 한국어 문장을 검사하거나 TXT 파일과 메모를 원하는 순서와 구분자로 합치세요.",
+    application: { name: "텍스트 정돈·병합", featureList: ["공백·줄바꿈 정돈", "중복 줄 제거", "Camel Case·Snake Case·Kebab Case", "한국어 문장 검사", "TXT와 메모 병합", "순서·구분자 지정", "복사와 TXT 다운로드"] },
   },
   "/tools/text-formatter": {
     title: "JSON·SQL·XML 포맷터 - 정렬·들여쓰기 | Worklazy Tools",
@@ -394,8 +388,7 @@ const englishToolTitles: Record<keyof typeof enTools.items, string> = {
   "video-studio": "Online Video Editor - Trim, Merge & Convert | Worklazy Tools",
   "audio-studio": "Online Audio Editor - Mute, Trim & Pitch Shift | Worklazy Tools",
   "image-studio": "Online Image Editor - Crop, Draw & Collage | Worklazy Tools",
-  "text-merger": "Merge Text Files - Combine TXT & Notes | Worklazy Tools",
-  "text-tools": "Text Cleaner - Remove Line Breaks & Spaces | Worklazy Tools",
+  "text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
   "text-formatter": "JSON, SQL & XML Formatter - Align & Indent | Worklazy Tools",
   "work-calculator": "Business Day & PTO Calculator - Working Days | Worklazy Tools",
   "timezone-calculator": "Timezone Converter - Compare World & Meeting Times | Worklazy Tools",
@@ -491,7 +484,6 @@ export const toolSlugByPath: Record<string, keyof typeof enTools.items> = {
   "/tools/excel-merger": "excel-merger", "/tools/excel-compare": "excel-compare", "/tools/excel-cleaner": "excel-cleaner", "/tools/document-compare": "document-compare", "/tools/pdf-compare": "pdf-compare", "/tools/pdf-editor": "pdf-editor",
   "/tools/hwp-editor": "hwp-editor", "/tools/office-editor": "office-editor", "/tools/video-studio": "video-studio",
   "/tools/audio-studio": "audio-studio", "/tools/image-studio": "image-studio", "/tools/text-tools": "text-tools",
-  "/tools/text-merger": "text-merger",
   "/tools/text-formatter": "text-formatter", "/tools/work-calculator": "work-calculator", "/tools/timezone-calculator": "timezone-calculator",
   "/tools/payroll-calculator": "payroll-calculator", "/tools/image-privacy": "image-privacy", "/tools/security-tools": "security-tools",
   "/tools/qr-studio": "qr-studio", "/tools/data-converter": "data-converter", "/tools/document-generator": "document-generator", "/tools/document-redactor": "document-redactor",
@@ -537,7 +529,7 @@ const presetCanonicalParents = {
   "audio-studio": ["trim"],
   "qr-studio": ["bulk"],
 };
-const presetCanonicals = new Map<string, string>();
+const presetCanonicals = new Map<string, string>([["/tools/text-merger", "/tools/text-tools"]]);
 for (const [tool, presets] of Object.entries(presetCanonicalParents)) {
   for (const preset of presets) presetCanonicals.set(`/tools/${tool}/${preset}`, `/tools/${tool}`);
 }

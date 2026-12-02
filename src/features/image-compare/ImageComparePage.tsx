@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
@@ -175,7 +176,7 @@ export function ImageComparePage() {
       <p>{ht("u5CompareHandoff.order")}</p>
       <p className="max-w-full break-all">{ht("u5CompareHandoff.before")}: {left?.name ?? "—"} · {ht("u5CompareHandoff.after")}: {right?.name ?? "—"}</p>
     </UtilityNotice>}
-    <PageHeader eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
+    <PageHeader intro={<ToolIntro toolId="image-compare" guideSlug="imageCompare" />} eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
     <UtilitySectionCard title={t("files")} description={t("filesDescription")} step={1}><div className="grid grid-cols-2 gap-4 max-[720px]:grid-cols-1">{(["left", "right"] as const).map((side) => <FileDropZone key={side} label={t(side)} hint={t("formats")} accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" files={(side === "left" ? left : right) ? [side === "left" ? left! : right!] : []} onFiles={(files) => selectFile(side,files[0])} disabled={busy||ocrBusy||exportBusy||alignLoading} />)}</div></UtilitySectionCard>
     <div className="my-3 flex flex-wrap gap-2" data-testid="image-history"><Button variant="secondary" data-testid="image-undo" disabled={!history.current.canUndo||ocrBusy||exportBusy||alignLoading} onClick={()=>moveHistory('undo')}>{ko?'실행 취소':'Undo'}</Button><Button variant="secondary" data-testid="image-redo" disabled={!history.current.canRedo||ocrBusy||exportBusy||alignLoading} onClick={()=>moveHistory('redo')}>{ko?'다시 실행':'Redo'}</Button><Button variant="secondary" data-testid="image-swap" disabled={!left||!right||busy||ocrBusy||exportBusy||alignLoading} onClick={()=>transact({left:history.current.current.right,right:history.current.current.left,transform:{...IDENTITY_TRANSFORM},matrix:undefined,featureRois:undefined})}>{ko?'원본·비교 바꾸기':'Swap images'}</Button><Button variant="secondary" data-testid="image-settings-reset" disabled={ocrBusy||exportBusy} onClick={()=>transact({options:{...DEFAULT_PIXEL_OPTIONS},transform:{...IDENTITY_TRANSFORM},matrix:undefined,featureRois:undefined,regionOptions:{...DEFAULT_REGION_OPTIONS},alignmentMode:"affine"})}>{ko?'설정 초기화':'Reset settings'}</Button><p className="text-xs text-muted-foreground">{ko?'최근 20단계까지 되돌립니다. 파일을 새로 선택하면 기록을 새로 시작합니다.':'Undo up to 20 recent steps. Choosing a new file starts a new history.'}</p></div>
     <UtilitySectionCard title={t("settings")} description={t("settingsDescription")} step={2}><div className="grid grid-cols-3 gap-3 max-[620px]:grid-cols-1">

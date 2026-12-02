@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { FileImage, ImageDown, FileOutput, FileText } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
@@ -41,7 +42,7 @@ export function PdfConverterPage({ mode, convertPreset }: { mode: PdfConversionM
   const title = language === "ko" ? "PDF 변환" : "PDF Converter";
   return <UtilityPage toolId="pdf-converter" className="[--primary:var(--brand-strong)] [&_.bg-primary:hover]:bg-[var(--brand-strong)] [&_[data-ui-component=file-list]>li>span:first-child]:text-foreground [&_[data-testid=pdf-download]_small]:text-primary-foreground [&_.privacy-inline]:text-foreground [&_.ui-step-number]:bg-[var(--brand-strong)] [&_.ui-step-number]:text-primary-foreground [&_[data-slot=notice]]:text-foreground">
     <div className="pdf-tool-page" data-pdf-mode={mode}>
-      <PageHeader eyebrow={title} title={details.title} description={details.description}>
+      <PageHeader intro={<ToolIntro toolId="pdf-converter" guideSlug="pdfConverter" />} eyebrow={title} title={details.title} description={details.description}>
         <PrivacyBanner compact />
       </PageHeader>
       <nav aria-label={title} className="pdf-tool-navigation mb-[17px] grid grid-cols-2 sm:grid-cols-4 gap-1 rounded-2xl bg-muted p-1">

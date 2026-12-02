@@ -100,8 +100,6 @@
     "summary": "{{rows}} rows × {{columns}} columns"
   },
   "textMerger": {
-    "title": "Text Merger",
-    "description": "Arrange pasted content and TXT files together in any order, then combine them into one text result.",
     "sourcesTitle": "Text to merge",
     "sourcesDescription": "Add pasted text and TXT files together. They are merged in card order.",
     "addDirect": "Add pasted text",
@@ -156,8 +154,8 @@
     "clear": "Clear all"
   },
   "textTools": {
-    "title": "Text Cleanup & Case Converter",
-    "description": "Clean up whitespace and lines, convert developer naming styles and review common Korean writing patterns in your browser.",
+    "title": "Text Cleanup & Merge",
+    "description": "Remove extra spaces and lines, check Korean writing, or merge TXT files and notes in your chosen order.",
     "original": "Original",
     "originalDescription": "Pasted text is not sent to an external server.",
     "inputPlaceholder": "Enter text to clean up.",
@@ -182,7 +180,12 @@
     "inspect": "Check built-in Korean rules",
     "summary": "Checked {{rules}} rules · found {{findings}} issue types",
     "places": "{{count}} occurrences",
-    "empty": "No issues were found by the current rules."
+    "empty": "No issues were found by the current rules.",
+    "tabs": {
+      "label": "Text task",
+      "clean": "Clean & check",
+      "merge": "Merge files & notes"
+    }
   },
   "work": {
     "title": "Korean Workday & Leave Calculator",
@@ -263,7 +266,6 @@
     "next": "Next",
     "pageCount": "Page {{page}} / {{count}}",
     "historyNote": "Monthly history is the past total from the first year of employment. Adding it to the current annual grant would not give a remaining balance.",
-    "guide": "Instructions, calculation rules and sources",
     "dayValue_one": "{{value}} day",
     "sources": "Official sources",
     "sourceLaw": "Labor Standards Act",

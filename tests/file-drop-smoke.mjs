@@ -207,7 +207,7 @@ try {
   assert.equal(await chooser.count(), 0);
   results.push('PDF compare: background destination chooser + explicit box destination');
 
-  await page.goto(`${base}/en/tools/text-merger`);
+  await page.goto(`${base}/en/tools/text-tools?tab=merge`);
   await page.locator('input[type=file]').waitFor({ state: 'attached' });
   await drop('one.txt'); await page.locator('input[value="one.txt"]').waitFor();
   await drop('two.txt'); await page.locator('input[value="two.txt"]').waitFor();

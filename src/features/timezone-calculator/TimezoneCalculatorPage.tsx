@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { Check, Clock3, Globe2, LocateFixed, Moon, Search, Sun, X } from "lucide-react";
 import type { TFunction } from "i18next";
@@ -84,7 +85,7 @@ export function TimezoneCalculatorPage() {
 
   return (
     <UtilityPage toolId="timezone-calculator">
-      <PageHeader eyebrow="WORLD TIME" title={t("timezone.title")} description={t("timezone.description")} />
+      <PageHeader intro={<ToolIntro toolId="timezone-calculator" guideSlug="timezone" />} eyebrow="WORLD TIME" title={t("timezone.title")} description={t("timezone.description")} />
 
       <UtilitySectionCard title={t("timezone.baseTime")} description={t("timezone.baseHelp")}>
         <div className="grid grid-cols-3 gap-[11px] max-[620px]:grid-cols-1" data-testid="timezone-base-form">

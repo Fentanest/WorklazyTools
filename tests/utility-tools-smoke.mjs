@@ -18,7 +18,7 @@ function visit(node) {
 visit(source);
 assert.ok(registry.length > 0);
 assert.equal(new Set(registry.map((t) => t.id)).size, registry.length);
-assert.deepEqual(registry.find((t) => t.id === "product-banner"), { id: "product-banner", category: "media", path: "/tools/product-banner", title: "알리익스프레스 광고 배너 만들기", shortTitle: "알리익스프레스 광고 배너 만들기", description: "알리익스프레스 제휴 상품의 엑셀·CSV 목록으로 5종 광고 배너를 만들고 HTML·iframe 코드를 저장하세요. 파일은 브라우저에서 처리합니다.", eyebrow: "알리익스프레스 광고 배너", accent: "pink", status: "available" });
+assert.deepEqual(registry.find((t) => t.id === "product-banner"), { id: "product-banner", category: "media", path: "/tools/product-banner", title: "알리익스프레스 광고 배너 만들기", shortTitle: "알리익스프레스 광고 배너 만들기", description: "알리익스프레스 제휴 상품의 엑셀·CSV 목록으로 5종 HTML·iframe 광고 배너를 만들거나, 배너 주소를 iframe 코드로 변환하세요. 파일과 주소는 브라우저에서 처리합니다.", eyebrow: "알리익스프레스 광고 배너", accent: "pink", status: "available" });
 const published = registry.filter((t) => t.status === "available" && (t.id !== "video-studio" || VIDEO_STUDIO_PUBLIC));
 const expectedPaths = (language, category) => published.filter((t) => (!category || t.category === category)).map((t) => `/${language}${t.path}`).sort();
 const verifyPaths = (actual, language, category) => assert.deepEqual(actual.sort(), expectedPaths(language, category));
@@ -36,6 +36,11 @@ try {
     const url = request.url();
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol) || parsed.origin === localOrigin) { void request.continue(); return; }
+    if (request.isNavigationRequest() && parsed.href === "https://worklazy.net/ko/tools/text-tools/?tab=merge") {
+      // Follow the generated production redirect against the same local build.
+      void request.respond({ status: 302, headers: { location: `${localOrigin}${parsed.pathname}${parsed.search}` } });
+      return;
+    }
     interceptedExternalRequests.push(url);
     if (url.startsWith("https://www.googletagmanager.com/gtag/js")) { void request.respond({ status: 200, contentType: "text/javascript", body: "window.__mockGoogleLoaded=true" }); return; }
     if (url === "https://wcs.pstatic.net/wcslog.js") { void request.respond({ status: 200, contentType: "text/javascript", headers: { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" }, body: "window.wcs={event:()=>{}};window.wcs_do=()=>{}" }); return; }
@@ -122,6 +127,7 @@ try {
   }
 
   await page.goto(`${koBaseUrl}/tools`, { waitUntil: "networkidle0" });
+  await page.click("[data-testid='tools-view-grid']");
   await page.waitForFunction((expectedCount) => document.querySelectorAll(".all-tools-grid .ui-tool-card").length === expectedCount, {}, expectedPaths("ko").length);
   const grid = await page.$eval(".all-tools-grid", (element) => ({ columns: getComputedStyle(element).gridTemplateColumns.split(" ").length, width: element.getBoundingClientRect().width }));
   if (grid.columns !== 4 || grid.width < 900) throw new Error(`Tool grid is not four columns: ${JSON.stringify(grid)}`);
@@ -299,6 +305,8 @@ try {
   await page.setViewport({ width: 1440, height: 1000 });
 
   await page.goto(`${koBaseUrl}/tools/text-merger`, { waitUntil: "networkidle0" });
+  await page.waitForFunction(() => location.pathname.replace(/\/$/, "") === "/ko/tools/text-tools" && location.search === "?tab=merge");
+  await page.waitForSelector("[data-tool-page='text-tools'] [data-testid='text-merger-editor']", { visible: true });
   const toolGuide = await page.$eval(".ui-tool-guide", (guide) => ({
     tagName: guide.tagName,
     slot: guide.getAttribute("data-slot"),
@@ -306,7 +314,7 @@ try {
     eyebrow: guide.querySelector(".ui-tool-guide-heading p")?.textContent,
     titleId: guide.querySelector(".ui-tool-guide-heading h2")?.id,
     articles: Array.from(guide.querySelectorAll(".ui-tool-guide-grid > article"), (article) => article.getAttribute("data-slot")),
-    faq: Array.from(guide.querySelectorAll(".ui-tool-faq details"), (item) => Boolean(item.querySelector("summary") && item.querySelector("p"))),
+    faq: Array.from(guide.querySelectorAll(".ui-tool-faq details"), (item) => Boolean(item.open && item.querySelector("summary") && item.querySelector("p"))),
   }));
   if (toolGuide.tagName !== "SECTION" || toolGuide.slot !== "card" || toolGuide.labelledBy !== "tool-guide-title"
     || toolGuide.eyebrow !== "안내" || toolGuide.titleId !== "tool-guide-title" || !toolGuide.articles.length
@@ -317,8 +325,8 @@ try {
   await page.evaluate(() => {
     const transfer = new DataTransfer();
     transfer.items.add(new File(["파일 A"], "a.txt", { type: "text/plain" }));
-    transfer.items.add(new File(["파일 B"], "b.txt", { type: "text/plain" }));
-    const input = document.querySelector("[data-tool-page='text-merger'] input[type='file']");
+    transfer.items.add(new File(["\uFEFF파일 B"], "b.txt", { type: "text/plain" }));
+    const input = document.querySelector("[data-tool-page='text-tools'] input[type='file']");
     Object.defineProperty(input, "files", { configurable: true, value: transfer.files });
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
@@ -333,15 +341,17 @@ try {
   await clickButton(page, "텍스트 병합");
   await page.waitForFunction(() => document.querySelector("[data-testid='text-merger-result']")?.value === "첫 번째\n파일 A 편집\n직접 입력 사이\n파일 B");
 
-  let sawUnsavedWorkPrompt = false;
-  const acceptSyntheticWorkExit = (dialog) => {
-    if (dialog.type() === "beforeunload") { sawUnsavedWorkPrompt = true; void dialog.accept(); }
-    else void dialog.dismiss();
-  };
-  page.on("dialog", acceptSyntheticWorkExit);
-  try { await page.goto(`${koBaseUrl}/tools/text-tools`, { waitUntil: "networkidle0" }); }
-  finally { page.off("dialog", acceptSyntheticWorkExit); }
-  if (!sawUnsavedWorkPrompt) throw new Error("Unsaved text merge work did not require leave confirmation.");
+  await clickButton(page, "정돈·검사");
+  await page.waitForFunction(() => location.search === "");
+  await page.waitForSelector("[data-testid='text-tools-editors']", { visible: true });
+  await page.waitForSelector("[data-testid='text-merger-editor']", { hidden: true });
+  await clickButton(page, "파일·메모 병합");
+  await page.waitForFunction(() => location.search === "?tab=merge"
+    && document.querySelector("[data-testid='text-merger-result']")?.value === "첫 번째\n파일 A 편집\n직접 입력 사이\n파일 B"
+    && document.querySelector("[data-testid='text-merger-item']:nth-child(2) [data-testid='text-merger-meta'] b")?.textContent === "편집됨");
+  await clickButton(page, "정돈·검사");
+
+  await leaveSyntheticWork(page, `${koBaseUrl}/tools/text-tools`, "text merge");
   await assertPairedEditors(page, "text-tools");
   await page.type("[data-testid='text-tools-input']", "할수  있습니다\n할수  있습니다");
   await page.click("[data-testid='text-actions'] button:nth-child(2)");
@@ -441,17 +451,26 @@ try {
   await page.click("[data-tool-page='image-privacy'] [data-ui-component='primary-button']");
   await page.waitForSelector("[data-testid='image-privacy-result']");
 
-  await page.goto(`${koBaseUrl}/tools/image-studio`, { waitUntil: "networkidle0" });
+  await leaveSyntheticWork(page, `${koBaseUrl}/tools/image-studio`, "image privacy");
   await page.waitForFunction(() => document.querySelectorAll(".studio-tabs button").length === 4);
-  await page.waitForSelector(".fabric-stage .upper-canvas");
-  await page.click('[data-testid="image-editor-panel-draw"]');
-  await page.click('[data-testid="image-editor-draw-pencil"]');
-  const bounds = await page.$eval(".fabric-stage .upper-canvas", (element) => { const box = element.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height }; });
+  const canvas = await page.waitForSelector('[data-testid="library-image-editor"] .upper-canvas, .fabric-stage .upper-canvas', { visible: true });
+  const libraryEditor = await canvas.evaluate((element) => Boolean(element.closest('[data-testid="library-image-editor"]')));
+  let undo;
+  if (libraryEditor) {
+    await page.click('.asp-tool-rail button[title="그리기"]');
+    undo = '[data-testid="library-image-editor"] button:is([aria-label="실행 취소"], [title="실행 취소"])';
+  } else {
+    await page.click('[data-testid="image-editor-panel-draw"]');
+    await page.click('[data-testid="image-editor-draw-pencil"]');
+    undo = '[data-testid="image-editor-undo"]';
+  }
+  await canvas.scrollIntoView();
+  const bounds = await canvas.boundingBox();
   await page.mouse.move(bounds.x + 80, bounds.y + 80); await page.mouse.down(); await page.mouse.move(bounds.x + 220, bounds.y + 150, { steps: 8 }); await page.mouse.up();
-  await page.waitForFunction(() => !document.querySelector('[data-testid="image-editor-undo"]')?.disabled);
+  await page.waitForSelector(`${undo}:not(:disabled)`);
 
   if (await page.$('a[href^="/ko/tools/video-studio"]')) throw new Error("Unpublished video editor remains in navigation.");
-  await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "networkidle0" });
+  await leaveSyntheticWork(page, `${koBaseUrl}/tools/video-studio/`, "image drawing");
   const unpublishedVideo = await page.evaluate(() => ({
     editor: Boolean(document.querySelector(".video-studio-page")),
     ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
@@ -464,11 +483,12 @@ try {
   if (!(await page.$("script[data-worklazy-adsense]"))) throw new Error("AdSense did not load on the ready PDF page.");
   await page.goto(`${koBaseUrl}/tools/pdf-editor/convert`, { waitUntil: "networkidle0" });
   await page.waitForSelector('input[placeholder*="1-5, 8"]');
+  assert.equal(new URL(page.url()).pathname.replace(/\/$/, ""), "/ko/tools/pdf-converter/pdf-to-document");
 
   const social = await page.evaluate(() => ({ card: document.querySelector('meta[name="twitter:card"]')?.content, image: document.querySelector('meta[property="og:image"]')?.content }));
-  if (social.card !== "summary_large_image" || !social.image?.endsWith("/social/tools/pdf-convert-ko.png")) throw new Error(`Tool-specific social metadata is incomplete: ${JSON.stringify(social)}`);
+  if (social.card !== "summary_large_image" || !social.image?.endsWith("/social/tools/pdf-to-document-ko.png")) throw new Error(`Tool-specific social metadata is incomplete: ${JSON.stringify(social)}`);
 
-  const englishRoutes = ["/en/", "/en/tools/", "/en/tools/excel-merger", "/en/tools/excel-compare", "/en/tools/excel-cleaner", "/en/tools/document-generator", "/en/tools/document-compare", "/en/tools/pdf-compare", "/en/tools/office-editor", "/en/tools/pdf-editor", "/en/tools/pdf-editor/convert", "/en/tools/audio-studio", "/en/tools/image-studio", "/en/tools/text-merger", "/en/tools/text-tools", "/en/tools/text-formatter", "/en/tools/work-calculator", "/en/tools/timezone-calculator", "/en/tools/payroll-calculator", "/en/tools/image-privacy", "/en/tools/security-tools", "/en/tools/qr-studio", "/en/tools/data-converter", "/en/privacy", "/en/terms"];
+  const englishRoutes = ["/en/", "/en/tools/", "/en/tools/excel-merger", "/en/tools/excel-compare", "/en/tools/excel-cleaner", "/en/tools/document-generator", "/en/tools/document-compare", "/en/tools/pdf-compare", "/en/tools/office-editor", "/en/tools/pdf-editor", "/en/tools/pdf-editor/convert", "/en/tools/audio-studio", "/en/tools/image-studio", "/en/tools/text-tools?tab=merge", "/en/tools/text-tools", "/en/tools/text-formatter", "/en/tools/work-calculator", "/en/tools/timezone-calculator", "/en/tools/payroll-calculator", "/en/tools/image-privacy", "/en/tools/security-tools", "/en/tools/qr-studio", "/en/tools/data-converter", "/en/privacy", "/en/terms"];
   for (const route of englishRoutes) {
     await page.goto(`${baseUrl}${route}`, { waitUntil: "networkidle0" });
     const localized = await page.evaluate(() => ({
@@ -493,6 +513,25 @@ try {
   console.error(`Utility smoke failed at ${page?.url() || "unknown URL"}.`);
   throw error;
 } finally { await browser.close(); }
+
+async function leaveSyntheticWork(page, destination, label) {
+  let sawUnsavedWorkPrompt = false;
+  const acceptSyntheticWorkExit = (dialog) => {
+    if (dialog.type() === "beforeunload") {
+      sawUnsavedWorkPrompt = true;
+      void dialog.accept();
+    } else {
+      void dialog.dismiss();
+    }
+  };
+  page.on("dialog", acceptSyntheticWorkExit);
+  try {
+    await page.goto(destination, { waitUntil: "networkidle0" });
+  } finally {
+    page.off("dialog", acceptSyntheticWorkExit);
+  }
+  assert.ok(sawUnsavedWorkPrompt, `Unsaved ${label} work did not require leave confirmation.`);
+}
 
 async function clickButton(page, text) { const clicked = await page.evaluate((label) => { const button = Array.from(document.querySelectorAll("button")).find((item) => item.textContent?.includes(label)); if (!button) return false; button.click(); return true; }, text); if (!clicked) throw new Error(`Button not found: ${text}`); }
 

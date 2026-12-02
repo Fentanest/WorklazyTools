@@ -22,7 +22,10 @@ test("ads require a positive content declaration, with loading and terminal mark
 test("aliases resolve outside the shell and unknown paths render the noindex 404", () => {
   const app = source("app/App.tsx");
   const aliases = app.slice(app.indexOf("const localizedAliasRoutes"), app.indexOf("const aliasMatches"));
-  assert.equal([...aliases.matchAll(/<Route path="[^"]+" element=\{<LocalizedNavigate /g)].length, 22);
+  assert.equal([...aliases.matchAll(/<Route path="[^"]+" element=\{<LocalizedNavigate /g)].length, 23);
+  for (const path of ["tools/text-merger", "text-merger"]) {
+    assert.ok(aliases.includes(`<Route path="${path}" element={<LocalizedNavigate to="/tools/text-tools?tab=merge" />} />`));
+  }
   const languageRoutes = app.slice(app.indexOf('<Route path=":lang"'), app.indexOf('<Route element={<AppShell />}'));
   assert.match(languageRoutes, /\{localizedAliasRoutes\}/);
   assert.doesNotMatch(app.slice(app.indexOf('<Route element={<AppShell />}')), /<LocalizedNavigate /);

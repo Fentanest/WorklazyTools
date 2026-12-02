@@ -100,7 +100,7 @@ test("scope-only registrations keep the legacy behavior (7-tool regression)", ()
     ["document-to-pdf", "/tools/pdf-converter/document-to-pdf"],
     ["document-markdown", "/tools/document-markdown"],
     ["product-banner", "/tools/product-banner"],
-    ["text-merger", "/tools/text-merger"],
+    ["text-tools", "/tools/text-tools"],
   ];
   for (const [toolId, scopePath] of legacy) {
     setUnsavedWork(toolId, { hasWork: true, kind: "files", scopePath });

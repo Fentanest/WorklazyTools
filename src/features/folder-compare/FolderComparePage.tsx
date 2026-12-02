@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PrivacyBanner } from '../../components/PrivacyBanner';
@@ -105,7 +106,7 @@ export function FolderComparePage() {
     {node.children.size ? <details><summary>{node.name}/ {node.row && <span>— {tr(status(node.row) as keyof typeof FOLDER_COPY.en)}</span>}</summary>{node.row && renderEntries(node.row)}<ul>{[...node.children].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, child]) => renderNode(child, key + '/' + name))}</ul></details> : node.row && <details><summary>{node.name} — {tr(status(node.row) as keyof typeof FOLDER_COPY.en)} · {tr(node.row.integrity as keyof typeof FOLDER_COPY.en)}</summary>{renderEntries(node.row)}</details>}
   </li>;
   return <UtilityPage toolId="folder-compare">
-    <PageHeader eyebrow={tr('eyebrow')} title={tr('title')} description={tr('description')}><PrivacyBanner compact /></PageHeader>
+    <PageHeader intro={<ToolIntro toolId="folder-compare" guideSlug="folderCompare" />} eyebrow={tr('eyebrow')} title={tr('title')} description={tr('description')}><PrivacyBanner compact /></PageHeader>
     <UtilityNotice>{tr('privacy')}</UtilityNotice><p className="my-2 text-sm">{tr('limits')}</p><p className="my-2 text-sm">{tr('snapshot')}</p>
     {error && <UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
     <div className="grid gap-4 md:grid-cols-2">{(['left', 'right'] as const).map(side => <UtilitySectionCard key={side} title={tr(side)} description={labels[side] ?? tr('none')}>

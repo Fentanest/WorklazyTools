@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import {createLocalId} from "../../lib/utils";
 import { TextReportPanel } from "../comparison-report/ToolReportPanels.tsx";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -60,7 +61,7 @@ export function TextComparePage() {
     change({left:"",right:"",sources:{},options:structuredClone(DEFAULT_TEXT_OPTIONS)},false);
   };
   return <UtilityPage toolId="text-compare">
-    <PageHeader eyebrow={tr("eyebrow")} title={tr("title")} description={tr("description")}><PrivacyBanner compact/></PageHeader>
+    <PageHeader intro={<ToolIntro toolId="text-compare" guideSlug="textCompare" />} eyebrow={tr("eyebrow")} title={tr("title")} description={tr("description")}><PrivacyBanner compact/></PageHeader>
     {error&&<UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
     <UtilityField className="mb-3 max-w-xs">{tr("inputEncoding")}<UtilitySelect value={inputEncoding} onChange={e=>setInputEncoding(e.target.value as typeof inputEncoding)}><option value="auto">{tr("autoEncoding")}</option>{["utf-8","utf-16le","utf-16be"].map(value=><option key={value}>{value}</option>)}</UtilitySelect></UtilityField>
     <div className="grid grid-cols-2 gap-4 max-[620px]:grid-cols-1">

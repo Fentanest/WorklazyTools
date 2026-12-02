@@ -281,33 +281,26 @@
       ],
       "synonyms": ["사진", "사진 크기 줄이기", "사진 크기 조절", "사진 모자이크", "사진 워터마크 넣기", "이미지", "png", "jpg", "리사이즈", "image resizer", "블러", "얼굴 모자이크", "pixelate", "mosaic", "resize", "blur", "face mosaic"]
     },
-    "text-merger": {
-      "tagline": "여러 글과 텍스트 파일을 하나로",
-      "title": "텍스트 파일 일괄 합치기",
-      "shortTitle": "텍스트 병합",
-      "description": "여러 TXT 파일을 원하는 순서대로 정렬하고 줄바꿈이나 쉼표 등의 구분자로 하나로 합치세요.",
-      "eyebrow": "텍스트 생산성",
-      "highlights": [
-        "직접 입력",
-        "TXT 불러오기",
-        "통합 순서 변경",
-        "복사·다운로드"
-      ],
-      "synonyms": ["text merger"]
-    },
     "text-tools": {
-      "tagline": "공백·줄바꿈·중복 줄 정리",
-      "title": "텍스트 줄바꿈·공백 제거",
-      "shortTitle": "텍스트 정돈",
-      "description": "불필요한 공백과 줄바꿈, 중복 줄을 제거하고 대소문자 변환 및 한국어 문장 검사를 실행하세요.",
+      "tagline": "공백·줄 정돈과 한국어 검사, TXT 병합",
+      "title": "텍스트 정돈·병합",
+      "shortTitle": "텍스트 정돈·병합",
+      "description": "공백과 줄바꿈을 정리하고 한국어 문장을 검사하거나 TXT 파일과 메모를 원하는 순서로 합치세요.",
       "eyebrow": "텍스트 생산성",
       "highlights": [
         "공백·줄 정돈",
-        "중복 줄 제거",
-        "Case 변환",
-        "한국어 가이드"
+        "한국어 검사",
+        "TXT 병합",
+        "Case 변환"
       ],
-      "synonyms": ["text tools"]
+      "synonyms": [
+        "text tools",
+        "text merger",
+        "텍스트 병합",
+        "텍스트 파일 합치기",
+        "TXT 합치기",
+        "텍스트 정리"
+      ]
     },
     "text-formatter": {
       "tagline": "JSON·SQL·XML을 읽기 좋게 정돈",

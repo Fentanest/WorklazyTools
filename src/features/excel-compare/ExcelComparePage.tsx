@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
@@ -345,7 +346,7 @@ export function ExcelComparePage() {
       </div>
     </UtilityNotice>}
     {pairs.some(pair => pair.left || pair.right) && <UtilityNotice kind="info" className="mb-3" data-handoff-order>{ht("u5CompareHandoff.order")}</UtilityNotice>}
-   <PageHeader eyebrow="EXCEL COMPARE" title={t("features:excelCompare.title")} description={t("features:excelCompare.description")} />
+   <PageHeader intro={<ToolIntro toolId="excel-compare" guideSlug="excelCompare" />} eyebrow="EXCEL COMPARE" title={t("features:excelCompare.title")} description={t("features:excelCompare.description")} />
 
    <UtilitySectionCard step={1} title={t("features:excelCompare.pairs.title")} description={t("features:excelCompare.pairs.description")}>
     <div className="grid gap-3" data-testid="excel-compare-pair-list">

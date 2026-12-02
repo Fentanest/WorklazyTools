@@ -119,8 +119,8 @@ try {
     });
     try {
       const page = await context.newPage();
-      await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('[data-tool-page="text-merger"]');
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-tool-page="text-tools"]');
       assert.deepEqual(external, []);
       assert.equal(await page.locator("script[data-worklazy-google-analytics],script[data-worklazy-naver-analytics],script[data-worklazy-adsense],.privacy-consent").count(), 0);
       console.log("PASS loopback QA default: no live supplier request or first-party consent banner");
@@ -130,7 +130,7 @@ try {
   {
     const { context, page, external } = await trackedContext();
     try {
-      await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => window.__naverViews.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"));
       assert.deepEqual({ ...await counts(page), views: undefined }, { google: 1, naver: 1, googleScripts: 1, naverScripts: 1, adScripts: 1, views: undefined });
       await page.locator('.sidebar a[href="/ko/tools/pdf-editor"]').click();
@@ -151,7 +151,7 @@ try {
   {
     const { context, page } = await trackedContext();
     try {
-      await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => window.__naverViews?.length === 1);
       await page.locator('.sidebar a[href="/ko/tools/pdf-editor"]').click();
       await page.waitForFunction(() => window.__naverViews?.length === 2);
@@ -196,7 +196,7 @@ try {
   {
     const { context, page, release } = await trackedContext(true);
     try {
-      await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("script[data-worklazy-google-analytics]", { state: "attached" });
       await page.locator('.sidebar a[href="/ko/tools/pdf-editor"]').click();
       await page.waitForURL(/\/ko\/tools\/pdf-editor\/?$/);
@@ -213,7 +213,7 @@ try {
     const { context, page } = await trackedContext();
     try {
       await page.addInitScript(() => localStorage.setItem("worklazy_privacy_consent_v2", "denied"));
-      await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => window.__naverViews?.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"));
       assert.equal((await counts(page)).google, 1);
       assert.equal(await page.locator(".privacy-consent").count(), 0);
@@ -336,9 +336,9 @@ try {
     const { context, page } = await trackedContext(false, "block", "block");
     try {
       const attempted = page.waitForRequest((request) => request.url() === "https://ads-partners.coupang.com/g.js");
-      await page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await attempted;
-      await page.waitForFunction(() => document.querySelector('[data-tool-page="text-merger"]') && !document.querySelector(".coupang-banner"));
+      await page.waitForFunction(() => document.querySelector('[data-tool-page="text-tools"]') && !document.querySelector(".coupang-banner"));
       console.log("PASS blocked Coupang script: empty footer slot collapses and tool remains usable");
     } finally { await context.close(); }
   }

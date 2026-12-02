@@ -10,7 +10,7 @@ const expected: Record<string, string[]> = {
   spreadsheet: ["excel-merger", "excel-cleaner", "excel-compare", "data-converter", "document-generator", "document-markdown", "office-editor", "product-banner", "qr-studio"],
   document: ["document-compare", "document-generator", "document-markdown", "office-editor", "pdf-converter", "hwp-editor"],
   hwp: ["hwp-editor", "document-compare", "pdf-converter"],
-  text: ["text-compare", "text-merger", "text-tools", "text-formatter", "data-converter", "qr-studio"],
+  text: ["text-compare", "text-tools", "text-formatter", "data-converter", "qr-studio"],
   audio: ["audio-studio"],
 };
 
@@ -25,4 +25,8 @@ test("every published tool has unique catalog topics and no accepts contract", (
     assert.ok(tool.inputTopics.every(topic => (toolFilterValues.from as readonly string[]).includes(topic)), tool.id);
     assert.equal("accepts" in tool, false, tool.id);
   }
+});
+
+test("text merge filtering finds the integrated tool", () => {
+  assert.deepEqual(tools.filter(tool => tool.inputTopics?.includes("text") && tool.actions?.includes("merge")).map(tool => tool.id), ["text-tools"]);
 });

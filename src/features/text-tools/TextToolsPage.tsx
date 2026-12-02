@@ -1,10 +1,12 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { CheckCheck, Copy, Eraser, LetterText, ScanText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { PrivacyBanner } from "../../components/PrivacyBanner";
-import { PageHeader, PrimaryButton } from "../../components/ui";
+import { PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import {
@@ -15,12 +17,46 @@ import {
   UtilityTextarea,
 } from "../../components/UtilitySurface";
 
+import { TextMergerPanel } from "../text-merger/TextMergerPanel";
+
+type TextToolTab = "clean" | "merge";
 type TextAction = "trim-lines" | "collapse-spaces" | "remove-linebreaks" | "dedupe-lines" | "camel" | "snake" | "kebab" | "title";
 interface Finding { id: string; label: string; before: string; after: string; count: number }
 
 const ACTIONS: TextAction[] = ["trim-lines", "collapse-spaces", "remove-linebreaks", "dedupe-lines", "camel", "snake", "kebab", "title"];
 
 export function TextToolsPage() {
+  const { t } = useTranslation("features");
+  const [parameters, setParameters] = useSearchParams();
+  const tab: TextToolTab = parameters.get("tab") === "merge" ? "merge" : "clean";
+
+  return (
+    <UtilityPage toolId="text-tools">
+      <PageHeader
+        intro={<ToolIntro toolId="text-tools" guideSlug="textTools" />}
+        eyebrow="TEXT TOOLS"
+        title={t("textTools.title")}
+        description={t("textTools.description")}
+      ><PrivacyBanner compact /></PageHeader>
+      <div className="mb-[15px]">
+        <SegmentedControl<TextToolTab>
+          label={t("textTools.tabs.label")}
+          value={tab}
+          options={[
+            { value: "clean", label: t("textTools.tabs.clean") },
+            { value: "merge", label: t("textTools.tabs.merge") },
+          ]}
+          onChange={(next) => setParameters(next === "merge" ? { tab: "merge" } : {}, { replace: true })}
+        />
+      </div>
+      <div hidden={tab !== "clean"}><TextCleanupPanel /></div>
+      <div hidden={tab !== "merge"}><TextMergerPanel /></div>
+      <ToolGuideWrapper slug="textTools" />
+    </UtilityPage>
+  );
+}
+
+function TextCleanupPanel() {
   const { t, i18n } = useTranslation(["features", "common"]);
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
@@ -63,8 +99,7 @@ export function TextToolsPage() {
   if (initializationError !== undefined) throw initializationError;
 
   return (
-    <UtilityPage toolId="text-tools">
-      <PageHeader eyebrow="TEXT TOOLS" title={t("features:textTools.title")} description={t("features:textTools.description")}><PrivacyBanner compact /></PageHeader>
+    <>
       {error && <UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
       <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="text-tools-editors">
         <UtilitySectionCard title={t("features:textTools.original")} description={t("features:textTools.originalDescription")} className="flex min-w-0 flex-col"><UtilityTextarea data-testid="text-tools-input" className={pairedEditorClassName} aria-label={t("features:textTools.original")} value={input} onChange={(event) => setInput(event.target.value)} placeholder={t("features:textTools.inputPlaceholder")} /><div className="invisible mt-[11px] min-h-[38px]" aria-hidden="true" /></UtilitySectionCard>
@@ -76,7 +111,6 @@ export function TextToolsPage() {
         {ruleCount > 0 && <p className="mt-3.5 flex items-center gap-2 text-sm font-bold text-green-700 dark:text-green-300" data-testid="text-inspection-summary"><CheckCheck size={16} /> {t("features:textTools.summary", { rules: ruleCount, findings: findings.length })}</p>}
         <div className="mt-3 grid grid-cols-2 gap-2 max-[620px]:grid-cols-1" data-testid="text-findings">{findings.map((finding) => <article className="rounded-xl border border-border bg-muted p-3" key={finding.id}><div className="flex items-center gap-2 text-sm"><strong className="text-red-700 line-through dark:text-red-300">{finding.before}</strong><span>→</span><b className="text-green-700 dark:text-green-300">{finding.after}</b></div><p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{finding.label} · {t("features:textTools.places", { count: finding.count })}</p></article>)}{ruleCount > 0 && !findings.length && <p className="col-span-full rounded-xl bg-muted p-5 text-center text-sm text-muted-foreground">{t("features:textTools.empty")}</p>}</div>
       </UtilitySectionCard>
-      <ToolGuideWrapper slug="textTools" />
-    </UtilityPage>
+    </>
   );
 }

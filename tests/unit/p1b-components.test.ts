@@ -42,7 +42,6 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "security-tools/SecurityToolsPage.tsx",
     "text-compare/TextComparePage.tsx",
     "text-formatter/TextFormatterPage.tsx",
-    "text-merger/TextMergerPage.tsx",
     "text-tools/TextToolsPage.tsx",
     "timezone-calculator/TimezoneCalculatorPage.tsx",
     "video-studio/VideoStudioPage.tsx",
@@ -56,7 +55,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
   assert.match(source, /<Card as="section"[\s\S]*?aria-labelledby="tool-guide-title"/);
   assert.match(source, /data-ui-component="tool-guide"[\s\S]*?className="ui-tool-guide-heading"[\s\S]*?t\("guide\.eyebrow"\)[\s\S]*?<h2 id="tool-guide-title"/);
   assert.match(source, /className="ui-tool-guide-grid"[\s\S]*?<Card as="article"[\s\S]*?block\.paragraphs[\s\S]*?block\.items/);
-  assert.match(source, /className="ui-tool-faq"[\s\S]*?t\("guide\.faq"\)[\s\S]*?<details[\s\S]*?<summary[\s\S]*?<p>/);
+  assert.match(source, /className="ui-tool-faq"[\s\S]*?t\("guide\.faq"\)[\s\S]*?<details open[\s\S]*?<summary[\s\S]*?<p>/);
 });
 
 test("OperationProgress keeps W-D stage rows, active spinner, percentages, and progress semantics", () => {

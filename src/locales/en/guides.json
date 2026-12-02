@@ -1,5 +1,6 @@
 {
   "productBanner": {
+    "intro": "Turn a product list into linked banners and save the layout as HTML or iframe code.",
     "title": "AliExpress Ad Banner Builder guide",
     "description": "Build five AliExpress ad banner designs from Excel or CSV lists and save HTML or iframe code, or convert a banner URL to iframe code. Files and URLs are processed in your browser.",
     "blocks": [
@@ -58,6 +59,7 @@
     }
   },
   "documentMarkdown": {
+    "intro": "Turn documents into Markdown for a wiki, with headings and tables carried into the exported file.",
     "title": "Convert Word, Excel, PowerPoint and PDF to Markdown",
     "description": "Save headings, paragraphs and tables from DOCX, XLS, XLSX, PPTX and PDFs with selectable text as .md files.",
     "blocks": [
@@ -132,6 +134,7 @@
     }
   },
   "foliotrace": {
+    "intro": "Choose a date to see estimated holdings by stock and trace the changes back to the disclosures.",
     "title": "Using FolioTrace",
     "description": "An estimated portfolio following NPS domestic equities through the year-end holdings list and later DART filings. This is neither an actual account balance nor all NPS assets.",
     "blocks": [
@@ -188,6 +191,7 @@
     }
   },
   "documentCompare": {
+    "intro": "Pair two revisions to see which passages and tables changed side by side before signing off.",
     "title": "Document Compare Usage Guide",
     "description": "Compare Word and Hangul (HWP) documents before and after revisions to check for changes in text, tables, and formatting.",
     "blocks": [
@@ -282,6 +286,7 @@
     }
   },
   "security": {
+    "intro": "Choose a length and character sets to get a new password with a strength estimate.",
     "title": "Password Generator Guide",
     "description": "Created using the secure random number function provided by the operating system, and passwords are not sent to the server.",
     "blocks": [
@@ -361,6 +366,7 @@
     }
   },
   "formatter": {
+    "intro": "Paste code to get consistent indentation, or compact JSON and XML for a single-line field.",
     "title": "Formatter Usage Guide",
     "description": "Entered text is processed only in the browser's separate workspace.",
     "blocks": [
@@ -434,6 +440,7 @@
     }
   },
   "converter": {
+    "intro": "Paste data and choose an output format to copy or save the converted rows with their field names.",
     "title": "Table Data Conversion Guide",
     "description": "Files and text are processed in the browser's separate workspace.",
     "blocks": [
@@ -506,102 +513,10 @@
       }
     }
   },
-  "textMerger": {
-    "title": "Text Merger Usage Guide",
-    "description": "Gathers manually entered text and TXT files into one list and merges them into a single text.",
-    "blocks": [
-      {
-        "title": "Use Cases",
-        "items": [
-          "Consolidating multiple notes into one file",
-          "Inserting guide sentences between TXT files",
-          "Connecting separated lists in a specific order."
-        ]
-      },
-      {
-        "title": "How to Use",
-        "items": [
-          "Add manual input or TXT files.",
-          "Determine the order of the cards.",
-          "Choose the line break, space, or separator character to insert between each text.",
-          "Check the merged result and copy it or save it as a TXT file."
-        ]
-      },
-      {
-        "title": "Can I insert custom titles between the merged TXT files?",
-        "paragraphs": [
-          "Put meeting notes, various TXT files, and custom-written sentences into the same list and set their order. Adding a blank line between each card separates paragraphs, and specifying a custom delimiter makes the boundaries of the data easy to recognize.",
-          "Since this task gathers content without modifying it, it does not automatically summarize the conclusions of different documents or combine sentences with the same meaning. Check the final result to ensure titles are not duplicated and that the end of one sentence doesn't stick directly to the start of the next."
-        ]
-      },
-      {
-        "title": "Examples and Selection Help",
-        "paragraphs": [
-          "Review the merged list on the right to ensure the order and content are correct before downloading."
-        ]
-      },
-      {
-        "title": "Making one file from notes and typed headings",
-        "paragraphs": [
-          "Load separate TXT notes from each team and add a manual entry for each department and date. Order the cards heading, notes, next heading and next notes, then use a blank line between items to make the breaks visible. Review the output for missing sections before copying or downloading it. Put headings that must appear in the result into the text of a manual entry."
-        ]
-      },
-      {
-        "title": "Supported input and join options",
-        "paragraphs": [
-          "Load files with a TXT extension and edit their contents alongside manually typed entries. Join entries with a newline, blank line, space, comma or custom separator. Choosing a comma adds a delimiter without quoting commas or line breaks already in the text. Use the table converter to check rows and columns when you need structured CSV."
-        ]
-      },
-      {
-        "title": "Whitespace and item order",
-        "paragraphs": [
-          "Trimming affects whitespace and line breaks at an entry’s edges. If indentation matters, inspect a result with trimming turned off. Excluding empty entries also drops cards that contain only spaces. Use a blank-line separator or keep empty cards when the gaps are intentional. The output follows the visible card order, so arrange it first if you need chronological or alphabetical order."
-        ]
-      },
-      {
-        "title": "When files are skipped or text is garbled",
-        "paragraphs": [
-          "If an input was skipped, check its TXT extension and whether the original app can read it. For garbled text, save a UTF-8 TXT copy in the original editor or paste text that displays correctly into a manual entry. Extra blank lines may already be present at the end of an item. After changing the options or order, run the merge again and check the fresh output."
-        ]
-      }
-    ],
-    "faq": {
-      "faq_0": {
-        "q": "Can I insert manually written sentences between files?",
-        "a": "Yes. You can place manual input cards and TXT file cards in any desired order within the same list."
-      },
-      "faq_1": {
-        "q": "Can pasted text be placed between TXT files?",
-        "a": "Yes. Pasted text and TXT files share one card list and can be reordered freely by dragging or with the up and down buttons."
-      },
-      "faq_2": {
-        "q": "Are pasted text or TXT files sent to a server?",
-        "a": "No. Content is read and merged only in the current browser and is not kept on a server or in browser storage."
-      },
-      "faq_3": {
-        "q": "Does editing loaded TXT content change the original file?",
-        "a": "No. Only the card and merged result change. The original TXT file remains untouched."
-      },
-      "new_faq_4": {
-        "q": "There are too many blank lines between files.",
-        "a": "Check if the line breaks at the end of the original text and the selected delimiter were inserted together. Apply the options to trim leading/trailing spaces and exclude empty text only when necessary."
-      },
-      "new_faq_5": {
-        "q": "Will it naturally rewrite sentences to connect them?",
-        "a": "No. It connects the entered text using the specified order and delimiters. You must manually check the phrasing and content by looking at the results."
-      }
-    },
-    "pathFaqs": {
-      "/tools/text-merger": [
-        "faq_1",
-        "faq_2",
-        "faq_3"
-      ]
-    }
-  },
   "textTools": {
-    "title": "Text Tools Usage Guide",
-    "description": "Cleans up spaces, line breaks, and duplicate lines in pasted text according to the selected method.",
+    "title": "Text Cleanup & Merge Guide",
+    "intro": "Clean duplicate lines, check Korean phrasing, or join TXT files with your own notes between them.",
+    "description": "Cleans up spaces, line breaks, and duplicate lines in pasted text according to the selected method. In Merge files & notes, arrange pasted text and TXT files in one list and join them into a single file.",
     "blocks": [
       {
         "title": "Use Cases",
@@ -656,6 +571,61 @@
         "paragraphs": [
           "Use line trimming for addresses or lists that need their line boundaries. Try a small sample before collapsing spaces in a table aligned with spaces, since its columns can shift. Each action starts from the current input. To apply two operations in sequence, review the first result, paste it into the input and run the next operation."
         ]
+      },
+      {
+        "title": "When to merge text",
+        "items": [
+          "Consolidating multiple notes into one file",
+          "Inserting guide sentences between TXT files",
+          "Connecting separated lists in a specific order."
+        ]
+      },
+      {
+        "title": "How to merge text",
+        "items": [
+          "Select the Merge files & notes tab.",
+          "Add manual input or TXT files.",
+          "Determine the order of the cards.",
+          "Choose the line break, space, or separator character to insert between each text.",
+          "Check the merged result and copy it or save it as a TXT file."
+        ]
+      },
+      {
+        "title": "Can I insert custom titles between the merged TXT files?",
+        "paragraphs": [
+          "Put meeting notes, various TXT files, and custom-written sentences into the same list and set their order. Adding a blank line between each card separates paragraphs, and specifying a custom delimiter makes the boundaries of the data easy to recognize.",
+          "Since this task gathers content without modifying it, it does not automatically summarize the conclusions of different documents or combine sentences with the same meaning. Check the final result to ensure titles are not duplicated and that the end of one sentence doesn't stick directly to the start of the next."
+        ]
+      },
+      {
+        "title": "Merge examples and options",
+        "paragraphs": [
+          "Review the merged list on the right to ensure the order and content are correct before downloading."
+        ]
+      },
+      {
+        "title": "Making one file from notes and typed headings",
+        "paragraphs": [
+          "Load separate TXT notes from each team and add a manual entry for each department and date. Order the cards heading, notes, next heading and next notes, then use a blank line between items to make the breaks visible. Review the output for missing sections before copying or downloading it. Put headings that must appear in the result into the text of a manual entry."
+        ]
+      },
+      {
+        "title": "Supported input and join options",
+        "paragraphs": [
+          "Load files with a TXT extension and edit their contents alongside manually typed entries. Join entries with a newline, blank line, space, comma or custom separator. Choosing a comma adds a delimiter without quoting commas or line breaks already in the text. Use the table converter to check rows and columns when you need structured CSV."
+        ]
+      },
+      {
+        "title": "Whitespace and item order",
+        "paragraphs": [
+          "Trimming affects whitespace and line breaks at an entry’s edges. If indentation matters, inspect a result with trimming turned off. Excluding empty entries also drops cards that contain only spaces. Use a blank-line separator or keep empty cards when the gaps are intentional. The output follows the visible card order, so arrange it first if you need chronological or alphabetical order."
+        ]
+      },
+      {
+        "title": "When files are skipped or text is garbled",
+        "paragraphs": [
+          "If an input was skipped, check its TXT extension and whether the original app can read it. For garbled text, save a UTF-8 TXT copy in the original editor or paste text that displays correctly into a manual entry. Extra blank lines may already be present at the end of an item. After changing the options or order, run the merge again and check the fresh output."
+        ]
       }
     ],
     "faq": {
@@ -670,10 +640,35 @@
       "new_faq_2": {
         "q": "What is Change English Case used for?",
         "a": "It is used to format multiple words into conventions like camelCase or snake_case. Before applying it to people's names or document titles, verify the result to ensure it is the desired formatting."
+      },
+      "merge_faq_0": {
+        "q": "Can I insert manually written sentences between files?",
+        "a": "Yes. You can place manual input cards and TXT file cards in any desired order within the same list."
+      },
+      "merge_faq_1": {
+        "q": "Can pasted text be placed between TXT files?",
+        "a": "Yes. Pasted text and TXT files share one card list and can be reordered freely by dragging or with the up and down buttons."
+      },
+      "merge_faq_2": {
+        "q": "Are pasted text or TXT files sent to a server?",
+        "a": "No. Content is read and merged only in the current browser and is not kept on a server or in browser storage."
+      },
+      "merge_faq_3": {
+        "q": "Does editing loaded TXT content change the original file?",
+        "a": "No. Only the card and merged result change. The original TXT file remains untouched."
+      },
+      "merge_new_faq_4": {
+        "q": "There are too many blank lines between files.",
+        "a": "Check if the line breaks at the end of the original text and the selected delimiter were inserted together. Apply the options to trim leading/trailing spaces and exclude empty text only when necessary."
+      },
+      "merge_new_faq_5": {
+        "q": "Will it naturally rewrite sentences to connect them?",
+        "a": "No. It connects the entered text using the specified order and delimiters. You must manually check the phrasing and content by looking at the results."
       }
     }
   },
   "work": {
+    "intro": "Enter a date range to see which Korean holidays are excluded from the workday count.",
     "title": "Working Day Calculation Criteria",
     "description": "Calculate Korean holidays and leave accrual by period. Usage, carryover, expiry and resignation settlements are not tracked.",
     "blocks": [
@@ -735,6 +730,7 @@
     }
   },
   "payroll": {
+    "intro": "Enter your pay and deduction details to see estimated take-home pay with an itemized breakdown.",
     "title": "Simple Payroll Calculator Guide",
     "description": "Does not replace actual payslips and statutory settlements.",
     "blocks": [
@@ -808,6 +804,7 @@
     }
   },
   "imagePrivacy": {
+    "intro": "Load a photo to check for location and device details, then download a copy with metadata removed.",
     "title": "Photo Metadata Remover Guide",
     "description": "Check and remove hidden details like capture location, device, and time embedded inside the file, rather than the visible content of the photo.",
     "blocks": [
@@ -891,6 +888,7 @@
     }
   },
   "qr": {
+    "intro": "Turn a link into a QR image or use a table to create and download a code for each row.",
     "title": "QR Code Usage Guide",
     "description": "Generated content, camera frames, and scanned images are not sent to external servers.",
     "blocks": [
@@ -994,6 +992,7 @@
     }
   },
   "timezone": {
+    "intro": "Select cities and a date to find overlapping work hours with daylight saving time accounted for.",
     "title": "World Time Zone Map Usage Guide",
     "description": "The map and city coordinates are included in the site, and selection information is not transmitted outside the browser.",
     "blocks": [
@@ -1074,6 +1073,7 @@
     }
   },
   "excel": {
+    "intro": "Pick the sheets you need and gather them into one workbook, with header handling for appended tables.",
     "title": "Excel Merger Usage Guide",
     "description": "Gathers multiple Excel files by sheet, or concatenates tables downwards or sideways.",
     "blocks": [
@@ -1178,6 +1178,7 @@
     }
   },
   "audio": {
+    "intro": "Mark a range on the waveform to preview it or save just that selection as a separate file.",
     "title": "Audio Waveform Editing Guide",
     "description": "Selected audio and editing data are not transmitted to an external server and are processed only within the current browser.",
     "blocks": [
@@ -1297,6 +1298,7 @@
     }
   },
   "image": {
+    "intro": "Crop a photo to size or apply the same resize settings to a whole batch.",
     "title": "Browser Image Editing Guide",
     "description": "Original images and editing results are not uploaded to external processing servers.",
     "blocks": [
@@ -1477,6 +1479,7 @@
     }
   },
   "video.page": {
+    "intro": "Mark sections of your videos to save them individually or join the selected sections in order.",
     "blocks": [
       {
         "title": "Adding files and group outputs",
@@ -1610,6 +1613,7 @@
     }
   },
   "excelCompare": {
+    "intro": "Match records by key to spot changed values and unmatched rows even when the sheets are ordered differently.",
     "title": "Excel Compare Usage Guide",
     "description": "Pairs two Excel files to find changed contents or mismatched items.",
     "blocks": [
@@ -1722,6 +1726,7 @@
     }
   },
   "excelCleaner": {
+    "intro": "Order the cleanup rules to produce a new workbook and review their effects in the processing report.",
     "title": "Excel Data Cleaner Usage Guide",
     "description": "Applies necessary cleaning rules in order to Excel data and creates a new file and processing report.",
     "blocks": [
@@ -1820,6 +1825,7 @@
     }
   },
   "documentRedactor": {
+    "intro": "Draw rectangles over details in a PDF or image, preview the redactions, and save a new copy.",
     "title": "Document Redactor Usage Guide",
     "description": "Creates a new file by manually selecting and blacking out parts like names, phone numbers, and addresses in PDFs or images.",
     "blocks": [
@@ -1946,6 +1952,7 @@
     }
   },
   "documentGenerator": {
+    "intro": "Pair a Word template with a spreadsheet to produce a personalized document for each row.",
     "faq": {
       "faq_0": {
         "q": "What happens if there are blanks?",
@@ -2061,6 +2068,7 @@
     }
   },
   "pdfCompare": {
+    "intro": "Pair two PDFs to review page-by-page changes in appearance and extracted text.",
     "title": "PDF comparison guide",
     "description": "Place before and after PDFs in pairs, then inspect visual and extracted-text differences page by page.",
     "blocks": [
@@ -2150,6 +2158,7 @@
     }
   },
   "officeEditor": {
+    "intro": "Open a document, spreadsheet, or presentation to inspect its formatting and save an edited copy.",
     "title": "Browser office editor guide",
     "description": "This large editor runs LibreOffice in your browser.",
     "blocks": [
@@ -2271,6 +2280,7 @@
     }
   },
   "pdfEditor.standard": {
+    "intro": "Load several PDFs and pick pages across files to save them in a single new PDF.",
     "title": "Using the browser PDF tools",
     "description": "Selected files stay in this browser's memory and are not uploaded to a processing server. Keep your originals and review every downloaded result.",
     "blocks": [
@@ -2659,6 +2669,7 @@
     }
   },
   "pdfEditor.convert": {
+    "intro": "Select PDF pages to export as a document or recognize the text on scanned pages.",
     "title": "PDF to document and OCR",
     "description": "Choose PDF pages to save as a document or recognize scanned text. Your file and result are processed in this browser.",
     "blocks": [
@@ -2770,6 +2781,7 @@
     }
   },
   "hwpEditor": {
+    "intro": "Open an HWP or HWPX file to inspect text and tables before saving an edited copy.",
     "title": "09. Edit Hangul Document",
     "description": "Load the official rhwp Studio editor in your browser to modify HWP documents without transmitting files externally.",
     "blocks": [
@@ -2835,6 +2847,7 @@
     }
   },
   "pdfConverter": {
+    "intro": "Pick the pages you need and export to an editable document for revisions or to images for appearance.",
     "title": "Convert documents and PDFs",
     "description": "Choose the output format and pages you need. Editable documents and page images preserve different parts of the original.",
     "blocks": [
@@ -2996,6 +3009,7 @@
     }
   },
   "market-calendar": {
+    "intro": "Choose an exchange and a date to see local trading hours, holidays, and early closes.",
     "title": "Check market holidays and hours",
     "description": "Choose an exchange and a date to see why it is closed and when trading starts and ends.",
     "blocks": [
@@ -3067,6 +3081,7 @@
     }
   },
   "textCompare": {
+    "intro": "Compare two texts by line, word, or character, then save a version with the changes you choose.",
     "title": "Text comparison guide",
     "description": "Find line, word and character changes between two texts, copy selected changes and save your result.",
     "blocks": [
@@ -3138,6 +3153,7 @@
     }
   },
   "imageCompare": {
+    "intro": "Overlay two images to inspect subtle color and opacity differences and review alignment suggestions.",
     "title": "Image comparison guide",
     "description": "Inspect color, opacity and recognized-text differences, and review alignment suggestions.",
     "blocks": [
@@ -3213,6 +3229,7 @@
     }
   },
   "folderCompare": {
+    "intro": "Compare two folders or ZIP archives to find added or changed files, then inspect the pairs you need.",
     "title": "Folder and ZIP comparison guide",
     "description": "Compare file contents in two folders or ZIP archives, then inspect selected pairs with existing tools.",
     "blocks": [

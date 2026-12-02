@@ -32,7 +32,7 @@ const migratedB2ToolFiles = [
   "src/features/data-converter/DataConverterPage.tsx",
   "src/features/timezone-calculator/TimezoneCalculatorPage.tsx",
   "src/features/timezone-calculator/WorldTimeMap.tsx",
-  "src/features/text-merger/TextMergerPage.tsx",
+  "src/features/text-merger/TextMergerPanel.tsx",
   "src/features/hwp-editor/HwpEditorPage.tsx",
   "src/features/office-editor/OfficeEditorPage.tsx",
   "src/features/office-editor/OfficeEditorAppPage.tsx",

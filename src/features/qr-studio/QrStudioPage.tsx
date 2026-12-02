@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { FileInput } from "../../components/FileDropProvider";
 import { AlertTriangle, Camera, CameraOff, Copy, Download, ExternalLink, FileArchive, FileSpreadsheet, FileText, ImagePlus, QrCode, ScanLine, Share2, ShieldCheck } from "lucide-react";
 import QRCode from "qrcode";
@@ -248,7 +249,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
   return (
     <UtilityPage toolId="qr-studio">
       <div className="contents" data-testid="qr-studio-page">
-      <PageHeader eyebrow="QR STUDIO" title={t("qr.title")} description={t("qr.description")} />
+      <PageHeader intro={<ToolIntro toolId="qr-studio" guideSlug="qr" />} eyebrow="QR STUDIO" title={t("qr.title")} description={t("qr.description")} />
       <div className="mb-4" data-testid="qr-mode"><SegmentedControl value={mode} onChange={changeMode} label={t("qr.modeLabel")} options={[{ value: "create", label: t("qr.create") }, { value: "bulk", label: t("qr.bulk.mode") }, { value: "scan", label: t("qr.scan") }]} /></div>
 
       {mode === "create" ? (

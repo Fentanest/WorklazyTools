@@ -94,6 +94,7 @@ export function safeAnalyticsPage(pathname: string, search = "", hash = "") {
   const parameters = new URLSearchParams(search);
   const allowed = path === "/tools" && search === normalizeToolsSearch(search)
     || path === "/tools/market-calendar" && parseCalendarSelection(parameters) !== null
+    || path === "/tools/text-tools" && parameters.size === 1 && parameters.get("tab") === "merge"
     || path === "/tools/office-editor" && parameters.size === 1 && parameters.get("guide") === "1"
     || path === "/tools/excel-merger/xls-preserve" && [...parameters].every(([key, value]) => (key === "formula" || key === "format") && (value === "0" || value === "1")) && parameters.size <= 2;
   if (search && !allowed) return null;

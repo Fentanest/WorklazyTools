@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
@@ -285,7 +286,7 @@ export function ExcelCleanerPage() {
         </div>
       </UtilityNotice>}
 
-      <PageHeader eyebrow="EXCEL CLEANER" title={t("features:excelCleaner.title")} description={t("features:excelCleaner.description")} />
+      <PageHeader intro={<ToolIntro toolId="excel-cleaner" guideSlug="excelCleaner" />} eyebrow="EXCEL CLEANER" title={t("features:excelCleaner.title")} description={t("features:excelCleaner.description")} />
 
       <UtilitySectionCard step={1} title={t("features:excelCleaner.files.title")} description={t("features:excelCleaner.files.description")}>
         <FileDropZone hint={t("features:excelCleaner.files.hint")} accept={ACCEPT} multiple files={items.map((item) => item.file)} onFiles={async files => { await replaceFiles(files); }} accent="green" disabled={busy} />

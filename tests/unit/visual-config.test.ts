@@ -62,7 +62,11 @@ test("visual regression scenario manifest covers every available tool and state 
   const bottomToolIds = new Set(bottomScenarios.map(({ toolId }) => toolId));
   assert.deepEqual(initialToolIds, availableToolIds);
   assert.deepEqual(bottomToolIds, availableToolIds);
-  assert.equal(bottomScenarios.length, expectedToolIds.length);
+  assert.equal(bottomScenarios.length, expectedToolIds.length + 1);
+  assert.deepEqual(bottomScenarios.filter(({ toolId }) => toolId === "text-tools").map(({ path }) => path), [
+    "/tools/text-tools",
+    "/tools/text-tools/?tab=merge",
+  ]);
   assert.ok(bottomScenarios.every(({ profiles }) => profiles.every(({ viewport }) => viewport === "mobile")));
   assert.ok(bottomScenarios.every(({ bottomTargetSelector }) => Boolean(bottomTargetSelector)));
 
@@ -114,9 +118,9 @@ test("visual regression scenario manifest covers every available tool and state 
   assert.equal(qaCaptureScenarios.flatMap(({ profiles }) => profiles).length, 856);
   for (const toolId of ["image-compare", "folder-compare"]) assert.deepEqual(qaCaptureScenarios.filter(item => item.toolId === toolId).map(({ stateType }) => stateType), ["initial", "bottom", "interaction"]);
   assert.deepEqual(qaCaptureScenarios.filter(({ toolId }) => toolId === "text-compare").map(({ stateType }) => stateType), ["initial", "bottom", "interaction"]);
-  const b1QaScenarios = qaCaptureScenarios.filter(({ toolId }) => [
+  const b1QaScenarios = qaCaptureScenarios.filter(({ toolId, path }) => [
     "text-formatter", "work-calculator", "payroll-calculator", "security-tools", "image-privacy", "text-tools",
-  ].includes(toolId));
+  ].includes(toolId) && !path.endsWith("?tab=merge"));
   assert.equal(b1QaScenarios.length, 18);
   assert.equal(b1QaScenarios.flatMap(({ profiles }) => profiles).length, 144);
   assert.deepEqual(new Set(b1QaScenarios.map(({ stateType }) => stateType)), new Set(["initial", "bottom", "interaction"]));
@@ -134,9 +138,9 @@ test("visual regression scenario manifest covers every available tool and state 
     "interaction-gif-mode",
   ]));
   assert.ok(b1QaScenarios.every(({ profiles }) => profiles.length === 8));
-  const b2QaScenarios = qaCaptureScenarios.filter(({ toolId }) => [
-    "data-converter", "timezone-calculator", "text-merger", "hwp-editor", "office-editor",
-  ].includes(toolId));
+  const b2QaScenarios = qaCaptureScenarios.filter(({ toolId, path }) => [
+    "data-converter", "timezone-calculator", "hwp-editor", "office-editor",
+  ].includes(toolId) || (toolId === "text-tools" && path === "/tools/text-tools/?tab=merge"));
   assert.equal(b2QaScenarios.length, 15);
   assert.equal(b2QaScenarios.flatMap(({ profiles }) => profiles).length, 120);
   assert.deepEqual(new Set(b2QaScenarios.map(({ stateType }) => stateType)), new Set(["initial", "bottom", "interaction"]));

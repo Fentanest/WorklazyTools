@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { BatchConversionPanel } from "../conversion-batch/BatchConversionPanel";
 import { Download, FileText, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -89,7 +90,7 @@ export function DocumentMarkdownPage() {
     operation.reset();
   };
   return <UtilityPage toolId="document-markdown" className="[--primary:var(--brand-strong)] [&_.bg-primary:hover]:bg-[var(--brand-strong)] [&_[data-ui-component=file-list]>li>span:first-child]:text-foreground [&_[data-testid=pdf-download]_small]:text-primary-foreground [&_.privacy-inline]:text-foreground [&_.ui-step-number]:bg-[var(--brand-strong)] [&_.ui-step-number]:text-primary-foreground [&_[data-slot=notice]]:text-foreground">
-    <PageHeader eyebrow="MARKDOWN" title={L("문서 → Markdown", "Document to Markdown")}
+    <PageHeader intro={<ToolIntro toolId="document-markdown" guideSlug="documentMarkdown" />} eyebrow="MARKDOWN" title={L("문서 → Markdown", "Document to Markdown")}
       description={L("워드·엑셀·PPTX와 글자를 선택할 수 있는 PDF를 Markdown으로 저장하세요.", "Save text and tables from Word, Excel, PPTX and text PDFs as Markdown.")}>
       <PrivacyBanner compact />
     </PageHeader>

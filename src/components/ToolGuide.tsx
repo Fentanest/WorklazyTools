@@ -44,7 +44,7 @@ export function ToolGuide({ title, description, blocks, faq, children }: {
       <div className="ui-tool-faq">
         <h2>{t("guide.faq")}</h2>
         {faq.map((item) => (
-          <details key={item.question}>
+          <details open key={item.question}>
             <summary>{item.question}</summary>
             <p>{item.answer}</p>
           </details>

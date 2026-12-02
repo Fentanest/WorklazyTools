@@ -22,7 +22,7 @@ for (const base of ["/", "/worklazytools/"]) {
     },
   });
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: `https://example.test${base}ko/tools/text-merger/`,
+    url: `https://example.test${base}ko/tools/text-tools/?tab=merge`,
     referrer: `https://example.test${base}ko/tools/`,
   });
   globalThis.window = dom.window;
@@ -36,7 +36,7 @@ for (const base of ["/", "/worklazytools/"]) {
     }, React.createElement(React.Fragment, null,
       React.createElement(AnalyticsLoader, { ready: true }),
       React.createElement(Link, { to: "/en/tools/pdf-editor/", id: "next" }, "Next"),
-      React.createElement(Link, { to: "/ko/tools/text-merger/", id: "back" }, "Back"),
+      React.createElement(Link, { to: "/ko/tools/text-tools/?tab=merge", id: "back" }, "Back"),
     ));
     await act(async () => root.render(render()));
     window.wcs = { event() {} };
@@ -47,7 +47,7 @@ for (const base of ["/", "/worklazytools/"]) {
     const googleViews = () => (window.dataLayer ?? []).filter((entry) => entry[0] === "event" && entry[1] === "page_view").map((entry) => entry[2]);
     assert.equal(googleViews().length, 1, `${base}: direct Google view`);
     assert.equal(naverViews.length, 1, `${base}: direct Naver view`);
-    assert.equal(googleViews()[0].page_path, `${base === "/" ? "" : base.slice(0, -1)}/ko/tools/text-merger/`);
+    assert.equal(googleViews()[0].page_path, `${base === "/" ? "" : base.slice(0, -1)}/ko/tools/text-tools/`);
     const click = async (id) => act(async () => {
       document.getElementById(id).dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
     });

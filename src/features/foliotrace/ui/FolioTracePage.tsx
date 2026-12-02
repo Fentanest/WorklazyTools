@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../../components/ToolIntro";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode, KeyboardEvent } from "react";
 
@@ -1133,7 +1134,7 @@ function ReadyView({
 
   return (
     <UtilityPage toolId="foliotrace" className="foliotrace-page">
-      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description}>
+      <PageHeader intro={<ToolIntro toolId="foliotrace" guideSlug="foliotrace" guideHref="#foliotrace-faq-h" />} eyebrow={t.eyebrow} title={t.title} description={t.description}>
         <div className="foliotrace-header-side">
           <dl className="foliotrace-header-dates">
             <dt>{t.detailPrice}</dt>
@@ -1476,7 +1477,7 @@ function ReadyView({
         </div>
         <div className="foliotrace-faq">
           {getFaqsForPath(lang, "foliotrace", "/tools/foliotrace").map((entry) => (
-            <details key={entry.question}>
+            <details open key={entry.question}>
               <summary>{entry.question}</summary>
               <p>{entry.answer}</p>
             </details>

@@ -109,12 +109,12 @@ try {
   await test("U6 actual tool visits retain six IDs across reload and clear from home/policy", async () => {
     const { context, page, errors } = await setup();
     try {
-      for (const id of ["text-tools", "text-formatter", "text-merger", "qr-studio", "data-converter", "timezone-calculator", "work-calculator", "text-tools"]) {
+      for (const id of ["text-tools", "security-tools", "text-formatter", "qr-studio", "data-converter", "timezone-calculator", "work-calculator", "text-tools"]) {
         await page.goto(`${server.url}/ko/tools/${id}/?file=private-u6.pdf&q=private-u6-query`, { waitUntil: "networkidle" });
         await page.waitForFunction(([key, id]) => JSON.parse(localStorage.getItem(key) || '[]')[0] === id, [recentKey, id]);
       }
       const recent = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), recentKey);
-      assert.deepEqual(recent, ["text-tools", "work-calculator", "timezone-calculator", "data-converter", "qr-studio", "text-merger"]);
+      assert.deepEqual(recent, ["text-tools", "work-calculator", "timezone-calculator", "data-converter", "qr-studio", "text-formatter"]);
       await page.goto(`${server.url}/en/`, { waitUntil: "networkidle" });
       assert.equal(await page.locator('[data-personalization="recent"] a').count(), 6);
       await page.locator('[data-favorite-tool="excel-merger"]').click();

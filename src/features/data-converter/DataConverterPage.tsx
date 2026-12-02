@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ArrowRightLeft, Copy, Download, FileJson, Table2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -80,7 +81,7 @@ export function DataConverterPage() {
   if (initializationError !== undefined) throw initializationError;
 
   return <UtilityPage toolId="data-converter">
-    <PageHeader eyebrow="DATA CONVERTER" title={t("features:converter.title")} description={t("features:converter.description")} />
+    <PageHeader intro={<ToolIntro toolId="data-converter" guideSlug="converter" />} eyebrow="DATA CONVERTER" title={t("features:converter.title")} description={t("features:converter.description")} />
     <UtilitySectionCard title={t("features:converter.formats")}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3 max-[620px]:grid-cols-1" data-testid="converter-route"><FormatSelect label={t("features:converter.source")} value={source} onChange={(value) => { setSource(value); if (value === target) setTarget(value === "csv" ? "json" : "csv"); }} htmlLabel={t("features:converter.html")} /><ArrowRightLeft className="max-[620px]:mx-auto max-[620px]:rotate-90" size={22} /><FormatSelect label={t("features:converter.target")} value={target} onChange={setTarget} htmlLabel={t("features:converter.html")} /></div>
       <UtilityField className="mt-3"><span>{t("features:converter.loadFile")}</span><UtilityInput className="h-auto bg-muted p-2 file:mr-3 file:rounded-lg file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-secondary-foreground" type="file" accept=".csv,.json,.html,.htm,text/csv,application/json,text/html" onChange={(event) => { const file = event.target.files?.[0]; if (file) void loadFile(file); }} /></UtilityField>

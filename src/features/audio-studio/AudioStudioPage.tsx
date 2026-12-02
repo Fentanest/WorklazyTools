@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import {
   AlertTriangle,
   ClipboardCopy,
@@ -642,7 +643,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       <div className="audio-studio-page">
       <DirectEntryConfirmation open={direct.pending} onAccept={direct.accept} onReject={direct.reject} />
       {direct.acceptedPreset && <DirectEntryNotice purpose="trim" title={language === "ko" ? "오디오 자르기" : "Trim audio"} description={language === "ko" ? "파일을 넣고 파형의 범위를 조정한 뒤 선택한 구간만 저장하세요." : "Add audio, adjust the waveform selection, and export the selected range."} />}
-      <PageHeader eyebrow="AUDIO WAVEFORM STUDIO" title={t("audio.title")} description={t("audio.description")}>
+      <PageHeader intro={<ToolIntro toolId="audio-studio" guideSlug="audio" />} eyebrow="AUDIO WAVEFORM STUDIO" title={t("audio.title")} description={t("audio.description")}>
         <PrivacyBanner compact />
       </PageHeader>
 

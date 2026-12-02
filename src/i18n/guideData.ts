@@ -16,6 +16,7 @@ export interface ToolGuideFaq {
 export interface ToolGuideDefinition {
   title: string;
   description: string;
+  intro: string;
   blocks: ToolGuideBlock[];
   faq: Record<string, ToolGuideFaq>;
   pathFaqs?: Record<string, string[]>;
@@ -42,6 +43,10 @@ export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefi
     throw new Error(`Invalid guide data for ${slug}: missing or empty 'description'`);
   }
   
+  if (typeof guide.intro !== "string" || !guide.intro.trim()) {
+    throw new Error(`Invalid guide data for ${slug}: missing or empty 'intro'`);
+  }
+
   const blocks = Array.isArray(guide.blocks) ? guide.blocks : [];
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
@@ -60,6 +65,7 @@ export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefi
   return {
     title: guide.title,
     description: guide.description,
+    intro: guide.intro,
     blocks,
     faq,
     pathFaqs: guide.pathFaqs || {},
@@ -88,7 +94,6 @@ export const toolToGuideKey: Record<string, string> = {
   "audio-studio": "audio",
   "image-studio": "image",
   "text-tools": "textTools",
-  "text-merger": "textMerger",
   "text-formatter": "formatter",
   "work-calculator": "work",
   "timezone-calculator": "timezone",

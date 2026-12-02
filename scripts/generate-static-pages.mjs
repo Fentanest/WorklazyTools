@@ -43,7 +43,6 @@ const TOOL_CATEGORY = {
   "video-studio": "media",
   "audio-studio": "media",
   "image-studio": "media",
-  "text-merger": "text-data",
   "text-tools": "text-data",
   "text-formatter": "text-data",
   "work-calculator": "work",
@@ -61,7 +60,7 @@ const toolRoutes = ["image-studio", "product-banner",
   "foliotrace", "market-calendar",
   "text-compare", "image-compare", "folder-compare",
   "excel-merger", "excel-compare", "excel-cleaner", "document-generator", "document-compare", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
-  "text-merger", "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "payroll-calculator",
+  "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "payroll-calculator",
   "document-redactor", "image-privacy", "security-tools", "qr-studio", "qr-studio/bulk", "data-converter",
 ].filter(id=>isComparisonToolPublished(id));
 const pdfRoutes = ["pdf-converter/image-to-pdf", "pdf-converter/pdf-to-image", "pdf-converter/document-to-pdf", "pdf-converter/pdf-to-document", "pdf-converter/pdf-to-document/ocr", "pdf-editor/image-to-pdf", "pdf-editor/pdf-to-image", "pdf-editor/convert", "pdf-editor/finish", "pdf-editor/page-numbers", "pdf-editor/header-footer", "pdf-editor/watermark", "pdf-editor/stamp"];
@@ -73,6 +72,7 @@ const videoRoute = "tools/video-studio";
 const officeAppRoute = "tools/office-editor/app";
 const excelPreserveRoute = "tools/excel-merger/xls-preserve";
 const retiredCompareRoutes = ["tools/word-compare", "tools/hwp-compare"];
+const retiredTextMergerRoute = "tools/text-merger";
 
 if(!COMPARISON_PORT_PUBLIC){for(const prefix of ['',...languages])for(const id of COMPARISON_TOOL_IDS)await fs.rm(path.join(outputDirectory,prefix,'tools',id),{recursive:true,force:true});}
 await fs.writeFile(path.join(outputDirectory,'comparison-publication.json'),JSON.stringify({enabled:COMPARISON_PORT_PUBLIC,tools:COMPARISON_TOOL_IDS})+'\n');
@@ -129,6 +129,12 @@ for (const route of retiredCompareRoutes) {
     await fs.mkdir(localizedDirectory, { recursive: true });
     await fs.writeFile(path.join(localizedDirectory, "index.html"), renderRedirect(sourceHtml, absolute(language, "tools/document-compare")));
   }
+}
+for (const prefix of ["", ...languages]) {
+  const canonical = absolute(prefix || "ko", "tools/text-tools");
+  const directory = path.join(outputDirectory, prefix, retiredTextMergerRoute);
+  await fs.mkdir(directory, { recursive: true });
+  await fs.writeFile(path.join(directory, "index.html"), renderRedirect(sourceHtml, `${canonical}?tab=merge`, canonical));
 }
 
 const officeCoiSourceText = await fs.readFile(path.join(sourceRoot, "src/features/office-editor/office_coi_serviceworker.js"), "utf8");
@@ -459,10 +465,11 @@ function renderExcelPreserveApp(template, language) {
     .replace('<div id="root"></div>', `<div id="root"><main class="seo-static-fallback"><h1>${escapeHtml(isKo ? "XLS 수식·서식 보존 병합을 준비하는 중" : "Preparing XLS formula and formatting preservation")}</h1></main></div>`);
 }
 
-function renderRedirect(template, target) {
+function renderRedirect(template, target, canonical = target) {
   const scriptTarget = JSON.stringify(target);
+  const redirectUrl = new URL(target).search ? scriptTarget : `${scriptTarget}+location.search+location.hash`;
   // B3: replace the template robots meta instead of appending a second one.
-  return template.replace(/<title>[\s\S]*?<\/title>/, "<title>Redirecting | Worklazy Tools</title>").replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex, follow" />').replace("</head>", `<link rel="canonical" href="${escapeHtml(target)}" /><meta http-equiv="refresh" content="0;url=${escapeHtml(target)}" /><script>location.replace(${scriptTarget}+location.search+location.hash);</script></head>`).replace('<div id="root"></div>', `<div id="root"><p><a href="${escapeHtml(target)}">Continue</a></p></div>`);
+  return template.replace(/<title>[\s\S]*?<\/title>/, "<title>Redirecting | Worklazy Tools</title>").replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex, follow" />').replace("</head>", `<link rel="canonical" href="${escapeHtml(canonical)}" /><meta http-equiv="refresh" content="0;url=${escapeHtml(target)}" /><script>location.replace(${redirectUrl});</script></head>`).replace('<div id="root"></div>', `<div id="root"><p><a href="${escapeHtml(target)}">Continue</a></p></div>`);
 }
 
 function renderNotFound(template) {

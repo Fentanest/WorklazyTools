@@ -167,8 +167,18 @@ export function validateGuidesData({ guidesData, appRoutes, expectations = faqEx
     for (const [guideKey, guide] of Object.entries(guides)) {
       if (!guide.title || typeof guide.title !== "string" || !guide.title.trim()) addError(`[${lang}] Guide '${guideKey}' is missing 'title'`);
       if (!guide.description || typeof guide.description !== "string" || !guide.description.trim()) addError(`[${lang}] Guide '${guideKey}' is missing 'description'`);
+      if (typeof guide.intro !== "string" || !guide.intro.trim()) {
+        addError(`[${lang}] Guide '${guideKey}' is missing 'intro'`);
+      } else {
+        const length = Array.from(guide.intro).length;
+        const validIntro = lang === "ko"
+          ? length >= 50 && length <= 90 && /(?:니다|요)\.$/.test(guide.intro)
+          : length <= 160 && guide.intro.endsWith(".");
+        if (!validIntro) addError(`[${lang}] Guide '${guideKey}' has invalid 'intro' length or ending`);
+      }
       inspectMemoText(guideKey, guide.title, "title");
       inspectMemoText(guideKey, guide.description, "description");
+      inspectMemoText(guideKey, guide.intro, "intro");
       inspectBlocks(guideKey, Array.isArray(guide.blocks) ? guide.blocks : [], "blocks");
       for (const [route, blocks] of Object.entries(guide.pathBlocks || {})) {
         if (!routeSet.has(normalizeRoute(route)) && !isDormantVideoRoute(route)) addError(`[${lang}] Guide '${guideKey}' pathBlocks route is not an exact App route: ${route}`);

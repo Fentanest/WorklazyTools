@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
@@ -160,7 +161,7 @@ export function PdfComparePage() {
       <p>{ht("u5CompareHandoff.order")}</p>
       <ul className="max-w-full break-all">{pairs.map(pair => <li key={pair.id}>{ht("u5CompareHandoff.before")}: {pair.before?.name ?? "—"} · {ht("u5CompareHandoff.after")}: {pair.after?.name ?? "—"}</li>)}</ul>
     </UtilityNotice>}
-    <PageHeader eyebrow={c.eyebrow} title={c.title} description={c.description}/>
+    <PageHeader intro={<ToolIntro toolId="pdf-compare" guideSlug="pdfCompare" />} eyebrow={c.eyebrow} title={c.title} description={c.description}/>
     <UtilityNotice className="mb-4" kind="warning">{c.limit}</UtilityNotice>
     <UtilitySectionCard title={c.files} description={c.filesDesc} step={1}>
       <div className="space-y-4">{pairs.map((pair,index)=><div className="rounded-3xl border border-border p-4" key={pair.id} data-testid="pdf-pair">

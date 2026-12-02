@@ -95,8 +95,6 @@
     "summary": "{{rows}}행 × {{columns}}열"
   },
   "textMerger": {
-    "title": "텍스트 병합",
-    "description": "직접 붙여넣은 내용과 TXT 파일을 한 목록에서 원하는 순서로 정리하고 하나의 텍스트로 합치세요.",
     "sourcesTitle": "병합할 텍스트",
     "sourcesDescription": "직접 입력과 TXT 파일을 함께 추가한 뒤 카드 순서대로 병합합니다.",
     "addDirect": "직접 입력 추가",
@@ -151,8 +149,8 @@
     "clear": "모두 비우기"
   },
   "textTools": {
-    "title": "텍스트 정돈",
-    "description": "복잡한 공백과 줄을 정리하고 개발용 케이스 변환과 한국어 문장 검토를 브라우저에서 실행하세요.",
+    "title": "텍스트 정돈·병합",
+    "description": "공백과 줄바꿈을 정리하고 한국어 문장을 검사하거나 TXT 파일과 메모를 원하는 순서로 합치세요.",
     "original": "원문",
     "originalDescription": "붙여넣은 텍스트는 외부 서버로 전송되지 않습니다.",
     "inputPlaceholder": "정리할 텍스트를 입력하세요.",
@@ -177,7 +175,12 @@
     "inspect": "브라우저 내장 규칙 검사",
     "summary": "내장 규칙 {{rules}}개 검사 · {{findings}}개 유형 발견",
     "places": "{{count}}곳",
-    "empty": "현재 규칙에서 발견된 항목이 없습니다."
+    "empty": "현재 규칙에서 발견된 항목이 없습니다.",
+    "tabs": {
+      "label": "텍스트 작업",
+      "clean": "정돈·검사",
+      "merge": "파일·메모 병합"
+    }
   },
   "work": {
     "title": "영업일·연차 계산기",
@@ -257,7 +260,6 @@
     "next": "다음",
     "pageCount": "{{page}} / {{count}} 페이지",
     "historyNote": "월별 이력은 입사 첫해의 과거 발생 누계이며, 현재 연간 부여분과 합산한 잔여량이 아닙니다.",
-    "guide": "사용 안내·산정 기준·출처",
     "sources": "공식 자료",
     "sourceLaw": "근로기준법 원문",
     "sourceLeaveGuide": "고용노동부 개정 연차휴가 안내 (2018)",

@@ -60,7 +60,6 @@
 .work-pagination button { background: var(--muted); }
 .work-pagination button:disabled { opacity: .4; cursor: not-allowed; }
 .work-detail-content > .work-help { margin-top: 10px; }
-.work-guide .ui-tool-guide { margin-top: 4px; }
 @media (max-width: 1100px) and (min-width: 821px), (max-width: 670px) {
   .work-core-grid { grid-template-columns: minmax(0, 1fr); }
   .work-result { min-height: 180px; }

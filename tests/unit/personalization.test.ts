@@ -37,6 +37,19 @@ test("favorites toggle and clear keys independently, reload preserves valid stat
   store.clear("favorites"); assert.equal(values.has(keys.favorites), false);
 });
 
+test("saved text merger visits and favorites remain usable after the tab migration", () => {
+  const { store, values } = fixture({
+    [keys.recent]: '["text-merger","qr-studio","text-tools"]',
+    [keys.favorites]: '["text-merger","excel-merger"]',
+  });
+  assert.deepEqual(store.getSnapshot().recent, ["text-tools", "qr-studio"]);
+  assert.deepEqual(store.getSnapshot().favorites, ["text-tools", "excel-merger"]);
+  store.record("text-tools");
+  assert.equal(values.get(keys.recent), '["text-tools","qr-studio"]');
+  store.toggle("text-tools");
+  assert.equal(values.get(keys.favorites), '["excel-merger"]');
+});
+
 test("invalid JSON, schema, duplicates, unknown IDs and oversized arrays stay byte-identical", () => {
   for (const kind of ['recent', 'favorites'] as const) for (const raw of ['{broken', 'null', '{}', '42', '["private.pdf"]', JSON.stringify([tools[0].id, tools[0].id]), JSON.stringify(Array(50).fill(tools[0].id))]) {
     const { store, values } = fixture({ [keys[kind]]: raw });

@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import {
   AlertTriangle,
   Archive,
@@ -705,7 +706,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     <UtilityPage toolId="video-studio" className="video-studio-page">
       <DirectEntryConfirmation open={direct.pending} onAccept={direct.accept} onReject={direct.reject} />
       {direct.acceptedPreset && <DirectEntryNotice purpose={direct.acceptedPreset.purpose} title={language === "ko" ? ({ trim: "비디오 자르기", merge: "비디오 합치기", "extract-audio": "비디오 음원 추출" })[direct.acceptedPreset.purpose] : ({ trim: "Trim video", merge: "Merge videos", "extract-audio": "Extract audio from video" })[direct.acceptedPreset.purpose]} description={language === "ko" ? (direct.acceptedPreset.purpose === "merge" ? "그룹 번호와 카드 순서대로 모든 그룹을 하나의 파일로 저장하세요." : "카드에서 저장할 구간의 시작과 끝을 조정하세요.") : (direct.acceptedPreset.purpose === "merge" ? "Save all groups as one file in group number and card order." : "Adjust each card’s start and end to choose the range to save.")} />}
-      <PageHeader eyebrow="VIDEO STUDIO" title={featureMessage(language, "video.messages.VideoStudioPage.videoStudio")} description={featureMessage(language, "video.messages.VideoStudioPage.keepAddingVideosWithoutAFileCountLimit")}>
+      <PageHeader intro={<ToolIntro toolId="video-studio" guideSlug="video.page" />} eyebrow="VIDEO STUDIO" title={featureMessage(language, "video.messages.VideoStudioPage.videoStudio")} description={featureMessage(language, "video.messages.VideoStudioPage.keepAddingVideosWithoutAFileCountLimit")}>
         <PrivacyBanner compact />
       </PageHeader>
 

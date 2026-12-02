@@ -553,6 +553,7 @@ select.ui-language-switcher.ui-compact { min-height: 30px; padding: 0 5px; font-
 .ui-tool-highlights { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: 5px; margin-top: 13px; }
 .ui-tool-highlights span { display: flex; align-items: center; gap: 4px; padding: 5px 6px; color: var(--label-secondary); background: var(--bg-muted); border-radius: 7px; font-size: 12px; font-weight: 650; }
 .ui-tool-card-foot { position: relative; z-index: 1; margin-top: auto; padding-top: 14px; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.ui-tool-intro-highlights { margin-top: 8px; align-items: center; }
 .ui-tool-card-foot .ui-tool-highlights { margin-top: 0; }
 .home-how { margin-top: 46px; }
 .home-how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }

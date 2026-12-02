@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver, usePersistentHandoffReceiver } from "../../app/useHandoffReceiver";
@@ -580,7 +581,7 @@ export function ExcelMergerPage() {
       </UtilityNotice>}
 
       <div className="contents" data-testid="excel-merger-page">
-      <PageHeader eyebrow="SPREADSHEET TOOL" title={t("excel.title")} description={t("excel.description")}>
+      <PageHeader intro={!preserveLegacyXls && <ToolIntro toolId="excel-merger" guideSlug="excel" />} eyebrow="SPREADSHEET TOOL" title={t("excel.title")} description={t("excel.description")}>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 px-3 py-1.5 text-xs font-bold text-green-800 dark:text-green-300"><span className="size-2 rounded-full bg-green-600 dark:bg-green-300" /> {t("excel.ready")}</div>
       </PageHeader>
       <PrivacyBanner compact />

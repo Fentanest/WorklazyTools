@@ -18,15 +18,12 @@ import { useTranslation } from "react-i18next";
 
 import { useUnsavedWorkGuard } from "../../app/toolState";
 
-import { PrivacyBanner } from "../../components/PrivacyBanner";
-import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
-import { PageHeader, PrimaryButton, ToggleRow } from "../../components/ui";
+import { PrimaryButton, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import {
   UtilityField,
   UtilityInput,
-  UtilityPage,
   UtilitySectionCard,
   UtilitySelect,
   UtilityTextarea,
@@ -43,7 +40,7 @@ const SEPARATORS: Record<Exclude<SeparatorPreset, "custom">, string> = {
   comma: ", ",
 };
 
-export function TextMergerPage() {
+export function TextMergerPanel() {
   const { t, i18n } = useTranslation(["features", "common"]);
   const directSequence = useRef(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -64,9 +61,9 @@ export function TextMergerPage() {
   // again. Clearing empties the state so the guard turns itself off.
   const hasFileItems = items.some((item) => item.source === "file");
   const hasEditedContent = items.some((item) => item.content.trim().length > 0);
-  useUnsavedWorkGuard("text-merger", (hasFileItems || hasEditedContent || output.length > 0) && !saved, {
+  useUnsavedWorkGuard("text-tools", (hasFileItems || hasEditedContent || output.length > 0) && !saved, {
     kind: hasFileItems ? "files" : "edits",
-    scopePath: "/tools/text-merger",
+    scopePath: "/tools/text-tools",
   });
   useEffect(() => {
     setSaved(false);
@@ -191,9 +188,7 @@ export function TextMergerPage() {
   };
 
   return (
-    <UtilityPage toolId="text-merger">
-      <PageHeader eyebrow="TEXT MERGER" title={t("features:textMerger.title")} description={t("features:textMerger.description")}><PrivacyBanner compact /></PageHeader>
-
+    <>
       <UtilitySectionCard title={t("features:textMerger.sourcesTitle")} description={t("features:textMerger.sourcesDescription")}>
         <FileInput disabled={readingFiles} aria-label={t("features:textMerger.loadTxt")} ref={fileInputRef} className="sr-only" type="file" accept=".txt,text/plain" multiple onChange={(event) => void loadFiles(event)} />
         <div className="flex flex-wrap items-center gap-2" data-testid="text-merger-add-actions">
@@ -278,9 +273,7 @@ export function TextMergerPage() {
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={clearAll}><Eraser size={16} /> {t("features:textMerger.clear")}</Button>
         </div>
       </UtilitySectionCard>
-
-      <ToolGuideWrapper slug="textMerger" />
-    </UtilityPage>
+    </>
   );
 }
 

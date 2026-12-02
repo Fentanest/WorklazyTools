@@ -15,7 +15,7 @@ const currentGuides = {
 };
 const appRoutes = extractAppRoutes(fs.readFileSync("src/app/App.tsx", "utf8"));
 const validate = (guidesData = structuredClone(currentGuides)) => validateGuidesData({ guidesData, appRoutes, expectations });
-const fixtureParagraphs = (guidesData) => guidesData.en.textMerger.blocks.find((block) => Array.isArray(block.paragraphs)).paragraphs;
+const fixtureParagraphs = (guidesData) => guidesData.en.textTools.blocks.find((block) => Array.isArray(block.paragraphs)).paragraphs;
 
 test("guide validation derives nested and isolated tool routes from App.tsx and accepts current data", () => {
   assert.ok(appRoutes.includes("/tools/document-compare/results/:pairNumber"));
@@ -60,11 +60,11 @@ test("a guide key with one validated route may use the full FAQ fallback", () =>
 
 test("a path typo and an empty selection both fail", () => {
   const guides = structuredClone(currentGuides);
-  guides.ko.textMerger.pathFaqs["/tools/text-merger-typo"] = ["faq_0"];
-  guides.en.textMerger.pathFaqs["/tools/text-merger"] = [];
+  guides.ko.textTools.pathFaqs = { "/tools/text-tools-typo": ["faq_0"] };
+  guides.en.textTools.pathFaqs = { "/tools/text-tools": [] };
   const errors = validate(guides);
-  assert.ok(errors.some((error) => error.includes("not an exact App route") && error.includes("text-merger-typo")));
-  assert.ok(errors.some((error) => error.includes("must not be empty") && error.includes("/tools/text-merger")));
+  assert.ok(errors.some((error) => error.includes("not an exact App route") && error.includes("text-tools-typo")));
+  assert.ok(errors.some((error) => error.includes("must not be empty") && error.includes("/tools/text-tools")));
 });
 
 test("normal user cautions and short sentences ending in quotes or numbers are negative controls", async (t) => {
@@ -76,7 +76,7 @@ test("normal user cautions and short sentences ending in quotes or numbers are n
     for (const sentence of sentences) {
       await t.test(`${lang}: ${sentence}`, () => {
         const guides = structuredClone(currentGuides);
-        guides[lang].textMerger.blocks.find((block) => Array.isArray(block.paragraphs)).paragraphs.push(sentence);
+        guides[lang].textTools.blocks.find((block) => Array.isArray(block.paragraphs)).paragraphs.push(sentence);
         assert.deepEqual(validate(guides), []);
       });
     }

@@ -58,20 +58,22 @@ const accentResultClasses = {
   coral: "border-[var(--brand-border)] bg-[var(--brand-soft)]",
 } satisfies Record<ToolAccent, string>;
 
-export function PageHeader({ eyebrow, title, description, children }: {
+export function PageHeader({ eyebrow, title, description, children, intro }: {
   eyebrow: string;
   title: string;
   description: string;
   children?: ReactNode;
+  intro?: ReactNode;
 }) {
   return (
-    <header data-ui-component="page-header" className="ui-page-header mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
-      <div className="min-w-0">
+    <header data-ui-component="page-header" className={cn("ui-page-header mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6", intro && "min-[821px]:flex-wrap min-[821px]:gap-y-0!")}>
+      <div className={cn("min-w-0", intro && "min-[821px]:basis-0 min-[821px]:grow")}>
         <p className="mb-2 text-sm font-extrabold tracking-[.14em] text-muted-foreground">{eyebrow}</p>
         <h1 className="font-heading text-4xl font-medium tracking-tight sm:text-5xl">{title}</h1>
         <p className="ui-page-description mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">{description}</p>
       </div>
       {children}
+      {intro && <div className="w-full basis-full empty:hidden max-[821px]:hidden">{intro}</div>}
     </header>
   );
 }

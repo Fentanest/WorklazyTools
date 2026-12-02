@@ -687,9 +687,9 @@ async function run() {
     // persistent entry exactly like the reviewer's condition.
     if (!skipCase("G3-3-guard-next-back-dialog")) {
       const { page, context } = await newPage(browser);
-      await page.goto(`${baseUrl}/en/tools/text-merger/`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/en/tools/text-tools/?tab=merge`, { waitUntil: "networkidle" });
       await page.locator("[data-ui-component='tool-guide']").waitFor();
-      await page.locator("textarea:not([readonly])").first().fill("guard-persistent");
+      await page.getByTestId("text-merger-editor").locator("textarea").fill("guard-persistent");
       await page.waitForTimeout(500);
       // Back with unsaved edits → guard dialog (consumes the guard entry).
       await page.evaluate(() => window.history.back());
@@ -804,13 +804,13 @@ async function run() {
       await waitForTrue(() => workerMode === "held");
       await page.evaluate(() => {
         const anchor = document.createElement("a");
-        anchor.href = "/en/tools/text-merger";
+        anchor.href = "/en/tools/text-tools?tab=merge";
         document.body.append(anchor);
         anchor.click();
         anchor.remove();
       });
       await page.locator("[data-testid='unsaved-leave']").click();
-      await page.locator("textarea:not([readonly])").first().waitFor({ timeout: 60000 });
+      await page.getByTestId("text-merger-editor").locator("textarea").waitFor({ timeout: 60000 });
       await waitUnload(page, false); // leave releases the guard (after the guard effect flushes)
       workerMode = "pass";
       gateWaiters.splice(0).forEach((release) => release());
@@ -820,7 +820,7 @@ async function run() {
       await waitUnload(page, false); // guard stays released after resume
       const slot = await tryPeekSlot(page);
       if (slot.available) assert.equal(slot.slot, null, "G4-1: no resurrected handoff slot (dev)");
-      assert.equal(page.url().includes("/tools/text-merger"), true, "G4-1: stays on the destination tool");
+      assert.equal(page.url().includes("/tools/text-tools?tab=merge"), true, "G4-1: stays on the destination tool");
       results.push({ case: "G4-1-leave-during-retry" });
       await context.close();
     }

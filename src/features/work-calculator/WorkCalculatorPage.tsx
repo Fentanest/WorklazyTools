@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -33,7 +34,6 @@ export function WorkCalculatorPage() {
   const [excludedOpen, setExcludedOpen] = useState(false);
   const [excludedPage, setExcludedPage] = useState(0);
   const [eventsOpen, setEventsOpen] = useState(true);
-  const [guideOpen, setGuideOpen] = useState(false);
 
   const messageForError = useCallback((reason: unknown) => {
     const error = reason as { code?: WorkDateErrorCode; field?: WorkDateField; value?: string };
@@ -120,7 +120,7 @@ export function WorkCalculatorPage() {
   const eventKind = (event: LeaveEvent) => t(`work.eventKinds.${event.kind}`);
 
   return <UtilityPage toolId="work-calculator" className="work-calculator-page">
-    <PageHeader eyebrow="WORK CALCULATOR" title={t("work.title")} description={t("work.description")} />
+    <PageHeader intro={<ToolIntro toolId="work-calculator" guideSlug="work" />} eyebrow="WORK CALCULATOR" title={t("work.title")} description={t("work.description")} />
     <section className="work-core" aria-label={t("work.title")} data-testid="work-core">
       <div className="work-mode" data-testid="work-mode"><SegmentedControl value={mode} onChange={setMode} label={t("work.modeLabel")} options={[{ value: "business", label: t("work.businessMode") }, { value: "leave", label: t("work.leaveMode") }]} /></div>
       <div className="work-core-grid">
@@ -222,11 +222,11 @@ export function WorkCalculatorPage() {
       </> : <p className="work-help">{state.error}</p>}
     </section></div>
     <WorkPlanningPanels custom={custom} language={language} />
-    <details className="work-details work-guide" open={guideOpen} onToggle={event => setGuideOpen(event.currentTarget.open)}><summary>{t("work.guide")}</summary>{guideOpen && <ToolGuideWrapper slug="work"><div className="work-sources"><h3>{t("work.sources")}</h3><ul>
+    <ToolGuideWrapper slug="work"><div className="work-sources"><h3>{t("work.sources")}</h3><ul>
       <li><a href="https://www.law.go.kr/법령/근로기준법" target="_blank" rel="noreferrer">{t("work.sourceLaw")}</a></li>
       <li><a href="https://www.moel.go.kr/policy/policydata/view.do?bbs_seq=20180600335" target="_blank" rel="noreferrer">{t("work.sourceLeaveGuide")}</a></li>
       <li><a href="https://www.moel.go.kr/news/enews/report/enewsView.do?bbs_id=12&news_seq=13052&pageIndex=1&searchField=3" target="_blank" rel="noreferrer">{t("work.sourceAccrual")}</a></li>
       <li><a href="https://www.mpm.go.kr/mpm/info/infoService/BizService02/" target="_blank" rel="noreferrer">{t("work.sourceHolidays")}</a></li>
-    </ul></div></ToolGuideWrapper>}</details>
+    </ul></div></ToolGuideWrapper>
   </UtilityPage>;
 }

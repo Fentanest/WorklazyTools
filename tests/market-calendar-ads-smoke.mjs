@@ -45,7 +45,7 @@ try {
     };
     try {
       const transition = mode === 'ready-to-missing' || mode === 'other-tool-to-missing';
-      await page.goto(`${origin}/en/tools/${mode === 'other-tool-to-missing' ? 'text-merger' : 'market-calendar'}/`);
+      await page.goto(`${origin}/en/tools/${mode === 'other-tool-to-missing' ? 'text-tools' : 'market-calendar'}/`);
       if (mode !== 'other-tool-to-missing') await page.locator('[data-tool-page="market-calendar"]').waitFor();
       let initial;
       if (mode === 'ready' || transition) {

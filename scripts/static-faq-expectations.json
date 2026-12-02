@@ -64,8 +64,8 @@
     "ko": "한 그룹의 영상 구간을 다른 그룹에도 적용할 수 있나요?",
     "en": "Can I apply one group's video ranges to other groups?"
   },
-  "/tools/text-merger": {
-    "slug": "text-merger",
+  "/tools/text-tools": {
+    "slug": "text-tools",
     "ko": "직접 입력을 TXT 파일 사이에 놓을 수 있나요?",
     "en": "Can pasted text be placed between TXT files?"
   },

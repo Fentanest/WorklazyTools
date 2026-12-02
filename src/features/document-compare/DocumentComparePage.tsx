@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { navigateWithDocumentHandoff, stageDocumentHandoff } from "../../app/documentHandoff";
 import { withSiteBasePath } from "../../app/siteBasePath";
 import { hasAdScriptPresent } from "../../app/adEligibility";
@@ -285,7 +286,7 @@ export function DocumentComparePage() {
       </div>
     </UtilityNotice>}
     {hasFiles && <UtilityNotice kind="info" className="mb-3" data-handoff-order>{ht("u5CompareHandoff.order")}</UtilityNotice>}
-      <PageHeader eyebrow="DOCUMENT TOOL" title={L("문서 비교", "Document Compare")} description={L("DOCX·DOC 또는 HWP·HWPX 문서 쌍을 같은 메뉴에서 정확히 비교하세요.", "Compare DOCX/DOC or HWP/HWPX document pairs accurately from one tool.")}>
+      <PageHeader intro={<ToolIntro toolId="document-compare" guideSlug="documentCompare" />} eyebrow="DOCUMENT TOOL" title={L("문서 비교", "Document Compare")} description={L("DOCX·DOC 또는 HWP·HWPX 문서 쌍을 같은 메뉴에서 정확히 비교하세요.", "Compare DOCX/DOC or HWP/HWPX document pairs accurately from one tool.")}>
         <div className="mb-1 flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-sm font-bold text-green-700 shadow-sm dark:text-green-300"><span className="size-2 rounded-full bg-green-600 shadow-[0_0_0_3px_rgba(34,197,94,.13)]" /> {L("서버 전송 없이 비교", "Compare without server uploads")}</div>
       </PageHeader>
       <PrivacyBanner compact />

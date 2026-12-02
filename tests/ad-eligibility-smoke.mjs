@@ -275,7 +275,7 @@ async function scenarioS1(browser, server) {
       const tracked = await newTrackedContext(browser, server, { consent });
       const mark = server.state.requests.length;
       try {
-        await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+        await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
         await waitReady(tracked.page);
         await tracked.page.waitForFunction(() => window.__wlAdStub?.loads === 1);
         const obs = await observe(tracked.page);
@@ -298,7 +298,7 @@ async function checkS2(browser, server, lang) {
   const tracked = await newTrackedContext(browser, server, { consent: "granted" });
   const mark = server.state.requests.length;
   try {
-    await tracked.page.goto(`${server.url}/${lang}/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+    await tracked.page.goto(`${server.url}/${lang}/tools/text-tools/`, { waitUntil: "domcontentloaded" });
     await waitReady(tracked.page);
     await tracked.page.waitForFunction(() => window.__wlAdStub?.loads === 1);
     const obs = await observe(tracked.page);
@@ -326,7 +326,7 @@ async function scenarioS3(browser, server) {
     const mark = server.state.requests.length;
     try {
       const t0 = Date.now();
-      await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await tracked.page.waitForSelector(".tool-route-loading", { timeout: 15_000 });
       const tLoading = Date.now();
       const during = await observe(tracked.page);
@@ -381,7 +381,7 @@ async function scenarioS4(browser, server) {
       window.addEventListener("beforeunload", () => record("beforeunload"));
     });
     try {
-      await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       // S4: After chunk fails → recovery reload fails → error boundary navigates to /error
       // Wait for either: [data-route-error] on same page OR URL change to /error page
       try {
@@ -444,7 +444,7 @@ async function moveToPublic(browser, server, { lang, target, tag }) {
   // Ordinary tool changes stay in one document; the loaded provider script is reused.
   resetServer(server);
   const tracked = await newTrackedContext(browser, server, { consent: "granted" });
-  const from = `${server.url}/${lang}/tools/text-merger/`;
+  const from = `${server.url}/${lang}/tools/text-tools/`;
   await tracked.page.goto(from, { waitUntil: "domcontentloaded" });
   await waitReady(tracked.page);
   const before = await observe(tracked.page);
@@ -489,7 +489,7 @@ async function scenarioS6S7(browser, server) {
     { lang: "en", target: "/tools/pdf-editor", tag: "S6-en-pdf-root" },
   ];
   // Only the exact /tools/pdf-editor/merge route lacks an SPA link (sidebar
-  // catalog, /{lang}/tools/ index, text-merger page, and the pdf-editor
+  // catalog, /{lang}/tools/ index, text-tools page, and the pdf-editor
   // internal nav all lack it). The PDF path family IS reachable via the
   // /tools/pdf-editor root NavLink, covered by S6-ko/en-pdf-root below.
   // Direct entry is covered by S8 (KO root/ocr, EN merge).
@@ -497,7 +497,7 @@ async function scenarioS6S7(browser, server) {
     resetServer(server);
     const tracked = await newTrackedContext(browser, server, { consent: "granted" });
     try {
-      await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await waitReady(tracked.page);
       const onTool = await tracked.page.locator('a[href$="/tools/pdf-editor/merge"]').count();
       await tracked.page.goto(`${server.url}/ko/tools/`, { waitUntil: "domcontentloaded" });
@@ -538,7 +538,7 @@ async function scenarioS6S7(browser, server) {
     const docsBefore = docCommits.length;
     try {
       await page.goBack({ timeout: 30_000 });
-      await page.waitForURL(/\/tools\/text-merger/, { timeout: 30_000 });
+      await page.waitForURL(/\/tools\/text-tools/, { timeout: 30_000 });
       await waitReady(page, 30_000);
       const obs = await observe(page);
       assert.equal(docCommits.length, docsBefore, "S7: ordinary back navigation stays in the same document");
@@ -651,7 +651,7 @@ async function readS9State(tracked) {
 async function setupS9Source(tracked, server, { work = true, ads = true } = {}) {
   resetServer(server);
   const requestMark = server.state.requests.length;
-  await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+  await tracked.page.goto(`${server.url}/ko/tools/text-tools/?tab=merge`, { waitUntil: "domcontentloaded" });
   await waitReady(tracked.page);
   if (ads) await tracked.page.waitForFunction(() => document.querySelectorAll("script[data-worklazy-adsense]").length === 1 && window.__wlAdStub?.loads === 1);
   const initial = await readS9State(tracked);
@@ -1085,7 +1085,7 @@ async function scenarioS10(browser, server) {
       viewport: devices["Pixel 7"].viewport,
     });
     try {
-      await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+      await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
       await waitReady(tracked.page);
       const buttons = await tracked.page.locator("main button").allInnerTexts();
       const obs = await observe(tracked.page);
@@ -1399,7 +1399,7 @@ async function main() {
       let detail = {};
       let obs = null;
       try {
-        await tracked.page.goto(`${server.url}/ko/tools/text-merger/`, { waitUntil: "domcontentloaded" });
+        await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
         await waitReady(tracked.page);
         obs = await observe(tracked.page);
         try {

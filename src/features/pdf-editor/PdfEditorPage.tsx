@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { downloadRetainedPdf } from "./retainedPdfDownload";
 import type { PdfOrganizePreset } from "./pdfOrganizeDirect";
 import type { PdfConvertPreset } from "./pdfConvertDirect";
@@ -192,10 +193,11 @@ export function PdfEditorPage(props: PdfEditorPageProps) {
   const language = useAppLanguage();
   const page = featureResource<PdfPageCopy>(language, "pdf.page");
   const definition = page.modes[mode];
+  const guideSlug = mode === "convert" ? "pdfEditor.convert" : "pdfEditor.standard";
   return (
     <UtilityPage toolId="pdf-editor" className={`max-w-none${mode === "organize" ? " max-[820px]:pb-[calc(170px+env(safe-area-inset-bottom))]" : ""}`}>
       <div className="pdf-tool-page" data-pdf-mode={mode}>
-        <PageHeader eyebrow={definition.eyebrow} title={definition.title} description={definition.description}>
+        <PageHeader intro={<ToolIntro toolId="pdf-editor" guideSlug={guideSlug} />} eyebrow={definition.eyebrow} title={definition.title} description={definition.description}>
           <PrivacyBanner compact />
         </PageHeader>
 
@@ -205,7 +207,7 @@ export function PdfEditorPage(props: PdfEditorPageProps) {
         {mode === "finish" && <FinishHandoffHost preset={props.finishPreset} />}
         {mode === "convert" && <PdfConvertPanel preset={props.convertPreset} />}
 
-        <PdfGuide mode={mode} />
+        <ToolGuideWrapper slug={guideSlug} />
       </div>
     </UtilityPage>
   );
@@ -867,10 +869,4 @@ function PdfModeNavigation({ mode, labels, ariaLabel, language }: {
       {overflow.right && <span aria-hidden="true" data-scroll-cue-side="right" className="pointer-events-none absolute inset-y-1 right-0 w-12 rounded-r-2xl bg-gradient-to-l from-background via-background/90 to-transparent" />}
     </div>
   );
-}
-
-function PdfGuide({ mode }: { mode: PdfToolMode }) {
-  const language = useAppLanguage();
-  const page = featureResource<PdfPageCopy>(language, "pdf.page");
-  return <ToolGuideWrapper slug={mode === "convert" ? "pdfEditor.convert" : "pdfEditor.standard"} />;
 }

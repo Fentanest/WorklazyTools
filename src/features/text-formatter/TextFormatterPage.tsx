@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { Braces, CodeXml, Copy, Database, Minimize2, WandSparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +60,7 @@ export function TextFormatterPage() {
 
   return (
     <UtilityPage toolId="text-formatter">
-      <PageHeader eyebrow="FORMATTER" title={t("features:formatter.title")} description={t("features:formatter.description")}><PrivacyBanner compact /></PageHeader>
+      <PageHeader intro={<ToolIntro toolId="text-formatter" guideSlug="formatter" />} eyebrow="FORMATTER" title={t("features:formatter.title")} description={t("features:formatter.description")}><PrivacyBanner compact /></PageHeader>
       <UtilitySectionCard title={t("features:formatter.settings")}>
         <div className="flex items-end justify-between gap-3 max-[620px]:flex-col max-[620px]:items-stretch" data-testid="formatter-settings">
           <div className="w-full max-w-[500px] flex-1"><SegmentedControl value={kind} onChange={(value) => { setKind(value); setError(""); setWarning(""); }} label={t("features:formatter.formatLabel")} options={[{ value: "json", label: "JSON" }, { value: "sql", label: "SQL" }, { value: "xml", label: "XML" }]} /></div>

@@ -1,3 +1,4 @@
+import { ToolIntro } from "../../components/ToolIntro";
 import { hasDocumentHandoff, navigateWithDocumentHandoff, stageDocumentHandoff, takeDocumentHandoff } from "../../app/documentHandoff";
 import { hasAdScriptPresent } from "../../app/adEligibility";
 import { acceptsFile } from "../../app/fileAccepts";
@@ -339,7 +340,7 @@ export function HwpEditorPage() {
         </div>
       </UtilityNotice>}
       {!documentOpen && <>
-        <PageHeader eyebrow="HWP EDITOR" title={t("hwpEditor.title")} description={t("hwpEditor.description")}>
+        <PageHeader intro={!documentOpen && <ToolIntro toolId="hwp-editor" guideSlug="hwpEditor" />} eyebrow="HWP EDITOR" title={t("hwpEditor.title")} description={t("hwpEditor.description")}>
           <PrivacyBanner compact />
         </PageHeader>
 
