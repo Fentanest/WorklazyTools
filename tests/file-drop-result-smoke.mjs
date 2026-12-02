@@ -20,7 +20,23 @@ try {
  await page.locator('input[type=file]').nth(0).setInputFiles(`${out}/before.docx`);
  await page.locator('input[type=file]').nth(1).setInputFiles(`${out}/after.docx`);
  await page.getByRole('button',{name:'Compare 1 document pairs',exact:true}).click();
- await page.getByTestId('document-view-result').click();
+ const viewResult = page.getByTestId('document-view-result');
+ // Like document-result-entry.mjs, wait for worker results separately from UI actions.
+ // A fresh context must initialize Pyodide 0.29.4 (WASM and the Python standard library).
+ try {
+   await viewResult.waitFor({ timeout: 120_000 });
+ } catch (error) {
+   const state = await page.evaluate(() => ({
+     progress: [...document.querySelectorAll('[role="progressbar"]')].map(bar => ({
+       value: bar.getAttribute('aria-valuenow'),
+       label: bar.getAttribute('aria-label') || bar.textContent,
+     })),
+     alerts: [...document.querySelectorAll('[role="alert"]')].map(alert => alert.textContent),
+   })).catch(() => 'page state unavailable');
+   console.error('Comparison worker state', state);
+   throw error;
+ }
+ await viewResult.click();
  await page.getByTestId('document-page-view').waitFor();
  // Exercise the production ad-bearing document boundary without loading a provider.
  await page.evaluate(() => { if (!document.querySelector('script[data-worklazy-adsense]')) { const script=document.createElement('script');script.type='application/json';script.dataset.worklazyAdsense='true';script.textContent='{}';document.head.append(script); } });

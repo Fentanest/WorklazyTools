@@ -4,7 +4,11 @@
 
 ## 0. 기본 실행 표면 — Paseo (2026-11-09 사용자 지시로 herdr 에서 전환)
 
-사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), Codex(Sol·Astra·Terra), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」). 총괄과 Neon은 Paseo 가 주입한 MCP 도구(`create_agent`·`send_agent_prompt` 등)로 발주한다. Neon(antigravity)도 이 도구로 하위 작업자를 띄울 수 있다(2026-11-27 safetyreport Neon 세션 실측). 헤드리스 `codex exec`·companion `--background`·`agy -p`·`opencode run`·`nohup`, Claude `Agent` 서브에이전트로 다른 모델 몫을 대신 돌리는 방식은 기본 경로가 아니다. Paseo 를 쓸 수 없을 때(Paseo MCP 도구 없음, daemon 장애)만 §2~§5의 기존 경로를 쓰고 그 이유를 작업 기록에 남긴다.
+사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), Codex(Sol·Astra·Terra), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
+
+총괄 Claude는 Paseo MCP 도구(`create_agent`·`send_agent_prompt` 등)로 발주한다. Paseo 0.16.2의 내장 `antigravity-provider` 플러그인은 `process.ts`의 `driverArgs`에서 `mcpServers`를 넘기지 않아 Neon(antigravity) 세션에는 `mcp__paseo__*` 도구가 없다(2026-12-02 조사). Neon은 셸에서 `paseo workspace create`와 `paseo run --no-wait`로 하위 작업자를 띄운다. 2026-11-27 safetyreport Neon도 이 CLI 경로를 사용했다. `ultrafast` 등 `settings.features`가 필요하면 총괄이 `create_agent`로 설정하여 띄우거나, Neon이 CLI로 생성한 세션에 총괄이 `update_agent`로 설정한 뒤 작업서를 전달한다.
+
+헤드리스 `codex exec`·companion `--background`·`agy -p`·`opencode run`·`nohup`, Claude `Agent` 서브에이전트로 다른 모델 몫을 대신 돌리는 방식은 기본 경로가 아니다. daemon 장애 등으로 Paseo 자체를 쓸 수 없을 때만 §2~§5의 기존 경로를 쓰고 그 이유를 작업 기록에 남긴다.
 
 **권한 — 사용자 명시 승인(2026-10-26: "권한 차단당하지 말고", opencode 호출 포함).** 권한 질문이나 샌드박스 때문에 작업자가 멈추거나, 질문이 자동 거부돼 빈 결과로 끝나지 않도록 아래 모드로 시작한다. 모델은 항상 명시한다.
 
@@ -76,7 +80,9 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 **대리(임시) 총괄 Neon(`neon-deputy`)**
 - Claude 총괄이 없을 때 띄운다. `.team/HANDOFF.md`·`ledger.md` 를 읽고 실제 상태와 대조한 뒤 위 「총괄」 순서를 그대로 한다. 자기가 검수한 묶음은 자기가 감사하지 않는다. Claude 총괄이 돌아오면 `HANDOFF.md` 로 인계한다.
 
-**아직 이 저장소에서 확인하지 않은 것** — 첫 묶음에서 확인하고 이 칸을 고친다: Neon 이 하위 작업자의 완료 알림을 받는지, 묶음 Neon 이 `neon-ops` 에게 `send_agent_prompt` 로 직접 요청을 보내는지, `gemini-4-hydrogen-high` 가 조사에서 정상으로 뜨는지.
+**이 저장소에서 확인한 것** — 2026-12-02에 Paseo 0.16.2의 antigravity 세션 MCP 미주입, Neon의 CLI 발주, `gemini-4-hydrogen-high` 조사 세션 정상 기동을 확인했다.
+
+**아직 이 저장소에서 확인하지 않은 것** — Neon의 CLI 발주 시 하위 작업자 완료 알림 수신과 묶음 Neon의 `neon-ops` 직접 요청 경로.
 
 ### Gemini(agy) 메모리 주의·빈 결과
 

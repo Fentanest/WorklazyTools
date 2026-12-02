@@ -488,7 +488,7 @@ test("XLSX cleaner output sanitizes preserved number formats without changing sa
 });
 
 test("worker watchdog reports the active rule while user cancellation remains AbortError", async () => {
-  const stalled = fakeWorker((worker) => setTimeout(() => worker.emit({ type: "rule-start", ruleId: rid(20), progress: 10 }), 1));
+  const stalled = fakeWorker((worker) => queueMicrotask(() => worker.emit({ type: "rule-start", ruleId: rid(20), progress: 10 })));
   await assert.rejects(runModuleWorker(() => stalled as unknown as Worker, {}, {
     inactivityTimeoutMs: 15, timeoutMessage: "timed out", canceledMessage: "canceled", startErrorMessage: "start", resultErrorMessage: "result",
   }), (error: unknown) => error instanceof Error && (error as Error & { code?: string; ruleId?: string }).code === "WORKER_TIMEOUT" && (error as Error & { ruleId?: string }).ruleId === rid(20));
