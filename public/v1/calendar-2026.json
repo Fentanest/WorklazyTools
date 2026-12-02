@@ -27395,9 +27395,14 @@
         "quote": "Opens: 9:30 am Eastern Time Zone; Closes: 4:00 pm Eastern Time Zone"
       },
       {
+        "id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
+        "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
+        "quote": "For Nasdaq, pre-market trading hours are 4:00 am to 9:30 am, Eastern Time Zone. After hours runs from 4:00 pm to 8:00 pm, Eastern Time Zone."
+      },
+      {
         "id": "nasdaq-notice-eta2026-38",
         "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-38",
-        "quote": "Effective August 10, 2026, The Nasdaq Stock Market"
+        "quote": "Saturday UAT production testing will be available on August 8th."
       }
     ],
     "reason": null,
@@ -41103,7 +41108,7 @@
       },
       {
         "code": "after",
-        "start": "16:00:00",
+        "start": "13:00:00",
         "end": "17:00:00",
         "tz": "America/New_York"
       }
@@ -41114,6 +41119,11 @@
         "id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
         "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
         "quote": "Early CloseNovember 27, 20261:00 p.m."
+      },
+      {
+        "id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
+        "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
+        "quote": "For Nasdaq, pre-market trading hours are 4:00 am to 9:30 am, Eastern Time Zone."
       },
       {
         "id": "nasdaq-notice-eta2026-69",
@@ -41133,7 +41143,22 @@
       {
         "id": "nasdaq-notice-eta2026-69",
         "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
-        "quote": "Nasdaq U.S. Equities"
+        "quote": "5:00 p.m."
+      },
+      {
+        "id": "nasdaq-notice-eta2026-69",
+        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
+        "quote": "8:00 p.m."
+      },
+      {
+        "id": "nasdaq-rule-fr-2026-07259",
+        "url": "https://www.federalregister.gov/documents/full_text/html/2026/04/15/2026-07259.html",
+        "quote": "Rule Equity 1, Section 1(a)(9) (defining the term “Market Hours” as the period of time beginning at 9:30 a.m. ET and ending at 4:00 p.m. ET or such earlier time as may be designated by Nasdaq on a day when Nasdaq closes early)."
+      },
+      {
+        "id": "nasdaq-rule-fr-2026-07259",
+        "url": "https://www.federalregister.gov/documents/full_text/html/2026/04/15/2026-07259.html",
+        "quote": "Rule Equity 1, Section 1(a)(9) (defining the term “Post-Market Hours” as the period of time beginning immediately after the end of Market Hours and ending at 8:00 p.m. ET)."
       },
       {
         "id": "nasdaq-notice-eta2026-69",
@@ -41144,16 +41169,6 @@
         "id": "nasdaq-notice-eta2026-69",
         "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
         "quote": "EARLY CLOSING TIME (ET)"
-      },
-      {
-        "id": "nasdaq-notice-eta2026-69",
-        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
-        "quote": "5:00 p.m."
-      },
-      {
-        "id": "nasdaq-notice-eta2026-69",
-        "url": "https://www.nasdaqtrader.com/TraderNews.aspx?id=ETA2026-69",
-        "quote": "8:00 p.m."
       }
     ],
     "reason": null,
