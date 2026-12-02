@@ -23,7 +23,7 @@ export function documentReadiness(
   pathname: string,
   markers: { redactor: boolean; office: boolean; excel: boolean },
   isolated: boolean,
-  search = "",
+  _search = "",
   controllerScriptUrl = "",
   baseUrl = "/",
 ): DocumentReadiness {
@@ -32,7 +32,6 @@ export function documentReadiness(
   const redactor = path === "/tools/document-redactor";
   const office = path === "/tools/office-editor/app" || path === "/tools/pdf-converter/document-to-pdf";
   const excel = path === "/tools/excel-merger/xls-preserve";
-  if (path === "/tools/office-editor" && new URLSearchParams(search).get("guide") !== "1") return "navigation";
   if (redactor !== markers.redactor || office !== markers.office || excel !== markers.excel) return "navigation";
   if (office || excel) {
     const expectedWorkerPath = `${withSiteBasePath(pathname, baseUrl).replace(/\/+$/, "")}/coi-serviceworker.js`;

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, devices } from "playwright";
+import { generatorTemplate } from "./helpers/document-generator-fixtures.mjs";
 import { startRecoveryServer } from "./recovery-server.mjs";
 import {
   ADSENSE_SCRIPT_URL,
@@ -572,8 +573,9 @@ const S8_ENTRIES = [
   { path: "/en/tools/image-compare/" },
   { path: "/en/tools/folder-compare/" },
 
-  { path: "/ko/tools/office-editor/app/" },
-  { path: "/ko/tools/excel-merger/xls-preserve/" },
+  { path: "/ko/tools/office-editor/", landing: true, expectAds: true },
+  { path: "/ko/tools/office-editor/app/", expectAds: false },
+  { path: "/ko/tools/excel-merger/xls-preserve/", expectAds: false },
   { path: "/ko/tools/document-redactor/" },
   { path: "/en/tools/pdf-editor/merge/" },
   { path: "/en/tools/document-compare/" },
@@ -605,6 +607,12 @@ async function scenarioS8(browser, server) {
         const expectAds = entry.expectAds !== false;
         assert.equal(obs.scripts, expectAds ? 1 : 0, `${tag}: ready public pages request one ad script; unavailable/expired pages request none`);
         assert.equal(tracked.counters.stub, expectAds ? 1 : 0, `${tag}: exact ad stub count`);
+        if (entry.landing) {
+          assert.equal(new URL(obs.url).pathname, entry.path, "Office introduction stays on its own route");
+          assert.equal(await tracked.page.locator('[data-testid="office-landing-drop"]').count(), 1);
+          assert.equal(await tracked.page.locator('[data-ui-component="tool-guide"]').count(), 1);
+          assert.equal(tracked.docCommits.length, 1);
+        }
         assert.ok(!is404Title, `${tag}: the app must boot (got 404 document title)`);
         if (entry.expiredMarker) {
           assert.ok(expired >= 1, `${tag}: session-expired notice must be shown`);
@@ -1126,6 +1134,141 @@ async function scenarioS11(browser, server) {
   })];
 }
 
+async function scenarioOptIn(browser, server) {
+  const results = [];
+  for (const pathname of ["/ko/does-not-exist-test/", "/does-not-exist-test/", "/xx/does-not-exist/", "/404.html", "/ko/contact/", "/ko/privacy/", "/ko/terms/", "/ko/licenses/", "/ko/about/", "/ko/tools/?from=audio&do=compare"]) {
+    results.push(await runCase(`opt-in ${pathname}`, async () => {
+      const tracked = await newTrackedContext(browser, server, {
+        serviceWorkers: "block",
+        viewport: pathname === "/404.html" ? { width: 390, height: 844 } : null,
+      });
+      const { page, counters } = tracked;
+      try {
+        const response = await page.goto(`${server.url}${pathname}`, { waitUntil: "domcontentloaded" });
+        const unknown = pathname.includes("does-not-exist") || pathname === "/404.html";
+        const expectedAds = pathname === "/ko/about/" ? 1 : 0;
+        if (unknown) {
+          assert.equal(response.status(), pathname === "/404.html" ? 200 : 404);
+          await page.getByRole("heading", { name: "페이지를 찾을 수 없습니다", exact: true }).waitFor();
+          await page.waitForFunction(() => document.querySelector('meta[name="robots"]')?.content === "noindex, nofollow");
+          assert.equal(await page.locator('link[rel="canonical"]').count(), 0);
+          assert.equal(await page.locator('script[data-worklazy-google-analytics], script[data-worklazy-naver-analytics]').count(), 0);
+          assert.equal(counters.blockedAnalytics, 0);
+          if (pathname === "/404.html") await screenshot(page, "opt-in-404-mobile");
+        } else if (expectedAds) {
+          await page.waitForFunction(() => window.__wlAdStub?.loads === 1);
+        } else {
+          await page.locator("#main-content [data-ad-unavailable]").waitFor();
+        }
+        assert.equal(page.url(), server.url + pathname);
+        assert.equal(tracked.docCommits.length, 1);
+        assert.equal(await page.locator("script[data-worklazy-adsense]").count(), expectedAds);
+        assert.equal(counters.attempt, expectedAds);
+        assertNoRealNetwork(counters, pathname);
+        return { counters: counterSnapshot(counters) };
+      } finally {
+        await tracked.context.close();
+      }
+    }));
+  }
+
+  results.push(await runCase("opt-in PDF alias requests once at destination", async () => {
+    const tracked = await newTrackedContext(browser, server, { serviceWorkers: "block" });
+    const { page, counters } = tracked;
+    try {
+      await Promise.all([
+        page.waitForRequest("https://ads-partners.coupang.com/g.js"),
+        (async () => {
+          await page.goto(`${server.url}/ko/tools/pdf-editor/convert/`, { waitUntil: "domcontentloaded" });
+          await page.waitForURL(url => /^\/ko\/tools\/pdf-converter\/pdf-to-document\/?$/.test(url.pathname));
+          await page.waitForFunction(() => window.__wlAdStub?.loads === 1);
+          await page.evaluate(() => document.querySelector(".coupang-banner")?.scrollIntoView());
+        })(),
+      ]);
+      const coupangRequests = () => counters.log.filter(entry => entry.url === "https://ads-partners.coupang.com/g.js").length;
+      await page.locator(".coupang-banner").waitFor({ state: "detached" });
+      assert.equal(counters.attempt, 1);
+      assert.equal(coupangRequests(), 1);
+      assertNoRealNetwork(counters, "PDF alias");
+      return { counters: counterSnapshot(counters), coupangRequests: coupangRequests() };
+    } finally {
+      await tracked.context.close();
+    }
+  }));
+
+  results.push(await runCase("opt-in FolioTrace SPA error removes Auto Ads DOM", async () => {
+    const tracked = await newTrackedContext(browser, server, { serviceWorkers: "block" });
+    const { page, counters } = tracked;
+    try {
+      await page.route("**/data/foliotrace/v1/manifest.json", route => route.fulfill({ status: 503 }));
+      await page.goto(`${server.url}/ko/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__wlAdStub?.loads === 1);
+      await page.locator('.sidebar a[href="/ko/tools/foliotrace"]').click();
+      await page.waitForFunction(() => document.querySelector(".foliotrace-page .foliotrace-state-actions [role=alert]")
+        && !document.querySelector("script[data-worklazy-adsense]"));
+      assert.equal(tracked.docCommits.length, 2);
+      assert.equal(await page.locator("script[data-worklazy-adsense], .wl-ad-stub-marker, .coupang-banner").count(), 0);
+      assert.equal(counters.attempt, 1);
+      assertNoRealNetwork(counters, "FolioTrace error");
+      return { counters: counterSnapshot(counters), docCommits: tracked.docCommits };
+    } finally {
+      await tracked.context.close();
+    }
+  }));
+
+  results.push(await runCase("opt-in typed search pauses and URL-only empty results replace the document", async () => {
+    const tracked = await newTrackedContext(browser, server, { serviceWorkers: "block" });
+    const { page, counters } = tracked;
+    try {
+      await page.goto(`${server.url}/ko/tools/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__wlAdStub?.loads === 1);
+      const input = page.getByTestId("tools-search-input");
+      await input.fill("zz-no-tool-matches-zz");
+      await page.waitForFunction(() => window.adsbygoogle?.pauseAdRequests === 1 && !document.querySelector(".coupang-banner"));
+      assert.equal(await input.inputValue(), "zz-no-tool-matches-zz");
+      await input.clear();
+      await page.waitForFunction(() => window.adsbygoogle?.pauseAdRequests === 0);
+      assert.equal(tracked.docCommits.length, 1);
+      await page.getByTestId("tools-from-filter").selectOption("audio");
+      await page.getByTestId("tools-do-filter").selectOption("compare");
+      await page.waitForFunction(() => location.search === "?from=audio&do=compare"
+        && document.querySelector(".empty-search") && !document.querySelector("script[data-worklazy-adsense]"));
+      assert.equal(tracked.docCommits.length, 2);
+      assert.equal(await page.locator(".wl-ad-stub-marker, .coupang-banner").count(), 0);
+      assert.equal(counters.attempt, 1);
+      assertNoRealNetwork(counters, "zero-result search and filters");
+      return { counters: counterSnapshot(counters), docCommits: tracked.docCommits };
+    } finally {
+      await tracked.context.close();
+    }
+  }));
+
+  results.push(await runCase("opt-in live comparison result keeps in-memory documents", async () => {
+    const tracked = await newTrackedContext(browser, server, { serviceWorkers: "block" });
+    const { page, counters } = tracked;
+    try {
+      await page.goto(`${server.url}/en/tools/document-compare/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__wlAdStub?.loads === 1);
+      const docx = Buffer.from(generatorTemplate());
+      for (const [index, name] of ["before.docx", "after.docx"].entries()) {
+        await page.locator("input[type=file]").nth(index).setInputFiles({ name, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: docx });
+      }
+      await page.getByRole("button", { name: "Compare 1 document pairs", exact: true }).click();
+      await page.getByTestId("document-view-result").click();
+      await page.getByTestId("document-page-view").waitFor();
+      await page.waitForFunction(() => window.adsbygoogle?.pauseAdRequests === 1 && !document.querySelector(".coupang-banner"));
+      assert.equal(tracked.docCommits.length, 1);
+      assert.equal(counters.attempt, 1);
+      assertNoRealNetwork(counters, "live comparison result");
+      return { counters: counterSnapshot(counters), docCommits: tracked.docCommits };
+    } finally {
+      await tracked.context.close();
+    }
+  }));
+
+  return results;
+}
+
 const STUB_EXPECTATION_MESSAGE = "S2-discrimination: stub expected (should fail with stub disabled)";
 
 function isExpectedStubFailure(error) {
@@ -1222,6 +1365,7 @@ async function main() {
       { key: "D4", run: () => scenarioD4(browser, server) },
       { key: "S10", run: () => scenarioS10(browser, server) },
       { key: "S11", run: () => scenarioS11(browser, server) },
+      { key: "opt-in", run: () => scenarioOptIn(browser, server) },
     ];
     const scenarios = [];
     for (const job of jobs) {

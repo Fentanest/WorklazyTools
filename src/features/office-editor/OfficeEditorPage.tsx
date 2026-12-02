@@ -1,7 +1,6 @@
 import { FileEdit, FileSpreadsheet, MonitorUp, Presentation, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { PrivacyBanner } from "../../components/PrivacyBanner";
@@ -26,13 +25,6 @@ export function OfficeEditorPage() {
 
  const appPath = useLocalizedPath("/tools/office-editor/app/");
  const appDocumentPath = withSiteBasePath(appPath, import.meta.env.BASE_URL);
-  const location = useLocation();
-  useEffect(() => {
-    const searchParams = new URLSearchParams(location.search);
-    if (searchParams.get("guide") !== "1") {
-      window.location.replace(appDocumentPath);
-    }
-  }, [appDocumentPath, location.search]);
  const downloadSize = formatBytes(OFFICE_DOWNLOAD_BYTES);
  const [handoffBusy, setHandoffBusy] = useState(false);
  const [handoffError, setHandoffError] = useState<string>();
@@ -68,7 +60,7 @@ export function OfficeEditorPage() {
    </div>
    <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[13px] rounded-2xl border border-primary/20 bg-primary/10 px-4 py-[15px] max-[820px]:grid-cols-[auto_minmax(0,1fr)]" data-testid="office-start-panel">
     <MonitorUp className="text-primary" size={25} />
-    <div className="flex min-w-0 flex-col"><strong className="text-sm">{L("집중 편집용 별도 작업 화면에서 열립니다.", "The editor opens in a dedicated workspace for focused editing.")}</strong><small className="mt-[3px] text-[13px] leading-[1.45] text-muted-foreground">{L("페이지 진입 시 편집 환경 준비를 자동으로 시작합니다.", "Preparation starts automatically when entering the page.")}</small></div>
+    <div className="flex min-w-0 flex-col"><strong className="text-sm">{L("집중 편집용 별도 작업 화면에서 열립니다.", "The editor opens in a dedicated workspace for focused editing.")}</strong><small className="mt-[3px] text-[13px] leading-[1.45] text-muted-foreground">{L("아래 버튼으로 편집 화면을 열거나 파일을 놓으면 준비를 시작합니다.", "Open the workspace below or drop a file to start preparation.")}</small></div>
     <Button render={<Link to={appPath} />} size="lg" className="min-w-44 rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90 max-[820px]:col-span-full max-[820px]:w-full">{L("편집 화면 열기", "Open editor workspace")}</Button>
    </div>
    <div className="mt-3.5 grid gap-2" data-testid="office-landing-drop">

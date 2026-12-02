@@ -350,6 +350,7 @@ export function OfficeEditorAppPage() {
   return (
     <div
       data-tool-page="office-editor-app"
+      data-ad-unavailable="true"
       data-focus-mode={focusMode ? "true" : "false"}
       className={cn(
         "mx-auto w-full max-w-[1440px] relative",

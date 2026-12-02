@@ -13,10 +13,20 @@ import { SectionCard } from "./ui";
 
 export const pairedEditorClassName = "h-80 min-h-[min(20rem,var(--wl-focus-field-height,20rem))] max-h-80 flex-none resize-none";
 
-export function UtilityPage({ toolId, children, className, flush = false }: { toolId: string; children: ReactNode; className?: string; flush?: boolean }) {
+export function UtilityPage({ toolId, children, className, flush = false, adEligible = true, adPauseOnly = false }: {
+  toolId: string;
+  children: ReactNode;
+  className?: string;
+  flush?: boolean;
+  adEligible?: boolean;
+  adPauseOnly?: boolean;
+}) {
   return (
     <div
       data-tool-page={toolId}
+      data-ad-content-ready={adEligible ? "true" : undefined}
+      data-ad-unavailable={!adEligible && !adPauseOnly ? "true" : undefined}
+      data-ad-paused={!adEligible && adPauseOnly ? "true" : undefined}
       className={cn(
         "mx-auto w-full max-w-none",
         !flush && "pt-[61px] pb-[52px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 max-[820px]:pt-4 max-[820px]:pb-[calc(92px+env(safe-area-inset-bottom))]",

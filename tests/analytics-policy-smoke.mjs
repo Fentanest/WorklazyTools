@@ -13,6 +13,7 @@ async function trackedContext(delayed = false, serviceWorkers = "block", coupang
   await context.addInitScript(() => {
     window.__WORKLAZY_MOCK_PROVIDERS__ = true;
     window.__naverViews = [];
+    window.__analyticsDocumentToken = crypto.randomUUID();
   });
   let release;
   const held = delayed ? new Promise((resolve) => { release = resolve; }) : null;
@@ -31,7 +32,7 @@ async function trackedContext(delayed = false, serviceWorkers = "block", coupang
       return route.fulfill({ status: 200, contentType: "text/javascript", headers: supplierHeaders, body: "window.wcs={event:()=>{}};window.wcs_do=()=>window.__naverViews.push(location.pathname)" });
     }
     if (url.startsWith("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) {
-      return route.fulfill({ status: 200, contentType: "text/javascript", headers: supplierHeaders, body: "window.adsbygoogle={loaded:true}" });
+      return route.fulfill({ status: 200, contentType: "text/javascript", headers: supplierHeaders, body: "(window.adsbygoogle ??= []).loaded = true" });
     }
     if (url === "https://ads-partners.coupang.com/g.js") {
       if (coupang === "block") return route.abort();
@@ -81,8 +82,9 @@ try {
       await page.waitForFunction(() => window.__naverViews.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"));
       assert.equal(new URL(page.url()).search, expected); assert.equal(new URL(page.url()).hash, "");
       const locations = await page.evaluate(() => window.__providerLocations);
-      assert.ok(locations.length >= 3); assert.ok(locations.every((value) => value.search === expected && value.hash === ""));
-      const result = await counts(page); assert.equal(result.google, 1); assert.equal(result.adScripts, 1);
+      const expectAds = !raw.startsWith("?q=");
+      assert.ok(locations.length >= (expectAds ? 3 : 2)); assert.ok(locations.every((value) => value.search === expected && value.hash === ""));
+      const result = await counts(page); assert.equal(result.google, 1); assert.equal(result.adScripts, Number(expectAds));
       for (const view of result.views) { assert.equal(view.page_path, `/${language}/tools/`); assert.equal(new URL(view.page_location).search, ""); }
       assert.ok(!JSON.stringify(await page.evaluate(() => window.dataLayer)).includes("private-r9-note"));
       assert.ok(!JSON.stringify(external).includes("private-r9-note"));
@@ -244,7 +246,8 @@ try {
       const result = await counts(page);
       assert.equal(result.google, 1);
       assert.equal(result.naver, 1);
-      assert.equal(result.adScripts, 1);
+      assert.equal(result.adScripts, 0);
+      assert.equal(external.filter((url) => url.includes("/pagead/js/adsbygoogle.js")).length, 0);
       assert.equal(external.filter((url) => url.includes("googletagmanager.com/gtag/js")).length, 1);
       assert.equal(external.filter((url) => url.includes("wcs.pstatic.net/wcslog.js")).length, 1);
       assert.ok(documents.length <= 2, `${workspace}: at most one bootstrap reload; documents=${JSON.stringify(documents)}`);
@@ -273,6 +276,7 @@ try {
     try {
       await page.goto(`${server.url}/ko/tools/document-redactor/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => window.__naverViews?.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"));
+      await page.waitForSelector("script[data-worklazy-adsense]", { state: "attached" });
       assert.equal((await counts(page)).adScripts, 1);
       assert.equal((await counts(page)).google, 1);
       assert.equal((await counts(page)).naver, 1);
@@ -298,22 +302,28 @@ try {
       await page.setViewportSize({ width, height });
       await page.addInitScript((value) => localStorage.setItem("worklazy-theme", value), theme);
       await page.goto(`${server.url}/ko/tools/hwp-editor/`, { waitUntil: "domcontentloaded" });
-      await page.locator('[data-tool-page="hwp-editor"] input[type=file]').setInputFiles({ name: "synthetic-hwp.hwp", mimeType: "application/x-hwp", buffer: hwpBytes });
-      await page.waitForSelector('[data-testid="hwp-focus-toolbar"]', { timeout: 60_000 });
       await page.waitForSelector(".coupang-banner");
+      await page.waitForFunction(() => window.adsbygoogle?.loaded);
+      const documentToken = await page.evaluate(() => window.__analyticsDocumentToken);
       const layout = await page.evaluate(() => {
-        const banner = document.querySelector(".coupang-banner")?.getBoundingClientRect();
-        const editor = document.querySelector('[data-tool-page="hwp-editor"]')?.getBoundingClientRect();
-        const footer = document.querySelector(".global-footer")?.getBoundingClientRect();
+        const banner = document.querySelector(".coupang-banner").getBoundingClientRect();
+        const editor = document.querySelector('[data-tool-page="hwp-editor"]').getBoundingClientRect();
+        const footer = document.querySelector(".global-footer").getBoundingClientRect();
         const frame = document.querySelector(".coupang-banner-frame");
-        return { bannerTop: banner?.top, bannerBottom: banner?.bottom, editorBottom: editor?.bottom, footerTop: footer?.top, frameWidth: frame?.getAttribute("width"), disclosure: document.querySelector(".coupang-banner-disclosure")?.textContent, theme: document.documentElement.dataset.theme, mobileNavigation: getComputedStyle(document.querySelector(".bottom-tabs")).display };
+        return { bannerTop: banner.top, bannerBottom: banner.bottom, editorBottom: editor.bottom, footerTop: footer.top, frameWidth: frame.getAttribute("width"), disclosure: document.querySelector(".coupang-banner-disclosure").textContent };
       });
       assert.ok(layout.bannerTop >= layout.editorBottom - 1 && layout.footerTop >= layout.bannerBottom - 1, JSON.stringify(layout));
       assert.equal(layout.frameWidth, width < 1366 ? "280" : "1030");
       assert.equal(layout.disclosure, "이 페이지는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.");
-      assert.equal(layout.theme, theme);
-      if (width < 821) assert.equal(layout.mobileNavigation, "none");
-      console.log(`PASS HWP focus ${theme} ${width}px: footer banner outside editor and exact disclosure`);
+      await page.locator('[data-tool-page="hwp-editor"] input[type=file]').setInputFiles({ name: "synthetic-hwp.hwp", mimeType: "application/x-hwp", buffer: hwpBytes });
+      await page.waitForSelector('[data-testid="hwp-focus-toolbar"]', { timeout: 60_000 });
+      await page.waitForFunction(() => window.adsbygoogle?.pauseAdRequests === 1 && !document.querySelector(".coupang-banner"));
+      assert.equal(await page.evaluate(() => window.__analyticsDocumentToken), documentToken);
+      assert.equal(await page.locator(".coupang-banner").count(), 0);
+      assert.equal(await page.locator('[data-testid="hwp-focus-toolbar"]').count(), 1);
+      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme);
+      if (width < 821) assert.equal(await page.locator(".bottom-tabs").evaluate(node => getComputedStyle(node).display), "none");
+      console.log(`PASS HWP focus ${theme} ${width}px: ads paused, banner removed, editor stays in the same document`);
     } finally { await context.close(); }
   }
 

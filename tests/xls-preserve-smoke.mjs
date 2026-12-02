@@ -90,11 +90,8 @@ try {
     await page.click('[data-ui-part="toggle-switch"][aria-label="XLSX 서식 보존"]');
     assertRetention(await mergeAndInspect(page), { formula: false, formatting: true }, "XLSX formatting only");
 
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.click('[data-ui-part="toggle-switch"][aria-label="XLS 수식 보존"]');
-    await page.waitForFunction(() => location.pathname.endsWith("/tools/excel-merger/xls-preserve/"));
+    await confirmRetentionNavigation(page, "XLS 수식 보존", "/tools/excel-merger/xls-preserve/");
     await page.waitForSelector('[data-ui-part="toggle-switch"][aria-label="XLS 수식 보존"][aria-checked="true"]');
-    await page.waitForSelector("script[data-worklazy-adsense]");
     await page.waitForSelector("script[data-worklazy-google-analytics]");
     await page.waitForSelector("script[data-worklazy-naver-analytics]");
     if (!new URL(page.url()).search.endsWith("formula=1&format=0")) throw new Error(`XLS formula-only route is incorrect: ${page.url()}`);
@@ -108,7 +105,7 @@ try {
       heading: document.querySelector("h1")?.textContent || "",
     }));
     if (!boundary.isolated || !boundary.marker || boundary.noIndex !== "noindex, nofollow"
-      || !boundary.ads || !boundary.googleAnalytics || !boundary.naverAnalytics || boundary.heading !== "엑셀 시트·자료 합치기") {
+      || boundary.ads || !boundary.googleAnalytics || !boundary.naverAnalytics || boundary.heading !== "엑셀 시트·자료 합치기") {
       throw new Error(`XLS preservation boundary or shared UI is incomplete: ${JSON.stringify(boundary)}`);
     }
 
@@ -188,10 +185,9 @@ try {
     await page.waitForFunction(() => location.search.includes("formula=0") && location.search.includes("format=1"));
     assertRetention(await mergeAndInspect(page), { formula: false, formatting: true }, "XLS formatting only");
 
-    page.once("dialog", (dialog) => dialog.accept());
-    await page.click('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"]');
-    await page.waitForFunction(() => location.pathname.endsWith("/tools/excel-merger/"));
+    await confirmRetentionNavigation(page, "XLS 서식 보존", "/tools/excel-merger/");
     await page.waitForSelector('[data-ui-part="toggle-switch"][aria-label="XLS 수식 보존"][aria-checked="false"]');
+    await page.waitForSelector("script[data-worklazy-adsense]");
     const returned = await page.evaluate(() => ({
       marker: Boolean(document.querySelector('meta[name="worklazy-excel-preserve-isolation"]')),
       ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
@@ -312,6 +308,28 @@ async function readRetentionToggles(page) {
     key,
     document.querySelector(`[data-ui-part="toggle-switch"][aria-label="${label}"]`)?.getAttribute("aria-checked") === "true",
   ])), labels);
+}
+
+async function confirmRetentionNavigation(page, label, destination) {
+  const dialogs = [];
+  const handleDialog = async (dialog) => {
+    dialogs.push(dialog.type());
+    if (dialog.type() === "confirm" || dialog.type() === "beforeunload") await dialog.accept();
+    else await dialog.dismiss();
+  };
+  page.on("dialog", handleDialog);
+  try {
+    // Retention has its own confirmation and the current files can also
+    // trigger the browser's unload confirmation during the same navigation.
+    await page.click(`[data-ui-part="toggle-switch"][aria-label="${label}"]`);
+    await page.waitForFunction((path) => location.pathname.endsWith(path), {}, destination);
+    if (dialogs[0] !== "confirm" || dialogs.slice(1).some(type => type !== "beforeunload")) {
+      throw new Error(`Unexpected retention navigation dialogs: ${JSON.stringify(dialogs)}`);
+    }
+    console.log(`XLS retention navigation to ${destination}: ${dialogs.join(", ")}`);
+  } finally {
+    page.off("dialog", handleDialog);
+  }
 }
 
 async function mergeAndInspect(page) {

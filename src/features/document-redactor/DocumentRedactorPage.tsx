@@ -121,13 +121,13 @@ export function DocumentRedactorPage() {
   const totalUnmasked=inputs.flatMap((value,i)=>unmaskedPages(histories[value.id]?.present??{},value.pages.length).map(page=>c.summary.page.replace('{{document}}',String(i+1)).replace('{{page}}',String(page+1))));
 
   if(fatal) return (
-    <UtilityPage toolId="document-redactor">
+    <UtilityPage toolId="document-redactor" adEligible={false}>
       <header className="mb-5"><h1 className="text-2xl font-extrabold">{c.title}</h1></header>
       {recovery}<UtilityNotice kind="error" role="alert">{c.errors['not-ready']}</UtilityNotice>
       {<ToolGuideWrapper slug="documentRedactor">{c.fallbackNotice && <UtilityNotice className="mt-4" kind="warning">{c.fallbackNotice}</UtilityNotice>}</ToolGuideWrapper>}
     </UtilityPage>
   );
-  return <UtilityPage toolId="document-redactor"><header className="mb-5"><h1 className="text-2xl font-extrabold">{c.title}</h1><p className="mt-2 text-muted-foreground">{c.description} <ToolGuideLink /></p></header>
+  return <UtilityPage toolId="document-redactor" adEligible={ready} adPauseOnly><header className="mb-5"><h1 className="text-2xl font-extrabold">{c.title}</h1><p className="mt-2 text-muted-foreground">{c.description} <ToolGuideLink /></p></header>
     {recovery}<UtilitySectionCard title={c.files.title} description={c.files.description}>{ready?<div className="redactor-file-picker"><FileDropZone label={c.files.label} hint={imageEnabled?c.files.hint:c.files.pdfHint} accept={imageEnabled?'application/pdf,image/jpeg,image/png,image/webp':'application/pdf'} multiple files={files} onFiles={async next=>{await replaceInputs(next)}} disabled={busy}/></div>:<p role="status">{c.preparing}</p>}<UtilityNotice>{c.files.limits}</UtilityNotice>{ready&&!imageEnabled&&<UtilityNotice kind="warning">{c.files.imageUnavailable}</UtilityNotice>}
       {failures.length>0&&<UtilityNotice  kind="error"><ul>{failures.map((f,i)=><li key={i}>{c.document.replace('{{number}}',String(f.index+1))}: {c.errors[f.code]}</li>)}</ul></UtilityNotice>}
       {inputs.length>0&&<ol className="redactor-document-list">{inputs.map((value,i)=><li key={value.id}><button type="button" disabled={busy} aria-current={value.id===fileId?'true':undefined} onClick={()=>{setFileId(value.id);setPageIndex(0);setResultMode(false)}}>{c.document.replace('{{number}}',String(i+1))} · {value.pages.length} {c.pages}</button><Button type="button" variant="ghost" disabled={busy} aria-label={`${c.remove} ${i+1}`} onClick={()=>void replaceInputs(files.filter((_,n)=>n!==i))}><Trash2 size={16}/></Button></li>)}</ol>}

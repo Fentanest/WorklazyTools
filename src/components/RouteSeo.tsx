@@ -3,22 +3,31 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 import { getCanonicalUrl, getSeoDefinition, getSocialImageDefinition, getSocialImageUrl, normalizeSeoPath } from "../app/seo";
-import { languageFromPath, stripLanguagePrefix } from "../i18n/languages";
-import { isVideoUnavailablePath } from "../app/publicService";
+import { defaultLanguage, languageFromPath, stripLanguagePrefix, type AppLanguage } from "../i18n/languages";
+import { isKnownPublicPath, isVideoUnavailablePath } from "../app/publicService";
 
 const MANAGED_JSON_LD_ID = "worklazy-route-jsonld";
 
-export function RouteSeo() {
+export function RouteSeo({ fallbackLanguage = defaultLanguage }: { fallbackLanguage?: AppLanguage } = {}) {
   const location = useLocation();
 
   useEffect(() => {
     const path = normalizeSeoPath(location.pathname);
-    const language = languageFromPath(path) ?? "ko";
+    const language = languageFromPath(path) ?? fallbackLanguage;
     const routePath = normalizeSeoPath(stripLanguagePrefix(path));
     const isTemporaryResult = routePath.startsWith("/tools/document-compare/results/");
     const isOfficeWorkspace = routePath === "/tools/office-editor/app";
     const isExcelPreserveWorkspace = routePath === "/tools/excel-merger/xls-preserve";
     const isUnavailableTool = isVideoUnavailablePath(routePath)||!isComparisonPathPublished(routePath);
+    if (!isUnavailableTool && !isKnownPublicPath(routePath)) {
+      document.title = language === "ko" ? "페이지를 찾을 수 없습니다 | Worklazy Tools" : "Page Not Found | Worklazy Tools";
+      document.documentElement.lang = language;
+      setMeta("name", "description", language === "ko" ? "요청하신 페이지를 찾을 수 없습니다." : "The requested page could not be found.");
+      setMeta("name", "robots", "noindex, nofollow");
+      document.head.querySelectorAll('link[rel="canonical"], link[rel="alternate"][hreflang], meta[property^="og:"], meta[name^="twitter:"]').forEach(element => element.remove());
+      document.getElementById(MANAGED_JSON_LD_ID)?.remove();
+      return;
+    }
     const baseResultPath = "/tools/document-compare";
     const seo = isUnavailableTool
       ? { title: language === "en" ? "Tool Unavailable | Worklazy Tools" : "도구 일시 중단 | Worklazy Tools", description: language === "en" ? "This tool is temporarily unavailable." : "이 도구는 현재 제공하지 않습니다.", noIndex: true }
@@ -69,7 +78,7 @@ export function RouteSeo() {
     setAlternate("en", getCanonicalUrl("en", canonicalPath));
     setAlternate("x-default", getCanonicalUrl("en", canonicalPath));
     setJsonLd(createStructuredData(language, canonicalPath, canonical));
-  }, [location.pathname]);
+  }, [fallbackLanguage, location.pathname]);
 
   return null;
 }

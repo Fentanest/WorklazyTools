@@ -258,6 +258,8 @@ export function HwpEditorPage() {
   return (
     <UtilityPage
       toolId="hwp-editor"
+      adEligible={!documentOpen && editorReady && progress.status !== "error"}
+      adPauseOnly
       flush={documentOpen}
       className={documentOpen ? "relative z-20 m-0 flex h-dvh w-full max-w-none flex-col overflow-hidden bg-background p-2 [animation:none] max-[820px]:p-0" : undefined}
     >

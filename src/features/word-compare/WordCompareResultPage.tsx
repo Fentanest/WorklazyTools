@@ -83,7 +83,7 @@ export function DocumentCompareResultPage({
 
   if (!pair) {
     return (
-      <UtilityPage toolId="document-compare-result">
+      <UtilityPage toolId="document-compare-result" adEligible={false}>
         <PageHeader eyebrow={eyebrow} title={L("비교 결과를 다시 열 수 없어요.", "This comparison result is no longer available.")} description={L("비교 결과는 현재 브라우저 탭에서만 유지됩니다.", "Comparison results remain only in the current browser tab.")} />
         <Card as="section" className="min-h-72 place-items-center content-center gap-0 rounded-4xl border border-border p-8 text-center shadow-sm" data-testid="document-expired-result">
           <TextSearch className="text-primary" size={27} />
@@ -100,8 +100,9 @@ export function DocumentCompareResultPage({
   const next = results.find((item) => item.pairNumber === pairNumber + 1);
   const changedPages = areaPages.filter((item) => item.kind !== "unchanged").length;
 
+  // Replacing this document would discard the live comparison session.
   return (
-    <UtilityPage toolId="document-compare-result" className="min-[821px]:max-w-[1480px]">
+    <UtilityPage toolId="document-compare-result" adEligible={false} adPauseOnly className="min-[821px]:max-w-[1480px]">
       <div className="mb-4"><Button render={<Link to={localizedBasePath} data-testid="document-result-back" />} variant="ghost" className="rounded-xl px-0 font-bold text-primary hover:bg-primary/10"><ArrowLeft size={16} /> {L("전체 비교 결과", "All comparison results")}</Button></div>
       <PageHeader
         eyebrow={`PAIR ${pair.pairNumber} OF ${results.length}`}

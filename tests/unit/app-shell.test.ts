@@ -15,8 +15,9 @@ test("AppShell keeps SEO, analytics, ad isolation, navigation, and redirect owne
   assert.match(appShellSource, /readiness === "ready" && contentReadyIdentity === routeIdentity && routeMetadataSafe/);
   assert.doesNotMatch(appShellSource, /isAdFreePath|adFree/);
   assert.doesNotMatch(appShellSource, /PrivacyConsentBanner|resetPrivacyConsent|consentSettings/);
-  assert.match(appShellSource, /\[data-ad-unavailable\]/);
-  assert.match(appShellSource, /attributeFilter: \["data-ad-unavailable"\]/);
+  assert.match(appShellSource, /readAdContent\(main\)/);
+  assert.match(appShellSource, /attributeFilter: \["data-ad-content-ready", "data-ad-unavailable", "data-ad-paused"\]/);
+  assert.match(appShellSource, /adReady = pageReady && adEligibleIdentity === routeIdentity && !adIneligible/);
   assert.match(appShellSource, /terminalAdState = readiness === "unavailable" \|\| unavailableAdIdentity === routeIdentity/);
   assert.match(appShellSource, /isVideoDirectPath\(location\.pathname/);
   assert.match(appShellSource, /normalizedPath === "\/tools\/office-editor\/app"/);
@@ -66,7 +67,8 @@ test("repo-wide executable ad references stay inside the explicit runtime and ve
   const allowlist = [
     "scripts/validate-static-output.mjs", // Owner: static isolation-page absence assertions.
     "src/components/AdSenseLoader.tsx", // Owner: the sole script creator.
-    "src/components/AppShell.tsx", // Owner: the sole route-level render gate.
+    "src/components/AppShell.tsx", // Owner: the shared route-level render gate.
+    "src/pages/NotFoundPage.tsx", // Owner: terminal 404 transition outside the language shell.
     "tests/ad-eligibility-smoke.mjs", // Owner: WU2 ad-eligibility smoke — exact-URL stub and fail-closed external blocking assertions.
     "tests/analytics-policy-smoke.mjs", // Owner: mocked provider lifecycle and page-view assertions; never sends live events.
     "tests/direct-entry-core-smoke.mjs", // Owner: unpublished video direct-entry and ad absence assertions.

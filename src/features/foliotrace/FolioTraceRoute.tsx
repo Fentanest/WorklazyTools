@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { useAppLanguage } from '../../i18n/routing'
 import { setAdIneligible } from '../../app/adEligibility'
 import type { FolioTraceView } from './contracts'
@@ -20,7 +20,7 @@ export function FolioTraceRoute() {
     return () => controller.abort()
   }, [reload])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setAdIneligible('folioTraceUnpublished', view.status !== 'ready')
     return () => setAdIneligible('folioTraceUnpublished', false)
   }, [view.status])

@@ -32,7 +32,10 @@ export function ToolsPage() {
   const from = filters.get("from") ?? "";
   const action = filters.get("do") ?? "";
   const stateQuery = typeof location.state?.worklazySearchQuery === "string" ? location.state.worklazySearchQuery : null;
-  const [query, setQuery] = useState<string>(() => stateQuery ?? searchParams.get("q") ?? "");
+  const routeQuery = stateQuery ?? searchParams.get("q") ?? "";
+  const [searchDraft, setSearchDraft] = useState({ routeKey: location.key, query: routeQuery });
+  const query = searchDraft.routeKey === location.key ? searchDraft.query : routeQuery;
+  if (searchDraft.routeKey !== location.key) setSearchDraft({ routeKey: location.key, query: routeQuery });
   const requestedCategory = filters.get("category");
   const activeCategory: CategoryFilter = isToolCategory(requestedCategory) ? requestedCategory : "all";
   const normalizedQuery = normalizeSearchText(query);
@@ -51,8 +54,6 @@ export function ToolsPage() {
       navigate({ pathname: location.pathname, search: canonicalSearch, hash: "" }, { replace: true, state: location.state });
       return;
     }
-    const externalQuery = stateQuery ?? "";
-    setQuery((current) => (current === externalQuery ? current : externalQuery));
   }, [canonicalSearch, location.pathname, location.search, location.hash, location.state, navigate, stateQuery]);
 
   const groupedTools = useMemo(() => toolCategories
@@ -81,11 +82,16 @@ export function ToolsPage() {
   };
 
   return (
-    <div className="page standard-page page-enter tools-index-page">
+    <div
+      className="page standard-page page-enter tools-index-page"
+      data-ad-content-ready={visibleToolCount > 0 ? "true" : undefined}
+      data-ad-unavailable={visibleToolCount === 0 && !normalizedQuery ? "true" : undefined}
+      data-ad-paused={visibleToolCount === 0 && normalizedQuery ? "true" : undefined}
+    >
       <PageHeader eyebrow={t("tools:index.eyebrow")} title={t("tools:index.title")} description={t("tools:index.description")} />
       <div className="tool-search">
         <Search size={19} />
-        <input data-testid="tools-search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("tools:index.searchPlaceholder")} aria-label={t("tools:index.searchLabel")} />
+        <input data-testid="tools-search-input" value={query} onChange={(event) => setSearchDraft({ routeKey: location.key, query: event.target.value })} placeholder={t("tools:index.searchPlaceholder")} aria-label={t("tools:index.searchLabel")} />
         {normalizedQuery && <span className="tool-search-count" data-testid="tools-search-status" role="status" aria-atomic="true">{t("common:format.tools", { count: visibleToolCount })}</span>}
       </div>
 
