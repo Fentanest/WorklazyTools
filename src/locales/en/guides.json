@@ -315,6 +315,26 @@
         "paragraphs": [
           "It is recommended not to test with passwords you actually use for your accounts. Adjust the length and allowed character options to see how secure patterns are generated."
         ]
+      },
+      {
+        "title": "Creating passwords for work accounts and shared documents",
+        "paragraphs": [
+          "Length can be set from 8 to 64 characters and starts at 20. Check the account's accepted characters and maximum length, then select the combination of uppercase letters, lowercase letters, digits and symbols that it allows. The generator omits characters that look similar in some fonts, including uppercase I and O, lowercase l, and digits 0 and 1. That helps when you need to type a generated password by hand.",
+          "Generate a separate password for a shared document if a work account already uses the first one. If the program that protects the document rejects symbols, turn off the symbol option and generate again at a longer length within the allowed range."
+        ]
+      },
+      {
+        "title": "How the generator picks and places characters",
+        "paragraphs": [
+          "The browser supplies random values through crypto.getRandomValues. The generator draws at least one character from each enabled group, then fills the remaining positions. When mapping random numbers to character indexes, it discards numbers that would make some indexes occur more often. A Fisher–Yates shuffle mixes the resulting characters so a selected group has no fixed position."
+        ]
+      },
+      {
+        "title": "Checking an existing password and reading the score",
+        "paragraphs": [
+          "Paste an existing password into the editable result field to check it locally. The zxcvbn estimator accounts for guesses such as words from its common and English dictionaries and sequences of adjacent keys. It reports a score from 0 through 4 and an estimate in bits based on how many guesses may be needed.",
+          "There is no Korean-specific dictionary, so the score alone gives limited guidance for Korean words and names. The time estimate assumes fast offline guessing against a leaked hash. An account password already used elsewhere should get its own replacement even if it scored well."
+        ]
       }
     ],
     "faq": {
@@ -742,6 +762,26 @@
         "paragraphs": [
           "Display the actual applied year / update date / input assumptions / excluded items under \"Standards used for calculation\" below the results. Do not hardcode legal figures and tax rates in the manuscript; fetch them from verified calculation data."
         ]
+      },
+      {
+        "title": "Checking take-home pay on a KRW 3 million salary",
+        "paragraphs": [
+          "For a monthly salary of KRW 3 million with only yourself counted, enter that salary, one dependent and zero children. Compare the calculator's pension, health insurance, long-term care, employment insurance and income tax against the matching lines of your payslip. Comparing one deduction at a time makes it easier to find where the totals diverge.",
+          "The calculator uses employee rates effective July 1, 2026. It applies 4.75% for National Pension, 3.595% for health insurance and 0.9% for employment insurance. The monthly pension base is capped at KRW 6,590,000 and floored at KRW 410,000. Long-term care is 13.14% of the already truncated health premium, and local income tax is 10% of income tax. Each deduction is rounded down to a multiple of KRW 10."
+        ]
+      },
+      {
+        "title": "Weekly paid rest and severance examples",
+        "paragraphs": [
+          "Enter 20 hours a week and an hourly rate of KRW 12,000 to get four hours of paid weekly rest, or KRW 48,000. The calculator starts at 15 weekly hours and counts at most 40 hours in the paid-rest formula, even if you enter a longer week.",
+          "For severance, the calculator requires at least 365 days of service and at least 15 hours of work per week. It adds three twelfths of annual bonuses and annual leave pay to the last three months of wages, then divides by the number of days those wages cover. It multiplies that daily average by 30 and by service days divided by 365. If the estimate surprises you, check your start and end dates and the days covered by the wage total."
+        ]
+      },
+      {
+        "title": "When your payslip shows a different deduction",
+        "paragraphs": [
+          "Monthly income tax is estimated from annualized salary, the earned income deduction, eight progressive tax brackets and credits including the child tax credit. The calculator has no separate inputs for tax-exempt meal allowances or 80%, 100% and 120% withholding elections. It also omits the ordinary-wage adjustment used in some severance calculations. Check the wage base and deductions used by your employer when reconciling an actual payment."
+        ]
       }
     ],
     "faq": {
@@ -884,6 +924,25 @@
         "paragraphs": [
           "Review sequence: Check spelling of input address → Generate PNG → Scan with phone → Scan at actual print size and background. Retain the bulk auto-redecoding validation but do not expand it to a guarantee of scanning in all environments."
         ]
+      },
+      {
+        "title": "Making and scanning a single QR code with a logo",
+        "paragraphs": [
+          "Enter an event link, choose a foreground color and select a 320, 640 or 1024 pixel PNG. Single-code generation uses error correction level H. A PNG, JPG or WebP logo fits in a centered area about 22% of the code's width. Read the result in the Scan tab with a camera or saved photo. For printed codes, check the margins and contrast on a sample at the intended size."
+        ]
+      },
+      {
+        "title": "Using a spreadsheet to make attendee codes and labels",
+        "paragraphs": [
+          "Open an Excel or CSV file in bulk generation and select the sheet containing attendee codes. Put {{AttendeeCode}} in a URL template to use the value from that column in each row. Map fields for text, URL, email, phone, SMS, Wi-Fi or contact QR codes. Generate a few rows first to check the destination and label text.",
+          "The tool decodes the generated PNG to check that its contents match. Use ZIP to distribute separate images or choose an A4 or Letter label PDF to print badges. Bulk generation offers error correction levels L, M, Q and H."
+        ]
+      },
+      {
+        "title": "Planning around row and output limits",
+        "paragraphs": [
+          "Bulk input is limited to 50 MiB, 2 million selected cells and 5,000 rows per run. The row limit is 1,000 if the browser has to keep results in memory, and 2,400 for label PDFs. An estimate above 200 MiB triggers a warning. Jobs above 500 MiB are blocked. Split the table into groups when the label or output limits are exceeded."
+        ]
       }
     ],
     "faq": {
@@ -968,6 +1027,27 @@
         "paragraphs": [
           "Example sentence format: \"Seoul: [Month] [Day] [Time] / Other City: [Month] [Day] [Time]\". Use actual selection results instead of fixed time difference numbers, and separately indicate cities with different dates."
         ]
+      },
+      {
+        "title": "Scheduling a meeting across Seoul, London and New York",
+        "paragraphs": [
+          "Set Seoul as the reference city, enter the date and proposed start time, and select London and New York. A morning meeting in Seoul can fall on the previous evening in New York. Include the date and day of the week from each city's card in the invitation so everyone has the same instant, even across midnight.",
+          "Seoul, New York, London and Tokyo are selected when you open the tool. The reference city counts toward the limit of six cities. There are 44 cities with IANA time zones, and search shows up to eight matches at a time. If a participant's city is missing, use a listed city with the same time zone rules on the meeting date."
+        ]
+      },
+      {
+        "title": "Checking a recurring meeting near a clock change",
+        "paragraphs": [
+          "Enter dates on both sides of a daylight saving time change. London and New York can change their clocks on different dates, so a meeting at the same Seoul time can shift locally in different weeks.",
+          "If you enter a time that the reference city skips when clocks move forward, the calculator adjusts it to an existing local time and shows a notice. Use the actual date and time shown on the city cards when sending invitations, or choose a time outside the transition."
+        ]
+      },
+      {
+        "title": "When the meeting suggestions are empty",
+        "paragraphs": [
+          "The sun marks local hours from 09:00 until just before 18:00, and the moon marks hours outside that window. Suggestions check the selected reference date in 30-minute steps. They require at least two cities and show start times that fall inside the working-hours window in every selected city.",
+          "If Seoul and New York have no common slot, remove any cities whose teams will skip the meeting. If there is still no overlap, use the cards to find a proposed start near working hours. For recurring meetings, teams can take turns joining early."
+        ]
       }
     ],
     "faq": {
@@ -1039,6 +1119,20 @@
         "paragraphs": [
           "Use merge by sheet to keep January and February data on separate tabs, or vertical merge to append transactions with the same columns. Horizontal merge assumes matching row order; check row alignment and repeated header rows in the saved result."
         ]
+      },
+      {
+        "title": "Combining monthly sales sheets for different uses",
+        "paragraphs": [
+          "Use one-sheet-per-source mode to keep each month's sheet separate. Name the resulting tabs by file then sheet, sheet then file, or sheet alone. When monthly sheets have the same column order and you need one annual table, stack them vertically. Place tables side by side with horizontal merging after checking that the rows are in the order you need.",
+          "Choose all sheets, sheets at a given position, or specific sheets. If column headings repeat after the first month's rows when stacking, check the header row skip count. When removing empty edges, rows or columns, verify that the output retains intentional gaps."
+        ]
+      },
+      {
+        "title": "Choosing input formats and retention settings",
+        "paragraphs": [
+          "Select up to 50 XLSX, XLS, XLSB, XLSM or CSV files. If Korean text in a CSV looks garbled after automatic detection, select the source encoding, UTF-8 or EUC-KR. Supply the password for protected input when prompted. You can also set a separate password for the resulting XLSX.",
+          "Choose formula and formatting retention separately for XLSX here. Enabling either retention option for XLS takes you to the dedicated XLS screen, which accepts up to 20 files. If you depend on macros, pivot tables or other complex workbook features, open a representative output in Excel and check its behavior."
+        ]
       }
     ],
     "faq": {
@@ -1067,7 +1161,9 @@
       "/tools/excel-merger": [
         "faq_0",
         "faq_1",
-        "faq_2"
+        "faq_2",
+        "new_faq_3",
+        "new_faq_4"
       ]
     },
     "pathBlocks": {
@@ -1240,6 +1336,26 @@
         "paragraphs": [
           "Choose portrait or object and product background removal. Review the size and choose Download to get the model and process on this device. Object and product mode requires supported graphics capabilities. You can also erase solid backgrounds with the magic wand."
         ]
+      },
+      {
+        "title": "Resizing one image or a batch",
+        "paragraphs": [
+          "For a lead product photo, crop it in the single-image editor and enter the PNG result dimensions. The editor works within 4,096 pixels on either side and can export up to 8,192 pixels on either side. It accepts JPG, JPEG, PNG and WebP.",
+          "Use Batch for up to 50 product photos. Fit width keeps the aspect ratio, Contain can leave margins to fit the whole image, and Cover can crop the edges. Original keeps the dimensions when changing only the format or watermark. Batch output can be PNG, JPEG or WebP, with a quality setting from 0.4 to 1.0."
+        ]
+      },
+      {
+        "title": "Applying region effects and watermarks",
+        "paragraphs": [
+          "In a field photo, select the region containing a face or license plate and apply mosaic or blur. Zoom in on the exported copy to check the edges of each region. Use a solid cover for information that must not be legible.",
+          "Use the text panel to mark a single image. For a batch of proofs, choose a text or image watermark and place it in one of the four corners or the center. Adjust opacity from 0.1 to 1.0 and check a sample with both light and dark areas."
+        ]
+      },
+      {
+        "title": "When a collage or GIF output is too large",
+        "paragraphs": [
+          "Use two or more images for a vertical, horizontal or grid collage, or for a GIF with at least 20 ms per frame and 128, 192 or 256 colors. Batch, collage and GIF outputs are limited to 12,000 pixels per side and 80 million pixels in total. If the output exceeds a limit, reduce the width or use fewer images in the collage."
+        ]
       }
     ],
     "faq": {
@@ -1317,6 +1433,16 @@
       "/tools/image-studio/watermark": [
         "faq_10",
         "faq_11"
+      ],
+      "/tools/image-studio": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3",
+        "faq_4",
+        "faq_5",
+        "new_faq_12",
+        "new_faq_14"
       ]
     },
     "pathBlocks": {
@@ -1631,6 +1757,25 @@
         "paragraphs": [
           "Whitespace cleanup can make \"Seoul \" and \"Seoul\" the same value. Product codes such as \"0012\" and \"12\" may be intentionally different, so review identifier columns before applying number conversion."
         ]
+      },
+      {
+        "title": "Reusing cleanup rules on monthly settlement sheets",
+        "paragraphs": [
+          "Select the header row and sheets, trim whitespace in supplier names, and standardize the dates. When several rows have the same transaction ID, choose whether to keep the last one or the one with the latest date. Keep product codes and phone numbers as text to preserve leading zeros. Exclude them from numeric conversion. Check a few rows, then save the recipe as JSON for next month."
+        ]
+      },
+      {
+        "title": "Handling merged cells and formula warnings",
+        "paragraphs": [
+          "If each row needs the supplier name from a merged cell, add the unmerge-and-fill-down rule before rules that change the row or column structure. If a missing formula result blocks the run, recalculate the original in a spreadsheet app, save a copy, and import it again. Check whether the actual formulas are needed before accepting a warning that complex formulas will be exported as values."
+        ]
+      },
+      {
+        "title": "Choosing the job size and output format",
+        "paragraphs": [
+          "Select up to 50 XLSX, XLSM, XLS, XLSB or CSV files. A recipe supports up to 100 rules and its JSON file can be up to 256 KiB. A job warns above 2 million selected cells and stops above 10 million, so select only the sheets needed. Reports include up to 100,000 rows of errors or exclusions.",
+          "Choose a single XLSX workbook, CSV per sheet, or both. CSV safe mode prefixes values that could be read as formulas with an apostrophe. Check those values in the receiving system."
+        ]
       }
     ],
     "faq": {
@@ -1663,7 +1808,10 @@
       "/tools/excel-cleaner": [
         "faq_1",
         "faq_2",
-        "faq_3"
+        "faq_3",
+        "faq_0",
+        "new_faq_4",
+        "new_faq_5"
       ]
     }
   },
@@ -1706,6 +1854,25 @@
         "title": "Examples and Selection Help",
         "paragraphs": [
           "Document review precaution: Redacting personal information (e.g., contact details) on a specific page does not automatically remove the same information from signature blocks or other sections. Check the entire document and manually designate all areas to be redacted."
+        ]
+      },
+      {
+        "title": "Preparing a contract or ID copy for submission",
+        "paragraphs": [
+          "Determine what the recipient needs before covering account numbers from a contract or unnecessary fields on an ID copy. Check headers, signature blocks and reverse sides for the same information, then mark each area by hand. Numbers embedded in images also need to be selected manually. Zoom in to make sure the entire field is covered."
+        ]
+      },
+      {
+        "title": "Choosing output resolution within the limits",
+        "paragraphs": [
+          "Choose 150, 200 or 300 DPI for a PDF. For evidence with small print, open a test result at a higher setting and check legibility. For a size-constrained submission, try a lower setting first. Each page can render up to 4,096 by 4,096 pixels. If a large page exceeds that size, try a lower DPI.",
+          "Select up to 20 PDF, JPG, JPEG, PNG or WebP files. Each file can be up to 32 MiB, with a total of 64 MiB per batch. PDFs can contain up to 100 pages each and 200 pages combined. Images can contain up to 16 million pixels, and each file can have up to 1,000 masks. For a longer PDF, make separate copies containing the pages required for submission."
+        ]
+      },
+      {
+        "title": "Checking the exported copy",
+        "paragraphs": [
+          "Every PDF page is rebuilt as an image, removing the original hidden text, layers, comments and signatures. Image outputs are re-encoded as PNGs. The tool verifies pixels for the selected regions. Reopen the saved file to look for anything missed and check that the information the recipient needs is still readable."
         ]
       }
     ],
@@ -1767,7 +1934,10 @@
       "/tools/document-redactor": [
         "faq_8",
         "faq_9",
-        "faq_10"
+        "faq_10",
+        "faq_5",
+        "new_faq_11",
+        "new_faq_12"
       ]
     }
   },
@@ -1854,13 +2024,35 @@
           "Operations Team",
           "For example, if you set the file naming rule to {Name}_Notice.docx, files will be created individually like 'Min-su Kim_Notice.docx' and 'Seo-yeon Lee_Notice.docx'. Try generating one document as a test to see if you get the desired output."
         ]
+      },
+      {
+        "title": "Creating a certificate or contract for each row",
+        "paragraphs": [
+          "Add variables such as {Name} and {IssueDate} to a DOCX template. In XLSX or CSV, assign a column to each value that changes, such as a certificate name, letter recipient or contract number. A transfer from another tool accepts one template and up to 49 data files. Open a sample DOCX to check the layout."
+        ]
+      },
+      {
+        "title": "Matching template tags and table headers",
+        "paragraphs": [
+          "Keep formatting consistent within a tag. Each tag receives one value with its line breaks preserved. Tags in the body, headers, footers and footnotes are checked. Conditional, loop and image tags, macro-enabled DOCM files and ActiveX controls are unsupported.",
+          "Assign a distinct alias to each column with a blank or duplicate header. If a row fails because a formula has no saved result, recalculate and save the source workbook, then check the row again. Use the row status and error report to find the affected input."
+        ]
+      },
+      {
+        "title": "Downloading results from larger runs",
+        "paragraphs": [
+          "Download individual DOCX files or save the batch as a ZIP. Large runs use the browser's internal file storage, with up to 200 MiB held in memory when that storage is unavailable. If a storage limit stops the run, split the data by issue date or department and check the report from each batch."
+        ]
       }
     ],
     "pathFaqs": {
       "/tools/document-generator": [
         "faq_2",
         "faq_3",
-        "faq_4"
+        "faq_4",
+        "faq_0",
+        "new_faq_5",
+        "new_faq_6"
       ]
     }
   },
@@ -1900,6 +2092,25 @@
           "Select a page to recognize and compare text from its visible image separately. Choose a recognition language and run text recognition. Large pages may use a smaller recognition image or exceed the processing limit.",
           "Raw recognition text, word positions and review notes stay separate. Correct misread text and enable corrected transcripts to use it in the text comparison. Extracted PDF text, pixel differences and the existing PDF report above stay unchanged."
         ]
+      },
+      {
+        "title": "Reviewing contract and drawing revisions in pairs",
+        "paragraphs": [
+          "Add a before-and-after pair for each file, such as a contract and its attached drawing. If the revised contract adds a cover, leave that page as an addition and map the first original page to page two of the revision. For reordered pages, check candidate matches using the headings, then apply the mapping and run the comparison again. Each page can appear only once on its side."
+        ]
+      },
+      {
+        "title": "Reading pixel sensitivity and reduced resolution",
+        "paragraphs": [
+          "The pixel setting accepts 0, 16 or 32. Start at 0 when small changes in lines or numbers matter. If a scan has many tiny color differences, check whether the edits remain clear at 16 or 32. The tool starts at 96 DPI and lowers the rendering resolution when a page must fit within 4,096 pixels on either side. Check the scale and DPI and zoom into the original for fine details.",
+          "Choose side by side, difference overlay, fade or flicker. Use keys 1 and 2 in flicker view to hold the corresponding page while you inspect a change."
+        ]
+      },
+      {
+        "title": "When a file or report fails",
+        "paragraphs": [
+          "Use an unlocked copy of a password-protected PDF. If a scan has no extracted text, run text recognition on the selected pages and check the visual comparison as well. If an export warns that the text is too long for a report cell, the comparison stays on screen. To get a report, compare PDF copies containing only the pages you need."
+        ]
       }
     ],
     "faq": {
@@ -1928,7 +2139,9 @@
       "/tools/pdf-compare": [
         "faq_0",
         "faq_1",
-        "faq_2"
+        "faq_2",
+        "new_faq_3",
+        "new_faq_4"
       ]
     }
   },
@@ -2880,6 +3093,25 @@
           "Opening a new file starts fresh undo history while keeping comparison settings. Reset inputs and settings clears both inputs, settings and history. Original files stay unchanged.",
           "Trim lines and remove empty lines combines both operations into one undoable step. Line operations use LF/CRLF endings; sorting follows character-code order and keeps duplicates."
         ]
+      },
+      {
+        "title": "Reviewing changes to settings and contract drafts",
+        "paragraphs": [
+          "Put the previous deployment settings on the left and the proposed settings on the right. Use Smart mode to find changed lines, Word mode to review edits in contract clauses, and Character mode for one-letter differences in hostnames or versions. Merge only the changes you need and use undo or redo to check the result.",
+          "Enable only the ignore options that fit the job. The tool can ignore case, spaces, quotation marks and dashes and can normalize line endings. Indentation in a configuration file or a quote in a CSV field can be significant. Transformations such as lowercasing, sorting and trimming change the working text, so use comparison options when you only want to change what the diff shows."
+        ]
+      },
+      {
+        "title": "Ignoring exact values in log exports",
+        "paragraphs": [
+          "When an execution timestamp or temporary ID repeats in exported CSV logs, add the exact string as an ignore rule. Rules match literal text and accept up to 100 entries of 512 characters each. A regular expression for a date will be read literally, so check which exact values you want to exclude from each file."
+        ]
+      },
+      {
+        "title": "Fixing garbled characters and input limits",
+        "paragraphs": [
+          "Each text file can be up to 4 MiB and each side can contain up to 200,000 lines. Split long logs at the same date or section boundary on both sides. The tool reads and writes UTF-8, UTF-16LE and UTF-16BE. For an EUC-KR file, open it in an editor with its original encoding and save a UTF-8 copy. Check the output encoding and byte order mark (BOM) if another program will read the result."
+        ]
       }
     ],
     "faq": {
@@ -2940,6 +3172,25 @@
           "Undo and redo changes to comparison settings and alignment. Restoring a step compares the original files again and clears previous recognition results and edited transcripts. Choosing a new file preserves comparison settings and starts a new history. Reset settings restores the defaults.",
           "Alpha threshold is inactive on white or black backgrounds. Its saved value applies again with a transparent background."
         ]
+      },
+      {
+        "title": "Comparing a design proof with a review screenshot",
+        "paragraphs": [
+          "Put the approved proof on the left and the revised screenshot on the right. Use the split view to inspect the whole layout and the slider or fade to check heading position and spacing. Flicker helps locate a moved button. Highlight or pixel subtraction shows smaller changes. For a print proof received as an image, use the recognized text and location views together to find changed dates or prices."
+        ]
+      },
+      {
+        "title": "Checking alignment before comparing",
+        "paragraphs": [
+          "Before applying an automatic alignment candidate, check that corners or fixed elements land on the same points in both images. If there are few shared reference points or the candidate shifts the wrong parts, align the images manually or capture them again with matching dimensions and framing. Change regions group nearby pixel differences, so also check the details view and the source images."
+        ]
+      },
+      {
+        "title": "Handling fine noise and size errors",
+        "paragraphs": [
+          "Resaving a JPEG can introduce barely visible differences across a large area. Try a slightly higher difference threshold, then compare with the lower setting to see whether the intended edits still appear. Switch among transparent, white and black backgrounds to see changes at transparent edges.",
+          "The tool accepts PNG, JPEG and WebP, applies EXIF orientation and compares in 8-bit sRGB. Limits are 32 MiB per file, 24 million pixels per source, 16 million pixels for comparison output and 8,000 pixels on either side. If a limit is exceeded, resize the two images by the same factor or crop the same region from both."
+        ]
       }
     ],
     "faq": {
@@ -2988,6 +3239,26 @@
         "title": "Rename candidates",
         "paragraphs": [
           "Only byte-verified identical contents form rename-candidate groups. Duplicate contents are not arbitrarily paired. No filesystem names or locations are changed. Additional rereads are bounded to 3 GiB and 10,000 byte verifications."
+        ]
+      },
+      {
+        "title": "Comparing a delivery ZIP against a backup",
+        "paragraphs": [
+          "Place last month's delivery ZIP on the left and the revised ZIP or folder on the right. Start with entries found on one side to spot missing or newly added deliverables, then compare the contents of files with matching paths. For a renamed file, check both paths in the rename candidates and confirm that they refer to the item you expected.",
+          "The comparison uses read-only snapshots. The detailed view opens one selected pair, with a 4 MiB per-file limit for text and 16 MiB each for Excel, images, PDFs, Word and Hangul documents. If an entry exceeds that limit, check its status in the folder list and extract the necessary portion into a separate file for deeper review."
+        ]
+      },
+      {
+        "title": "Matching paths from different computers",
+        "paragraphs": [
+          "Use NFC normalization when Korean names are encoded differently on macOS and Windows. Enable case-insensitive matching when names differ only by capitalization, such as Report and report. Strip the root when both inputs have a wrapper directory to ignore, or select equivalent folder levels when only one has a wrapper. If several paths on one side collapse to the same match, adjust the options until those original paths can be distinguished."
+        ]
+      },
+      {
+        "title": "ZIP compatibility and size errors",
+        "paragraphs": [
+          "ZIP filenames can be read in UTF-8 or the CP949 encoding used by Korean Windows archives. Encrypted entries, symbolic links and paths that are absolute or point to parent folders are unsupported. Depending on the input method, empty folders may be omitted or shown without comparable contents. Check that distinction when looking for missing files.",
+          "Both sides together may contain up to 50,000 entries and 1 GiB of uncompressed data. Each ZIP is limited to 1 GiB and each file to 256 MiB. A small ZIP can still expand beyond the shared limit. Compare matching subfolders in separate runs when that happens."
         ]
       }
     ],
