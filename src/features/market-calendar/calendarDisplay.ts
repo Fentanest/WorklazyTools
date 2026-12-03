@@ -51,7 +51,12 @@ export function sessionClockRange(session: CalendarRow['sessions'][number], text
 }
 
 // Historical seed rows (before the official 2026 calendar) carry no weekend rule URN.
-const isHistoricalWeekend = (row: CalendarRow) => row.date < '20260101' && [0, 6].includes(new Date(`${row.date.slice(0, 4)}-${row.date.slice(4, 6)}-${row.date.slice(6, 8)}T00:00:00Z`).getUTCDay())
+// KRX traded on Saturdays until 1998-12-05, so earlier Saturday closures are holidays, not weekends.
+const isHistoricalWeekend = (row: CalendarRow) => {
+  if (row.date >= '20260101') return false
+  const day = new Date(`${row.date.slice(0, 4)}-${row.date.slice(4, 6)}-${row.date.slice(6, 8)}T00:00:00Z`).getUTCDay()
+  return day === 0 || (day === 6 && !(row.venue === 'krx' && row.date <= '19981205'))
+}
 
 export function dateReasonKeys(row: CalendarRow): CalendarTextKey[] {
   if (row.status === 'unknown') return []

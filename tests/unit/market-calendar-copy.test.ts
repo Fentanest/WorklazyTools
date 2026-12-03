@@ -231,3 +231,10 @@ test('historical weekend closures show the weekend reason like 2026-27, other hi
   assert.deepEqual(dateReasonKeys({ ...closed, date: '20251226' }), [])
   assert.deepEqual(dateReasonKeys({ ...closed, date: '20260103' }), [])
 })
+
+test('KRX Saturday closures up to 1998-12-05 are holidays; later KRX and all US weekends stay weekends', () => {
+  const closed = { ...row, venue: 'krx' as const, status: 'closed' as const, sessions: [], sources: [] }
+  assert.deepEqual(dateReasonKeys({ ...closed, date: '19900127' }), [])
+  assert.deepEqual(dateReasonKeys({ ...closed, date: '19981212' }), ['weekend'])
+  assert.deepEqual(dateReasonKeys({ ...closed, venue: 'nyse', date: '19900127' }), ['weekend'])
+})
