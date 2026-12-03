@@ -16,7 +16,7 @@ export interface CalendarManifest {
   generation_id: string
   created_at: string
   files: { path: string; year: number; sha256: string }[]
-  scopes: { venue: Venue; year: number; included: boolean; validity: 'valid' | 'stale' | 'held'; last_checked_at: string; reason: string | null }[]
+  scopes: { venue: Venue; year: number; included: boolean; validity: 'valid' | 'stale' | 'held'; last_checked_at: string; reason: string | null; basis?: string | null }[]
 }
 export type CalendarView = { status: 'loading' | 'missing' | 'error' } |
   { status: 'ready'; manifest: CalendarManifest; rows: CalendarRow[] }
@@ -26,6 +26,9 @@ const timestamp = (v: unknown): v is string => typeof v === 'string' && Number.i
 const nullableText = (v: unknown) => v === null || typeof v === 'string'
 const venue = (v: unknown) => venues.includes(v as Venue)
 export const isOld = (checkedAt: string, now = Date.now()) => now - Date.parse(checkedAt) > 48 * 60 * 60 * 1000
+// Historical seed scopes are fixed library data, not live checks: their check time never advances.
+export const isHistoricalScope = (scope: { basis?: string | null }) => Boolean(scope.basis?.startsWith('historical_'))
+export const shouldWarnOld = (scope: { last_checked_at: string; basis?: string | null }, now = Date.now()) => !isHistoricalScope(scope) && isOld(scope.last_checked_at, now)
 export const sourceHref = (url: string) => /^https?:\/\//.test(url) ? url : undefined
 
 function validManifest(v: unknown): v is CalendarManifest {
@@ -35,7 +38,7 @@ function validManifest(v: unknown): v is CalendarManifest {
     new Set(v.files.map(f => f.year)).size === v.files.length &&
     Array.isArray(v.scopes) && v.scopes.every(s => record(s) && venue(s.venue) && Number.isInteger(s.year) &&
       typeof s.included === 'boolean' && ['valid', 'stale', 'held'].includes(String(s.validity)) &&
-      timestamp(s.last_checked_at) && nullableText(s.reason))
+      timestamp(s.last_checked_at) && nullableText(s.reason) && (s.basis === undefined || nullableText(s.basis)))
 }
 
 function validRows(v: unknown, year: number): v is CalendarRow[] {

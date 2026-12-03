@@ -223,3 +223,11 @@ test('nasdaq generic-legend cell dot follows the same-day nyse reference line', 
   assert.equal(dateHasSpecialMark(nasdaq, undefined), false)
   assert.equal(dateHasSpecialMark(nasdaq, { ...nyse, date: '20270102' }), false)
 })
+
+test('historical weekend closures show the weekend reason like 2026-27, other historical closures are unchanged', () => {
+  const closed = { ...row, venue: 'krx' as const, status: 'closed' as const, sessions: [], sources: [] }
+  assert.deepEqual(dateDescriptions({ ...closed, date: '20251227' }, text('ko')), ['주말 휴장'])
+  assert.equal(dateHasSpecialMark({ ...closed, date: '20251227' }), true)
+  assert.deepEqual(dateReasonKeys({ ...closed, date: '20251226' }), [])
+  assert.deepEqual(dateReasonKeys({ ...closed, date: '20260103' }), [])
+})

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { loadCalendar, isOld, sourceHref } from '../../src/features/market-calendar/loadCalendar.ts'
+import { loadCalendar, isOld, shouldWarnOld, sourceHref } from '../../src/features/market-calendar/loadCalendar.ts'
 import { groupSources, hasPublicationTextMapping, koreaSessionRange, publicationTextKey, sessionClockRange, sessionNameKey, sortSessions } from '../../src/features/market-calendar/calendarDisplay.ts'
 import ko from '../../src/locales/ko/features.json' with { type: 'json' }
 import en from '../../src/locales/en/features.json' with { type: 'json' }
@@ -171,4 +171,15 @@ test('invalid publication paths are rejected before fetching files', async t => 
   const mock = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify(manifest)))
   assert.deepEqual(await loadCalendar('/data/'), { status: 'error' })
   assert.equal(mock.mock.callCount(), 1)
+})
+
+test('the 48-hour old warning skips historical seed scopes only', () => {
+  const now = Date.parse('2026-12-03T00:00:00Z')
+  const old = '2026-11-04T02:07:33Z'
+  assert.equal(shouldWarnOld({ last_checked_at: old, basis: 'historical_library_seed' }, now), false)
+  assert.equal(shouldWarnOld({ last_checked_at: old, basis: 'historical_official_seed' }, now), false)
+  assert.equal(shouldWarnOld({ last_checked_at: old }, now), true)
+  assert.equal(shouldWarnOld({ last_checked_at: old, basis: null }, now), true)
+  assert.equal(shouldWarnOld({ last_checked_at: old, basis: 'official_notice' }, now), true)
+  assert.equal(shouldWarnOld({ last_checked_at: '2026-12-02T12:00:00Z' }, now), false)
 })

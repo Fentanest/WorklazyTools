@@ -7,7 +7,7 @@ import { PageHeader, SectionCard } from '../../components/ui'
 import { UtilityPage } from '../../components/UtilitySurface'
 import { ToolGuideWrapper } from '../../components/ToolGuideWrapper'
 import type { TranslationResources } from '../../i18n/resources'
-import { loadCalendar, isOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
+import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
 import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, koreaSessionRange, sessionClockRange, sessionNameKey, sortSessions } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection } from './calendarSelection'
 import './market-calendar.css'
@@ -74,7 +74,7 @@ export function MarketCalendarPage() {
   const updated = manifest ? formatLastUpdated(manifest.created_at, i18n.language) : null
   const warnings = [...new Set([
     (!scope || !scope.included || scope.validity === 'held') ? text('pendingScope') : scope.validity === 'stale' ? text('stale') : null,
-    scope && isOld(scope.last_checked_at, now) ? text('old') : null,
+    scope && shouldWarnOld(scope, now) ? text('old') : null,
   ].filter((value): value is string => Boolean(value)))]
   const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   const count = new Date(Date.UTC(year, month, 0)).getUTCDate()

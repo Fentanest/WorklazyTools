@@ -50,13 +50,16 @@ export function sessionClockRange(session: CalendarRow['sessions'][number], text
   return `${startLabel}–${displayClock(session.end)}`
 }
 
+// Historical seed rows (before the official 2026 calendar) carry no weekend rule URN.
+const isHistoricalWeekend = (row: CalendarRow) => row.date < '20260101' && [0, 6].includes(new Date(`${row.date.slice(0, 4)}-${row.date.slice(4, 6)}-${row.date.slice(6, 8)}T00:00:00Z`).getUTCDay())
+
 export function dateReasonKeys(row: CalendarRow): CalendarTextKey[] {
   if (row.status === 'unknown') return []
   const keys = [row.special, row.reason, ...row.notes]
     .filter((v): v is string => Boolean(v))
     .map(publicationTextKey)
     .filter((v): v is CalendarTextKey => typeof v === 'string' && !isGuidanceKey(v))
-  if (row.status === 'closed' && row.sources.some(source => source.url === 'urn:market-calendar:rule:weekend')) keys.push('weekend')
+  if (row.status === 'closed' && (row.sources.some(source => source.url === 'urn:market-calendar:rule:weekend') || isHistoricalWeekend(row))) keys.push('weekend')
   return [...new Set(keys)].filter(key => row.status === 'open' || !['earlyClose', 'noPreMarket', 'yearOpen'].includes(key))
 }
 
