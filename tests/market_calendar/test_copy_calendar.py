@@ -55,7 +55,7 @@ class CopyCalendarTest(unittest.TestCase):
         (self.source / 'calendar-2026.json').write_bytes(b'corrupt')
         result, request, log = self.prepare()
         self.assertEqual(result, 'restored-published')
-        self.assertEqual(request.call_count, 3)  # Optional checksum is absent on the old deployment.
+        self.assertEqual(request.call_count, 4)  # Optional source and notice checksums are absent on the old deployment.
         self.assertIn('hash mismatch', log)
         self.assert_published()
 
@@ -132,6 +132,36 @@ class CopyCalendarTest(unittest.TestCase):
         (self.source / 'calendar-2026.json').write_bytes(b'bad checkout')
         self.assertEqual(self.prepare()[0], 'restored-published')
         self.assert_published()
+
+    def add_historical(self):
+        raw = 'Apache-2.0 / MIT notice\n'.encode()
+        self.published[calendar.HISTORICAL] = raw
+        self.published[calendar.HISTORICAL_SHA] = hashlib.sha256(raw).hexdigest().encode() + b'\n'
+        for name, data in self.published.items():
+            (self.source / name).write_bytes(data)
+
+    def test_historical_notice_is_copied_when_verified(self):
+        self.add_historical()
+        self.assertEqual(self.prepare()[0], 'copied')
+        self.assert_published()
+
+    def test_corrupt_historical_notice_is_hidden_without_rolling_back_calendar(self):
+        self.add_historical()
+        (self.source / calendar.HISTORICAL).write_bytes(b'tampered')
+        self.assertEqual(self.prepare()[0], 'copied')
+        self.assertFalse((self.target / calendar.HISTORICAL).exists())
+        self.assertTrue((self.target / 'calendar-2026.json').exists())
+
+    def test_fallback_carries_the_historical_notice(self):
+        self.add_historical()
+        (self.source / 'calendar-2026.json').write_bytes(b'bad checkout')
+        self.assertEqual(self.prepare()[0], 'restored-published')
+        self.assert_published()
+
+    def test_years_back_to_1985_are_accepted_and_1984_is_not(self):
+        self.assertEqual(calendar.file_names({'schema_version': 1, 'files': [{'year': 1985, 'path': 'calendar-1985.json'}]}), ['calendar-1985.json'])
+        with self.assertRaises(ValueError):
+            calendar.file_names({'schema_version': 1, 'files': [{'year': 1984, 'path': 'calendar-1984.json'}]})
 
     def test_workflow_always_runs_recovery_after_optional_checkout(self):
         name = 'deploy-site.yml'

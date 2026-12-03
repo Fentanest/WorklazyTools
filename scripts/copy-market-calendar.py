@@ -13,6 +13,8 @@ PUBLISHED_URL = 'https://worklazy.net/data/market-calendar/v1/'
 SOURCES = 'sources-v1.json'
 SOURCES_SHA = 'sources-v1.sha256'
 SOURCES_LIMIT = 512 * 1024
+HISTORICAL = 'HISTORICAL-SOURCES.txt'
+HISTORICAL_SHA = 'HISTORICAL-SOURCES.txt.sha256'
 
 
 def file_names(manifest: dict) -> list[str]:
@@ -22,7 +24,7 @@ def file_names(manifest: dict) -> list[str]:
     for entry in manifest['files']:
         year = entry['year']
         name = f'calendar-{year}.json'
-        if type(year) is not int or not 2000 <= year <= 9999 or entry['path'] != name or name in names:
+        if type(year) is not int or not 1985 <= year <= 9999 or entry['path'] != name or name in names:
             raise ValueError('Invalid calendar path')
         names.append(name)
     return names
@@ -46,6 +48,22 @@ def optional_sources(source: Path, generation: str) -> dict[str, bytes]:
         return {}
 
 
+def optional_historical(source: Path) -> dict[str, bytes]:
+    """Licence notice for the historical seeds; hidden unless its checksum verifies."""
+    if not (source / HISTORICAL).exists() and not (source / HISTORICAL_SHA).exists():
+        return {}
+    try:
+        raw = (source / HISTORICAL).read_bytes()
+        checksum = (source / HISTORICAL_SHA).read_text().strip()
+        if len(raw) > SOURCES_LIMIT or len(checksum) != 64 or hashlib.sha256(raw).hexdigest() != checksum:
+            raise ValueError('Historical notice hash mismatch')
+        raw.decode('utf-8')
+        return {HISTORICAL: raw, HISTORICAL_SHA: (checksum + '\n').encode()}
+    except (OSError, ValueError) as error:
+        print(f'::warning::Optional historical notice hidden: {type(error).__name__}', file=sys.stderr)
+        return {}
+
+
 def copy_calendar(source: Path, target: Path) -> None:
     manifest_bytes = (source / 'manifest.json').read_bytes()
     manifest = json.loads(manifest_bytes)
@@ -56,6 +74,7 @@ def copy_calendar(source: Path, target: Path) -> None:
             raise ValueError('Calendar hash mismatch')
         payloads[name] = payload
     payloads.update(optional_sources(source, manifest.get('generation_id')))
+    payloads.update(optional_historical(source))
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temporary:
         stage = Path(temporary) / 'v1'
@@ -101,6 +120,13 @@ def prepare_calendar(source: Path, target: Path) -> str:
                 excerpts = download(SOURCES, SOURCES_LIMIT)
                 (stage / SOURCES_SHA).write_bytes(checksum)
                 (stage / SOURCES).write_bytes(excerpts)
+            except (OSError, ValueError, HTTPException):
+                pass
+            try:
+                checksum = download(HISTORICAL_SHA, 128)
+                notice = download(HISTORICAL, SOURCES_LIMIT)
+                (stage / HISTORICAL_SHA).write_bytes(checksum)
+                (stage / HISTORICAL).write_bytes(notice)
             except (OSError, ValueError, HTTPException):
                 pass
             copy_calendar(stage, target)
