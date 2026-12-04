@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "generation_id": "20261204T013209.462963Z",
-  "created_at": "2026-12-04T01:52:56.524364+00:00",
-  "source_manifest_sha256": "2c52956475d3cd613f62392c5f6e796154e712d9a51299b1e8e60bcd3fcb294d",
+  "generation_id": "20261204T053438.878505Z",
+  "created_at": "2026-12-04T05:56:40.050619+00:00",
+  "source_manifest_sha256": "0957c0a7221d51460b4c06f8f03cef38b8c96d37b1953ab3eaf6ee08ddccf2e1",
   "files": [
     {
       "path": "calendar-1985.json",
@@ -253,14 +253,14 @@
     {
       "path": "calendar-2026.json",
       "year": 2026,
-      "sha256": "d132e26752ff7ed58765133d6cbdee0583eb51841a689dd96273203c4423633f",
-      "source_sha256": "e2a4aa0fa8200021d8490c53c02be8c86dc890597d88b13b2c03f7a9982dd253"
+      "sha256": "26c151762baae34e77ca5b425dcdb3f7bb5b528aa12352272962f5509ac95a40",
+      "source_sha256": "c6297cbaff47f02021fc420fa61122c5467652469aebb466d8668cc2197536a7"
     },
     {
       "path": "calendar-2027.json",
       "year": 2027,
-      "sha256": "240358fde60de58e4fc8107149bbd13fa367cb592e7af8345f91860160b10926",
-      "source_sha256": "34d4ead61044bf641b2054eadf94252da43056aa81401e195df8ecaa9aa6fdfc"
+      "sha256": "2b6da6e8ab7a35455b0dd50666f6addf54b381c3e8de325088115e3395d1af31",
+      "source_sha256": "f220b11609f0a01544cb1c8bc0695792fcccb11f92292a80422ca048813dd3bc"
     }
   ],
   "scopes": [
@@ -1133,7 +1133,7 @@
       "year": 2026,
       "included": true,
       "evidence_generation": "dfca3f5c1563108ccb6ffb34d51cc56753ad5c128116d44ff2b25206ed3e75f1",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1157,12 +1157,12 @@
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:28.448224+00:00",
+            "fetched_at": "2026-12-04T05:36:03.321502+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "6a2c92c5011ca7279990f9ba78b0f58f1bf75cead85b232adc4630617f95f2e3",
+            "receipt_ref": "26518e5a7860426f109e8ec264d840ed5ae3f28f518d7e129d2129fe1bc2e4c0",
             "receipt_status": "ok",
             "source_id": "krx-annual-2026",
             "status": "ok",
@@ -1189,10 +1189,10 @@
       "venue": "nasdaq",
       "year": 2026,
       "included": true,
-      "evidence_generation": "f1d7c1cd16d752698511ae3d05ad42927d12fa4ab63f55fac62ee6410288d35d",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
-      "validity": "stale",
-      "reason": "collection:tiered_answer_unresolved:nasdaq-notice-eta2026-76",
+      "evidence_generation": "fbd3f299fda3c1e6d1cc01c07d48ab4872b78a1e19c28eff9fc4f051e22b1761",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
+      "validity": "valid",
+      "reason": null,
       "unpublished": false,
       "unpublished_evidence": [],
       "annual_evidence": {
@@ -1202,24 +1202,24 @@
             "source_id": "nasdaq-holiday-schedule",
             "edition_id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
             "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
-            "raw_sha256": "404d1c2f6d6b52bdb72dbe747b4ddcc142245b15924f3d401e2b7ead79a88a61",
+            "raw_sha256": "82299b4f00214a8af737d8521d9a71223199ad0a703d8c7bf56b9986d90ad488",
             "text_sha256": "5818eb0d8303f0a6aa39dbed40de1b0d35e6e7802a47ca0bdd86c13256b53b59",
             "verified_years": [
               2026
             ],
-            "fetched_at": "2026-12-02T02:35:43.994607+00:00",
+            "fetched_at": "2026-12-04T05:35:55.280124+00:00",
             "use": "current"
           }
         ],
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:21.931593+00:00",
+            "fetched_at": "2026-12-04T05:35:55.280124+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "3585c45e6a9c090903ac699c9cd8a8f5a692327b2a5cfe17ded9603210df10a3",
+            "receipt_ref": "1ffea504b9738b87fb98580bd78ad1db3e73e8db23b73684cf30336b8e03033c",
             "receipt_status": "ok",
             "source_id": "nasdaq-holiday-schedule",
             "status": "ok",
@@ -1230,21 +1230,21 @@
         ],
         "correction_check": {
           "status": "complete",
-          "checked_at": "2026-12-04T01:36:08.362896+00:00",
+          "checked_at": "2026-12-04T05:39:09.452732+00:00",
           "receipt_refs": [
-            "2e44b14231585738c1254a354d39526118b2675d8c54639c0ffbd652f7c69f36",
-            "1ac83cb3c1fffa2d0dc8d35c4f75baf9d16f6b96154e500ec93dfdfb8518541e",
-            "c4110e85aba6c06079b0ef63c2f80113a905a7ecbbede919e9b58c822e0b73ed",
-            "c3bb4de64b2a5cb5472a5b6fd774b2e024cfcfadbc96cdd7e064e14b9dd148bb",
-            "ce776e5cc12fa032b7886fef87fde8bf5a0bd2cf5db5b2e6f6be6de618544764",
-            "ad5096df03280ef6ff11e0eb233682f9ebc8b36061a331f4c567e1f923208653",
-            "39e85e91049a6f2c4411050aeb139a1e7f0aba3ce72697080608e537789ddbea",
-            "ba762a36fab3f59d97cd3efe177b10a39013db18a1c10010b6355414504842a4",
-            "dc08cf5783518ad352ed09a78504c3174db7e669849da8b7e82ab6f75d7de48c",
-            "775f27492f2316016f296b69aa306e5a53e6c8d01ae236cafe1ae1c18bb53c4e",
-            "eedbf7c801e31bb467869ed3ccdad9fd49c11cdf26de122e990cd55b11b71f57",
-            "915dfd7ac856a0e2dba443e6165daf50a9a440698ed47e34f9af98d38c9f7d46",
-            "2d4cc8fda08d4a1e22707b08b315fee8c6c12c178abcf13fa48a331bf47854f0"
+            "b76499e07da4f3b253ec31444902fa73321c3e4182c3358674cc252f32c692f3",
+            "0aa1d208c7fb0134b91e302d49d0af7f6169d2ad8fe7b3e3350cf1b75e8d3176",
+            "c5027b9287a8e29dbf9850064d3baac1463471cfe956f791b5d18ab982fd71ea",
+            "53b716d620538e424b4f75b64eaf8998bb01608d44a740576001a1bc5d606819",
+            "7f680002ab8bd961a9398ddbf6a704e82c09b039089e01a260200812185672bb",
+            "edbbe9425f63b68a7089e813f36ac340e97649631fa82960eefd25b19cb56a16",
+            "3e8c799f31aceb2484ab5542609304bdf5a4fc653f745e095f7ca03e1f03c4df",
+            "6913abe53095d9e2940426741fc0f548b4d5f2c7bd9580f2e5b8a1e361d0699d",
+            "baa7df2d49a13372c3a7644bfb92c0d0d932a522f00a5792034c18530ea19f44",
+            "786666a0895e924405a5bf2979cc772d1e6f94125339218775b5721035e89b31",
+            "7afe21542861b6e36d5a86fba900292ead876ce7d0a19eb8e4b8ce3192327729",
+            "6f4e03c4da2237ed105493f129bdb2f0c122cfdce7365ec0531cc456443c1fd7",
+            "21f8cd8b39278ec233277cd3eeb38a62ca835d0e3e55ec601742b2aa0c42e89b"
           ],
           "next_check_at": "2026-12-05T06:00:00+09:00",
           "reason": "archive_next_year_not_offered",
@@ -1268,7 +1268,7 @@
       "year": 2026,
       "included": true,
       "evidence_generation": "403cc0059ee983c46b52b05f246c715292b70c123c5b87f0c31fb580e985e21c",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1292,12 +1292,12 @@
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:28.448224+00:00",
+            "fetched_at": "2026-12-04T05:36:03.321502+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "6a2c92c5011ca7279990f9ba78b0f58f1bf75cead85b232adc4630617f95f2e3",
+            "receipt_ref": "26518e5a7860426f109e8ec264d840ed5ae3f28f518d7e129d2129fe1bc2e4c0",
             "receipt_status": "ok",
             "source_id": "krx-annual-2026",
             "status": "ok",
@@ -1325,7 +1325,7 @@
       "year": 2026,
       "included": true,
       "evidence_generation": "4943e9d0f197f88821af711709ad676724248f5155f658d7ecb847594944caf0",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1351,12 +1351,12 @@
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:17.666087+00:00",
+            "fetched_at": "2026-12-04T05:35:51.103437+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "326e1fa09dfbdbf44b51a0581a96dfcb4cf99b38b836b99443345122e8a709bb",
+            "receipt_ref": "acd79eaaab880f08cd579120c69e83fc699cca53e747d466a2ccd500311777e9",
             "receipt_status": "ok",
             "source_id": "nyse-hours-calendars",
             "status": "ok",
@@ -1369,21 +1369,21 @@
         ],
         "correction_check": {
           "status": "complete",
-          "checked_at": "2026-12-04T01:36:08.362896+00:00",
+          "checked_at": "2026-12-04T05:39:09.452732+00:00",
           "receipt_refs": [
-            "2e44b14231585738c1254a354d39526118b2675d8c54639c0ffbd652f7c69f36",
-            "1ac83cb3c1fffa2d0dc8d35c4f75baf9d16f6b96154e500ec93dfdfb8518541e",
-            "c4110e85aba6c06079b0ef63c2f80113a905a7ecbbede919e9b58c822e0b73ed",
-            "c3bb4de64b2a5cb5472a5b6fd774b2e024cfcfadbc96cdd7e064e14b9dd148bb",
-            "ce776e5cc12fa032b7886fef87fde8bf5a0bd2cf5db5b2e6f6be6de618544764",
-            "ad5096df03280ef6ff11e0eb233682f9ebc8b36061a331f4c567e1f923208653",
-            "39e85e91049a6f2c4411050aeb139a1e7f0aba3ce72697080608e537789ddbea",
-            "ba762a36fab3f59d97cd3efe177b10a39013db18a1c10010b6355414504842a4",
-            "dc08cf5783518ad352ed09a78504c3174db7e669849da8b7e82ab6f75d7de48c",
-            "775f27492f2316016f296b69aa306e5a53e6c8d01ae236cafe1ae1c18bb53c4e",
-            "eedbf7c801e31bb467869ed3ccdad9fd49c11cdf26de122e990cd55b11b71f57",
-            "915dfd7ac856a0e2dba443e6165daf50a9a440698ed47e34f9af98d38c9f7d46",
-            "2d4cc8fda08d4a1e22707b08b315fee8c6c12c178abcf13fa48a331bf47854f0"
+            "b76499e07da4f3b253ec31444902fa73321c3e4182c3358674cc252f32c692f3",
+            "0aa1d208c7fb0134b91e302d49d0af7f6169d2ad8fe7b3e3350cf1b75e8d3176",
+            "c5027b9287a8e29dbf9850064d3baac1463471cfe956f791b5d18ab982fd71ea",
+            "53b716d620538e424b4f75b64eaf8998bb01608d44a740576001a1bc5d606819",
+            "7f680002ab8bd961a9398ddbf6a704e82c09b039089e01a260200812185672bb",
+            "edbbe9425f63b68a7089e813f36ac340e97649631fa82960eefd25b19cb56a16",
+            "3e8c799f31aceb2484ab5542609304bdf5a4fc653f745e095f7ca03e1f03c4df",
+            "6913abe53095d9e2940426741fc0f548b4d5f2c7bd9580f2e5b8a1e361d0699d",
+            "baa7df2d49a13372c3a7644bfb92c0d0d932a522f00a5792034c18530ea19f44",
+            "786666a0895e924405a5bf2979cc772d1e6f94125339218775b5721035e89b31",
+            "7afe21542861b6e36d5a86fba900292ead876ce7d0a19eb8e4b8ce3192327729",
+            "6f4e03c4da2237ed105493f129bdb2f0c122cfdce7365ec0531cc456443c1fd7",
+            "21f8cd8b39278ec233277cd3eeb38a62ca835d0e3e55ec601742b2aa0c42e89b"
           ],
           "next_check_at": "2026-12-05T06:00:00+09:00",
           "reason": "archive_next_year_not_offered",
@@ -1407,7 +1407,7 @@
       "year": 2027,
       "included": true,
       "evidence_generation": "7901a67ba8ec5e9c7148551eb5cc1735bedeb9cf70ad1d74fbfe369e7c9c76b8",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1418,12 +1418,12 @@
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:30.490050+00:00",
+            "fetched_at": "2026-12-04T05:36:05.108060+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "c7bc0af2702ee1415fb5eae34f3a8dc5ef06219f0cb3bc00075ec8dd8b9a61f2",
+            "receipt_ref": "aa9fde98bb026c2ab1c4f890bda6b0f0b7b82a65e3baf2b45397cce5d4c3a6ca",
             "receipt_status": "ok",
             "source_id": "krx-annual-2027",
             "status": "ok",
@@ -1450,8 +1450,8 @@
       "venue": "nasdaq",
       "year": 2027,
       "included": true,
-      "evidence_generation": "acffae866e11b1adb5f03aa4fe69d10a9edf87272e2482e2b36b39cdd9e20196",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "evidence_generation": "5b8ea593d8e0f23c5bfde3521e848b4108193357c53fe34b331652b2ff3ccd91",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1468,29 +1468,29 @@
             "verified_years": [
               2027
             ],
-            "fetched_at": "2026-12-04T01:36:02.403946+00:00",
+            "fetched_at": "2026-12-04T05:39:03.559561+00:00",
             "use": "current"
           },
           {
             "source_id": "nasdaq-holiday-schedule",
             "edition_id": "nasdaq-holiday-schedule.ed.97f1de513f0fc950adb9e56aa29231e7cd189effa938a1192607696cd4b57ed0",
             "url": "https://www.nasdaq.com/market-activity/stock-market-holiday-schedule",
-            "raw_sha256": "5402b2cca9e09d978a4ae876a5a09864819f0b08ce81c922832592a99c5b085e",
+            "raw_sha256": "82299b4f00214a8af737d8521d9a71223199ad0a703d8c7bf56b9986d90ad488",
             "text_sha256": "5818eb0d8303f0a6aa39dbed40de1b0d35e6e7802a47ca0bdd86c13256b53b59",
             "verified_years": [
               2026
             ],
-            "fetched_at": "2026-12-04T01:33:21.931593+00:00",
+            "fetched_at": "2026-12-04T05:35:55.280124+00:00",
             "use": "current"
           }
         ],
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:21.931593+00:00",
+            "fetched_at": "2026-12-04T05:35:55.280124+00:00",
             "last_verified_absence": {
-              "fetched_at": "2026-12-04T01:33:21.931593+00:00",
-              "receipt_ref": "3585c45e6a9c090903ac699c9cd8a8f5a692327b2a5cfe17ded9603210df10a3",
+              "fetched_at": "2026-12-04T05:35:55.280124+00:00",
+              "receipt_ref": "1ffea504b9738b87fb98580bd78ad1db3e73e8db23b73684cf30336b8e03033c",
               "verified_years": [
                 2026
               ]
@@ -1498,7 +1498,7 @@
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "3585c45e6a9c090903ac699c9cd8a8f5a692327b2a5cfe17ded9603210df10a3",
+            "receipt_ref": "1ffea504b9738b87fb98580bd78ad1db3e73e8db23b73684cf30336b8e03033c",
             "receipt_status": "ok",
             "source_id": "nasdaq-holiday-schedule",
             "status": "ok",
@@ -1508,12 +1508,12 @@
           },
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:36:02.403946+00:00",
+            "fetched_at": "2026-12-04T05:39:03.559561+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "91c835833fa619f909dddd8b17e675512ee5e540b75f5b246d4b0ee3c449178c",
+            "receipt_ref": "3c5c283642f2c0bd9bf14ff58cfca4be7527bfa611e894eb2e240c1cd8193638",
             "receipt_status": "ok",
             "source_id": "nasdaq-trading-calendar-2027",
             "status": "ok",
@@ -1524,11 +1524,12 @@
         ],
         "correction_check": {
           "status": "complete",
-          "checked_at": "2026-12-04T01:36:08.362896+00:00",
+          "checked_at": "2026-12-04T05:39:09.452732+00:00",
           "receipt_refs": [
-            "2e44b14231585738c1254a354d39526118b2675d8c54639c0ffbd652f7c69f36",
-            "1ac83cb3c1fffa2d0dc8d35c4f75baf9d16f6b96154e500ec93dfdfb8518541e",
-            "c3bb4de64b2a5cb5472a5b6fd774b2e024cfcfadbc96cdd7e064e14b9dd148bb"
+            "b76499e07da4f3b253ec31444902fa73321c3e4182c3358674cc252f32c692f3",
+            "0aa1d208c7fb0134b91e302d49d0af7f6169d2ad8fe7b3e3350cf1b75e8d3176",
+            "53b716d620538e424b4f75b64eaf8998bb01608d44a740576001a1bc5d606819",
+            "786666a0895e924405a5bf2979cc772d1e6f94125339218775b5721035e89b31"
           ],
           "next_check_at": "2026-12-05T06:00:00+09:00",
           "reason": "archive_next_year_not_offered",
@@ -1552,7 +1553,7 @@
       "year": 2027,
       "included": true,
       "evidence_generation": "4974b98307f235b3f6b4e648f56f6cdb55176aca8c43a778693c69136411ad60",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1563,12 +1564,12 @@
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:30.490050+00:00",
+            "fetched_at": "2026-12-04T05:36:05.108060+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "c7bc0af2702ee1415fb5eae34f3a8dc5ef06219f0cb3bc00075ec8dd8b9a61f2",
+            "receipt_ref": "aa9fde98bb026c2ab1c4f890bda6b0f0b7b82a65e3baf2b45397cce5d4c3a6ca",
             "receipt_status": "ok",
             "source_id": "krx-annual-2027",
             "status": "ok",
@@ -1596,7 +1597,7 @@
       "year": 2027,
       "included": true,
       "evidence_generation": "4943e9d0f197f88821af711709ad676724248f5155f658d7ecb847594944caf0",
-      "last_checked_at": "2026-12-04T01:36:36.318758+00:00",
+      "last_checked_at": "2026-12-04T05:39:36.135864+00:00",
       "validity": "valid",
       "reason": null,
       "unpublished": false,
@@ -1622,12 +1623,12 @@
         "latest_checks": [
           {
             "diagnostic": null,
-            "fetched_at": "2026-12-04T01:33:17.666087+00:00",
+            "fetched_at": "2026-12-04T05:35:51.103437+00:00",
             "last_verified_absence": null,
             "parse_status": "parsed",
             "parser_version": "annual-v2:d2319d0482a54fd1ee48b63fe3bb27c966dfc439339eb306155665fc00ab0552",
             "reason": "document_identifier_and_extraction_verified",
-            "receipt_ref": "326e1fa09dfbdbf44b51a0581a96dfcb4cf99b38b836b99443345122e8a709bb",
+            "receipt_ref": "acd79eaaab880f08cd579120c69e83fc699cca53e747d466a2ccd500311777e9",
             "receipt_status": "ok",
             "source_id": "nyse-hours-calendars",
             "status": "ok",
@@ -1640,11 +1641,12 @@
         ],
         "correction_check": {
           "status": "complete",
-          "checked_at": "2026-12-04T01:36:08.362896+00:00",
+          "checked_at": "2026-12-04T05:39:09.452732+00:00",
           "receipt_refs": [
-            "2e44b14231585738c1254a354d39526118b2675d8c54639c0ffbd652f7c69f36",
-            "1ac83cb3c1fffa2d0dc8d35c4f75baf9d16f6b96154e500ec93dfdfb8518541e",
-            "c3bb4de64b2a5cb5472a5b6fd774b2e024cfcfadbc96cdd7e064e14b9dd148bb"
+            "b76499e07da4f3b253ec31444902fa73321c3e4182c3358674cc252f32c692f3",
+            "0aa1d208c7fb0134b91e302d49d0af7f6169d2ad8fe7b3e3350cf1b75e8d3176",
+            "53b716d620538e424b4f75b64eaf8998bb01608d44a740576001a1bc5d606819",
+            "786666a0895e924405a5bf2979cc772d1e6f94125339218775b5721035e89b31"
           ],
           "next_check_at": "2026-12-05T06:00:00+09:00",
           "reason": "archive_next_year_not_offered",

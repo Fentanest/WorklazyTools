@@ -42376,24 +42376,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -42571,24 +42582,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -42766,24 +42788,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -42961,24 +42994,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -43156,24 +43200,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -43487,24 +43542,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -43682,24 +43748,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -43877,24 +43954,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -44072,24 +44160,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -44267,24 +44366,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -44598,24 +44708,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -44793,24 +44914,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -44988,24 +45120,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -45188,24 +45331,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -45331,7 +45485,7 @@
       {
         "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
         "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
-        "quote": "The trading day (inclusive of the Global Trading Session and the U.S. Trading Session) will commence at 9 p.m. on Sunday evening\nand conclude at 8 p.m. on Friday evening. There will be two daily trading pauses including a 1-hour industry-wide trading pause\nfrom 8 p.m. to 9 p.m. and a 5-minute trading pause from 3:55 a.m. -4:00 a.m. to allow for processing and transitions."
+        "quote": "Trading will commence at 9 p.m. ET on Sunday evening and conclude at 8 p.m. ET on Friday evening with a 1-hour industry-wide\ntrading pause from 8 p.m. to 9 p.m. ET daily to allow for processing and transition to the next trade date."
       },
       {
         "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
@@ -45619,24 +45773,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -45814,24 +45979,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -45990,24 +46166,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
@@ -46137,24 +46324,35 @@
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-3:55 am ET. Together with the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
+        "quote": "On December 6, 2026, the Nasdaq Stock Market will introduce new trading hours from 9:00 pm-4:00 am ET. With the current extended trading hours that run from 4:00 am-9:30 am and 4:00 pm-8:00 pm ET, these hours will collectively constitute the Global Trading Session. Together with the US Trading Session 9:30am-4:00pm, and marked by the Opening and Closing Crosses, this will allow for continuous trading 23 hours a day, 5 days a week."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
-        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
       },
       {
         "id": "attachment.f9487cdcf567065b28801bdbab921a8a4ca64395dd2e4bf48e7e0706b66889d2",
         "url": "https://www.nasdaq.com/products/north-american-markets/market-structure-policy/24-hour-trading-hub",
         "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET."
+      },
+      {
+        "id": "attachment.d50e81bdcf63023dc0dd8c26bc52c16dbf566fcbe15fb2a223fb660c17f18c35",
+        "url": "https://www.nasdaq.com/docs/nasdaq-global-trading-hours-faqs",
+        "quote": "The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes."
       }
     ],
     "reason": null,
     "notes": [
       "야간 종료 시각은 변경될 수 있으며 후속 공지로 안내됨",
       "Nasdaq 야간 거래 공지의 전제 조건 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 3:55 a.m. ET.",
-      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP readiness as well as any applicable SEC rule changes."
+      "Nasdaq 야간 거래 공지의 전제 조건 · The industry’s transition to a 23-hour trading day is currently expected to occur on Sunday, December 6, 2026, pending SIP\nreadiness as well as any applicable SEC rule changes.",
+      "Nasdaq 거래시간 허브와 공식 야간 세션 종료 시각이 다름 · Subject to SEC approval, Nasdaq will introduce a new trading session on the Nasdaq Stock Market from 9 p.m. to 4:00 a.m. ET."
     ]
   },
   {
