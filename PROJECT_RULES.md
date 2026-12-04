@@ -75,11 +75,11 @@
 | Claude 총괄(Fable 또는 실제 확인한 Opus, 사용자가 Paseo 에서 직접 띄움. 부재 시 대리 총괄은 Neon) | 요구·범위·완료 기준, 일 묶기와 Neon 발주·감독, 통합 직전 감사·최종 판정, 통합·커밋·push·배포, 계획·운영 문서 유지보수 |
 | 부총괄 Neon(`gemini-4-neon-high`) | 받은 묶음의 원인 찾기·코드 파악, 구현자 지시, 검수, 총괄 보고. 제품 코드는 어려운 작업일 때만 직접 고친다 |
 | 운영 전용 Neon(`gemini-4-neon-high`, `neon-ops`) | 받은 점검 항목대로 설치·서비스 조작·재판독·운영 실행 확인을 하고 보고한다. 한도면 Opus 전용 세션(`opus-ops`) |
-| Muse Spark 1.3 Contributor(우선)·Sol(`gpt-6.2-sol`, 여러 일을 병렬로 할 때 함께) | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
-| Astra(`gpt-6.2-astra`) | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계의 원인·설계 검토 |
+| Muse(`opencode-go/hy4-flash`, 우선)·Sol(`opencode-go/deepseek-v4.1-flash`, 여러 일을 병렬로 할 때 함께) | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
+| Astra(`gemini-4-neon-high`) | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계의 원인·설계 검토 |
 | Opus(`claude-opus-5-5`) | Neon이 직접 고친 것의 검수, 디자인, 운영 전용 Neon 한도 시 운영 조작 |
 | Hydrogen(`gemini-4-hydrogen-high`, 한도 초과 시 Flash `gemini-3.8-flash-high`) | 코드·문서·외부 자료 조사, 원문 수집, 지정 시각 검토, 필요한 보충 분석 |
-| Terra(`gpt-6.1-terra`) | Hydrogen·Flash 모두 실제 한도 초과가 확인된 경우의 조사 대체만. DART 원문·판정·검증물 열람 금지 |
+| Terra(`gemini-4-hydrogen-high`) | Hydrogen·Flash 모두 실제 한도 초과가 확인된 경우의 조사 대체만. DART 원문·판정·검증물 열람 금지 |
 | 일반 프로그램 | 원문 추출·해시·개수·변경량·상태·중복 발주 차단, 정해진 조건의 실행기 호출 |
 
 Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은 검수 중 제품 코드 수정·커밋·push·배포를 하지 않는다(Neon이 어려운 작업을 직접 고치는 경우는 「에이전트 배정·검수」). 조사(Hydrogen·Flash·Terra) 결과는 검수나 감사 자체가 아니다. 임시 재현과 제품 변경은 구분한다. 사용자가 명시한 문서·스킬·운영 보조 코드 유지보수는 해당 범위의 예외이며 일반 제품 구현·배포 권한으로 확대하지 않는다. WorklazyTools와 FolioTrace(국민연금 판독)는 실서비스 전 테스트 운영이다(2026-10-19 사용자). Neon 검수와 Claude 감사를 통과한 변경의 통합·커밋·push·배포는 Claude가 직접 한다. 설치·서비스 조작·재판독 같은 운영 조작은 운영 전용 Neon이 총괄이 정한 점검 항목·통과 기준과 함께 맡는다(2026-11-28 사용자 결정).
@@ -88,17 +88,19 @@ Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은
 
 ## 에이전트 배정·검수 (2026-11-28 사용자 결정 — safetyreport D437~D451과 같은 체계)
 
+2026-12-05 사용자 결정(현재 배정): 역할 이름·분담은 그대로, 실행 모델만 바꾼다. Sol(Codex 역할) = `opencode-go/deepseek-v4.1-flash`, Terra(Codex 역할) = `gemini-4-hydrogen-high`(Hydrogen 과 같은 모델, 조사 대체 전용), Astra 역할 = `gemini-4-neon-high`, Muse = `opencode-go/hy4-flash`. 이미 돌고 있는 Codex 작업은 두고 끝난 뒤 교체한다. 아래 표가 현재 배정이며 2026-11-28 표기의 Sol·Astra 6.2·Terra 6.1 은 이력이다.
+
 2026-11-28 이후 새로 발주하는 일부터 적용한다. 진행 중인 일은 기존 배정대로 마친다. 이 절이 2026-11-02 「검수자 배정」(Sol·Sonnet 대척점 교차 검수)과 Astra 대리 총괄(2026-11-10)을 대체한다. 이 문서와 역할 파일에서 "검수자"는 지시한 Neon(Neon이 직접 고친 것은 별도 Opus)을 뜻한다.
 
 | 상황 | 담당 | 모델 |
 |---|---|---|
 | 구현·수리 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고 | 부총괄 Neon | `gemini-4-neon-high` |
 | 설치·서비스 조작·재판독·운영 실행 확인 | 운영 전용 Neon(`neon-ops`) | `gemini-4-neon-high` |
-| 구현(우선) | Muse | `opencode-go/muse-spark-1.3-contributor` |
-| 구현(여러 일을 병렬로 할 때 함께) | Sol | `gpt-6.2-sol` |
-| `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계 | Astra | `gpt-6.2-astra` |
+| 구현(우선) | Muse | `opencode-go/hy4-flash` |
+| 구현(여러 일을 병렬로 할 때 함께) | Sol | `opencode-go/deepseek-v4.1-flash` |
+| `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계 | Astra | `gemini-4-neon-high` |
 | Neon이 직접 고친 것의 검수, 디자인, 운영 전용 Neon이 한도일 때의 운영 조작(`opus-ops`) | Opus | `claude-opus-5-5` |
-| 조사(우선) → 한도 초과 시 → 그것도 한도 초과 시 | Hydrogen → Flash → Terra | `gemini-4-hydrogen-high` → `gemini-3.8-flash-high` → `gpt-6.1-terra` |
+| 조사(우선) → 한도 초과 시 → 그것도 한도 초과 시 | Hydrogen → Flash → Terra | `gemini-4-hydrogen-high` → `gemini-3.8-flash-high` → `gemini-4-hydrogen-high` |
 | 자문(필요할 때만) | Fable | `claude-fable-5-2` |
 | Claude 총괄이 없을 때의 대리(임시) 총괄 | Neon(`neon-deputy`) | `gemini-4-neon-high` |
 
@@ -205,7 +207,7 @@ Claude는 유효한 원문·검수 증거를 재사용해 사용자 요구·제�
 
 ## 조사·대체·도구 실패
 
-조사는 Hydrogen(`gemini-4-hydrogen-high`)을 먼저 호출한다(2026-11-28 사용자 결정 — argon은 곧 없어지는 모델이라 바꿨다. 이력: 2026-10-30 argon 고정, 2026-11-10 3.8 Flash 대체). 실제 한도 초과가 로그·상태로 확인되면 같은 작업을 Flash(`gemini-3.8-flash-high`)로 다시 호출한다. 작업 크기에 따른 모델 전환은 하지 않는다. 실제 사용한 모델 ID를 결과와 함께 기록한다. Flash 도 실제 한도 초과면 조사만 Terra(`gpt-6.1-terra`)로 대체한다. 권한·도구 오류·입력 부족·빈 출력·모델 ID 오류는 한도 초과가 아니며 먼저 원인을 고쳐 같은 모델로 다시 실행한다(모델 ID 오류는 설정 모델을 `agy models`로 대조해 고친다). 수정 가능한 원인이 확인된 도구 실패만 한 번 재시도한다. 같은 실패를 쌓지 않는다.
+조사는 Hydrogen(`gemini-4-hydrogen-high`)을 먼저 호출한다(2026-11-28 사용자 결정 — argon은 곧 없어지는 모델이라 바꿨다. 이력: 2026-10-30 argon 고정, 2026-11-10 3.8 Flash 대체). 실제 한도 초과가 로그·상태로 확인되면 같은 작업을 Flash(`gemini-3.8-flash-high`)로 다시 호출한다. 작업 크기에 따른 모델 전환은 하지 않는다. 실제 사용한 모델 ID를 결과와 함께 기록한다. Flash 도 실제 한도 초과면 조사만 Terra(`gemini-4-hydrogen-high`)로 대체한다. 권한·도구 오류·입력 부족·빈 출력·모델 ID 오류는 한도 초과가 아니며 먼저 원인을 고쳐 같은 모델로 다시 실행한다(모델 ID 오류는 설정 모델을 `agy models`로 대조해 고친다). 수정 가능한 원인이 확인된 도구 실패만 한 번 재시도한다. 같은 실패를 쌓지 않는다.
 
 Hydrogen·Flash·Terra 모두 실제로 불가능한 경우 또는 이미 진행 중인 Claude 조사 작업의 연속성을 보존해야 하는 경우에만 Claude 조사 예외를 쓴다. 이유·실제 담당·모델을 기록한다. 시각 검토는 실제 화면 열람 능력이 있는 담당만 수행한다. 필수 기능의 대체가 불가능하면 미확인으로 남긴다. 대체는 확인된 한도 초과에 따른 Flash·Terra와 위의 명시적 예외로만 정의한다.
 

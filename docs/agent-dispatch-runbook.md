@@ -4,7 +4,7 @@
 
 ## 0. 기본 실행 표면 — Paseo (2026-11-09 사용자 지시로 herdr 에서 전환)
 
-사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), OpenCode 유료 모델(Sol·Terra), Astra(Gemini Neon 값), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
+사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), OpenCode 유료 모델(Sol), Terra(Gemini Hydrogen 값), Astra(Gemini Neon 값), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
 
 총괄 Claude는 Paseo MCP 도구(`create_agent`·`send_agent_prompt` 등)로 발주한다. Paseo 0.16.2의 내장 `antigravity-provider` 플러그인은 `process.ts`의 `driverArgs`에서 `mcpServers`를 넘기지 않아 Neon(antigravity) 세션에는 `mcp__paseo__*` 도구가 없다(2026-12-02 조사). Neon은 셸에서 `paseo workspace create`와 `paseo run --no-wait`로 하위 작업자를 띄운다. 2026-11-27 safetyreport Neon도 이 CLI 경로를 사용했다. `ultrafast` 등 `settings.features`가 필요하면 총괄이 `create_agent`로 설정하여 띄우거나, Neon이 CLI로 생성한 세션에 총괄이 `update_agent`로 설정한 뒤 작업서를 전달한다.
 
@@ -23,12 +23,12 @@
 | Opus | `claude/claude-opus-5-5` | `bypassPermissions` | (기본) | Neon 이 직접 고친 것의 검수(`opus-review-<작업>`), 디자인, 운영 전용 Neon 한도 시 운영 조작(`opus-ops`) |
 | Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 실제 한도 초과 확인 시 Flash 로 재호출 |
 | Flash | `antigravity/gemini-3.8-flash-high` | `full-access` | — | Hydrogen 한도 초과 때의 조사 |
-| Terra | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | Hydrogen·Flash 모두 실제 한도 초과 시 조사 대체만. DART 원문·판정·검증물 열람 금지 |
+| Terra | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | Hydrogen·Flash 모두 실제 한도 초과 시 조사 대체만. DART 원문·판정·검증물 열람 금지 |
 | Fable | `claude/claude-fable-5-2` | `auto` | (기본) | 필요할 때만 자문. 검수·구현을 대신하지 않는다 |
 
 Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에서 뺐다(검수는 지시한 Neon).
 
-2026-12-05 사용자 결정으로 Codex 역할(Sol·Terra)은 opencode-go/deepseek-v4.1-flash(유료), Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다.
+2026-12-05 사용자 결정으로 Codex 역할 Sol 은 opencode-go/deepseek-v4.1-flash(유료), Terra 는 antigravity/gemini-4-hydrogen-high, Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다.
 
 - 모드 대응: OpenCode `build`(호스트 `~/.config/opencode/opencode.jsonc` 의 edit·bash·webfetch allow)는 기존 `--auto`, Codex `full-access` 는 `--dangerously-bypass-approvals-and-sandbox`, Claude `bypassPermissions`·antigravity `full-access` 는 `--dangerously-skip-permissions` 와 같은 취지다.
 - 총괄 자신은 사용자가 Paseo 앱에서 Fable(없으면 실제 확인한 Opus)로 띄운다. Claude 총괄이 없으면 대리(임시) 총괄은 표의 Neon 값으로 묶음 Neon과 다른 세션(`neon-deputy`)으로 띄우고, 첫 지시에 대리 총괄 역할과 `.team/HANDOFF.md` 경로를 적는다(2026-11-28 사용자 결정, Astra에서 변경). Claude 총괄이 돌아오면 `HANDOFF.md`로 인계받는다.
@@ -101,7 +101,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 
 | 유형 | 모델·용도 | 실제 권한 |
 |---|---|---|
-| 조사/순수 원문 대조 | Hydrogen(한도 초과 시 Flash), 둘 다 한도 초과 시 조사 대체 Terra(`opencode/opencode-go/deepseek-v4.1-flash`), 순수 계획 판독 Astra | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음. Terra의 DART 원문·판정·검증물 열람 금지 |
+| 조사/순수 원문 대조 | Hydrogen(한도 초과 시 Flash), 둘 다 한도 초과 시 조사 대체 Terra(`antigravity/gemini-4-hydrogen-high`), 순수 계획 판독 Astra | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음. Terra의 DART 원문·판정·검증물 열람 금지 |
 | 격리 검수 재현 | 검수하는 Neon(Neon 직접 수정분은 Opus) | 검수 worktree의 임시 빌드·테스트·보고 쓰기. 제품 원본·커밋·push·배포 금지 |
 | 구현 | Muse(우선), 여러 일을 병렬로 할 때 Sol도 함께. 어려운 작업은 Neon | 승인된 자기 구현 worktree의 제품 수정·국소 검사·보존 커밋 |
 

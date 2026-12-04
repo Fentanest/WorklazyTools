@@ -10,10 +10,10 @@
 |---|---|
 | 부총괄: 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고. 어려운 작업은 직접 수정 | Neon `gemini-4-neon-high` |
 | 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | Neon `gemini-4-neon-high`(`neon-ops`), 한도 시 Opus(`opus-ops`) |
-| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | Muse Spark 1.3(우선), 여러 일을 병렬로 할 때 Sol(`gpt-6.2-sol`)도 함께 |
+| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | Muse(`opencode-go/hy4-flash`, 우선), 여러 일을 병렬로 할 때 Sol(`opencode-go/deepseek-v4.1-flash`)도 함께 |
 | Neon이 직접 고친 것의 검수, 디자인 | Opus `claude-opus-5-5` |
-| `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Astra `gpt-6.2-astra` |
-| 조사 | Hydrogen `gemini-4-hydrogen-high` → 한도 시 Flash `gemini-3.8-flash-high` → 그것도 한도 시 Terra `gpt-6.1-terra` |
+| `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Astra `gemini-4-neon-high`(2026-12-05 사용자 결정: Astra 역할 실행 모델을 Neon 값으로) |
+| 조사 | Hydrogen `gemini-4-hydrogen-high` → 한도 시 Flash `gemini-3.8-flash-high` → 그것도 한도 시 Terra `gemini-4-hydrogen-high` |
 | 통합·원격 반영·배포 | Claude 총괄(Neon 검수·통합 직전 Claude 감사 통과 후 직접 실행) |
 
 Claude 총괄이 없을 때 대리(임시) 총괄은 Neon(`neon-deputy`)이다. 이는 지정값이지 실시간 가용 목록이 아니다. 부재·권한·한도 실패를 같은 사건으로 처리하지 않는다. 부재 시 기본 모델로 조용히 대체하지 않고 지정 역할·승인 범위를 유지한다. 구현자는 끝나면 지시한 Neon에게 보고한다.
