@@ -8,7 +8,7 @@ import { UtilityPage } from '../../components/UtilitySurface'
 import { ToolGuideWrapper } from '../../components/ToolGuideWrapper'
 import type { TranslationResources } from '../../i18n/resources'
 import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
-import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, koreaSessionRange, sessionClockRange, sessionNameKey, sortSessions } from './calendarDisplay'
+import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection } from './calendarSelection'
 import './market-calendar.css'
 import { CalendarSources } from './CalendarSources'
@@ -131,14 +131,12 @@ export function MarketCalendarPage() {
           {descriptions.map((description, i) => <p key={description} className={i === 0 ? 'font-bold' : undefined}>{description}</p>)}
           {selected && <>
             {selected.status === 'open' && selected.sessions.length > 0 && <><h3>{text('sessions')} · {text(venue === 'nyse' || venue === 'nasdaq' ? 'newYorkTime' : 'koreaTime')}</h3>
-            <ul className="space-y-2">{sortSessions(selected.sessions).map((s, i) => {
-              const nameKey = sessionNameKey(venue, s.code)
-              const korea = koreaSessionRange(selected.date, s, i18n.language)
-              return <li key={i}>
-                <strong>{text(nameKey ?? 'otherSession')}</strong> · {sessionClockRange(s, text)}
+            <ul className="space-y-2">{sessionDetails(selected, text, i18n.language).map(({ label, clock, korea }, i) =>
+              <li key={i}>
+                <strong>{label}</strong> · {clock}
                 {korea && <span className="block text-sm text-muted-foreground">{text('koreaTime')} · {korea}</span>}
               </li>
-            })}</ul></>}
+            )}</ul></>}
             <CalendarSources sources={selected.sources} catalog={catalog} />
           </>}
         </div>

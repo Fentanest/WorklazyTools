@@ -210,3 +210,22 @@ const sessionNames: Partial<Record<string, SessionNameKey>> = {
 }
 
 export const sessionNameKey = (venue: Venue, code: string) => sessionNames[`${venue}:${code}`]
+
+export function sessionDetails(row: CalendarRow, text: Translate, language: string) {
+  const details: { code: string; label: string; clock: string; korea: string | null }[] = []
+  for (const session of sortSessions(row.sessions)) {
+    const clock = sessionClockRange(session, text)
+    const previous = details.at(-1)
+    if (row.venue === 'krx' && session.code === 'regular' && previous?.code === 'regular') {
+      previous.clock += ` · ${clock}`
+      continue
+    }
+    details.push({
+      code: session.code,
+      label: text(sessionNameKey(row.venue, session.code) ?? 'otherSession'),
+      clock,
+      korea: koreaSessionRange(row.date, session, language),
+    })
+  }
+  return details
+}

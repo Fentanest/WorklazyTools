@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { loadCalendar, isOld, shouldWarnOld, sourceHref } from '../../src/features/market-calendar/loadCalendar.ts'
-import { groupSources, hasPublicationTextMapping, koreaSessionRange, publicationTextKey, sessionClockRange, sessionNameKey, sortSessions } from '../../src/features/market-calendar/calendarDisplay.ts'
+import { groupSources, hasPublicationTextMapping, koreaSessionRange, publicationTextKey, sessionClockRange, sessionDetails, sessionNameKey, sortSessions } from '../../src/features/market-calendar/calendarDisplay.ts'
 import ko from '../../src/locales/ko/features.json' with { type: 'json' }
 import en from '../../src/locales/en/features.json' with { type: 'json' }
 import publicationCopy from '../../src/features/market-calendar/publicationCopy.json' with { type: 'json' }
@@ -30,6 +30,17 @@ test('session display follows start times without changing publication order', (
   assert.equal(sessionNameKey('nasdaq', 'regular'), 'regularSession')
   assert.equal(sessionNameKey('krx', 'unlisted'), undefined)
   assert.equal(sessionNameKey('nxt', 'regular'), undefined)
+})
+
+test('1998-12-07 KRX detail shows both regular trading windows under one label', () => {
+  const details = sessionDetails({
+    ...row, date: '19981207', venue: 'krx', status: 'open', reason: null,
+    sessions: [
+      { code: 'regular', start: '09:00:00', end: '12:00:00', tz: 'Asia/Seoul' },
+      { code: 'regular', start: '13:00:00', end: '15:00:00', tz: 'Asia/Seoul' },
+    ],
+  }, key => ko.marketCalendar[key], 'ko')
+  assert.deepEqual(details.map(({ label, clock }) => `${label} · ${clock}`), ['정규장 · 09:00–12:00 · 13:00–15:00'])
 })
 
 test('source display groups each id once and retains its distinct original quotes', () => {
