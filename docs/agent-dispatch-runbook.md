@@ -4,7 +4,7 @@
 
 ## 0. 기본 실행 표면 — Paseo (2026-11-09 사용자 지시로 herdr 에서 전환)
 
-사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), OpenCode 유료 모델(Sol), Terra(Gemini Hydrogen 값), Astra(Gemini Neon 값), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
+사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), OpenCode 유료 모델(Sol), Astra(Gemini Neon 값), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
 
 총괄 Claude는 Paseo MCP 도구(`create_agent`·`send_agent_prompt` 등)로 발주한다. Paseo 0.16.2의 내장 `antigravity-provider` 플러그인은 `process.ts`의 `driverArgs`에서 `mcpServers`를 넘기지 않아 Neon(antigravity) 세션에는 `mcp__paseo__*` 도구가 없다(2026-12-02 조사). Neon은 셸에서 `paseo workspace create`와 `paseo run --no-wait`로 하위 작업자를 띄운다. 2026-11-27 safetyreport Neon도 이 CLI 경로를 사용했다. `ultrafast` 등 `settings.features`가 필요하면 총괄이 `create_agent`로 설정하여 띄우거나, Neon이 CLI로 생성한 세션에 총괄이 `update_agent`로 설정한 뒤 작업서를 전달한다.
 
@@ -21,14 +21,12 @@
 | Sol | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | 구현(여러 일을 병렬로 할 때 Muse 와 함께) |
 | Astra | `antigravity/gemini-4-neon-high` | `full-access` | — | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계의 원인·설계 검토 |
 | Opus | `claude/claude-opus-5-5` | `bypassPermissions` | (기본) | Neon 이 직접 고친 것의 검수(`opus-review-<작업>`), 디자인, 운영 전용 Neon 한도 시 운영 조작(`opus-ops`) |
-| Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 실제 한도 초과 확인 시 Flash 로 재호출 |
-| Flash | `antigravity/gemini-3.8-flash-high` | `full-access` | — | Hydrogen 한도 초과 때의 조사 |
-| Terra | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | Hydrogen·Flash 모두 실제 한도 초과 시 조사 대체만. DART 원문·판정·검증물 열람 금지 |
+| Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 조사 담당은 Hydrogen 하나(2026-12-05 사용자 결정). 실제 한도 초과면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다 |
 | Fable | `claude/claude-fable-5-2` | `auto` | (기본) | 필요할 때만 자문. 검수·구현을 대신하지 않는다 |
 
 Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에서 뺐다(검수는 지시한 Neon).
 
-2026-12-05 사용자 결정으로 Codex 역할 Sol 은 opencode-go/deepseek-v4.1-flash(유료), Terra 는 antigravity/gemini-4-hydrogen-high, Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다.
+2026-12-05 사용자 결정으로 Codex 역할 Sol 은 opencode-go/deepseek-v4.1-flash(유료), Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다.
 
 - 모드 대응: OpenCode `build`(호스트 `~/.config/opencode/opencode.jsonc` 의 edit·bash·webfetch allow)는 기존 `--auto`, Codex `full-access` 는 `--dangerously-bypass-approvals-and-sandbox`, Claude `bypassPermissions`·antigravity `full-access` 는 `--dangerously-skip-permissions` 와 같은 취지다.
 - 총괄 자신은 사용자가 Paseo 앱에서 Fable(없으면 실제 확인한 Opus)로 띄운다. Claude 총괄이 없으면 대리(임시) 총괄은 표의 Neon 값으로 묶음 Neon과 다른 세션(`neon-deputy`)으로 띄우고, 첫 지시에 대리 총괄 역할과 `.team/HANDOFF.md` 경로를 적는다(2026-11-28 사용자 결정, Astra에서 변경). Claude 총괄이 돌아오면 `HANDOFF.md`로 인계받는다.
@@ -88,20 +86,20 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 
 ### Gemini(agy) 메모리 주의·빈 결과
 
-- **Gemini(Neon·Hydrogen·Flash)도 Paseo `create_agent` 로 띄운다(2026-11-10 사용자 지시).** Paseo 는 agy 를 직접 띄우므로 `systemd-run` 메모리 상한(`MemoryMax=8G`, `MemorySwapMax=0`)을 씌울 수 없다. 2026-10-13 OOM(agy 가 작업 폴더의 git 미추적 파일마다 diff 를 만들어 수십 GB 로 커짐)을 다시 내지 않도록 다음을 지킨다: 저장소 전체가 아니라 **필요한 범위의 작은 전용 폴더(전용 worktree)만 작업 공간으로 준다**, 운영 데이터 폴더(`artifacts/`)는 로컬 `.git/info/exclude` 로 미추적 목록에서 뺀다, 대용량 미추적 자료가 있는 폴더는 작업 공간으로 주지 않는다. 전용 worktree 라는 이유만으로 안전하다고 보지 않고 **띄우기 전에 작업 공간으로 줄 폴더의 미추적 파일 수와 용량을 확인한다**(`git -C "$WT" status --porcelain --untracked-files=all | grep -c '^??'`, `(cd "$WT" && git ls-files --others --exclude-standard -z | du -ch --files0-from=- | tail -1)` — 용량은 반드시 대상 폴더 안에서 센다. 밖에서 돌리면 경로를 못 찾아 `0 total` 이 나오며, 오류 문구가 보이면 0 으로 읽지 않는다). 큰 미추적 자료가 필요한 조사는 필요한 부분만 작은 폴더로 떼어 내거나 일반 프로그램으로 먼저 줄여서 Paseo 로 넘긴다. 일하는 중 메모리가 급히 늘면(`free -g`, `ps -o rss,cmd -C agy`) 자기가 띄운 그 Gemini 에이전트만 멈추고 입력을 줄여 다시 띄운다. §3 의 상한 셸 경로는 §0 대로 Paseo 를 쓸 수 없을 때만 쓴다.
-- 조사 호출 순서(2026-11-28, argon 대체): `antigravity/gemini-4-hydrogen-high` → 실제 한도 초과가 로그·상태로 확인되면 `antigravity/gemini-3.8-flash-high` 로 같은 작업을 다시 호출 → 그것도 한도 초과면 Terra. 한도 초과가 아닌 오류를 이 전환으로 처리하지 않는다. 묶음 Neon 이 한도에 걸리면 다른 모델로 대신 띄우지 않고 총괄이 그 묶음의 Neon 몫을 이어받는다.
+- **Gemini(Neon·Hydrogen)도 Paseo `create_agent` 로 띄운다(2026-11-10 사용자 지시).** Paseo 는 agy 를 직접 띄우므로 `systemd-run` 메모리 상한(`MemoryMax=8G`, `MemorySwapMax=0`)을 씌울 수 없다. 2026-10-13 OOM(agy 가 작업 폴더의 git 미추적 파일마다 diff 를 만들어 수십 GB 로 커짐)을 다시 내지 않도록 다음을 지킨다: 저장소 전체가 아니라 **필요한 범위의 작은 전용 폴더(전용 worktree)만 작업 공간으로 준다**, 운영 데이터 폴더(`artifacts/`)는 로컬 `.git/info/exclude` 로 미추적 목록에서 뺀다, 대용량 미추적 자료가 있는 폴더는 작업 공간으로 주지 않는다. 전용 worktree 라는 이유만으로 안전하다고 보지 않고 **띄우기 전에 작업 공간으로 줄 폴더의 미추적 파일 수와 용량을 확인한다**(`git -C "$WT" status --porcelain --untracked-files=all | grep -c '^??'`, `(cd "$WT" && git ls-files --others --exclude-standard -z | du -ch --files0-from=- | tail -1)` — 용량은 반드시 대상 폴더 안에서 센다. 밖에서 돌리면 경로를 못 찾아 `0 total` 이 나오며, 오류 문구가 보이면 0 으로 읽지 않는다). 큰 미추적 자료가 필요한 조사는 필요한 부분만 작은 폴더로 떼어 내거나 일반 프로그램으로 먼저 줄여서 Paseo 로 넘긴다. 일하는 중 메모리가 급히 늘면(`free -g`, `ps -o rss,cmd -C agy`) 자기가 띄운 그 Gemini 에이전트만 멈추고 입력을 줄여 다시 띄운다. §3 의 상한 셸 경로는 §0 대로 Paseo 를 쓸 수 없을 때만 쓴다.
+- 조사 호출(2026-11-28 argon 대체, 2026-12-05 사용자 결정으로 Hydrogen 하나): `antigravity/gemini-4-hydrogen-high` 만 쓴다. 실제 한도 초과가 로그·상태로 확인되면 다른 모델로 넘기지 않고 총괄에게 알리고 재충전을 기다린다. 한도 초과가 아닌 오류는 원인을 고쳐 같은 모델로 다시 실행한다. 묶음 Neon 이 한도에 걸리면 다른 모델로 대신 띄우지 않고 총괄이 그 묶음의 Neon 몫을 이어받는다.
 - `--sandbox`(셸이 `connecting to sandbox server ... connection reset by peer`로 전부 실패)와 `--mode plan`은 쓰지 않는다.
 - 기동 직후 꺼지거나 빈 결과면 `get_agent_activity`·agy 로그로 원인(인증·한도·모델 ID·신뢰 질문)을 확인하고, 고칠 수 있는 원인을 고친 뒤 같은 값으로 한 번만 다시 띄운다.
-- **Gemini 쿼터 확인(2026-11-29 사용자 지시, safetyreport·mytradingdesk 와 같음):** Neon·Hydrogen·Flash 세션이 「Individual quota reached … Resets in …」로 멈추면 그 문구만 믿고 며칠 못 쓴다고 판단하지 않는다. 먼저 `cd /tmp && agy -p "/usage"` 로 실제 남은 양을 본다(모델 호출 없음, 쿼터를 쓰지 않음). 출력의 `Gemini Models  Five Hour Limit Remaining  <%>  <재충전 UTC>` 와 `Gemini Models  Weekly Limit Remaining  <%>  <재충전 UTC>` 두 줄로 5시간 한도와 주간 한도를 나눠 원장에 적는다.
+- **Gemini 쿼터 확인(2026-11-29 사용자 지시, safetyreport·mytradingdesk 와 같음):** Neon·Hydrogen 세션이 「Individual quota reached … Resets in …」로 멈추면 그 문구만 믿고 며칠 못 쓴다고 판단하지 않는다. 먼저 `cd /tmp && agy -p "/usage"` 로 실제 남은 양을 본다(모델 호출 없음, 쿼터를 쓰지 않음). 출력의 `Gemini Models  Five Hour Limit Remaining  <%>  <재충전 UTC>` 와 `Gemini Models  Weekly Limit Remaining  <%>  <재충전 UTC>` 두 줄로 5시간 한도와 주간 한도를 나눠 원장에 적는다.
   - 둘 다 남았는데 세션만 쿼터 오류면 그 세션이 잘못된 쿼터 오류에 갇힌 것이다(11-29 실측: 5시간 77~88%·주간 19~21% 남았는데 Paseo 세션들이 「Resets in 102h」). 그 세션을 정리하고 **같은 모델로 새 세션**을 띄워 보고서·진행 상황을 인계한다. 다른 모델로 바꾸지 않는다.
-  - 실제로 0% 면 그 한도의 재충전 시각까지(5시간 한도면 몇 시간, 주간 한도면 그 날짜) 기다리고, 그동안은 「한도」 규칙대로 총괄이 Neon 몫을 하고 전용 세션은 Opus(`opus-ops`)가 맡는다. 조사는 Hydrogen → Flash → Terra 순서지만 Gemini 세 모델은 같은 계정 쿼터를 함께 쓴다.
+  - 실제로 0% 면 그 한도의 재충전 시각까지(5시간 한도면 몇 시간, 주간 한도면 그 날짜) 기다리고, 그동안은 「한도」 규칙대로 총괄이 Neon 몫을 하고 전용 세션은 Opus(`opus-ops`)가 맡는다. 조사는 Hydrogen 하나이며, 0% 면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다. Gemini 모델(Neon·Hydrogen)은 같은 계정 쿼터를 함께 쓴다.
   - Gemini 계정은 다른 프로젝트 총괄과 함께 쓴다. Neon 을 여러 개 띄우기 전에 주간 잔량을 확인한다.
 
 ## 1. 실행 유형과 worktree
 
 | 유형 | 모델·용도 | 실제 권한 |
 |---|---|---|
-| 조사/순수 원문 대조 | Hydrogen(한도 초과 시 Flash), 둘 다 한도 초과 시 조사 대체 Terra(`antigravity/gemini-4-hydrogen-high`), 순수 계획 판독 Astra | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음. Terra의 DART 원문·판정·검증물 열람 금지 |
+| 조사/순수 원문 대조 | Hydrogen(한도 초과 시 총괄에 알리고 대기), 순수 계획 판독 Astra | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음 |
 | 격리 검수 재현 | 검수하는 Neon(Neon 직접 수정분은 Opus) | 검수 worktree의 임시 빌드·테스트·보고 쓰기. 제품 원본·커밋·push·배포 금지 |
 | 구현 | Muse(우선), 여러 일을 병렬로 할 때 Sol도 함께. 어려운 작업은 Neon | 승인된 자기 구현 worktree의 제품 수정·국소 검사·보존 커밋 |
 
@@ -149,11 +147,11 @@ python3 scripts/codex_direct.py --repo "$WORKTREE" cancel "$JOB"
 
 발주 예약은 실제 호출 전 저장하고 잡 ID·실제 실행값은 직후 보존한다. 응답을 잃어 발주 여부가 불명확한 경우 자동 재시도하지 않는다. 같은 worktree의 살아 있는 잡과 미확정 예약을 먼저 확인한다. 원인이 확인된 실패도 취소·종료·diff 보존 뒤에만 재발주한다.
 
-## 3. Gemini 조사 — Hydrogen 우선·한도 초과 시 Flash, 셸 허용, 결과 회수(Paseo 대체 경로는 상한 셸 `agy -p`)
+## 3. Gemini 조사 — Hydrogen 하나·한도 초과 시 총괄 보고·대기, 셸 허용, 결과 회수(Paseo 대체 경로는 상한 셸 `agy -p`)
 
 기본은 §0 의 Paseo 에이전트다(2026-11-10 사용자 지시). 아래 상한 셸 경로(`agy -p`·`scripts/gemini_research.py`)는 Paseo 를 쓸 수 없을 때의 대체 경로다. 대체 경로에서도 셸이 필요한 조사는 `--dangerously-skip-permissions`를 붙인다(인쇄 모드의 권한 질문 자동 거부로 빈 출력이 되는 것을 막는다, 2026-10-26 사용자 승인).
 
-조사는 Hydrogen(`gemini-4-hydrogen-high`)으로 먼저 호출하고, 실제 한도 초과가 로그·상태로 확인되면 Flash(`gemini-3.8-flash-high`)로 같은 작업을 다시 호출한다(2026-11-28 사용자 결정, argon 대체; 이력: 2026-10-30 argon 고정, 2026-11-10 3.8 Flash 대체). Flash 도 한도 초과면 Terra 로 대체한다. 값은 `docs/agent-ops-config.json`의 `models.gemini`·`models.gemini_on_quota_exceeded`이며 `scripts/gemini_research.py`는 `models.gemini`(argon)만 `--model`로 넘긴다(자동 전환 없음). 모델 ID는 `agy models`로 대조한다. 실제 사용 모델을 기록한다. `--mode plan`은 기본값으로 쓰지 않는다. 모델에 따라 `--effort`를 거부하므로 붙이지 않는다. 기존 agy·구독 연결을 유지한다. 구 gemini CLI나 별도 API 과금으로 조용히 바꾸지 않는다.
+조사는 Hydrogen(`gemini-4-hydrogen-high`) 하나로 한다(2026-12-05 사용자 결정. 이력: 2026-10-30 argon 고정, 2026-11-10 3.8 Flash 대체, 2026-11-28 Hydrogen→Flash→Terra). 실제 한도 초과가 로그·상태로 확인되면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다. 값은 `docs/agent-ops-config.json`의 `models.gemini`·`models.gemini_on_quota_exceeded`이며 `scripts/gemini_research.py`는 `models.gemini`(argon)만 `--model`로 넘긴다(자동 전환 없음). 모델 ID는 `agy models`로 대조한다. 실제 사용 모델을 기록한다. `--mode plan`은 기본값으로 쓰지 않는다. 모델에 따라 `--effort`를 거부하므로 붙이지 않는다. 기존 agy·구독 연결을 유지한다. 구 gemini CLI나 별도 API 과금으로 조용히 바꾸지 않는다.
 
 **상한 셸 경로에서는 메모리 상한 필수(2026-10-13 사고):** agy는 작업 폴더의 git 미추적 파일마다 diff를 만든다. 대용량 미추적 운영 데이터가 있는 폴더를 `--add-dir`로 주면 수십 GB까지 커져 시스템 전체 OOM이 나고 편집기·Claude 세션까지 죽는다. 항상 `systemd-run --user --scope --collect -p MemoryMax=8G -p MemorySwapMax=0`으로 감싸고, 저장소 전체 대신 필요한 범위의 작은 폴더를 준다. 운영 데이터 폴더(`artifacts/`)는 로컬 `.git/info/exclude`로 미추적 목록에서 뺀다.
 
@@ -184,7 +182,7 @@ agy --add-dir "$WORKTREE" --dangerously-skip-permissions \
 - 수집 → 부족한 자료 재수집은 **외부의 명시적인 순차 단계**로 연결한다. 첫 agy 호출의 실제 결과를 저장하고 `agent_ops.py check` 결과를 읽은 후, 필요 항목과 기존 증거 경로를 다음 agy 호출에 전달한다. 인쇄 모드의 가상의 ‘다음 턴’에 의존하지 않는다.
 - 결과가 완결됐는데 agy가 유휴 상태로 남는 경우는 실제 최종 산출물을 확인한 뒤 소유한 실행만 종료한다. 출력 0바이트·타임아웃·부분 출력은 미확인이다. 회수되지 않은 내부 배경 작업을 완료로 간주하지 않는다.
 
-셸·git 읽기·검색·조사 스크립트는 허용한다. 과거 ‘셸 전면 금지’·특정 allowlist 개수·일괄 짧은 인자 제한은 폐기한다. 비밀값·실주문·운영 데이터/서비스 변경·다른 작업트리 변경 금지는 유지한다. 실제 환경 거부는 stderr·현재 설정·해당 대화 로그로 진단하고, 고칠 수 있는 원인을 고친 뒤 같은 Gemini 모델로 재실행한다. 한도 초과가 아닌 오류를 Flash·Terra 전환으로 처리하지 않는다.
+셸·git 읽기·검색·조사 스크립트는 허용한다. 과거 ‘셸 전면 금지’·특정 allowlist 개수·일괄 짧은 인자 제한은 폐기한다. 비밀값·실주문·운영 데이터/서비스 변경·다른 작업트리 변경 금지는 유지한다. 실제 환경 거부는 stderr·현재 설정·해당 대화 로그로 진단하고, 고칠 수 있는 원인을 고친 뒤 같은 Gemini 모델로 재실행한다. 한도 초과가 아닌 오류를 모델 전환으로 처리하지 않는다.
 
 ## 4. 정식 검수 발주
 
