@@ -83,6 +83,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -98,8 +104,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -110,6 +115,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -125,8 +136,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -137,6 +147,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -152,8 +168,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -164,6 +179,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -179,8 +200,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -242,6 +262,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -257,8 +283,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -269,6 +294,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -284,8 +315,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -296,6 +326,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -311,8 +347,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -323,6 +358,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -338,8 +379,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -350,6 +390,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -365,8 +411,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -428,6 +473,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -443,8 +494,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -455,6 +505,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -470,8 +526,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -482,6 +537,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -497,8 +558,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -509,6 +569,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -524,8 +590,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -536,6 +601,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -551,8 +622,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -614,6 +684,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -629,8 +705,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -641,6 +716,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -656,8 +737,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -668,6 +748,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -683,8 +769,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -695,6 +780,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -710,8 +801,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -722,6 +812,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -737,8 +833,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -800,6 +895,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -815,8 +916,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -827,6 +927,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -842,8 +948,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -854,6 +959,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -869,8 +980,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -881,6 +991,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -896,8 +1012,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -908,6 +1023,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -923,8 +1044,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -986,6 +1106,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1001,8 +1127,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1013,6 +1138,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1028,8 +1159,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1148,6 +1278,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1170,7 +1306,6 @@
       "historical_library_seed",
       "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
       "XKRX closure corrected using observed daily trading records.",
-      "regular_break=11:40:00/13:20:00",
       "Clocks projected from the adjacent XKRX schedule."
     ]
   },
@@ -1182,6 +1317,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1197,8 +1338,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1209,6 +1349,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1224,8 +1370,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1236,6 +1381,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1251,8 +1402,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1263,6 +1413,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1278,8 +1434,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1341,6 +1496,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1356,8 +1517,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1368,6 +1528,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1383,8 +1549,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1395,6 +1560,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1410,8 +1581,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1422,6 +1592,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1437,8 +1613,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1449,6 +1624,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1464,8 +1645,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1527,6 +1707,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1542,8 +1728,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1573,6 +1758,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1588,8 +1779,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1600,6 +1790,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1615,8 +1811,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1627,6 +1822,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1642,8 +1843,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1705,6 +1905,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1720,8 +1926,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1732,6 +1937,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1747,8 +1958,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1759,6 +1969,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1774,8 +1990,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1786,6 +2001,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1801,8 +2022,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1813,6 +2033,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1828,8 +2054,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1891,6 +2116,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1906,8 +2137,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1918,6 +2148,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1933,8 +2169,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1945,6 +2180,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1960,8 +2201,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1972,6 +2212,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -1987,8 +2233,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -1999,6 +2244,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2014,8 +2265,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2077,6 +2327,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2092,8 +2348,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2104,6 +2359,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2119,8 +2380,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2131,6 +2391,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2146,8 +2412,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2158,6 +2423,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2173,8 +2444,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2185,6 +2455,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2200,8 +2476,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2263,6 +2538,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2278,8 +2559,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2290,6 +2570,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2305,8 +2591,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2317,6 +2602,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2332,8 +2623,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2344,6 +2634,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2359,8 +2655,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2371,6 +2666,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2386,8 +2687,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2449,6 +2749,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2464,8 +2770,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2495,6 +2800,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2510,8 +2821,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2522,6 +2832,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2537,8 +2853,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2549,6 +2864,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2564,8 +2885,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2627,6 +2947,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2642,8 +2968,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2654,6 +2979,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2669,8 +3000,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2681,6 +3011,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2696,8 +3032,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2708,6 +3043,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2723,8 +3064,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2735,6 +3075,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2750,8 +3096,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2813,6 +3158,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2828,8 +3179,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2840,6 +3190,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2855,8 +3211,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2867,6 +3222,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2882,8 +3243,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2894,6 +3254,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2909,8 +3275,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2921,6 +3286,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -2936,8 +3307,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -2999,6 +3369,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3014,8 +3390,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3026,6 +3401,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3041,8 +3422,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3053,6 +3433,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3068,8 +3454,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3080,6 +3465,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3095,8 +3486,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3107,6 +3497,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3122,8 +3518,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3185,6 +3580,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3200,8 +3601,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3212,6 +3612,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3227,8 +3633,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3239,6 +3644,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3254,8 +3665,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3285,6 +3695,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3300,8 +3716,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3363,6 +3778,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3378,8 +3799,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3390,6 +3810,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3405,8 +3831,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3417,6 +3842,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3432,8 +3863,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3444,6 +3874,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3459,8 +3895,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3471,6 +3906,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3486,8 +3927,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3549,6 +3989,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3564,8 +4010,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3576,6 +4021,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3591,8 +4042,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3622,6 +4072,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3637,8 +4093,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3649,6 +4104,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3671,7 +4132,6 @@
       "historical_library_seed",
       "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
       "XKRX closure corrected using observed daily trading records.",
-      "regular_break=11:40:00/13:20:00",
       "Clocks projected from the adjacent XKRX schedule."
     ]
   },
@@ -3734,6 +4194,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3749,8 +4215,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3761,6 +4226,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3776,8 +4247,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3788,6 +4258,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3803,8 +4279,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3815,6 +4290,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3830,8 +4311,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3842,6 +4322,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3857,8 +4343,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3920,6 +4405,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3935,8 +4426,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3947,6 +4437,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3962,8 +4458,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -3974,6 +4469,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -3989,8 +4490,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4001,6 +4501,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4016,8 +4522,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4028,6 +4533,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4043,8 +4554,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4125,6 +4635,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4140,8 +4656,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4152,6 +4667,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4167,8 +4688,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4179,6 +4699,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4194,8 +4720,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4206,6 +4731,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4221,8 +4752,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4284,6 +4814,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4299,8 +4835,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4311,6 +4846,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4326,8 +4867,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4338,6 +4878,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4353,8 +4899,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4365,6 +4910,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4380,8 +4931,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4392,6 +4942,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4407,8 +4963,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4470,6 +5025,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4485,8 +5046,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4497,6 +5057,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4512,8 +5078,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4524,6 +5089,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4539,8 +5110,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4551,6 +5121,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4566,8 +5142,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4578,6 +5153,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4593,8 +5174,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4656,6 +5236,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4671,8 +5257,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4683,6 +5268,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4698,8 +5289,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4710,6 +5300,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4725,8 +5321,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4737,6 +5332,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4752,8 +5353,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4764,6 +5364,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4779,8 +5385,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4842,6 +5447,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4857,8 +5468,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4869,6 +5479,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4884,8 +5500,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4896,6 +5511,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4911,8 +5532,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4923,6 +5543,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4938,8 +5564,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -4950,6 +5575,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -4965,8 +5596,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5028,6 +5658,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5043,8 +5679,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5055,6 +5690,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5070,8 +5711,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5082,6 +5722,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5097,8 +5743,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5109,6 +5754,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5124,8 +5775,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5136,6 +5786,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5151,8 +5807,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5214,6 +5869,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5229,8 +5890,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5241,6 +5901,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5256,8 +5922,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5268,6 +5933,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5283,8 +5954,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5295,6 +5965,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5310,8 +5986,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5322,6 +5997,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5337,8 +6018,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5400,6 +6080,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5415,8 +6101,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5427,6 +6112,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5442,8 +6133,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5454,6 +6144,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5469,8 +6165,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5481,6 +6176,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5496,8 +6197,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5508,6 +6208,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5523,8 +6229,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5586,6 +6291,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5601,8 +6312,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5613,6 +6323,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5628,8 +6344,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5640,6 +6355,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5655,8 +6376,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5667,6 +6387,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5682,8 +6408,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5694,6 +6419,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5709,8 +6440,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5772,6 +6502,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5787,8 +6523,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5799,6 +6534,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5814,8 +6555,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5826,6 +6566,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5841,8 +6587,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5853,6 +6598,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5868,8 +6619,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5880,6 +6630,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5895,8 +6651,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -5977,6 +6732,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -5992,8 +6753,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6004,6 +6764,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6019,8 +6785,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6031,6 +6796,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6046,8 +6817,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6058,6 +6828,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6073,8 +6849,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6136,6 +6911,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6151,8 +6932,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6163,6 +6943,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6178,8 +6964,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6190,6 +6975,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6205,8 +6996,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6217,6 +7007,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6232,8 +7028,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6244,6 +7039,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6259,8 +7060,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6322,6 +7122,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6337,8 +7143,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6349,6 +7154,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6364,8 +7175,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6376,6 +7186,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6391,8 +7207,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6403,6 +7218,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6418,8 +7239,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6430,6 +7250,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6445,8 +7271,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6508,6 +7333,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6523,8 +7354,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6535,6 +7365,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6550,8 +7386,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6562,6 +7397,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6577,8 +7418,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6589,6 +7429,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6604,8 +7450,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6616,6 +7461,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6631,8 +7482,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6694,6 +7544,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6709,8 +7565,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6721,6 +7576,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6736,8 +7597,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6748,6 +7608,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6763,8 +7629,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6775,6 +7640,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6790,8 +7661,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6802,6 +7672,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6817,8 +7693,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6937,6 +7812,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6952,8 +7833,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -6964,6 +7844,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -6979,8 +7865,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7042,6 +7927,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7057,8 +7948,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7069,6 +7959,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7084,8 +7980,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7096,6 +7991,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7111,8 +8012,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7123,6 +8023,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7138,8 +8044,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7150,6 +8055,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7165,8 +8076,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7247,6 +8157,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7262,8 +8178,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7274,6 +8189,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7289,8 +8210,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7301,6 +8221,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7316,8 +8242,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7328,6 +8253,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7343,8 +8274,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7406,6 +8336,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7421,8 +8357,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7433,6 +8368,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7448,8 +8389,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7460,6 +8400,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7475,8 +8421,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7487,6 +8432,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7502,8 +8453,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7514,6 +8464,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7529,8 +8485,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7592,6 +8547,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7607,8 +8568,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7619,6 +8579,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7634,8 +8600,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7646,6 +8611,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7661,8 +8632,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7673,6 +8643,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7688,8 +8664,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7700,6 +8675,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7715,8 +8696,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7778,6 +8758,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7793,8 +8779,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7805,6 +8790,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7820,8 +8811,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7832,6 +8822,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7847,8 +8843,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7859,6 +8854,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7874,8 +8875,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7886,6 +8886,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7901,8 +8907,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7964,6 +8969,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -7979,8 +8990,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -7991,6 +9001,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8006,8 +9022,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8018,6 +9033,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8033,8 +9054,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8045,6 +9065,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8060,8 +9086,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8072,6 +9097,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8087,8 +9118,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8150,6 +9180,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8165,8 +9201,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8177,6 +9212,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8192,8 +9233,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8204,6 +9244,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8219,8 +9265,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8231,6 +9276,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8246,8 +9297,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8258,6 +9308,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8273,8 +9329,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8336,6 +9391,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8351,8 +9412,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8363,6 +9423,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8378,8 +9444,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8390,6 +9455,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8405,8 +9476,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8417,6 +9487,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8432,8 +9508,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8444,6 +9519,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8459,8 +9540,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8522,6 +9602,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8537,8 +9623,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8549,6 +9634,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8564,8 +9655,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8576,6 +9666,12 @@
       {
         "code": "regular",
         "start": "10:10:00",
+        "end": "12:10:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:50:00",
         "end": "15:50:00",
         "tz": "Asia/Seoul"
       }
@@ -8591,8 +9687,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=12:10:00/13:50:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8603,6 +9698,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8618,8 +9719,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8630,6 +9730,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8645,8 +9751,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8708,6 +9813,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8723,8 +9834,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8735,6 +9845,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8750,8 +9866,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8762,6 +9877,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8777,8 +9898,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8789,6 +9909,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8804,8 +9930,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8816,6 +9941,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8831,8 +9962,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8894,6 +10024,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8909,8 +10045,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8921,6 +10056,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8936,8 +10077,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8948,6 +10088,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8963,8 +10109,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -8975,6 +10120,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -8990,8 +10141,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9002,6 +10152,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9017,8 +10173,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9080,6 +10235,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9095,8 +10256,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9107,6 +10267,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9122,8 +10288,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9134,6 +10299,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9149,8 +10320,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9161,6 +10331,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9176,8 +10352,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9188,6 +10363,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9203,8 +10384,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9266,6 +10446,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9281,8 +10467,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9293,6 +10478,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9308,8 +10499,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9320,6 +10510,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9335,8 +10531,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9347,6 +10542,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9362,8 +10563,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9374,6 +10574,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9389,8 +10595,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9452,6 +10657,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9467,8 +10678,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9479,6 +10689,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9494,8 +10710,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {
@@ -9506,6 +10721,12 @@
       {
         "code": "regular",
         "start": "09:40:00",
+        "end": "11:40:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:20:00",
         "end": "15:20:00",
         "tz": "Asia/Seoul"
       }
@@ -9521,8 +10742,7 @@
     "reason": null,
     "notes": [
       "historical_library_seed",
-      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)",
-      "regular_break=11:40:00/13:20:00"
+      "exchange_calendars 4.13.4 (XKRX; Apache-2.0)"
     ]
   },
   {

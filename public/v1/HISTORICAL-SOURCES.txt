@@ -26,8 +26,8 @@ The archived KRX evidence uses year-specific official verification IDs.
 Archived NXT evidence uses public calendar, rule and notice IDs. Its notes
 record the evidence state and proof digest.
 
-KRX regular sessions are represented by their outer bounds. A note spelled
-regular_break=HH:MM:SS/HH:MM:SS records a lunch interruption when present.
+KRX days with a lunch interruption carry separate morning and afternoon
+regular sessions in chronological order. The gap records the interruption.
 The source covers regular trading and omits auction and off-hours clocks.
 Independent daily trade records verify dates from 1985-12-26 onward. Dates
 from 1985-01-01 through 1985-12-25 cannot be compared with daily trade records,
