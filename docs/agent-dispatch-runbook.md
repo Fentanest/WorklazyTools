@@ -4,7 +4,7 @@
 
 ## 0. 기본 실행 표면 — Paseo (2026-11-09 사용자 지시로 herdr 에서 전환)
 
-사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), Codex(Sol·Astra·Terra), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
+사용자가 Paseo 앱에서 직접 지켜볼 수 있도록 **외부 에이전트는 모두 Paseo 에이전트(총괄의 하위 에이전트)로 띄운다.** 대상은 Neon(antigravity — 부총괄·운영 전용·대리 총괄), Muse(OpenCode), OpenCode 유료 모델(Sol·Terra), Astra(Gemini Neon 값), Claude 작업자(Opus·Fable), Gemini 조사(antigravity — Hydrogen·Flash)다(Gemini 는 2026-11-10 사용자 지시로 Paseo 에이전트 호출로 바꿨다. 메모리 주의는 아래). 2026-11-28 사용자 결정으로 구현·수리는 **총괄 → 부총괄 Neon → 구현자** 순서로 맡긴다(`PROJECT_RULES.md` 「에이전트 배정·검수」).
 
 총괄 Claude는 Paseo MCP 도구(`create_agent`·`send_agent_prompt` 등)로 발주한다. Paseo 0.16.2의 내장 `antigravity-provider` 플러그인은 `process.ts`의 `driverArgs`에서 `mcpServers`를 넘기지 않아 Neon(antigravity) 세션에는 `mcp__paseo__*` 도구가 없다(2026-12-02 조사). Neon은 셸에서 `paseo workspace create`와 `paseo run --no-wait`로 하위 작업자를 띄운다. 2026-11-27 safetyreport Neon도 이 CLI 경로를 사용했다. `ultrafast` 등 `settings.features`가 필요하면 총괄이 `create_agent`로 설정하여 띄우거나, Neon이 CLI로 생성한 세션에 총괄이 `update_agent`로 설정한 뒤 작업서를 전달한다.
 
@@ -45,7 +45,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 총괄 Claude 는 Paseo 에이전트로 실행 중이어야 한다(`PASEO_AGENT_ID` 가 있고 `mcp__paseo__*` 도구가 보임). 하나라도 어기면 소환하지 않는다: Paseo 도구 없음·대상 worktree 없음·모델 ID 불일치. 아니면 바깥에서 사용자의 Paseo 세션을 조작하지 말고 Paseo 안에서 Claude 를 다시 열어 달라고 요청한다. 도구 문법의 정본은 Paseo MCP 도구 설명과 `paseo --help` 다.
 
 1. 작업 공간: 총괄이 작업 worktree 를 준비한 뒤 `create_workspace(isolation="local", path=<WT 절대경로>, title=<작업>, projectId=<기존 프로젝트 ID>)` 로 등록하고 `workspaceId` 를 받는다. **새 Paseo 프로젝트를 만들지 않는다**(2026-11-12 사용자 지적): `projectId` 를 빼면 worktree 마다 프로젝트가 새로 생기므로, 먼저 `list_workspaces` 로 총괄 자신의 작업 공간이 속한 `projectId` 를 확인해 그대로 넘기고, 응답의 `projectId` 가 그 값과 같은지 바로 확인한다. 다르면 에이전트를 띄우기 전에 그 작업 공간을 `archive_workspace` 로 정리하고 다시 등록한다. 이미 등록된 경로는 `list_workspaces` 로 찾아 재사용한다. Paseo 관리 worktree(`isolation="worktree"`)로 브랜치를 만들지 않는다.
-2. 기동: `create_agent(title="sol-<작업>", provider="codex/gpt-6.2-sol", settings={modeId:"full-access", thinkingOptionId:"high"}, workspaceId=<id>, initialPrompt="작업서 $WT/docs/jobs/todo/<파일>.md 를 읽고 수행하라. 결과는 $WT/<결과경로> 에 쓰고, 끝나면 그 경로와 한 줄 요약만 답하라.", notifyOnFinish=true)`. agentId 를 작업 기록·`.team/ledger.md` 에 남긴다.
+2. 기동: `create_agent(title="sol-<작업>", provider="opencode/opencode-go/deepseek-v4.1-flash", settings={modeId:"build", thinkingOptionId:"high"}, workspaceId=<id>, initialPrompt="작업서 $WT/docs/jobs/todo/<파일>.md 를 읽고 수행하라. 결과는 $WT/<결과경로> 에 쓰고, 끝나면 그 경로와 한 줄 요약만 답하라.", notifyOnFinish=true)`. agentId 를 작업 기록·`.team/ledger.md` 에 남긴다.
 3. 대기·완료: `notifyOnFinish` 알림(완료·오류·권한 요청)을 받는다. 짧은 폴링·`pgrep`·로그 grep 대기 루프를 만들지 않는다. 필요할 때 `get_agent_status`·`get_agent_activity`(셸에서는 `paseo wait`·`paseo logs`)로 본다.
 4. 후속: 같은 작업의 후속은 같은 agentId 로 `send_agent_prompt` 해 세션을 잇는다. 다른 작업·다른 worktree 는 새 에이전트.
 
@@ -101,7 +101,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 
 | 유형 | 모델·용도 | 실제 권한 |
 |---|---|---|
-| 조사/순수 원문 대조 | Hydrogen(한도 초과 시 Flash), 둘 다 한도 초과 시 조사 대체 Terra(`gpt-6.1-terra`), 순수 계획 판독 Astra | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음. Terra의 DART 원문·판정·검증물 열람 금지 |
+| 조사/순수 원문 대조 | Hydrogen(한도 초과 시 Flash), 둘 다 한도 초과 시 조사 대체 Terra(`opencode/opencode-go/deepseek-v4.1-flash`), 순수 계획 판독 Astra | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음. Terra의 DART 원문·판정·검증물 열람 금지 |
 | 격리 검수 재현 | 검수하는 Neon(Neon 직접 수정분은 Opus) | 검수 worktree의 임시 빌드·테스트·보고 쓰기. 제품 원본·커밋·push·배포 금지 |
 | 구현 | Muse(우선), 여러 일을 병렬로 할 때 Sol도 함께. 어려운 작업은 Neon | 승인된 자기 구현 worktree의 제품 수정·국소 검사·보존 커밋 |
 
@@ -194,9 +194,9 @@ agy --add-dir "$WORKTREE" --dangerously-skip-permissions \
 
 ## 5. WorklazyTools 전용 — Muse / OpenCode
 
-기본은 §0의 Paseo 에이전트(`opencode/opencode-go/muse-spark-1.3-contributor`, `build`)다. Paseo 에서는 같은 agentId 에 `send_agent_prompt` 를 보내 세션을 잇는다. 아래 `opencode run`은 Paseo를 쓸 수 없을 때의 대체 경로다.
+기본은 §0의 Paseo 에이전트(`opencode/opencode-go/hy4-flash`, `build`)다. Paseo 에서는 같은 agentId 에 `send_agent_prompt` 를 보내 세션을 잇는다. 아래 `opencode run`은 Paseo를 쓸 수 없을 때의 대체 경로다.
 
-Muse Spark 1.3은 Sol과 함께 정식 구현자이며 Muse 우선 배정이다(여러 일을 병렬로 할 때 Sol도 함께). MyTradingDesk에는 이 실행기를 추가하지 않는다. Muse의 실제 provider/model ID는 호스트 `opencode models`에서 확인해 작업지시서와 `docs/agent-ops-config.json`의 `muse_runtime_id`에 기록한다. 표시 이름으로 ID를 추정하거나 Codex 명령의 모델 문자열만 바꾸지 않는다. 기존 OpenCode·구독 연결을 유지한다.
+Muse(hy4-flash)는 Sol과 함께 정식 구현자이며 Muse 우선 배정이다(여러 일을 병렬로 할 때 Sol도 함께). MyTradingDesk에는 이 실행기를 추가하지 않는다. Muse의 실제 provider/model ID는 호스트 `opencode models`에서 확인해 작업지시서와 `docs/agent-ops-config.json`의 `muse_runtime_id`에 기록한다. 표시 이름으로 ID를 추정하거나 Codex 명령의 모델 문자열만 바꾸지 않는다. 기존 OpenCode·구독 연결을 유지한다.
 
 같은 작업·같은 worktree의 정상 후속은 실제 세션 ID로 `-s`를 우선 사용한다. 바로 전 세션이 확실할 때만 `-c`를 사용한다. 같은 worktree 안의 대안·실험에만 `--fork`를 쓰고 부모/자식 ID와 목적을 기록한다. 새 worktree에는 fork를 강제하지 말고 새 세션과 인계 요약을 사용한다. 세션 분기는 파일 격리나 구현 허가가 아니다.
 

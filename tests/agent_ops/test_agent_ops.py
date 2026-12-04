@@ -255,7 +255,7 @@ class ReviewRoutingTests(RepoFixture):
         self.assertEqual(real['policy_version'],'2026-11-28')
         self.assertEqual(real['models']['review'],'gemini-4-neon-high')
         self.assertNotIn('review_alt_for_sol_implementation',real['models'])
-        self.assertEqual(real['models']['escalation_after_five_rounds'],'gpt-6.2-astra')
+        self.assertEqual(real['models']['escalation_after_five_rounds'],'gemini-4-neon-high')
         self.assertNotIn('escalation_review',real['models'])
         assignment=real['review_assignment']
         self.assertEqual(assignment['default'],'Neon')
