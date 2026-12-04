@@ -17,16 +17,18 @@
 | 에이전트 | `provider`(provider/model) | `modeId` | `thinkingOptionId` | 이 프로젝트의 역할 |
 |---|---|---|---|---|
 | Neon | `antigravity/gemini-4-neon-high` | `full-access` | — | 부총괄(`neon-<작업>`): 묶음의 원인 찾기·구현자 지시·검수·총괄 보고, 어려운 작업은 직접 수정. 운영 전용(`neon-ops`): 설치·서비스 조작·재판독·운영 실행 확인. 대리(임시) 총괄(`neon-deputy`): Claude 총괄이 없을 때. 작은 전용 작업 폴더만 작업 공간으로 준다(아래 메모리 주의) |
-| Muse | `opencode/opencode-go/muse-spark-1.3-contributor` | `build` | (기본) | **주 구현**(우선 배정). 실제 ID 를 `muse_runtime_id` 와 대조한다. Muse 는 codex 로 띄울 수 없다 |
-| Sol | `codex/gpt-6.2-sol` | `full-access` | `high` | 구현(여러 일을 병렬로 할 때 Muse 와 함께) |
-| Astra | `codex/gpt-6.2-astra` | `full-access` | `high` | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계의 원인·설계 검토 |
+| Muse | `opencode/opencode-go/hy4-flash` | `build` | `high` | **주 구현**(우선 배정). 모델은 hy4-flash 이며 실제 ID 를 `muse_runtime_id` 와 대조한다. Muse 는 codex 로 띄울 수 없다 |
+| Sol | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | 구현(여러 일을 병렬로 할 때 Muse 와 함께) |
+| Astra | `antigravity/gemini-4-neon-high` | `full-access` | — | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계의 원인·설계 검토 |
 | Opus | `claude/claude-opus-5-5` | `bypassPermissions` | (기본) | Neon 이 직접 고친 것의 검수(`opus-review-<작업>`), 디자인, 운영 전용 Neon 한도 시 운영 조작(`opus-ops`) |
 | Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 실제 한도 초과 확인 시 Flash 로 재호출 |
 | Flash | `antigravity/gemini-3.8-flash-high` | `full-access` | — | Hydrogen 한도 초과 때의 조사 |
-| Terra | `codex/gpt-6.1-terra` | `full-access` | `high` | Hydrogen·Flash 모두 실제 한도 초과 시 조사 대체만. DART 원문·판정·검증물 열람 금지 |
+| Terra | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | Hydrogen·Flash 모두 실제 한도 초과 시 조사 대체만. DART 원문·판정·검증물 열람 금지 |
 | Fable | `claude/claude-fable-5-2` | `auto` | (기본) | 필요할 때만 자문. 검수·구현을 대신하지 않는다 |
 
 Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에서 뺐다(검수는 지시한 Neon).
+
+2026-12-05 사용자 결정으로 Codex 역할(Sol·Terra)은 opencode-go/deepseek-v4.1-flash(유료), Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다.
 
 - 모드 대응: OpenCode `build`(호스트 `~/.config/opencode/opencode.jsonc` 의 edit·bash·webfetch allow)는 기존 `--auto`, Codex `full-access` 는 `--dangerously-bypass-approvals-and-sandbox`, Claude `bypassPermissions`·antigravity `full-access` 는 `--dangerously-skip-permissions` 와 같은 취지다.
 - 총괄 자신은 사용자가 Paseo 앱에서 Fable(없으면 실제 확인한 Opus)로 띄운다. Claude 총괄이 없으면 대리(임시) 총괄은 표의 Neon 값으로 묶음 Neon과 다른 세션(`neon-deputy`)으로 띄우고, 첫 지시에 대리 총괄 역할과 `.team/HANDOFF.md` 경로를 적는다(2026-11-28 사용자 결정, Astra에서 변경). Claude 총괄이 돌아오면 `HANDOFF.md`로 인계받는다.
