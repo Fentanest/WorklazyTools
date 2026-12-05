@@ -37,9 +37,9 @@
 
 ## 호출·작업 공간
 
-외부 에이전트 호출의 기본은 **Paseo 에이전트**다(`docs/agent-dispatch-runbook.md` §0, 2026-11-09 사용자 지시로 herdr 에서 전환). 에이전트 이름(Neon·Hy4Flash·Sol·Astra·Opus·Hydrogen·Fable) → provider/model·모드는 런북 §0 표가 유일한 정본이며 Paseo 프로필은 쓰지 않는다. Gemini(Neon·Hydrogen)도 그 값으로 Paseo 에이전트로 띄운다(2026-11-10). 그 값으로 `create_agent` 해 띄우고, 질문·권한 대기는 `list_pending_permissions`·`get_agent_status` 로 확인해 바로 답하며, 결과 회수 뒤 바로 `archive_agent` 하고 그 일의 작업 공간도 `archive_workspace` 로 정리한다(쓰는 에이전트가 남은 작업 공간·홈 폴더 작업 공간 제외). 아래 Codex companion 직접 호출과 `scripts/codex_direct.py`는 Paseo를 쓸 수 없을 때의 대체 경로다. `Agent(codex:codex-rescue)` 포워더는 이 프로젝트 기본 경로가 아니다. 호출 전 실제 설치본 `agents/codex-rescue.md`를 참조해 옵션 의미를 확인하되, 이 프로젝트의 명시적 모델·쓰기·worktree·신규/재개 선택을 일반 기본값으로 지우지 않는다.
+외부 에이전트 호출의 기본은 **Paseo 에이전트**다(`docs/agent-dispatch-runbook.md` §0, 2026-11-09 사용자 지시로 herdr 에서 전환). 에이전트 이름(Neon·Hy4Flash·Sol·Astra·Opus·Hydrogen·Fable) → provider/model·모드는 런북 §0 표가 유일한 정본이며 Paseo 프로필은 쓰지 않는다. Gemini(Neon·Hydrogen)도 그 값으로 Paseo 에이전트로 띄운다(2026-11-10). 그 값으로 `create_agent` 해 띄우고, 질문·권한 대기는 `list_pending_permissions`·`get_agent_status` 로 확인해 바로 답하며, 결과 회수 뒤 바로 `archive_agent` 하고 그 일의 작업 공간도 `archive_workspace` 로 정리한다(쓰는 에이전트가 남은 작업 공간·홈 폴더 작업 공간 제외). Paseo를 쓸 수 없을 때의 대체 경로는 런북 §2 표를 따른다: Hy4Flash·Sol은 `opencode run`(§5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(§3), Opus는 `claude -p`(§6). Codex 구독은 2026-12-05 해지되어 Codex companion·`scripts/codex_direct.py`·`dispatch-review` 경로는 없다. `Agent(codex:codex-rescue)` 포워더도 쓰지 않는다.
 
-첫 호출·버전/환경 변경·복구 시 `docs/agent-dispatch-runbook.md`를 읽는다. 대체 경로를 쓸 때는 `scripts/codex_direct.py`를 사용한다. 같은 실행 계약을 매번 장문으로 재독하지 않는다. 실행기는 매 발주 설치본 해시와 필수 옵션·역할 매핑을 확인한다. 작업·검수는 각자의 worktree에서 발주·조회하며 주 저장소 cwd로 강제 복귀하지 않는다. 실제 잡과 Codex 세션의 모델·cwd·sandbox가 맞지 않거나 검증 불가능하면 해당 잡만 취소·보류하고 결과를 기다리지 않는다.
+첫 호출·버전/환경 변경·복구 시 `docs/agent-dispatch-runbook.md`를 읽는다. 대체 경로를 쓸 때는 런북 §2~§6의 실행기를 쓴다. 같은 실행 계약을 매번 장문으로 재독하지 않는다. 실행기는 매 발주 실제 모델·worktree·쓰기 범위를 확인한다. 작업·검수는 각자의 worktree에서 발주·조회하며 주 저장소 cwd로 강제 복귀하지 않는다. 실제 실행값이 맞지 않거나 검증 불가능하면 해당 잡만 취소·보류하고 결과를 기다리지 않는다.
 
 조사/검수 재현/구현의 세 실행 유형을 구분한다. 검수용 쓰기는 제품 수정·커밋 허가가 아니다. worktree의 신뢰·쓰기 경로·의존성은 해당 호스트 실제 설정으로 확인한다. Paseo 작업자의 승인된 권한 모드 외에 전역 설정 해제나 다른 모델로 문제를 덮지 않는다. 플러그인 본체·캐시 파일을 임의로 패치하지 않는다.
 
@@ -61,7 +61,7 @@ Neon의 보고·검수 결과와 실제 증거(diff·검사 출력)로 사용자
 
 ## 팀 정본(`.team/`) 갱신
 
-위치는 `/home/better0101/projects/worklazytools/.team/`이다. `ledger.md`는 작업·배정·진행, `decisions.md`는 사용자 결정·판정, `HANDOFF.md`는 맨 위 현재 현황을 담는다. 갱신은 총괄이 하고, 총괄이 없을 때는 대리 총괄 Neon(`neon-deputy`)이 한다(2026-11-28 사용자 결정으로 Astra에서 변경). 사용자 결정은 결정 담당 세션이 `decisions.md`에 적는다(사용자가 만든다). 그 세션이 생기기 전에는 총괄이 적는다. 지난 결정은 기억으로 쓰지 않고 결정 담당 세션(없으면 `decisions.md`)에 조회한다.
+위치는 `/home/better0101/projects/worklazytools/.team/`이다. `ledger.md`는 작업·배정·진행, `decisions.md`는 사용자 결정·판정, `HANDOFF.md`는 맨 위 현재 현황을 담는다. 갱신은 총괄이 하고, 총괄이 없을 때는 대리 총괄 Neon(`neon-deputy`)이 한다(2026-11-28 사용자 결정으로 Astra에서 변경). 사용자 결정은 결정 담당 세션(Paseo 작업 공간 `wks_0faa2e06f73041fa`의 세션 `hermes-worklazytools-decisions`, provider `hermes/anthropic:claude-haiku-5-5`)이 `decisions.md`와 결정 요약을 적는다. 총괄은 사용자에게 물을 결정을 이 세션에 보내고, 이 세션이 사용자에게 묻는다. 사용자의 답은 원문과 D번호로 적고 총괄에게 `[결정 D번호]`로 알린다. Hermes 결정 세션끼리 paseo 발신자 ID 가 섞일 수 있어(2026-12-05 확인), worklazytools 결정 세션은 보내는 모든 메시지 맨 앞에 「[worklazytools 결정]」을 붙이고, 받는 쪽은 발신자 ID 가 아니라 이 머리말로 출처를 가린다. 총괄과 하위 작업자는 지난 결정을 기억으로 쓰지 않고 이 세션에 조회한다.
 
 - 발주·회수·검수 판정·설치/출고·사용자 결정이 생길 때마다 `ledger.md`·`decisions.md`를 즉시 고친다.
 - 인계·세션 종료·재시작 전에는 `HANDOFF.md` 맨 위 현황을 교체한다.
