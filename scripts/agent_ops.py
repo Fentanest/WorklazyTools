@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Deterministic evidence checks + persistent, conditional Codex review dispatch.
+"""Deterministic evidence checks and review-boundary records.
 
-Python 3.10+ / Linux / git / installed Claude Codex plugin. No third-party
-Python dependencies and no model API calls: requirement evidence is pinned by
-hash for the implementer's report and the formal review, not judged here.
-No daemon or automatic Stop hook is installed.
+Python 3.10+ / Linux / git. No third-party Python dependencies and no model
+API calls: requirement evidence is pinned by hash for the implementer's report
+and the formal review, not judged here. Formal review is dispatched through
+Paseo (Neon, or Opus for Neon's own fixes); the Codex companion dispatch path
+was removed on 2026-12-05 when the Codex subscription ended. No daemon or
+automatic Stop hook is installed.
 """
 from __future__ import annotations
 import argparse
@@ -21,19 +23,17 @@ from fnmatch import fnmatchcase
 from typing import Any
 
 from secret_scan import SensitiveContentError, reject_secrets
-from codex_direct import (DispatchError, atomic_json, digest, dispatch, find_plugin,
-                          git, inspect_job, locked, plugin_contract, read_json,
-                          repo_root, run, state_home)
+from ops_common import (OpsError, atomic_json, digest, git, locked, read_json,
+                        repo_root, run, state_home)
 
 VERSION = 1
 MAX_FILE_BYTES = 5 * 1024 * 1024
 BLOCKED_PARTS = {".git", "node_modules", ".ssh", ".aws", ".gnupg", "secrets", "credentials"}
 BLOCKED_ROOTS = {"data", "logs", "backups"}
-TERMINAL_REVIEWS = {"passed", "needs_changes", "unverified"}
-
-
-class OpsError(RuntimeError):
-    pass
+WITHDRAWN_REVIEW_ERROR = (
+    "CODEX_REVIEW_DISPATCH_WITHDRAWN: Codex 구독 해지로 dispatch-review 는 사용할 수 "
+    "없습니다. Paseo Neon/Opus 검수를 사용하세요."
+)
 
 
 def canonical(data: Any) -> bytes:
@@ -460,150 +460,14 @@ def boundary(root: Path, batch_id: str, event: str, next_description: str = "") 
 
 
 def dispatch_review(root: Path, batch_id: str, review_workspace: str, plugin_arg: str | None = None) -> dict:
-    config = load_config(root); safe_id(batch_id)
-    review = repo_root(review_workspace)
-    if review == root or not (review / ".git").is_file():
-        raise OpsError("SEPARATE_LINKED_REVIEW_WORKTREE_REQUIRED")
-    if state_home(review) != state_home(root): raise OpsError("REVIEW_WORKTREE_IN_ANOTHER_REPO")
-    home = state_home(root)
-    with locked(home / "reviews.lock"):
-        ledger = load_ledger(root); batch = ledger["batches"].get(batch_id)
-        if not batch: raise OpsError("BATCH_NOT_FOUND")
-        pending = {k: v for k, v in batch["tasks"].items() if v.get("reviewed_assessment_key") != v.get("assessment_key")}
-        if not pending: return {"action": "nothing_pending", "batch_id": batch_id}
-        inflight = [r for r in batch["reviews"].values() if r.get("status") in
-                    {"launching", "running", "launch_unknown", "cancel_requested", "cancel_failed"}]
-        if inflight:
-            return {**inflight[0], "action": "existing_review_in_progress_or_unresolved", "deduplicated": True}
-        if not batch.get("force_review"): raise OpsError("REVIEW_NOT_DUE; use boundary for an explicit justified review")
-        if any(t.get("assessment_status") == "assessing" for t in pending.values()):
-            raise OpsError("ASSESSMENT_STILL_RUNNING")
-        # The candidate must be a committed fixed source. A working commit is not a review approval.
-        dirty = git_names(root, "status", "--porcelain", "-z", "--untracked-files=normal")
-        if dirty: raise OpsError("FIXED_COMMITTED_CANDIDATE_REQUIRED; preserve changes on the work branch first")
-        candidate = git(root, "rev-parse", "HEAD")
-        if git(review, "rev-parse", "HEAD") != candidate or git_names(review, "status", "--porcelain", "-z", "--untracked-files=normal"):
-            raise OpsError("REVIEW_WORKTREE_MUST_MATCH_CLEAN_CANDIDATE")
-        target = identity(root, batch["last_review_commit"])
-        review_key = digest(canonical({"source": target["digest"], "requirements": {k: v["contract_hash"] for k, v in pending.items()}}))
-        existing = batch["reviews"].get(review_key)
-        if existing:
-            return {**existing, "deduplicated": True}
-        record = {"key": review_key, "status": "launching", "candidate": candidate,
-                  "baseline": batch["last_review_commit"], "target_digest": target["digest"],
-                  "workspace": str(review), "task_versions": {k: v["assessment_key"] for k, v in pending.items()}}
-        batch["reviews"][review_key] = record; save_ledger(root, ledger)
-    # Put transfer data INSIDE the review workspace; no parent transcript or secrets.
-    folder = review / "docs/jobs/todo/agent-ops" / review_key[:16]
-    folder.mkdir(parents=True, exist_ok=True)
-    packet = {"schema_version": VERSION, "batch_id": batch_id, "review_key": review_key,
-              "candidate_commit": candidate, "baseline_commit": record["baseline"], "target_digest": target["digest"],
-              "requirements": [], "regression_requirements": [], "first_pass_findings": [], "test_receipts": [],
-              "report_path": str(folder / "review-result.json")}
-    try:
-        for task_id, prior in batch["tasks"].items():
-            if task_id not in pending and set(prior.get("input_paths", [])) & set(target["changed"]):
-                packet["regression_requirements"].append({"task_id": task_id, "requirements": prior["requirements"],
-                    "previous_reviewed_version": prior.get("reviewed_assessment_key")})
-        for entry in pending.values():
-            t = entry["task"]
-            packet["requirements"].append({"task_id": t["task_id"], "requirements": entry["requirements"],
-                "approved_plan": excerpt(root, t["approved_plan"])})
-            packet["first_pass_findings"].append(entry.get("summary", {}))
-            for test in t["tests"]:
-                source = home / "test-receipts" / batch_id / t["task_id"] / (test["id"] + ".json")
-                receipt = read_json(source)
-                if receipt:
-                    local_evidence = folder / "evidence" / t["task_id"]
-                    local_evidence.mkdir(parents=True, exist_ok=True)
-                    source_log = Path(receipt["log_path"])
-                    log_text = source_log.read_text(encoding="utf-8")
-                    reject_secrets(log_text)
-                    local_log = local_evidence / (test["id"] + ".log")
-                    local_log.write_text(log_text, encoding="utf-8")
-                    copied = dict(receipt)
-                    copied["original_log_path"] = copied["log_path"]
-                    copied["log_path"] = str(local_log)
-                    atomic_json(local_evidence / (test["id"] + ".json"), copied)
-                    packet["test_receipts"].append(copied)
-        text = json.dumps(packet, ensure_ascii=False, indent=2); reject_secrets(text)
-        atomic_json(folder / "review-input.json", packet)
-        prompt = folder / "review-prompt.txt"
-        prompt.write_text(
-            "역할: 지시한 Neon의 정식 검수. 총괄·감사·제품 구현·커밋·push·배포 금지.\n"
-            f"작업 공간: {review}\n기준: {record['baseline']}\n고정 후보: {candidate}\n"
-            f"먼저 PROJECT_RULES.md와 AGENTS.md의 검수 역할을 읽고 {folder / 'review-input.json'}을 읽어라.\n"
-            "구현자 보고나 1차 표시만 보지 말고 묶음의 전체 요구사항·regression_requirements와 누적 diff 및 실제 소비 경로를 검토해라.\n"
-            "원본 증거를 확인하고 유효한 검사 결과는 재사용한다. 필수 미확인은 통과가 아니다.\n"
-            "임시 빌드·테스트·캡처는 이 검수 worktree에서만 한다. 운영 데이터·실계좌·비밀값은 건드리지 않는다.\n"
-            "일반 검수 때문에 전체 회귀를 반복하지 말고 위험·새 증거·무효화 범위만 추가 확인한다.\n"
-            f"결과는 {folder / 'review-result.json'}에 JSON으로 남긴다.\n"
-            '필수 필드: schema_version=1, review_key, candidate_commit, target_digest, '
-            'verdict("passed"|"needs_changes"|"unverified"), findings(배열), '
-            'evidence(원본 경로·검사·대상 식별을 적은 배열), missing_required(배열).\n'
-            "제품 소스·테스트·설정은 고치지 말고 제안·근거만 남겨라. 보고서 작성은 제품 수정 허가가 아니다.\n",
-            encoding="utf-8")
-        request = {"task_id": "review-" + review_key[:20], "role": "review", "execution": "verification",
-                   "workspace": str(review), "isolated_verification_workspace": True,
-                   "prompt_file": str(prompt), "request_mode": "plan-and-implement",
-                   "implementation_authorized": False, "approval_reference": "approved-batch:" + batch_id,
-                   "target_digest": target["digest"]}
-        launched = dispatch(root, request, config, plugin_arg)
-        record.update({"status": launched["status"], "job_id": launched.get("job_id"),
-                       "report_path": packet["report_path"], "dispatch_key": launched.get("key")})
-    except (OpsError, DispatchError, SensitiveContentError, OSError) as error:
-        record["status"] = "launch_unknown"; record["error"] = str(error)
-    with locked(home / "reviews.lock"):
-        ledger = load_ledger(root); ledger["batches"][batch_id]["reviews"][review_key] = record
-        save_ledger(root, ledger)
-    return record
+    """Codex companion review dispatch was removed on 2026-12-05.
 
-
-def finish_review(root: Path, batch_id: str, job_id: str) -> dict:
-    safe_id(batch_id); home = state_home(root)
-    execution = inspect_job(root, job_id, "result")
-    if not execution["execution_terminal"]: raise OpsError("REVIEW_JOB_STILL_RUNNING")
-    if execution.get("native_status") not in {"completed", "done"}:
-        raise OpsError("REVIEW_EXECUTION_DID_NOT_COMPLETE_SUCCESSFULLY")
-    with locked(home / "reviews.lock"):
-        ledger = load_ledger(root); batch = ledger["batches"].get(batch_id)
-        if not batch: raise OpsError("BATCH_NOT_FOUND")
-        matches = [r for r in batch["reviews"].values() if r.get("job_id") == job_id]
-        if len(matches) != 1: raise OpsError("REVIEW_JOB_NOT_UNIQUE")
-        rec = matches[0]; report = read_json(Path(rec["report_path"]))
-        if not isinstance(report, dict): raise OpsError("REVIEW_REPORT_MISSING")
-        expected = {"schema_version": VERSION, "review_key": rec["key"], "candidate_commit": rec["candidate"], "target_digest": rec["target_digest"]}
-        if any(report.get(k) != v for k, v in expected.items()): raise OpsError("REVIEW_REPORT_TARGET_MISMATCH")
-        if report.get("verdict") not in TERMINAL_REVIEWS or not isinstance(report.get("findings"), list) or not isinstance(report.get("evidence"), list) or not isinstance(report.get("missing_required"), list):
-            raise OpsError("REVIEW_REPORT_SCHEMA_INVALID")
-        review = Path(rec["workspace"])
-        # Ignore only our own transfer/result directory (normally already gitignored).
-        changed = git_names(review, "diff", "--name-only", "-z", rec["candidate"], "--")
-        new = git_names(review, "ls-files", "--others", "--exclude-standard", "-z")
-        new = [p for p in new if not p.startswith("docs/jobs/todo/agent-ops/")]
-        if changed or new:
-            raise OpsError("REVIEW_SOURCE_MUTATED_OR_UNTRACKED_OUTPUT; isolate allowed artifacts and revalidate")
-        if git(review, "rev-parse", "HEAD") != rec["candidate"]:
-            raise OpsError("REVIEW_HEAD_CHANGED")
-        verdict = report["verdict"]
-        if verdict == "passed" and (report["missing_required"] or not report["evidence"] or any(f.get("blocking") is True for f in report["findings"] if isinstance(f, dict))):
-            raise OpsError("INVALID_PASS_WITH_MISSING_OR_BLOCKING_EVIDENCE")
-        rec.update({"status": verdict, "report_sha256": digest(Path(rec["report_path"]).read_bytes()), "finished_at": time.time()})
-        if verdict == "passed":
-            for task_id, version in rec["task_versions"].items():
-                # C or a repaired version added during A+B review remains pending.
-                entry = batch["tasks"][task_id]
-                if entry.get("assessment_key") == version:
-                    entry["reviewed_assessment_key"] = version
-            # Only advance a content baseline along the same history.
-            proc = subprocess.run(["git", "merge-base", "--is-ancestor", rec["candidate"], "HEAD"], cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            if proc.returncode == 0: batch["last_review_commit"] = rec["candidate"]
-        pending = sum(t.get("reviewed_assessment_key") != t.get("assessment_key") for t in batch["tasks"].values())
-        if not pending and verdict == "passed": batch["force_review"] = False
-        batch["status"] = "review_passed" if not pending and verdict == "passed" else "review_pending"
-        save_ledger(root, ledger)
-    return {"batch_id": batch_id, "review_verdict": verdict, "remaining_tasks": pending,
-            "candidate_commit": rec["candidate"], "final_claude_approval": "still_required", "deployment_authorized": False}
+    Formal review now runs as a Paseo agent (Neon, or Opus for Neon's own
+    fixes). Keeping this command as a clear failure prevents anyone from
+    believing a Codex job was launched after the subscription ended.
+    """
+    safe_id(batch_id)
+    raise OpsError(WITHDRAWN_REVIEW_ERROR)
 
 
 def summary_status(root: Path) -> dict:
@@ -618,12 +482,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=".")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("doctor"); p.add_argument("--plugin-root")
-    p = sub.add_parser("check"); p.add_argument("--task", required=True); p.add_argument("--dispatch", action="store_true"); p.add_argument("--review-worktree"); p.add_argument("--plugin-root")
+    p = sub.add_parser("doctor")
+    p = sub.add_parser("check"); p.add_argument("--task", required=True)
     p = sub.add_parser("run-test"); p.add_argument("--task", required=True); p.add_argument("--id", required=True); p.add_argument("--kind", choices=["unit", "browser", "build", "static"], default="unit"); p.add_argument("--timeout", type=float, default=600); p.add_argument("command", nargs=argparse.REMAINDER)
     p = sub.add_parser("boundary"); p.add_argument("--batch", required=True); p.add_argument("--event", choices=["area", "final", "integrate", "deploy", "high-risk", "manual"], required=True); p.add_argument("--next-description", default="")
-    p = sub.add_parser("dispatch-review"); p.add_argument("--batch", required=True); p.add_argument("--review-worktree", required=True); p.add_argument("--plugin-root")
-    p = sub.add_parser("finish-review"); p.add_argument("--batch", required=True); p.add_argument("--job", required=True)
+    p = sub.add_parser("dispatch-review", help="removed: Codex subscription ended; use Paseo Neon/Opus review"); p.add_argument("--batch", required=True); p.add_argument("--review-worktree")
     sub.add_parser("status")
     args = parser.parse_args()
     try:
@@ -631,24 +494,18 @@ def main() -> int:
         if args.cmd == "doctor":
             result = {"python": sys.version.split()[0], "gemini_model": config["models"]["gemini"],
                       "implementation_model": config["models"]["implementation"], "review_model": config["models"]["review"]}
-            try: result["codex_plugin"] = plugin_contract(find_plugin(args.plugin_root))
-            except DispatchError as e: result["codex_plugin"] = {"status": "needs_local_check", "reason": str(e)}
         elif args.cmd == "run-test":
             cmd = args.command[1:] if args.command and args.command[0] == "--" else args.command
             result = run_test(root, read_json(Path(args.task)), args.id, cmd, args.kind, args.timeout)
         elif args.cmd == "check":
             task = read_json(Path(args.task)); result = check_task(root, task)
-            if args.dispatch and result["action"] == "review_required":
-                if not args.review_worktree: raise OpsError("REVIEW_WORKTREE_REQUIRED_FOR_DISPATCH; assessment remains recorded")
-                result["dispatch"] = dispatch_review(root, task["batch_id"], args.review_worktree, args.plugin_root)
         elif args.cmd == "boundary": result = boundary(root, args.batch, args.event, args.next_description)
-        elif args.cmd == "dispatch-review": result = dispatch_review(root, args.batch, args.review_worktree, args.plugin_root)
-        elif args.cmd == "finish-review": result = finish_review(root, args.batch, args.job)
+        elif args.cmd == "dispatch-review": result = dispatch_review(root, args.batch, args.review_worktree or "")
         else: result = summary_status(root)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 2 if result.get("action") in {"collect_evidence", "repair_or_run_required_tests"} or result.get("passed") is False else 0
-    except (OpsError, SensitiveContentError, DispatchError, KeyError, TypeError, ValueError, OSError) as error:
-        message = str(error) if isinstance(error, (OpsError, SensitiveContentError, DispatchError)) else "INVALID_INPUT_OR_LOCAL_IO; inspect the supplied paths and schema"
+    except (OpsError, SensitiveContentError, KeyError, TypeError, ValueError, OSError) as error:
+        message = str(error) if isinstance(error, (OpsError, SensitiveContentError)) else "INVALID_INPUT_OR_LOCAL_IO; inspect the supplied paths and schema"
         print(json.dumps({"status": "blocked_or_unverified", "error": message}, ensure_ascii=False)); return 2
 
 

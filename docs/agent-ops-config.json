@@ -4,12 +4,8 @@
   "policy_version": "2026-11-28",
   "models": {
     "gemini": "gemini-4-hydrogen-high",
-    "gemini_on_quota_exceeded": "gemini-3.8-flash-high",
     "implementation": "hy4-flash",
-    "implementation_fallback": "gpt-6.2-sol",
     "review": "gemini-4-neon-high",
-    "research": "gpt-6.1-terra",
-    "terra": "gpt-6.1-terra",
     "hy4flash_runtime_id": "opencode-go/hy4-flash",
     "plan_review": "gemini-4-neon-high",
     "escalation_after_five_rounds": "gemini-4-neon-high"
@@ -55,7 +51,7 @@
       "reason": "agent_authority_or_review_control"
     },
     {
-      "glob": "scripts/codex_direct.py",
+      "glob": "scripts/ops_common.py",
       "reason": "agent_authority_or_review_control"
     },
     {

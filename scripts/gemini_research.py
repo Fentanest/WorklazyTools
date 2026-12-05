@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-from codex_direct import DispatchError, atomic_json, digest, repo_root, state_home
+from ops_common import OpsError, atomic_json, digest, repo_root, state_home
 from secret_scan import SensitiveContentError, reject_secrets
 
 HEADER = """조사 작업이다. 제품 코드·테스트·설정 수정, 커밋·push·배포는 금지한다.
@@ -51,10 +51,10 @@ def execute(root: Path, prompt_file: Path, task_id: str, seconds: int = 900) -> 
     from agent_ops import safe_id
     safe_id(task_id)
     if seconds <= 0 or seconds > 86400:
-        raise DispatchError("INVALID_GEMINI_TIMEOUT")
+        raise OpsError("INVALID_GEMINI_TIMEOUT")
     raw = prompt_file.read_text(encoding="utf-8")
     if not raw.strip() or len(raw.encode("utf-8")) > 150_000:
-        raise DispatchError("INVALID_GEMINI_PROMPT_SIZE")
+        raise OpsError("INVALID_GEMINI_PROMPT_SIZE")
     reject_secrets(raw)
     folder = state_home(root) / "gemini" / (task_id + "-" + str(time.time_ns()))
     folder.mkdir(parents=True, mode=0o700)
@@ -116,8 +116,8 @@ def main() -> int:
         result = execute(repo_root(args.repo), Path(args.prompt_file).expanduser().resolve(), args.task_id, args.timeout)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0 if result["status"] == "process_exited" else 2
-    except (DispatchError, SensitiveContentError, OSError, ValueError) as error:
-        msg = str(error) if isinstance(error, (DispatchError, SensitiveContentError)) else "INVALID_INPUT_OR_LOCAL_IO"
+    except (OpsError, SensitiveContentError, OSError, ValueError) as error:
+        msg = str(error) if isinstance(error, (OpsError, SensitiveContentError)) else "INVALID_INPUT_OR_LOCAL_IO"
         print(json.dumps({"status": "blocked", "error": msg}, ensure_ascii=False)); return 2
 
 
