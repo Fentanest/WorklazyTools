@@ -75,7 +75,7 @@
 | Claude 총괄(Fable 또는 실제 확인한 Opus, 사용자가 Paseo 에서 직접 띄움. 부재 시 대리 총괄은 Neon) | 요구·범위·완료 기준, 일 묶기와 Neon 발주·감독, 통합 직전 감사·최종 판정, 통합·커밋·push·배포, 계획·운영 문서 유지보수 |
 | 부총괄 Neon(`gemini-4-neon-high`) | 받은 묶음의 원인 찾기·코드 파악, 구현자 지시, 검수, 총괄 보고. 제품 코드는 어려운 작업일 때만 직접 고친다 |
 | 운영 전용 Neon(`gemini-4-neon-high`, `neon-ops`) | 받은 점검 항목대로 설치·서비스 조작·재판독·운영 실행 확인을 하고 보고한다. 한도면 Opus 전용 세션(`opus-ops`) |
-| Muse(`opencode-go/hy4-flash`, 우선)·Sol(`opencode-go/deepseek-v4.1-flash`, 여러 일을 병렬로 할 때 함께) | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
+| Muse(`opencode-go/hy4-flash`, 우선)·Sol(`opencode-go/deepseek-v4.1-flash`, 여러 일을 병렬로 할 때 함께) — 둘 다 항상 thinking `high`로 호출(2026-12-05 사용자 지시) | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
 | Astra(`gemini-4-neon-high`) | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계의 원인·설계 검토 |
 | Opus(`claude-opus-5-5`) | Neon이 직접 고친 것의 검수, 디자인, 운영 전용 Neon 한도 시 운영 조작 |
 | Hydrogen(`gemini-4-hydrogen-high`, 조사 담당 하나. 한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) | 코드·문서·외부 자료 조사, 원문 수집, 지정 시각 검토, 필요한 보충 분석 |
@@ -87,7 +87,7 @@ Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은
 
 ## 에이전트 배정·검수 (2026-11-28 사용자 결정 — safetyreport D437~D451과 같은 체계)
 
-2026-12-05 사용자 결정(현재 배정): 역할 이름·분담은 그대로, 실행 모델만 바꾼다. Sol(Codex 역할) = `opencode-go/deepseek-v4.1-flash`, Astra 역할 = `gemini-4-neon-high`, Muse = `opencode-go/hy4-flash`. 이미 돌고 있는 Codex 작업은 두고 끝난 뒤 교체한다. 아래 표가 현재 배정이며 2026-11-28 표기의 Sol·Astra 6.2·Terra 6.1 은 이력이다. 같은 날 뒤이어 조사 담당을 Hydrogen 하나로 정해 Flash·Terra 조사 단계는 없다.
+2026-12-05 사용자 결정(현재 배정): 역할 이름·분담은 그대로, 실행 모델만 바꾼다. Sol(Codex 역할) = `opencode-go/deepseek-v4.1-flash`, Astra 역할 = `gemini-4-neon-high`, Muse = `opencode-go/hy4-flash`. 이미 돌고 있는 Codex 작업은 두고 끝난 뒤 교체한다. 아래 표가 현재 배정이며 2026-11-28 표기의 Sol·Astra 6.2·Terra 6.1 은 이력이다. 같은 날 뒤이어 조사 담당을 Hydrogen 하나로 정해 Flash·Terra 조사 단계는 없다. 2026-12-05 사용자 지시로 Sol·Muse 는 모델과 무관하게 **항상 thinking `high`**(`settings.thinkingOptionId="high"`)로 호출한다.
 
 2026-11-28 이후 새로 발주하는 일부터 적용한다. 진행 중인 일은 기존 배정대로 마친다. 이 절이 2026-11-02 「검수자 배정」(Sol·Sonnet 대척점 교차 검수)과 Astra 대리 총괄(2026-11-10)을 대체한다. 이 문서와 역할 파일에서 "검수자"는 지시한 Neon(Neon이 직접 고친 것은 별도 Opus)을 뜻한다.
 
@@ -95,8 +95,8 @@ Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은
 |---|---|---|
 | 구현·수리 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고 | 부총괄 Neon | `gemini-4-neon-high` |
 | 설치·서비스 조작·재판독·운영 실행 확인 | 운영 전용 Neon(`neon-ops`) | `gemini-4-neon-high` |
-| 구현(우선) | Muse | `opencode-go/hy4-flash` |
-| 구현(여러 일을 병렬로 할 때 함께) | Sol | `opencode-go/deepseek-v4.1-flash` |
+| 구현(우선) | Muse | `opencode-go/hy4-flash` (항상 thinking `high`, 2026-12-05 사용자 지시) |
+| 구현(여러 일을 병렬로 할 때 함께) | Sol | `opencode-go/deepseek-v4.1-flash` (항상 thinking `high`, 2026-12-05 사용자 지시) |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계 | Astra | `gemini-4-neon-high` |
 | Neon이 직접 고친 것의 검수, 디자인, 운영 전용 Neon이 한도일 때의 운영 조작(`opus-ops`) | Opus | `claude-opus-5-5` |
 | 조사(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) | Hydrogen | `gemini-4-hydrogen-high` |

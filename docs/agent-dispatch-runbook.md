@@ -26,7 +26,7 @@
 
 Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에서 뺐다(검수는 지시한 Neon).
 
-2026-12-05 사용자 결정으로 Codex 역할 Sol 은 opencode-go/deepseek-v4.1-flash(유료), Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다.
+2026-12-05 사용자 결정으로 Codex 역할 Sol 은 opencode-go/deepseek-v4.1-flash(유료), Astra 역할은 Gemini Neon, Muse 역할은 opencode-go/hy4-flash(유료)로 바꿨다. 무료(-free) 모델과 opencode/ 직접 과금 모델은 쓰지 않는다. 바꿀 때 이미 실행 중이던 Codex 는 끝난 뒤 교체한다. 같은 날 사용자 지시로 Sol·Muse 는 **항상 thinking `high`**(`settings.thinkingOptionId="high"`)로 띄운다 — 위 표의 `high` 를 생략하거나 낮추지 않는다.
 
 - 모드 대응: OpenCode `build`(호스트 `~/.config/opencode/opencode.jsonc` 의 edit·bash·webfetch allow)는 기존 `--auto`, Codex `full-access` 는 `--dangerously-bypass-approvals-and-sandbox`, Claude `bypassPermissions`·antigravity `full-access` 는 `--dangerously-skip-permissions` 와 같은 취지다.
 - 총괄 자신은 사용자가 Paseo 앱에서 Fable(없으면 실제 확인한 Opus)로 띄운다. Claude 총괄이 없으면 대리(임시) 총괄은 표의 Neon 값으로 묶음 Neon과 다른 세션(`neon-deputy`)으로 띄우고, 첫 지시에 대리 총괄 역할과 `.team/HANDOFF.md` 경로를 적는다(2026-11-28 사용자 결정, Astra에서 변경). Claude 총괄이 돌아오면 `HANDOFF.md`로 인계받는다.
@@ -43,7 +43,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 총괄 Claude 는 Paseo 에이전트로 실행 중이어야 한다(`PASEO_AGENT_ID` 가 있고 `mcp__paseo__*` 도구가 보임). 하나라도 어기면 소환하지 않는다: Paseo 도구 없음·대상 worktree 없음·모델 ID 불일치. 아니면 바깥에서 사용자의 Paseo 세션을 조작하지 말고 Paseo 안에서 Claude 를 다시 열어 달라고 요청한다. 도구 문법의 정본은 Paseo MCP 도구 설명과 `paseo --help` 다.
 
 1. 작업 공간: 총괄이 작업 worktree 를 준비한 뒤 `create_workspace(isolation="local", path=<WT 절대경로>, title=<작업>, projectId=<기존 프로젝트 ID>)` 로 등록하고 `workspaceId` 를 받는다. **새 Paseo 프로젝트를 만들지 않는다**(2026-11-12 사용자 지적): `projectId` 를 빼면 worktree 마다 프로젝트가 새로 생기므로, 먼저 `list_workspaces` 로 총괄 자신의 작업 공간이 속한 `projectId` 를 확인해 그대로 넘기고, 응답의 `projectId` 가 그 값과 같은지 바로 확인한다. 다르면 에이전트를 띄우기 전에 그 작업 공간을 `archive_workspace` 로 정리하고 다시 등록한다. 이미 등록된 경로는 `list_workspaces` 로 찾아 재사용한다. Paseo 관리 worktree(`isolation="worktree"`)로 브랜치를 만들지 않는다.
-2. 기동: `create_agent(title="sol-<작업>", provider="opencode/opencode-go/deepseek-v4.1-flash", settings={modeId:"build", thinkingOptionId:"high"}, workspaceId=<id>, initialPrompt="작업서 $WT/docs/jobs/todo/<파일>.md 를 읽고 수행하라. 결과는 $WT/<결과경로> 에 쓰고, 끝나면 그 경로와 한 줄 요약만 답하라.", notifyOnFinish=true)`. agentId 를 작업 기록·`.team/ledger.md` 에 남긴다.
+2. 기동: `create_agent(title="sol-<작업>", provider="opencode/opencode-go/deepseek-v4.1-flash", settings={modeId:"build", thinkingOptionId:"high"}, workspaceId=<id>, initialPrompt="작업서 $WT/docs/jobs/todo/<파일>.md 를 읽고 수행하라. 결과는 $WT/<결과경로> 에 쓰고, 끝나면 그 경로와 한 줄 요약만 답하라.", notifyOnFinish=true)`. agentId 를 작업 기록·`.team/ledger.md` 에 남긴다. Muse·Sol 모두 `thinkingOptionId:"high"` 가 필수다(2026-12-05 사용자 지시).
 3. 대기·완료: `notifyOnFinish` 알림(완료·오류·권한 요청)을 받는다. 짧은 폴링·`pgrep`·로그 grep 대기 루프를 만들지 않는다. 필요할 때 `get_agent_status`·`get_agent_activity`(셸에서는 `paseo wait`·`paseo logs`)로 본다.
 4. 후속: 같은 작업의 후속은 같은 agentId 로 `send_agent_prompt` 해 세션을 잇는다. 다른 작업·다른 worktree 는 새 에이전트.
 
@@ -192,9 +192,9 @@ agy --add-dir "$WORKTREE" --dangerously-skip-permissions \
 
 ## 5. WorklazyTools 전용 — Muse / OpenCode
 
-기본은 §0의 Paseo 에이전트(`opencode/opencode-go/hy4-flash`, `build`)다. Paseo 에서는 같은 agentId 에 `send_agent_prompt` 를 보내 세션을 잇는다. 아래 `opencode run`은 Paseo를 쓸 수 없을 때의 대체 경로다.
+기본은 §0의 Paseo 에이전트(`opencode/opencode-go/hy4-flash`, `build`, `thinkingOptionId="high"`)다. Paseo 에서는 같은 agentId 에 `send_agent_prompt` 를 보내 세션을 잇는다. Muse·Sol 은 thinking `high` 가 필수다(2026-12-05 사용자 지시). 아래 `opencode run`은 Paseo를 쓸 수 없을 때의 대체 경로다.
 
-Muse(hy4-flash)는 Sol과 함께 정식 구현자이며 Muse 우선 배정이다(여러 일을 병렬로 할 때 Sol도 함께). MyTradingDesk에는 이 실행기를 추가하지 않는다. Muse의 실제 provider/model ID는 호스트 `opencode models`에서 확인해 작업지시서와 `docs/agent-ops-config.json`의 `muse_runtime_id`에 기록한다. 표시 이름으로 ID를 추정하거나 Codex 명령의 모델 문자열만 바꾸지 않는다. 기존 OpenCode·구독 연결을 유지한다.
+Muse(hy4-flash)는 Sol과 함께 정식 구현자이며 Muse 우선 배정이다(여러 일을 병렬로 할 때 Sol도 함께). 둘 다 thinking `high` 가 필수이며 이 값을 낮추거나 생략하지 않는다(2026-12-05 사용자 지시). MyTradingDesk에는 이 실행기를 추가하지 않는다. Muse의 실제 provider/model ID는 호스트 `opencode models`에서 확인해 작업지시서와 `docs/agent-ops-config.json`의 `muse_runtime_id`에 기록한다. 표시 이름으로 ID를 추정하거나 Codex 명령의 모델 문자열만 바꾸지 않는다. 기존 OpenCode·구독 연결을 유지한다.
 
 같은 작업·같은 worktree의 정상 후속은 실제 세션 ID로 `-s`를 우선 사용한다. 바로 전 세션이 확실할 때만 `-c`를 사용한다. 같은 worktree 안의 대안·실험에만 `--fork`를 쓰고 부모/자식 ID와 목적을 기록한다. 새 worktree에는 fork를 강제하지 말고 새 세션과 인계 요약을 사용한다. 세션 분기는 파일 격리나 구현 허가가 아니다.
 

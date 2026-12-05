@@ -10,7 +10,7 @@
 |---|---|
 | 부총괄: 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고. 어려운 작업은 직접 수정 | Neon `gemini-4-neon-high` |
 | 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | Neon `gemini-4-neon-high`(`neon-ops`), 한도 시 Opus(`opus-ops`) |
-| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | Muse(`opencode-go/hy4-flash`, 우선), 여러 일을 병렬로 할 때 Sol(`opencode-go/deepseek-v4.1-flash`)도 함께 |
+| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | Muse(`opencode-go/hy4-flash`, 우선), 여러 일을 병렬로 할 때 Sol(`opencode-go/deepseek-v4.1-flash`)도 함께. 둘 다 항상 thinking `high`로 호출(2026-12-05 사용자 지시) |
 | Neon이 직접 고친 것의 검수, 디자인 | Opus `claude-opus-5-5` |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Astra `gemini-4-neon-high`(2026-12-05 사용자 결정: Astra 역할 실행 모델을 Neon 값으로) |
 | 조사 | Hydrogen `gemini-4-hydrogen-high` 하나(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) |
