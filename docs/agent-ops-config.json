@@ -10,7 +10,7 @@
     "review": "gemini-4-neon-high",
     "research": "gpt-6.1-terra",
     "terra": "gpt-6.1-terra",
-    "muse_runtime_id": "opencode-go/hy4-flash",
+    "hy4flash_runtime_id": "opencode-go/hy4-flash",
     "plan_review": "gemini-4-neon-high",
     "escalation_after_five_rounds": "gemini-4-neon-high"
   },
