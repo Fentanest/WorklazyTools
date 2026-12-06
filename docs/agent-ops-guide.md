@@ -86,7 +86,7 @@ A+B 검수 중 C가 추가되면 A+B만 통과로 기록하고 C는 남긴다. �
 
 2026-12-05 Codex 구독 해지로 `scripts/codex_direct.py`와 `docs/agent-ops-examples/dispatch.example.json`을 제거했다. `dispatch-review`는 「Codex 해지로 사용 불가 — Paseo 검수 사용」 오류로 끝난다. Codex로 조사·구현·검수를 대체하지 않는다.
 
-Paseo 를 쓸 수 없을 때의 실행기는 런북 §2 표를 따른다: Hy4Flash·Sol은 `opencode run`(런북 §5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(런북 §3), Opus는 `claude -p`(런북 §6). thinking `high`를 CLI에서 확인하기 전에는 Hy4Flash·Sol 대체 발주를 하지 않는다.
+Paseo 를 쓸 수 없을 때의 실행기는 런북 §2 표를 따른다: Hy4Flash·DeepSeek은 `opencode run`(런북 §5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(런북 §3), Opus는 `claude -p`(런북 §6). thinking `high`를 CLI에서 확인하기 전에는 Hy4Flash·DeepSeek 대체 발주를 하지 않는다.
 
 ## 적용 범위·검증 한계
 

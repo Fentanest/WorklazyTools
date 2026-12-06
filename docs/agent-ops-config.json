@@ -94,9 +94,9 @@
   "review_assignment": {
     "default": "Neon",
     "neon_direct_fix": "Opus",
-    "plan": "Astra",
+    "plan": "Neon(계획 검토)",
     "escalate_after_same_finding_fix_rounds": 5,
-    "escalation": "Astra",
+    "escalation": "Neon(계획 검토)",
     "effective": "2026-11-28 new jobs"
   }
 }

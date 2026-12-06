@@ -10,9 +10,9 @@
 |---|---|
 | 부총괄: 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고. 어려운 작업은 직접 수정 | Neon `gemini-4-neon-high` |
 | 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | Neon `gemini-4-neon-high`(`neon-ops`), 한도 시 Opus(`opus-ops`) |
-| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | Hy4Flash(`opencode-go/hy4-flash`, 우선), 여러 일을 병렬로 할 때 Sol(`opencode-go/deepseek-v4.1-flash`)도 함께. 둘 다 항상 thinking `high`로 호출(2026-12-05 사용자 지시) |
+| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | Hy4Flash(`opencode-go/hy4-flash`, 우선), 여러 일을 병렬로 할 때 DeepSeek(`opencode-go/deepseek-v4.1-flash`)도 함께. 둘 다 항상 thinking `high`로 호출(2026-12-05 사용자 지시) |
 | Neon이 직접 고친 것의 검수, 디자인 | Opus `claude-opus-5-5` |
-| `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Astra `gemini-4-neon-high`(2026-12-05 사용자 결정: Astra 역할 실행 모델을 Neon 값으로) |
+| `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Neon(계획 검토) `gemini-4-neon-high`(2026-12-05 사용자 결정: 구 Astra 역할 실행 모델을 Neon 값으로) |
 | 조사 | Hydrogen `gemini-4-hydrogen-high` 하나(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) |
 | 통합·원격 반영·배포 | Claude 총괄(Neon 검수·통합 직전 Claude 감사 통과 후 직접 실행) |
 
@@ -39,7 +39,7 @@ Claude 총괄이 없을 때 대리(임시) 총괄은 Neon(`neon-deputy`)이다. 
 
 승인된 자기 작업 브랜치의 보존용 커밋에는 매번 검수자·Claude 판정을 요구하지 않는다. 중간 상태를 저장할 수 있지만 완료·검수 통과로 표기하지 않는다. push·정식 통합·배포는 별도 승인·조건을 지킨다. 단독 작업도 묶음 동안 하나의 작업 브랜치/worktree를 사용한다.
 
-독립성이 확인된 작업은 Hy4Flash와 Sol에게 나눠 병렬 수행할 수 있다. Hy4Flash 우선 배정한다. 공용 파일·상대 작업 전제·다른 worktree는 임의로 수정하지 않는다. 각자 고정 커밋·변경 목록·검사 결과·미완료를 제출하고 공통 기록은 통합 담당이 취합한다. 제출 후 수정은 새 커밋과 무효화 범위로 알린다. 담당 교체는 기존 실행 종료·diff·증거 보존 뒤 수행한다. reset·clean으로 미완료를 지우지 않는다.
+독립성이 확인된 작업은 Hy4Flash와 DeepSeek에게 나눠 병렬 수행할 수 있다. Hy4Flash 우선 배정한다. 공용 파일·상대 작업 전제·다른 worktree는 임의로 수정하지 않는다. 각자 고정 커밋·변경 목록·검사 결과·미완료를 제출하고 공통 기록은 통합 담당이 취합한다. 제출 후 수정은 새 커밋과 무효화 범위로 알린다. 담당 교체는 기존 실행 종료·diff·증거 보존 뒤 수행한다. reset·clean으로 미완료를 지우지 않는다.
 
 ## Paseo 실행
 
@@ -49,7 +49,7 @@ Claude 총괄이 없을 때 대리(임시) 총괄은 Neon(`neon-deputy`)이다. 
 
 정상 후속은 같은 worktree의 확인된 기존 세션을 이어가고, 다른 worktree에는 새 세션과 인계 요약을 사용한다. 부모/자식 ID·권한·미완료 상태를 보존한다. 구체적인 OpenCode 명령·stdin·경로 제약은 호출 런북 전용 절을 따른다.
 
-## 계획 검토 — Astra
+## 계획 검토 — Neon(계획 검토)
 
 요구사항 충돌·누락, 실제 소스·데이터 흐름·실패/복구·주요 위험·검증 계획을 본다. 구현자가 제품 의미를 임의 결정해야 하는 빈칸은 지적하되 모든 가상 상황을 선설계하지 않는다. 취향·비필수 최적화를 차단으로 올리지 않는다. 근거 있는 반박 종결·plan-only 절차는 공통 규칙을 따른다. 계획 검토 통과는 구현·push·배포 승인 자체가 아니다.
 
@@ -67,4 +67,4 @@ Claude 총괄이 없을 때 대리(임시) 총괄은 Neon(`neon-deputy`)이다. 
 
 ## 팀 정본(`.team/`) 갱신
 
-팀 정본은 `/home/better0101/projects/worklazytools/.team/`(`ledger.md`·`decisions.md`·`HANDOFF.md`)이다. 갱신은 총괄, 총괄이 없을 때는 대리 총괄 Neon만 한다(2026-11-28, Astra에서 변경). 사용자 결정은 결정 담당 세션(Paseo 작업 공간 `wks_0faa2e06f73041fa`의 세션 `hermes-worklazytools-decisions`, provider `hermes/anthropic:claude-haiku-5-5`)이 `decisions.md`와 결정 요약을 적는다. 총괄은 사용자에게 물을 결정을 이 세션에 보내고, 이 세션이 사용자에게 묻는다. 사용자의 답은 원문과 D번호로 적고 총괄에게 `[결정 D번호]`로 알린다. Hermes 결정 세션끼리 paseo 발신자 ID 가 섞일 수 있어(2026-12-05 확인), worklazytools 결정 세션은 보내는 모든 메시지 맨 앞에 「[worklazytools 결정]」을 붙이고, 받는 쪽은 발신자 ID 가 아니라 이 머리말로 출처를 가린다. 발주·회수·검수 판정·설치/출고·사용자 결정마다 `ledger.md`·`decisions.md`를 즉시 고치고, 인계·세션 종료·재시작 전에는 `HANDOFF.md` 맨 위 현황을 교체한다. Neon·구현·검수·조사 담당자는 `.team/`을 직접 고치지 않고 보고서로만 알린다. 지난 결정은 결정 담당 세션에 조회한다. 자동 갱신이 아니므로 재개 시 `.team/`과 실제 상태를 먼저 대조한다.
+팀 정본은 `/home/better0101/projects/worklazytools/.team/`(`ledger.md`·`decisions.md`·`HANDOFF.md`)이다. 갱신은 총괄, 총괄이 없을 때는 대리 총괄 Neon만 한다(2026-11-28, 대리 총괄을 Astra에서 Neon으로 변경). 사용자 결정은 결정 담당 세션(Paseo 작업 공간 `wks_0faa2e06f73041fa`의 세션 `hermes-worklazytools-decisions`, provider `hermes/anthropic:claude-haiku-5-5`)이 `decisions.md`와 결정 요약을 적는다. 총괄은 사용자에게 물을 결정을 이 세션에 보내고, 이 세션이 사용자에게 묻는다. 사용자의 답은 원문과 D번호로 적고 총괄에게 `[결정 D번호]`로 알린다. Hermes 결정 세션끼리 paseo 발신자 ID 가 섞일 수 있어(2026-12-05 확인), worklazytools 결정 세션은 보내는 모든 메시지 맨 앞에 「[worklazytools 결정]」을 붙이고, 받는 쪽은 발신자 ID 가 아니라 이 머리말로 출처를 가린다. 발주·회수·검수 판정·설치/출고·사용자 결정마다 `ledger.md`·`decisions.md`를 즉시 고치고, 인계·세션 종료·재시작 전에는 `HANDOFF.md` 맨 위 현황을 교체한다. Neon·구현·검수·조사 담당자는 `.team/`을 직접 고치지 않고 보고서로만 알린다. 지난 결정은 결정 담당 세션에 조회한다. 자동 갱신이 아니므로 재개 시 `.team/`과 실제 상태를 먼저 대조한다.

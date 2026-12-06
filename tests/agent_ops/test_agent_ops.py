@@ -43,7 +43,7 @@ class RepoFixture(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory();self.root=Path(self.temp.name)/'repo';self.root.mkdir()
         self.git('init','-q');self.git('config','user.email','fixture@example.invalid');self.git('config','user.name','Fixture')
         (self.root/'docs').mkdir();(self.root/'src').mkdir()
-        self.config={'schema_version':1,'project':'Fixture','models':{'gemini':'gemini-4-hydrogen-high','implementation':'hy4-flash','review':'gemini-4-neon-high','hy4flash_runtime_id':'opencode-go/hy4-flash'},'review':{'max_tasks':5,'max_lines':800},'line_count_exclude_globs':['vendor/**'],'high_risk_paths':[{'glob':'src/orders.py','reason':'order_safety'}],'review_assignment':{'default':'Neon','neon_direct_fix':'Opus','plan':'Astra','escalate_after_same_finding_fix_rounds':5,'escalation':'Astra','effective':'2026-11-28 new jobs'}}
+        self.config={'schema_version':1,'project':'Fixture','models':{'gemini':'gemini-4-hydrogen-high','implementation':'hy4-flash','review':'gemini-4-neon-high','hy4flash_runtime_id':'opencode-go/hy4-flash'},'review':{'max_tasks':5,'max_lines':800},'line_count_exclude_globs':['vendor/**'],'high_risk_paths':[{'glob':'src/orders.py','reason':'order_safety'}],'review_assignment':{'default':'Neon','neon_direct_fix':'Opus','plan':'Neon(계획 검토)','escalate_after_same_finding_fix_rounds':5,'escalation':'Neon(계획 검토)','effective':'2026-11-28 new jobs'}}
         self.write_config()
         (self.root/'src/search.py').write_text('def search():\n    return 1\n')
         (self.root/'plan.md').write_text('# Approved plan\nReturn 2 from search.\n')
@@ -200,9 +200,9 @@ class ReviewPolicyConfigTests(unittest.TestCase):
         assignment=real['review_assignment']
         self.assertEqual(assignment['default'],'Neon')
         self.assertEqual(assignment['neon_direct_fix'],'Opus')
-        self.assertEqual(assignment['plan'],'Astra')
+        self.assertEqual(assignment['plan'],'Neon(계획 검토)')
         self.assertEqual(assignment['escalate_after_same_finding_fix_rounds'],5)
-        self.assertEqual(assignment['escalation'],'Astra')
+        self.assertEqual(assignment['escalation'],'Neon(계획 검토)')
         self.assertEqual(assignment['effective'],'2026-11-28 new jobs')
 
 
