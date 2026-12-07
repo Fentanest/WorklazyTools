@@ -185,8 +185,7 @@ function validHolding(value: unknown): boolean {
     (value.titleQuantity === undefined || nullable(value.titleQuantity, decimal)) &&
     (value.titleCompanyOwnershipPercent === undefined || nullable(value.titleCompanyOwnershipPercent, decimal)) &&
     (value.preferredCombined === undefined || nullable(value.preferredCombined, item => typeof item === 'boolean')) &&
-    (value.listingMarket === undefined || value.listingMarket === null ||
-      ['KOSPI', 'KOSDAQ', 'KONEX'].includes(String(value.listingMarket))) &&
+    (value.listingMarket === undefined || nullable(value.listingMarket, item => item === 'KOSPI' || item === 'KOSDAQ' || item === 'KONEX')) &&
     nullable(value.quote, validQuote) && nullable(value.estimatedValue, decimal) &&
     nullable(value.portfolioWeightPercent, decimal) && nullable(value.valuationExclusionReason, str) &&
     nullable(value.filingUrl, filingUrl)
