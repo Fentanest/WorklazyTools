@@ -4,6 +4,7 @@ import type { TranslationResources } from '../../i18n/resources'
 import type { CalendarRow } from './loadCalendar'
 import { groupSources, officialSources } from './calendarDisplay'
 import { citedArticles, fallbackRule, isKrxRule, KRX_RULES_HOME, savedExcerpts, type SourceCatalog } from './sourceExcerpts'
+import { renderQuoteText } from './quoteDisplay'
 
 function useSourceText() {
   const { t } = useTranslation('features')
@@ -41,7 +42,7 @@ function RuleSource({ source, catalog }: { source: ReturnType<typeof groupSource
         {saved.representation === 'session_redacted' && <p className="text-sm text-muted-foreground">{text('redactedCopy')}</p>}
         {excerpts.map(excerpt => <section key={excerpt.article}>
           <h3 lang="ko" data-mcal-original="true" className="font-semibold">{excerpt.article}</h3>
-          <pre lang="ko" data-mcal-original="true" className="whitespace-pre-wrap break-words text-sm font-sans">{excerpt.text}</pre>
+          <pre lang="ko" data-mcal-original="true" className="whitespace-pre-wrap break-words text-sm font-sans">{renderQuoteText(excerpt.text)}</pre>
         </section>)}
       </div>
     </details>}
@@ -51,7 +52,7 @@ function NormalSource({ source, number }: { source: ReturnType<typeof officialSo
   const text = useSourceText()
   return <div>
     <a href={source.url} target="_blank" rel="noopener noreferrer">{text('sourceNumber', { number })} ↗</a>
-    <details><summary>{text('quote')}</summary><blockquote data-mcal-original="true">{source.quotes[0]}</blockquote></details>
+    <details><summary>{text('quote')}</summary><blockquote data-mcal-original="true">{renderQuoteText(source.quotes[0])}</blockquote></details>
   </div>
 }
 export function CalendarSources({ sources, catalog }: { sources: CalendarRow['sources']; catalog: SourceCatalog | null }) {

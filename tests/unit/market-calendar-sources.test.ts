@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { webcrypto } from 'node:crypto'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { citedArticles, fallbackRule, isKrxRule, loadSourceExcerpts, validCatalog } from '../../src/features/market-calendar/sourceExcerpts.ts'
+import { renderQuoteText } from '../../src/features/market-calendar/quoteDisplay.ts'
 
 const catalog = { schema_version: 1, generation_id: 'fixture', sources: [{
   id: 'krx-rule-210025251', bookid: '210025251', title: fallbackRule('krx-rule-210025251')!.title,
@@ -61,4 +64,46 @@ test('schema-invalid optional bytes with a correct SHA are hidden by the actual 
     globalThis.fetch = async input => new Response(String(input).endsWith('.sha256') ? checksum : raw)
     assert.equal(await loadSourceExcerpts('/', 'fixture'), null)
   } finally { globalThis.fetch = original }
+})
+
+const quoteMarkup = (text: string) => renderToStaticMarkup(createElement('blockquote', null, renderQuoteText(text)))
+const tabMarkup = '<span class="mcal-quote-tab">\t</span>'
+
+test('NYSE v2 citation renders its footnote as a superscript and tabs as column separators', () => {
+  const html = quoteMarkup('Good Friday\tFriday, April 3\tFriday, March 26^{3}')
+  assert.equal(html.includes('<sup>3</sup>'), true)
+  assert.equal(html.split(tabMarkup).length - 1, 2)
+  assert.equal(html.includes('^{3}'), false)
+  let cursor = 0
+  for (const cell of ['Good Friday', 'Friday, April 3', 'Friday, March 26<sup>3</sup>']) {
+    const at = html.indexOf(cell, cursor)
+    assert.equal(at >= cursor, true, `${cell} must stay in the rendered quote`)
+    cursor = at + cell.length
+  }
+})
+
+test('NYSE footnote definition and header row keep leading superscripts and column separators', () => {
+  const footnote = quoteMarkup('^{3} NYSE Arca Equities will resume trading with an Overnight Trading Session commencing at 9:00 p.m. on Sunday, March 28, 2027, and April 16, 2028, respectively.')
+  assert.equal(footnote.includes('<blockquote><sup>3</sup> NYSE Arca Equities'), true)
+  assert.equal(footnote.includes('^{3}'), false)
+  const header = quoteMarkup('Holiday^{1}\t2026\t2027\t2028')
+  assert.equal(header.includes('Holiday<sup>1</sup>'), true)
+  assert.equal(header.split(tabMarkup).length - 1, 3)
+})
+
+test('Nasdaq v2 citation and NXT notice keep line breaks together with column separators', () => {
+  const citation = quoteMarkup('Good Friday\tApril 3, 2026\tClosed')
+  assert.equal(citation.split(tabMarkup).length - 1, 2)
+  const notice = quoteMarkup('가. 변경 전\n구분\t호가접수시간\t매매거래시간')
+  assert.equal(notice.includes('가. 변경 전\n구분'), true)
+  assert.equal(notice.split(tabMarkup).length - 1, 2)
+})
+
+test('legacy citations without boundaries are returned unchanged and never interpreted as HTML', () => {
+  for (const legacy of ['Synthetic KIND citation', '미완성 ^{3', '빈 ^{}', '공백 ^{ }']) {
+    assert.equal(renderQuoteText(legacy), legacy)
+  }
+  const html = quoteMarkup('제4조(test)\nSynthetic calendar citation. <b>Literal source markup</b>')
+  assert.equal(html.includes('&lt;b&gt;Literal source markup&lt;/b&gt;'), true)
+  assert.equal(html.includes('<b>'), false)
 })
