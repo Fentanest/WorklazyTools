@@ -23,6 +23,19 @@
 .market-calendar .mcal-detail h3 { font-weight: 700; }
 .market-calendar .mcal-detail a { color: var(--brand-on-bg); text-decoration: underline; }
 .market-calendar blockquote { white-space: pre-wrap; margin-top: .5rem; max-height: 18rem; overflow: auto; }
+.market-calendar .mcal-quote-tab {
+  display: inline-block;
+  width: 1px;
+  height: .85em;
+  margin: 0 .6em;
+  vertical-align: -.1em;
+  background: var(--border);
+  background: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
+  overflow: hidden;
+  color: transparent;
+  white-space: pre;
+}
+.market-calendar :is(blockquote, .mcal-saved-copy pre) sup { padding-inline-start: .06em; }
 @media (max-width: 480px) {
   .market-calendar .mcal-day { min-height: 65px; padding: .25rem 0; }
   .market-calendar .mcal-day span { max-width: 100%; white-space: nowrap; font-size: .56rem; letter-spacing: -.02em; }
