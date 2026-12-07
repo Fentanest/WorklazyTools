@@ -164,3 +164,23 @@ test('the committed adjusted-holding fixture validates', async () => {
   assert.equal(validSnapshot(snapshot, snapshot.datasetVersion), true)
   assert.ok(snapshot.holdings.some((row: { quantityAdjustment?: unknown }) => row.quantityAdjustment))
 })
+
+test('revision 3.4 listing fields are optional and strict when present', () => {
+  const withFields = (listingMarket: unknown, listingMarketDate: unknown) => ({
+    ...base,
+    listingMarketDate,
+    holdings: [{ ...base.holdings[0], listingMarket }],
+  })
+  for (const market of ['KOSPI', 'KOSDAQ', 'KONEX', null, undefined]) {
+    assert.equal(validSnapshot(withFields(market, '2026-12-04'), version), true, String(market))
+  }
+  for (const market of ['UNKNOWN', 'KRX', 5, true]) {
+    assert.equal(validSnapshot(withFields(market, '2026-12-04'), version), false, String(market))
+  }
+  for (const date of ['2026-12-04', null, undefined]) {
+    assert.equal(validSnapshot(withFields('KOSPI', date), version), true, String(date))
+  }
+  for (const date of ['2026/12/04', 5, 'soon']) {
+    assert.equal(validSnapshot(withFields('KOSPI', date), version), false, String(date))
+  }
+})

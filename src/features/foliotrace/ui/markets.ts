@@ -24,12 +24,25 @@ export function marketOf(stockCode: string): ListingMarket {
   return market === 'KOSPI' || market === 'KOSDAQ' || market === 'KONEX' ? market : 'UNKNOWN';
 }
 
+/** Official per-holding market. An absent/null value is UNKNOWN: the static file must never back-fill it. */
+function snapshotMarketOf(holding: Holding): ListingMarket {
+  const market = holding.listingMarket;
+  return market === 'KOSPI' || market === 'KOSDAQ' || market === 'KONEX' ? market : 'UNKNOWN';
+}
+
+/** Snapshot mode needs an official reference date or at least one official per-holding market.
+ * Only snapshots with neither keep the legacy static-file compatibility path. */
+function hasSnapshotMarkets(holdings: readonly Holding[], listingMarketDate?: string | null): boolean {
+  return (typeof listingMarketDate === 'string' && listingMarketDate.length > 0) ||
+    holdings.some(holding => holding.listingMarket === 'KOSPI' || holding.listingMarket === 'KOSDAQ' || holding.listingMarket === 'KONEX');
+}
+
 /** Company-code market of each issuer's common row, for rows that name no listed code. */
-function marketByCorpCode(holdings: readonly Holding[]): Map<string, ListingMarket> {
+function marketByCorpCode(holdings: readonly Holding[], useSnapshotMarkets = false): Map<string, ListingMarket> {
   const markets = new Map<string, ListingMarket>();
   for (const holding of holdings) {
     if (holding.securityKind === 'common' && !markets.has(holding.corpCode)) {
-      markets.set(holding.corpCode, marketOf(holding.stockCode));
+      markets.set(holding.corpCode, useSnapshotMarkets ? snapshotMarketOf(holding) : marketOf(holding.stockCode));
     }
   }
   return markets;
@@ -39,17 +52,20 @@ function marketByCorpCode(holdings: readonly Holding[]): Map<string, ListingMark
  * Market of one holding. The combined-preferred aggregate carries the company code
  * instead of a listed code, so it follows its company's (common row's) market and
  * never lands in 「기타·시장 미확인」. Price and valuation stay absent: only the panel
- * grouping changes.
+ * grouping changes. In snapshot mode each row — including the common row an aggregate
+ * inherits from — uses the official listingMarket, never the static file.
  */
-export function marketOfHolding(holding: Holding, markets: Map<string, ListingMarket>): ListingMarket {
-  if (holding.preferredCombined === true) return markets.get(holding.corpCode) ?? marketOf(holding.stockCode);
-  return marketOf(holding.stockCode);
+export function marketOfHolding(holding: Holding, markets: Map<string, ListingMarket>, useSnapshotMarkets = false): ListingMarket {
+  const own = useSnapshotMarkets ? snapshotMarketOf(holding) : marketOf(holding.stockCode);
+  if (holding.preferredCombined === true) return markets.get(holding.corpCode) ?? own;
+  return own;
 }
 
-export function groupHoldingsByMarket(holdings: readonly Holding[]): Record<ListingMarket, Holding[]> {
+export function groupHoldingsByMarket(holdings: readonly Holding[], listingMarketDate?: string | null): Record<ListingMarket, Holding[]> {
   const groups: Record<ListingMarket, Holding[]> = { KOSPI: [], KOSDAQ: [], KONEX: [], UNKNOWN: [] };
-  const markets = marketByCorpCode(holdings);
-  for (const holding of holdings) groups[marketOfHolding(holding, markets)].push(holding);
+  const useSnapshot = hasSnapshotMarkets(holdings, listingMarketDate);
+  const markets = marketByCorpCode(holdings, useSnapshot);
+  for (const holding of holdings) groups[marketOfHolding(holding, markets, useSnapshot)].push(holding);
   return groups;
 }
 
@@ -75,7 +91,8 @@ export interface MarketValue {
 }
 
 /** Full unfiltered portfolio; money and percent text use scaled integers, never floating point. */
-export function marketAllocation(holdings: readonly Holding[]) {
+export function marketAllocation(holdings: readonly Holding[], listingMarketDate?: string | null) {
+  const useSnapshot = hasSnapshotMarkets(holdings, listingMarketDate);
   const parts = holdings.map(holding => holding.estimatedValue === null ? null : decimalParts(holding.estimatedValue));
   let scale = 0, valid = true;
   for (let i = 0; i < parts.length; i++) {
@@ -86,9 +103,9 @@ export function marketAllocation(holdings: readonly Holding[]) {
   const units: Record<ListingMarket, bigint> = { KOSPI: 0n, KOSDAQ: 0n, KONEX: 0n, UNKNOWN: 0n };
   const markets: Record<ListingMarket, MarketValue> = Object.fromEntries(LISTING_MARKETS.map(market =>
     [market, { count: 0, pricedCount: 0, amount: '0', percent: null, belowMinPercent: false }])) as Record<ListingMarket, MarketValue>;
-  const byCorp = marketByCorpCode(holdings);
+  const byCorp = marketByCorpCode(holdings, useSnapshot);
   for (let i = 0; i < holdings.length; i++) {
-    const market = marketOfHolding(holdings[i], byCorp), part = parts[i];
+    const market = marketOfHolding(holdings[i], byCorp, useSnapshot), part = parts[i];
     markets[market].count++;
     if (part) { units[market] += part.units * 10n ** BigInt(scale - part.scale); markets[market].pricedCount++; }
   }

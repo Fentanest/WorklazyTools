@@ -82,4 +82,37 @@ try {
       assert.equal(await page.locator('[data-market=KOSDAQ] .foliotrace-result-count .foliotrace-num').innerText(), '418');
     } finally { await context.close(); }
   });
+  await test('new snapshot uses official markets and reference date on mobile', async () => {
+    // 005930 is KOSPI in the static file; this snapshot moves it to KOSDAQ.
+    const markets = ['KOSDAQ', 'KOSDAQ', 'KOSDAQ', 'KOSDAQ', 'KOSPI', 'KOSPI'];
+    const data = { ...template, valuationTradeDate: '2026-12-04', listingMarketDate: '2026-12-04',
+      holdings: template.holdings.map((holding, index) => ({ ...holding, listingMarket: markets[index] })) };
+    const body = JSON.stringify(data);
+    const manifest = { schemaVersion: 1, datasetVersion: data.datasetVersion,
+      snapshotPath: `snapshots/${data.datasetVersion}.json`, snapshotSha256: createHash('sha256').update(body).digest('hex') };
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      await context.route('**/*', route => {
+        const url = route.request().url();
+        if (url === `${base}/data/foliotrace/v1/manifest.json`) return route.fulfill({ json: manifest });
+        if (url === `${base}/data/foliotrace/v1/${manifest.snapshotPath}`) return route.fulfill({ body, contentType: 'application/json' });
+        return url.startsWith(`${base}/`) || /^(data:|blob:)/.test(url) ? route.continue() : route.abort();
+      });
+      const page = await context.newPage();
+      await page.goto(`${base}/ko/tools/foliotrace/`);
+      await page.locator('#foliotrace-events li').first().waitFor();
+      const kospi = page.locator('[data-market-tab=KOSPI]'), kosdaq = page.locator('[data-market-tab=KOSDAQ]');
+      assert.match(await kospi.innerText(), /2/);
+      assert.match(await kosdaq.innerText(), /4/);
+      assert.equal(await page.locator('[data-market=KONEX]').count(), 0);
+      assert.equal(await page.locator('[data-market=UNKNOWN]').count(), 0);
+      assert.equal(await page.locator('[data-market=KOSDAQ] .foliotrace-mrow-name').filter({ hasText: '005930' }).count(), 1);
+      assert.match(await page.locator('.foliotrace-market-source').innerText(), /2026-12-04/);
+      assert.equal(await page.locator('.foliotrace-reference-notice').count(), 0);
+      await kosdaq.click();
+      assert.equal(await kosdaq.getAttribute('aria-selected'), 'true');
+      assert.equal(await page.locator('[data-market=KOSPI]').isHidden(), true);
+      assert.equal(await page.locator('[data-market=KOSDAQ]').isVisible(), true);
+    } finally { await context.close(); }
+  });
 } finally { await browser.close(); }

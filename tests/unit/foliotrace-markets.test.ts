@@ -102,3 +102,56 @@ test('donut slices follow every priced market in the fixture and draw nothing wh
   assert.equal(segments[0].start, 0); assert.equal(segments.at(-1)?.end, 1);
   assert.deepEqual(marketSegments(marketAllocation([holding('005930', null)])), []);
 });
+
+function listed(stockCode: string, estimatedValue: string | null, listingMarket: 'KOSPI' | 'KOSDAQ' | 'KONEX'): Holding {
+  return { ...holding(stockCode, estimatedValue), listingMarket };
+}
+
+test('new snapshot listing markets override the static file, including a transferred listing', () => {
+  // 005930 is KOSPI and 086520 is KOSDAQ in the static file; the official table moved both.
+  const rows = [listed('005930', '100', 'KOSDAQ'), listed('086520', '50', 'KOSPI')];
+  const groups = groupHoldingsByMarket(rows, '2026-12-04');
+  assert.deepEqual(groups.KOSDAQ, [rows[0]]);
+  assert.deepEqual(groups.KOSPI, [rows[1]]);
+  assert.deepEqual(groupHoldingsByMarket(rows).KOSDAQ, [rows[0]]); // a market alone selects snapshot mode
+  const allocation = marketAllocation(rows, '2026-12-04');
+  assert.equal(allocation.markets.KOSDAQ.amount, '100');
+  assert.equal(allocation.markets.KOSPI.amount, '50');
+});
+
+test('new snapshot never back-fills missing markets; combined preferred inherits its common row', () => {
+  const common = { corpCode: '00100001', stockCode: '005930', securityKind: 'common',
+    estimatedValue: '100', listingMarket: 'KOSDAQ' } as Holding;
+  const combined = { corpCode: '00100001', stockCode: '00100001', securityKind: 'preferred',
+    preferredCombined: true, estimatedValue: null } as Holding;
+  // 086520 has a KOSDAQ entry in the static file and 247540 carries an explicit null.
+  const absent = { corpCode: '00100002', stockCode: '086520', securityKind: 'common', estimatedValue: '50' } as Holding;
+  const nullMarket = { corpCode: '00100003', stockCode: '247540', securityKind: 'common',
+    estimatedValue: '25', listingMarket: null } as Holding;
+  const rows = [common, combined, absent, nullMarket];
+  const groups = groupHoldingsByMarket(rows, '2026-12-04');
+  assert.deepEqual(groups.KOSDAQ, [common, combined]);
+  assert.deepEqual(groups.UNKNOWN, [absent, nullMarket]);
+  assert.equal(groups.KOSPI.length, 0);
+  const allocation = marketAllocation(rows, '2026-12-04');
+  assert.equal(allocation.markets.KOSDAQ.amount, '100');
+  assert.equal(allocation.markets.UNKNOWN.amount, '75');
+});
+
+test('legacy snapshot without listing fields keeps the static file fallback', () => {
+  const rows = [holding('005930', '100'), holding('086520', '50'), holding('999999', '25')];
+  for (const date of [undefined, null]) {
+    const groups = groupHoldingsByMarket(rows, date);
+    assert.deepEqual(groups.KOSPI, [rows[0]]);
+    assert.deepEqual(groups.KOSDAQ, [rows[1]]);
+    assert.deepEqual(groups.UNKNOWN, [rows[2]]);
+    assert.equal(marketAllocation(rows, date).markets.KOSDAQ.amount, '50');
+  }
+});
+
+test('an official reference date matching the valuation day has zero age, and 31 days still exceeds the cap', () => {
+  assert.equal(marketReferenceAgeDays('2026-12-04', '2026-12-04'), 0);
+  const age = marketReferenceAgeDays('2026-12-04', '2026-11-03');
+  assert.equal(age, 31);
+  assert.ok(age !== null && age > MARKET_REFERENCE_MAX_AGE_DAYS);
+});
