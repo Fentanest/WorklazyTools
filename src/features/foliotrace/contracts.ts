@@ -146,6 +146,9 @@ export interface Holding {
   /** True for the combined-preferred aggregate line (kinds reported only as one total): never priced.
    * Its stockCode is the 8-digit company code, not a listed code. */
   preferredCombined?: boolean | null
+  /** Listing market on the valuation date per the official KRX table (revision 3.4, optional).
+   * Absent in legacy snapshots and on the combined-preferred aggregate line. */
+  listingMarket?: 'KOSPI' | 'KOSDAQ' | 'KONEX' | null
   quote: Quote | null
   estimatedValue: DecimalString | null
   portfolioWeightPercent: DecimalString | null
@@ -190,6 +193,9 @@ export interface Snapshot {
   portfolio: Portfolio
   entity: Entity
   valuationTradeDate: IsoDate | null
+  /** Official reference date of the listing-market table, YYYY-MM-DD (revision 3.4, optional).
+   * Normally equal to valuationTradeDate; absent or null when the table failed or in legacy snapshots. */
+  listingMarketDate?: IsoDate | null
   filingsCheckedAt: string | null
   generatedAt: string
   publishedAt: string | null

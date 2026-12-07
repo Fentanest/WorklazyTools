@@ -185,6 +185,8 @@ function validHolding(value: unknown): boolean {
     (value.titleQuantity === undefined || nullable(value.titleQuantity, decimal)) &&
     (value.titleCompanyOwnershipPercent === undefined || nullable(value.titleCompanyOwnershipPercent, decimal)) &&
     (value.preferredCombined === undefined || nullable(value.preferredCombined, item => typeof item === 'boolean')) &&
+    (value.listingMarket === undefined || value.listingMarket === null ||
+      ['KOSPI', 'KOSDAQ', 'KONEX'].includes(String(value.listingMarket))) &&
     nullable(value.quote, validQuote) && nullable(value.estimatedValue, decimal) &&
     nullable(value.portfolioWeightPercent, decimal) && nullable(value.valuationExclusionReason, str) &&
     nullable(value.filingUrl, filingUrl)
@@ -271,6 +273,7 @@ function validCoreSnapshot(value: unknown, version: string): value is CoreSnapsh
     !timestamp(value.generatedAt) || !nullable(value.publishedAt, timestamp) || !nullable(value.latestReceiptDate, isoDate) ||
     !Array.isArray(value.holdings) || !Array.isArray(value.events) ||
     !nullable(value.estimatedValue, decimal)) return false
+  if (value.listingMarketDate !== undefined && !nullable(value.listingMarketDate, isoDate)) return false
   if (!Number.isSafeInteger(value.trackedCount) || !Number.isSafeInteger(value.pricedCount) || !Number.isSafeInteger(value.unresolvedCount)) return false
   if (!['complete', 'partial', 'unavailable'].includes(String(value.valuationCoverage))) return false
   if (!['complete', 'partial', 'unverified'].includes(String(value.filingCoverage))) return false

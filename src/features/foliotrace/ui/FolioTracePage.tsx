@@ -784,7 +784,8 @@ function ReadyView({
   const [showAllFilings, setShowAllFilings] = useState(false);
   const [activeMarket, setActiveMarket] = useState(readMarketTab);
   const marketTabs = useMarketTabs();
-  const referenceAge = marketReferenceAgeDays(snapshot.valuationTradeDate);
+  const effectiveReferenceDate = snapshot.listingMarketDate ?? marketReferenceDate;
+  const referenceAge = marketReferenceAgeDays(snapshot.valuationTradeDate, effectiveReferenceDate);
   const activateMarket = (market: "KOSPI" | "KOSDAQ") => {
     setActiveMarket(market);
     try { window.sessionStorage.setItem(MARKET_TAB_KEY, market); } catch { /* UI still works without storage. */ }
@@ -802,8 +803,8 @@ function ReadyView({
     event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-market-tab="${next}"]`)?.focus();
   };
 
-  const marketGroups = useMemo(() => groupHoldingsByMarket(snapshot.holdings), [snapshot.holdings]);
-  const allocation = useMemo(() => marketAllocation(snapshot.holdings), [snapshot.holdings]);
+  const marketGroups = useMemo(() => groupHoldingsByMarket(snapshot.holdings, snapshot.listingMarketDate), [snapshot.holdings, snapshot.listingMarketDate]);
+  const allocation = useMemo(() => marketAllocation(snapshot.holdings, snapshot.listingMarketDate), [snapshot.holdings, snapshot.listingMarketDate]);
   const allocationSegments = useMemo(() => marketSegments(allocation), [allocation]);
   const allocationCenter = compactKrw(allocation.total, lang);
   const filteredMarkets = useMemo(() => Object.fromEntries(LISTING_MARKETS.map(market => {
@@ -1338,10 +1339,10 @@ function ReadyView({
               })}
             </ul>
           </div>
-          <p className="foliotrace-block-hint foliotrace-market-source"><a href={marketSourceUrl} target="_blank" rel="noreferrer">{t.marketReference.replace("{date}", marketReferenceDate)}</a></p>
+          <p className="foliotrace-block-hint foliotrace-market-source"><a href={marketSourceUrl} target="_blank" rel="noreferrer">{t.marketReference.replace("{date}", effectiveReferenceDate)}</a></p>
           {referenceAge !== null && referenceAge > MARKET_REFERENCE_MAX_AGE_DAYS && (
             <p className="foliotrace-reference-notice" role="note">{t.marketReferenceOld
-              .replace("{days}", formatCount(referenceAge)).replace("{reference}", marketReferenceDate)
+              .replace("{days}", formatCount(referenceAge)).replace("{reference}", effectiveReferenceDate)
               .replace("{valuation}", snapshot.valuationTradeDate ?? "—")}</p>
           )}
         </figure>
