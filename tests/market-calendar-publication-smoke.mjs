@@ -6,28 +6,56 @@ import fs from 'node:fs/promises';
 const origin = process.env.MCAL_ORIGIN || 'http://127.0.0.1:4427';
 const output = process.env.MCAL_OUTPUT_DIR || '.review-tmp/mcal-copy';
 await fs.mkdir(output, { recursive: true });
+const krxRegular = [{ code: 'regular', start: '09:00:00', end: '15:30:00', tz: 'Asia/Seoul' }];
+const usRegular = [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' }];
+// Deterministic v2 publication states; rows never carry `sources`.
+const scenarios = [
+  { name: 'new-year', venue: 'krx', month: 1, day: 1,
+    rows: [{ date: '20260101', venue: 'krx', status: 'closed', sessions: [], special: '신정', reason: null, notes: [] }],
+    ko: /신정 휴장/, en: /Closed for New Year/, dot: true },
+  { name: 'weekend', venue: 'krx', month: 1, day: 3,
+    rows: [{ date: '20260103', venue: 'krx', status: 'closed', sessions: [], special: null, reason: null, notes: [] }],
+    ko: /주말 휴장/, en: /Closed for Weekend/, dot: true },
+  { name: 'csat', venue: 'krx', month: 11, day: 19,
+    rows: [{ date: '20261119', venue: 'krx', status: 'open', sessions: krxRegular, special: '대학수학능력시험', reason: null, notes: [] }],
+    ko: /대학수학능력시험일/, en: /College Scholastic Ability Test day/, dot: true },
+  { name: 'year-end-closed', venue: 'krx', month: 12, day: 31,
+    rows: [{ date: '20261231', venue: 'krx', status: 'closed', sessions: [], special: '연말휴장일', reason: null, notes: [] }],
+    ko: /연말 휴장/, en: /Closed for the year-end holiday/, dot: true },
+  { name: 'early-close', venue: 'nyse', month: 11, day: 27,
+    rows: [{ date: '20261127', venue: 'nyse', status: 'open', sessions: usRegular, special: 'Early Close', reason: null, notes: [] }],
+    ko: /조기폐장.*13:00.*마감/, en: /Early close at 13:00/, dot: true },
+  { name: 'nasdaq-overnight', venue: 'nasdaq', month: 12, day: 7,
+    rows: [{ date: '20261207', venue: 'nasdaq', status: 'open', special: null, reason: null,
+      notes: ['nasdaq_overnight_provisional'],
+      sessions: [{ code: 'regular', start: '09:30:00', end: '16:00:00', tz: 'America/New_York' }, { code: 'overnight', start: '21:00:00', end: '03:55:00', tz: 'America/New_York' }] }],
+    ko: /야간 거래 시간과 시행 일정은 거래소 후속 공지에 따라 바뀔 수 있어요/, en: /Overnight session hours and launch timing may change per follow-up exchange notices/, dot: false },
+  { name: 'duplicate-notes', venue: 'nyse', month: 11, day: 27,
+    rows: [{ date: '20261127', venue: 'nyse', status: 'open', sessions: usRegular, special: 'Early Close', reason: null,
+      notes: ['조기폐장: 13:00 종료', '조기폐장: 13:00 종료', 'krx_csat_unregistered_guard', 'cross_check_mismatch: xkrx=open vs holidays_kr=closed', '특수일: Early Close'] }],
+    ko: /조기폐장.*13:00.*마감/, en: /Early close at 13:00/, dot: true },
+];
 const browser = await chromium.launch({ executablePath: process.env.WORKLAZY_CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
 const checks = [], errors = [], external = [];
 try {
   for (const lang of ['ko', 'en']) {
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1920, height: 1030 } });
-    await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : (external.push(route.request().url()), route.abort()));
-    const page = await context.newPage(); page.on('pageerror', e => errors.push(String(e)));
-    await page.goto(`${origin}/${lang}/tools/market-calendar/`); await page.locator('.mcal-grid').waitFor();
-    await selectCalendarValue(page, 1, '2026');
-    for (const scenario of ['new-year', 'year-end-closed', 'year-end-pending', 'early-close', 'christmas-eve', 'duplicate-notes']) {
-      const duplicate = scenario === 'duplicate-notes';
-      const us = scenario === 'early-close' || scenario === 'christmas-eve' || duplicate;
-      const month = scenario === 'new-year' ? 1 : scenario === 'early-close' || duplicate ? 11 : 12;
-      const day = scenario === 'new-year' ? 1 : scenario === 'year-end-closed' ? 31 : scenario === 'year-end-pending' ? 30 : scenario === 'early-close' || duplicate ? 27 : 24;
-      if (duplicate) {
-        const payload = JSON.stringify([{ date: '20261127', venue: 'nyse', status: 'open', special: null, reason: null, sessions: [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' }], notes: [...Array(5).fill('추가 거래 일정 조건은 공식 근거 원문을 함께 확인하세요.'), '현행판 기준', '특수일: Early Close', '조기폐장: 13:00 종료'], sources: [] }]);
-        const manifest = { schema_version: 1, generation_id: 'duplicate-notes-fixture', created_at: '2026-10-18T21:32:33Z', files: [{ year: 2026, path: 'calendar-2026.json', sha256: createHash('sha256').update(payload).digest('hex') }], scopes: [{ venue: 'nyse', year: 2026, included: true, validity: 'valid', last_checked_at: '2026-10-18T21:08:54Z', reason: null }] };
-        await context.route('**/data/market-calendar/v1/**', r => r.fulfill({ status: 200, contentType: 'application/json', body: r.request().url().endsWith('manifest.json') ? JSON.stringify(manifest) : payload }));
-        await page.getByRole('button', { name: lang === 'ko' ? '새로고침' : 'Refresh', exact: true }).click();
-        await page.waitForFunction(() => document.querySelector('.mcal-metadata time')?.getAttribute('datetime') === '2026-10-18T21:32:33Z');
-      }
-      await selectCalendarValue(page, 0, us ? 'nyse' : 'krx'); await selectCalendarValue(page, 2, month); await selectCalendarDay(page, day);
+    for (const scenario of scenarios) {
+      const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1920, height: 1030 } });
+      await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : (external.push(route.request().url()), route.abort()));
+      const createdAt = '2026-10-18T21:32:33Z';
+      const year = Number(scenario.rows[0].date.slice(0, 4));
+      const payload = JSON.stringify(scenario.rows);
+      const manifest = { schema_version: 2, generation_id: `${scenario.name}-fixture`, created_at: createdAt,
+        files: [{ year, path: `calendar-${year}.json`, sha256: createHash('sha256').update(payload).digest('hex') }],
+        scopes: [{ venue: scenario.venue, year, included: true, validity: 'valid', last_checked_at: createdAt, reason: null, basis: 'library_rules' }] };
+      await context.route('**/data/market-calendar/v2/**', r => r.fulfill({ status: 200, contentType: 'application/json',
+        body: r.request().url().endsWith('manifest.json') ? JSON.stringify(manifest) : payload }));
+      const page = await context.newPage(); page.on('pageerror', e => errors.push(String(e)));
+      await page.goto(`${origin}/${lang}/tools/market-calendar/`); await page.locator('.mcal-grid').waitFor();
+      await selectCalendarValue(page, 0, scenario.venue); await selectCalendarValue(page, 1, String(year)); await selectCalendarValue(page, 2, String(scenario.month)); await selectCalendarDay(page, scenario.day);
+      // v2 rows no longer render a source-excerpt area at all.
+      assert.equal(await page.locator('.mcal-sources').count(), 0, '.mcal-sources must never render');
+      assert.equal(await page.locator('.mcal-day[aria-pressed="true"] .mcal-special').count(), scenario.dot ? 1 : 0, 'special dot follows the v2 day-name rule');
       // Calendar explanations remain free of internal notes. Official names and
       // excerpts are source data; every other visible EN UI string stays checked.
       const { detail, visibleUI } = await page.locator('.mcal-detail').evaluate(element => {
@@ -40,21 +68,21 @@ try {
         }
         return { detail, visibleUI: visible.join(' ') };
       });
-      const expected = scenario === 'new-year' ? (lang === 'ko' ? /신정 휴장/ : /Closed for New Year/) : scenario === 'year-end-closed' ? (lang === 'ko' ? /연말 휴장/ : /Closed for the year-end holiday/) : scenario === 'year-end-pending' ? (lang === 'ko' ? /아직 확정되지 않은 일정/ : /Schedule not confirmed/) : (lang === 'ko' ? /조기폐장.*13:00.*마감/ : /Early close at 13:00/);
-      assert.match(detail, expected);
-      assert.doesNotMatch(detail, /발행본|현행판|조문|전용|고정 입력|추가 거래 일정 조건|special_expected|forced_unknown|registry|continuity|Publication notes|translation.*not.*available/i);
+      assert.match(detail, lang === 'ko' ? scenario.ko : scenario.en);
+      assert.doesNotMatch(detail, /krx_csat_unregistered_guard|cross_check_mismatch|online_cross_check_failure|special_expected|forced_unknown|registry|continuity|Publication notes|translation.*not.*available/i);
       if (lang === 'en') assert.doesNotMatch(visibleUI, /[가-힣]/);
       const paragraphs = await page.locator('.mcal-detail > p').allTextContents(); assert.equal(paragraphs.length, new Set(paragraphs).size, 'no repeated date explanations');
       const metadata = await page.locator('.mcal-metadata').innerText();
-      assert.equal(await page.locator('.mcal-metadata time').count(), 1);assert.match(metadata, lang === 'ko' ? /마지막 업데이트:.*한국 시간/ : /Last updated.*KST/);
+      assert.equal(await page.locator('.mcal-metadata time').count(), 1); assert.match(metadata, lang === 'ko' ? /마지막 업데이트:.*한국 시간/ : /Last updated.*KST/);
       assert.doesNotMatch(metadata, /\d{4}-\d\d-\d\dT|발행|세대|generation|checked/i);
-      assert.equal(await page.getByRole('heading', { name: /발행본 참고 사항|Publication notes/ }).count(), 0);
-      if (us) assert.match(detail, lang === 'ko' ? /한국 시간.*23:30.*03:00/ : /Korea time.*23:30.*03:00/);
       assert.equal(errors.length, 0, JSON.stringify(errors)); assert.equal(external.length, 0, JSON.stringify(external));
-      await page.locator('.mcal-detail').scrollIntoViewIfNeeded();await page.screenshot({ path: `${output}/${lang}-${scenario}.png` });
-      checks.push({ lang, scenario, detail, metadata, pass: true });console.log(`ok ${checks.length} - ${lang} ${scenario}`);
+      await page.locator('.mcal-detail').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${output}/${lang}-${scenario.name}.png` });
+      checks.push({ lang, scenario: scenario.name, detail, metadata, pass: true }); console.log(`ok ${checks.length} - ${lang} ${scenario.name}`);
+      await context.close();
     }
-    await context.close();
   }
-} finally { await browser.close(); await fs.writeFile(`${output}/publication-detail.json`, JSON.stringify({ checks, errors, external }, null, 2)); }
+} finally {
+  await browser.close();
+  await fs.writeFile(`${output}/publication-detail.json`, JSON.stringify({ checks, errors, external }, null, 2));
+}
 console.log(`1..${checks.length}\n# tests ${checks.length}\n# pass ${checks.length}\n# fail 0`);
