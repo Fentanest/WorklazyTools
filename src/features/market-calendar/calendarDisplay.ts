@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { sourceHref, type CalendarRow, type Venue } from './loadCalendar.ts'
+import { type CalendarRow, type Venue } from './loadCalendar.ts'
 import type { TranslationResources } from '../../i18n/resources.ts'
 import publicationCopy from './publicationCopy.json' with { type: 'json' }
 
@@ -50,10 +50,9 @@ export function sessionClockRange(session: CalendarRow['sessions'][number], text
   return `${startLabel}–${displayClock(session.end)}`
 }
 
-// Historical seed rows (before the official 2026 calendar) carry no weekend rule URN.
-// KRX traded on Saturdays until 1998-12-05, so earlier Saturday closures are holidays, not weekends.
-const isHistoricalWeekend = (row: CalendarRow) => {
-  if (row.date >= '20260101') return false
+// Weekend status comes from the UTC weekday, for every year. KRX traded on
+// Saturdays until 1998-12-05, so earlier Saturday closures are holidays, not weekends.
+export const isWeekend = (row: Pick<CalendarRow, 'date' | 'venue'>) => {
   const day = new Date(`${row.date.slice(0, 4)}-${row.date.slice(4, 6)}-${row.date.slice(6, 8)}T00:00:00Z`).getUTCDay()
   return day === 0 || (day === 6 && !(row.venue === 'krx' && row.date <= '19981205'))
 }
@@ -64,7 +63,7 @@ export function dateReasonKeys(row: CalendarRow): CalendarTextKey[] {
     .filter((v): v is string => Boolean(v))
     .map(publicationTextKey)
     .filter((v): v is CalendarTextKey => typeof v === 'string' && !isGuidanceKey(v))
-  if (row.status === 'closed' && (row.sources.some(source => source.url === 'urn:market-calendar:rule:weekend') || isHistoricalWeekend(row))) keys.push('weekend')
+  if (row.status === 'closed' && isWeekend(row)) keys.push('weekend')
   return [...new Set(keys)].filter(key => row.status === 'open' || !['earlyClose', 'noPreMarket', 'yearOpen'].includes(key))
 }
 
@@ -168,32 +167,10 @@ export function koreaSessionRange(date: string, session: CalendarRow['sessions']
   return `${from.toFormat(pattern)}–${to.toFormat(from.hasSame(to, 'day') ? precision : pattern)}`
 }
 
-export function officialSources(sources: CalendarRow['sources']) {
-  const result = new Map<string, { url: string; quotes: string[] }>()
-  for (const source of sources) {
-    const url = sourceHref(source.url)
-    if (!url) continue
-    const item = result.get(url) ?? { url, quotes: [] }
-    if (!item.quotes.includes(source.quote)) item.quotes.push(source.quote)
-    result.set(url, item)
-  }
-  return [...result.values()]
-}
-
 // Display transformations only; keep the published rows unchanged.
 export function sortSessions(sessions: CalendarRow['sessions']) {
   return [...sessions].sort((a, b) =>
     Number(b.code === 'overnight') - Number(a.code === 'overnight') || a.start.localeCompare(b.start))
-}
-
-export function groupSources(sources: CalendarRow['sources']) {
-  const groups = new Map<string, { id: string; url: string; quotes: string[] }>()
-  for (const source of sources) {
-    const group = groups.get(source.id)
-    if (!group) groups.set(source.id, { id: source.id, url: source.url, quotes: [source.quote] })
-    else if (!group.quotes.includes(source.quote)) group.quotes.push(source.quote)
-  }
-  return [...groups.values()]
 }
 
 type SessionNameKey = 'openingAuction' | 'regularSession' | 'closingAuction' | 'preMarket' | 'mainMarket' | 'afterMarket' | 'overnightSession'

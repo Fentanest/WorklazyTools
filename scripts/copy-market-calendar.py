@@ -3,22 +3,21 @@ import hashlib
 from http.client import HTTPException
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
-PUBLISHED_URL = 'https://worklazy.net/data/market-calendar/v1/'
-SOURCES = 'sources-v1.json'
-SOURCES_SHA = 'sources-v1.sha256'
-SOURCES_LIMIT = 512 * 1024
-HISTORICAL = 'HISTORICAL-SOURCES.txt'
-HISTORICAL_SHA = 'HISTORICAL-SOURCES.txt.sha256'
+PUBLISHED_URL = 'https://worklazy.net/data/market-calendar/v2/'
+LICENSES = 'LIBRARY-LICENSES.txt'
+LICENSES_SHA = 'LIBRARY-LICENSES.txt.sha256'
+LICENSES_LIMIT = 512 * 1024
 
 
 def file_names(manifest: dict) -> list[str]:
-    if manifest['schema_version'] != 1 or not manifest['files']:
+    if manifest['schema_version'] != 2 or not manifest['files']:
         raise ValueError('Unsupported manifest')
     names = []
     for entry in manifest['files']:
@@ -30,35 +29,22 @@ def file_names(manifest: dict) -> list[str]:
     return names
 
 
-
-def optional_sources(source: Path, generation: str) -> dict[str, bytes]:
-    if not (source / SOURCES).exists() and not (source / SOURCES_SHA).exists():
+def optional_licenses(source: Path) -> dict[str, bytes]:
+    """Library licence notice; hidden unless its checksum verifies."""
+    if not (source / LICENSES).exists() and not (source / LICENSES_SHA).exists():
         return {}
     try:
-        raw = (source / SOURCES).read_bytes()
-        checksum = (source / SOURCES_SHA).read_text().strip()
-        if len(raw) > SOURCES_LIMIT or len(checksum) != 64 or hashlib.sha256(raw).hexdigest() != checksum:
-            raise ValueError('Source excerpts hash mismatch')
-        value = json.loads(raw)
-        if value.get('schema_version') != 1 or value.get('generation_id') != generation or not isinstance(value.get('sources'), list):
-            raise ValueError('Source excerpts generation mismatch')
-        return {SOURCES: raw, SOURCES_SHA: (checksum + '\n').encode()}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        print(f'::warning::Optional KRX excerpts hidden: {type(error).__name__}', file=sys.stderr)
-        return {}
-
-
-def optional_historical(source: Path) -> dict[str, bytes]:
-    """Licence notice for the historical seeds; hidden unless its checksum verifies."""
-    if not (source / HISTORICAL).exists() and not (source / HISTORICAL_SHA).exists():
-        return {}
-    try:
-        raw = (source / HISTORICAL).read_bytes()
-        checksum = (source / HISTORICAL_SHA).read_text().strip()
-        if len(raw) > SOURCES_LIMIT or len(checksum) != 64 or hashlib.sha256(raw).hexdigest() != checksum:
-            raise ValueError('Historical notice hash mismatch')
+        raw = (source / LICENSES).read_bytes()
+        checksum = (source / LICENSES_SHA).read_text().strip()
+        parts = checksum.split()
+        # Accept a bare digest and the sha256sum "<digest>  LIBRARY-LICENSES.txt" form only.
+        if (len(raw) > LICENSES_LIMIT or len(parts) not in (1, 2)
+                or (len(parts) == 2 and parts[1] != LICENSES)
+                or not re.fullmatch('[0-9a-f]{64}', parts[0])
+                or hashlib.sha256(raw).hexdigest() != parts[0]):
+            raise ValueError('Licence notice hash mismatch')
         raw.decode('utf-8')
-        return {HISTORICAL: raw, HISTORICAL_SHA: (checksum + '\n').encode()}
+        return {LICENSES: raw, LICENSES_SHA: (checksum + '\n').encode('utf-8')}
     except (OSError, ValueError) as error:
         print(f'::warning::Optional historical notice hidden: {type(error).__name__}', file=sys.stderr)
         return {}
@@ -73,11 +59,10 @@ def copy_calendar(source: Path, target: Path) -> None:
         if hashlib.sha256(payload).hexdigest() != entry['sha256']:
             raise ValueError('Calendar hash mismatch')
         payloads[name] = payload
-    payloads.update(optional_sources(source, manifest.get('generation_id')))
-    payloads.update(optional_historical(source))
+    payloads.update(optional_licenses(source))
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temporary:
-        stage = Path(temporary) / 'v1'
+        stage = Path(temporary) / 'v2'
         stage.mkdir()
         for name, payload in payloads.items():
             (stage / name).write_bytes(payload)
@@ -114,19 +99,12 @@ def prepare_calendar(source: Path, target: Path) -> str:
             (stage / 'manifest.json').write_bytes(manifest)
             for name in file_names(json.loads(manifest)):
                 (stage / name).write_bytes(download(name, 20_000_000))
-            # Old deployments may have no optional pair; retain their verified calendar.
+            # Old deployments may have no optional licence pair; retain their verified calendar.
             try:
-                checksum = download(SOURCES_SHA, 128)
-                excerpts = download(SOURCES, SOURCES_LIMIT)
-                (stage / SOURCES_SHA).write_bytes(checksum)
-                (stage / SOURCES).write_bytes(excerpts)
-            except (OSError, ValueError, HTTPException):
-                pass
-            try:
-                checksum = download(HISTORICAL_SHA, 128)
-                notice = download(HISTORICAL, SOURCES_LIMIT)
-                (stage / HISTORICAL_SHA).write_bytes(checksum)
-                (stage / HISTORICAL).write_bytes(notice)
+                checksum = download(LICENSES_SHA, 256)
+                notice = download(LICENSES, LICENSES_LIMIT)
+                (stage / LICENSES_SHA).write_bytes(checksum)
+                (stage / LICENSES).write_bytes(notice)
             except (OSError, ValueError, HTTPException):
                 pass
             copy_calendar(stage, target)

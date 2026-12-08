@@ -1,4 +1,4 @@
-"""Fresh-dist recovery must use the deployed copy and verify all its bytes."""
+"""Fresh-dist recovery must use the deployed v2 copy and verify all its bytes."""
 import contextlib
 import hashlib
 from http.client import IncompleteRead
@@ -22,10 +22,11 @@ class CopyCalendarTest(unittest.TestCase):
         self.root = Path(self.temporary.name)
         self.source = self.root / 'source'
         self.source.mkdir()
-        self.target = self.root / 'dist/data/market-calendar/v1'
+        self.target = self.root / 'dist/data/market-calendar/v2'
         payload = b'[{"date":"20261119"}]'
         self.published = {'calendar-2026.json': payload, 'manifest.json': json.dumps({
-            'schema_version': 1, 'files': [{'year': 2026, 'path': 'calendar-2026.json',
+            'schema_version': 2, 'generation_id': 'fixture',
+            'files': [{'year': 2026, 'path': 'calendar-2026.json',
             'sha256': hashlib.sha256(payload).hexdigest()}]}).encode()}
         for name, data in self.published.items():
             (self.source / name).write_bytes(data)
@@ -44,6 +45,9 @@ class CopyCalendarTest(unittest.TestCase):
     def assert_published(self):
         self.assertEqual({p.name: p.read_bytes() for p in self.target.iterdir()}, self.published)
 
+    def test_published_url_points_at_v2(self):
+        self.assertEqual(calendar.PUBLISHED_URL, 'https://worklazy.net/data/market-calendar/v2/')
+
     def test_verified_source_needs_no_fallback(self):
         result, request, log = self.prepare()
         self.assertEqual(result, 'copied')
@@ -55,7 +59,7 @@ class CopyCalendarTest(unittest.TestCase):
         (self.source / 'calendar-2026.json').write_bytes(b'corrupt')
         result, request, log = self.prepare()
         self.assertEqual(result, 'restored-published')
-        self.assertEqual(request.call_count, 4)  # Optional source and notice checksums are absent on the old deployment.
+        self.assertEqual(request.call_count, 3)  # manifest, calendar, absent licence checksum on the old deployment.
         self.assertIn('hash mismatch', log)
         self.assert_published()
 
@@ -97,79 +101,79 @@ class CopyCalendarTest(unittest.TestCase):
         self.assertEqual(request.call_count, 1)
         self.assertFalse(self.target.exists())
 
-
-    def add_sources(self, generation='fixture'):
+    def test_schema_version_one_manifest_is_rejected(self):
         manifest = json.loads(self.published['manifest.json'])
-        manifest['generation_id'] = 'fixture'
-        self.published['manifest.json'] = json.dumps(manifest).encode()
-        raw = json.dumps({'schema_version': 1, 'generation_id': generation, 'sources': []}).encode()
-        self.published[calendar.SOURCES] = raw
-        self.published[calendar.SOURCES_SHA] = hashlib.sha256(raw).hexdigest().encode() + b'\n'
-        for name, raw in self.published.items():
-            (self.source / name).write_bytes(raw)
+        manifest['schema_version'] = 1
+        (self.source / 'manifest.json').write_bytes(json.dumps(manifest).encode())
+        with self.assertRaises(ValueError):
+            calendar.copy_calendar(self.source, self.target)
+        self.assertFalse(self.target.exists())
 
-    def test_verified_optional_pair_is_copied_with_core(self):
-        self.add_sources()
-        self.assertEqual(self.prepare()[0], 'copied')
-        self.assert_published()
-
-    def test_corrupt_optional_pair_hides_excerpts_without_rolling_back_calendar(self):
-        self.add_sources()
-        (self.source / calendar.SOURCES).write_bytes(b'corrupt')
-        result, request, _ = self.prepare()
-        self.assertEqual(result, 'copied')
-        request.assert_not_called()
-        self.assertFalse((self.target / calendar.SOURCES).exists())
-        self.assertTrue((self.target / 'calendar-2026.json').exists())
-
-    def test_stale_generation_optional_pair_is_not_carried_forward(self):
-        self.add_sources('old-generation')
-        self.assertEqual(self.prepare()[0], 'copied')
-        self.assertFalse((self.target / calendar.SOURCES).exists())
-
-    def test_fallback_carries_the_verified_optional_pair(self):
-        self.add_sources()
-        (self.source / 'calendar-2026.json').write_bytes(b'bad checkout')
-        self.assertEqual(self.prepare()[0], 'restored-published')
-        self.assert_published()
-
-    def add_historical(self):
+    def add_licenses(self, checksum=None):
         raw = 'Apache-2.0 / MIT notice\n'.encode()
-        self.published[calendar.HISTORICAL] = raw
-        self.published[calendar.HISTORICAL_SHA] = hashlib.sha256(raw).hexdigest().encode() + b'\n'
+        digest = hashlib.sha256(raw).hexdigest()
+        checksum = f'{digest}  {calendar.LICENSES}\n' if checksum is None else checksum
+        self.published[calendar.LICENSES] = raw
+        self.published[calendar.LICENSES_SHA] = (checksum.strip() + '\n').encode()
         for name, data in self.published.items():
             (self.source / name).write_bytes(data)
 
-    def test_historical_notice_is_copied_when_verified(self):
-        self.add_historical()
+    def test_sha256sum_style_licence_pair_is_copied_when_verified(self):
+        self.add_licenses()
         self.assertEqual(self.prepare()[0], 'copied')
         self.assert_published()
 
-    def test_corrupt_historical_notice_is_hidden_without_rolling_back_calendar(self):
-        self.add_historical()
-        (self.source / calendar.HISTORICAL).write_bytes(b'tampered')
+    def test_bare_digest_licence_pair_is_copied_when_verified(self):
+        raw_digest = hashlib.sha256('Apache-2.0 / MIT notice\n'.encode()).hexdigest()
+        self.add_licenses(checksum=raw_digest)
         self.assertEqual(self.prepare()[0], 'copied')
-        self.assertFalse((self.target / calendar.HISTORICAL).exists())
+        self.assert_published()
+
+    def test_wrong_filename_licence_checksum_hides_notice_without_rolling_back_calendar(self):
+        digest = hashlib.sha256('Apache-2.0 / MIT notice\n'.encode()).hexdigest()
+        self.add_licenses(checksum=f'{digest}  OTHER.txt\n')
+        result, request, _ = self.prepare()
+        self.assertEqual(result, 'copied')
+        request.assert_not_called()
+        self.assertFalse((self.target / calendar.LICENSES).exists())
+        self.assertFalse((self.target / calendar.LICENSES_SHA).exists())
         self.assertTrue((self.target / 'calendar-2026.json').exists())
 
-    def test_fallback_carries_the_historical_notice(self):
-        self.add_historical()
+    def test_corrupt_licence_notice_is_hidden_without_rolling_back_calendar(self):
+        self.add_licenses()
+        (self.source / calendar.LICENSES).write_bytes(b'tampered')
+        self.assertEqual(self.prepare()[0], 'copied')
+        self.assertFalse((self.target / calendar.LICENSES).exists())
+        self.assertTrue((self.target / 'calendar-2026.json').exists())
+
+    def test_fallback_carries_the_verified_licence_notice(self):
+        self.add_licenses()
         (self.source / 'calendar-2026.json').write_bytes(b'bad checkout')
         self.assertEqual(self.prepare()[0], 'restored-published')
         self.assert_published()
 
     def test_years_back_to_1985_are_accepted_and_1984_is_not(self):
-        self.assertEqual(calendar.file_names({'schema_version': 1, 'files': [{'year': 1985, 'path': 'calendar-1985.json'}]}), ['calendar-1985.json'])
+        self.assertEqual(calendar.file_names({'schema_version': 2, 'files': [{'year': 1985, 'path': 'calendar-1985.json'}]}), ['calendar-1985.json'])
         with self.assertRaises(ValueError):
-            calendar.file_names({'schema_version': 1, 'files': [{'year': 1984, 'path': 'calendar-1984.json'}]})
+            calendar.file_names({'schema_version': 2, 'files': [{'year': 1984, 'path': 'calendar-1984.json'}]})
 
     def test_workflow_always_runs_recovery_after_optional_checkout(self):
         name = 'deploy-site.yml'
         workflow = Path('.github/workflows', name).read_text()
-        step = workflow.split('- name: Copy verified market calendar or restore deployed publication')[1].split('- name: Run unit tests')[0]
+        step = workflow.split('- name: Copy verified market calendar or restore deployed publication')[1].split('- name: Check deployed market calendar text coverage')[0]
         self.assertIn('--fallback-published', step, name)
         self.assertNotIn('if:', step, name)
         self.assertNotIn('continue-on-error:', step, name)
+
+    def test_workflow_copies_v2_calendar_and_checks_v2_text(self):
+        workflow = Path('.github/workflows/deploy-site.yml').read_text()
+        copy = workflow.split('- name: Copy verified market calendar or restore deployed publication')[1].split('- name: Check deployed market calendar text coverage')[0]
+        self.assertIn('market-calendar-state/public/v2 dist/data/market-calendar/v2', copy)
+        self.assertNotIn('/v1', copy)
+        self.assertNotIn('sources-v1', copy)
+        check = workflow.split('- name: Check deployed market calendar text coverage')[1].split('- name: Run unit tests')[0]
+        self.assertIn('check-market-calendar-copy.mjs dist/data/market-calendar/v2', check)
+        self.assertNotIn('/v1', check)
 
     def test_workflows_runner_and_artifact_policy(self):
         deploy = Path('.github/workflows/deploy-site.yml').read_text()

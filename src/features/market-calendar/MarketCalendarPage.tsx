@@ -11,14 +11,11 @@ import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type
 import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection } from './calendarSelection'
 import './market-calendar.css'
-import { CalendarSources } from './CalendarSources'
-import { loadSourceExcerpts, type SourceCatalog } from './sourceExcerpts'
 
 export function MarketCalendarPage() {
   const { t, i18n } = useTranslation('features')
   const text = (key: keyof TranslationResources['features']['marketCalendar'], values?: Record<string, string | number>) => t(`marketCalendar.${key}`, values)
   const [view, setView] = useState<CalendarView>({ status: 'loading' })
-  const [catalog, setCatalog] = useState<SourceCatalog | null>(null)
   const [defaultDate] = useState(() => new Date())
   const [parameters, setParameters] = useSearchParams()
   const selection = readCalendarSelection(parameters, defaultDate)
@@ -33,21 +30,11 @@ export function MarketCalendarPage() {
   useEffect(() => {
     const controller = new AbortController()
     setView({ status: 'loading' })
-    void loadCalendar(`${import.meta.env.BASE_URL}data/market-calendar/v1/`, controller.signal)
+    void loadCalendar(`${import.meta.env.BASE_URL}data/market-calendar/v2/`, controller.signal)
       .then(result => { if (!controller.signal.aborted) setView(result) })
       .catch(() => { if (!controller.signal.aborted) setView({ status: 'error' }) })
     return () => controller.abort()
   }, [reload])
-
-  useEffect(() => {
-    setCatalog(null)
-    if (view.status !== 'ready') return
-    const controller = new AbortController()
-    void loadSourceExcerpts(`${import.meta.env.BASE_URL}data/market-calendar/v1/`, view.manifest.generation_id, controller.signal)
-      .then(value => { if (!controller.signal.aborted) setCatalog(value) })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [view])
 
   const manifest = view.status === 'ready' ? view.manifest : null
   const years = manifest?.files.map(file => file.year) ?? []
@@ -137,7 +124,6 @@ export function MarketCalendarPage() {
                 {korea && <span className="block text-sm text-muted-foreground">{text('koreaTime')} · {korea}</span>}
               </li>
             )}</ul></>}
-            <CalendarSources sources={selected.sources} catalog={catalog} />
           </>}
         </div>
       </SectionCard>

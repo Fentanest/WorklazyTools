@@ -3022,7 +3022,7 @@
       {
         "title": "What does Pending mean?",
         "paragraphs": [
-          "The schedule is not confirmed or is not available yet. Check the official notice linked in the date details before trading."
+          "The schedule is not confirmed or is not available yet. Check the exchange and broker notices before trading."
         ]
       },
       {
@@ -3033,17 +3033,16 @@
         ]
       },
       {
-        "title": "Where can I check the sources?",
+        "title": "How is the calendar data compiled?",
         "paragraphs": [
-          "The date details link the official notice for that schedule together with its quote.",
-          "Check the refresh time and guidance on the screen before trading.",
-          "For KRX regulations, copy the official Korean rule name and article to search the KRX Rules Service. Available saved excerpts include the collection time and saved-source hash."
+          "We combine a public financial calendar library with exchange rules to cross-check the schedule.",
+          "Temporary closures and same-day changes may be reflected late, so check your exchange and broker notices before trading."
         ]
       },
       {
         "title": "Planning around a US session from Korea",
         "paragraphs": [
-          "For a team that reviews earnings after the New York close, pick NYSE or Nasdaq and select the release date. Compare the New York session time with the source notice, then record the Korean time for the same session. A US close can fall on the following calendar day in Korea, so check the date boundary as well as the clock. Switch venues to check the status and source for the same date separately."
+          "For a team that reviews earnings after the New York close, pick NYSE or Nasdaq and select the release date. Check the New York session time, then record the Korean time for the same session. A US close can fall on the following calendar day in Korea, so check the date boundary as well as the clock. Switch venues to check the status and trading hours for the same date separately."
         ]
       },
       {
@@ -3061,7 +3060,7 @@
       {
         "title": "When the calendar is empty or stale",
         "paragraphs": [
-          "Check the displayed venue, year and month first. Coverage of another venue or a past year gives no confirmation for the date you selected. If the page warns that the data is stale, use Refresh, then compare the update time below the calendar with the source listed on the date. If the date is still missing, consult the exchange notice before including it in a team announcement or trading plan."
+          "Check the displayed venue, year and month first. Coverage of another venue or a past year gives no confirmation for the date you selected. If the page warns that the data is stale, use Refresh, then check the update time below the calendar. If the date is still missing, consult the exchange and broker notices before including it in a team announcement or trading plan."
         ]
       }
     ],
@@ -3072,7 +3071,7 @@
       },
       "early_close": {
         "q": "Are early closes shown?",
-        "a": "Yes. Early-close days show a different end time from the regular session. Check the official notice linked in the date details as well."
+        "a": "Yes. Early-close days show a different end time from the regular session. Check the exchange and broker notices before trading as well."
       },
       "nxt": {
         "q": "Are NXT trading hours included?",

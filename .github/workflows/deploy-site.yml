@@ -164,13 +164,13 @@ jobs:
         # Also runs after checkout failure. The script records failures and
         # verifies the current site's copy before restoring it into fresh dist.
         # With no valid publication, the page displays its no-data state.
-        # Also copies optional sources-v1.json + sources-v1.sha256 after SHA/generation
-        # verification; an absent or corrupt pair only hides saved KRX excerpts.
-        run: python3 scripts/copy-market-calendar.py market-calendar-state/public/v1 dist/data/market-calendar/v1 --fallback-published
+        # Also copies the optional LIBRARY-LICENSES.txt + LIBRARY-LICENSES.txt.sha256
+        # pair after SHA verification; an absent or corrupt pair only hides the licence notice.
+        run: python3 scripts/copy-market-calendar.py market-calendar-state/public/v2 dist/data/market-calendar/v2 --fallback-published
 
       - name: Check deployed market calendar text coverage
         continue-on-error: true # Keep checker failures visible without blocking deployment.
-        run: node --experimental-strip-types scripts/check-market-calendar-copy.mjs dist/data/market-calendar/v1
+        run: node --experimental-strip-types scripts/check-market-calendar-copy.mjs dist/data/market-calendar/v2
 
       - name: Run unit tests
         run: npm run test:unit

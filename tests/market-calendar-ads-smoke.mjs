@@ -28,9 +28,9 @@ try {
     let release;
     const waiting = new Promise(resolve => { release = resolve; });
     let missing = false;
-    const payload = mode === 'empty' ? '[]' : JSON.stringify([{ date: '20261119', venue: 'krx', status: 'unknown', sessions: [], special: null, reason: '필수 expected 근거 미확보: krx-kospi-2026-exam', notes: [], sources: [] }]);
-    const manifest = { schema_version: 1, generation_id: 'ads-regression', created_at: '2026-10-19T00:00:00Z', files: [{ year: 2026, path: 'calendar-2026.json', sha256: createHash('sha256').update(payload).digest('hex') }], scopes: [{ venue: 'krx', year: 2026, included: true, validity: 'valid', last_checked_at: '2026-10-19T00:00:00Z', reason: null }] };
-    await context.route('**/data/market-calendar/v1/**', async route => {
+    const payload = mode === 'empty' ? '[]' : JSON.stringify([{ date: '20261119', venue: 'krx', status: 'unknown', sessions: [], special: null, reason: 'krx_csat_unregistered_guard', notes: [] }]);
+    const manifest = { schema_version: 2, generation_id: 'ads-regression', created_at: '2026-10-19T00:00:00Z', files: [{ year: 2026, path: 'calendar-2026.json', sha256: createHash('sha256').update(payload).digest('hex') }], scopes: [{ venue: 'krx', year: 2026, included: true, validity: 'valid', last_checked_at: '2026-10-19T00:00:00Z', reason: null, basis: 'library_rules' }] };
+    await context.route('**/data/market-calendar/v2/**', async route => {
       if (mode === 'loading') { await waiting; return route.abort().catch(() => {}); }
       if (mode === 'missing' || missing || mode === 'error') return route.fulfill({ status: mode === 'error' ? 500 : 404, body: '' });
       return route.fulfill({ status: 200, contentType: 'application/json', body: route.request().url().endsWith('/manifest.json') ? JSON.stringify(manifest) : payload + (mode === 'corrupt' ? ' ' : '') });
