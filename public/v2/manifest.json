@@ -1,0 +1,989 @@
+{
+  "schema_version": 2,
+  "generation_id": "20261208T041238.972513Z",
+  "created_at": "2026-12-08T04:12:38.973042+00:00",
+  "library_versions": {
+    "pandas": "3.0.6",
+    "exchange-calendars": "4.13.4",
+    "pandas-market-calendars": "5.7.0",
+    "holidays": "0.110",
+    "jsonschema": "4.26.0"
+  },
+  "us_venues_paired": true,
+  "cross_check": {
+    "offline": {
+      "status": "ok",
+      "checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "mismatches": 0,
+      "warnings": [
+        "krx_csat_unregistered"
+      ]
+    },
+    "online": {
+      "status": "disabled",
+      "checked_at": null,
+      "sources": [
+        {
+          "id": "kasi_holidays",
+          "status": "disabled",
+          "checked_at": null,
+          "error": "온라인 교차 미설정(키 미설정)",
+          "consecutive_failures": 0
+        },
+        {
+          "id": "polygon_upcoming",
+          "status": "disabled",
+          "checked_at": null,
+          "error": "온라인 교차 미설정(키 미설정)",
+          "consecutive_failures": 0
+        },
+        {
+          "id": "alpaca_calendar",
+          "status": "disabled",
+          "checked_at": null,
+          "error": "온라인 교차 미설정(키 미설정)",
+          "consecutive_failures": 0
+        }
+      ]
+    }
+  },
+  "files": [
+    {
+      "path": "calendar-1985.json",
+      "year": 1985,
+      "sha256": "288eb07095eea88c36d163df7fc0cdf206ea90d55b2750a9a96a015d823e1574"
+    },
+    {
+      "path": "calendar-1986.json",
+      "year": 1986,
+      "sha256": "31e9b820cac684593409e91b97386234a322dde40c9faf5e844a12c2d4202583"
+    },
+    {
+      "path": "calendar-1987.json",
+      "year": 1987,
+      "sha256": "bc4af183b18b364ddc18f61cd776dd04b97b9e09817f3c45fdc8a43014262552"
+    },
+    {
+      "path": "calendar-1988.json",
+      "year": 1988,
+      "sha256": "5465ab5f31e3a8e9ab1c9799238ebffe44c9e37688ea45186fa1818057a6ea7b"
+    },
+    {
+      "path": "calendar-1989.json",
+      "year": 1989,
+      "sha256": "f7c3226f2e7bb89ea564ea1c9423ef26c999e1f6d03c860248772e1e22ddd058"
+    },
+    {
+      "path": "calendar-1990.json",
+      "year": 1990,
+      "sha256": "d0bfee37c678e46affe9fb1871258aef547544bb35aedb442203b275658f9135"
+    },
+    {
+      "path": "calendar-1991.json",
+      "year": 1991,
+      "sha256": "29d71a1783045cd05c9407b9e1490be1b878ab49d2757f1fa1b1e6f14ce7b111"
+    },
+    {
+      "path": "calendar-1992.json",
+      "year": 1992,
+      "sha256": "b64a9edbb745599799f1628a1c1c57e70b6ea6778a80b1e30ab15342ec406e57"
+    },
+    {
+      "path": "calendar-1993.json",
+      "year": 1993,
+      "sha256": "5e1343b30b21cde2450af91c5d61b70c16c30387df2a88df99dd10f3e343260c"
+    },
+    {
+      "path": "calendar-1994.json",
+      "year": 1994,
+      "sha256": "a370d877dfe8994c1f6412caf95e14da63b913ceeb89a7271b160b429cd8e201"
+    },
+    {
+      "path": "calendar-1995.json",
+      "year": 1995,
+      "sha256": "f3c27a2f5d600e7ead436d1661d1a9739312ff2f0d38cf8161dd14c1a7450c1a"
+    },
+    {
+      "path": "calendar-1996.json",
+      "year": 1996,
+      "sha256": "bd9eebf32892303e29b6c8df113cc583ca3dd6aba5b260496d595d6d3f537cd4"
+    },
+    {
+      "path": "calendar-1997.json",
+      "year": 1997,
+      "sha256": "449ea5dc546a74b7e2ae62a099dfc9ef24954210c2cfdcbed4bd5384639f6354"
+    },
+    {
+      "path": "calendar-1998.json",
+      "year": 1998,
+      "sha256": "43314b9df19cdcf7e8e33db346529e632940d56c77a2bc175f5c0e6e45a26c3f"
+    },
+    {
+      "path": "calendar-1999.json",
+      "year": 1999,
+      "sha256": "703edf508e0934b50f87d951b4b87b9189d731e0b1a08a22c960a08de561d560"
+    },
+    {
+      "path": "calendar-2000.json",
+      "year": 2000,
+      "sha256": "7538ac1087caf5eaa06e84bd5c94b26bc37fc26cf4515c2730ad2395a73fa014"
+    },
+    {
+      "path": "calendar-2001.json",
+      "year": 2001,
+      "sha256": "52dc0c1a6987a79c5c4352201be615804ca0654b8453c1782e833ccf4ce7f7f1"
+    },
+    {
+      "path": "calendar-2002.json",
+      "year": 2002,
+      "sha256": "9779dceffa724fb2ae0eaa351a8fad90dce5b816b0ae040db2e8031bd0827a32"
+    },
+    {
+      "path": "calendar-2003.json",
+      "year": 2003,
+      "sha256": "2179cad33475caa2d823ddd61b0159437a2be71fa77120dda2ad3d5f2cae08b8"
+    },
+    {
+      "path": "calendar-2004.json",
+      "year": 2004,
+      "sha256": "fb40d6b3e66ca820bb5208bb9c4d475a76517209f97add78c37e9919a8b7fa62"
+    },
+    {
+      "path": "calendar-2005.json",
+      "year": 2005,
+      "sha256": "813eb7e3fcaf2dcbf957150b957bfd68984002d19922ed95941113412c615555"
+    },
+    {
+      "path": "calendar-2006.json",
+      "year": 2006,
+      "sha256": "d2797549eece5ae24892dfc288a778dbb187de7ef6c27a0092fddb4d92ae8f7f"
+    },
+    {
+      "path": "calendar-2007.json",
+      "year": 2007,
+      "sha256": "f853ef2acd32294149a4342463a1bbd907bc6ee83cd91208972469ac6d91bacf"
+    },
+    {
+      "path": "calendar-2008.json",
+      "year": 2008,
+      "sha256": "395a167011c38040e75786e28031f8b51caa9fdd4a7e92516013ffb5d6600eb3"
+    },
+    {
+      "path": "calendar-2009.json",
+      "year": 2009,
+      "sha256": "45c024d319758d4f273b7cd4aa2dc27c5fcdb7909214c3e5bad6c00168a73f4e"
+    },
+    {
+      "path": "calendar-2010.json",
+      "year": 2010,
+      "sha256": "a3599423bfd8150e6f96e76f0b04b7aa2e584ef9f2c7deb55dc8ddac0eef1354"
+    },
+    {
+      "path": "calendar-2011.json",
+      "year": 2011,
+      "sha256": "59554d0376061c2cde33980b0173a0b80efdab534f1e2044cb28847d8da344f5"
+    },
+    {
+      "path": "calendar-2012.json",
+      "year": 2012,
+      "sha256": "fb03be1bc06bd959d74c3d297ba6d69db26b41a07c9ab4944407ce5b625bfd95"
+    },
+    {
+      "path": "calendar-2013.json",
+      "year": 2013,
+      "sha256": "703d4ebc07a107165ac1a5d3a5a5264f8553c99094ab5d5fb39650f9e6a363a3"
+    },
+    {
+      "path": "calendar-2014.json",
+      "year": 2014,
+      "sha256": "7c762c961b0225ba4717046f6a6120360a3dd8823e3202f200e320ce50870828"
+    },
+    {
+      "path": "calendar-2015.json",
+      "year": 2015,
+      "sha256": "be198b1c3fd6bcc10257815d94fb789921b87c768e11c0bea579cb4c168d55b8"
+    },
+    {
+      "path": "calendar-2016.json",
+      "year": 2016,
+      "sha256": "52cae49517f91a7da677cf30120ae2c9db75b34fd7a063106334fae24fba3eaf"
+    },
+    {
+      "path": "calendar-2017.json",
+      "year": 2017,
+      "sha256": "91bdfa4c36e36cb5c868340103158258c182e24d8a48be986e1ea3e7144a7d84"
+    },
+    {
+      "path": "calendar-2018.json",
+      "year": 2018,
+      "sha256": "3f5848a81c36007dcbb9972cb70d22fe06914a6669073281b90ae588c249a5d7"
+    },
+    {
+      "path": "calendar-2019.json",
+      "year": 2019,
+      "sha256": "ee51831c62cdf641aa0054db31fba298fcdc9de5912049fde30bb42168aa7a66"
+    },
+    {
+      "path": "calendar-2020.json",
+      "year": 2020,
+      "sha256": "c1f482be012c6d65bbb0a09ca60d0642a034d4ecbb532cbdb49a82eb93faa9cf"
+    },
+    {
+      "path": "calendar-2021.json",
+      "year": 2021,
+      "sha256": "614a5ac640875339a166d06d468164659f92326fa62808bdb6643df35de6b1ae"
+    },
+    {
+      "path": "calendar-2022.json",
+      "year": 2022,
+      "sha256": "cc4ce1e287226a76424fa8273ed7065d387e67b6368c6bad1a2c678f8143c516"
+    },
+    {
+      "path": "calendar-2023.json",
+      "year": 2023,
+      "sha256": "c3ba532bc3b2204b811286a26510fa3a07a1dfeb95ff4f09a5b18a4b71326d9a"
+    },
+    {
+      "path": "calendar-2024.json",
+      "year": 2024,
+      "sha256": "42980a41a6222fbdf6d8bfe9626d77c8f5f1737c16df82ae7a84a5800e51fa01"
+    },
+    {
+      "path": "calendar-2025.json",
+      "year": 2025,
+      "sha256": "f53c56d2364cbc954f6f7ffc0db58e37a7ddb5fc16c01b23d0f3f34563e91d88"
+    },
+    {
+      "path": "calendar-2026.json",
+      "year": 2026,
+      "sha256": "4de10282b9754f84971dcf3aa8181079a3b3c39bd0d84ca97bcda57e71a59874"
+    },
+    {
+      "path": "calendar-2027.json",
+      "year": 2027,
+      "sha256": "f93f7e8f5e869849582e7ab6d12c05e3995a0becc33e2d4e5381aae923cf53d7"
+    }
+  ],
+  "scopes": [
+    {
+      "venue": "krx",
+      "year": 1985,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1986,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1987,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1988,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1989,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1990,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1991,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1992,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1993,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1994,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1995,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1996,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1997,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1998,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 1999,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2000,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2001,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2002,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2003,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2004,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2005,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2006,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2007,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2008,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2009,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2010,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2011,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2011,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2011,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2012,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2012,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2012,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2013,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2013,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2013,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2014,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2014,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2014,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2015,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2015,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2015,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2016,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2016,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2016,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2017,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2017,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2017,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2018,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2018,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2018,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2019,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2019,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2019,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2020,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2020,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2020,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2021,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2021,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2021,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2022,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2022,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2022,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2023,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2023,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2023,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2024,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2024,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2024,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2025,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2025,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nxt",
+      "year": 2025,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "nyse",
+      "year": 2025,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nxt",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nyse",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "krx",
+      "year": 2027,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2027,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nxt",
+      "year": 2027,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nyse",
+      "year": 2027,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2026-12-08T04:12:38.973042+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    }
+  ]
+}

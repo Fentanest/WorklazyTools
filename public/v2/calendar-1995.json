@@ -1,0 +1,6816 @@
+[
+  {
+    "date": "19950101",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950102",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950103",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "11:00:00",
+        "end": "13:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": "연초 개장일",
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950104",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950105",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950106",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950107",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950108",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950109",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950110",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950111",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950112",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950113",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950114",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950115",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950116",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950117",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950118",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950119",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950120",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950121",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950122",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950123",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950124",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950125",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950126",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950127",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950128",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950129",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950130",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950131",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950201",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950202",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950203",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950204",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950205",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950206",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950207",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950208",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950209",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950210",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950211",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950212",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950213",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950214",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950215",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950216",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950217",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950218",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950219",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950220",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950221",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950222",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950223",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950224",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950225",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950226",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950227",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950228",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950301",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950302",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950303",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950304",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950305",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950306",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950307",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950308",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950309",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950310",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950311",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950312",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950313",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950314",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950315",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950316",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950317",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950318",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950319",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950320",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950321",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950322",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950323",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950324",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950325",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950326",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950327",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950328",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950329",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950330",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950331",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950401",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950402",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950403",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950404",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950405",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950406",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950407",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950408",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950409",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950410",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950411",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950412",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950413",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950414",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950415",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950416",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950417",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950418",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950419",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950420",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950421",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950422",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950423",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950424",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950425",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950426",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950427",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950428",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950429",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950430",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950501",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950502",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950503",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950504",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950505",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950506",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950507",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950508",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950509",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950510",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950511",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950512",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950513",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950514",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950515",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950516",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950517",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950518",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950519",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950520",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950521",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950522",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950523",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950524",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950525",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950526",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950527",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950528",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950529",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950530",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950531",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950601",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950602",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950603",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950604",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950605",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950606",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950607",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950608",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950609",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950610",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950611",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950612",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950613",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950614",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950615",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950616",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950617",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950618",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950619",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950620",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950621",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950622",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950623",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950624",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950625",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950626",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950627",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950628",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950629",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950630",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950701",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950702",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950703",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950704",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950705",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950706",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950707",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950708",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950709",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950710",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950711",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950712",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950713",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950714",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950715",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950716",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950717",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950718",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950719",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950720",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950721",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950722",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950723",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950724",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950725",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950726",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950727",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950728",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950729",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950730",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950731",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950801",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950802",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950803",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950804",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950805",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950806",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950807",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950808",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950809",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950810",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950811",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950812",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950813",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950814",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950815",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950816",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950817",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950818",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950819",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950820",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950821",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950822",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950823",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950824",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950825",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950826",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950827",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950828",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950829",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950830",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950831",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950901",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950902",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950903",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950904",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950905",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950906",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950907",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950908",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950909",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950910",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950911",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950912",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950913",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950914",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950915",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950916",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950917",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950918",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950919",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950920",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950921",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950922",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950923",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950924",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950925",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950926",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950927",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950928",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950929",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19950930",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951001",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951002",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951003",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951004",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951005",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951006",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951007",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951008",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951009",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951010",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951011",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951012",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951013",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951014",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951015",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951016",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951017",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951018",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951019",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951020",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951021",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951022",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951023",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951024",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951025",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951026",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951027",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951028",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951029",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951030",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951031",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951101",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951102",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951103",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951104",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951105",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951106",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951107",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951108",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951109",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951110",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951111",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951112",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951113",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951114",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951115",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951116",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951117",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951118",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951119",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951120",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951121",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951122",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "10:00:00",
+        "end": "12:00:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:30:00",
+        "end": "15:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": "대학수학능력시험",
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951123",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951124",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951125",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951126",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951127",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951128",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951129",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951130",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951201",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951202",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951203",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951204",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951205",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951206",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951207",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951208",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951209",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951210",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951211",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951212",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951213",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951214",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951215",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951216",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951217",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951218",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951219",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951220",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951221",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951222",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951223",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951224",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951225",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951226",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951227",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951228",
+    "venue": "krx",
+    "status": "open",
+    "sessions": [
+      {
+        "code": "regular",
+        "start": "09:30:00",
+        "end": "11:30:00",
+        "tz": "Asia/Seoul"
+      },
+      {
+        "code": "regular",
+        "start": "13:00:00",
+        "end": "15:00:00",
+        "tz": "Asia/Seoul"
+      }
+    ],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951229",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951230",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  },
+  {
+    "date": "19951231",
+    "venue": "krx",
+    "status": "closed",
+    "sessions": [],
+    "special": null,
+    "reason": null,
+    "notes": []
+  }
+]
