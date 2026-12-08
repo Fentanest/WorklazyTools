@@ -17,8 +17,8 @@
 | 에이전트 | `provider`(provider/model) | `modeId` | `thinkingOptionId` | 이 프로젝트의 역할 |
 |---|---|---|---|---|
 | Neon | `antigravity/gemini-4-neon-high` | `full-access` | — | 부총괄(`neon-<작업>`): 묶음의 원인 찾기·구현자 지시·검수·총괄 보고, 어려운 작업은 직접 수정. 운영 전용(`neon-ops`): 설치·서비스 조작·재판독·운영 실행 확인. 대리(임시) 총괄(`neon-deputy`): Claude 총괄이 없을 때. 작은 전용 작업 폴더만 작업 공간으로 준다(아래 메모리 주의) |
-| Hy4Flash | `opencode/opencode-go/hy4-flash` | `build` | `high` | **주 구현**(우선 배정). 모델은 hy4-flash 이며 실제 ID 를 `hy4flash_runtime_id` 와 대조한다. Hy4Flash 는 OpenCode 로 띄운다 |
-| DeepSeek | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | 구현(여러 일을 병렬로 할 때 Hy4Flash 와 함께) |
+| Hy4Flash | `opencode/opencode-go/hy4-flash` | `build` | `high` | 구현(여러 일을 병렬로 할 때 DeepSeek과 함께). 모델은 hy4-flash 이며 실제 ID 를 `hy4flash_runtime_id` 와 대조한다. Hy4Flash 는 OpenCode 로 띄운다 |
+| DeepSeek | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | **주 구현**(우선 배정). 여러 일을 병렬로 할 때 Hy4Flash 와 함께 |
 | Neon(계획 검토) | `antigravity/gemini-4-neon-high` | `full-access` | — | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계의 원인·설계 검토(`neon-plan-<작업>`) |
 | Opus | `claude/claude-opus-5-5` | `bypassPermissions` | (기본) | Neon 이 직접 고친 것의 검수(`opus-review-<작업>`), 디자인, 운영 전용 Neon 한도 시 운영 조작(`opus-ops`) |
 | Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 조사 담당은 Hydrogen 하나(2026-12-05 사용자 결정). 실제 한도 초과면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다 |
@@ -67,7 +67,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 
 **Neon**
 1. 수리면 원인을 코드·로그·원문·실측에서 찾고(파일:줄), 기능이면 고칠 곳의 코드를 파악한다.
-2. 구현자마다 묶음 브랜치에서 worktree 를 만들고(`git worktree add -b neon/<작업>-<구현자> <경로> neon/<작업>`) 같은 `projectId` 로 등록한다. Hy4Flash 를 먼저, 여러 일을 병렬로 할 때 DeepSeek도 함께 띄운다. 띄울 때마다 `notifyOnFinish=true` 로 하고 agentId 를 바로 보고서에 적는다.
+2. 구현자마다 묶음 브랜치에서 worktree 를 만들고(`git worktree add -b neon/<작업>-<구현자> <경로> neon/<작업>`) 같은 `projectId` 로 등록한다. DeepSeek 를 먼저, 여러 일을 병렬로 할 때 Hy4Flash 도 함께 띄운다. 띄울 때마다 `notifyOnFinish=true` 로 하고 agentId 를 바로 보고서에 적는다.
 3. 구현자 보고를 받으면 고정 커밋에서 검수한다. 통과한 것을 묶음 브랜치에 합친다.
 4. 어려운 작업은 Neon 이 직접 고칠 수 있다. 이유를 보고서에 적고 `opus-review-<작업>`(`claude/claude-opus-5-5`, `bypassPermissions`)을 고정 커밋·별도 worktree 에서 띄워 검수받는다. 같은 지적을 구현자가 5회 고쳐도 안 되면 Neon 이 한 번 직접 고치고 Opus 가 검수한다. 그래도 안 되면 멈추고 총괄에게 보고한다(총괄이 계획 검토 Neon에게 넘긴다).
 5. 운영 조작이 필요하면 `neon-ops` 에게 후보 커밋·절차·점검할 부분·통과 기준·되돌리는 방법을 보낸다.
@@ -101,7 +101,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 |---|---|---|
 | 조사/순수 원문 대조 | Hydrogen(한도 초과 시 총괄에 알리고 대기), 순수 계획 판독 Neon(계획 검토) | 원문 읽기·검색·허용 조사 스크립트. 제품 수정 없음 |
 | 격리 검수 재현 | 검수하는 Neon(Neon 직접 수정분은 Opus) | 검수 worktree의 임시 빌드·테스트·보고 쓰기. 제품 원본·커밋·push·배포 금지 |
-| 구현 | Hy4Flash(우선), 여러 일을 병렬로 할 때 DeepSeek도 함께. 어려운 작업은 Neon | 승인된 자기 구현 worktree의 제품 수정·국소 검사·보존 커밋 |
+| 구현 | DeepSeek(우선), 여러 일을 병렬로 할 때 Hy4Flash도 함께. 어려운 작업은 Neon | 승인된 자기 구현 worktree의 제품 수정·국소 검사·보존 커밋 |
 
 쓰기 sandbox와 제품 구현 허가는 별개다. 검수에 필요한 쓰기를 막아 증거가 0개인 상태를 정상 검수로 만들지 않는다. 반대로 `--write`를 주고 ‘수정하지 마’라는 프롬프트만으로 운영·다른 worktree까지 보호됐다고 주장하지 않는다.
 
@@ -173,9 +173,9 @@ agy --add-dir "$WORKTREE" --dangerously-skip-permissions \
 
 ## 5. WorklazyTools 전용 — Hy4Flash / OpenCode
 
-기본은 §0의 Paseo 에이전트(`opencode/opencode-go/hy4-flash`, `build`, `thinkingOptionId="high"`)다. Paseo 에서는 같은 agentId 에 `send_agent_prompt` 를 보내 세션을 잇는다. Hy4Flash·DeepSeek은 thinking `high` 가 필수다(2026-12-05 사용자 지시). 아래 `opencode run`은 Paseo를 쓸 수 없을 때의 대체 경로다.
+기본은 §0의 Paseo 에이전트(`opencode/opencode-go/deepseek-v4.1-flash`, `build`, `thinkingOptionId="high"`)이며, 여러 일을 병렬로 할 때 Hy4Flash(`opencode/opencode-go/hy4-flash`)도 함께 띄운다. Paseo 에서는 같은 agentId 에 `send_agent_prompt` 를 보내 세션을 잇는다. Hy4Flash·DeepSeek은 thinking `high` 가 필수다(2026-12-05 사용자 지시). 아래 `opencode run`은 Paseo를 쓸 수 없을 때의 대체 경로다.
 
-Hy4Flash(hy4-flash)는 DeepSeek과 함께 정식 구현자이며 Hy4Flash 우선 배정이다(여러 일을 병렬로 할 때 DeepSeek도 함께). 둘 다 thinking `high` 가 필수이며 이 값을 낮추거나 생략하지 않는다(2026-12-05 사용자 지시). MyTradingDesk에는 이 실행기를 추가하지 않는다. Hy4Flash의 실제 provider/model ID는 호스트 `opencode models`에서 확인해 작업지시서와 `docs/agent-ops-config.json`의 `hy4flash_runtime_id`에 기록한다. 표시 이름으로 ID를 추정하거나 모델 문자열만 바꿔 다른 실행기로 대신하지 않는다. 기존 OpenCode·구독 연결을 유지한다.
+DeepSeek(deepseek-v4.1-flash)과 Hy4Flash(hy4-flash)는 함께 정식 구현자이며 DeepSeek 우선 배정이다(여러 일을 병렬로 할 때 Hy4Flash도 함께). 둘 다 thinking `high` 가 필수이며 이 값을 낮추거나 생략하지 않는다(2026-12-05 사용자 지시). MyTradingDesk에는 이 실행기를 추가하지 않는다. Hy4Flash의 실제 provider/model ID는 호스트 `opencode models`에서 확인해 작업지시서와 `docs/agent-ops-config.json`의 `hy4flash_runtime_id`에 기록한다. 표시 이름으로 ID를 추정하거나 모델 문자열만 바꿔 다른 실행기로 대신하지 않는다. 기존 OpenCode·구독 연결을 유지한다.
 
 같은 작업·같은 worktree의 정상 후속은 실제 세션 ID로 `-s`를 우선 사용한다. 바로 전 세션이 확실할 때만 `-c`를 사용한다. 같은 worktree 안의 대안·실험에만 `--fork`를 쓰고 부모/자식 ID와 목적을 기록한다. 새 worktree에는 fork를 강제하지 말고 새 세션과 인계 요약을 사용한다. 세션 분기는 파일 격리나 구현 허가가 아니다.
 
@@ -193,13 +193,13 @@ Hy4Flash(hy4-flash)는 DeepSeek과 함께 정식 구현자이며 Hy4Flash 우선
 
 프로젝트 밖 권한 질문 때문에 헤드리스가 멈추지 않게, 모델이 쓰는 임시 결과는 worktree 안의 gitignored 작업 경로를 사용한다. 과거 경로를 가진 세션을 다른 worktree에 무리하게 연결하지 않는다. 권한 질문은 `--auto`(명시 거부 규칙이 없는 권한 자동 승인, 2026-10-26 사용자 승인)로 넘기고, OpenCode 전역 설정의 권한 규칙은 바꾸지 않는다. 첫 답변이 ‘착수합니다’로 끝난 경우 실제 세션·산출물을 확인해 정상 후속을 보내며 신규 세션을 중복 발행하지 않는다. 상태·결과는 OpenCode의 실제 도구로 확인한다.
 
-### Hy4Flash 작업서 (2026-11-17 사용자 지시 — safetyreport 2026-11-16 결정과 같은 규칙)
+### Hy4Flash 작업서 (2026-11-17 사용자 지시 — safetyreport 2026-11-16 결정과 같은 규칙. 2026-12-08: DeepSeek 작업서도 같은 형식)
 
-총괄은 Hy4Flash 에게 일을 줄 때 **이 절대로 작업서를 쓴다**(「앞으로 런북지시서 내용대로 주문해」, 2026-11-17). 작업서를 쓸 때:
+총괄은 구현자(DeepSeek·Hy4Flash)에게 일을 줄 때 **이 절대로 작업서를 쓴다**(「앞으로 런북지시서 내용대로 주문해」, 2026-11-17). 형식 이름은 「Hy4Flash 작업서」로 두지만 DeepSeek 에게 줄 때도 같은 형식을 쓴다. 작업서를 쓸 때:
 - 작업서 하나에 덩어리 하나를 넣는다. 지켜야 할 규칙은 "문서 몇 절"로 가리키지 않고 문장으로 풀어 적는다. 끝 조건은 3~5줄로 적는다.
-- 여러 규칙이 맞물리는 설계·안전 경로(운영 설치·발행 관문·검증 가드·판정 규칙 등)는 Hy4Flash 에게 주지 않는다.
+- 여러 규칙이 맞물리는 설계·안전 경로(운영 설치·발행 관문·검증 가드·판정 규칙 등)는 구현자에게 주지 않는다.
 
-모든 Hy4Flash 작업서에 아래 문단을 그대로 붙인다(시험을 늘리라는 요구가 아니다 — 보고하는 방식과 멈추는 기준이다).
+모든 구현자(DeepSeek·Hy4Flash) 작업서에 아래 문단을 그대로 붙인다(시험을 늘리라는 요구가 아니다 — 보고하는 방식과 멈추는 기준이다).
 1. 검사 명령은 작업서에 적힌 것을 그대로 쓴다. 다른 방법으로 돌렸으면 그 사실을 보고에 적는다.
 2. 실패는 사실만 적는다. 실패한 시험은 이름과 오류 첫 줄을 적는다. 원인을 확인하지 못했으면 "원인 미확정"이라고 쓴다. 환경·부하·기존 실패라고 판단하려면 같은 명령을 시작 커밋에서 돌린 결과를 함께 적는다.
 3. 규칙이 부딪히거나 작업서와 코드가 다르면 고르지 말고 멈춰서 묻는다.
