@@ -15,14 +15,14 @@ test('new published calendar text warns during deploy and fails strict i18n vali
   const createdAt = '2026-11-28T21:03:35Z';
   const rows = JSON.stringify([{
     date: '20270105', venue: 'nasdaq', status: 'closed', sessions: [],
-    special: unmapped, reason: null, notes: [], sources: [],
+    special: unmapped, reason: null, notes: [],
   }]);
   const manifest = {
-    schema_version: 1,
+    schema_version: 2,
     generation_id: '20261128T210000Z',
     created_at: createdAt,
     files: [{ path: filename, year: 2027, sha256: createHash('sha256').update(rows).digest('hex') }],
-    scopes: [{ venue: 'nasdaq', year: 2027, included: true, validity: 'valid', last_checked_at: createdAt, reason: null }],
+    scopes: [{ venue: 'nasdaq', year: 2027, included: true, validity: 'valid', last_checked_at: createdAt, reason: null, basis: 'library_rules' }],
   };
   fs.writeFileSync(path.join(directory, filename), rows);
   fs.writeFileSync(path.join(directory, 'manifest.json'), JSON.stringify(manifest));
