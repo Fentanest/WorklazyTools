@@ -5,8 +5,8 @@
 .market-calendar .mcal-nav-button { width: clamp(1.75rem, 8vw, 2.75rem); padding: .2rem; font-size: 1.5rem; line-height: 1; }
 .market-calendar .mcal-nav-button:disabled { opacity: .4; cursor: default; }
 .market-calendar .mcal-month-title { text-align: center; white-space: nowrap; font-size: clamp(.75rem, 3.3vw, 1rem); }
-.market-calendar button, .market-calendar select, .market-calendar summary { cursor: pointer; }
-.market-calendar :is(button, select, a, summary):focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.market-calendar button, .market-calendar select { cursor: pointer; }
+.market-calendar :is(button, select, a):focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .market-calendar .mcal-warning { border-left: 4px solid var(--primary); padding: .75rem; margin-bottom: .75rem; background: var(--muted); overflow-wrap: anywhere; }
 .market-calendar .mcal-grid { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .market-calendar caption { text-align: left; font-weight: 700; padding-bottom: .8rem; }
@@ -21,21 +21,6 @@
 .market-calendar .mcal-special { line-height: .5; }
 .market-calendar :is(.mcal-detail, .mcal-metadata) { overflow-wrap: anywhere; }
 .market-calendar .mcal-detail h3 { font-weight: 700; }
-.market-calendar .mcal-detail a { color: var(--brand-on-bg); text-decoration: underline; }
-.market-calendar blockquote { white-space: pre-wrap; margin-top: .5rem; max-height: 18rem; overflow: auto; }
-.market-calendar .mcal-quote-tab {
-  display: inline-block;
-  width: 1px;
-  height: .85em;
-  margin: 0 .6em;
-  vertical-align: -.1em;
-  background: var(--border);
-  background: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
-  overflow: hidden;
-  color: transparent;
-  white-space: pre;
-}
-.market-calendar :is(blockquote, .mcal-saved-copy pre) sup { padding-inline-start: .06em; }
 @media (max-width: 480px) {
   .market-calendar .mcal-day { min-height: 65px; padding: .25rem 0; }
   .market-calendar .mcal-day span { max-width: 100%; white-space: nowrap; font-size: .56rem; letter-spacing: -.02em; }

@@ -84,7 +84,7 @@ export const toolCategories: ToolCategoryDefinition[] = [
 ];
 
 const allTools = [
-  { id: "market-calendar", category: "investment-research", path: "/tools/market-calendar", title: "공식 거래 달력", shortTitle: "공식 거래 달력", description: "KRX·NXT·NYSE·Nasdaq의 발행된 거래 일정과 공식 근거를 확인합니다.", eyebrow: "거래 일정", accent: "blue", icon: CalendarDays, highlights: [{ icon: CalendarDays, label: "월 달력" }, { icon: Clock3, label: "현지 세션 시각" }, { icon: FileSearch2, label: "공식 근거" }], status: "available" },
+  { id: "market-calendar", category: "investment-research", path: "/tools/market-calendar", title: "주식시장 거래 달력", shortTitle: "주식시장 거래 달력", description: "KRX·NXT·NYSE·Nasdaq의 휴장일과 거래 시간을 확인합니다.", eyebrow: "거래 일정", accent: "blue", icon: CalendarDays, highlights: [{ icon: CalendarDays, label: "월 달력" }, { icon: Clock3, label: "현지 세션 시각" }, { icon: FileSearch2, label: "교차 확인 일정" }], status: "available" },
   {
     id: "image-studio",
     category: "media",

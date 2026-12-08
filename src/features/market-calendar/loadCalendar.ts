@@ -7,12 +7,11 @@ export interface CalendarRow {
   status: CalendarStatus
   sessions: { code: string; start: string; end: string; tz: string }[]
   special: string | null
-  sources: { id: string; url: string; quote: string }[]
   reason: string | null
   notes: string[]
 }
 export interface CalendarManifest {
-  schema_version: 1
+  schema_version: 2
   generation_id: string
   created_at: string
   files: { path: string; year: number; sha256: string }[]
@@ -27,13 +26,13 @@ const nullableText = (v: unknown) => v === null || typeof v === 'string'
 const venue = (v: unknown) => venues.includes(v as Venue)
 export const isOld = (checkedAt: string, now = Date.now()) => now - Date.parse(checkedAt) > 48 * 60 * 60 * 1000
 // Historical seed scopes are fixed library data, not live checks: their check time never advances.
-export const isHistoricalScope = (scope: { basis?: string | null }) => Boolean(scope.basis?.startsWith('historical_'))
+export const isHistoricalScope = (scope: { basis?: string | null }) => scope.basis === 'historical_seed'
 export const shouldWarnOld = (scope: { last_checked_at: string; basis?: string | null }, now = Date.now()) => !isHistoricalScope(scope) && isOld(scope.last_checked_at, now)
-export const sourceHref = (url: string) => /^https?:\/\//.test(url) ? url : undefined
 
 function validManifest(v: unknown): v is CalendarManifest {
-  return record(v) && v.schema_version === 1 && typeof v.generation_id === 'string' && timestamp(v.created_at) &&
-    Array.isArray(v.files) && v.files.length > 0 && v.files.every(f => record(f) && Number.isInteger(f.year) &&
+  return record(v) && v.schema_version === 2 && typeof v.generation_id === 'string' && v.generation_id.length > 0 && timestamp(v.created_at) &&
+    Array.isArray(v.files) && v.files.length > 0 && v.files.every(f => record(f) && typeof f.year === 'number' && Number.isInteger(f.year) &&
+      f.year >= 1985 && f.year <= 9999 &&
       f.path === `calendar-${f.year}.json` && typeof f.sha256 === 'string' && /^[a-f0-9]{64}$/.test(f.sha256)) &&
     new Set(v.files.map(f => f.year)).size === v.files.length &&
     Array.isArray(v.scopes) && v.scopes.every(s => record(s) && venue(s.venue) && Number.isInteger(s.year) &&
@@ -46,8 +45,7 @@ function validRows(v: unknown, year: number): v is CalendarRow[] {
     new RegExp(`^${year}\\d{4}$`).test(r.date) && venue(r.venue) && ['open', 'closed', 'unknown'].includes(String(r.status)) &&
     nullableText(r.special) && nullableText(r.reason) && Array.isArray(r.notes) && r.notes.every(n => typeof n === 'string') &&
     Array.isArray(r.sessions) && r.sessions.every(s => record(s) && ['code', 'start', 'end', 'tz'].every(k => typeof s[k] === 'string')) &&
-    Array.isArray(r.sources) && r.sources.every(s => record(s) && typeof s.id === 'string' &&
-      typeof s.url === 'string' && typeof s.quote === 'string'))
+    !('sources' in r))
 }
 
 // Formatting only: no holiday, session, or status decisions belong in this reader.

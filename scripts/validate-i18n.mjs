@@ -12,19 +12,23 @@ if (decisions.some(value => value !== null && typeof value !== 'string')) {
   console.error('Every calendar text needs an explicit display key or null (hidden) decision');
   hasError = true;
 }
-for (const code of ['special_expected', 'forced_unknown', 'early_close', 'year_open', '신정']) {
+for (const code of ['krx_csat_unregistered_guard', 'Early Close', '연초 개장일', '신정', 'nasdaq_overnight_provisional']) {
   if (!Object.hasOwn(publicationCopy.exact, code)) {
     console.error(`Market calendar publication code '${code}' has no display/hide decision`);
     hasError = true;
   }
 }
-for (const code of ['early_close', 'year_open', '신정']) {
+if (publicationCopy.exact['krx_csat_unregistered_guard'] !== null) {
+  console.error(`Internal calendar code 'krx_csat_unregistered_guard' must be hidden`);
+  hasError = true;
+}
+for (const code of ['Early Close', '연초 개장일', '신정', 'nasdaq_overnight_provisional']) {
   if (typeof publicationCopy.exact[code] !== 'string') {
     console.error(`User-facing calendar label '${code}' must remain visible`);
     hasError = true;
   }
 }
-const internalTokens = /special_expected|forced_unknown|early_close|opening_auction|closing_auction|\bexpected\b|special 불일치/;
+const internalTokens = /special_expected|forced_unknown|early_close|opening_auction|closing_auction|\bexpected\b|special 불일치|cross_check_mismatch|krx_csat_unregistered_guard|nasdaq_overnight_provisional/;
 
 for (const lang of langs) {
   const calendar = JSON.parse(fs.readFileSync(`src/locales/${lang}/features.json`, 'utf8')).marketCalendar;
