@@ -116,6 +116,71 @@ if (!/바뀜/.test(rawFootnote(noteAfter)) || !/\t/.test(rawFootnote(noteAfter))
   throw new Error("the edited HWP lost the tab or the appended text in getFootnoteInfo.");
 }
 
+// A table that spans more than one page. rhwp's page bbox list restarts its
+// `cellIdx` on every page fragment (cursor_rect.rs get_table_cell_bboxes_by_path_native),
+// so the old page-based cell list had duplicates and missed the last rows. The
+// model API (getTableDimensionsByPath + getCellInfoByPath) keeps the real rows.
+const SPAN_ROWS = 60;
+const SPAN_COLS = 2;
+const SPAN_CHANGED_ROW = 54; // 0-based; location says "55행 2열"
+const SPAN_CHANGED_COL = 1;
+
+function accept(value) {
+  const parsed = JSON.parse(value);
+  if (!parsed.ok) throw new Error(`rhwp rejected a step: ${value}`);
+  return parsed;
+}
+
+function buildSpanningDocument(changed) {
+  const document = HwpDocument.createEmpty();
+  try {
+    JSON.parse(document.createBlankDocument());
+    accept(document.insertText(0, 0, 0, "앞 문단"));
+    const table = accept(document.createTable(0, 0, Array.from("앞 문단").length, SPAN_ROWS, SPAN_COLS));
+    // Without this a floating table overflows the page as one block instead of
+    // paginating, and the fragment defect would not reproduce.
+    accept(document.setTableProperties(0, table.paraIdx, table.controlIdx, JSON.stringify({ restrictInPage: true, pageBreak: 2 })));
+    for (let row = 0; row < SPAN_ROWS; row += 1) {
+      for (let col = 0; col < SPAN_COLS; col += 1) {
+        const cellPath = JSON.stringify([{ controlIndex: table.controlIdx, cellIndex: row * SPAN_COLS + col, cellParaIndex: 0 }]);
+        const text = changed && row === SPAN_CHANGED_ROW && col === SPAN_CHANGED_COL
+          ? `55행 2열 바뀜`
+          : `${row + 1}행 ${col + 1}열`;
+        accept(document.insertTextInCellByPath(0, table.paraIdx, cellPath, 0, text));
+      }
+    }
+    return { bytes: document.exportHwp(), paraIdx: table.paraIdx };
+  } finally {
+    document.free();
+  }
+}
+
+const spanBefore = buildSpanningDocument(false);
+const spanAfter = buildSpanningDocument(true);
+
+function verifySpan(bytes, paraIdx, expectedChangedCell) {
+  const reopened = new HwpDocument(new Uint8Array(bytes));
+  try {
+    if (reopened.pageCount() < 2) throw new Error("the spanning table fixture fits on one page.");
+    const tablePath = [{ controlIndex: 0 }];
+    const dimensions = JSON.parse(reopened.getTableDimensionsByPath(0, paraIdx, JSON.stringify(tablePath)));
+    if (dimensions.cellCount !== SPAN_ROWS * SPAN_COLS) throw new Error(`unexpected spanning table size: ${JSON.stringify(dimensions)}`);
+    const bboxes = JSON.parse(reopened.getTableCellBboxesByPath(0, paraIdx, JSON.stringify(tablePath)));
+    const uniqueCells = new Set(bboxes.map((cell) => cell.cellIdx)).size;
+    if (uniqueCells >= dimensions.cellCount) throw new Error(`the page bbox list no longer loses cells (${uniqueCells}/${dimensions.cellCount}); the fixture would not reproduce the rhwp defect.`);
+    const changedIdx = SPAN_CHANGED_ROW * SPAN_COLS + SPAN_CHANGED_COL;
+    const info = JSON.parse(reopened.getCellInfoByPath(0, paraIdx, JSON.stringify([{ controlIndex: 0, cellIndex: changedIdx, cellParaIndex: 0 }])));
+    if (info.row !== SPAN_CHANGED_ROW || info.col !== SPAN_CHANGED_COL) throw new Error(`unexpected changed cell position: ${JSON.stringify(info)}`);
+    const text = reopened.getTextInCellByPath(0, paraIdx, JSON.stringify([{ controlIndex: 0, cellIndex: changedIdx, cellParaIndex: 0 }]), 0, 20);
+    if (text !== expectedChangedCell) throw new Error(`spanning table changed cell text mismatch: ${JSON.stringify(text)}`);
+  } finally {
+    reopened.free();
+  }
+}
+
+verifySpan(spanBefore.bytes, spanBefore.paraIdx, "55행 2열");
+verifySpan(spanAfter.bytes, spanAfter.paraIdx, "55행 2열 바뀜");
+
 function write(name, bytes) {
   fs.writeFileSync(new URL(name, OUT_DIR), `${Buffer.from(bytes).toString("base64")}\n`);
   console.log(`${name} sha256=${createHash("sha256").update(bytes).digest("hex")} bytes=${bytes.length}`);
@@ -127,3 +192,5 @@ write("hwp-caption-before.hwp.b64", captionBefore);
 write("hwp-caption-after.hwp.b64", captionAfter);
 write("hwp-note-tab-before.hwp.b64", noteBefore);
 write("hwp-note-tab-after.hwp.b64", noteAfter);
+write("hwp-span-table-before.hwp.b64", spanBefore.bytes);
+write("hwp-span-table-after.hwp.b64", spanAfter.bytes);

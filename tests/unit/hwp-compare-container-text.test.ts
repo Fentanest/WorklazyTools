@@ -13,6 +13,8 @@ const CAPTION_BEFORE_SHA256 = '98e404df1f68231175f72edf576c235d2cafd7e9d3bc9fd10
 const CAPTION_AFTER_SHA256 = '6309a0f5b05d78fa3f265aaaef8468d8cec598673dabb36f8f5eef721a6d5605';
 const NOTE_TAB_BEFORE_SHA256 = '1991665edf68f26d5fbdd31c17bf0d8b3714f5f36677557508739bbcc5949a40';
 const NOTE_TAB_AFTER_SHA256 = 'b337425e04090939633faf145754367523a50563ffe9a9f47f274445f430099d';
+const SPAN_BEFORE_SHA256 = '16d15c83583d0f930a45b4181f97d471b05ea7485e76db4b097fe8e4100a9a06';
+const SPAN_AFTER_SHA256 = '602a0432ec091f6a1676cd2236a5cba9dd02639187552686d36424c7be3eab7e';
 
 function pinnedFixture(relativePath: string, expectedSha256: string) {
   const encoded = fs.readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -31,6 +33,8 @@ const captionBefore = pinnedFixture('../fixtures/document-compare/hwp-caption-be
 const captionAfter = pinnedFixture('../fixtures/document-compare/hwp-caption-after.hwp.b64', CAPTION_AFTER_SHA256);
 const noteTabBefore = pinnedFixture('../fixtures/document-compare/hwp-note-tab-before.hwp.b64', NOTE_TAB_BEFORE_SHA256);
 const noteTabAfter = pinnedFixture('../fixtures/document-compare/hwp-note-tab-after.hwp.b64', NOTE_TAB_AFTER_SHA256);
+const spanBefore = pinnedFixture('../fixtures/document-compare/hwp-span-table-before.hwp.b64', SPAN_BEFORE_SHA256);
+const spanAfter = pinnedFixture('../fixtures/document-compare/hwp-span-table-after.hwp.b64', SPAN_AFTER_SHA256);
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hwp-compare-container-text-'));
 const bundle = path.join(directory, 'worker.mjs');
@@ -127,4 +131,17 @@ test('a footnote text containing a tab is compared instead of failing the struct
   assert.ok(change, JSON.stringify(result.changes));
   assert.match(change.before, /\t/, 'the tab in the note text is kept');
   assert.match(change.after, /바뀜/);
+});
+
+test('a table that spans pages keeps model cell numbers and reports only the changed cell', async () => {
+  const message = await runPair(spanBefore, spanAfter, { beforeName: 'span-before.hwp', afterName: 'span-after.hwp' });
+  assert.equal(message.type, 'result', JSON.stringify(message));
+  const result = message.result[0].result;
+
+  assert.equal(result.changes.length, 1, JSON.stringify(result.changes));
+  const change = result.changes[0];
+  assert.equal(change.section, 'table');
+  assert.equal(change.before, '55행 2열');
+  assert.equal(change.after, '55행 2열 바뀜');
+  assert.match(change.location, /표 1 55행 2열/, change.location);
 });
