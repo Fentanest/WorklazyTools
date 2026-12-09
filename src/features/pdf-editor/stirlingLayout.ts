@@ -18,7 +18,7 @@ export interface TextLine { glyphs: Glyph[]; text: string; x: number; right: num
 export interface PageData {
   index: number; width: number; height: number; direction: number;
   glyphs: Glyph[]; hidden: Glyph[]; rotated: Glyph[];
-  pictures: Array<{ frame: Frame; picture: Picture; order: number }>;
+  pictures: Array<{ frame: Frame; picture: Picture; order: number; background?: boolean }>;
   annotations: number;
   fallback?: { blob: Blob; reason: string };
   graphicsBackground?: Blob;
@@ -121,7 +121,8 @@ export function buildStirlingSlide(page: PageData): Slide {
         text: line.text, style: { font: first.font.family, size: line.size, bold: first.font.bold, italic: first.font.italic, rgb: first.rgb }, order: first.seq });
     }
   }
-  for (const item of page.pictures) shapes.push({ kind: "picture", ...item });
+  for (const item of page.pictures) shapes.push({ kind: "picture", frame: item.frame, picture: item.picture,
+    order: item.background ? -1 : item.order });
   return { page: page.index, background: 0xffffff, shapes: shapes.sort((a, b) => a.order - b.order) };
 }
 

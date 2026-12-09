@@ -112,12 +112,13 @@ async function writeHwpx(request: Request): Promise<ArrayBuffer> {
         const text = model.shapes.filter(shape => shape.kind === "text").sort((a, b) => a.frame.y - b.frame.y || a.frame.x - b.frame.x);
         const pageFit = Math.min((paperWidth - 2 * margin) / request.pages[pageIndex].width,
           (paperHeight - 2 * margin - 36) / request.pages[pageIndex].height);
-        const background = request.pages[pageIndex].graphicsBackground;
-        if (background) {
-          await insertPicture(hwp, pageStartParagraph, background, request.pages[pageIndex].width * pageFit,
-            request.pages[pageIndex].height * pageFit, request.pages[pageIndex].width,
-            request.pages[pageIndex].height, `PDF page ${request.pages[pageIndex].index + 1} graphics`, { x: margin, y: margin });
-        }
+        const placePicture = (shape: Extract<SlideShape, { kind: "picture" }>) => insertPicture(hwp, pageStartParagraph,
+          shape.picture.blob, shape.frame.width * pageFit, shape.frame.height * pageFit, shape.frame.width, shape.frame.height,
+          shape.picture.description, { x: margin + shape.frame.x * pageFit, y: margin + shape.frame.y * pageFit });
+        // Pictures paint in insertion order. Insert the page backdrop (graphics
+        // background or a full-page scan) first so source pictures inserted below
+        // stay above it, then add text, then the remaining pictures.
+        for (const shape of model.shapes) if (shape.kind === "picture" && shape.order === -1) await placePicture(shape);
         for (const shape of text) {
           if (shape.kind !== "text") continue;
           const left = margin + shape.frame.x * pageFit - 3;
@@ -141,10 +142,8 @@ async function writeHwpx(request: Request): Promise<ArrayBuffer> {
             Array.from(shape.text).length, JSON.stringify({ fontSize: Math.max(600, Math.round(shape.style.size * pageFit * 100)) }));
         }
         for (const shape of model.shapes) {
-          if (shape.kind !== "picture") continue;
-          await insertPicture(hwp, pageStartParagraph, shape.picture.blob, shape.frame.width * pageFit,
-            shape.frame.height * pageFit, shape.frame.width, shape.frame.height, shape.picture.description,
-            { x: margin + shape.frame.x * pageFit, y: margin + shape.frame.y * pageFit });
+          if (shape.kind !== "picture" || shape.order === -1) continue;
+          await placePicture(shape);
         }
         hwp.insertText(0, pageStartParagraph, 0, " ");
       }
@@ -172,6 +171,7 @@ async function insertPicture(hwp: HwpDocument, paragraph: number, blob: Blob, wi
     horzOffset: Math.round(position.x * 100), vertOffset: Math.round(position.y * 100) } : { treatAsChar: true };
   const placed = JSON.parse(hwp.setPictureProperties(0, paragraph, result.controlIdx, JSON.stringify(properties)));
   if (!placed.ok) throw new Error("HWPX picture placement failed");
+  return result.controlIdx as number;
 }
 
 async function blobDataUrl(blob: Blob) {

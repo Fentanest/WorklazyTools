@@ -73,22 +73,29 @@ export async function readStirlingPage(page: PDFPageProxy, sourceIndex: number):
   const graphics = await extractPlacedImages(page, viewport);
   const annotationData = await page.getAnnotations({ intent: "display" });
   const annotations = annotationData.length;
+  const glyphBoxes = glyphs.map(glyph => ({ x: glyph.x, y: glyph.baseline - glyph.ascent, width: glyph.width,
+    height: glyph.ascent + glyph.descent }));
+  // An OCR text layer (or a poster-like page) is drawn over a full-page scan.
+  // Those glyphs belong to the editable text on top of the image, so the scan
+  // is placed behind them instead of forcing a complete-page picture fallback.
+  const scanBackdrops = graphics.pictures.filter(item => isScanBackdrop(item, viewport, glyphs));
+  const isBackdropFrame = (frame: Frame) => scanBackdrops.some(item => sameFrame(item.frame, frame));
   const reasons = [...graphics.unsupported];
   if (annotations) reasons.push("annotations");
   if (page.rotate % 360 !== 0 && (glyphs.length || graphics.imageFrames.length)) reasons.push("page rotation");
   if (graphics.invisibleTextOperators && graphics.imageFrames.length) reasons.push("existing invisible OCR layer");
   if (glyphs.some(glyph => Math.abs(glyph.rotation) > 2)) reasons.push("rotated text");
-  if (graphics.imageFrames.some(frame => glyphs.some(glyph => overlaps(frame, {
-    x: glyph.x, y: glyph.baseline - glyph.ascent, width: glyph.width, height: glyph.ascent + glyph.descent,
-  })))) reasons.push("overlapping text and picture paint order");
-  if (graphics.filledAfterTextFrames.some(frame => glyphs.some(glyph => overlaps(frame, {
-    x: glyph.x, y: glyph.baseline - glyph.ascent, width: glyph.width, height: glyph.ascent + glyph.descent,
-  })))) reasons.push("opaque vector overpaint");
+  if (graphics.imageFrames.some(frame => !isBackdropFrame(frame) && glyphs.some((glyph, index) => overlaps(frame, glyphBoxes[index]))))
+    reasons.push("overlapping text and picture paint order");
+  if (graphics.filledAfterTextFrames.some(frame => glyphs.some((glyph, index) => overlaps(frame, glyphBoxes[index]))))
+    reasons.push("opaque vector overpaint");
   // Vector table rules and decorations can be flattened into a text-free
   // backdrop while the PDF.js text runs stay editable at source positions.
+  // Bitmaps whose only obstacle was vector paint remain separate objects: the
+  // backdrop render skips their paint operators so they are not drawn twice.
   const uniqueReasons = [...new Set(reasons)];
   const backgroundGraphics = uniqueReasons.length === 1 && uniqueReasons[0] === "vector artwork or table rules";
-  const graphicsBackground = backgroundGraphics ? await renderPageFallback(page, annotationData, true) : undefined;
+  const graphicsBackground = backgroundGraphics ? await renderPageFallback(page, annotationData, true, graphics.separatedOperatorIndexes) : undefined;
   if (backgroundGraphics) reasons.length = 0;
   // Image and text item indices come from different PDF.js streams. They can
   // share a slide only if their visible bounds are disjoint.
@@ -96,7 +103,26 @@ export async function readStirlingPage(page: PDFPageProxy, sourceIndex: number):
   return { index: sourceIndex, width: viewport.width, height: viewport.height, direction: page.rotate,
     glyphs: fallback ? [] : glyphs, hidden: [],
     rotated: fallback ? [] : glyphs.filter(g => Math.abs(g.rotation) > 2),
-    pictures: fallback || graphicsBackground ? [] : graphics.pictures, annotations, fallback, graphicsBackground };
+    pictures: fallback ? [] : graphics.pictures.map(item => ({ ...item,
+      background: !graphicsBackground && scanBackdrops.includes(item) })),
+    annotations, fallback, graphicsBackground };
+}
+
+function sameFrame(a: Frame, b: Frame) {
+  return Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5
+    && Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5;
+}
+
+/** A bitmap drawn before visible text that covers the whole page and contains
+ * every glyph is a scan/poster backdrop, not artwork layered over editable text. */
+function isScanBackdrop(item: { frame: Frame; textPaintedAfter: boolean }, viewport: { width: number; height: number }, glyphs: Glyph[]) {
+  if (!item.textPaintedAfter) return false;
+  const frame = item.frame;
+  if (frame.width * frame.height < viewport.width * viewport.height * 0.8) return false;
+  return glyphs.every(glyph => {
+    const x = glyph.x + glyph.width / 2, y = glyph.baseline - (glyph.ascent - glyph.descent) / 2;
+    return x >= frame.x && x <= frame.x + frame.width && y >= frame.y && y <= frame.y + frame.height;
+  });
 }
 
 function overlaps(a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) {
@@ -106,6 +132,11 @@ function overlaps(a: { x: number; y: number; width: number; height: number }, b:
 
 interface DecodedImage { width: number; height: number; kind?: number; bitmap?: ImageBitmap; data?: Uint8Array | Uint8ClampedArray }
 type ImagePlacement = { frame: Frame; picture: Picture; order: number };
+type ExtractedImage = ImagePlacement & { textPaintedAfter: boolean };
+/** A vector paint operator later in the content stream than a bitmap. `frame`
+ * is null when PDF.js reported no finite bounds, which is treated as covering
+ * every earlier bitmap so the bitmap is never silently layered out of order. */
+type VectorPaint = { index: number; frame: Frame | null };
 
 async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFPageProxy["getViewport"]>) {
   const { OPS } = await import("pdfjs-dist");
@@ -113,22 +144,30 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
   const result: ImagePlacement[] = [];
   const imageFrames: Frame[] = [];
   const filledAfterTextFrames: Frame[] = [];
+  const vectorPaints: VectorPaint[] = [];
   const stack: number[][] = [];
   let matrix = [1, 0, 0, 1, 0, 0];
   let totalPixels = 0;
   let textMode = 0, invisibleTextOperators = 0, visibleTextOperators = 0;
   let visibleTextPainted = false;
+  let lastVisibleTextIndex = -1;
   const unsupported = new Set<string>();
   let clipped = false;
-  const vectorPaint = new Set([OPS.constructPath, OPS.stroke, OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke,
-    OPS.closeStroke, OPS.closeFillStroke, OPS.closeEOFillStroke, OPS.shadingFill]);
+  const paintedVectorOps = new Set([OPS.stroke, OPS.closeStroke, OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke,
+    OPS.closeFillStroke, OPS.closeEOFillStroke]);
+  const vectorPaint = new Set([OPS.constructPath, ...paintedVectorOps, OPS.shadingFill]);
   for (let index = 0; index < list.fnArray.length; index++) {
     const op = list.fnArray[index];
     if (vectorPaint.has(op)) {
       unsupported.add("vector artwork or table rules");
+      const args = list.argsArray[index];
+      const paint = op === OPS.constructPath ? args?.[0] as number | undefined : op;
+      const paints = op === OPS.constructPath ? (paint === undefined || paintedVectorOps.has(paint as number)) : true;
+      if (paints) {
+        const bounds = op === OPS.constructPath ? args?.[2] as ArrayLike<number> | undefined : undefined;
+        vectorPaints.push({ index, frame: vectorBoundsFrame(bounds, matrix, viewport) });
+      }
       if (op === OPS.constructPath && visibleTextPainted) {
-        const args = list.argsArray[index];
-        const paint = args?.[0] as number | undefined;
         const bounds = args?.[2] as ArrayLike<number> | undefined;
         if ((paint === OPS.fill || paint === OPS.eoFill || paint === OPS.fillStroke || paint === OPS.eoFillStroke)
           && bounds?.length === 4 && Array.from(bounds).every(Number.isFinite)) {
@@ -148,7 +187,7 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
     if (op === OPS.setTextRenderingMode) { textMode = Number(list.argsArray[index][0]); continue; }
     if (op === OPS.showText || op === OPS.showSpacedText || op === OPS.nextLineShowText || op === OPS.nextLineSetSpacingShowText) {
       if (textMode === 3 || textMode === 7) invisibleTextOperators++;
-      else { visibleTextOperators++; visibleTextPainted = true; }
+      else { visibleTextOperators++; visibleTextPainted = true; lastVisibleTextIndex = index; }
     }
     if (op === OPS.save) { stack.push([...matrix]); continue; }
     if (op === OPS.restore) { matrix = stack.pop() ?? [1, 0, 0, 1, 0, 0]; continue; }
@@ -179,20 +218,51 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
       unsupported.add("high-resolution image extraction"); continue;
     }
     if (width < 0.5 || height < 0.5) continue;
-    if (unsupported.size) continue;
+    // Vector table rules and decorations do not block bitmap extraction; those
+    // bitmaps stay separate only when no later vector paint covers them. Every
+    // other reason (clipping, rotation, unsupported image ops, high resolution)
+    // still preserves the whole page as a picture.
+    if (blockingImageReasons(unsupported).length) continue;
     const blob = await encodeImage(decoded);
     const picture: Picture = { blob, width, height, cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
       rotation: Math.round(Math.atan2(corners[1][1] - corners[0][1], corners[1][0] - corners[0][0]) * 180 / Math.PI),
       description: `PDF page ${page.pageNumber} image` };
     result.push({ frame: { x, y, width, height, rotation: picture.rotation }, picture, order: index });
   }
-  return { pictures: result, imageFrames, filledAfterTextFrames,
+  // A bitmap painted before a later vector stroke or fill cannot be pulled out
+  // of the backdrop without changing the source paint order, so it stays in the
+  // backdrop. Bitmaps with no covering paint become separate editable objects.
+  const separated: ExtractedImage[] = [];
+  const separatedOperatorIndexes: number[] = [];
+  for (const item of result) {
+    const covered = vectorPaints.some(paint => paint.index > item.order && (paint.frame === null || overlaps(paint.frame, item.frame)));
+    if (covered) continue;
+    separated.push({ ...item, textPaintedAfter: lastVisibleTextIndex > item.order });
+    separatedOperatorIndexes.push(item.order);
+  }
+  return { pictures: separated, separatedOperatorIndexes, imageFrames, filledAfterTextFrames,
     invisibleTextOperators, visibleTextOperators, unsupported: [...unsupported] };
 }
 
-async function renderPageFallback(page: PDFPageProxy, annotations: Array<{ annotationType?: number; subtype?: string; rect?: number[] }>, omitText = false): Promise<Blob> {
+function blockingImageReasons(unsupported: Set<string>) {
+  return [...unsupported].filter(reason => reason !== "vector artwork or table rules");
+}
+
+function vectorBoundsFrame(bounds: ArrayLike<number> | undefined, matrix: number[],
+  viewport: ReturnType<PDFPageProxy["getViewport"]>): Frame | null {
+  if (!bounds || bounds.length !== 4 || !Array.from(bounds).every(Number.isFinite)) return null;
+  const corners = [[bounds[0], bounds[1]], [bounds[2], bounds[1]], [bounds[0], bounds[3]], [bounds[2], bounds[3]]]
+    .map(([u, v]) => viewport.convertToViewportPoint(matrix[0] * u + matrix[2] * v + matrix[4],
+      matrix[1] * u + matrix[3] * v + matrix[5]));
+  const x = Math.min(...corners.map(point => point[0])), y = Math.min(...corners.map(point => point[1]));
+  return { x, y, width: Math.max(0, Math.max(...corners.map(point => point[0])) - x),
+    height: Math.max(0, Math.max(...corners.map(point => point[1])) - y), rotation: 0 };
+}
+
+async function renderPageFallback(page: PDFPageProxy, annotations: Array<{ annotationType?: number; subtype?: string; rect?: number[] }>, omitText = false, omitOperatorIndexes?: readonly number[]): Promise<Blob> {
   const { OPS } = await import("pdfjs-dist");
-  const list = omitText ? await page.getOperatorList() : undefined;
+  const omitted = new Set(omitOperatorIndexes ?? []);
+  const list = omitText || omitted.size ? await page.getOperatorList() : undefined;
   const textOps = new Set([OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText]);
   const natural = page.getViewport({ scale: 1 });
   const scale = Math.min(2, Math.sqrt(12_000_000 / (natural.width * natural.height)));
@@ -204,7 +274,7 @@ async function renderPageFallback(page: PDFPageProxy, annotations: Array<{ annot
     await page.render({ canvas: canvas as unknown as HTMLCanvasElement,
       canvasContext: context as unknown as CanvasRenderingContext2D,
       viewport, background: "#ffffff",
-      operationsFilter: list ? index => !textOps.has(list.fnArray[index]) : undefined }).promise;
+      operationsFilter: list ? index => !omitted.has(index) && !(omitText && textOps.has(list.fnArray[index])) : undefined }).promise;
     await drawAnnotationMarkers(context, viewport, annotations);
     return await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
   } finally { canvas.width = 1; canvas.height = 1; }
