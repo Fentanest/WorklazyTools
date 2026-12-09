@@ -17,7 +17,7 @@ if (!/^\d+\.\d+\.\d+$/.test(coreVersion) || coreVersion !== editorVersion) {
 
 const version = coreVersion;
 const tag = `v${version}`;
-const upstreamCommit = "c9095c5f67632e6721e800ccc7fb43ea49d26682";
+const upstreamCommit = "c5208776a4d6c53eb228ad240a5253f79934eb19";
 const upstreamUrl = "https://github.com/edwardkim/rhwp.git";
 const withoutHwpCtrl = process.env.RHWP_WITHOUT_HWPCTRL !== "0";
 const suppliedSource = process.env.RHWP_SOURCE_DIR ? path.resolve(process.env.RHWP_SOURCE_DIR) : undefined;
@@ -35,7 +35,7 @@ try {
 
   if (!suppliedSource) {
     await run("git", ["clone", "--filter=blob:none", "--depth", "1", "--branch", tag, "--sparse", upstreamUrl, sourceRoot]);
-    const sparsePaths = ["rhwp-studio", "rhwp-shared", "src/renderer", "vendor/npm/ajv", "assets/fonts", "assets/logo"];
+    const sparsePaths = ["rhwp-studio", "rhwp-shared", "src/renderer", "npm/editor", "vendor/npm/ajv", "assets/fonts", "assets/logo"];
     if (!withoutHwpCtrl) sparsePaths.push("npm/hwpctrl-ocx");
     await run("git", ["-C", sourceRoot, "sparse-checkout", "set", ...sparsePaths]);
   }
@@ -127,7 +127,7 @@ try {
   await fs.copyFile(path.join(sourceRoot, "LICENSE"), path.join(outputRoot, "LICENSE.rhwp.txt"));
   await fs.copyFile(path.join(sourceRoot, "THIRD_PARTY_LICENSES.md"), path.join(outputRoot, "THIRD_PARTY_LICENSES.md"));
 
-  // The 0.9.0 WASM ships additional font, PDF decoder and color-management
+  // The WASM package ships additional font, PDF decoder and color-management
   // notices (including original PDFs). Preserve the full published directory.
   await fs.cp(path.join(corePackageRoot, "notices"), path.join(outputRoot, "notices"), { recursive: true });
 

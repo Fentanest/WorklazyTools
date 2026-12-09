@@ -9,15 +9,15 @@ import { spawnSync } from 'node:child_process';
 const sha = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 function fixture(run: (root: string, vendor: string, manifest: any) => void) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rhwp-vendor-policy-'));
-  const vendor = path.join(root, 'public/vendor/rhwp-studio/0.9.0');
+  const vendor = path.join(root, 'public/vendor/rhwp-studio/0.9.2');
   try {
-    for (const dir of ['scripts', 'src/config', 'public/vendor/rhwp-studio/0.9.0/assets']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+    for (const dir of ['scripts', 'src/config', 'public/vendor/rhwp-studio/0.9.2/assets']) fs.mkdirSync(path.join(root, dir), { recursive: true });
     fs.copyFileSync('scripts/validate-rhwp-vendor.mjs', path.join(root, 'scripts/validate-rhwp-vendor.mjs'));
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@rhwp/core': '0.9.0', '@rhwp/editor': '0.9.0' } }));
-    fs.writeFileSync(path.join(root, 'src/config/rhwp.ts'), 'export const RHWP_VERSION = "0.9.0";');
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { '@rhwp/core': '0.9.2', '@rhwp/editor': '0.9.2' } }));
+    fs.writeFileSync(path.join(root, 'src/config/rhwp.ts'), 'export const RHWP_VERSION = "0.9.2";');
     fs.writeFileSync(path.join(root, 'scripts/rhwp-worklazy.patch'), 'reviewed patch');
-    const manifest = { version: '0.9.0', tag: 'v0.9.0', commit: 'c9095c5f67632e6721e800ccc7fb43ea49d26682', packages: { '@rhwp/core': '0.9.0', '@rhwp/editor': '0.9.0' }, externalWebFonts: false, withoutHwpCtrl: true, withoutAi: true, networkPolicy: 'same-origin-only', localPatch: { path: 'scripts/rhwp-worklazy.patch', sha256: sha('reviewed patch') }, files: {} };
-    addFile(vendor, manifest, 'index.html', '<meta http-equiv="Content-Security-Policy" content="default-src self"><meta name="rhwp-version" content="0.9.0">');
+    const manifest = { version: '0.9.2', tag: 'v0.9.2', commit: 'c5208776a4d6c53eb228ad240a5253f79934eb19', packages: { '@rhwp/core': '0.9.2', '@rhwp/editor': '0.9.2' }, externalWebFonts: false, withoutHwpCtrl: true, withoutAi: true, networkPolicy: 'same-origin-only', localPatch: { path: 'scripts/rhwp-worklazy.patch', sha256: sha('reviewed patch') }, files: {} };
+    addFile(vendor, manifest, 'index.html', '<meta http-equiv="Content-Security-Policy" content="default-src self"><meta name="rhwp-version" content="0.9.2">');
     addFile(vendor, manifest, 'assets/main.js', 'console.log("local editor");');
     run(root, vendor, manifest);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -50,7 +50,7 @@ for (const marker of ['@anthropic-ai/sdk', 'https://api.anthropic.com/v1/message
 test('vendor policy retains exact commit, file set and hash checks', () => fixture((root, vendor, manifest) => {
   manifest.commit = 'a'.repeat(40);
   assert.match(validate(root, vendor, manifest).stderr, /커밋 메타데이터/);
-  manifest.commit = 'c9095c5f67632e6721e800ccc7fb43ea49d26682';
+  manifest.commit = 'c5208776a4d6c53eb228ad240a5253f79934eb19';
   fs.writeFileSync(path.join(vendor, 'assets/unexpected.js'), 'x');
   assert.match(validate(root, vendor, manifest).stderr, /파일 집합/);
   fs.unlinkSync(path.join(vendor, 'assets/unexpected.js'));

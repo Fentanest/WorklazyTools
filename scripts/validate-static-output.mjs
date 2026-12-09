@@ -744,8 +744,8 @@ if (!koreanPages.includes("광고는 게시자 콘텐츠가 표시된 공개 색
 // Recurse through every output directory, with an explicit minimum exception
 // list. A future route or vendor HTML must not silently escape this contract.
 const recoveryDocumentExceptions = new Map([
-  ["vendor/rhwp-studio/0.9.0/index.html", "RHWP snapshot owner: upstream Studio entry, validated by validate-rhwp-vendor.mjs"],
-  ["vendor/rhwp-studio/0.9.0/print.html", "RHWP snapshot owner: upstream print document, validated by validate-rhwp-vendor.mjs"],
+  ["vendor/rhwp-studio/0.9.2/index.html", "RHWP snapshot owner: upstream Studio entry, validated by validate-rhwp-vendor.mjs"],
+  ["vendor/rhwp-studio/0.9.2/print.html", "RHWP snapshot owner: upstream print document, validated by validate-rhwp-vendor.mjs"],
   ["naver05161fb06bc9701a23cfc09ad5773578.html", "Publishing integration owner: exact Naver site verification payload"],
 ]);
 let recoveryPages = 0;

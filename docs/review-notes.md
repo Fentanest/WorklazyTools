@@ -3644,3 +3644,11 @@ payload는 195파일·108,845,204바이트, manifest 포함 196파일·108,876,6
 - 2026-11-13 Codx — FolioTrace 새 발행 계약: 현재=재구성 방법을 강제하던 검증이 방법 3/고정 과거 2에서 차트를 격리하던 원인. 지정 재구성 정책만 명시적 호환시키고 방법 전환을 차트 표시·이력·설명으로 드러냄. 가정 16행이 일반 포함으로 보이던 상태·필터·집계·상세를 별도로 배선. 근거는 작업 보고 `wt/_jobs/20261113/SOL-SITE-FT-ASSUMPTION-DISPLAY.md`; Sol 구현, 정식 Sonnet 검수 및 Claude 감사 대기.
 
 - 같은 묶음의 시각·접근성 수리(Codx): 이미지 역할 안의 차트 출처 링크(nested-interactive), 밝은 카드/호버의 공시 링크·수량 보정·종목 코드 대비, 세 열 이력 표의 고정 폭 겹침, 영문 모바일 가정 사유의 좁은 설명 칸을 원인 위치에서 수정. 승인 테마 토큰·기존 상세 컴포넌트를 사용했고 검사 기대값 완화·기존 시험 삭제 없음.
+
+## 2026-12-09 — rhwp 0.9.2 + 공식 표 주소 (구현자 검사·정식 검수 대기·미배포)
+
+기준 `050243e3`, 브랜치 `fix/hwp-read-20261209`. rhwp core/editor·Studio를 0.9.2(`c5208776a4d6c53eb228ad240a5253f79934eb19`)로 올리고, 1차의 렌더 트리 표 주소 추론을 상류 `getPageControlLayout`의 `cellPath`·`headerFooter`로 바꿨다. 본문 표는 `[{controlIndex}]`, 칸 안 표는 `[...cellPath,{controlIndex}]`(부모 문단 `parentParaIdx`), 머리말·꼬리말 표는 `[{controlIndex:outerControlIdx,cellIndex:0,cellParaIdx:<머리말 문단>},{controlIndex}]`(부모 문단 `outerParaIdx`)로 읽는다. 머리말 안 표가 다시 표를 품은 경우 `headerFooter`+`cellPath`가 함께 오며 첫 마디 `cellParaIndex`는 `parentParaIdx`다(3단 실측). 0.9.2에서 `getTableCellBboxesByPath`는 머리말 경로를 풀지 못해 머리말 표 칸 목록은 `getPageControlLayout`의 `cells`를 쓴다. `getCellPropertiesByPath`는 마지막 마디에 `cellIndex`·`cellParaIndex`가 필요해 칸 경로를 넘긴다.
+
+Studio 스냅숏은 195파일·113,912,809바이트(manifest 포함 196파일·113,944,240바이트), 최대 파일은 `rhwp_bg.wasm` 29,232,856바이트다. 로컬 UI 패치는 0.9.2 문맥으로 다시 만들었고 `npm/editor`를 sparse checkout에 더했다. `Unicode-3.0.txt` 고지가 core notices와 생성 고지에 포함됐다.
+
+검증: `tsc -b` 0, `test:unit` 1,629+36 통과, `build` 0, `test:document-diff` 0(0.9.0과 `fixturePairs 5·sidecars 50·matchingSidecars 41·allowedSidecarMismatches 9·예외 6` 동일), HWP 편집기 로케일 2·핸드오프 8·HWP→PDF 6·new-tools HWP 1·변환기 a11y 16·테마 정적 196·Stirling 1 통과. `pdf-editable-document-smoke`(2/8)·`pdf-editable-review-regression`(1/7) 실패는 기준 `050243e3`을 별도 worktree에서 빌드·4175로 띄워 같은 시험을 돌려 같은 실패(PPTX/HWPX 이미지 없음·HWPX 미리보기 이미지 없음·14pt 텍스트)를 확인했으며 이 변경과 무관하다. 커밋 `6c0080d1`(0.9.2 올리기), `fb386ff9`(공식 표 주소). — DeepSeek
