@@ -24,10 +24,20 @@ before(async()=>{
 });
 after(async()=>{await browser?.close();console.log('Evidence:',output);});
 async function start(input,format){
+ // The first load has no file list; later calls replace the current file the
+ // way a person does (remove, then choose) because adding a second file opens
+ // the batch screen by design.
+ const remove=page.locator('[data-ui-component="file-list"] button');
+ if(await remove.count())await remove.first().click();
  await page.locator('input[type=file]').setInputFiles(typeof input==='string'?path.join(fixture,input):input);
  await page.getByRole('radio',{name:new RegExp('^'+format.toUpperCase())}).click();
  await page.getByRole('button',{name:'Convert to '+format.toUpperCase(),exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[data-testid=pdf-download], [role=alert]'));
+}
+async function sldSz(zip){
+ const xml=await zip.file('ppt/presentation.xml').async('string');
+ const match=xml.match(/<p:sldSz\b[^>]*\bcx="(\d+)"[^>]*\bcy="(\d+)"/);
+ assert.ok(match,'presentation slide size');return {cx:Number(match[1]),cy:Number(match[2])};
 }
 async function download(name){
  assert.deepEqual(await page.getByRole('alert').allTextContents(),[]);
@@ -48,9 +58,9 @@ function assertSeparatedLines(pages,baselineTolerance=0.5){
  for(const [index,p] of pages.entries()){
   const lines=[];
   for(const word of [...p.words].sort((a,b)=>a.yMin-b.yMin||a.xMin-b.xMin)){
-   assert.ok(word.xMin>=35&&word.xMax<=p.width-35,'text must stay within slide side margins');
-   assert.ok(word.yMin>=35&&word.yMax<=p.height-35,'text must stay within slide vertical margins');
-   const line=lines.find(l=>Math.abs(l.top-word.yMin)<baselineTolerance);if(line)line.bottom=Math.max(line.bottom,word.yMax);else lines.push({top:word.yMin,bottom:word.yMax});
+   assert.ok(word.xMin>=0&&word.xMax<=p.width,'text must stay within the slide horizontally');
+   assert.ok(word.yMin>=0&&word.yMax<=p.height,'text must stay within the slide vertically');
+   const line=lines.find(l=>Math.abs(l.top-word.yMin)<baselineTolerance);if(line){line.bottom=Math.max(line.bottom,word.yMax);line.left=Math.min(line.left,word.xMin);}else lines.push({top:word.yMin,bottom:word.yMax,left:word.xMin});
   }
   lines.sort((a,b)=>a.top-b.top);geometry.push({page:index+1,lines});
   for(let i=1;i<lines.length;i++)assert.ok(lines[i].top>=lines[i-1].bottom+1,`rendered lines overlap on page ${index+1}: previous bottom ${lines[i-1].bottom}, next top ${lines[i].top}`);
@@ -62,13 +72,17 @@ test('F1: wide Latin lines reopen without overlap, clipping, lost text or reduce
  await start('review-wide.pdf','pptx');const bytes=await download('wide.pptx');const zip=await JSZip.loadAsync(bytes);
  const slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));
  const xml=(await Promise.all(slides.map(n=>zip.file(n).async('string')))).join('');
- const sizes=[...xml.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)];assert.ok(sizes.length>0&&sizes.every(m=>Number(m[1])===1400),'keep readable 14pt text');
+ // The Stirling writer keeps the source 12pt size and source coordinates; it
+ // does not shrink text or reflow into 14pt margin-based slides.
+ const sizes=[...xml.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)];assert.ok(sizes.length>0&&sizes.every(m=>Number(m[1])===1200),'keep the source 12pt text size');
+ const size=await sldSz(zip);assert.equal(size.cx,1000*12700);assert.equal(size.cy,800*12700);
  const pages=inspectRenderedText(path.join(output,'wide.pptx'));
  const words=pages.flatMap(p=>p.words);assert.equal(words.reduce((n,w)=>n+(w.text.match(/W/g)||[]).length,0),560);assert.match(words.map(w=>w.text).join(' '),/BOTTOM END MARKER/);
  const geometry=assertSeparatedLines(pages);
+ for(const page of geometry)for(const line of page.lines)assert.ok(line.left>=18&&line.left<=22,`each line starts at the source x=20pt, got ${line.left}`);
  await fs.writeFile(path.join(output,'wide-geometry.json'),JSON.stringify(geometry,null,2));
 });
-test('F1: wide Latin and Korean text reflows over slides with all characters and readable spacing',async()=>{
+test('F1: wide Latin and Korean text keeps source size and stays inside the source-sized slide',async()=>{
  const input=await PDFDocument.create();input.registerFontkit(fontkit);
  input.setCreationDate(new Date('2000-01-01T00:00:00Z'));input.setModificationDate(new Date('2000-01-01T00:00:00Z'));
  const font=await input.embedFont(await fs.readFile(new URL('../public/vendor/zetaoffice/2026-10-07/NanumGothic-Regular.ttf',import.meta.url)),{subset:false});
@@ -76,7 +90,8 @@ test('F1: wide Latin and Korean text reflows over slides with all characters and
  sourceLines.forEach((text,i)=>sheet.drawText(text,{x:40,y:950-i*60,size:14,font}));
  const buffer=Buffer.from(await input.save());await fs.writeFile(path.join(output,'mixed-input.pdf'),buffer);
  await start({name:'mixed-input.pdf',mimeType:'application/pdf',buffer},'pptx');const bytes=await download('mixed.pptx');const zip=await JSZip.loadAsync(bytes);
- const slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));assert.ok(slides.length>1,'wrapped long content must paginate');
+ const slides=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));assert.equal(slides.length,1,'one source page becomes one slide at the source page size');
+ const size=await sldSz(zip);assert.equal(size.cx,2500*12700);assert.equal(size.cy,1000*12700);
  const xml=(await Promise.all(slides.map(n=>zip.file(n).async('string')))).join('');
  const sizes=[...xml.matchAll(/<a:rPr\b[^>]*\bsz="(\d+)"/g)];assert.ok(sizes.length>0&&sizes.every(m=>Number(m[1])===1400));
  const pages=inspectRenderedText(path.join(output,'mixed.pptx'));
@@ -88,7 +103,7 @@ for(const format of ['pptx','hwpx']){
  test('F2: corrupt JPEG fails '+format+' explicitly, without a partial download',async()=>{
   await start('review-badimage.pdf',format);
   const alerts=await page.getByRole('alert').allTextContents();
-  assert.ok(alerts.some(message=>/image.*(decode|decod)|decod.*image/i.test(message)),JSON.stringify({alerts,downloads:await page.getByTestId('pdf-download').count()}));
+  assert.ok(alerts.some(message=>/could not (read|decode) an image/i.test(message)),JSON.stringify({alerts,downloads:await page.getByTestId('pdf-download').count()}));
   assert.equal(await page.getByTestId('pdf-download').count(),0);
  });
  test('F2: a valid image still survives '+format+' after rejection',async()=>{

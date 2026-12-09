@@ -65,6 +65,7 @@ interface ControlLayout {
   controlIdx?: number;
   parentParaIdx?: number;
   cellPath?: CellPathStep[];
+  stableIndex?: number[];
   headerFooter?: { kind?: "header" | "footer"; outerParaIdx?: number; outerControlIdx?: number };
   rowCount?: number;
   colCount?: number;
@@ -74,9 +75,10 @@ interface ControlLayout {
 type TableStory = "body" | "header" | "footer";
 
 interface TableAncestor {
-  tableNumber: number;
-  row: number;
-  col: number;
+  kind: "table" | "textbox";
+  tableNumber?: number;
+  row?: number;
+  col?: number;
 }
 
 interface ResolvedTable {
@@ -87,6 +89,8 @@ interface ResolvedTable {
   nested: boolean;
   cellPath?: CellPathStep[];
   cells?: TableCellBox[];
+  expectedRowCount?: number;
+  expectedColCount?: number;
 }
 
 interface TableReadTarget {
@@ -99,6 +103,8 @@ interface TableReadTarget {
   cells: TableCellBox[];
   tableNumber: number;
   ancestors: TableAncestor[];
+  expectedRowCount?: number;
+  expectedColCount?: number;
 }
 
 interface TableRecord {
@@ -258,6 +264,10 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
   const counters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
   const pending: ResolvedTable[] = [];
   if (!readBody && !readHeader) return { body, headerFooter };
+  // Resolve every table on every page first so the parent test below can look
+  // at the whole document, then process in page order. The order in which table
+  // numbers are assigned is unchanged: page order, outer table before inner.
+  const resolved: ResolvedTable[] = [];
   for (let page = 0; page < document.pageCount(); page += 1) {
     const layout = parseJson<{ controls?: ControlLayout[] }>(document.getPageControlLayout(page), "page control layout");
     for (const control of layout.controls ?? []) {
@@ -268,9 +278,13 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
       const key = tableKey(target);
       if (seen.has(key)) continue;
       seen.add(key);
-      process(target);
-      drain();
+      resolved.push(target);
     }
+  }
+  const tableKeys = new Set(resolved.map(tableKey));
+  for (const target of resolved) {
+    process(target);
+    drain();
   }
   drain();
   if (pending.length) throw new StructureReadError("칸 안 표의 바깥 표 주소를 찾지 못했습니다.");
@@ -279,6 +293,8 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
   function resolveTable(control: ControlLayout): ResolvedTable {
     const section = requireIndex(control.secIdx, "구역");
     const controlIndex = requireIndex(control.controlIdx, "컨트롤");
+    const expectedRowCount = finiteIndex(control.rowCount);
+    const expectedColCount = finiteIndex(control.colCount);
     if (control.headerFooter) {
       const outerPara = requireIndex(control.headerFooter.outerParaIdx, "머리말·꼬리말 바깥 문단");
       const outerControl = requireIndex(control.headerFooter.outerControlIdx, "머리말·꼬리말 바깥 컨트롤");
@@ -293,6 +309,8 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
         nested,
         cellPath: control.cellPath,
         cells: control.cells,
+        expectedRowCount,
+        expectedColCount,
       };
     }
     if (control.cellPath) {
@@ -303,13 +321,35 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
         path: [...control.cellPath, { controlIndex }],
         nested: true,
         cellPath: control.cellPath,
+        expectedRowCount,
+        expectedColCount,
       };
     }
-    return { story: "body", section, parentPara: requireIndex(control.paraIdx, "문단"), path: [{ controlIndex }], nested: false };
+    const stable = control.stableIndex;
+    if (stable && stable.length >= 6) {
+      // rhwp omits cellPath/parentParaIdx for a table directly inside a text
+      // box, but its public stableIndex still carries the container chain
+      // `[section, paragraph, (control, cell, cellParagraph) × k, control]`.
+      if ((stable.length - 3) % 3 !== 0) throw new StructureReadError("글상자 안 표의 안정 주소 모양을 읽지 못했습니다.");
+      const containerPath = parseStableContainerPath(stable, section, requireIndex(control.paraIdx, "문단"), controlIndex);
+      return {
+        story: "body",
+        section,
+        parentPara: stable[1],
+        path: [...containerPath, { controlIndex }],
+        nested: true,
+        cellPath: containerPath,
+        expectedRowCount,
+        expectedColCount,
+      };
+    }
+    return { story: "body", section, parentPara: requireIndex(control.paraIdx, "문단"), path: [{ controlIndex }], nested: false,
+      expectedRowCount, expectedColCount };
   }
 
   function process(target: ResolvedTable) {
-    if (target.nested && !records.has(parentKey(target))) {
+    const parent = immediateParentKey(target);
+    if (parent && !records.has(parent)) {
       pending.push(target);
       return;
     }
@@ -322,7 +362,8 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
       changed = false;
       const remaining: ResolvedTable[] = [];
       for (const target of pending) {
-        if (!records.has(parentKey(target))) {
+        const parent = immediateParentKey(target);
+        if (parent && !records.has(parent)) {
           remaining.push(target);
           continue;
         }
@@ -348,31 +389,41 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
     else headerFooter.push(table);
   }
 
+  /** Walks every container step outer→inner. A step whose prefix path is a
+   * table is a table cell; any other container step is a text box. */
   function collectAncestors(target: ResolvedTable): TableAncestor[] {
     if (!target.nested) return [];
     const ancestors: TableAncestor[] = [];
-    let path = target.path;
-    while (true) {
-      const parentPath = parentPathOf(path);
-      const parent = records.get(tableKey({ ...target, path: parentPath }));
+    const firstStep = target.story === "body" ? 0 : 1; // header/footer prefix is a story control, not a text box
+    for (let step = firstStep; step < target.path.length - 1; step += 1) {
+      const container = target.path[step];
+      const key = tableKey({ ...target, path: prefixPathOf(target.path, step) });
+      if (!tableKeys.has(key)) {
+        ancestors.push({ kind: "textbox" });
+        continue;
+      }
+      const parent = records.get(key);
       if (!parent) throw new StructureReadError("칸 안 표의 바깥 표 번호를 찾지 못했습니다.");
-      const cellStep = path[path.length - 2];
-      if (cellStep.cellIndex === undefined) throw new StructureReadError("칸 안 표의 바깥 표 칸 번호를 찾지 못했습니다.");
-      const cell = parent.cells.find((item) => item.cellIdx === cellStep.cellIndex);
+      if (container.cellIndex === undefined) throw new StructureReadError("칸 안 표의 바깥 표 칸 번호를 찾지 못했습니다.");
+      const cell = parent.cells.find((item) => item.cellIdx === container.cellIndex);
       if (!cell) throw new StructureReadError("칸 안 표가 든 바깥 표 칸을 찾지 못했습니다.");
-      ancestors.unshift({ tableNumber: parent.number, row: cell.row, col: cell.col });
-      if (!parent.nested) break;
-      path = parentPath;
+      ancestors.push({ kind: "table", tableNumber: parent.number, row: cell.row, col: cell.col });
     }
     return ancestors;
   }
 
-  function parentKey(target: ResolvedTable) {
-    return tableKey({ ...target, path: parentPathOf(target.path) });
+  /** The path that addresses the container control at `step` itself. */
+  function prefixPathOf(path: TablePathStep[], step: number): TablePathStep[] {
+    return [...path.slice(0, step), { controlIndex: path[step].controlIndex }];
   }
 
-  function parentPathOf(path: TablePathStep[]): TablePathStep[] {
-    return [...path.slice(0, -2), { controlIndex: path[path.length - 2].controlIndex }];
+  /** Only the innermost table container needs to be read first; a table inside
+   * a text box has no parent table to wait for. */
+  function immediateParentKey(target: ResolvedTable) {
+    if (target.path.length < 2) return undefined;
+    const step = target.path[target.path.length - 2];
+    const key = tableKey({ ...target, path: prefixPathOf(target.path, target.path.length - 2) });
+    return tableKeys.has(key) ? key : undefined;
   }
 
   function tableKey(target: ResolvedTable) {
@@ -380,15 +431,42 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
   }
 }
 
+function parseStableContainerPath(stable: number[], section: number, paragraph: number, controlIndex: number): CellPathStep[] {
+  if (stable[0] !== section || stable[1] !== paragraph || stable[stable.length - 1] !== controlIndex) {
+    throw new StructureReadError("글상자 안 표의 안정 주소가 쪽 개체 목록과 맞지 않습니다.");
+  }
+  const steps: CellPathStep[] = [];
+  for (let offset = 2; offset < stable.length - 1; offset += 3) {
+    const containerControl = stable[offset], cellIndex = stable[offset + 1], cellParaIndex = stable[offset + 2];
+    if (![containerControl, cellIndex, cellParaIndex].every(Number.isFinite)) {
+      throw new StructureReadError("글상자 안 표의 안정 주소 값을 읽지 못했습니다.");
+    }
+    steps.push({ controlIndex: containerControl, cellIndex, cellParaIndex });
+  }
+  return steps;
+}
+
 function requireIndex(value: number | undefined, label: string) {
   if (typeof value !== "number" || !Number.isFinite(value)) throw new StructureReadError(`표의 ${label} 번호를 읽지 못했습니다.`);
   return value;
+}
+
+function finiteIndex(value: number | undefined) {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 function readTable(document: HwpDocument, target: TableReadTarget, index: number): HwpTable {
   const { story, section, parentPara, path, nested, cellPath, ancestors, tableNumber } = target;
   const pathJson = JSON.stringify(path);
   const dimensions = parseJson<{ rowCount?: number; colCount?: number }>(document.getTableDimensionsByPath(section, parentPara, pathJson), "table dimensions");
+  // Compare the addressable table with the page object list so a misread path
+  // cannot silently read a different table that happens to sit in the body.
+  if (target.expectedRowCount !== undefined && dimensions.rowCount !== undefined && dimensions.rowCount !== target.expectedRowCount) {
+    throw new StructureReadError(`표 주소의 행 수가 쪽 개체 목록(${target.expectedRowCount})과 다릅니다.`);
+  }
+  if (target.expectedColCount !== undefined && dimensions.colCount !== undefined && dimensions.colCount !== target.expectedColCount) {
+    throw new StructureReadError(`표 주소의 열 수가 쪽 개체 목록(${target.expectedColCount})과 다릅니다.`);
+  }
   const rowCount = Math.max(1, dimensions.rowCount ?? 1);
   const colCount = Math.max(1, dimensions.colCount ?? 1);
   const baseLocation = tableBaseLocation(story, section, tableNumber);
@@ -443,8 +521,17 @@ function tableBaseLocation(story: TableStory, section: number, tableNumber: numb
 function tableLocation(story: TableStory, section: number, tableNumber: number, ancestors: TableAncestor[]) {
   const base = tableBaseLocation(story, section, tableNumber);
   if (!ancestors.length) return base;
-  const last = ancestors[ancestors.length - 1];
-  const chain = ancestors.map((ancestor) => ancestor.tableNumber).join(" > ");
+  const tables = ancestors.filter((ancestor): ancestor is TableAncestor & { tableNumber: number; row: number; col: number } => ancestor.kind === "table");
+  const inTextBox = ancestors.some((ancestor) => ancestor.kind === "textbox");
+  if (!tables.length) return L(`${base} (글상자 안)`, `${base} (inside a text box)`);
+  const last = tables[tables.length - 1];
+  const chain = tables.map((ancestor) => ancestor.tableNumber).join(" > ");
+  if (inTextBox) {
+    return L(
+      `${base} (글상자 안 바깥 표 ${chain} 안, ${last.row + 1}행 ${last.col + 1}열 칸)`,
+      `${base} (in a text box, inside Table ${chain}, row ${last.row + 1}, column ${last.col + 1})`,
+    );
+  }
   return L(
     `${base} (바깥 표 ${chain} 안, ${last.row + 1}행 ${last.col + 1}열 칸)`,
     `${base} (inside Table ${chain}, row ${last.row + 1}, column ${last.col + 1})`,

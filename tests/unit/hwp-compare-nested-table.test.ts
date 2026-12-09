@@ -11,6 +11,8 @@ const NESTED_BEFORE_SHA256 = 'b49a231ef552632d93b288bd80a52e751ea281fdf1308521eb
 const NESTED_AFTER_SHA256 = '475f4b4549c428f988867d1971b71c676d72fbb081ecd337e4cf0fdcfd4a02e6';
 const HEADER_BEFORE_SHA256 = 'a6a613e2ed2f8f4357a222bae8c9ca19746531654b49fa8dcf9252e62be70874';
 const HEADER_AFTER_SHA256 = '5a86d2094aecc8b67ecac50346c45981d6fad9d91d3eb83b8f2aaa1c1657510d';
+const TEXTBOX_BEFORE_SHA256 = 'fab783da4918de7fd7e5ec5040ab52a9b67f601982b5345281f287254566536d';
+const TEXTBOX_AFTER_SHA256 = 'e37d84bf230020b9a96cbaa8e41969f31744b5f094bedb7545121a8bb14f6765';
 
 function pinnedFixture(relativePath: string, expectedSha256: string) {
   const encoded = fs.readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -27,6 +29,8 @@ const before = pinnedFixture('../fixtures/document-compare/hwp-nested-table-befo
 const after = pinnedFixture('../fixtures/document-compare/hwp-nested-table-after.hwp.b64', NESTED_AFTER_SHA256);
 const headerBefore = pinnedFixture('../fixtures/document-compare/hwp-header-table-before.hwp.b64', HEADER_BEFORE_SHA256);
 const headerAfter = pinnedFixture('../fixtures/document-compare/hwp-header-table-after.hwp.b64', HEADER_AFTER_SHA256);
+const textboxBefore = pinnedFixture('../fixtures/document-compare/hwp-textbox-table-before.hwp.b64', TEXTBOX_BEFORE_SHA256);
+const textboxAfter = pinnedFixture('../fixtures/document-compare/hwp-textbox-table-after.hwp.b64', TEXTBOX_AFTER_SHA256);
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hwp-compare-nested-table-'));
 const bundle = path.join(directory, 'worker.mjs');
@@ -138,4 +142,20 @@ test('a header table is read from the header/footer address and its changed cell
   assert.ok(view, 'the header table record is part of the header/footer comparison');
   assert.match(view.beforeLocation, /1구역 머리말 표 1/);
   assert.match(view.afterLocation, /1구역 머리말 표 1/);
+});
+
+test('a table inside a text box is read by its stable path and its changed cell is compared', async () => {
+  const message = await runPair(textboxBefore, textboxAfter, { beforeName: 'textbox-before.hwp', afterName: 'textbox-after.hwp' });
+  assert.equal(message.type, 'result', JSON.stringify(message));
+  const result = message.result[0].result;
+
+  const change = result.changes.find((item: any) => item.section === 'table' && item.after.includes('바뀜'));
+  assert.ok(change, JSON.stringify(result.changes));
+  assert.equal(change.before, 'BOX');
+  assert.equal(change.after, 'BOX 바뀜');
+
+  const view = result.views.document.find((item: any) => item.blockType === 'table');
+  assert.ok(view, 'the text-box table is part of the body comparison');
+  assert.match(view.beforeLocation, /글상자 안/);
+  assert.match(view.afterLocation, /글상자 안/);
 });
