@@ -2,12 +2,15 @@
 // Generates the pinned HWP fixture for a table inside a text box, used by
 // tests/unit/hwp-compare-nested-table.test.ts.
 //
-// Source document: rhwp repository sample
+// Source document: a synthetic HWP5 regression reproduction contributed to
+// rhwp (upstream commits cea98352 / 68fcb7e1), pinned at rhwp commit c5208776
+// (v0.9.2 tag), MIT License, as
 //   samples/textbox_tb_table/textbox_tb_table_top_v0_text.hwp
-// at rhwp commit c5208776 (v0.9.2 tag), MIT License.
-// The sample is a real regression reproduction contributed to rhwp; it contains
-// a table directly inside a text box, which rhwp 0.9.2 reports with a
-// `stableIndex` container path but without `cellPath`/`parentParaIdx`.
+// It contains a table directly inside a text box, which rhwp 0.9.2 reports with
+// a `stableIndex` container path but without `cellPath`/`parentParaIdx`.
+// The Hancom-authored rhwp sample table-in-tbox.hwp shows the same layout output
+// and was checked locally, but is not vendored here because it has no stated
+// license.
 //
 // `before` is the source document unchanged. `after` inserts one run of text
 // into the cell of the text-box table through the public path API
