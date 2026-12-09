@@ -10,6 +10,8 @@
 // The text-box pair differs by one line of text inside a text box ("ANCHOR").
 // The caption source has four table captions ("A 캡션" … "D 캡션"); `after` changes
 // the second one to "B 캡션 바뀜" through the public path API, then exports HWP.
+// The same caption source also gets a footnote whose text contains a tab; `after`
+// appends " 바뀜". That pair reproduces rhwp's raw-control-character footnote JSON.
 //
 // Run: node scripts/generate-hwp-container-text-fixtures.mjs <textbox-before.hwp> <textbox-after.hwp> <captioned-host.hwp>
 //   or set RHWP_TEXTBOX_BEFORE, RHWP_TEXTBOX_AFTER and RHWP_CAPTION_SOURCE.
@@ -66,6 +68,54 @@ function verifyCaption(bytes, expected) {
 verifyCaption(captionBefore, "B 캡션");
 verifyCaption(captionAfter, "B 캡션 바뀜");
 
+// A footnote whose text contains a tab: rhwp v0.9.2's `note_info_json`
+// (`src/document_core/commands/footnote_ops.rs:815-818`) leaves the raw U+0009
+// inside the JSON string, so `getFootnoteInfo()` returns text that a plain
+// JSON.parse rejects. The pair proves the comparison reads such notes without
+// losing the tab. Body paragraph 1 of captioned-host-2020.hwp is "L 앞 글".
+const NOTE_PARAGRAPH = 1;
+const noteBefore = (() => {
+  const document = new HwpDocument(new Uint8Array(captionBefore));
+  try {
+    const footnote = JSON.parse(document.insertFootnote(0, NOTE_PARAGRAPH, document.getParagraphLength(0, NOTE_PARAGRAPH)));
+    if (!footnote.ok) throw new Error(`rhwp rejected the footnote insert: ${JSON.stringify(footnote)}`);
+    const text = JSON.parse(document.insertTextInFootnote(0, NOTE_PARAGRAPH, footnote.controlIdx, 0, 0, "항목\t설명"));
+    if (!text.ok) throw new Error(`rhwp rejected the footnote text: ${JSON.stringify(text)}`);
+    return document.exportHwp();
+  } finally {
+    document.free();
+  }
+})();
+
+function rawFootnote(bytes) {
+  const reopened = new HwpDocument(new Uint8Array(bytes));
+  try {
+    return reopened.getFootnoteInfo(0, NOTE_PARAGRAPH, 0);
+  } finally {
+    reopened.free();
+  }
+}
+
+if (!/\t/.test(rawFootnote(noteBefore))) {
+  throw new Error("the exported HWP no longer keeps a raw tab in getFootnoteInfo; the fixture would not reproduce the rhwp defect.");
+}
+
+const noteAfter = (() => {
+  const document = new HwpDocument(new Uint8Array(noteBefore));
+  try {
+    // rhwp clamps the offset to the footnote paragraph end.
+    const text = JSON.parse(document.insertTextInFootnote(0, NOTE_PARAGRAPH, 0, 0, 999999, " 바뀜"));
+    if (!text.ok) throw new Error(`rhwp rejected the footnote append: ${JSON.stringify(text)}`);
+    return document.exportHwp();
+  } finally {
+    document.free();
+  }
+})();
+
+if (!/바뀜/.test(rawFootnote(noteAfter)) || !/\t/.test(rawFootnote(noteAfter))) {
+  throw new Error("the edited HWP lost the tab or the appended text in getFootnoteInfo.");
+}
+
 function write(name, bytes) {
   fs.writeFileSync(new URL(name, OUT_DIR), `${Buffer.from(bytes).toString("base64")}\n`);
   console.log(`${name} sha256=${createHash("sha256").update(bytes).digest("hex")} bytes=${bytes.length}`);
@@ -75,3 +125,5 @@ write("hwp-textbox-text-before.hwp.b64", fs.readFileSync(beforePath));
 write("hwp-textbox-text-after.hwp.b64", fs.readFileSync(afterPath));
 write("hwp-caption-before.hwp.b64", captionBefore);
 write("hwp-caption-after.hwp.b64", captionAfter);
+write("hwp-note-tab-before.hwp.b64", noteBefore);
+write("hwp-note-tab-after.hwp.b64", noteAfter);

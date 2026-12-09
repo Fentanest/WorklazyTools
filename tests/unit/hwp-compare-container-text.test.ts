@@ -11,6 +11,8 @@ const TEXTBOX_TEXT_BEFORE_SHA256 = '3e44d6a67a1ea2b146c24d104c902ce79d0d194b1338
 const TEXTBOX_TEXT_AFTER_SHA256 = 'fab783da4918de7fd7e5ec5040ab52a9b67f601982b5345281f287254566536d';
 const CAPTION_BEFORE_SHA256 = '98e404df1f68231175f72edf576c235d2cafd7e9d3bc9fd10035c43834574636';
 const CAPTION_AFTER_SHA256 = '6309a0f5b05d78fa3f265aaaef8468d8cec598673dabb36f8f5eef721a6d5605';
+const NOTE_TAB_BEFORE_SHA256 = '1991665edf68f26d5fbdd31c17bf0d8b3714f5f36677557508739bbcc5949a40';
+const NOTE_TAB_AFTER_SHA256 = 'b337425e04090939633faf145754367523a50563ffe9a9f47f274445f430099d';
 
 function pinnedFixture(relativePath: string, expectedSha256: string) {
   const encoded = fs.readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -27,6 +29,8 @@ const textboxBefore = pinnedFixture('../fixtures/document-compare/hwp-textbox-te
 const textboxAfter = pinnedFixture('../fixtures/document-compare/hwp-textbox-text-after.hwp.b64', TEXTBOX_TEXT_AFTER_SHA256);
 const captionBefore = pinnedFixture('../fixtures/document-compare/hwp-caption-before.hwp.b64', CAPTION_BEFORE_SHA256);
 const captionAfter = pinnedFixture('../fixtures/document-compare/hwp-caption-after.hwp.b64', CAPTION_AFTER_SHA256);
+const noteTabBefore = pinnedFixture('../fixtures/document-compare/hwp-note-tab-before.hwp.b64', NOTE_TAB_BEFORE_SHA256);
+const noteTabAfter = pinnedFixture('../fixtures/document-compare/hwp-note-tab-after.hwp.b64', NOTE_TAB_AFTER_SHA256);
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hwp-compare-container-text-'));
 const bundle = path.join(directory, 'worker.mjs');
@@ -112,4 +116,15 @@ test('text-box text is compared even when the tables option is off', async () =>
   const result = message.result[0].result;
   const change = result.changes.find((item: any) => item.after.includes('ANCHOR'));
   assert.ok(change, JSON.stringify(result.changes));
+});
+
+test('a footnote text containing a tab is compared instead of failing the structure stage', async () => {
+  const message = await runPair(noteTabBefore, noteTabAfter, { beforeName: 'note-tab-before.hwp', afterName: 'note-tab-after.hwp' });
+  assert.equal(message.type, 'result', JSON.stringify(message));
+  const result = message.result[0].result;
+
+  const change = result.changes.find((item: any) => item.section === 'note' && item.after.includes('바뀜'));
+  assert.ok(change, JSON.stringify(result.changes));
+  assert.match(change.before, /\t/, 'the tab in the note text is kept');
+  assert.match(change.after, /바뀜/);
 });

@@ -334,8 +334,12 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
         }
         continue;
       }
-      // A story-level step (header/footer) was already handled; any other area is
-      // not a paragraph address we know how to read.
+      // Any paragraph whose container kind this reader does not know would be
+      // dropped silently, so fail loudly instead.
+      throw new StructureReadError(L(
+        `알 수 없는 컨테이너 문단(area=${last.area ?? "?"})을 만났습니다.`,
+        `Unknown container paragraph (area=${last.area ?? "?"}) was encountered.`,
+      ));
     }
 
     validateTableWalk(tableRead, walkTableStories, unreadableTableKeys, options);
@@ -856,6 +860,54 @@ function noteGroupKey(entry: ControlWalkEntry, path: ControlPathStep[]) {
   return `${entry.section}|${entry.para}|${JSON.stringify(path.slice(0, -1).map((step) => stepWithDefinedAddress(step)))}|${last.controlIndex}|${last.area}`;
 }
 
+/** rhwp v0.9.2 (and main) `src/document_core/commands/footnote_ops.rs:815-818`
+ * `note_info_json` escapes only `\` and `"` in this response and leaves raw
+ * control characters (tab U+0009 and friends) inside the JSON strings, so a
+ * plain `JSON.parse` fails with "Bad control character in string literal".
+ * Repair exactly that known defect, losslessly: only raw U+0000–U+001F inside
+ * string literals become \uXXXX; characters outside strings and existing
+ * escapes are untouched. Once upstream escapes control characters, remove this
+ * and go back to `parseJson`. Do not use it for other rhwp responses. */
+function parseRhwpNoteInfo(response: string) {
+  let repaired = "";
+  let inString = false;
+  for (let index = 0; index < response.length; index += 1) {
+    const char = response[index];
+    if (!inString) {
+      if (char === "\"") inString = true;
+      repaired += char;
+      continue;
+    }
+    if (char === "\\") {
+      // Keep an existing escape pair exactly as it is.
+      repaired += char;
+      if (index + 1 < response.length) {
+        index += 1;
+        repaired += response[index];
+      }
+      continue;
+    }
+    if (char === "\"") {
+      inString = false;
+      repaired += char;
+      continue;
+    }
+    const code = char.charCodeAt(0);
+    if (code <= 0x1f) {
+      repaired += `\\u${code.toString(16).padStart(4, "0")}`;
+      continue;
+    }
+    repaired += char;
+  }
+  let parsed: { ok?: boolean; number?: number; texts?: string[]; paraCount?: number };
+  try {
+    parsed = JSON.parse(repaired) as typeof parsed;
+  } catch {
+    throw new StructureReadError(L("footnote info 응답을 해석하지 못했습니다.", "footnote info response could not be read."));
+  }
+  return parsed;
+}
+
 function readNote(document: HwpDocument, entry: ControlWalkEntry, options: HwpCompareOptions, numbering: ContainerNumbering, tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>): HwpParagraph {
   const path = entry.path;
   const last = path[path.length - 1];
@@ -863,7 +915,7 @@ function readNote(document: HwpDocument, entry: ControlWalkEntry, options: HwpCo
   const response = prefix.length
     ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), last.controlIndex)
     : document.getFootnoteInfo(entry.section, entry.para, last.controlIndex);
-  const info = parseJson<{ ok?: boolean; number?: number; texts?: string[]; paraCount?: number }>(response, "footnote info");
+  const info = parseRhwpNoteInfo(response);
   if (!info.ok) throw new StructureReadError(L("각주·미주 정보를 읽지 못했습니다.", "Footnote or endnote information could not be read."));
   const text = (info.texts ?? []).map(cleanText).filter(Boolean).join("\n");
   const kind = last.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
@@ -889,7 +941,7 @@ function unreadableLabel(document: HwpDocument, entry: ControlWalkEntry, path: C
   const response = prefix.length
     ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), noteStep.controlIndex)
     : document.getFootnoteInfo(entry.section, entry.para, noteStep.controlIndex);
-  const info = parseJson<{ ok?: boolean; number?: number }>(response, "footnote info");
+  const info = parseRhwpNoteInfo(response);
   const number = info.ok && info.number !== undefined ? ` ${info.number}` : "";
   const kind = noteStep.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
   const inner = path.slice(noteIndex + 1).map((step) => {
