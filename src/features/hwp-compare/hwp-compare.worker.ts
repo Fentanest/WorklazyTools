@@ -32,8 +32,61 @@ interface HwpTable extends ComparisonTable {
   section: number;
   paragraph: number;
   control: number;
+  cellPath?: TablePathStep[];
   location: string;
   grid: WordTableCell[][];
+}
+
+/** One step of the rhwp cell path: the control of a table, the cell inside it, and the cell paragraph. */
+interface TablePathStep {
+  controlIndex: number;
+  cellIndex: number;
+  cellParaIndex: number;
+}
+
+interface TableCellBox {
+  cellIdx: number;
+  row: number;
+  col: number;
+  rowSpan?: number;
+  colSpan?: number;
+}
+
+interface RenderNode {
+  type?: string;
+  pi?: number;
+  ci?: number;
+  row?: number;
+  col?: number;
+  children?: RenderNode[];
+}
+
+interface TableAncestor {
+  tableNumber: number;
+  row: number;
+  col: number;
+}
+
+interface TableReadTarget {
+  section: number;
+  parentPara: number;
+  path: TablePathStep[];
+  ancestors: TableAncestor[];
+  tableNumber: number;
+  cells: TableCellBox[];
+}
+
+interface TableWalkState {
+  section: number;
+  parent?: {
+    path: TablePathStep[];
+    parentPara: number;
+    tableNumber: number;
+    ancestors: TableAncestor[];
+    cellIndexes: Map<string, number>;
+  };
+  cell?: { row: number; col: number };
+  opaque: boolean;
 }
 
 interface HwpBlock extends ComparisonBlock {
@@ -44,16 +97,6 @@ interface HwpModel extends ComparisonModel {
   blocks: HwpBlock[];
   headerFooter: HwpParagraph[];
   notes: HwpParagraph[];
-}
-
-interface ControlLayout {
-  type?: string;
-  secIdx?: number;
-  paraIdx?: number;
-  controlIdx?: number;
-  rowCount?: number;
-  colCount?: number;
-  cells?: Array<{ cellIdx: number; row: number; col: number; rowSpan?: number; colSpan?: number }>;
 }
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -76,17 +119,23 @@ worker.onmessage = async (event: MessageEvent<{ pairs: PairPayload[]; options: H
       progress(start + size * 0.38, L(`[${index + 1}/${pairs.length}] ${pair.afterName} 문서 구조를 읽는 중…`, `[${index + 1}/${pairs.length}] Reading the structure of ${pair.afterName}…`));
       const after = parseDocument(pair.afterName, pair.afterBuffer, pair.afterPassword, options);
       progress(start + size * 0.72, L(`[${index + 1}/${pairs.length}] 문단과 표의 대응 관계를 분석하는 중…`, `[${index + 1}/${pairs.length}] Matching paragraphs and tables…`));
-      before.capabilities = documentCapabilities(sniffDocumentFormat(pair.beforeBuffer) === "hwpx" ? "hwpx" : "hwp",before); after.capabilities = documentCapabilities(sniffDocumentFormat(pair.afterBuffer) === "hwpx" ? "hwpx" : "hwp",after);
-      before.provenance = await documentProvenance(pair.beforeBuffer,pair.beforeBuffer);
-      after.provenance = await documentProvenance(pair.afterBuffer,pair.afterBuffer);
-      // Only the page's part of the manifest is kept: HWP has no tracked file to generate from it.
-      results.push({ result: screenResult(compareDocumentModels(pair.beforeName, pair.afterName, before, after, options, currentLanguage)) });
+      try {
+        before.capabilities = documentCapabilities(sniffDocumentFormat(pair.beforeBuffer) === "hwpx" ? "hwpx" : "hwp",before); after.capabilities = documentCapabilities(sniffDocumentFormat(pair.afterBuffer) === "hwpx" ? "hwpx" : "hwp",after);
+        before.provenance = await documentProvenance(pair.beforeBuffer,pair.beforeBuffer);
+        after.provenance = await documentProvenance(pair.afterBuffer,pair.afterBuffer);
+        // Only the page's part of the manifest is kept: HWP has no tracked file to generate from it.
+        results.push({ result: screenResult(compareDocumentModels(pair.beforeName, pair.afterName, before, after, options, currentLanguage)) });
+      } catch (error) {
+        throw asStageError("compare", undefined, error);
+      }
       progress(start + size, L(`[${index + 1}/${pairs.length}] HWP 비교 완료`, `[${index + 1}/${pairs.length}] HWP comparison complete`));
       await yieldToWorker();
     }
     worker.postMessage({ type: "result", result: results });
   } catch (error) {
-    worker.postMessage({ type: "error", error: { message: normalizeError(error) } });
+    const failure = asStageError("compare", undefined, error);
+    logStageError(failure);
+    worker.postMessage({ type: "error", error: { message: userMessage(failure), stage: failure.stage } });
   }
 };
 
@@ -107,10 +156,14 @@ function ensureRhwp() {
 }
 
 function parseDocument(name: string, buffer: ArrayBuffer, password: string | undefined, options: HwpCompareOptions): HwpModel {
-  let document: HwpDocument | undefined;
+  let document: HwpDocument;
   try {
     const bytes = new Uint8Array(buffer);
     document = password ? HwpDocument.openWithPassword(bytes, password) : new HwpDocument(bytes);
+  } catch (error) {
+    throw new CompareStageError("open", name, error);
+  }
+  try {
     const outlineLabels = readOutlineLabels(document);
     const tables = options.tables ? readTables(document) : [];
     const tablesByParagraph = new Map<string, HwpTable[]>();
@@ -136,7 +189,14 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
           });
         }
         for (const table of tablesByParagraph.get(key) ?? []) {
-          blocks.push({ type: "table", nativeSource:{format:"hwp",story:"body",section:table.section,paragraph:table.paragraph,control:table.control}, text: flattenTable(table), format: "", location: table.location, table });
+          blocks.push({
+            type: "table",
+            nativeSource: {format:"hwp",story:"body",section:table.section,paragraph:table.paragraph,control:table.control,...(table.cellPath ? {cellPath: table.cellPath} : {})},
+            text: flattenTable(table),
+            format: "",
+            location: table.location,
+            table,
+          });
         }
       }
     }
@@ -152,13 +212,9 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
     }
     return { blocks, headerFooter, notes, warnings };
   } catch (error) {
-    const message = normalizeError(error);
-    if (/비밀번호|password|encrypted|암호/i.test(message)) {
-      throw new Error(L(`${name}: 암호로 보호된 문서입니다. 파일 목록의 암호 입력란에 열기 암호를 입력해 주세요.`, `${name}: this document is password-protected. Enter its open password in the file list.`));
-    }
-    throw new Error(`${name}: ${message}`);
+    throw asStageError("structure", name, error);
   } finally {
-    document?.free();
+    document.free();
   }
 }
 
@@ -174,46 +230,112 @@ function readOutlineLabels(document: HwpDocument) {
 
 function readTables(document: HwpDocument) {
   const tables: HwpTable[] = [];
-  const seen = new Set<string>();
+  const tableNumbers = new Map<string, number>();
+  const cellCache = new Map<string, TableCellBox[]>();
   for (let page = 0; page < document.pageCount(); page += 1) {
-    const layout = safeJson<{ controls?: ControlLayout[] }>(document.getPageControlLayout(page), {});
-    for (const control of layout.controls ?? []) {
-      if (control.type !== "table" || control.secIdx === undefined || control.paraIdx === undefined || control.controlIdx === undefined) continue;
-      const key = `${control.secIdx}:${control.paraIdx}:${control.controlIdx}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      tables.push(readTable(document, control, tables.length));
-    }
+    const pageInfo = parseJson<{ sectionIndex?: number }>(document.getPageInfo(page), "page info");
+    const section = pageInfo.sectionIndex ?? 0;
+    const tree = parseJson<RenderNode>(document.getPageRenderTree(page), "render tree");
+    const body = (tree.children ?? []).find((node) => node.type === "Body");
+    if (!body) continue;
+    for (const child of body.children ?? []) visit(child, { section, opaque: false });
   }
   return tables;
+
+  function visit(node: RenderNode, state: TableWalkState) {
+    if (node.type === "Table") {
+      if (state.opaque || (state.parent && !state.cell)) throw new StructureReadError("본문 문단·표 칸 밖의 그릇 안에 든 표는 원문 위치를 확인할 수 없습니다.");
+      readRenderTable(node, state);
+      return;
+    }
+    if (node.type === "Cell") {
+      if (!state.parent) throw new StructureReadError("표 밖에서 표 칸을 발견했습니다.");
+      const cell = { row: node.row ?? 0, col: node.col ?? 0 };
+      for (const child of node.children ?? []) visit(child, { ...state, cell });
+      return;
+    }
+    const allowedContainer = !state.opaque && !state.parent && node.type === "Column";
+    const opaque = state.opaque || !allowedContainer;
+    for (const child of node.children ?? []) visit(child, { ...state, opaque });
+  }
+
+  function readRenderTable(node: RenderNode, state: TableWalkState) {
+    const ci = requireIndex(node.ci, "컨트롤");
+    const pi = requireIndex(node.pi, "문단");
+    let path: TablePathStep[];
+    let parentPara: number;
+    let ancestors: TableAncestor[];
+    if (state.parent) {
+      const cell = state.cell!;
+      const cellIndex = state.parent.cellIndexes.get(`${cell.row}:${cell.col}`);
+      if (cellIndex === undefined) throw new StructureReadError(`표 ${state.parent.tableNumber}의 ${cell.row + 1}행 ${cell.col + 1}열 칸 번호를 찾지 못했습니다.`);
+      path = [
+        ...state.parent.path.slice(0, -1),
+        { ...state.parent.path[state.parent.path.length - 1], cellIndex, cellParaIndex: pi },
+        { controlIndex: ci, cellIndex: 0, cellParaIndex: 0 },
+      ];
+      parentPara = state.parent.parentPara;
+      ancestors = [...state.parent.ancestors, { tableNumber: state.parent.tableNumber, row: cell.row, col: cell.col }];
+    } else {
+      path = [{ controlIndex: ci, cellIndex: 0, cellParaIndex: 0 }];
+      parentPara = pi;
+      ancestors = [];
+    }
+    const key = `${state.section}|${parentPara}|${JSON.stringify(path)}`;
+    let cells = cellCache.get(key);
+    if (!cells) {
+      cells = parseJson<TableCellBox[]>(document.getTableCellBboxesByPath(state.section, parentPara, JSON.stringify(path)), "table cells");
+      cellCache.set(key, cells);
+    }
+    const cellIndexes = new Map(cells.map((cell) => [`${cell.row}:${cell.col}`, cell.cellIdx]));
+    let tableNumber = tableNumbers.get(key);
+    if (tableNumber === undefined) {
+      tableNumber = tables.length + 1;
+      tableNumbers.set(key, tableNumber);
+      tables.push(readTable(document, { section: state.section, parentPara, path, ancestors, tableNumber, cells }, tables.length));
+    }
+    const childState: TableWalkState = {
+      section: state.section,
+      parent: { path, parentPara, tableNumber, ancestors, cellIndexes },
+      opaque: false,
+    };
+    for (const child of node.children ?? []) visit(child, childState);
+  }
 }
 
-function readTable(document: HwpDocument, control: ControlLayout, index: number): HwpTable {
-  const section = control.secIdx!;
-  const paragraph = control.paraIdx!;
-  const controlIndex = control.controlIdx!;
-  const dimensions = safeJson<{ rowCount?: number; colCount?: number }>(document.getTableDimensions(section, paragraph, controlIndex), {});
-  const rowCount = Math.max(1, control.rowCount ?? dimensions.rowCount ?? 1);
-  const colCount = Math.max(1, control.colCount ?? dimensions.colCount ?? 1);
-  const allCells = safeJson<Array<{ cellIdx: number; row: number; col: number; rowSpan?: number; colSpan?: number }>>(document.getTableCellBboxes(section, paragraph, controlIndex), []);
-  const cells = allCells.length ? allCells : control.cells ?? [];
-  const grid: WordTableCell[][] = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => emptyCell(L(`표 ${index + 1} ${row + 1}행 ${col + 1}열`, `Table ${index + 1}, row ${row + 1}, column ${col + 1}`))));
+function requireIndex(value: number | undefined, label: string) {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new StructureReadError(`표의 ${label} 번호를 읽지 못했습니다.`);
+  return value;
+}
 
-  for (const cell of cells) {
+function readTable(document: HwpDocument, target: TableReadTarget, index: number): HwpTable {
+  const { section, parentPara, path, ancestors, tableNumber } = target;
+  const pathJson = JSON.stringify(path);
+  const dimensions = parseJson<{ rowCount?: number; colCount?: number }>(document.getTableDimensionsByPath(section, parentPara, pathJson), "table dimensions");
+  const rowCount = Math.max(1, dimensions.rowCount ?? 1);
+  const colCount = Math.max(1, dimensions.colCount ?? 1);
+  const grid: WordTableCell[][] = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => emptyCell(L(`표 ${tableNumber} ${row + 1}행 ${col + 1}열`, `Table ${tableNumber}, row ${row + 1}, column ${col + 1}`))));
+  const cellParagraphPath = (cellIndex: number, cellParagraph: number) => JSON.stringify([
+    ...path.slice(0, -1),
+    { ...path[path.length - 1], cellIndex, cellParaIndex: cellParagraph },
+  ]);
+
+  for (const cell of target.cells) {
     const paragraphs: string[] = [];
     const formats: unknown[] = [];
-    const paragraphCount = document.getCellParagraphCount(section, paragraph, controlIndex, cell.cellIdx);
+    const paragraphCount = document.getCellParagraphCountByPath(section, parentPara, cellParagraphPath(cell.cellIdx, 0));
     for (let cellParagraph = 0; cellParagraph < paragraphCount; cellParagraph += 1) {
-      const length = document.getCellParagraphLength(section, paragraph, controlIndex, cell.cellIdx, cellParagraph);
-      paragraphs.push(cleanText(document.getTextInCell(section, paragraph, controlIndex, cell.cellIdx, cellParagraph, 0, length)));
-      try { formats.push(safeJson(document.getCellParaPropertiesAt(section, paragraph, controlIndex, cell.cellIdx, cellParagraph), {})); } catch { /* 지원되지 않는 셀 서식은 건너뜁니다. */ }
+      const paragraphPath = cellParagraphPath(cell.cellIdx, cellParagraph);
+      const length = document.getCellParagraphLengthByPath(section, parentPara, paragraphPath);
+      paragraphs.push(cleanText(document.getTextInCellByPath(section, parentPara, paragraphPath, 0, length)));
+      try { formats.push(safeJson(document.getCellParaPropertiesAtByPath(section, parentPara, paragraphPath), {})); } catch { /* 지원되지 않는 셀 서식은 건너뜁니다. */ }
       if (length > 0) {
-        try { formats.push(safeJson(document.getCellCharPropertiesAt(section, paragraph, controlIndex, cell.cellIdx, cellParagraph, 0), {})); } catch { /* 동일 */ }
+        try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, parentPara, paragraphPath, 0), {})); } catch { /* 동일 */ }
       }
     }
-    try { formats.push(safeJson(document.getCellProperties(section, paragraph, controlIndex, cell.cellIdx), {})); } catch { /* 동일 */ }
+    try { formats.push(safeJson(document.getCellPropertiesByPath(section, parentPara, pathJson, cell.cellIdx), {})); } catch { /* 동일 */ }
     const merged = (cell.rowSpan ?? 1) > 1 || (cell.colSpan ?? 1) > 1;
-    const location = L(`표 ${index + 1} ${cell.row + 1}행 ${cell.col + 1}열${merged ? " (병합 셀)" : ""}`, `Table ${index + 1}, row ${cell.row + 1}, column ${cell.col + 1}${merged ? " (merged cell)" : ""}`);
+    const location = L(`표 ${tableNumber} ${cell.row + 1}행 ${cell.col + 1}열${merged ? " (병합 셀)" : ""}`, `Table ${tableNumber}, row ${cell.row + 1}, column ${cell.col + 1}${merged ? " (merged cell)" : ""}`);
     if (!grid[cell.row]?.[cell.col]) continue;
     grid[cell.row][cell.col] = {
       text: paragraphs.filter(Boolean).join("\n"),
@@ -223,7 +345,25 @@ function readTable(document: HwpDocument, control: ControlLayout, index: number)
       comments: [],
     };
   }
-  return { section, paragraph, control: controlIndex, sourceIndex: index, location: L(`표 ${index + 1}`, `Table ${index + 1}`), grid };
+  return {
+    section,
+    paragraph: parentPara,
+    control: path[0].controlIndex,
+    ...(ancestors.length ? { cellPath: path } : {}),
+    sourceIndex: index,
+    location: tableLocation(tableNumber, ancestors),
+    grid,
+  };
+}
+
+function tableLocation(tableNumber: number, ancestors: TableAncestor[]) {
+  if (!ancestors.length) return L(`표 ${tableNumber}`, `Table ${tableNumber}`);
+  const last = ancestors[ancestors.length - 1];
+  const chain = ancestors.map((ancestor) => ancestor.tableNumber).join(" > ");
+  return L(
+    `표 ${tableNumber} (바깥 표 ${chain} 안, ${last.row + 1}행 ${last.col + 1}열 칸)`,
+    `Table ${tableNumber} (inside Table ${chain}, row ${last.row + 1}, column ${last.col + 1})`,
+  );
 }
 
 function readHeaderFooters(document: HwpDocument, formatting: boolean) {
@@ -342,18 +482,68 @@ function yieldToWorker() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
 }
 
-function normalizeError(error: unknown) {
+type CompareStage = "open" | "structure" | "compare";
+
+class StructureReadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "StructureReadError";
+  }
+}
+
+class CompareStageError extends Error {
+  readonly stage: CompareStage;
+  readonly file?: string;
+  readonly original: unknown;
+  constructor(stage: CompareStage, file: string | undefined, original: unknown) {
+    super(original instanceof Error ? original.message : String(original ?? ""));
+    this.name = "CompareStageError";
+    this.stage = stage;
+    this.file = file;
+    this.original = original;
+  }
+}
+
+function asStageError(stage: CompareStage, file: string | undefined, error: unknown) {
+  return error instanceof CompareStageError ? error : new CompareStageError(stage, file, error);
+}
+
+function parseJson<T>(value: string, label: string): T {
+  try { return JSON.parse(value) as T; } catch { throw new StructureReadError(`${label} 응답을 해석하지 못했습니다.`); }
+}
+
+function logStageError(error: CompareStageError) {
+  const detail = error.original instanceof Error ? error.original.stack ?? error.original.message : String(error.original ?? "");
+  console.error(`[hwp-compare] stage=${error.stage}${error.file ? ` file=${error.file}` : ""}`, detail);
+}
+
+function memoryMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (/password|decrypt|encrypted|암호/i.test(message)) {
-    return L("암호를 확인하거나 암호를 해제한 HWP 사본으로 다시 시도해 주세요.", "Check the password or retry with an unlocked HWP copy.");
-  }
-  if (isOutOfMemory(error)) {
-    return outOfMemoryMessage(currentLanguage === "en" ? "en" : "ko");
-  }
+  if (isOutOfMemory(error)) return outOfMemoryMessage(currentLanguage === "en" ? "en" : "ko");
   if (/memory|allocation|out of bounds|too large/i.test(message)) {
     return L("문서가 너무 커서 현재 브라우저에서 비교하지 못했습니다. 다른 탭을 닫고 다시 시도해 주세요.", "The document is too large for this browser session. Close other tabs and try again.");
   }
-  return L("HWP 문서를 읽지 못했습니다. 올바른 HWP·HWPX 파일인지, 파일이 손상되지 않았는지 확인해 주세요.", "Could not read the HWP document. Check that it is a valid, undamaged HWP or HWPX file.");
+  return undefined;
+}
+
+function userMessage(error: CompareStageError) {
+  const file = error.file ?? "";
+  const original = error.original;
+  const message = original instanceof Error ? original.message : String(original ?? "");
+  if (error.stage === "open") {
+    if (/password|decrypt|encrypted|비밀번호|암호/i.test(message)) {
+      return L(`${file}: 암호로 보호된 문서입니다. 파일 목록의 암호 입력란에 열기 암호를 입력해 주세요.`, `${file}: this document is password-protected. Enter its open password in the file list.`);
+    }
+    const memory = memoryMessage(original);
+    if (memory) return `${file}: ${memory}`;
+    return L(`${file}: HWP 문서를 읽지 못했습니다. 올바른 HWP·HWPX 파일인지, 파일이 손상되지 않았는지 확인해 주세요.`, `${file}: Could not read the HWP document. Check that it is a valid, undamaged HWP or HWPX file.`);
+  }
+  if (error.stage === "structure") {
+    const memory = memoryMessage(original);
+    if (memory) return `${file}: ${memory}`;
+    return L(`${file}: 문서는 열었지만 비교에 필요한 구조를 읽는 중 오류가 났습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.`, `${file}: The document opened, but an error occurred while reading the structure needed for comparison. Reload the page and try again.`);
+  }
+  return memoryMessage(original) ?? L("두 문서를 비교하는 중 사이트 오류가 났습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.", "A site error occurred while comparing the two documents. Reload the page and try again.");
 }
 
 export {};

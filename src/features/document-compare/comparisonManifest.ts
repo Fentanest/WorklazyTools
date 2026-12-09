@@ -72,7 +72,7 @@ export interface DocumentComparisonManifest {
   noteProjection:import("./noteProjection.ts").NoteProjection;
   storyFacts:{before?:StoryFacts;after?:StoryFacts};
   storyProjection:StoryProjection;
-  nativeSources: {before:Array<{format:"doc"|"hwp";story:string;paragraph:number;section?:number;control?:number}>;after:Array<{format:"doc"|"hwp";story:string;paragraph:number;section?:number;control?:number}>};
+  nativeSources: {before:Array<{format:"doc"|"hwp";story:string;paragraph:number;section?:number;control?:number;cellPath?:Array<{controlIndex:number;cellIndex:number;cellParaIndex:number}>}>;after:Array<{format:"doc"|"hwp";story:string;paragraph:number;section?:number;control?:number;cellPath?:Array<{controlIndex:number;cellIndex:number;cellParaIndex:number}>}>};
   capabilities: {before?:DocumentCapabilities;after?:DocumentCapabilities};
   provenance: {before?:DocumentProvenance;after?:DocumentProvenance};
   fields: {before:Array<{kind:string;instruction:string;cachedText:string;sources:DocumentSourceReference[]}>;after:Array<{kind:string;instruction:string;cachedText:string;sources:DocumentSourceReference[]}>};

@@ -27,7 +27,7 @@ import type { ComparisonDecision, DocumentComparisonManifest, DocumentSourceRefe
 import { eventSources, findSource } from "./manifestIndex.ts";
 
 export interface ComparisonRecord {
-  nativeSource?: {format:"doc"|"hwp";story:string;paragraph:number;section?:number;control?:number};
+  nativeSource?: {format:"doc"|"hwp";story:string;paragraph:number;section?:number;control?:number;cellPath?:Array<{controlIndex:number;cellIndex:number;cellParaIndex:number}>};
   commentId?: string;
   source?: DocumentSourceReference;
   rawText?: string;
