@@ -1,49 +1,49 @@
 {
   "name": "rhwp-studio",
-  "version": "0.9.0",
+  "version": "0.9.2",
   "upstream": "https://github.com/edwardkim/rhwp",
-  "tag": "v0.9.0",
-  "commit": "c9095c5f67632e6721e800ccc7fb43ea49d26682",
+  "tag": "v0.9.2",
+  "commit": "c5208776a4d6c53eb228ad240a5253f79934eb19",
   "localPatch": {
     "path": "scripts/rhwp-worklazy.patch",
-    "sha256": "96b44a1a0c689ffef2d493c5aa3235f25727f7c2acdffea4f317213743dc97de"
+    "sha256": "0474d133f7321d2aaffedd44b0e3d05e0619c69764b95b64fb3b3331bbc9d4c8"
   },
   "packages": {
-    "@rhwp/core": "0.9.0",
-    "@rhwp/editor": "0.9.0"
+    "@rhwp/core": "0.9.2",
+    "@rhwp/editor": "0.9.2"
   },
   "externalWebFonts": false,
   "withoutAi": true,
   "withoutHwpCtrl": true,
   "networkPolicy": "same-origin-only",
   "files": {
-    "assets/canvaskit-renderer-BjmH3nnK.js": {
-      "bytes": 338428,
-      "sha256": "9fdff39bf2b1bf99dff1abdee6671dd2f33df3950c5aa8f25e918f3707b5c235"
+    "assets/canvaskit-renderer-BMLy66in.js": {
+      "bytes": 343953,
+      "sha256": "2b2bcde1cc8f319ea5da29cfeb3bffde24487af9b22ca214042c2c8c9ac1789a"
     },
     "assets/canvaskit-SCAxUyCS.wasm": {
       "bytes": 7317345,
       "sha256": "25ebed8e60158c5854f8dc807b936daca21354f8bfb6a2231266b0a93812f301"
     },
-    "assets/form-action-worker-BEckcfC_.js": {
+    "assets/form-action-worker-trWv7n8J.js": {
       "bytes": 10795,
-      "sha256": "e68b32663d978b49e2825b7d9068862bc58a28260f5fb66602734b2941a63b4c"
+      "sha256": "362aeb39d03f4e7deb5d308c25cf45c42e39847f7704a93de2954df232ea68e8"
     },
-    "assets/import-worker-F1kLRbfo.js": {
-      "bytes": 148104,
-      "sha256": "44a4ccb9c90356a158490a0d30ac88f8528406188e3dd7138fce9396963fc42e"
+    "assets/import-worker-ByIRznnn.js": {
+      "bytes": 165196,
+      "sha256": "39267337c47eed5081284a875704bfe5553a7e92e7a76f9fcef9ba91852c3b2e"
     },
-    "assets/index-CjSMuH20.js": {
-      "bytes": 2326758,
-      "sha256": "a0e8a831cd1df2563f861396b67b5f031a63f0d06dfdaf5f8b9c69669c2ddd9a"
+    "assets/index-CaPcGXlB.js": {
+      "bytes": 2440170,
+      "sha256": "fb99cb6a0babe476b99e06e74ece89c82c3c788a215e93f3ebd32b8af74cdc92"
     },
-    "assets/index-Dx5YAURR.css": {
-      "bytes": 118890,
-      "sha256": "8dce24aecb22c9a508ceb8042513890714bb6521eac7eea12509dd594a2f1928"
+    "assets/index-Rvhji_zj.css": {
+      "bytes": 126984,
+      "sha256": "b6771807a979212af1278c5c3ade9f0dac032ff3bced414cd6dc1b73f490d542"
     },
-    "assets/rhwp_bg-B5Jf95sq.wasm": {
-      "bytes": 26835482,
-      "sha256": "c3b0632b84881f81f2c80be7c2f9e44a4086cb01e05a6a9107a3b3c6350abc1d"
+    "assets/rhwp_bg-C2qpuzHU.wasm": {
+      "bytes": 29232856,
+      "sha256": "a26dc0eace2b4b4a59844eb334c9efacb31e4be4483e20c73aa0360c7db7ecb5"
     },
     "favicon.ico": {
       "bytes": 911,
@@ -126,8 +126,8 @@
       "sha256": "1807e8dec4d65f474cbf9be39f5e2254ecb81702babc320749e272ea66ffcc69"
     },
     "fonts/licenses/font-notices.json": {
-      "bytes": 39150,
-      "sha256": "6471f8a8b556352c1dc4af748cd118ba89a17d7c39cce72fc0049160039005e9"
+      "bytes": 44893,
+      "sha256": "dffc91c78063250feee24ed0a94b3061f9f60f2a84bf31aaf70d4a2c73fcf023"
     },
     "fonts/licenses/GowunBatang-OFL.txt": {
       "bytes": 4397,
@@ -350,8 +350,8 @@
       "sha256": "a0ac1200a41b6a75e9afb30cda5bb850276087d45c2f25870605888238ba9b39"
     },
     "index.html": {
-      "bytes": 87667,
-      "sha256": "44242b7735d049a731823f87f662698c5a6593993bd5bdd4bac3ca0774e9043c"
+      "bytes": 88883,
+      "sha256": "53d516ba6fb5995f7053fb801e759a312a64170d9ddb77f1f39702d8c3e656a2"
     },
     "LICENSE.rhwp.txt": {
       "bytes": 1072,
@@ -378,8 +378,8 @@
       "sha256": "1807e8dec4d65f474cbf9be39f5e2254ecb81702babc320749e272ea66ffcc69"
     },
     "notices/assets/fonts/licenses/font-notices.json": {
-      "bytes": 39150,
-      "sha256": "6471f8a8b556352c1dc4af748cd118ba89a17d7c39cce72fc0049160039005e9"
+      "bytes": 44893,
+      "sha256": "dffc91c78063250feee24ed0a94b3061f9f60f2a84bf31aaf70d4a2c73fcf023"
     },
     "notices/assets/fonts/licenses/GowunBatang-OFL.txt": {
       "bytes": 4397,
@@ -490,8 +490,8 @@
       "sha256": "16ce8d17f8dced15c322eac429372854100d116f342b84883d7015ed9e56982c"
     },
     "notices/THIRD_PARTY_LICENSES.md": {
-      "bytes": 32997,
-      "sha256": "3360ab04d9f65a08366f0592f8299cfbd8b14588027f05c5dc3fc4e349892dba"
+      "bytes": 35202,
+      "sha256": "8baadf88fe0fd48aa54b8a3180a626d04052b2c1c6f54204f9058f9ff783491e"
     },
     "notices/vendor/npm/ajv/LICENSE": {
       "bytes": 1090,
@@ -622,8 +622,8 @@
       "sha256": "a914e104fc9e195ab15594a89546192b66114d6dc8e9052771a26f9a91dd537c"
     },
     "notices/vendor/rhwp-pdf-import-backend/RHWP_PATCHES.md": {
-      "bytes": 44117,
-      "sha256": "fb570d6b057778c3aa82c26f663284603825430bbf82af2cff350c969cf5148e"
+      "bytes": 46335,
+      "sha256": "a6530812e85e90ff9f2f8f431731484836633493a89fa1dcfb56eca11098cf0d"
     },
     "notices/vendor/rhwp-pdf-import-backend/src/fonts/assets/LICENSE-DejaVu": {
       "bytes": 4764,
@@ -650,8 +650,8 @@
       "sha256": "36d847ae882f6574ebc72f56a4f354e4f104fde4a584373496482e97d52d31bc"
     },
     "notices/vendor/rhwp-qcms/RHWP_PATCHES.md": {
-      "bytes": 1141,
-      "sha256": "7255567fadcb301beff9e06d2ee2a42f0bbddf50556f79b533414bd6edd8c07c"
+      "bytes": 1977,
+      "sha256": "72adae10fe515b5908693e7fa827ac6185422af15dcff850c5d89435b660f7da"
     },
     "notices/vendor/rhwp-qcms/UPSTREAM_FILES.json": {
       "bytes": 1428,
@@ -702,20 +702,20 @@
       "sha256": "6b701b51ed8c880ded99a3d21c5a7b3541ef3d53d7d494b71009e1f8b383747f"
     },
     "rhwp_bg.wasm": {
-      "bytes": 26835482,
-      "sha256": "c3b0632b84881f81f2c80be7c2f9e44a4086cb01e05a6a9107a3b3c6350abc1d"
+      "bytes": 29232856,
+      "sha256": "a26dc0eace2b4b4a59844eb334c9efacb31e4be4483e20c73aa0360c7db7ecb5"
     },
     "rhwp_bg.wasm.d.ts": {
-      "bytes": 78673,
-      "sha256": "9231c14fdd938a600e77af5e43f1087d9ec8f3e48b9bf670c59884adf7934cab"
+      "bytes": 86282,
+      "sha256": "3b2b4e9e4cadb02438d4c710daca45f5e7ddabe702ec57ded427c542709bc0c7"
     },
     "rhwp.d.ts": {
-      "bytes": 226849,
-      "sha256": "0cd258212cbecec2ace95a22f0509aff51fd4025bbb319e94dc3cdae649ffd85"
+      "bytes": 253314,
+      "sha256": "13476f0776f1c20454f12be57164f5c754a8ebd033f7783691d1d40d8f13fe31"
     },
     "rhwp.js": {
-      "bytes": 570533,
-      "sha256": "02dcb4a17782f65814129c7971c81c05237e93e67327b205cfdb00b3a3ac0568"
+      "bytes": 645027,
+      "sha256": "ad677db3d85c6c1142e65fd374c2f0d5853c0e4fbf580c608098ac24c4b2b7a0"
     },
     "samples/basic/KTX.hwp": {
       "bytes": 66048,
@@ -794,8 +794,8 @@
       "sha256": "5a3afcc0139187bfe509414cd60fde2a0dfea72fd72751c4e6e696cdc0f6c587"
     },
     "THIRD_PARTY_LICENSES.md": {
-      "bytes": 32997,
-      "sha256": "3360ab04d9f65a08366f0592f8299cfbd8b14588027f05c5dc3fc4e349892dba"
+      "bytes": 35202,
+      "sha256": "8baadf88fe0fd48aa54b8a3180a626d04052b2c1c6f54204f9058f9ff783491e"
     }
   }
 }

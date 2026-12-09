@@ -7,8 +7,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-const BEFORE_SHA256 = '208758e3dd6eb242dad0126f4801bf3b78323494d4e27cabe95f1e2952f6b36f';
-const AFTER_SHA256 = '6d27559c056d9653a838d9707ee0cbcf416b047423dbbb296cd3ce683f1e224a';
+const BEFORE_SHA256 = 'b49a231ef552632d93b288bd80a52e751ea281fdf1308521ebc963a81b20eaa5';
+const AFTER_SHA256 = '475f4b4549c428f988867d1971b71c676d72fbb081ecd337e4cf0fdcfd4a02e6';
 
 function pinnedFixture(relativePath: string, expectedSha256: string) {
   const encoded = fs.readFileSync(new URL(relativePath, import.meta.url), 'utf8');

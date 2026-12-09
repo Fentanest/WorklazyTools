@@ -14,7 +14,7 @@ if (!clientConfig.includes(`RHWP_VERSION = "${version}"`)) throw new Error("화�
 const vendorRoot = path.join(projectRoot, "public", "vendor", "rhwp-studio", version);
 const manifest = JSON.parse(await fs.readFile(path.join(vendorRoot, "rhwp-vendor.json"), "utf8"));
 if (manifest.version !== version || manifest.tag !== `v${version}`) throw new Error("rhwp vendor 버전 메타데이터가 일치하지 않습니다.");
-if (manifest.commit !== "c9095c5f67632e6721e800ccc7fb43ea49d26682") throw new Error("rhwp vendor 커밋 메타데이터가 올바르지 않습니다.");
+if (manifest.commit !== "c5208776a4d6c53eb228ad240a5253f79934eb19") throw new Error("rhwp vendor 커밋 메타데이터가 올바르지 않습니다.");
 if (manifest.packages?.["@rhwp/core"] !== version || manifest.packages?.["@rhwp/editor"] !== version) throw new Error("rhwp vendor 패키지 버전이 일치하지 않습니다.");
 if (manifest.externalWebFonts !== false || manifest.withoutHwpCtrl !== true || manifest.withoutAi !== true || manifest.networkPolicy !== "same-origin-only") throw new Error("rhwp vendor 네트워크/플러그인 격리 설정이 누락되었습니다.");
 

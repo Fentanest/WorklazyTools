@@ -182,7 +182,7 @@ async function testHwpEditor(page, hwpPaths, wordDocx, editorHwp) {
   await page.goto(`${koBaseUrl}/tools/document-compare`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("[data-slot='rhwp-version-notice']");
   const compareVersion = await page.$eval("[data-slot='rhwp-version-notice']", (element) => element.textContent || "");
-  if (!compareVersion.includes("rhwp 0.9.0") || !compareVersion.includes("공식 비교 파일")) {
+  if (!compareVersion.includes("rhwp 0.9.2") || !compareVersion.includes("공식 비교 파일")) {
     throw new Error(`HWP comparison version notice is incomplete: ${compareVersion}`);
   }
   let compareInputs = await page.$$("[data-tool-page='document-compare'] input[type=file]");
@@ -241,7 +241,7 @@ async function testHwpEditor(page, hwpPaths, wordDocx, editorHwp) {
     const version = iframe.contentDocument?.querySelector('meta[name="rhwp-version"]')?.getAttribute("content") || "";
     return { sameOrigin: url.origin === location.origin, path: url.pathname, csp, version };
   });
-  if (!runtime.sameOrigin || !runtime.path.includes("/vendor/rhwp-studio/0.9.0/") || runtime.version !== "0.9.0"
+  if (!runtime.sameOrigin || !runtime.path.includes("/vendor/rhwp-studio/0.9.2/") || runtime.version !== "0.9.2"
     || !runtime.csp.includes("connect-src 'self'") || !runtime.csp.includes("font-src 'self'")) {
     throw new Error(`HWP editor is not using the isolated self-hosted runtime: ${JSON.stringify(runtime)}`);
   }
@@ -274,7 +274,7 @@ async function testHwpEditor(page, hwpPaths, wordDocx, editorHwp) {
     return button instanceof HTMLButtonElement && !button.disabled;
   });
   const editorVersion = await page.$eval("[data-slot='rhwp-version-notice'][data-compact='true']", (element) => element.textContent || "");
-  if (!editorVersion.includes("rhwp 0.9.0") || !editorVersion.includes("이 사이트에 포함")) {
+  if (!editorVersion.includes("rhwp 0.9.2") || !editorVersion.includes("이 사이트에 포함")) {
     throw new Error(`HWP editor version notice is incomplete: ${editorVersion}`);
   }
 
