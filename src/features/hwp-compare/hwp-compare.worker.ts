@@ -113,6 +113,39 @@ interface TableRecord {
   nested: boolean;
 }
 
+/** One step of the rhwp container walk (`getControlCodes`), which also names the
+ * container kind (`area`) that the step addresses. */
+interface ControlPathStep {
+  controlIndex: number;
+  cellIndex?: number;
+  cellParaIndex?: number;
+  area?: string;
+  applyTo?: number;
+}
+
+interface ControlWalkEntry {
+  kind: string;
+  section: number;
+  para: number;
+  path: ControlPathStep[];
+  control?: number;
+}
+
+/** A table found by `readTables`, addressed the same way the container walk
+ * addresses it (section, body paragraph, path). */
+interface TableIndexEntry {
+  number: number;
+  story: TableStory;
+  section: number;
+  cells: TableCellBox[];
+  table: HwpTable;
+}
+
+interface ContainerNumbering {
+  textBox: Map<string, number>;
+  figureCaption: Map<string, number>;
+}
+
 interface HwpBlock extends ComparisonBlock {
   table?: HwpTable;
 }
@@ -189,54 +222,144 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
   }
   try {
     const outlineLabels = readOutlineLabels(document);
-    const tableRead = options.tables || options.metadata ? readTables(document, options.tables, options.metadata) : { body: [], headerFooter: [] };
+    const tableRead = options.tables || options.metadata
+      ? readTables(document, options.tables, options.metadata)
+      : { body: [] as HwpTable[], headerFooter: [] as HwpTable[], index: new Map<string, TableIndexEntry>() };
     const tables = options.tables ? tableRead.body : [];
-    const tablesByParagraph = new Map<string, HwpTable[]>();
-    tables.forEach((table) => {
-      const key = `${table.section}:${table.paragraph}`;
-      tablesByParagraph.set(key, [...(tablesByParagraph.get(key) ?? []), table]);
-    });
+    const walk = readContainerWalk(document);
+    const walkTableStories = new Map<string, TableStory>();
+    const unreadableTableKeys = new Set<string>();
+    for (const entry of walk) {
+      if (entry.kind !== "표") continue;
+      const key = tableIndexKey(entry.section, entry.para, entry.path, entry.control);
+      if (!key) continue;
+      walkTableStories.set(key, storyOfPath(entry.path));
+      if (entry.path.some((step) => step.area === "footnote" || step.area === "endnote")) unreadableTableKeys.add(key);
+    }
+    const numbering = buildWalkNumbering(walk, walkTableStories);
 
     const blocks: HwpBlock[] = [];
-    for (let section = 0; section < document.getSectionCount(); section += 1) {
-      for (let paragraph = 0; paragraph < document.getParagraphCount(section); paragraph += 1) {
-        const key = `${section}:${paragraph}`;
-        const text = cleanText(document.getTextRange(section, paragraph, 0, document.getParagraphLength(section, paragraph)));
+    const headerFooter: HwpParagraph[] = options.metadata
+      ? [...readHeaderFooters(document, options.formatting), ...tableRead.headerFooter.map((table) => ({ text: flattenTable(table), format: "", location: table.location }))]
+      : [];
+    const notes: HwpParagraph[] = [];
+    const emittedTables = new Set<string>();
+    const seenNotes = new Set<string>();
+    const unreadable = new Set<string>();
+    const warningsLater: string[] = [];
+    const basePageWarning = L("바탕쪽 글은 비교하지 않습니다.", "Text on the base page is not compared.");
+    const hiddenWarning = L("숨은 설명 글은 비교하지 않습니다.", "Hidden explanation text is not compared.");
+
+    for (const entry of walk) {
+      if (entry.kind === "바탕쪽") {
+        if (!warningsLater.includes(basePageWarning)) warningsLater.push(basePageWarning);
+        continue;
+      }
+      if (entry.kind === "숨은 설명") {
+        if (!warningsLater.includes(hiddenWarning)) warningsLater.push(hiddenWarning);
+        continue;
+      }
+      if (entry.kind !== "문단 시작") continue;
+      const path = entry.path;
+      const last = path[path.length - 1];
+      if (!last) {
+        // Body paragraph: unchanged reading and location.
+        const key = `${entry.section}:${entry.para}`;
+        const text = cleanText(document.getTextRange(entry.section, entry.para, 0, document.getParagraphLength(entry.section, entry.para)));
         const outline = outlineLabels.get(key);
         const displayText = [outline, text].filter(Boolean).join(" ");
         if (displayText) {
           blocks.push({
             type: "paragraph",
-            nativeSource: {format:"hwp",story:"body",section,paragraph},
+            nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para},
             text: displayText,
-            format: options.formatting ? bodyFormat(document, section, paragraph, text.length) : "",
-            location: L(`제${section + 1}구역 ${paragraph + 1}문단`, `Section ${section + 1}, paragraph ${paragraph + 1}`),
+            format: options.formatting ? bodyFormat(document, entry.section, entry.para, text.length) : "",
+            location: L(`제${entry.section + 1}구역 ${entry.para + 1}문단`, `Section ${entry.section + 1}, paragraph ${entry.para + 1}`),
           });
         }
-        for (const table of tablesByParagraph.get(key) ?? []) {
+        continue;
+      }
+      if (!includedByOptions(path, options)) continue;
+      const story = storyOfPath(path);
+      const buriedNote = path.slice(0, -1).find((step) => step.area === "footnote" || step.area === "endnote");
+      if (buriedNote) {
+        unreadable.add(unreadableLabel(document, entry, path));
+        continue;
+      }
+      if (last.area === "cell") {
+        if (story !== "body") continue; // header/footer table text is compared with the header/footer table record
+        const key = tableIndexKey(entry.section, entry.para, path.slice(0, -1), last.controlIndex);
+        const found = key ? tableRead.index.get(key) : undefined;
+        if (!key || !found) throw new StructureReadError(L("걷기에서 찾은 표를 표 목록에서 찾지 못했습니다.", "A table found by the container walk is missing from the table list."));
+        if (!emittedTables.has(key)) {
+          emittedTables.add(key);
           blocks.push({
             type: "table",
-            nativeSource: {format:"hwp",story:"body",section:table.section,paragraph:table.paragraph,control:table.control,...(table.cellPath ? {cellPath: table.cellPath} : {})},
-            text: flattenTable(table),
+            nativeSource: {format:"hwp",story:"body",section:found.table.section,paragraph:found.table.paragraph,control:found.table.control,...(found.table.cellPath ? {cellPath: found.table.cellPath} : {})},
+            text: flattenTable(found.table),
             format: "",
-            location: table.location,
-            table,
+            location: found.table.location,
+            table: found.table,
           });
         }
+        continue;
+      }
+      if ((last.area === "header" || last.area === "footer") && path.length === 1) continue; // readHeaderFooters owns the story text
+      if (last.area === "footnote" || last.area === "endnote") {
+        const group = noteGroupKey(entry, path);
+        if (seenNotes.has(group)) continue;
+        seenNotes.add(group);
+        const note = readNote(document, entry, options, numbering, tableRead, walkTableStories);
+        if (note.text) notes.push(note);
+        continue;
+      }
+      if (last.area === "textBox" || last.area === "caption") {
+        if (last.area === "caption" && path.length >= 2 && last.cellIndex === 65534 && !isTableCaption(entry.section, entry.para, path, walkTableStories)) {
+          unreadable.add(containerParagraphLabel(entry.section, entry.para, path, path.length - 1, story, numbering, tableRead, walkTableStories));
+          continue;
+        }
+        const read = readContainerParagraph(document, entry, options);
+        if (!read.text) continue;
+        const location = containerParagraphLabel(entry.section, entry.para, path, path.length - 1, story, numbering, tableRead, walkTableStories);
+        if (story === "body") {
+          blocks.push({
+            type: "paragraph",
+            nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para,cellPath: addressablePath(path)},
+            text: read.text,
+            format: read.format,
+            location,
+          });
+        } else {
+          headerFooter.push({ text: read.text, format: read.format, location });
+        }
+        continue;
+      }
+      // A story-level step (header/footer) was already handled; any other area is
+      // not a paragraph address we know how to read.
+    }
+
+    validateTableWalk(tableRead, walkTableStories, unreadableTableKeys, options);
+    for (const [key, entry] of tableRead.index) {
+      if (options.tables && entry.story === "body" && !unreadableTableKeys.has(key) && !emittedTables.has(key)) {
+        throw new StructureReadError(L("표 목록의 본문 표를 문서 걷기에서 읽지 못했습니다.", "A body table from the table list could not be read by the container walk."));
       }
     }
 
-    const headerFooter = options.metadata
-      ? [...readHeaderFooters(document, options.formatting), ...tableRead.headerFooter.map((table) => ({ text: flattenTable(table), format: "", location: table.location }))]
-      : [];
-    const notes = options.metadata ? readNotes(document, options.formatting) : [];
-    const warnings = [
+    const warnings: string[] = [
       L("그리기 개체와 일부 고급 구조는 원문 위치를 모두 추적하지 못하며, 긴 문단의 서식은 표본 위치를 비교합니다.", "Drawing objects and some advanced structures lack complete source mapping; formatting in long paragraphs is sampled."),
       L("HWP/HWPX 의 검토 메모와 변경 추적 기록은 비교하지 않습니다. 해당 기록이 있는 문서는 변경 내용을 모두 적용한 사본으로 비교해 주세요.", "Review comments and tracked changes in HWP/HWPX files are not compared. For files with these records, compare copies with the changes accepted."),
     ];
+    warnings.push(...warningsLater);
     const mergedTables = [...tables, ...(options.metadata ? tableRead.headerFooter : [])];
     if (mergedTables.some((table) => table.grid.some((row) => row.some((cell) => /병합|merged/i.test(cell.location))))) {
       warnings.push(L("병합 셀은 시작 셀의 내용으로 비교하며 병합 범위 자체의 세부 차이는 단순화될 수 있습니다.", "Merged cells are compared by their leading cell; detailed differences in the merged range may be simplified."));
+    }
+    if (unreadable.size) {
+      const list = [...unreadable].join(", ");
+      warnings.push(L(
+        `다음 위치의 글은 문서 형식상 읽을 주소가 없어 비교하지 않았습니다: ${list}`,
+        `Text at the following locations has no readable address in this document format and was not compared: ${list}`,
+      ));
     }
     return { blocks, headerFooter, notes, warnings };
   } catch (error) {
@@ -261,9 +384,10 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
   const headerFooter: HwpTable[] = [];
   const seen = new Set<string>();
   const records = new Map<string, TableRecord>();
+  const index = new Map<string, TableIndexEntry>();
   const counters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
   const pending: ResolvedTable[] = [];
-  if (!readBody && !readHeader) return { body, headerFooter };
+  if (!readBody && !readHeader) return { body, headerFooter, index };
   // Resolve every table on every page first so the parent test below can look
   // at the whole document, then process in page order. The order in which table
   // numbers are assigned is unchanged: page order, outer table before inner.
@@ -288,7 +412,7 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
   }
   drain();
   if (pending.length) throw new StructureReadError("칸 안 표의 바깥 표 주소를 찾지 못했습니다.");
-  return { body, headerFooter };
+  return { body, headerFooter, index };
 
   function resolveTable(control: ControlLayout): ResolvedTable {
     const section = requireIndex(control.secIdx, "구역");
@@ -385,6 +509,7 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
     const ancestors = collectAncestors(target);
     const table = readTable(document, { ...target, cells, tableNumber, ancestors }, target.story === "body" ? body.length : headerFooter.length);
     records.set(tableKey(target), { number: tableNumber, cells, nested: target.nested });
+    index.set(tableIndexKeyOf(target), { number: tableNumber, story: target.story, section: target.section, cells, table });
     if (target.story === "body") body.push(table);
     else headerFooter.push(table);
   }
@@ -428,6 +553,10 @@ function readTables(document: HwpDocument, readBody: boolean, readHeader: boolea
 
   function tableKey(target: ResolvedTable) {
     return `${target.story}|${target.section}|${target.parentPara}|${JSON.stringify(target.path)}`;
+  }
+
+  function tableIndexKeyOf(target: ResolvedTable) {
+    return `${target.section}|${target.parentPara}|${JSON.stringify(target.path)}`;
   }
 }
 
@@ -553,47 +682,274 @@ function readHeaderFooters(document: HwpDocument, formatting: boolean) {
   return records;
 }
 
-function readNotes(document: HwpDocument, formatting: boolean) {
-  const records: HwpParagraph[] = [];
-  const controls = safeJson<Array<{
-    ctrlId?: string;
-    list?: number;
-    para?: number;
-    controlIndex?: number;
-    section?: number;
-    sectionIdx?: number;
-    secIdx?: number;
-  }>>(document.getControls(), []);
-  const seen = new Set<string>();
-  for (const control of controls) {
-    if ((control.ctrlId !== "fn" && control.ctrlId !== "en") || control.para === undefined || control.controlIndex === undefined) continue;
-    const declaredSection = control.sectionIdx ?? control.secIdx ?? control.section;
-    const sections = declaredSection === undefined
-      ? Array.from({ length: document.getSectionCount() }, (_, section) => section)
-      : [declaredSection];
-    for (const section of sections) {
-      if (section < 0 || section >= document.getSectionCount()) continue;
-      if (control.para >= document.getParagraphCount(section)) continue;
-      try {
-        const info = safeJson<{ ok?: boolean; number?: number; texts?: string[]; paraCount?: number }>(document.getFootnoteInfo(section, control.para, control.controlIndex), {});
-        if (!info.ok) continue;
-        const key = `${section}:${control.list ?? ""}:${control.para}:${control.controlIndex}:${control.ctrlId}:${info.number ?? ""}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const text = (info.texts ?? []).map(cleanText).filter(Boolean).join("\n");
-        if (text) {
-          const kind = control.ctrlId === "fn" ? L("각주", "Footnote") : L("미주", "Endnote");
-          records.push({
-            text,
-            format: formatting ? stableStringify({ paraCount: info.paraCount }) : "",
-            location: `${kind} ${info.number ?? records.length + 1}`,
-          });
-        }
-        break;
-      } catch { /* 표 셀 내부 등 현재 공개 좌표로 찾을 수 없는 주석은 건너뜁니다. */ }
+function readContainerWalk(document: HwpDocument): ControlWalkEntry[] {
+  const entries = parseJson<ControlWalkEntry[]>(
+    document.getControlCodes(JSON.stringify(["문단 시작", "표", "바탕쪽", "숨은 설명"])),
+    "container walk",
+  );
+  if (!Array.isArray(entries)) throw new StructureReadError("문서 구조 걷기 응답을 읽지 못했습니다.");
+  for (const entry of entries) {
+    if (typeof entry.kind !== "string" || !Number.isFinite(entry.section) || !Number.isFinite(entry.para) || !Array.isArray(entry.path)) {
+      throw new StructureReadError("문서 구조 걷기 항목을 읽지 못했습니다.");
+    }
+    for (const step of entry.path) {
+      if (typeof step.controlIndex !== "number" || !Number.isFinite(step.controlIndex)) {
+        throw new StructureReadError("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.");
+      }
     }
   }
-  return records;
+  return entries;
+}
+
+function storyOfPath(path: ControlPathStep[]): TableStory {
+  if (path[0]?.area === "header") return "header";
+  if (path[0]?.area === "footer") return "footer";
+  return "body";
+}
+
+function includedByOptions(path: ControlPathStep[], options: HwpCompareOptions) {
+  if (!options.tables && path.some((step) => step.area === "cell")) return false;
+  if (!options.metadata && path.some((step) => step.area === "header" || step.area === "footer" || step.area === "footnote" || step.area === "endnote")) return false;
+  return true;
+}
+
+/** The table address the container walk implies, using only the three address
+ * values rhwp's path API keeps (controlIndex, cellIndex, cellParaIndex). */
+function tableIndexKey(section: number, para: number, path: ControlPathStep[], control: number | undefined) {
+  if (typeof control !== "number" || !Number.isFinite(control)) return undefined;
+  const steps: TablePathStep[] = path.map((step) => stepWithDefinedAddress(step));
+  return `${section}|${para}|${JSON.stringify([...steps, { controlIndex: control }])}`;
+}
+
+function stepWithDefinedAddress(step: ControlPathStep): TablePathStep {
+  const value: TablePathStep = { controlIndex: step.controlIndex };
+  if (step.cellIndex !== undefined) value.cellIndex = step.cellIndex;
+  if (step.cellParaIndex !== undefined) value.cellParaIndex = step.cellParaIndex;
+  return value;
+}
+
+function addressablePath(path: ControlPathStep[]): CellPathStep[] {
+  return path.map((step) => {
+    if (![step.controlIndex, step.cellIndex, step.cellParaIndex].every((value) => typeof value === "number" && Number.isFinite(value))) {
+      throw new StructureReadError("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.");
+    }
+    return { controlIndex: step.controlIndex, cellIndex: step.cellIndex!, cellParaIndex: step.cellParaIndex! };
+  });
+}
+
+function containerIdentity(section: number, para: number, path: ControlPathStep[], index: number) {
+  const prefix = path.slice(0, index).map((step) => stepWithDefinedAddress(step));
+  return `${section}|${para}|${JSON.stringify(prefix)}|${path[index].controlIndex}|${path[index].cellIndex ?? 0}`;
+}
+
+function buildWalkNumbering(walk: ControlWalkEntry[], walkTableStories: Map<string, TableStory>): ContainerNumbering {
+  const textBox = new Map<string, number>();
+  const figureCaption = new Map<string, number>();
+  const textBoxCounters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
+  const captionCounters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
+  for (const entry of walk) {
+    if (entry.kind !== "문단 시작") continue;
+    const story = storyOfPath(entry.path);
+    entry.path.forEach((step, index) => {
+      if (step.area !== "textBox" && step.area !== "caption") return;
+      const identity = containerIdentity(entry.section, entry.para, entry.path, index);
+      if (step.area === "textBox") {
+        if (textBox.has(identity)) return;
+        textBoxCounters[story] += 1;
+        textBox.set(identity, textBoxCounters[story]);
+        return;
+      }
+      if (figureCaption.has(identity)) return;
+      const ownerKey = tableIndexKey(entry.section, entry.para, entry.path.slice(0, index), step.controlIndex);
+      if (ownerKey && walkTableStories.has(ownerKey)) return; // table captions are numbered by their table
+      captionCounters[story] += 1;
+      figureCaption.set(identity, captionCounters[story]);
+    });
+  }
+  return { textBox, figureCaption };
+}
+
+function isTableCaption(section: number, para: number, path: ControlPathStep[], walkTableStories: Map<string, TableStory>) {
+  const ownerKey = tableIndexKey(section, para, path.slice(0, -1), path[path.length - 1].controlIndex);
+  return Boolean(ownerKey && walkTableStories.has(ownerKey));
+}
+
+function tableCaptionBase(section: number, para: number, path: ControlPathStep[], walkTableStories: Map<string, TableStory>, tableRead: { index: Map<string, TableIndexEntry> }) {
+  const ownerKey = tableIndexKey(section, para, path.slice(0, -1), path[path.length - 1].controlIndex);
+  const owner = ownerKey ? tableRead.index.get(ownerKey) : undefined;
+  if (owner) return `${tableBaseLocation(owner.story, owner.section, owner.number)} ${L("캡션", "caption")}`;
+  if (ownerKey && walkTableStories.has(ownerKey)) return L("표 캡션", "Table caption");
+  return undefined;
+}
+
+/** The visible name of one outer container in a paragraph's location context. */
+function containerStepName(section: number, para: number, path: ControlPathStep[], index: number, numbering: ContainerNumbering, tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>) {
+  const step = path[index];
+  const identity = containerIdentity(section, para, path, index);
+  if (step.area === "cell") {
+    const key = tableIndexKey(section, para, path.slice(0, index), step.controlIndex);
+    const owner = key ? tableRead.index.get(key) : undefined;
+    if (!owner) throw new StructureReadError(L("칸이 든 표의 번호를 찾지 못했습니다.", "The table that owns a cell could not be found."));
+    const cell = owner.cells.find((item) => item.cellIdx === step.cellIndex);
+    if (!cell) throw new StructureReadError(L("칸의 행·열을 찾지 못했습니다.", "The row and column of a cell could not be found."));
+    const base = tableBaseLocation(owner.story, owner.section, owner.number);
+    return L(`${base} ${cell.row + 1}행 ${cell.col + 1}열 칸`, `${base}, row ${cell.row + 1}, column ${cell.col + 1} cell`);
+  }
+  if (step.area === "textBox") {
+    const number = numbering.textBox.get(identity);
+    if (number === undefined) throw new StructureReadError(L("글상자 번호를 찾지 못했습니다.", "The text box number could not be found."));
+    return L(`글상자 ${number}`, `Text box ${number}`);
+  }
+  if (step.area === "caption") {
+    const tableBase = tableCaptionBase(section, para, path.slice(0, index + 1), walkTableStories, tableRead);
+    if (tableBase) return tableBase;
+    const number = numbering.figureCaption.get(identity);
+    if (number === undefined) throw new StructureReadError(L("캡션 번호를 찾지 못했습니다.", "The caption number could not be found."));
+    return L(`그림 캡션 ${number}`, `Figure caption ${number}`);
+  }
+  if (step.area === "header" || step.area === "footer") return headerFooterName(section, step.area);
+  return step.area ?? L("컨테이너", "container");
+}
+
+function headerFooterName(section: number, area: string) {
+  return area === "footer" ? L(`${section + 1}구역 꼬리말`, `Section ${section + 1}, footer`) : L(`${section + 1}구역 머리말`, `Section ${section + 1}, header`);
+}
+
+/** Location of a paragraph that lives directly in a text box or caption. */
+function containerParagraphLabel(section: number, para: number, path: ControlPathStep[], index: number, story: TableStory, numbering: ContainerNumbering, tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>) {
+  const step = path[index];
+  const paragraphNumber = (step.cellParaIndex ?? 0) + 1;
+  const identity = containerIdentity(section, para, path, index);
+  let base: string;
+  if (step.area === "textBox") {
+    const number = numbering.textBox.get(identity);
+    if (number === undefined) throw new StructureReadError(L("글상자 번호를 찾지 못했습니다.", "The text box number could not be found."));
+    base = L(`글상자 ${number} ${paragraphNumber}문단`, `Text box ${number}, paragraph ${paragraphNumber}`);
+  } else {
+    const tableBase = tableCaptionBase(section, para, path.slice(0, index + 1), walkTableStories, tableRead);
+    if (tableBase) {
+      base = `${tableBase} ${L(`${paragraphNumber}문단`, `paragraph ${paragraphNumber}`)}`;
+    } else {
+      const number = numbering.figureCaption.get(identity);
+      if (number === undefined) throw new StructureReadError(L("캡션 번호를 찾지 못했습니다.", "The caption number could not be found."));
+      base = L(`그림 캡션 ${number} ${paragraphNumber}문단`, `Figure caption ${number}, paragraph ${paragraphNumber}`);
+    }
+  }
+  if (story === "body") {
+    return `${base}${contextSuffix(section, para, path, 0, path.length - 1, numbering, tableRead, walkTableStories)}`;
+  }
+  return `${headerFooterName(section, story)} ${base}${contextSuffix(section, para, path, 1, path.length - 1, numbering, tableRead, walkTableStories)}`;
+}
+
+function contextSuffix(section: number, para: number, path: ControlPathStep[], from: number, to: number, numbering: ContainerNumbering, tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>) {
+  if (from >= to) {
+    if (from > 0) return "";
+    return L(` (제${section + 1}구역 ${para + 1}문단)`, ` (section ${section + 1}, paragraph ${para + 1})`);
+  }
+  const names: string[] = [];
+  for (let index = from; index < to; index += 1) names.push(containerStepName(section, para, path, index, numbering, tableRead, walkTableStories));
+  return L(` (${names.join(" 안 ")} 안)`, ` (inside ${names.join(" › ")})`);
+}
+
+function noteGroupKey(entry: ControlWalkEntry, path: ControlPathStep[]) {
+  const last = path[path.length - 1];
+  return `${entry.section}|${entry.para}|${JSON.stringify(path.slice(0, -1).map((step) => stepWithDefinedAddress(step)))}|${last.controlIndex}|${last.area}`;
+}
+
+function readNote(document: HwpDocument, entry: ControlWalkEntry, options: HwpCompareOptions, numbering: ContainerNumbering, tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>): HwpParagraph {
+  const path = entry.path;
+  const last = path[path.length - 1];
+  const prefix = path.slice(0, -1);
+  const response = prefix.length
+    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), last.controlIndex)
+    : document.getFootnoteInfo(entry.section, entry.para, last.controlIndex);
+  const info = parseJson<{ ok?: boolean; number?: number; texts?: string[]; paraCount?: number }>(response, "footnote info");
+  if (!info.ok) throw new StructureReadError(L("각주·미주 정보를 읽지 못했습니다.", "Footnote or endnote information could not be read."));
+  const text = (info.texts ?? []).map(cleanText).filter(Boolean).join("\n");
+  const kind = last.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
+  const number = info.number === undefined ? "" : ` ${info.number}`;
+  const story = storyOfPath(path);
+  const suffix = story === "body"
+    ? (prefix.length ? contextSuffix(entry.section, entry.para, path, 0, path.length - 1, numbering, tableRead, walkTableStories) : "")
+    : contextSuffix(entry.section, entry.para, path, 1, path.length - 1, numbering, tableRead, walkTableStories);
+  const base = story === "body" ? `${kind}${number}` : `${headerFooterName(entry.section, story)} ${kind}${number}`;
+  return {
+    text,
+    format: options.formatting ? stableStringify({ paraCount: info.paraCount }) : "",
+    location: `${base}${suffix}`,
+  };
+}
+
+/** Label of a paragraph that sits inside a footnote/endnote container: rhwp's
+ * path API cannot address it, so the walk tells us and we warn visibly. */
+function unreadableLabel(document: HwpDocument, entry: ControlWalkEntry, path: ControlPathStep[]) {
+  const noteIndex = path.findIndex((step) => step.area === "footnote" || step.area === "endnote");
+  const noteStep = path[noteIndex];
+  const prefix = path.slice(0, noteIndex);
+  const response = prefix.length
+    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), noteStep.controlIndex)
+    : document.getFootnoteInfo(entry.section, entry.para, noteStep.controlIndex);
+  const info = parseJson<{ ok?: boolean; number?: number }>(response, "footnote info");
+  const number = info.ok && info.number !== undefined ? ` ${info.number}` : "";
+  const kind = noteStep.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
+  const inner = path.slice(noteIndex + 1).map((step) => {
+    if (step.area === "cell") return L("표", "table");
+    if (step.area === "textBox") return L("글상자", "text box");
+    if (step.area === "caption") return L("캡션", "caption");
+    return step.area ?? L("컨테이너", "container");
+  });
+  const chain = inner.length ? ` ${L("안", "inside")} ${inner.join(L(" 안 ", " › "))}` : "";
+  return L(`${kind}${number}${chain}`, `${kind}${number}${chain}`);
+}
+
+function readContainerParagraph(document: HwpDocument, entry: ControlWalkEntry, options: HwpCompareOptions) {
+  const path = entry.path;
+  const last = path[path.length - 1];
+  const section = entry.section;
+  const para = entry.para;
+  let length: number;
+  let text: string;
+  const formats: unknown[] = [];
+  if (path.length === 1) {
+    if (last.cellIndex === undefined || last.cellParaIndex === undefined) throw new StructureReadError(L("컨테이너 문단 주소를 읽지 못했습니다.", "A container paragraph address could not be read."));
+    length = document.getCellParagraphLength(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex);
+    text = document.getTextInCell(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex, 0, length);
+    if (options.formatting) {
+      try { formats.push(safeJson(document.getCellParaPropertiesAt(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex), {})); } catch { /* 지원되지 않는 컨테이너 서식은 건너뜁니다. */ }
+      if (length > 0) {
+        try { formats.push(safeJson(document.getCellCharPropertiesAt(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex, 0), {})); } catch { /* 동일 */ }
+      }
+      try { formats.push(safeJson(document.getCellProperties(section, para, last.controlIndex, last.cellIndex), {})); } catch { /* 동일 */ }
+    }
+  } else {
+    const pathJson = JSON.stringify(addressablePath(path));
+    length = document.getCellParagraphLengthByPath(section, para, pathJson);
+    text = document.getTextInCellByPath(section, para, pathJson, 0, length);
+    if (options.formatting) {
+      try { formats.push(safeJson(document.getCellParaPropertiesAtByPath(section, para, pathJson), {})); } catch { /* 지원되지 않는 컨테이너 서식은 건너뜁니다. */ }
+      if (length > 0) {
+        try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, para, pathJson, 0), {})); } catch { /* 동일 */ }
+      }
+      try { formats.push(safeJson(document.getCellPropertiesByPath(section, para, pathJson, last.cellIndex ?? 0), {})); } catch { /* 동일 */ }
+    }
+  }
+  return { text: cleanText(text), format: options.formatting ? stableStringify(formats) : "" };
+}
+
+/** Cross-checks the container walk against the page-object table list so a table
+ * never silently disappears from either side. Unreadable footnote-region tables
+ * are announced separately by the visible warning instead. */
+function validateTableWalk(tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>, unreadableTableKeys: Set<string>, options: HwpCompareOptions) {
+  for (const [key, story] of walkTableStories) {
+    const enabled = story === "body" ? options.tables : options.metadata;
+    if (!enabled || unreadableTableKeys.has(key)) continue;
+    if (!tableRead.index.has(key)) throw new StructureReadError(L("걷기에서 찾은 표를 표 목록에서 찾지 못했습니다.", "A table found by the container walk is missing from the table list."));
+  }
+  for (const [key, entry] of tableRead.index) {
+    const enabled = entry.story === "body" ? options.tables : options.metadata;
+    if (!enabled) continue;
+    if (!walkTableStories.has(key)) throw new StructureReadError(L("표 목록의 표를 문서 걷기에서 찾지 못했습니다.", "A table from the table list is missing from the container walk."));
+  }
 }
 
 function bodyFormat(document: HwpDocument, section: number, paragraph: number, length: number) {
