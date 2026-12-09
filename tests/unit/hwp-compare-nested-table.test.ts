@@ -7,8 +7,10 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-const BEFORE_SHA256 = 'b49a231ef552632d93b288bd80a52e751ea281fdf1308521ebc963a81b20eaa5';
-const AFTER_SHA256 = '475f4b4549c428f988867d1971b71c676d72fbb081ecd337e4cf0fdcfd4a02e6';
+const NESTED_BEFORE_SHA256 = 'b49a231ef552632d93b288bd80a52e751ea281fdf1308521ebc963a81b20eaa5';
+const NESTED_AFTER_SHA256 = '475f4b4549c428f988867d1971b71c676d72fbb081ecd337e4cf0fdcfd4a02e6';
+const HEADER_BEFORE_SHA256 = 'a6a613e2ed2f8f4357a222bae8c9ca19746531654b49fa8dcf9252e62be70874';
+const HEADER_AFTER_SHA256 = '5a86d2094aecc8b67ecac50346c45981d6fad9d91d3eb83b8f2aaa1c1657510d';
 
 function pinnedFixture(relativePath: string, expectedSha256: string) {
   const encoded = fs.readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -21,8 +23,10 @@ function arrayBufferOf(bytes: Uint8Array) {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
-const before = pinnedFixture('../fixtures/document-compare/hwp-nested-table-before.hwp.b64', BEFORE_SHA256);
-const after = pinnedFixture('../fixtures/document-compare/hwp-nested-table-after.hwp.b64', AFTER_SHA256);
+const before = pinnedFixture('../fixtures/document-compare/hwp-nested-table-before.hwp.b64', NESTED_BEFORE_SHA256);
+const after = pinnedFixture('../fixtures/document-compare/hwp-nested-table-after.hwp.b64', NESTED_AFTER_SHA256);
+const headerBefore = pinnedFixture('../fixtures/document-compare/hwp-header-table-before.hwp.b64', HEADER_BEFORE_SHA256);
+const headerAfter = pinnedFixture('../fixtures/document-compare/hwp-header-table-after.hwp.b64', HEADER_AFTER_SHA256);
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hwp-compare-nested-table-'));
 const bundle = path.join(directory, 'worker.mjs');
@@ -59,13 +63,13 @@ test.after(() => {
   fs.rmSync(directory, { recursive: true, force: true });
 });
 
-async function runPair(beforeBytes: Uint8Array, afterBytes: Uint8Array) {
+async function runPair(beforeBytes: Uint8Array, afterBytes: Uint8Array, names = { beforeName: 'nested-before.hwp', afterName: 'nested-after.hwp' }) {
   messages.length = 0;
   await worker.onmessage({
     data: {
       pairs: [{
-        beforeName: 'nested-before.hwp',
-        afterName: 'nested-after.hwp',
+        beforeName: names.beforeName,
+        afterName: names.afterName,
         beforeBuffer: arrayBufferOf(beforeBytes),
         afterBuffer: arrayBufferOf(afterBytes),
       }],
@@ -118,4 +122,20 @@ test('a truncated HWP fails in the open stage with the file name and logs the or
   } finally {
     console.error = originalError;
   }
+});
+
+test('a header table is read from the header/footer address and its changed cell is compared', async () => {
+  const message = await runPair(headerBefore, headerAfter, { beforeName: 'header-before.hwp', afterName: 'header-after.hwp' });
+  assert.equal(message.type, 'result', JSON.stringify(message));
+  const result = message.result[0].result;
+
+  const change = result.changes.find((item: any) => item.section === 'headerFooter' && item.after.includes('머리 가 바뀜'));
+  assert.ok(change, JSON.stringify(result.changes));
+  assert.match(change.before, /머리 가/);
+  assert.match(change.after, /머리 나/);
+
+  const view = result.views.headerFooter.find((item: any) => item.after.includes('머리 가 바뀜'));
+  assert.ok(view, 'the header table record is part of the header/footer comparison');
+  assert.match(view.beforeLocation, /1구역 머리말 표 1/);
+  assert.match(view.afterLocation, /1구역 머리말 표 1/);
 });

@@ -32,13 +32,19 @@ interface HwpTable extends ComparisonTable {
   section: number;
   paragraph: number;
   control: number;
-  cellPath?: TablePathStep[];
+  cellPath?: CellPathStep[];
   location: string;
   grid: WordTableCell[][];
 }
 
-/** One step of the rhwp cell path: the control of a table, the cell inside it, and the cell paragraph. */
+/** One step of the rhwp cell path. Table-addressing steps carry only `controlIndex`; cell steps add the cell and paragraph. */
 interface TablePathStep {
+  controlIndex: number;
+  cellIndex?: number;
+  cellParaIndex?: number;
+}
+
+interface CellPathStep {
   controlIndex: number;
   cellIndex: number;
   cellParaIndex: number;
@@ -52,14 +58,20 @@ interface TableCellBox {
   colSpan?: number;
 }
 
-interface RenderNode {
+interface ControlLayout {
   type?: string;
-  pi?: number;
-  ci?: number;
-  row?: number;
-  col?: number;
-  children?: RenderNode[];
+  secIdx?: number;
+  paraIdx?: number;
+  controlIdx?: number;
+  parentParaIdx?: number;
+  cellPath?: CellPathStep[];
+  headerFooter?: { kind?: "header" | "footer"; outerParaIdx?: number; outerControlIdx?: number };
+  rowCount?: number;
+  colCount?: number;
+  cells?: TableCellBox[];
 }
+
+type TableStory = "body" | "header" | "footer";
 
 interface TableAncestor {
   tableNumber: number;
@@ -67,26 +79,32 @@ interface TableAncestor {
   col: number;
 }
 
-interface TableReadTarget {
+interface ResolvedTable {
+  story: TableStory;
   section: number;
   parentPara: number;
   path: TablePathStep[];
-  ancestors: TableAncestor[];
-  tableNumber: number;
-  cells: TableCellBox[];
+  nested: boolean;
+  cellPath?: CellPathStep[];
+  cells?: TableCellBox[];
 }
 
-interface TableWalkState {
+interface TableReadTarget {
+  story: TableStory;
   section: number;
-  parent?: {
-    path: TablePathStep[];
-    parentPara: number;
-    tableNumber: number;
-    ancestors: TableAncestor[];
-    cellIndexes: Map<string, number>;
-  };
-  cell?: { row: number; col: number };
-  opaque: boolean;
+  parentPara: number;
+  path: TablePathStep[];
+  nested: boolean;
+  cellPath?: CellPathStep[];
+  cells: TableCellBox[];
+  tableNumber: number;
+  ancestors: TableAncestor[];
+}
+
+interface TableRecord {
+  number: number;
+  cells: TableCellBox[];
+  nested: boolean;
 }
 
 interface HwpBlock extends ComparisonBlock {
@@ -165,7 +183,8 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
   }
   try {
     const outlineLabels = readOutlineLabels(document);
-    const tables = options.tables ? readTables(document) : [];
+    const tableRead = options.tables || options.metadata ? readTables(document, options.tables, options.metadata) : { body: [], headerFooter: [] };
+    const tables = options.tables ? tableRead.body : [];
     const tablesByParagraph = new Map<string, HwpTable[]>();
     tables.forEach((table) => {
       const key = `${table.section}:${table.paragraph}`;
@@ -201,13 +220,16 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
       }
     }
 
-    const headerFooter = options.metadata ? readHeaderFooters(document, options.formatting) : [];
+    const headerFooter = options.metadata
+      ? [...readHeaderFooters(document, options.formatting), ...tableRead.headerFooter.map((table) => ({ text: flattenTable(table), format: "", location: table.location }))]
+      : [];
     const notes = options.metadata ? readNotes(document, options.formatting) : [];
     const warnings = [
       L("그리기 개체와 일부 고급 구조는 원문 위치를 모두 추적하지 못하며, 긴 문단의 서식은 표본 위치를 비교합니다.", "Drawing objects and some advanced structures lack complete source mapping; formatting in long paragraphs is sampled."),
       L("HWP/HWPX 의 검토 메모와 변경 추적 기록은 비교하지 않습니다. 해당 기록이 있는 문서는 변경 내용을 모두 적용한 사본으로 비교해 주세요.", "Review comments and tracked changes in HWP/HWPX files are not compared. For files with these records, compare copies with the changes accepted."),
     ];
-    if (options.tables && tables.some((table) => table.grid.some((row) => row.some((cell) => /병합|merged/i.test(cell.location))))) {
+    const mergedTables = [...tables, ...(options.metadata ? tableRead.headerFooter : [])];
+    if (mergedTables.some((table) => table.grid.some((row) => row.some((cell) => /병합|merged/i.test(cell.location))))) {
       warnings.push(L("병합 셀은 시작 셀의 내용으로 비교하며 병합 범위 자체의 세부 차이는 단순화될 수 있습니다.", "Merged cells are compared by their leading cell; detailed differences in the merged range may be simplified."));
     }
     return { blocks, headerFooter, notes, warnings };
@@ -228,78 +250,133 @@ function readOutlineLabels(document: HwpDocument) {
   return labels;
 }
 
-function readTables(document: HwpDocument) {
-  const tables: HwpTable[] = [];
-  const tableNumbers = new Map<string, number>();
-  const cellCache = new Map<string, TableCellBox[]>();
+function readTables(document: HwpDocument, readBody: boolean, readHeader: boolean) {
+  const body: HwpTable[] = [];
+  const headerFooter: HwpTable[] = [];
+  const seen = new Set<string>();
+  const records = new Map<string, TableRecord>();
+  const counters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
+  const pending: ResolvedTable[] = [];
+  if (!readBody && !readHeader) return { body, headerFooter };
   for (let page = 0; page < document.pageCount(); page += 1) {
-    const pageInfo = parseJson<{ sectionIndex?: number }>(document.getPageInfo(page), "page info");
-    const section = pageInfo.sectionIndex ?? 0;
-    const tree = parseJson<RenderNode>(document.getPageRenderTree(page), "render tree");
-    const body = (tree.children ?? []).find((node) => node.type === "Body");
-    if (!body) continue;
-    for (const child of body.children ?? []) visit(child, { section, opaque: false });
+    const layout = parseJson<{ controls?: ControlLayout[] }>(document.getPageControlLayout(page), "page control layout");
+    for (const control of layout.controls ?? []) {
+      if (control.type !== "table") continue;
+      const isHeader = Boolean(control.headerFooter);
+      if (isHeader ? !readHeader : !readBody) continue;
+      const target = resolveTable(control);
+      const key = tableKey(target);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      process(target);
+      drain();
+    }
   }
-  return tables;
+  drain();
+  if (pending.length) throw new StructureReadError("칸 안 표의 바깥 표 주소를 찾지 못했습니다.");
+  return { body, headerFooter };
 
-  function visit(node: RenderNode, state: TableWalkState) {
-    if (node.type === "Table") {
-      if (state.opaque || (state.parent && !state.cell)) throw new StructureReadError("본문 문단·표 칸 밖의 그릇 안에 든 표는 원문 위치를 확인할 수 없습니다.");
-      readRenderTable(node, state);
+  function resolveTable(control: ControlLayout): ResolvedTable {
+    const section = requireIndex(control.secIdx, "구역");
+    const controlIndex = requireIndex(control.controlIdx, "컨트롤");
+    if (control.headerFooter) {
+      const outerPara = requireIndex(control.headerFooter.outerParaIdx, "머리말·꼬리말 바깥 문단");
+      const outerControl = requireIndex(control.headerFooter.outerControlIdx, "머리말·꼬리말 바깥 컨트롤");
+      const nested = Boolean(control.cellPath);
+      const headerPara = nested ? requireIndex(control.parentParaIdx, "머리말·꼬리말 문단") : requireIndex(control.paraIdx, "머리말·꼬리말 문단");
+      const prefix: TablePathStep = { controlIndex: outerControl, cellIndex: 0, cellParaIndex: headerPara };
+      return {
+        story: control.headerFooter.kind === "footer" ? "footer" : "header",
+        section,
+        parentPara: outerPara,
+        path: nested ? [prefix, ...control.cellPath!, { controlIndex }] : [prefix, { controlIndex }],
+        nested,
+        cellPath: control.cellPath,
+        cells: control.cells,
+      };
+    }
+    if (control.cellPath) {
+      return {
+        story: "body",
+        section,
+        parentPara: requireIndex(control.parentParaIdx, "부모 문단"),
+        path: [...control.cellPath, { controlIndex }],
+        nested: true,
+        cellPath: control.cellPath,
+      };
+    }
+    return { story: "body", section, parentPara: requireIndex(control.paraIdx, "문단"), path: [{ controlIndex }], nested: false };
+  }
+
+  function process(target: ResolvedTable) {
+    if (target.nested && !records.has(parentKey(target))) {
+      pending.push(target);
       return;
     }
-    if (node.type === "Cell") {
-      if (!state.parent) throw new StructureReadError("표 밖에서 표 칸을 발견했습니다.");
-      const cell = { row: node.row ?? 0, col: node.col ?? 0 };
-      for (const child of node.children ?? []) visit(child, { ...state, cell });
-      return;
-    }
-    const allowedContainer = !state.opaque && !state.parent && node.type === "Column";
-    const opaque = state.opaque || !allowedContainer;
-    for (const child of node.children ?? []) visit(child, { ...state, opaque });
+    create(target);
   }
 
-  function readRenderTable(node: RenderNode, state: TableWalkState) {
-    const ci = requireIndex(node.ci, "컨트롤");
-    const pi = requireIndex(node.pi, "문단");
-    let path: TablePathStep[];
-    let parentPara: number;
-    let ancestors: TableAncestor[];
-    if (state.parent) {
-      const cell = state.cell!;
-      const cellIndex = state.parent.cellIndexes.get(`${cell.row}:${cell.col}`);
-      if (cellIndex === undefined) throw new StructureReadError(`표 ${state.parent.tableNumber}의 ${cell.row + 1}행 ${cell.col + 1}열 칸 번호를 찾지 못했습니다.`);
-      path = [
-        ...state.parent.path.slice(0, -1),
-        { ...state.parent.path[state.parent.path.length - 1], cellIndex, cellParaIndex: pi },
-        { controlIndex: ci, cellIndex: 0, cellParaIndex: 0 },
-      ];
-      parentPara = state.parent.parentPara;
-      ancestors = [...state.parent.ancestors, { tableNumber: state.parent.tableNumber, row: cell.row, col: cell.col }];
-    } else {
-      path = [{ controlIndex: ci, cellIndex: 0, cellParaIndex: 0 }];
-      parentPara = pi;
-      ancestors = [];
+  function drain() {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const remaining: ResolvedTable[] = [];
+      for (const target of pending) {
+        if (!records.has(parentKey(target))) {
+          remaining.push(target);
+          continue;
+        }
+        create(target);
+        changed = true;
+      }
+      pending.length = 0;
+      pending.push(...remaining);
     }
-    const key = `${state.section}|${parentPara}|${JSON.stringify(path)}`;
-    let cells = cellCache.get(key);
-    if (!cells) {
-      cells = parseJson<TableCellBox[]>(document.getTableCellBboxesByPath(state.section, parentPara, JSON.stringify(path)), "table cells");
-      cellCache.set(key, cells);
+  }
+
+  function create(target: ResolvedTable) {
+    const cells = target.cells ?? (target.story === "body"
+      ? parseJson<TableCellBox[]>(document.getTableCellBboxesByPath(target.section, target.parentPara, JSON.stringify(target.path)), "table cells")
+      : undefined);
+    if (!cells) throw new StructureReadError("머리말·꼬리말 표의 칸 목록을 읽지 못했습니다.");
+    const tableNumber = counters[target.story] + 1;
+    counters[target.story] = tableNumber;
+    const ancestors = collectAncestors(target);
+    const table = readTable(document, { ...target, cells, tableNumber, ancestors }, target.story === "body" ? body.length : headerFooter.length);
+    records.set(tableKey(target), { number: tableNumber, cells, nested: target.nested });
+    if (target.story === "body") body.push(table);
+    else headerFooter.push(table);
+  }
+
+  function collectAncestors(target: ResolvedTable): TableAncestor[] {
+    if (!target.nested) return [];
+    const ancestors: TableAncestor[] = [];
+    let path = target.path;
+    while (true) {
+      const parentPath = parentPathOf(path);
+      const parent = records.get(tableKey({ ...target, path: parentPath }));
+      if (!parent) throw new StructureReadError("칸 안 표의 바깥 표 번호를 찾지 못했습니다.");
+      const cellStep = path[path.length - 2];
+      if (cellStep.cellIndex === undefined) throw new StructureReadError("칸 안 표의 바깥 표 칸 번호를 찾지 못했습니다.");
+      const cell = parent.cells.find((item) => item.cellIdx === cellStep.cellIndex);
+      if (!cell) throw new StructureReadError("칸 안 표가 든 바깥 표 칸을 찾지 못했습니다.");
+      ancestors.unshift({ tableNumber: parent.number, row: cell.row, col: cell.col });
+      if (!parent.nested) break;
+      path = parentPath;
     }
-    const cellIndexes = new Map(cells.map((cell) => [`${cell.row}:${cell.col}`, cell.cellIdx]));
-    let tableNumber = tableNumbers.get(key);
-    if (tableNumber === undefined) {
-      tableNumber = tables.length + 1;
-      tableNumbers.set(key, tableNumber);
-      tables.push(readTable(document, { section: state.section, parentPara, path, ancestors, tableNumber, cells }, tables.length));
-    }
-    const childState: TableWalkState = {
-      section: state.section,
-      parent: { path, parentPara, tableNumber, ancestors, cellIndexes },
-      opaque: false,
-    };
-    for (const child of node.children ?? []) visit(child, childState);
+    return ancestors;
+  }
+
+  function parentKey(target: ResolvedTable) {
+    return tableKey({ ...target, path: parentPathOf(target.path) });
+  }
+
+  function parentPathOf(path: TablePathStep[]): TablePathStep[] {
+    return [...path.slice(0, -2), { controlIndex: path[path.length - 2].controlIndex }];
+  }
+
+  function tableKey(target: ResolvedTable) {
+    return `${target.story}|${target.section}|${target.parentPara}|${JSON.stringify(target.path)}`;
   }
 }
 
@@ -309,12 +386,13 @@ function requireIndex(value: number | undefined, label: string) {
 }
 
 function readTable(document: HwpDocument, target: TableReadTarget, index: number): HwpTable {
-  const { section, parentPara, path, ancestors, tableNumber } = target;
+  const { story, section, parentPara, path, nested, cellPath, ancestors, tableNumber } = target;
   const pathJson = JSON.stringify(path);
   const dimensions = parseJson<{ rowCount?: number; colCount?: number }>(document.getTableDimensionsByPath(section, parentPara, pathJson), "table dimensions");
   const rowCount = Math.max(1, dimensions.rowCount ?? 1);
   const colCount = Math.max(1, dimensions.colCount ?? 1);
-  const grid: WordTableCell[][] = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => emptyCell(L(`표 ${tableNumber} ${row + 1}행 ${col + 1}열`, `Table ${tableNumber}, row ${row + 1}, column ${col + 1}`))));
+  const baseLocation = tableBaseLocation(story, section, tableNumber);
+  const grid: WordTableCell[][] = Array.from({ length: rowCount }, (_, row) => Array.from({ length: colCount }, (_, col) => emptyCell(L(`${baseLocation} ${row + 1}행 ${col + 1}열`, `${baseLocation}, row ${row + 1}, column ${col + 1}`))));
   const cellParagraphPath = (cellIndex: number, cellParagraph: number) => JSON.stringify([
     ...path.slice(0, -1),
     { ...path[path.length - 1], cellIndex, cellParaIndex: cellParagraph },
@@ -333,9 +411,9 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
         try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, parentPara, paragraphPath, 0), {})); } catch { /* 동일 */ }
       }
     }
-    try { formats.push(safeJson(document.getCellPropertiesByPath(section, parentPara, pathJson, cell.cellIdx), {})); } catch { /* 동일 */ }
+    try { formats.push(safeJson(document.getCellPropertiesByPath(section, parentPara, cellParagraphPath(cell.cellIdx, 0), cell.cellIdx), {})); } catch { /* 동일 */ }
     const merged = (cell.rowSpan ?? 1) > 1 || (cell.colSpan ?? 1) > 1;
-    const location = L(`표 ${tableNumber} ${cell.row + 1}행 ${cell.col + 1}열${merged ? " (병합 셀)" : ""}`, `Table ${tableNumber}, row ${cell.row + 1}, column ${cell.col + 1}${merged ? " (merged cell)" : ""}`);
+    const location = L(`${baseLocation} ${cell.row + 1}행 ${cell.col + 1}열${merged ? " (병합 셀)" : ""}`, `${baseLocation}, row ${cell.row + 1}, column ${cell.col + 1}${merged ? " (merged cell)" : ""}`);
     if (!grid[cell.row]?.[cell.col]) continue;
     grid[cell.row][cell.col] = {
       text: paragraphs.filter(Boolean).join("\n"),
@@ -348,21 +426,28 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
   return {
     section,
     paragraph: parentPara,
-    control: path[0].controlIndex,
-    ...(ancestors.length ? { cellPath: path } : {}),
+    control: path[path.length - 1].controlIndex,
+    ...(nested && cellPath ? { cellPath } : {}),
     sourceIndex: index,
-    location: tableLocation(tableNumber, ancestors),
+    location: tableLocation(story, section, tableNumber, ancestors),
     grid,
   };
 }
 
-function tableLocation(tableNumber: number, ancestors: TableAncestor[]) {
-  if (!ancestors.length) return L(`표 ${tableNumber}`, `Table ${tableNumber}`);
+function tableBaseLocation(story: TableStory, section: number, tableNumber: number) {
+  if (story === "header") return L(`${section + 1}구역 머리말 표 ${tableNumber}`, `Section ${section + 1}, header table ${tableNumber}`);
+  if (story === "footer") return L(`${section + 1}구역 꼬리말 표 ${tableNumber}`, `Section ${section + 1}, footer table ${tableNumber}`);
+  return L(`표 ${tableNumber}`, `Table ${tableNumber}`);
+}
+
+function tableLocation(story: TableStory, section: number, tableNumber: number, ancestors: TableAncestor[]) {
+  const base = tableBaseLocation(story, section, tableNumber);
+  if (!ancestors.length) return base;
   const last = ancestors[ancestors.length - 1];
   const chain = ancestors.map((ancestor) => ancestor.tableNumber).join(" > ");
   return L(
-    `표 ${tableNumber} (바깥 표 ${chain} 안, ${last.row + 1}행 ${last.col + 1}열 칸)`,
-    `Table ${tableNumber} (inside Table ${chain}, row ${last.row + 1}, column ${last.col + 1})`,
+    `${base} (바깥 표 ${chain} 안, ${last.row + 1}행 ${last.col + 1}열 칸)`,
+    `${base} (inside Table ${chain}, row ${last.row + 1}, column ${last.col + 1})`,
   );
 }
 
