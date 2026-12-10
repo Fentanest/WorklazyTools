@@ -203,7 +203,7 @@ export async function openHwpPageView(options: OpenHwpPageViewOptions): Promise<
     }
     const asset = (async () => {
       const response = await request({ type: "renderPage", side, pageIndex }) as HwpPageViewWorkerRenderedResponse;
-      if (pageSignal?.aborted) throw abortError(language);
+      if (disposed || pageSignal?.aborted) throw abortError(language);
       const url = URL.createObjectURL(new Blob([response.svg], { type: "image/svg+xml;charset=utf-8" }));
       return { url, width: response.width, height: response.height, revoke: () => URL.revokeObjectURL(url) };
     })();

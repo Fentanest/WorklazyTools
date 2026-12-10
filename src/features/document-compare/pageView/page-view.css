@@ -184,6 +184,15 @@
   outline-offset: 2px;
 }
 
+.pv-ov[data-active="true"] {
+  z-index: 3;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.65), 0 0 0 6px rgba(37, 99, 235, 0.18);
+}
+
+.pv-ov[data-side="after"][data-active="true"] {
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.65), 0 0 0 6px rgba(239, 68, 68, 0.18);
+}
+
 .pv-ov b {
   position: absolute;
   top: 0;

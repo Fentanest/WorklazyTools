@@ -106,6 +106,7 @@ export function PageView({
   const overlayRefs = useRef(new Map<string, HTMLButtonElement>());
   const observerRef = useRef<IntersectionObserver | null>(null);
   const clickedTarget = useRef<string | null>(null);
+  const retriedPages = useRef(new Set<string>());
 
   const kind = data?.kind ?? kindFromName(afterName) ?? kindFromName(beforeName);
   const beforePages = data?.beforePages ?? [];
@@ -142,6 +143,7 @@ export function PageView({
     setPopover(null);
     requested.current.clear();
     overlayRefs.current.clear();
+    retriedPages.current.clear();
   }, [data]);
 
   useEffect(() => {
@@ -186,19 +188,25 @@ export function PageView({
       return;
     }
     clickedTarget.current = null;
+    const beforeBox = data.boxes.before[target.id]?.[0];
+    const afterBox = data.boxes.after[target.id]?.[0];
+    // Desktop shows both columns, so both pages must be drawn even when one column is
+    // far from the viewport; the popover still follows the visible/primary side.
+    if (beforeBox) requestPage("before", beforeBox.page, true);
+    if (afterBox) requestPage("after", afterBox.page, true);
     const compact = typeof window !== "undefined"
       && typeof window.matchMedia === "function"
       && window.matchMedia("(max-width: 820px)").matches;
-    const order: PageViewSide[] = compact ? [mobileSide, "after", "before"] : ["after", "before", mobileSide];
-    const side = order.find((candidate) => data.boxes[candidate][target.id]?.length) ?? mobileSide;
-    const box = data.boxes[side][target.id]?.[0];
-    if (!box) {
+    const primary: PageViewSide | undefined = compact
+      ? (mobileSide === "before" ? (beforeBox ? "before" : afterBox ? "after" : undefined) : (afterBox ? "after" : beforeBox ? "before" : undefined))
+      : (afterBox ? "after" : beforeBox ? "before" : undefined);
+    const box = primary === "before" ? beforeBox : primary === "after" ? afterBox : undefined;
+    if (!primary || !box) {
       setPopover(null);
       return;
     }
-    requestPage(side, box.page, true);
-    setPopover({ targetId: target.id, side, page: box.page, boxIndex: 0 });
-    const key = overlayKey(target.id, side, box.page, 0);
+    setPopover({ targetId: target.id, side: primary, page: box.page, boxIndex: 0 });
+    const key = overlayKey(target.id, primary, box.page, 0);
     const frame = typeof requestAnimationFrame === "undefined" ? 0 : requestAnimationFrame(() => {
       overlayRefs.current.get(key)?.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
     });
@@ -226,6 +234,7 @@ export function PageView({
   }, [data, onlyChanges, pageCount, targets]);
 
   const closePopover = useCallback(() => setPopover(null), []);
+  const activeTargetId = activeChangeIndex >= 0 ? targets[activeChangeIndex]?.id : undefined;
 
   const openPopover = useCallback((target: PageOverlayTarget, side: PageViewSide, page: number, boxIndex: number) => {
     setPopover({ targetId: target.id, side, page, boxIndex });
@@ -321,13 +330,21 @@ export function PageView({
                   draggable={false}
                   onError={() => {
                     // The LRU cache may have revoked this object URL after many pages
-                    // were viewed; drop it and draw the page again.
+                    // were viewed; drop it and draw the page again, once per page.
                     setAssets((current) => {
                       if (!(key in current)) return current;
                       const next = { ...current };
                       delete next[key];
                       return next;
                     });
+                    if (retriedPages.current.has(key)) {
+                      setPageErrors((current) => ({
+                        ...current,
+                        [key]: L("이 쪽을 다시 그리지 못했습니다.", "Could not redraw this page."),
+                      }));
+                      return;
+                    }
+                    retriedPages.current.add(key);
                     requested.current.delete(key);
                     requestPage(side, page);
                   }}
@@ -352,6 +369,8 @@ export function PageView({
                     data-side={side}
                     key={`${target.id}:${pageBoxIndex}`}
                     style={boxStyle(box, dimensions)}
+                    data-active={activeTargetId === target.id ? "true" : undefined}
+                    aria-current={activeTargetId === target.id ? "true" : undefined}
                     title={`${target.number}. ${target.label}${target.header ? ` · ${target.header}` : ""}`}
                     aria-label={L(`${target.number}번 변경: ${target.label}${target.header ? ` · ${target.header}` : ""}`, `Change ${target.number}: ${target.label}${target.header ? ` · ${target.header}` : ""}`)}
                     aria-pressed={popover?.targetId === target.id && popover.side === side && popover.page === page && popover.boxIndex === boxIndex}

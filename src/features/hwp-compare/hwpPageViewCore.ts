@@ -105,7 +105,15 @@ function stepAddress(step: ControlWalkStep, language: HwpPageViewLanguage): Tabl
   return value;
 }
 
-/** Body tables in document order: the n-th entry is comparison table index n. */
+function tableKey(address: BodyTableAddress) {
+  return `${address.section}|${address.paragraph}|${JSON.stringify([...address.path, { controlIndex: address.control }])}`;
+}
+
+/** Body tables in document order: the n-th entry is comparison table index n. The
+ *  filtering mirrors `readTables` in `hwp-compare.worker.ts`: header/footer and
+ *  footnote/endnote tables, tables under an unaddressed caption, and duplicate walk
+ *  entries are not body tables, so skipping them keeps the comparison table index
+ *  aligned with the real document. */
 function readBodyTables(document: HwpDocument, language: HwpPageViewLanguage): BodyTableAddress[] {
   const entries = parseJson<Array<{ kind?: string; section?: number; para?: number; control?: number; path?: ControlWalkStep[] }>>(
     document,
@@ -116,22 +124,42 @@ function readBodyTables(document: HwpDocument, language: HwpPageViewLanguage): B
   if (!Array.isArray(entries)) {
     throw new Error(L(language, "표 목록 응답을 읽지 못했습니다.", "Could not read the table list."));
   }
+  const normalized = entries
+    .filter((entry) => entry.kind === "표")
+    .map((entry) => ({
+      address: {
+        section: finite(entry.section, "table section", language),
+        paragraph: finite(entry.para, "table paragraph", language),
+        control: finite(entry.control, "table control", language),
+        path: (entry.path ?? []).map((step) => stepAddress(step, language)),
+      } satisfies BodyTableAddress,
+      steps: entry.path ?? [],
+    }));
+  const tableKeys = new Set(normalized.map((entry) => tableKey(entry.address)));
   const tables: BodyTableAddress[] = [];
-  for (const entry of entries) {
-    if (entry.kind !== "표") continue;
-    const path = entry.path ?? [];
-    if (path.some((step) => step.area === "header" || step.area === "footer")) continue;
-    tables.push({
-      section: finite(entry.section, "table section", language),
-      paragraph: finite(entry.para, "table paragraph", language),
-      control: finite(entry.control, "table control", language),
-      path: path.map((step) => stepAddress(step, language)),
-    });
+  const seen = new Set<string>();
+  for (const entry of normalized) {
+    const { address, steps } = entry;
+    if (steps.some((step) => step.area === "header" || step.area === "footer" || step.area === "footnote" || step.area === "endnote")) continue;
+    // A caption unterminated at 65534 with no owner table has no readable address
+    // in the comparison either; including it here would shift every later index.
+    const unreadable = steps.some((step, index) => step.area === "caption" && step.cellIndex === 65534 && !tableKeys.has(tableKey({
+      section: address.section,
+      paragraph: address.paragraph,
+      control: finite(step.controlIndex, "caption control", language),
+      path: address.path.slice(0, index),
+    })));
+    if (unreadable) continue;
+    const key = tableKey(address);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tables.push(address);
   }
   return tables;
 }
 
-function tableCellBoxes(document: HwpDocument, table: BodyTableAddress, row: number, column: number, language: HwpPageViewLanguage): PageOverlayBox[] {
+/** Every cell bbox of one table, read once; callers filter by model row/column. */
+function readTableBoxes(document: HwpDocument, table: BodyTableAddress, language: HwpPageViewLanguage): TableCellBoxJson[] {
   const pathJson = JSON.stringify([...table.path, { controlIndex: table.control }]);
   const raw = table.path.length
     ? document.getTableCellBboxesByPath(table.section, table.paragraph, pathJson)
@@ -140,18 +168,17 @@ function tableCellBoxes(document: HwpDocument, table: BodyTableAddress, row: num
   if (!Array.isArray(boxes)) {
     throw new Error(L(language, "표 칸 위치 응답을 읽지 못했습니다.", "Could not read the table cell positions."));
   }
-  // `cellIdx` restarts on every page fragment of a split table, so cells are
-  // matched by their model row and column, never by the page-local cell index.
-  return boxes
-    .filter((box) => box.row === row && box.col === column)
-    .map((box) => ({
-      page: finite(box.pageIndex, "cell page", language),
-      x: finite(box.x, "cell x", language),
-      y: finite(box.y, "cell y", language),
-      w: finite(box.w, "cell width", language),
-      h: finite(box.h, "cell height", language),
-    }))
-    .sort((left, right) => left.page - right.page || left.y - right.y || left.x - right.x);
+  return boxes;
+}
+
+function overlayBox(box: TableCellBoxJson, language: HwpPageViewLanguage): PageOverlayBox {
+  return {
+    page: finite(box.pageIndex, "cell page", language),
+    x: finite(box.x, "cell x", language),
+    y: finite(box.y, "cell y", language),
+    w: finite(box.w, "cell width", language),
+    h: finite(box.h, "cell height", language),
+  };
 }
 
 /** One bounding box per page: several line rectangles of the same page are merged so a
@@ -224,17 +251,26 @@ export function extractHwpPageViewData(
   const afterTables = readBodyTables(afterDoc, language);
   const boxes: PageOverlayBoxes = { before: {}, after: {} };
   const pageNumbers: PageNumberMap = {};
-  const cellCache = new Map<string, PageOverlayBox[]>();
+  const tableBoxCache = new Map<string, TableCellBoxJson[]>();
   const paragraphCache = new Map<string, PageOverlayBox[]>();
 
-  const cellBoxesFor = (side: "before" | "after", tableIndex: number, row: number, column: number) => {
-    const key = `${side}:${tableIndex}:${row}:${column}`;
-    const cached = cellCache.get(key);
+  const tableBoxesFor = (side: "before" | "after", tableIndex: number) => {
+    const key = `${side}:${tableIndex}`;
+    const cached = tableBoxCache.get(key);
     if (cached) return cached;
     const table = tableAddress(side === "before" ? beforeTables : afterTables, tableIndex, language);
-    const result = table ? tableCellBoxes(side === "before" ? beforeDoc : afterDoc, table, row, column, language) : [];
-    cellCache.set(key, result);
+    const result = table ? readTableBoxes(side === "before" ? beforeDoc : afterDoc, table, language) : [];
+    tableBoxCache.set(key, result);
     return result;
+  };
+
+  const cellBoxesFor = (side: "before" | "after", tableIndex: number, row: number, column: number) => {
+    // `cellIdx` restarts on every page fragment of a split table, so cells are
+    // matched by their model row and column, never by the page-local cell index.
+    return tableBoxesFor(side, tableIndex)
+      .filter((box) => box.row === row && box.col === column)
+      .map((box) => overlayBox(box, language))
+      .sort((left, right) => left.page - right.page || left.y - right.y || left.x - right.x);
   };
 
   const paragraphBoxesFor = (side: "before" | "after", section: number, paragraph: number) => {
