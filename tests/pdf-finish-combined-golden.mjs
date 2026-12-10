@@ -144,9 +144,8 @@ async function startModuleServer() {
   const port = await availablePort();
   const vite = await createServer({
     root,
-    configFile: false,
+    envFile: false,
     logLevel: "error",
-    resolve: { alias: { "@": path.join(root, "src") } },
     server: { host: "127.0.0.1", port, strictPort: true },
     plugins: [{
       name: "pdf-finish-combined-golden-host",
