@@ -1,6 +1,7 @@
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { DocumentFieldNotes } from "../document-compare/DocumentFieldNotes";
+import { collectDocumentChangeTargets, documentChangeCellElementId, type DocumentChangeTarget } from "../document-compare/documentChangeTargets";
 import type { ScreenManifest } from "../document-compare/screenResult";
 import { ArrowLeft, ArrowRight, Download, Info, LoaderCircle, MessageSquare, TextSearch } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -98,7 +99,7 @@ export function DocumentCompareResultPage({
 
   const previous = results.find((item) => item.pairNumber === pairNumber - 1);
   const next = results.find((item) => item.pairNumber === pairNumber + 1);
-  const changedPages = areaPages.filter((item) => item.kind !== "unchanged").length;
+  const changedPages = collectDocumentChangeTargets(areaPages, pair.result.tables).length;
 
   return (
     <UtilityPage toolId="document-compare-result" adState="unavailable" className="min-[821px]:max-w-[1480px]">
@@ -216,23 +217,34 @@ function DocumentPageComparison({ beforeName, afterName, items, tables, mobileSi
   tables: WordTableComparison[];
 }) {
   const language = useAppLanguage();
-  const changedIndexes = useMemo(() => items.flatMap((item, index) => item.kind === "unchanged" ? [] : [index]), [items]);
+  const changeTargets = useMemo(() => collectDocumentChangeTargets(items, tables), [items, tables]);
+  const cellTargetsByItem = useMemo(() => {
+    const byItem = new Map<number, Set<string>>();
+    for (const target of changeTargets) {
+      if (target.kind !== "cell") continue;
+      const keys = byItem.get(target.itemIndex) ?? new Set<string>();
+      keys.add(`${target.alignedRowIndex}:${target.alignedColumnIndex}`);
+      byItem.set(target.itemIndex, keys);
+    }
+    return byItem;
+  }, [changeTargets]);
   const [currentChange, setCurrentChange] = useState(-1);
   useEffect(() => setCurrentChange(-1), [items]);
+  const activeTarget = currentChange < 0 ? undefined : changeTargets[currentChange];
   const goToChange = (direction: -1 | 1) => {
-    if (!changedIndexes.length) return;
-    const nextPosition = currentChange < 0 ? (direction > 0 ? 0 : changedIndexes.length - 1) : Math.max(0, Math.min(changedIndexes.length - 1, currentChange + direction));
+    if (!changeTargets.length) return;
+    const nextPosition = currentChange < 0 ? (direction > 0 ? 0 : changeTargets.length - 1) : Math.max(0, Math.min(changeTargets.length - 1, currentChange + direction));
     setCurrentChange(nextPosition);
-    document.getElementById(`comparison-change-${changedIndexes[nextPosition]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    showChangeTarget(changeTargets[nextPosition], mobileSide);
   };
   if (!items.length) return <div className="mt-3 grid min-h-32 place-items-center content-center gap-2 rounded-2xl border border-dashed border-border text-muted-foreground" data-testid="document-empty-result"><TextSearch size={22} /><strong className="text-sm">{language === "en" ? "There is no content to compare in this area." : "이 영역에는 비교할 내용이 없습니다."}</strong></div>;
 
   return (
     <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_156px] items-start gap-x-3 max-[1599px]:grid-cols-[minmax(0,1fr)_52px] max-[1599px]:gap-x-2 max-[820px]:grid-cols-1" data-testid="document-page-scroll">
-      {!!changedIndexes.length && <nav className="sticky top-[80px] col-start-2 row-start-1 flex flex-col items-stretch gap-2 self-start max-[820px]:static max-[820px]:col-start-1 max-[820px]:row-start-1 max-[820px]:grid max-[820px]:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] max-[820px]:items-center" data-testid="document-change-rail" aria-label={language === "en" ? "Navigate changes" : "변경 내용 이동"}>
+      {!!changeTargets.length && <nav className="sticky top-[80px] col-start-2 row-start-1 flex flex-col items-stretch gap-2 self-start max-[820px]:static max-[820px]:col-start-1 max-[820px]:row-start-1 max-[820px]:grid max-[820px]:grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)] max-[820px]:items-center" data-testid="document-change-rail" aria-label={language === "en" ? "Navigate changes" : "변경 내용 이동"}>
         <Button variant="secondary" className="min-w-0 justify-center rounded-xl max-[820px]:whitespace-normal max-[820px]:leading-[1.3]" type="button" onClick={() => goToChange(-1)} disabled={currentChange === 0} aria-label={language === "en" ? "Previous change" : "이전 변경"} title={language === "en" ? "Previous change" : "이전 변경"}><ArrowLeft size={14} aria-hidden="true" /> <span className="min-[821px]:max-[1599px]:hidden">{language === "en" ? "Previous" : "이전"}</span></Button>
-        <span className="min-w-0 text-center text-[13px] font-extrabold text-muted-foreground max-[820px]:col-start-2">{currentChange < 0 ? `– / ${changedIndexes.length}` : `${currentChange + 1} / ${changedIndexes.length}`}</span>
-        <Button variant="secondary" className="min-w-0 justify-center rounded-xl max-[820px]:whitespace-normal max-[820px]:leading-[1.3]" type="button" onClick={() => goToChange(1)} disabled={currentChange === changedIndexes.length - 1} aria-label={language === "en" ? "Next change" : "다음 변경"} title={language === "en" ? "Next change" : "다음 변경"}><span className="min-[821px]:max-[1599px]:hidden">{language === "en" ? "Next" : "다음"}</span> <ArrowRight size={14} aria-hidden="true" /></Button>
+        <span className="min-w-0 text-center text-[13px] font-extrabold text-muted-foreground max-[820px]:col-start-2">{currentChange < 0 ? `– / ${changeTargets.length}` : `${currentChange + 1} / ${changeTargets.length}`}</span>
+        <Button variant="secondary" className="min-w-0 justify-center rounded-xl max-[820px]:whitespace-normal max-[820px]:leading-[1.3]" type="button" onClick={() => goToChange(1)} disabled={currentChange === changeTargets.length - 1} aria-label={language === "en" ? "Next change" : "다음 변경"} title={language === "en" ? "Next change" : "다음 변경"}><span className="min-[821px]:max-[1599px]:hidden">{language === "en" ? "Next" : "다음"}</span> <ArrowRight size={14} aria-hidden="true" /></Button>
       </nav>}
       <div className="col-start-1 row-start-1 min-w-0 overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-slate-200 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--wl-focus)] max-[820px]:col-start-1 max-[820px]:row-start-2 dark:bg-slate-800" role="region" aria-label={language === "en" ? "Side-by-side document scroll area" : "수정 전후 문서 가로 스크롤 영역"} tabIndex={0}>
       <div className="grid min-w-[940px] grid-cols-2 gap-x-[22px] p-5 text-[#1d1d1f]" role="table" data-testid="document-page-view" data-mobile-side={mobileSide} aria-label={language === "en" ? "Full before-and-after document comparison" : "수정 전후 문서 전체 비교"}>
@@ -245,9 +257,9 @@ function DocumentPageComparison({ beforeName, afterName, items, tables, mobileSi
             ? tables.find((candidate) => candidate.index === item.tableIndex)
             : undefined;
           return (
-          <div id={item.kind === "unchanged" ? undefined : `comparison-change-${index}`} className="col-span-full grid grid-cols-2 gap-x-[22px]" data-document-kind={item.kind} data-table-block={Boolean(table) || undefined} role="row" key={`${item.section}-${item.beforeLocation}-${item.afterLocation}-${index}`}>
-            <DocumentBlock item={item} side="before" table={table} first={index === 0} last={index === items.length - 1} />
-            <DocumentBlock item={item} side="after" table={table} first={index === 0} last={index === items.length - 1} />
+          <div id={item.kind === "unchanged" ? undefined : `comparison-change-${index}`} data-active-change={activeTarget?.kind === "block" && activeTarget.itemIndex === index ? "true" : undefined} className="col-span-full grid grid-cols-2 gap-x-[22px]" data-document-kind={item.kind} data-table-block={Boolean(table) || undefined} role="row" key={`${item.section}-${item.beforeLocation}-${item.afterLocation}-${index}`}>
+            <DocumentBlock item={item} itemIndex={index} side="before" table={table} cellTargets={cellTargetsByItem.get(index)} activeTarget={activeTarget} first={index === 0} last={index === items.length - 1} />
+            <DocumentBlock item={item} itemIndex={index} side="after" table={table} cellTargets={cellTargetsByItem.get(index)} activeTarget={activeTarget} first={index === 0} last={index === items.length - 1} />
           </div>
           );
         })}
@@ -257,10 +269,44 @@ function DocumentPageComparison({ beforeName, afterName, items, tables, mobileSi
   );
 }
 
-function DocumentBlock({ item, side, table, first, last }: {
+/** Scroll a block target into view, or center a changed table cell inside its own horizontal
+ *  scroller so the next/previous button reaches the cell rather than the table's top edge. */
+function showChangeTarget(target: DocumentChangeTarget, mobileSide: "before" | "after") {
+  if (target.kind === "block") {
+    document.getElementById(target.elementId)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  const beforeEl = document.getElementById(target.beforeElementId);
+  const afterEl = document.getElementById(target.afterElementId);
+  const visible = [beforeEl, afterEl].filter((element): element is HTMLElement => Boolean(element && element.getClientRects().length > 0));
+  if (!visible.length) return;
+  for (const element of visible) centerInHorizontalScroller(element);
+  const preferred = mobileSide === "before" ? beforeEl : afterEl;
+  const representative = preferred instanceof HTMLElement && visible.includes(preferred) ? preferred : visible[0];
+  representative.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+}
+
+function centerInHorizontalScroller(element: HTMLElement) {
+  let container = element.parentElement;
+  while (container && container !== document.body) {
+    const overflowX = window.getComputedStyle(container).overflowX;
+    if (/(auto|scroll)/u.test(overflowX) && container.scrollWidth > container.clientWidth) {
+      const rect = element.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      container.scrollLeft += rect.left - containerRect.left - (container.clientWidth - rect.width) / 2;
+      return;
+    }
+    container = container.parentElement;
+  }
+}
+
+function DocumentBlock({ item, itemIndex, side, table, cellTargets, activeTarget, first, last }: {
   item: WordDocumentViewItem;
+  itemIndex: number;
   side: "before" | "after";
   table?: WordTableComparison;
+  cellTargets?: Set<string>;
+  activeTarget?: DocumentChangeTarget;
   first: boolean;
   last: boolean;
 }) {
@@ -279,7 +325,7 @@ function DocumentBlock({ item, side, table, first, last }: {
         </div>
         {objectLabels.length > 0 && <p className="my-1 text-xs text-blue-700">{objectLabels.join(" · ")}</p>}
         {formattingLabels.length > 0 && <p className="my-1 text-xs text-violet-700" data-testid="document-formatting-labels">{formattingLabels.join(" · ")}</p>}
-        <DocumentTable table={table} side={side} />
+        <DocumentTable table={table} side={side} itemIndex={itemIndex} cellTargets={cellTargets} activeTarget={activeTarget} />
       </div>
     );
   }
@@ -363,7 +409,13 @@ function inlineCommentClasses(kind: WordCommentViewItem["kind"]) {
   );
 }
 
-function DocumentTable({ table, side }: { table: WordTableComparison; side: "before" | "after" }) {
+function DocumentTable({ table, side, itemIndex, cellTargets, activeTarget }: {
+  table: WordTableComparison;
+  side: "before" | "after";
+  itemIndex: number;
+  cellTargets?: Set<string>;
+  activeTarget?: DocumentChangeTarget;
+}) {
   const language = useAppLanguage();
   const grid = side === "before" ? table.before : table.after;
   const kinds = side === "before" ? table.beforeKinds : table.afterKinds;
@@ -385,6 +437,14 @@ function DocumentTable({ table, side }: { table: WordTableComparison; side: "bef
                       cell={cell}
                       kind={kind}
                       side={side}
+                      elementId={cellTargets?.has(`${alignedRowIndex}:${alignedColumnIndex}`)
+                        ? documentChangeCellElementId(side, itemIndex, table.index, alignedRowIndex, alignedColumnIndex)
+                        : undefined}
+                      active={activeTarget?.kind === "cell"
+                        && activeTarget.itemIndex === itemIndex
+                        && activeTarget.tableIndex === table.index
+                        && activeTarget.alignedRowIndex === alignedRowIndex
+                        && activeTarget.alignedColumnIndex === alignedColumnIndex}
                       key={`cell-${alignedRowIndex}-${alignedColumnIndex}`}
                     />
                   );
@@ -398,15 +458,19 @@ function DocumentTable({ table, side }: { table: WordTableComparison; side: "bef
   );
 }
 
-function DocumentTableCell({ cell, kind, side }: {
+function DocumentTableCell({ cell, kind, side, elementId, active }: {
   cell?: WordTableCell;
   kind?: WordDocumentViewItem["kind"];
   side: "before" | "after";
+  elementId?: string;
+  active: boolean;
 }) {
-  if (!cell) return <td className="!border-[#d5d5da] !bg-[repeating-linear-gradient(-45deg,#fafafa,#fafafa_7px,#f2f2f5_7px,#f2f2f5_14px)]" aria-hidden="true" />;
+  const activeClasses = active ? "outline-2 -outline-offset-2 outline-primary" : undefined;
+  const activeAttribute = active ? "true" : undefined;
+  if (!cell) return <td id={elementId} data-active-change={activeAttribute} className={cn("!border-[#d5d5da] !bg-[repeating-linear-gradient(-45deg,#fafafa,#fafafa_7px,#f2f2f5_7px,#f2f2f5_14px)]", activeClasses)} aria-hidden="true" />;
   const changed = kind && kind !== "unchanged";
   return (
-    <td className={documentTableCellClasses(kind)} data-document-kind={kind}>
+    <td id={elementId} className={cn(documentTableCellClasses(kind), activeClasses)} data-active-change={activeAttribute} data-document-kind={kind}>
       <span className={documentFormatHighlightClasses(kind)}>
         {changed
           ? <SideDiffText segments={cell.segments} side={side} fallback={cell.text} />
