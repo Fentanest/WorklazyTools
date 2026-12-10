@@ -21,7 +21,10 @@ export interface DocumentPairResult {
   trackedUrl?: string;
   trackedBlob?: Blob;
   trackedFileName?: string;
-  /** The tracked DOCX follows the screen result: pending until it arrives or is unavailable. */
+  /** The tracked file's human label ("Word 변경 추적" or "한글 변경 표시 문서"). */
+  trackedLabel?: string;
+  trackedFormat?: "docx" | "hwp" | "hwpx";
+  /** The tracked file follows the screen result: pending until it arrives or is unavailable. */
   trackedStatus?: "pending" | "ready" | "unavailable";
 }
 

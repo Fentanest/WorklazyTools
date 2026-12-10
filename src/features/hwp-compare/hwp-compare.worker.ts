@@ -14,6 +14,7 @@ import {
   type ComparisonTable,
 } from "../document-compare/documentComparison";
 import type { HwpCompareOptions, HwpWorkerPairResult } from "./hwpWorkerClient";
+import { buildHwpRedline } from "./hwpRedline";
 import { isOutOfMemory, outOfMemoryMessage } from "../document-compare/memoryFailure";
 import { screenResult } from "../document-compare/screenResult";
 
@@ -35,6 +36,10 @@ interface HwpTable extends ComparisonTable {
   cellPath?: CellPathStep[];
   location: string;
   grid: WordTableCell[][];
+  /** The rhwp table path, used by the redline pass's `*ByPath` cell APIs. */
+  path: TablePathStep[];
+  /** Real (addressable) cells keyed by grid position; merged-away positions are absent. */
+  cellsByPos: Record<string, { cellIdx: number; row: number; col: number; rawParagraphs: string[] }>;
 }
 
 /** One step of the rhwp cell path. Table-addressing steps carry only `controlIndex`; cell steps add the cell and paragraph. */
@@ -142,11 +147,36 @@ worker.onmessage = async (event: MessageEvent<{ pairs: PairPayload[]; options: H
       const after = parseDocument(pair.afterName, pair.afterBuffer, pair.afterPassword, options);
       progress(start + size * 0.72, L(`[${index + 1}/${pairs.length}] 문단과 표의 대응 관계를 분석하는 중…`, `[${index + 1}/${pairs.length}] Matching paragraphs and tables…`));
       try {
-        before.capabilities = documentCapabilities(sniffDocumentFormat(pair.beforeBuffer) === "hwpx" ? "hwpx" : "hwp",before); after.capabilities = documentCapabilities(sniffDocumentFormat(pair.afterBuffer) === "hwpx" ? "hwpx" : "hwp",after);
+        const beforeFormat = sniffDocumentFormat(pair.beforeBuffer) === "hwpx" ? "hwpx" : "hwp";
+        const afterFormat = sniffDocumentFormat(pair.afterBuffer) === "hwpx" ? "hwpx" : "hwp";
+        before.capabilities = documentCapabilities(beforeFormat,before); after.capabilities = documentCapabilities(afterFormat,after);
         before.provenance = await documentProvenance(pair.beforeBuffer,pair.beforeBuffer);
         after.provenance = await documentProvenance(pair.afterBuffer,pair.afterBuffer);
-        // Only the page's part of the manifest is kept: HWP has no tracked file to generate from it.
-        results.push({ result: screenResult(compareDocumentModels(pair.beforeName, pair.afterName, before, after, options, currentLanguage)) });
+        const comparison = compareDocumentModels(pair.beforeName, pair.afterName, before, after, options, currentLanguage);
+        // Only the page's part of the manifest is kept: the redline document is painted on a copy
+        // of the revised file, not generated from the manifest.
+        const entry: HwpWorkerPairResult = { result: screenResult(comparison) };
+        if (options.trackedDocument) {
+          const redline = buildHwpRedline({
+            beforeName: pair.beforeName,
+            afterName: pair.afterName,
+            before,
+            after,
+            comparison,
+            formatting: options.formatting,
+            tables: options.tables,
+            afterBuffer: pair.afterBuffer,
+            afterPassword: pair.afterPassword,
+            afterFormat,
+            language: currentLanguage,
+          });
+          if (redline.trackedBuffer) {
+            entry.trackedBuffer = redline.trackedBuffer;
+            entry.trackedFormat = redline.trackedFormat;
+          }
+          if (redline.warning) entry.result.warnings.push(redline.warning);
+        }
+        results.push(entry);
       } catch (error) {
         throw asStageError("compare", undefined, error);
       }
@@ -225,7 +255,8 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
       if (!last) {
         // Body paragraph: unchanged reading and location.
         const key = `${entry.section}:${entry.para}`;
-        const text = cleanText(document.getTextRange(entry.section, entry.para, 0, document.getParagraphLength(entry.section, entry.para)));
+        const rawText = document.getTextRange(entry.section, entry.para, 0, document.getParagraphLength(entry.section, entry.para));
+        const text = cleanText(rawText);
         const outline = outlineLabels.get(key);
         const displayText = [outline, text].filter(Boolean).join(" ");
         if (displayText) {
@@ -233,6 +264,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
             type: "paragraph",
             nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para},
             text: displayText,
+            rawText,
             format: options.formatting ? bodyFormat(document, entry.section, entry.para, text.length) : "",
             location: L(`제${entry.section + 1}구역 ${entry.para + 1}문단`, `Section ${entry.section + 1}, paragraph ${entry.para + 1}`),
           });
@@ -286,6 +318,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
             type: "paragraph",
             nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para,cellPath: addressablePath(path)},
             text: read.text,
+            rawText: read.rawText,
             format: read.format,
             location,
           });
@@ -491,15 +524,21 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
     ...path.slice(0, -1),
     { ...path[path.length - 1], cellIndex, cellParaIndex: cellParagraph },
   ]);
+  // The redline pass edits cells by grid position and measures against the raw (uncleaned) cell
+  // paragraphs, whose UTF-16 offsets are the ones rhwp's insert/format APIs address.
+  const cellsByPos: HwpTable["cellsByPos"] = {};
 
   for (const cell of target.cells) {
     const paragraphs: string[] = [];
+    const rawParagraphs: string[] = [];
     const formats: unknown[] = [];
     const paragraphCount = document.getCellParagraphCountByPath(section, parentPara, cellParagraphPath(cell.cellIdx, 0));
     for (let cellParagraph = 0; cellParagraph < paragraphCount; cellParagraph += 1) {
       const paragraphPath = cellParagraphPath(cell.cellIdx, cellParagraph);
       const length = document.getCellParagraphLengthByPath(section, parentPara, paragraphPath);
-      paragraphs.push(cleanText(document.getTextInCellByPath(section, parentPara, paragraphPath, 0, length)));
+      const raw = document.getTextInCellByPath(section, parentPara, paragraphPath, 0, length);
+      rawParagraphs.push(raw);
+      paragraphs.push(cleanText(raw));
       try { formats.push(safeJson(document.getCellParaPropertiesAtByPath(section, parentPara, paragraphPath), {})); } catch { /* 지원되지 않는 셀 서식은 건너뜁니다. */ }
       if (length > 0) {
         try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, parentPara, paragraphPath, 0), {})); } catch { /* 동일 */ }
@@ -516,6 +555,7 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
       segments: [],
       comments: [],
     };
+    cellsByPos[`${cell.row}:${cell.col}`] = { cellIdx: cell.cellIdx, row: cell.row, col: cell.col, rawParagraphs };
   }
   return {
     section,
@@ -525,6 +565,8 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
     sourceIndex: index,
     location: tableLocation(story, section, tableNumber, ancestors),
     grid,
+    path,
+    cellsByPos,
   };
 }
 
@@ -934,7 +976,7 @@ function readContainerParagraph(document: HwpDocument, entry: ControlWalkEntry, 
       try { formats.push(safeJson(document.getCellPropertiesByPath(section, para, pathJson, last.cellIndex ?? 0), {})); } catch { /* 동일 */ }
     }
   }
-  return { text: cleanText(text), format: options.formatting ? stableStringify(formats) : "" };
+  return { text: cleanText(text), rawText: text, format: options.formatting ? stableStringify(formats) : "" };
 }
 
 

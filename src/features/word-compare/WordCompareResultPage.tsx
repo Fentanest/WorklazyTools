@@ -39,6 +39,8 @@ export interface DocumentCompareResultPair {
   originalAfterUrl?: string;
   trackedUrl?: string;
   trackedFileName?: string;
+  trackedLabel?: string;
+  trackedFormat?: "docx" | "hwp" | "hwpx";
   trackedStatus?: "pending" | "ready" | "unavailable";
 }
 
@@ -100,6 +102,7 @@ export function DocumentCompareResultPage({
   const previous = results.find((item) => item.pairNumber === pairNumber - 1);
   const next = results.find((item) => item.pairNumber === pairNumber + 1);
   const changedPages = collectDocumentChangeTargets(areaPages, pair.result.tables).length;
+  const resolvedTrackedLabel = pair.trackedLabel ?? trackedLabel;
 
   return (
     <UtilityPage toolId="document-compare-result" adState="unavailable" className="min-[821px]:max-w-[1480px]">
@@ -111,9 +114,9 @@ export function DocumentCompareResultPage({
       >
         {pair.reportUrl && <Button render={<a href={pair.reportUrl} download={pair.reportFileName} data-testid="document-result-excel-download" />} variant="secondary" className="rounded-xl font-bold"><Download size={15} /> {L("Excel 보고서", "Excel report")}</Button>}
         {pair.reportUrl && <FileShareButton url={pair.reportUrl} fileName={pair.reportFileName || (language === "en" ? "worklazy-comparison-report.xlsx" : "worklazy-비교보고서.xlsx")} />}
-        {pair.trackedStatus === "pending" && trackedLabel && <Button type="button" variant="secondary" disabled className="rounded-xl font-bold" data-testid="document-result-tracked-pending"><LoaderCircle className="animate-spin" size={15} /> {L(`${trackedLabel} 만드는 중`, `Creating ${trackedLabel.toLowerCase()}`)}</Button>}
-        {pair.trackedUrl && trackedLabel && <Button render={<a href={pair.trackedUrl} download={pair.trackedFileName} data-testid="document-result-tracked-download" />} variant="secondary" className="rounded-xl font-bold"><Download size={15} /> {trackedLabel}</Button>}
-        {pair.trackedUrl && trackedLabel && <FileShareButton url={pair.trackedUrl} fileName={pair.trackedFileName || (language === "en" ? "worklazy-tracked-changes.docx" : "worklazy-변경추적.docx")} />}
+        {pair.trackedStatus === "pending" && resolvedTrackedLabel && <Button type="button" variant="secondary" disabled className="rounded-xl font-bold" data-testid="document-result-tracked-pending"><LoaderCircle className="animate-spin" size={15} /> {L(`${resolvedTrackedLabel} 만드는 중`, `Creating ${resolvedTrackedLabel.toLowerCase()}`)}</Button>}
+        {pair.trackedUrl && resolvedTrackedLabel && <Button render={<a href={pair.trackedUrl} download={pair.trackedFileName} data-testid="document-result-tracked-download" />} variant="secondary" className="rounded-xl font-bold"><Download size={15} /> {resolvedTrackedLabel}</Button>}
+        {pair.trackedUrl && resolvedTrackedLabel && <FileShareButton url={pair.trackedUrl} fileName={pair.trackedFileName || (language === "en" ? "worklazy-tracked-changes.docx" : "worklazy-변경추적.docx")} />}
       </PageHeader>
       <PrivacyBanner compact />
       <DocumentFieldNotes manifest={(pair.result as WordCompareResult & {manifest?:ScreenManifest}).manifest} language={language} />

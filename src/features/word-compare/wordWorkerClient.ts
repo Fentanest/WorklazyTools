@@ -16,13 +16,14 @@ export interface WordCompareOptions {
 export interface WordWorkerPairResult {
   result: WordCompareResult;
   trackedBuffer?: ArrayBuffer;
+  trackedFormat?: "docx" | "hwp" | "hwpx";
 }
 
-/** Results as they become available: each pair's screen result, then its tracked DOCX (or the
+/** Results as they become available: each pair's screen result, then its tracked file (or the
  * warnings explaining why there is none). The returned promise still settles once with every pair. */
 export interface WordComparisonEvents {
   onScreen?: (index: number, result: WordCompareResult) => void;
-  onTracked?: (index: number, trackedBuffer: ArrayBuffer | undefined, warnings: string[]) => void;
+  onTracked?: (index: number, trackedBuffer: ArrayBuffer | undefined, warnings: string[], format?: "docx" | "hwp" | "hwpx") => void;
 }
 
 export interface WordFilePair {
@@ -100,7 +101,7 @@ export async function compareWordFilePairs(
         trackedSeen.add(index);
         entry.trackedBuffer = buffer;
         entry.result.warnings.push(...warnings);
-        events?.onTracked?.(index, buffer, warnings);
+        events?.onTracked?.(index, buffer, warnings, entry.trackedFormat);
         return;
       }
       if (!finish()) return;

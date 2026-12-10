@@ -175,11 +175,11 @@ export function DocumentComparePage() {
     try {
       const pairs = session.beforeFiles.map((_, index) => comparisonPair(session, index));
       const tracking = session.trackedOutput;
-      const screens = new Map<number, WordCompareResult>(), arrived = new Map<number, { buffer?: ArrayBuffer; warnings: string[] }>();
-      const applyTracked = (index: number, buffer: ArrayBuffer | undefined) => session.updateResult(index + 1, (current) => ({
+      const screens = new Map<number, WordCompareResult>(), arrived = new Map<number, { buffer?: ArrayBuffer; warnings: string[]; format?: "docx" | "hwp" | "hwpx" }>();
+      const applyTracked = (index: number, buffer: ArrayBuffer | undefined, format?: "docx" | "hwp" | "hwpx") => session.updateResult(index + 1, (current) => ({
         ...current,
         result: { ...current.result },
-        ...trackedArtifact(buffer, index + 1, current.result.beforeName, current.result.afterName, language),
+        ...trackedArtifact(buffer, index + 1, current.result.beforeName, current.result.afterName, language, format),
       }));
       const show = async () => {
         const results = pairs.map((_, index) => screens.get(index)!);
@@ -208,7 +208,7 @@ export function DocumentComparePage() {
           trackedStatus: tracking ? "pending" : undefined,
         })));
         shown = true;
-        for (const [index, item] of arrived) applyTracked(index, item.buffer);
+        for (const [index, item] of arrived) applyTracked(index, item.buffer, item.format);
         // The page may now be left: the tracked files keep coming into the session.
         session.adoptBackground(controller);
         if (comparisonControllerRef.current === controller) comparisonControllerRef.current = undefined;
@@ -216,14 +216,14 @@ export function DocumentComparePage() {
         operation.succeed(reportUnavailable
           ? L("비교를 완료했습니다. Excel 보고서는 만들지 못했지만 비교 결과와 생성된 파일은 유지됩니다.", "Comparison complete. Excel reports are unavailable; comparison results and generated files are preserved.")
           : tracking
-            ? L(`${results.length}개 문서 쌍의 비교 결과를 만들었습니다. Word 변경 추적 파일은 이어서 만듭니다.`, `Created comparison results for ${results.length} document pairs. Tracked-changes Word files follow.`)
+            ? L(`${results.length}개 문서 쌍의 비교 결과를 만들었습니다. 변경 추적·변경 표시 파일은 이어서 만듭니다.`, `Created comparison results for ${results.length} document pairs. Tracked-change and redline files follow.`)
             : L(`${results.length}개 문서 쌍의 결과를 모두 만들었습니다.`, `Created results for all ${results.length} document pairs.`));
       };
       const workerResults = await compareDocumentFilePairs(pairs, documentCompareOptions(session), (nextProgress, message) => {
         if (!shown) operation.update(session.excelOutput ? Math.round(nextProgress * 0.8) : nextProgress, message);
       }, language, controller.signal, {
         onScreen: (index, result) => { screens.set(index, result); if (screens.size === pairs.length && !showing) showing = show(); },
-        onTracked: (index, buffer, warnings) => { arrived.set(index, { buffer, warnings }); if (shown) applyTracked(index, buffer); },
+        onTracked: (index, buffer, warnings, format) => { arrived.set(index, { buffer, warnings, format }); if (shown) applyTracked(index, buffer, format); },
       });
       workerResults.forEach((item, index) => { if (!screens.has(index)) screens.set(index, item.result); });
       showing ??= show();
@@ -332,7 +332,7 @@ export function DocumentComparePage() {
           <div className="divide-y divide-border [&_[data-ui-component=toggle-row]]:min-h-[45px]" data-testid="document-output-options">
             <ToggleRow label={L("웹 비교", "Web comparison")} description={L("좌우 화면에서 변경 내용을 확인합니다.", "Review changes in a side-by-side view.")} checked={session.webOutput} onChange={(checked) => { session.setWebOutput(checked); resetOutput(); }} />
             <ToggleRow label={L("Excel 보고서", "Excel report")} description={L("일반 변경과 표별 비교 시트를 만듭니다.", "Create worksheets for general changes and tables.")} checked={session.excelOutput} onChange={(checked) => { session.setExcelOutput(checked); resetOutput(); }} />
-            <ToggleRow label={L("Word 변경 추적 (DOCX 전용)", "Tracked-changes Word file (DOCX only)")} description={L("두 파일 모두 DOCX인 비교 결과에만 적용됩니다.", "Applied only when both files in a pair are DOCX.")} checked={session.trackedOutput} onChange={(checked) => { session.setTrackedOutput(checked); resetOutput(); }} />
+            <ToggleRow label={L("변경 추적·변경 표시 문서", "Tracked-change and redline files")} description={L("DOCX는 Word 변경 추적 파일로, HWP·HWPX는 입력과 같은 형식의 한글 변경 표시 문서로 만듭니다.", "DOCX pairs get a tracked Word file; HWP/HWPX pairs get a redline document in the same format as the input.")} checked={session.trackedOutput} onChange={(checked) => { session.setTrackedOutput(checked); resetOutput(); }} />
           </div>
           {session.trackedOutput && <>
             <div className="mt-2 border-t border-border pt-2 [&_[data-ui-component=toggle-row]]:min-h-[45px]">
@@ -345,7 +345,7 @@ export function DocumentComparePage() {
             </div>
             <label className="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-muted p-2.5" data-testid="document-revision-author"><span className="whitespace-nowrap text-[13px] font-bold">{L("변경 내용 작성자", "Revision author")}</span><UtilityInput className="h-[34px] rounded-lg text-[13px]" type="text" value={session.revisionAuthor} maxLength={80} placeholder="Worklazy Tools" disabled={!session.rewriteRevisionAuthor} onChange={(event) => { session.setRevisionAuthor(event.target.value); resetOutput(); }} /></label>
           </>}
-          <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-primary/5 p-3 text-[var(--brand-strong)]"><FileText className="shrink-0" size={20} /><span className="flex min-w-0 flex-col"><strong className="text-sm">{hasOutput ? [session.webOutput && L("웹", "Web"), session.excelOutput && "Excel", session.trackedOutput && L("DOCX 변경 추적", "Tracked DOCX")].filter(Boolean).join(" · ") : L("결과 형식을 하나 이상 선택하세요.", "Select at least one output format.")}</strong><small className="mt-1 text-[13px] text-muted-foreground">{L("지원되는 결과만 문서 쌍별로 제공합니다.", "Supported outputs are provided separately for each pair.")}</small></span></div>
+          <div className="mt-3 flex items-center gap-2.5 rounded-xl bg-primary/5 p-3 text-[var(--brand-strong)]"><FileText className="shrink-0" size={20} /><span className="flex min-w-0 flex-col"><strong className="text-sm">{hasOutput ? [session.webOutput && L("웹", "Web"), session.excelOutput && "Excel", session.trackedOutput && L("변경 추적·변경 표시", "Tracked / redline")].filter(Boolean).join(" · ") : L("결과 형식을 하나 이상 선택하세요.", "Select at least one output format.")}</strong><small className="mt-1 text-[13px] text-muted-foreground">{L("지원되는 결과만 문서 쌍별로 제공합니다.", "Supported outputs are provided separately for each pair.")}</small></span></div>
         </SectionCard>
         <SectionCard className="!m-0" step={3} title={L("비교 범위", "Comparison scope")}>
           <div className="divide-y divide-border [&_[data-ui-component=toggle-row]]:min-h-[45px]" data-testid="document-scope-options">
@@ -385,8 +385,8 @@ export function DocumentComparePage() {
               }} variant="secondary" className="rounded-xl font-bold"><TextSearch size={15} /> {L("웹 비교 보기", "View web comparison")}</Button>}
             {item.reportUrl && <Button render={<a href={item.reportUrl} download={item.reportFileName} data-testid="document-excel-download" />} className="rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90" onClick={() => setSaved(true)}><Download size={15} /> {L("Excel 보고서", "Excel report")}</Button>}
             {item.reportUrl && <FileShareButton url={item.reportUrl} fileName={item.reportFileName || L("문서-비교보고서.xlsx", "document-comparison-report.xlsx")} />}
-            {item.trackedStatus === "pending" && <Button type="button" variant="secondary" disabled className="rounded-xl font-bold" data-testid="document-tracked-pending"><LoaderCircle className="animate-spin" size={15} /> {L("Word 변경 추적 만드는 중", "Creating tracked Word file")}</Button>}
-            {item.trackedUrl && <Button render={<a href={item.trackedUrl} download={item.trackedFileName} data-testid="document-tracked-download" />} className="rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90" onClick={() => setSaved(true)}><Download size={15} /> {L("Word 변경 추적", "Tracked Word file")}</Button>}
+            {item.trackedStatus === "pending" && <Button type="button" variant="secondary" disabled className="rounded-xl font-bold" data-testid="document-tracked-pending"><LoaderCircle className="animate-spin" size={15} /> {L("변경 표시 파일 만드는 중", "Creating the tracked file")}</Button>}
+            {item.trackedUrl && <Button render={<a href={item.trackedUrl} download={item.trackedFileName} data-testid="document-tracked-download" data-tracked-format={item.trackedFormat} />} className="rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90" onClick={() => setSaved(true)}><Download size={15} /> {item.trackedLabel ?? L("Word 변경 추적", "Tracked Word file")}</Button>}
           </div>
           {item.reportUnavailable && <UtilityNotice data-testid="document-excel-unavailable" className="col-span-full" kind="info">{L("Excel 보고서를 만들지 못했습니다. 비교 결과와 생성된 파일은 유지됩니다.", "The Excel report is unavailable. Comparison results and generated files are preserved.")}</UtilityNotice>}
         </Card>)}</div>
