@@ -67,7 +67,8 @@ async function addShape(slide: ReturnType<PptxGenJS["addSlide"]>, shape: SlideSh
     slide.addText(shape.text, { x, y, w: w + 0.08, h: h + 0.03, fontFace: shape.style.font,
       fontSize: shape.style.size * fit.scale, bold: shape.style.bold, italic: shape.style.italic,
       color: shape.style.rgb.toString(16).padStart(6, "0"), margin: 0, breakLine: false,
-      fit: "none", wrap: false, valign: "middle", rotate: Math.round(frame.rotation) });
+      fit: "none", wrap: false, valign: "middle", rotate: Math.round(frame.rotation),
+      ...(shape.style.spacing ? { charSpacing: shape.style.spacing * fit.scale } : {}) });
   } else {
     slide.addImage({ data: await blobDataUrl(shape.picture.blob), x, y, w, h,
       altText: shape.picture.description });

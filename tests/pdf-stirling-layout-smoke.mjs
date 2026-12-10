@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
-import { PDFDocument, StandardFonts, degrees, rgb, PDFName, PDFString, setTextRenderingMode, TextRenderingMode,
-  pushGraphicsState, popGraphicsState, concatTransformationMatrix, rectangle, clip, endPath } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, grayscale, PDFName, PDFString, setTextRenderingMode, TextRenderingMode,
+  setCharacterSpacing, pushGraphicsState, popGraphicsState, concatTransformationMatrix, rectangle, clip, endPath } from 'pdf-lib';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
 import fs from 'node:fs/promises';
@@ -274,8 +274,78 @@ try {
   assert.match(highResResult.fallbacks[0].reason, /high-resolution image extraction/);
   assert.match(await (await JSZip.loadAsync(Uint8Array.from(highResResult.bytes))).file('ppt/slides/slide1.xml').async('string'), /<p:pic>/);
 
+  const layout050Pdf = await PDFDocument.create();
+  const titleFont = await layout050Pdf.embedFont(StandardFonts.Helvetica);
+  const boldFont = await layout050Pdf.embedFont(StandardFonts.HelveticaBold);
+  const layout050Page = layout050Pdf.addPage([612, 792]);
+  // 1a. Wide-tracked title placed glyph-by-glyph (1.055em gap > old 0.9em break threshold).
+  let titleX = 60;
+  for (const word of ['ANNUAL', 'REPORT']) {
+    for (const ch of word) {
+      layout050Page.drawText(ch, { x: titleX, y: 720, font: titleFont, size: 18, color: rgb(0, 0, 0) });
+      titleX += titleFont.widthOfTextAtSize(ch, 18) + 19;
+    }
+    titleX += 11;
+  }
+  // 1b. Wide-tracked title using PDF Tc character spacing.
+  layout050Page.pushOperators(pushGraphicsState(), setCharacterSpacing(8));
+  layout050Page.drawText('QUARTERLY SUMMARY', { x: 60, y: 670, font: titleFont, size: 18, color: rgb(0, 0, 0) });
+  layout050Page.pushOperators(popGraphicsState());
+  // 2. Drop-shadow heading (gray shadow drawn first at offset, black foreground on top).
+  layout050Page.drawText('Shadowed Heading', { x: 61.5, y: 608.5, font: titleFont, size: 18, color: grayscale(0.7) });
+  layout050Page.drawText('Shadowed Heading', { x: 60, y: 610, font: titleFont, size: 18, color: rgb(0, 0, 0) });
+  // 3. Non-shadow controls that must remain intact.
+  layout050Page.drawText('Normal Bold Text', { x: 60, y: 550, font: boldFont, size: 16, color: rgb(0, 0, 0) });
+  layout050Page.drawText('First overlap line', { x: 60, y: 500, font: titleFont, size: 14, color: rgb(0, 0, 0) });
+  layout050Page.drawText('Second overlap line', { x: 60, y: 492, font: titleFont, size: 14, color: rgb(0, 0, 0) });
+  layout050Page.drawText('Balloons fill all small rooms.', { x: 60, y: 440, font: titleFont, size: 12, color: rgb(0, 0, 0) });
+  const layout050Bytes = [...await layout050Pdf.save()];
+  const layout050PptxBytes = await page.evaluate(async bytes => {
+    const file = new File([Uint8Array.from(bytes)], 'layout-050.pdf', { type: 'application/pdf' });
+    const mod = await import('/src/features/pdf-editor/stirlingDocumentClient.ts');
+    const result = await mod.convertStirlingEditableDocument(file, [0], 'pptx', 'layout-050', 'en');
+    return Array.from(new Uint8Array(await result.blob.arrayBuffer()));
+  }, layout050Bytes);
+  const layout050Pptx = await JSZip.loadAsync(Uint8Array.from(layout050PptxBytes));
+  const layout050Slide = await layout050Pptx.file('ppt/slides/slide1.xml').async('string');
+  const pptxShapes = layout050Slide.match(/<p:sp\b[\s\S]*?<\/p:sp>/g) || [];
+  assert.equal(pptxShapes.length, 7, 'tracked titles stay grouped and shadow copy is removed in PPTX');
+  assert.equal(pptxShapes.filter(shape => shape.includes('>ANNUAL REPORT<')).length, 1, 'glyph-tracked title stays one PPTX text box');
+  const tcShape = pptxShapes.find(shape => shape.includes('>QUARTERLY SUMMARY<'));
+  assert.ok(tcShape, 'Tc-tracked title stays one PPTX text box without fake spaces');
+  assert.match(tcShape, /spc="400"/, 'Tc-tracked title preserves charSpacing in PPTX');
+  const shadowShapes = pptxShapes.filter(shape => shape.includes('Shadowed Heading'));
+  assert.equal(shadowShapes.length, 1, 'shadowed heading appears once in PPTX');
+  assert.equal((layout050Slide.match(/Shadowed Heading/g) || []).length, 1, 'no duplicate Shadowed Heading in PPTX XML');
+  assert.match(shadowShapes[0], /<a:srgbClr val="000000"\/>/i, 'shadowed heading retains foreground black color in PPTX');
+  assert.doesNotMatch(shadowShapes[0], /<a:srgbClr val="b2b2b2"\/>/i, 'shadowed heading drops gray shadow color in PPTX');
+  assert.match(layout050Slide, /Normal Bold Text/, 'normal bold text retained in PPTX');
+  assert.match(layout050Slide, /First overlap line/, 'first overlapping line retained in PPTX');
+  assert.match(layout050Slide, /Second overlap line/, 'second overlapping line retained in PPTX');
+  assert.match(layout050Slide, /Balloons fill all small rooms\./, 'doubled letters retained in PPTX');
+
+  const layout050HwpxBytes = await page.evaluate(async bytes => {
+    const file = new File([Uint8Array.from(bytes)], 'layout-050.pdf', { type: 'application/pdf' });
+    const mod = await import('/src/features/pdf-editor/stirlingDocumentClient.ts');
+    const result = await mod.convertStirlingEditableDocument(file, [0], 'hwpx', 'layout-050', 'en');
+    return Array.from(new Uint8Array(await result.blob.arrayBuffer()));
+  }, layout050Bytes);
+  const layout050Hwpx = await JSZip.loadAsync(Uint8Array.from(layout050HwpxBytes));
+  const layout050Section = await layout050Hwpx.file('Contents/section0.xml').async('string');
+  const hwpxBoxes = layout050Section.match(/<hp:drawText\b[\s\S]*?<\/hp:drawText>/g) || [];
+  assert.equal(hwpxBoxes.length, 7, 'tracked titles stay grouped and shadow copy is removed in HWPX');
+  assert.equal(hwpxBoxes.filter(box => box.includes('>ANNUAL REPORT<')).length, 1, 'glyph-tracked title stays one HWPX text box');
+  assert.equal(hwpxBoxes.filter(box => box.includes('>QUARTERLY SUMMARY<')).length, 1, 'Tc-tracked title stays one HWPX text box');
+  assert.equal((layout050Section.match(/Shadowed Heading/g) || []).length, 1, 'shadowed heading appears once in HWPX');
+  assert.match(layout050Section, /Normal Bold Text/, 'normal bold text retained in HWPX');
+  assert.match(layout050Section, /First overlap line/, 'first overlapping line retained in HWPX');
+  assert.match(layout050Section, /Second overlap line/, 'second overlapping line retained in HWPX');
+  assert.match(layout050Section, /Balloons fill all small rooms\./, 'doubled letters retained in HWPX');
+
   if (process.env.STIRLING_NATIVE_RENDER === '1') {
-    const artifacts = await fs.mkdtemp(path.join(os.tmpdir(), 'worklazy-stirling-native-'));
+    const keepArtifacts = Boolean(process.env.STIRLING_NATIVE_OUT);
+    const artifacts = process.env.STIRLING_NATIVE_OUT || await fs.mkdtemp(path.join(os.tmpdir(), 'worklazy-stirling-native-'));
+    try {
     const pdfFile = path.join(artifacts, 'source.pdf');
     const pptxFile = path.join(artifacts, 'layered.pptx');
     await fs.writeFile(pdfFile, await layeredPdf.save());
@@ -390,7 +460,10 @@ try {
           `source page ${index + 1} text is visible in HWPX SDK render`);
       }
     } finally { richHwp.free(); }
-    console.log('native render artifacts:', artifacts);
+    if (keepArtifacts) console.log('native render artifacts:', artifacts);
+    } finally {
+      if (!keepArtifacts) await fs.rm(artifacts, { recursive: true, force: true });
+    }
   }
 
   assert.deepEqual(external, []);

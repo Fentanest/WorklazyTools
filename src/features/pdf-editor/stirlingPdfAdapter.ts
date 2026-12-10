@@ -1,7 +1,7 @@
 import type { PDFPageProxy } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { getPdfWorkerOptions } from "./pdfConfig";
-import type { FontInfo, Frame, Glyph, PageData, Picture } from "./stirlingLayout";
+import { dedupeGlyphs, dropShadowText, type FontInfo, type Frame, type Glyph, type PageData, type Picture } from "./stirlingLayout";
 
 class OffscreenCanvasFactory {
   create(width: number, height: number) {
@@ -51,26 +51,9 @@ export async function readStirlingPages(file: File, sourcePageIndexes: readonly 
 export async function readStirlingPage(page: PDFPageProxy, sourceIndex: number): Promise<PageData> {
   const viewport = page.getViewport({ scale: 1 });
   const content = await page.getTextContent();
-  const glyphs: Glyph[] = [];
-  for (const item of content.items) {
-    if (!("str" in item) || !item.str.trim()) continue;
-    const [a, b, c, d, e, f] = item.transform.map(Number);
-    const [x, baseline] = viewport.convertToViewportPoint(e, f);
-    const direction = Math.hypot(a, b) || 1;
-    const [rightX, rightY] = viewport.convertToViewportPoint(e + item.width * a / direction, f + item.width * b / direction);
-    const style = content.styles[item.fontName];
-    const size = Math.max(1, Math.hypot(a, b));
-    const rotation = Math.atan2(rightY - baseline, rightX - x) * 180 / Math.PI;
-    const fontFamily = style?.fontFamily || "Arial";
-    const font: FontInfo = { family: fontFamily, bold: /bold|black|heavy/i.test(fontFamily),
-      italic: /italic|oblique/i.test(fontFamily), serif: /serif|times|batang|명조/i.test(fontFamily), mono: /mono|courier/i.test(fontFamily) };
-    const count = Math.max(1, Array.from(item.str).length);
-    const width = Math.max(0.1, Math.hypot(rightX - x, rightY - baseline));
-    glyphs.push({ text: item.str, x: Math.min(x, rightX), width, baseline,
-      size, ascent: Math.max(0.1, (style?.ascent ?? 0.8) * size), descent: Math.max(0.1, Math.abs(style?.descent ?? -0.2) * size),
-      font, rgb: 0x222222, seq: glyphs.length, spaceWidth: Math.max(size * 0.25, width / count), invisible: false, rotation });
-  }
   const graphics = await extractPlacedImages(page, viewport);
+  const rawGlyphs = collectPageGlyphs(page, content, viewport, graphics.textOps);
+  const glyphs = dedupeGlyphs(dropShadowText(rawGlyphs));
   const annotationData = await page.getAnnotations({ intent: "display" });
   const annotations = annotationData.length;
   const glyphBoxes = glyphs.map(glyph => ({ x: glyph.x, y: glyph.baseline - glyph.ascent, width: glyph.width,
@@ -138,6 +121,456 @@ type ExtractedImage = ImagePlacement & { textPaintedAfter: boolean };
  * every earlier bitmap so the bitmap is never silently layered out of order. */
 type VectorPaint = { index: number; frame: Frame | null };
 
+interface OpGlyph {
+  text: string;
+  x: number;
+  width: number;
+  baseline: number;
+  size: number;
+  rotation: number;
+}
+
+interface TextOpRecord {
+  index: number;
+  rgb: number;
+  fontName: string;
+  size: number;
+  baseline: number;
+  minX: number;
+  maxX: number;
+  normText: string;
+  hasCharSpacing: boolean;
+  hasNegativeKerning: boolean;
+  singleGlyphKerningRuns: number;
+  vertical: boolean;
+  invisible: boolean;
+  spaceWidth: number;
+  glyphs: OpGlyph[];
+}
+
+interface GraphicsState {
+  matrix: number[];
+  fillRgb: number;
+  textMode: number;
+  charSpacing: number;
+  wordSpacing: number;
+  textHScale: number;
+  leading: number;
+  fontName: string;
+  fontSize: number;
+  fontDirection: number;
+  textRise: number;
+  textMatrix: number[] | null;
+  textX: number;
+  textY: number;
+  textLineX: number;
+  textLineY: number;
+}
+
+interface ParsedTextItem {
+  str: string;
+  normText: string;
+  x: number;
+  width: number;
+  baseline: number;
+  size: number;
+  rotation: number;
+  ascentRatio: number;
+  descentRatio: number;
+  font: FontInfo;
+  spaceWidth: number;
+}
+
+interface PdfFontObject {
+  name?: string;
+  bold?: boolean;
+  black?: boolean;
+  italic?: boolean;
+  vertical?: boolean;
+  fontMatrix?: number[];
+}
+
+function defaultGraphicsState(): GraphicsState {
+  return {
+    matrix: [1, 0, 0, 1, 0, 0],
+    fillRgb: 0x000000,
+    textMode: 0,
+    charSpacing: 0,
+    wordSpacing: 0,
+    textHScale: 1,
+    leading: 0,
+    fontName: "",
+    fontSize: 0,
+    fontDirection: 1,
+    textRise: 0,
+    textMatrix: null,
+    textX: 0,
+    textY: 0,
+    textLineX: 0,
+    textLineY: 0,
+  };
+}
+
+function cloneGraphicsState(state: GraphicsState): GraphicsState {
+  return {
+    ...state,
+    matrix: [...state.matrix],
+    textMatrix: state.textMatrix ? [...state.textMatrix] : null,
+  };
+}
+
+function clampByte(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+function packRgb(r: number, g: number, b: number): number {
+  return (clampByte(r) << 16) | (clampByte(g) << 8) | clampByte(b);
+}
+
+function parseFillRgbArgs(args: unknown[] | undefined): number | null {
+  if (!args?.length) return null;
+  if (typeof args[0] === "string") {
+    const raw = args[0].trim();
+    const hex6 = /^#([0-9a-f]{6})$/i.exec(raw);
+    if (hex6) return parseInt(hex6[1], 16);
+    const hex3 = /^#([0-9a-f]{3})$/i.exec(raw);
+    if (hex3) {
+      const [r, g, b] = hex3[1];
+      return parseInt(`${r}${r}${g}${g}${b}${b}`, 16);
+    }
+    const rgbMatch = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(raw);
+    if (rgbMatch) return packRgb(Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3]));
+    return null;
+  }
+  const tuple = ArrayBuffer.isView(args[0]) ? Array.from(args[0] as Uint8Array) : args;
+  if (tuple.length >= 3 && tuple.slice(0, 3).every(value => typeof value === "number" && Number.isFinite(value))) {
+    const [r, g, b] = tuple as number[];
+    const scale = !ArrayBuffer.isView(args[0]) && Math.max(r, g, b) <= 1 ? 255 : 1;
+    return packRgb(r * scale, g * scale, b * scale);
+  }
+  return null;
+}
+
+function readFontObject(page: PDFPageProxy, fontName: string): PdfFontObject | null {
+  if (!fontName || !page.commonObjs.has(fontName)) return null;
+  return page.commonObjs.get(fontName) as PdfFontObject | null;
+}
+
+function collectPageGlyphs(
+  page: PDFPageProxy,
+  content: Awaited<ReturnType<PDFPageProxy["getTextContent"]>>,
+  viewport: ReturnType<PDFPageProxy["getViewport"]>,
+  textOps: readonly TextOpRecord[],
+): Glyph[] {
+  const items: ParsedTextItem[] = [];
+  for (const item of content.items) {
+    if (!("str" in item) || !item.str.trim()) continue;
+    const [a, b, , , e, f] = item.transform.map(Number);
+    const [x, baseline] = viewport.convertToViewportPoint(e, f);
+    const direction = Math.hypot(a, b) || 1;
+    const [rightX, rightY] = viewport.convertToViewportPoint(e + item.width * a / direction, f + item.width * b / direction);
+    const style = content.styles[item.fontName];
+    const fontObj = readFontObject(page, item.fontName);
+    const size = Math.max(1, Math.hypot(a, b));
+    const rotation = Math.atan2(rightY - baseline, rightX - x) * 180 / Math.PI;
+    const fontFamily = style?.fontFamily || "Arial";
+    const fontHint = `${fontFamily} ${fontObj?.name ?? ""}`;
+    const font: FontInfo = {
+      family: fontFamily,
+      bold: Boolean(fontObj?.bold || fontObj?.black) || /bold|black|heavy/i.test(fontHint),
+      italic: Boolean(fontObj?.italic) || /italic|oblique/i.test(fontHint),
+      serif: /serif|times|batang|명조/i.test(fontHint),
+      mono: /mono|courier/i.test(fontHint),
+    };
+    const count = Math.max(1, Array.from(item.str).length);
+    const width = Math.max(0.1, Math.hypot(rightX - x, rightY - baseline));
+    items.push({
+      str: item.str,
+      normText: item.str.replace(/\s+/g, "").normalize("NFKC"),
+      x: Math.min(x, rightX),
+      width,
+      baseline,
+      size,
+      rotation,
+      ascentRatio: style?.ascent ?? 0.8,
+      descentRatio: Math.abs(style?.descent ?? -0.2),
+      font,
+      spaceWidth: Math.max(size * 0.25, width / count),
+    });
+  }
+
+  const glyphs: Glyph[] = [];
+  const usedOps = new Set<number>();
+  const expandedOps = new Set<number>();
+  let opCursor = 0;
+  let opCharOffset = 0;
+
+  for (const item of items) {
+    const match = matchTextOp(textOps, item, opCursor, opCharOffset, usedOps, expandedOps);
+    if (match) {
+      const op = textOps[match.index];
+      const expand = expandedOps.has(match.index) || shouldExpandOp(op, item);
+      if (expand) {
+        if (!expandedOps.has(match.index)) {
+          expandedOps.add(match.index);
+          for (const g of op.glyphs) {
+            glyphs.push({
+              text: g.text,
+              x: g.x,
+              width: g.width,
+              baseline: g.baseline,
+              size: g.size,
+              ascent: Math.max(0.1, item.ascentRatio * g.size),
+              descent: Math.max(0.1, item.descentRatio * g.size),
+              font: item.font,
+              rgb: op.rgb,
+              seq: glyphs.length,
+              spaceWidth: op.spaceWidth,
+              invisible: false,
+              rotation: g.rotation,
+            });
+          }
+        }
+      } else {
+        glyphs.push({
+          text: item.str,
+          x: item.x,
+          width: item.width,
+          baseline: item.baseline,
+          size: item.size,
+          ascent: Math.max(0.1, item.ascentRatio * item.size),
+          descent: Math.max(0.1, item.descentRatio * item.size),
+          font: item.font,
+          rgb: op.rgb,
+          seq: glyphs.length,
+          spaceWidth: item.spaceWidth,
+          invisible: false,
+          rotation: item.rotation,
+        });
+      }
+      const nextOffset = match.offset + item.normText.length;
+      if (nextOffset >= op.normText.length) {
+        usedOps.add(match.index);
+        let nextIndex = match.index + 1;
+        let consumed = op.normText.length - match.offset;
+        while (consumed < item.normText.length && nextIndex < textOps.length) {
+          const nextOp = textOps[nextIndex];
+          if (usedOps.has(nextIndex) || !sameLineOp(nextOp, item)) break;
+          const remaining = item.normText.slice(consumed);
+          if (!remaining.startsWith(nextOp.normText)) break;
+          usedOps.add(nextIndex);
+          consumed += nextOp.normText.length;
+          nextIndex += 1;
+        }
+        opCursor = nextIndex;
+        opCharOffset = 0;
+      } else {
+        opCursor = match.index;
+        opCharOffset = nextOffset;
+      }
+    } else {
+      glyphs.push({
+        text: item.str,
+        x: item.x,
+        width: item.width,
+        baseline: item.baseline,
+        size: item.size,
+        ascent: Math.max(0.1, item.ascentRatio * item.size),
+        descent: Math.max(0.1, item.descentRatio * item.size),
+        font: item.font,
+        rgb: 0x222222,
+        seq: glyphs.length,
+        spaceWidth: item.spaceWidth,
+        invisible: false,
+        rotation: item.rotation,
+      });
+    }
+  }
+  return glyphs;
+}
+
+function sameLineOp(op: TextOpRecord, item: ParsedTextItem): boolean {
+  const yTol = Math.max(2, item.size * 0.35);
+  const xTol = Math.max(2, item.size * 0.5);
+  return Math.abs(op.baseline - item.baseline) <= yTol
+    && item.x <= op.maxX + xTol
+    && item.x + item.width >= op.minX - xTol;
+}
+
+function opMatchesItem(op: TextOpRecord, item: ParsedTextItem, offset: number): boolean {
+  if (!sameLineOp(op, item)) return false;
+  const remaining = op.normText.slice(offset);
+  if (!remaining || !item.normText) return false;
+  return remaining.startsWith(item.normText)
+    || item.normText.startsWith(remaining)
+    || (item.normText.length >= 2 && remaining.includes(item.normText));
+}
+
+function matchTextOp(
+  textOps: readonly TextOpRecord[],
+  item: ParsedTextItem,
+  opCursor: number,
+  opCharOffset: number,
+  usedOps: ReadonlySet<number>,
+  expandedOps: ReadonlySet<number>,
+): { index: number; offset: number } | null {
+  if (opCursor < textOps.length && !usedOps.has(opCursor) && opMatchesItem(textOps[opCursor], item, opCharOffset)) {
+    return { index: opCursor, offset: opCharOffset };
+  }
+  const windowEnd = Math.min(textOps.length, opCursor + 32);
+  for (let i = opCursor; i < windowEnd; i++) {
+    if (usedOps.has(i)) continue;
+    const offset = i === opCursor ? opCharOffset : 0;
+    if (opMatchesItem(textOps[i], item, offset)) return { index: i, offset };
+  }
+  let bestIndex = -1;
+  let bestScore = Infinity;
+  for (let i = 0; i < textOps.length; i++) {
+    if (usedOps.has(i) && !expandedOps.has(i)) continue;
+    if (!opMatchesItem(textOps[i], item, 0)) continue;
+    const score = Math.abs(textOps[i].baseline - item.baseline) + Math.abs(textOps[i].minX - item.x);
+    if (score < bestScore) {
+      bestScore = score;
+      bestIndex = i;
+    }
+  }
+  return bestIndex >= 0 ? { index: bestIndex, offset: 0 } : null;
+}
+
+function shouldExpandOp(op: TextOpRecord, item: ParsedTextItem): boolean {
+  if (op.vertical || op.glyphs.length < 2) return false;
+  if (op.hasCharSpacing) return true;
+  return op.hasNegativeKerning && (/\S \S \S/.test(item.str) || op.singleGlyphKerningRuns >= 3);
+}
+
+function recordShowTextOp(
+  page: PDFPageProxy,
+  viewport: ReturnType<PDFPageProxy["getViewport"]>,
+  state: GraphicsState,
+  opIndex: number,
+  rawEntries: unknown,
+  invisible: boolean,
+): TextOpRecord | null {
+  if (!Array.isArray(rawEntries) || state.fontSize === 0) return null;
+  const tm = state.textMatrix ?? [1, 0, 0, 1, 0, 0];
+  const combined = multiply(state.matrix, tm);
+  const fontObj = readFontObject(page, state.fontName);
+  const fontMatrix = fontObj?.fontMatrix ?? [0.001, 0, 0, 0.001, 0, 0];
+  const vertical = Boolean(fontObj?.vertical);
+  const spacingDir = vertical ? 1 : -1;
+  const effTextHScale = state.textHScale * state.fontDirection;
+  const widthAdvanceScale = state.fontSize * (fontMatrix[0] || 0.001);
+  const effectiveSize = Math.max(1, Math.hypot(combined[0], combined[1]) * state.fontSize);
+
+  const opGlyphs: OpGlyph[] = [];
+  let tx = 0;
+  let hasNegativeKerning = false;
+  let pendingNegativeKerning = false;
+  let runGlyphCount = 0;
+  let singleGlyphKerningRuns = 0;
+  let measuredSpaceWidth = 0;
+
+  for (const entry of rawEntries) {
+    if (typeof entry === "number") {
+      if (entry < -50 && runGlyphCount > 0) {
+        if (runGlyphCount === 1) singleGlyphKerningRuns += 1;
+        pendingNegativeKerning = true;
+        runGlyphCount = 0;
+      }
+      tx += spacingDir * entry * state.fontSize / 1000;
+      continue;
+    }
+    if (!entry || typeof entry !== "object") continue;
+    const glyphObj = entry as { unicode?: string; width?: number; isSpace?: boolean };
+    const unicode = typeof glyphObj.unicode === "string" ? glyphObj.unicode : "";
+    const gWidth = typeof glyphObj.width === "number" && Number.isFinite(glyphObj.width) ? glyphObj.width : 0;
+    const isSpace = Boolean(glyphObj.isSpace);
+    const spacing = (isSpace ? state.wordSpacing : 0) + state.charSpacing;
+    const glyphAdv = gWidth * widthAdvanceScale;
+
+    if (!vertical) {
+      const gx0 = state.textX + tx * effTextHScale;
+      const gy0 = state.textY + state.textRise;
+      const gx1 = state.textX + (tx + glyphAdv) * effTextHScale;
+      const [vx0, vy0] = viewport.convertToViewportPoint(
+        combined[0] * gx0 + combined[2] * gy0 + combined[4],
+        combined[1] * gx0 + combined[3] * gy0 + combined[5],
+      );
+      const [vx1, vy1] = viewport.convertToViewportPoint(
+        combined[0] * gx1 + combined[2] * gy0 + combined[4],
+        combined[1] * gx1 + combined[3] * gy0 + combined[5],
+      );
+      const viewportWidth = Math.hypot(vx1 - vx0, vy1 - vy0);
+      if (isSpace && viewportWidth > 0 && measuredSpaceWidth === 0) {
+        measuredSpaceWidth = viewportWidth;
+      }
+      if (unicode.trim()) {
+        if (pendingNegativeKerning) {
+          hasNegativeKerning = true;
+          pendingNegativeKerning = false;
+        }
+        runGlyphCount += 1;
+        opGlyphs.push({
+          text: unicode,
+          x: Math.min(vx0, vx1),
+          width: Math.max(0.1, viewportWidth),
+          baseline: vy0,
+          size: effectiveSize,
+          rotation: Math.atan2(vy1 - vy0, vx1 - vx0) * 180 / Math.PI,
+        });
+      } else {
+        runGlyphCount = 0;
+        pendingNegativeKerning = false;
+      }
+    } else if (unicode.trim()) {
+      const gx0 = state.textX;
+      const gy0 = state.textY + state.textRise - tx;
+      const [vx0, vy0] = viewport.convertToViewportPoint(
+        combined[0] * gx0 + combined[2] * gy0 + combined[4],
+        combined[1] * gx0 + combined[3] * gy0 + combined[5],
+      );
+      opGlyphs.push({
+        text: unicode,
+        x: vx0,
+        width: Math.max(0.1, effectiveSize),
+        baseline: vy0,
+        size: effectiveSize,
+        rotation: 0,
+      });
+    }
+
+    tx += vertical ? glyphAdv - spacing * state.fontDirection : glyphAdv + spacing * state.fontDirection;
+  }
+
+  if (runGlyphCount === 1 && hasNegativeKerning) {
+    singleGlyphKerningRuns += 1;
+  }
+
+  if (vertical) state.textY -= tx;
+  else state.textX += tx * effTextHScale;
+
+  if (!opGlyphs.length) return null;
+  const normText = opGlyphs.map(g => g.text).join("").replace(/\s+/g, "").normalize("NFKC");
+  if (!normText) return null;
+  return {
+    index: opIndex,
+    rgb: state.fillRgb,
+    fontName: state.fontName,
+    size: effectiveSize,
+    baseline: opGlyphs[0].baseline,
+    minX: Math.min(...opGlyphs.map(g => g.x)),
+    maxX: Math.max(...opGlyphs.map(g => g.x + g.width)),
+    normText,
+    hasCharSpacing: Math.abs(state.charSpacing) > 0.05 * Math.abs(state.fontSize),
+    hasNegativeKerning,
+    singleGlyphKerningRuns,
+    vertical,
+    invisible,
+    spaceWidth: Math.max(effectiveSize * 0.25, measuredSpaceWidth || effectiveSize * 0.28),
+    glyphs: opGlyphs,
+  };
+}
+
 async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFPageProxy["getViewport"]>) {
   const { OPS } = await import("pdfjs-dist");
   const list = await page.getOperatorList();
@@ -145,10 +578,11 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
   const imageFrames: Frame[] = [];
   const filledAfterTextFrames: Frame[] = [];
   const vectorPaints: VectorPaint[] = [];
-  const stack: number[][] = [];
-  let matrix = [1, 0, 0, 1, 0, 0];
+  const textOps: TextOpRecord[] = [];
+  const stack: GraphicsState[] = [];
+  let state = defaultGraphicsState();
   let totalPixels = 0;
-  let textMode = 0, invisibleTextOperators = 0, visibleTextOperators = 0;
+  let invisibleTextOperators = 0, visibleTextOperators = 0;
   let visibleTextPainted = false;
   let lastVisibleTextIndex = -1;
   const unsupported = new Set<string>();
@@ -158,9 +592,10 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
   const vectorPaint = new Set([OPS.constructPath, ...paintedVectorOps, OPS.shadingFill]);
   for (let index = 0; index < list.fnArray.length; index++) {
     const op = list.fnArray[index];
+    const args = list.argsArray[index];
+    const matrix = state.matrix;
     if (vectorPaint.has(op)) {
       unsupported.add("vector artwork or table rules");
-      const args = list.argsArray[index];
       const paint = op === OPS.constructPath ? args?.[0] as number | undefined : op;
       const paints = op === OPS.constructPath ? (paint === undefined || paintedVectorOps.has(paint as number)) : true;
       if (paints) {
@@ -184,14 +619,101 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
     if (op === OPS.beginGroup || op === OPS.paintImageXObjectRepeat || op === OPS.paintImageMaskXObject
       || op === OPS.paintImageMaskXObjectRepeat || op === OPS.paintInlineImageXObjectGroup
       || op === OPS.paintImageMaskXObjectGroup || op === OPS.paintSolidColorImageMask) unsupported.add("unsupported image or transparency operation");
-    if (op === OPS.setTextRenderingMode) { textMode = Number(list.argsArray[index][0]); continue; }
-    if (op === OPS.showText || op === OPS.showSpacedText || op === OPS.nextLineShowText || op === OPS.nextLineSetSpacingShowText) {
-      if (textMode === 3 || textMode === 7) invisibleTextOperators++;
-      else { visibleTextOperators++; visibleTextPainted = true; lastVisibleTextIndex = index; }
+    if (op === OPS.setFillRGBColor) {
+      const parsed = parseFillRgbArgs(args);
+      if (parsed !== null) state.fillRgb = parsed;
+      continue;
     }
-    if (op === OPS.save) { stack.push([...matrix]); continue; }
-    if (op === OPS.restore) { matrix = stack.pop() ?? [1, 0, 0, 1, 0, 0]; continue; }
-    if (op === OPS.transform) { matrix = multiply(matrix, list.argsArray[index] as number[]); continue; }
+    if (op === OPS.setFillGray) {
+      const gray = Number(args?.[0]);
+      if (Number.isFinite(gray)) {
+        const channel = clampByte(gray <= 1 ? gray * 255 : gray);
+        state.fillRgb = (channel << 16) | (channel << 8) | channel;
+      }
+      continue;
+    }
+    if (op === OPS.setFillCMYKColor) {
+      if (args?.length >= 4 && args.slice(0, 4).every((value: unknown) => typeof value === "number" && Number.isFinite(value))) {
+        const [c, m, y, k] = args as number[];
+        state.fillRgb = packRgb((1 - c) * (1 - k) * 255, (1 - m) * (1 - k) * 255, (1 - y) * (1 - k) * 255);
+      }
+      continue;
+    }
+    if (op === OPS.setTextRenderingMode) { state.textMode = Number(args?.[0]) || 0; continue; }
+    if (op === OPS.beginText) {
+      state.textMatrix = null;
+      state.textX = state.textLineX = 0;
+      state.textY = state.textLineY = 0;
+      continue;
+    }
+    if (op === OPS.endText) continue;
+    if (op === OPS.setCharSpacing) { state.charSpacing = Number(args?.[0]) || 0; continue; }
+    if (op === OPS.setWordSpacing) { state.wordSpacing = Number(args?.[0]) || 0; continue; }
+    if (op === OPS.setHScale) { state.textHScale = (Number(args?.[0]) || 100) / 100; continue; }
+    if (op === OPS.setLeading) { state.leading = -(Number(args?.[0]) || 0); continue; }
+    if (op === OPS.setTextRise) { state.textRise = Number(args?.[0]) || 0; continue; }
+    if (op === OPS.setFont) {
+      state.fontName = String(args?.[0] ?? "");
+      const rawSize = Number(args?.[1]) || 0;
+      if (rawSize < 0) { state.fontSize = -rawSize; state.fontDirection = -1; }
+      else { state.fontSize = rawSize; state.fontDirection = 1; }
+      continue;
+    }
+    if (op === OPS.setTextMatrix) {
+      const m = args?.length === 1 && args[0]?.length === 6 ? Array.from(args[0] as ArrayLike<number>, Number)
+        : args?.length === 6 ? args.map(Number) : null;
+      if (m) {
+        state.textMatrix = m;
+        state.textX = state.textLineX = 0;
+        state.textY = state.textLineY = 0;
+      }
+      continue;
+    }
+    if (op === OPS.moveText) {
+      state.textX = state.textLineX += Number(args?.[0]) || 0;
+      state.textY = state.textLineY += Number(args?.[1]) || 0;
+      continue;
+    }
+    if (op === OPS.setLeadingMoveText) {
+      const tx = Number(args?.[0]) || 0, ty = Number(args?.[1]) || 0;
+      state.leading = ty;
+      state.textX = state.textLineX += tx;
+      state.textY = state.textLineY += ty;
+      continue;
+    }
+    if (op === OPS.nextLine) {
+      state.textX = state.textLineX;
+      state.textY = state.textLineY += state.leading;
+      continue;
+    }
+    if (op === OPS.showText || op === OPS.showSpacedText || op === OPS.nextLineShowText || op === OPS.nextLineSetSpacingShowText) {
+      const invisible = state.textMode === 3 || state.textMode === 7;
+      if (invisible) invisibleTextOperators++;
+      else { visibleTextOperators++; visibleTextPainted = true; lastVisibleTextIndex = index; }
+      if (op === OPS.nextLineShowText) {
+        state.textX = state.textLineX;
+        state.textY = state.textLineY += state.leading;
+      } else if (op === OPS.nextLineSetSpacingShowText) {
+        state.wordSpacing = Number(args?.[0]) || 0;
+        state.charSpacing = Number(args?.[1]) || 0;
+        state.textX = state.textLineX;
+        state.textY = state.textLineY += state.leading;
+      }
+      const rawEntries = op === OPS.nextLineSetSpacingShowText ? args?.[2] : args?.[0];
+      const textOp = recordShowTextOp(page, viewport, state, index, rawEntries, invisible);
+      if (textOp) textOps.push(textOp);
+      continue;
+    }
+    if (op === OPS.save) { stack.push(cloneGraphicsState(state)); continue; }
+    if (op === OPS.restore) { state = stack.pop() ?? defaultGraphicsState(); continue; }
+    if (op === OPS.paintFormXObjectBegin) {
+      stack.push(cloneGraphicsState(state));
+      const formMatrix = args?.[0] as number[] | null | undefined;
+      if (formMatrix && formMatrix.length === 6) state.matrix = multiply(state.matrix, formMatrix);
+      continue;
+    }
+    if (op === OPS.paintFormXObjectEnd) { state = stack.pop() ?? defaultGraphicsState(); continue; }
+    if (op === OPS.transform) { state.matrix = multiply(state.matrix, args as number[]); continue; }
     if (op !== OPS.paintImageXObject && op !== OPS.paintInlineImageXObject) continue;
     if (clipped) unsupported.add("clipped image");
     if (Math.abs(matrix[1]) > 0.01 || Math.abs(matrix[2]) > 0.01
@@ -207,9 +729,9 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
     const width = Math.max(...corners.map(p => p[0])) - x, height = Math.max(...corners.map(p => p[1])) - y;
     if (width >= 0.5 && height >= 0.5) imageFrames.push({ x, y, width, height, rotation: 0 });
     const decoded: DecodedImage | null = op === OPS.paintInlineImageXObject
-      ? list.argsArray[index][0]
+      ? args[0]
       : await new Promise(resolve => {
-        const id = list.argsArray[index][0] as string;
+        const id = args[0] as string;
         (id.startsWith("g_") ? page.commonObjs : page.objs).get(id, resolve);
       });
     if (!decoded) throw new Error(`PDF image decode failed on page ${page.pageNumber}`);
@@ -241,7 +763,7 @@ async function extractPlacedImages(page: PDFPageProxy, viewport: ReturnType<PDFP
     separatedOperatorIndexes.push(item.order);
   }
   return { pictures: separated, separatedOperatorIndexes, imageFrames, filledAfterTextFrames,
-    invisibleTextOperators, visibleTextOperators, unsupported: [...unsupported] };
+    invisibleTextOperators, visibleTextOperators, textOps, unsupported: [...unsupported] };
 }
 
 function blockingImageReasons(unsupported: Set<string>) {
