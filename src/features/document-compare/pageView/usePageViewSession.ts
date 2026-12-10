@@ -26,6 +26,7 @@ export interface UsePageViewSessionOptions {
 export interface PageViewSessionState {
   data: PageViewDocumentData | null;
   loading: boolean;
+  cancelled: boolean;
   progress: PageViewProgress | null;
   error: string | null;
   cancel: () => void;
@@ -51,6 +52,7 @@ export function usePageViewSession({
 }: UsePageViewSessionOptions): PageViewSessionState {
   const [data, setData] = useState<PageViewDocumentData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const [progress, setProgress] = useState<PageViewProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -83,6 +85,7 @@ export function usePageViewSession({
       disposeCurrent();
       setData(null);
       setLoading(false);
+      setCancelled(false);
       setProgress(null);
       setError(null);
     }
@@ -109,6 +112,7 @@ export function usePageViewSession({
     let active = true;
 
     setLoading(true);
+    setCancelled(false);
     setError(null);
     setProgress({
       phase: "opening",
@@ -199,14 +203,16 @@ export function usePageViewSession({
     controllerRef.current = null;
     setLoading(false);
     setProgress(null);
+    setCancelled(true);
   }, []);
 
   const retry = useCallback(() => {
     disposeCurrent();
     setData(null);
     setError(null);
+    setCancelled(false);
     setAttempt((current) => current + 1);
   }, [disposeCurrent]);
 
-  return { data, loading, progress, error, cancel, retry };
+  return { data, loading, cancelled, progress, error, cancel, retry };
 }

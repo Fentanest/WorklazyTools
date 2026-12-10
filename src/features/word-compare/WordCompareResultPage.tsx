@@ -629,6 +629,7 @@ function OriginalPageComparison({
             targets={overlayTargets}
             data={session.data}
             loading={session.loading}
+            cancelled={session.cancelled}
             progress={session.progress}
             error={session.error}
             onCancel={session.cancel}

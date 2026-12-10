@@ -20,6 +20,7 @@ interface PageViewProps {
   targets: PageOverlayTarget[];
   data: PageViewDocumentData | null;
   loading?: boolean;
+  cancelled?: boolean;
   progress?: PageViewProgress | null;
   error?: string | null;
   onCancel?: () => void;
@@ -86,6 +87,7 @@ export function PageView({
   targets,
   data,
   loading = false,
+  cancelled = false,
   progress = null,
   error = null,
   onCancel,
@@ -246,8 +248,8 @@ export function PageView({
       "Hangul pages are drawn by rhwp (this site's Hangul engine). Fonts missing on your computer are substituted, so line breaks may differ slightly.",
     )
     : L(
-      "워드 원본 쪽은 사이트의 문서 변환기(LibreOffice)로 그린 모양입니다. Word와 글꼴·줄 바꿈이 조금 다를 수 있습니다.",
-      "Word pages are drawn by this site's document converter (LibreOffice). Fonts and line breaks may differ slightly from Word.",
+      "워드 원본 쪽은 사이트의 문서 변환기(LibreOffice)로 그린 모양입니다. Word와 글꼴·줄 바꿈이 조금 다를 수 있습니다. 바뀐 위치를 표시하기 위해 해당 칸에 연한 바탕색이 입혀집니다.",
+      "Word pages are drawn by this site's document converter (LibreOffice). Fonts and line breaks may differ slightly from Word. Changed cells are lightly tinted to mark their positions.",
     );
 
   const diffContent = useCallback((target: PageOverlayTarget) => {
@@ -475,7 +477,12 @@ export function PageView({
 
       {!error && !data && !loading && (
         <div className="pv-state" aria-live="polite">
-          <p>{L("원본 쪽을 아직 불러오지 않았습니다.", "The original pages have not been loaded yet.")}</p>
+          <p>
+            {cancelled
+              ? L("원본 쪽 불러오기를 취소했습니다.", "Original page loading was cancelled.")
+              : L("원본 쪽을 아직 불러오지 않았습니다.", "The original pages have not been loaded yet.")}
+          </p>
+          {onRetry && <button type="button" className="pv-action" onClick={onRetry}>{L("다시 시도", "Try again")}</button>}
         </div>
       )}
     </section>

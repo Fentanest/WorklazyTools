@@ -62,6 +62,8 @@ export interface DocumentCompareSessionValue {
   replaceResults: (results: DocumentPairResult[]) => void;
   updateResult: (pairNumber: number, update: (current: DocumentPairResult) => DocumentPairResult) => void;
   clearResults: () => void;
+  /** Originating result URL carried across the isolated page-view handoff for Back navigation. */
+  isolatedReturnUrl?: string;
   /** Work that continues after the results are shown (tracked DOCX files); aborted when a new
    * comparison starts, the results are cleared or the tool is left. */
   adoptBackground: (controller: AbortController | undefined) => void;
@@ -114,13 +116,14 @@ export function DocumentCompareSessionProvider() {
   const [formatting, setFormatting] = useState(true);
   const [tables, setTables] = useState(true);
   const [metadata, setMetadata] = useState(true);
+  const [isolatedReturnUrl, setIsolatedReturnUrl] = useState<string | undefined>(undefined);
   const { results, replaceResults, clearResults: clearComparisonResults } = useComparisonResults<DocumentPairResult>();
   const background = useRef<AbortController | undefined>(undefined);
   const adoptBackground = useCallback((controller: AbortController | undefined) => { if (background.current !== controller) background.current?.abort(); background.current = controller; }, []);
   const releaseBackground = useCallback((controller: AbortController) => { if (background.current === controller) background.current = undefined; }, []);
   useEffect(() => () => background.current?.abort(), []);
   const updateResult = useCallback((pairNumber: number, update: (current: DocumentPairResult) => DocumentPairResult) => replaceResults((current) => current.map((item) => item.pairNumber === pairNumber ? update(item) : item)), [replaceResults]);
-  const clearResults = useCallback(() => { adoptBackground(undefined); clearComparisonResults(); }, [adoptBackground, clearComparisonResults]);
+  const clearResults = useCallback(() => { adoptBackground(undefined); clearComparisonResults(); setIsolatedReturnUrl(undefined); }, [adoptBackground, clearComparisonResults]);
   useEffect(() => {
     if (!restoring) return;
     // Wait until the document-scoped COI bootstrap finishes reloading so the
@@ -156,6 +159,7 @@ export function DocumentCompareSessionProvider() {
       setFormatting(snapshot.formatting);
       setTables(snapshot.tables);
       setMetadata(snapshot.metadata);
+      setIsolatedReturnUrl(snapshot.returnUrl);
       replaceResults(restored);
       if (restored.some(pair => pair.trackedStatus === "pending")) {
         const controller = new AbortController();
@@ -210,6 +214,7 @@ export function DocumentCompareSessionProvider() {
     replaceResults,
     updateResult,
     clearResults,
+    isolatedReturnUrl,
     adoptBackground,
     releaseBackground,
   }}><Outlet /></DocumentCompareSessionContext.Provider>;

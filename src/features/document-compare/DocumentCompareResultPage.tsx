@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { navigateWithDocumentHandoff, stageDocumentHandoff } from "../../app/documentHandoff";
-import { withSiteBasePath } from "../../app/siteBasePath";
+import { setIsolatedBackHandler, setIsolatedReturnHandler } from "../../app/redactorIsolation";
+import { stripSiteBasePath, withSiteBasePath } from "../../app/siteBasePath";
 import { useFileDropTarget } from "../../components/FileDropProvider";
 import { useDocumentPairFiles } from "./useDocumentPairFiles";
 import { isSupportedDocumentName } from "./filePairs";
@@ -8,6 +9,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from "react
 
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { RhwpVersionNotice } from "../../components/RhwpVersionNotice";
+import { stripLanguagePrefix } from "../../i18n/languages";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
 import { DocumentCompareResultPage as SharedDocumentCompareResultPage } from "../word-compare/WordCompareResultPage";
 import { createDocumentCompareSnapshot } from "./documentCompareHandoff";
@@ -28,6 +30,11 @@ export function DocumentCompareResultPage({ isolatedPageView = false }: { isolat
   const [searchParams] = useSearchParams();
   const inputPath = useLocalizedPath("/tools/document-compare");
   const stagingPageView = useRef(false);
+  const returningRef = useRef(false);
+  const initialHistoryIdxRef = useRef<number | null>(null);
+  if (isolatedPageView && initialHistoryIdxRef.current === null && typeof window !== "undefined") {
+    initialHistoryIdxRef.current = typeof window.history.state?.idx === "number" ? window.history.state.idx : 0;
+  }
   const [openingIsolatedPageView, setOpeningIsolatedPageView] = useState(false);
   const [isolatedPageViewError, setIsolatedPageViewError] = useState<string | null>(null);
   const pairFiles = useDocumentPairFiles({ beforeFiles, afterFiles,
@@ -88,7 +95,7 @@ export function DocumentCompareResultPage({ isolatedPageView = false }: { isolat
     const isWord = await isWordDocumentFile(beforeFile) || await isWordDocumentFile(afterFile);
     if (!isWord) return;
     const source = window.location.href;
-    const snapshot = createDocumentCompareSnapshot(currentSession);
+    const snapshot = createDocumentCompareSnapshot(currentSession, { returnUrl: source });
     stagingPageView.current = true;
     setOpeningIsolatedPageView(true);
     setIsolatedPageViewError(null);
@@ -112,6 +119,71 @@ export function DocumentCompareResultPage({ isolatedPageView = false }: { isolat
       setOpeningIsolatedPageView(false);
     }
   }, [inputPath, language]);
+
+  const returnToCompare = useCallback(async (destinationHref: string, perform: () => void) => {
+    if (returningRef.current) return;
+    const currentSession = latestSession.current;
+    const firstPair = currentSession.results[0];
+    if (!firstPair) {
+      perform();
+      return;
+    }
+    const source = window.location.href;
+    const snapshot = createDocumentCompareSnapshot(currentSession);
+    returningRef.current = true;
+    setIsolatedPageViewError(null);
+    try {
+      const staged = await stageDocumentHandoff("document-compare", destinationHref, snapshot, () =>
+        window.location.href === source && latestSession.current.results.some(item => item.originalBeforeUrl === firstPair.originalBeforeUrl));
+      if (!staged) throw new Error("Comparison changed during transfer");
+      navigateWithDocumentHandoff("document-compare", perform);
+    } catch {
+      returningRef.current = false;
+      setIsolatedPageViewError(language === "en"
+        ? "Could not preserve comparison results while leaving this page. Check site storage and try again."
+        : "비교 결과를 유지한 채 이동하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.");
+    }
+  }, [language]);
+
+  useEffect(() => {
+    if (!isolatedPageView || results.length === 0) {
+      setIsolatedReturnHandler(undefined);
+      return;
+    }
+    const handler = (target: URL) => {
+      const route = stripSiteBasePath(target.pathname, import.meta.env.BASE_URL);
+      if (route === null) return false;
+      const stripped = stripLanguagePrefix(route).replace(/\/+$/, "") || "/";
+      if (stripped === "/tools/document-compare" || /^\/tools\/document-compare\/results\/\d+$/.test(stripped)) {
+        void returnToCompare(target.href, () => window.location.assign(target.href));
+        return true;
+      }
+      return false;
+    };
+    setIsolatedReturnHandler(handler);
+    return () => setIsolatedReturnHandler(undefined);
+  }, [isolatedPageView, results.length, returnToCompare]);
+
+  useEffect(() => {
+    const returnUrl = session.isolatedReturnUrl;
+    if (!isolatedPageView || results.length === 0 || !returnUrl) {
+      setIsolatedBackHandler(undefined);
+      return;
+    }
+    const handler = () => {
+      const currentIdx = typeof window.history.state?.idx === "number"
+        ? window.history.state.idx
+        : (initialHistoryIdxRef.current ?? 0);
+      if (currentIdx > (initialHistoryIdxRef.current ?? 0)) {
+        window.history.back();
+        return true;
+      }
+      void returnToCompare(returnUrl, () => window.history.back());
+      return true;
+    };
+    setIsolatedBackHandler(handler);
+    return () => setIsolatedBackHandler(undefined);
+  }, [isolatedPageView, results.length, returnToCompare, session.isolatedReturnUrl]);
 
   const rawPairQuery = searchParams.get("pair");
   const parsedPairQuery = rawPairQuery && /^\d+$/.test(rawPairQuery) ? Number(rawPairQuery) : NaN;
