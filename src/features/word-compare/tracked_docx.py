@@ -2595,13 +2595,16 @@ def _grid_integer(container, name, minimum, default):
     return value if value >= minimum else default
 
 
-def _grid_layout_rows(row_shapes):
+def _grid_layout_rows(row_shapes, tbl_grid_count=0):
     """Place cells on the real table grid. `row_shapes` yields `(grid_before, grid_after, cells)`
     where each cell is `(item, explicit_span_or_None, merge_state_or_None)`. A vertical merge
-    continues the span of the cell above. Returns `[(dict[grid_col, item], width)]` per row."""
+    continues the span of the cell above. Returns `[(dict[grid_col, item], width)]` per row.
+    When a row's grid width exceeds the explicit `<w:tblGrid>` column count the table fails
+    closed to raw cell order, so no column beyond `tblGrid` is invented."""
+    shapes = list(row_shapes)
     active_merge_spans = {}
     result = []
-    for grid_before, grid_after, cells in row_shapes:
+    for grid_before, grid_after, cells in shapes:
         placed = {}
         column = grid_before
         for item, explicit_span, merge in cells:
@@ -2620,11 +2623,16 @@ def _grid_layout_rows(row_shapes):
             placed[column] = item
             column += span
         result.append((placed, column + grid_after))
+    if tbl_grid_count > 0 and any(width > tbl_grid_count for _, width in result):
+        return [({index: item for index, (item, _, _) in enumerate(cells)}, len(cells)) for _, _, cells in shapes]
     return result
 
 
-def _table_row_grid_cells(rows):
+def _table_row_grid_cells(table, rows):
     """Each XML `<w:tr>` row's real table-grid cells: `(dict[grid_col, <w:tc>], width)`."""
+    tbl_grid = table.find(W + "tblGrid") if table is not None else None
+    tbl_grid_count = len(tbl_grid.findall(W + "gridCol")) if tbl_grid is not None else 0
+
     def shapes():
         for row in rows:
             properties = row.find(W + "trPr")
@@ -2636,7 +2644,7 @@ def _table_row_grid_cells(rows):
                 merge = None if merge_node is None else ("restart" if merge_node.get(W + "val") == "restart" else "continue")
                 cells.append((cell, explicit_span, merge))
             yield _grid_integer(properties, "gridBefore", 0, 0), _grid_integer(properties, "gridAfter", 0, 0), cells
-    return _grid_layout_rows(shapes())
+    return _grid_layout_rows(shapes(), tbl_grid_count)
 
 
 def _element_attributes(values):
@@ -2667,8 +2675,10 @@ def _manifest_grid_value(source, container, supported, name, minimum, default):
     return value if value >= minimum else default
 
 
-def _source_table_row_grid_cells(row_keys, children_of, side_sources):
+def _source_table_row_grid_cells(table_source, row_keys, children_of, side_sources):
     """Manifest `<w:tr>` source keys' real table-grid cells: `(dict[grid_col, cell_key], width)`."""
+    tbl_grid_count = len([child for child in ((table_source or {}).get("propertySnapshots", {}).get("tblGrid") or {}).get("children", []) if child["name"] == W + "gridCol"])
+
     def shapes():
         for row_key in row_keys:
             row = side_sources.get(row_key) or {}
@@ -2680,7 +2690,7 @@ def _source_table_row_grid_cells(row_keys, children_of, side_sources):
                 merge = None if attributes is None else ("restart" if attributes.get(W + "val") == "restart" else "continue")
                 cells.append((cell_key, explicit_span, merge))
             yield _manifest_grid_value(row, "trPr", False, "gridBefore", 0, 0), _manifest_grid_value(row, "trPr", False, "gridAfter", 0, 0), cells
-    return _grid_layout_rows(shapes())
+    return _grid_layout_rows(shapes(), tbl_grid_count)
 
 
 def _table_revision(before, after, include_formatting, writer):
@@ -2689,8 +2699,8 @@ def _table_revision(before, after, include_formatting, writer):
     decision = _manifest_decision(before, after)
     row_pairs = [(pair["beforeIndex"], pair["afterIndex"]) for pair in decision["rows"]]
     column_pairs = [(pair["beforeIndex"], pair["afterIndex"]) for pair in decision["columns"]]
-    before_grid = _table_row_grid_cells(before_rows)
-    after_grid = _table_row_grid_cells(after_rows)
+    before_grid = _table_row_grid_cells(before, before_rows)
+    after_grid = _table_row_grid_cells(after, after_rows)
 
     table = copy.deepcopy(after)
     revised_rows = []
@@ -3425,7 +3435,7 @@ def _validate_manifest(before_path, after_path):
                 for side in ("before", "after"):
                     table = nodes[side][_manifest_key(decision[side][0])] if decision[side] else None
                     rows = table.findall(W + "tr") if table is not None else []
-                    size = len(rows) if axis == "rows" else max((width for _, width in _table_row_grid_cells(rows)), default=0)
+                    size = len(rows) if axis == "rows" else max((width for _, width in _table_row_grid_cells(table, rows)), default=0)
                     indices = [pair[side + "Index"] for pair in decision[axis] if pair[side + "Index"] is not None]
                     if any(type(index) is not int for index in indices) or indices != list(range(size)):
                         raise ValueError("INVALID_COMPARISON_MANIFEST_TABLE_AXIS")
@@ -3558,8 +3568,8 @@ def _validate_restore_styles(actual):
             before, after = _manifest_key(decision["before"][0]), _manifest_key(decision["after"][0])
             expected_pairs.add((before, after, "tblPr"));expected_pairs.add((before, after, "tblGrid"))
             left, right = children("before", before, "tr"), children("after", after, "tr")
-            before_grid = _source_table_row_grid_cells(left, lambda row: children("before", row, "tc"), actual["before"])
-            after_grid = _source_table_row_grid_cells(right, lambda row: children("after", row, "tc"), actual["after"])
+            before_grid = _source_table_row_grid_cells(actual["before"].get(before), left, lambda row: children("before", row, "tc"), actual["before"])
+            after_grid = _source_table_row_grid_cells(actual["after"].get(after), right, lambda row: children("after", row, "tc"), actual["after"])
             for row in decision["rows"]:
                 if row["beforeIndex"] is None or row["afterIndex"] is None: continue
                 a, b = left[row["beforeIndex"]], right[row["afterIndex"]]
@@ -3848,7 +3858,7 @@ def _replace_structural_tables(nodes):
         if any(table is None for table in tables.values()):
             continue
         rows = {side: tables[side].findall(W + "tr") for side in ("before", "after")}
-        grids = {side: _table_row_grid_cells(rows[side]) for side in ("before", "after")}
+        grids = {side: _table_row_grid_cells(tables[side], rows[side]) for side in ("before", "after")}
         for pair in decision.get("rows", []):
             old, new = pair.get("beforeIndex"), pair.get("afterIndex")
             if old is None or new is None or old >= len(rows["before"]) or new >= len(rows["after"]):
@@ -3978,8 +3988,8 @@ def _validate_formatting_manifest(actual, policy):
             before, after = _manifest_key(decision["before"][0]), _manifest_key(decision["after"][0])
             expect(before, after, "tblPr");expect(before, after, "tblGrid")
             left, right = children("before", before, "tr"), children("after", after, "tr")
-            before_grid = _source_table_row_grid_cells(left, lambda row: children("before", row, "tc"), actual["before"])
-            after_grid = _source_table_row_grid_cells(right, lambda row: children("after", row, "tc"), actual["after"])
+            before_grid = _source_table_row_grid_cells(actual["before"].get(before), left, lambda row: children("before", row, "tc"), actual["before"])
+            after_grid = _source_table_row_grid_cells(actual["after"].get(after), right, lambda row: children("after", row, "tc"), actual["after"])
             for row in decision["rows"]:
                 if row["beforeIndex"] is None or row["afterIndex"] is None: continue
                 a, b = left[row["beforeIndex"]], right[row["afterIndex"]]

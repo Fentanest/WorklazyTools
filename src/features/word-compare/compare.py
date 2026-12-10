@@ -1047,13 +1047,15 @@ def _grid_integer(container, name, minimum, default):
     return value if value >= minimum else default
 
 
-def _table_row_grid_layout(rows):
+def _table_row_grid_layout(rows, tbl_grid_count=0):
     """Place each row's `<w:tc>` on the real table grid.
 
     Word lays a row on the `tblGrid` columns: `gridBefore` skips leading columns, a cell takes
     its `gridSpan` (1 by default), `gridAfter` skips trailing columns, and a vertical merge
     continues the span of the cell above. Returns `[(placed, width)]` per row, where `placed`
-    is `[(grid_col, span, <w:tc>)]`."""
+    is `[(grid_col, span, <w:tc>)]`. When a row's grid width exceeds the explicit `<w:tblGrid>`
+    column count the table fails closed to raw `<w:tc>` order, so no column beyond `tblGrid` is
+    invented and no widthless `gridCol` is written."""
     active_merge_spans = {}
     layout = []
     for row in rows:
@@ -1081,6 +1083,8 @@ def _table_row_grid_layout(rows):
             placed.append((column, span, cell))
             column += span
         layout.append((placed, column + grid_after))
+    if tbl_grid_count > 0 and any(width > tbl_grid_count for _, width in layout):
+        return [([(index, 1, cell) for index, cell in enumerate(row.findall(W + "tc"))], len(row.findall(W + "tc"))) for row in rows]
     return layout
 
 
@@ -1148,7 +1152,9 @@ def _parse_document(data, include_tables, include_metadata):
                             "rowIndex": row_number - 1,
                             "columnIndex": column,
                         }
-                    for row_index, (cells, row_width) in enumerate(_table_row_grid_layout(child.findall(W + "tr")), 1):
+                    tbl_grid = child.find(W + "tblGrid")
+                    tbl_grid_count = len(tbl_grid.findall(W + "gridCol")) if tbl_grid is not None else 0
+                    for row_index, (cells, row_width) in enumerate(_table_row_grid_layout(child.findall(W + "tr"), tbl_grid_count), 1):
                         row_records = []
                         for grid_column, grid_span, cell in cells:
                             while len(row_records) < grid_column:

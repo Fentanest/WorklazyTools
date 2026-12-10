@@ -133,8 +133,8 @@ export function buildWordFormatting(manifest: DocumentComparisonManifest, charac
     const before = findSource(manifest, "before", decision.before[0])!, after = findSource(manifest, "after", decision.after[0])!;
     add(before, after, "tblPr", decision.id); add(before, after, "tblGrid", decision.id);
     const a = children("before", before, "tr"), b = children("after", after, "tr");
-    const beforeGrid = tableRowCellsByGridColumn(a, (row) => children("before", row, "tc"));
-    const afterGrid = tableRowCellsByGridColumn(b, (row) => children("after", row, "tc"));
+    const beforeGrid = tableRowCellsByGridColumn(before, a, (row) => children("before", row, "tc"));
+    const afterGrid = tableRowCellsByGridColumn(after, b, (row) => children("after", row, "tc"));
     for (const row of decision.rows ?? []) {
       if (row.beforeIndex === null || row.afterIndex === null) continue;
       add(a[row.beforeIndex], b[row.afterIndex], "trPr", decision.id);

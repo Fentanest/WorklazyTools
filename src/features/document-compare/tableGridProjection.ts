@@ -13,10 +13,12 @@ function serializedInteger(values:string[]|undefined,minimum:number):number|unde
 }
 /** Each row's real table-grid position (`gridBefore`, `gridSpan`, `vMerge`, `gridAfter`):
  *  `Map<gridColumn, tc>` per row, the same layout `compare.py` writes into the model. */
-export function tableRowCellsByGridColumn(rows:DocumentSourceReference[],cellsOfRow:(row:DocumentSourceReference)=>DocumentSourceReference[]):Array<Map<number,DocumentSourceReference>>{
+export function tableRowCellsByGridColumn(table:DocumentSourceReference|undefined,rows:DocumentSourceReference[],cellsOfRow:(row:DocumentSourceReference)=>DocumentSourceReference[]):Array<Map<number,DocumentSourceReference>>{
+ const tblGridCount=table?.propertySnapshots?.tblGrid?.children.filter(child=>child.name===W+'gridCol').length??table?.normalizedProperties?.tblGrid?.supported?.[W+'gridCol']?.length??0;
  const activeMergeSpans=new Map<number,number>();
- return rows.map(row=>{
+ const layout=rows.map(row=>{
   const gridBefore=serializedInteger(row.normalizedProperties?.trPr?.unsupported?.[W+'gridBefore'],0)??0;
+  const gridAfter=serializedInteger(row.normalizedProperties?.trPr?.unsupported?.[W+'gridAfter'],0)??0;
   const cells=new Map<number,DocumentSourceReference>();let gridColumn=gridBefore;
   for(const cell of cellsOfRow(row)){
    const properties=cell.normalizedProperties?.tcPr;
@@ -28,8 +30,12 @@ export function tableRowCellsByGridColumn(rows:DocumentSourceReference[],cellsOf
    else{span=explicitSpan??activeMergeSpans.get(gridColumn)??1;activeMergeSpans.set(gridColumn,span);}
    cells.set(gridColumn,cell);gridColumn+=span;
   }
-  return cells;
+  return {cells,width:gridColumn+gridAfter};
  });
+ // A row wider than the explicit `<w:tblGrid>` cannot be laid on real columns: fail closed to
+ // raw `<w:tc>` order, so no column beyond `tblGrid` is invented (as `compare.py` also does).
+ if(tblGridCount>0&&layout.some(({width})=>width>tblGridCount))return rows.map(row=>new Map(cellsOfRow(row).map((cell,index)=>[index,cell] as [number,DocumentSourceReference])));
+ return layout.map(({cells})=>cells);
 }
 export interface TableGridProjection {policy:'worklazy-table-grid-1';mode:'paired'|'before-unpaired'|'after-unpaired'|'after-history';beforeCount:number;afterCount:number;restore:Array<{side:'before'|'after';index:number;implicit:boolean}>;changed:boolean;supported:boolean;reason?:string}
 const key=(ref:DocumentSourceReference)=>JSON.stringify([ref.part,ref.path]);
