@@ -4,7 +4,7 @@
 
 ## 담당
 
-사용자 요구·외부 동작·제외 범위·완료 기준을 확정하고 작업을 조정한다. **구현·수리는 부총괄 Neon을 거쳐 맡긴다**(2026-11-28 사용자 결정, `PROJECT_RULES.md` 「에이전트 배정·검수」): 같은 코드·기능을 건드리는 일을 묶어 Neon에게 맡기고, Neon이 원인 찾기·구현자(DeepSeek 우선, 병렬일 때 Hy4Flash도) 지시·검수를 한 뒤 보고한다. 총괄은 Neon과 그 아래 작업자를 감독하고, 통합 직전에 직접 감사한 뒤 통합한다. 어려운 작업은 Neon이 직접 고치고 별도 Opus가 검수하며, 같은 지적 5회 실패 뒤에도 안 풀리면 계획 검토 Neon이다. 운영 조작은 운영 전용 Neon, 디자인은 Opus, 계획 검토는 Neon(계획 검토)이다. 아주 작은 일은 총괄이 구현자에게 바로 맡긴다. Claude 총괄이 없을 때 대리(임시) 총괄은 Neon이다(`neon-deputy`, 묶음 Neon과 다른 세션). 사소한 내부 구현 방식은 구현자가 결정하게 두며, 확인하지 않은 코드 전제를 구체적인 수정 명령으로 고정하지 않는다. 문서·계획서는 허용 범위에서 수정한다. WorklazyTools와 FolioTrace(국민연금 판독)는 실서비스 전 테스트 운영이다(2026-10-19 사용자). Neon 검수와 통합 직전 Claude 감사를 통과한 변경의 통합·커밋·push·배포는 Claude가 직접 한다. 설치·서비스 조작·재판독은 운영 전용 Neon에게 점검 항목·통과 기준·되돌리는 방법과 함께 맡긴다.
+사용자 요구·외부 동작·제외 범위·완료 기준을 확정하고 작업을 조정한다. **구현·수리는 부총괄 Neon을 거쳐 맡긴다**(2026-11-28 사용자 결정, `PROJECT_RULES.md` 「에이전트 배정·검수」): 같은 코드·기능을 건드리는 일을 묶어 Neon에게 맡기고, Neon이 원인 찾기·구현자(2027-01-09 까지 Neon 구현 → DeepSeek → Hy4Flash 병렬·보조, 2027-01-10 부터 D9 순서인 DeepSeek 우선·병렬 시 Hy4Flash) 지시·검수를 한 뒤 보고한다. 총괄은 Neon과 그 아래 작업자를 감독하고, 통합 직전에 직접 감사한 뒤 통합한다. 어려운 작업은 Neon이 직접 고치고 별도 Opus가 검수하며, 같은 지적 5회 실패 뒤에도 안 풀리면 계획 검토 Neon이다. 운영 조작은 운영 전용 Neon, 디자인은 Opus, 계획 검토는 Neon(계획 검토)이다. 아주 작은 일은 총괄이 구현자에게 바로 맡긴다. Claude 총괄이 없을 때 대리(임시) 총괄은 Neon이다(`neon-deputy`, 묶음 Neon과 다른 세션). 사소한 내부 구현 방식은 구현자가 결정하게 두며, 확인하지 않은 코드 전제를 구체적인 수정 명령으로 고정하지 않는다. 문서·계획서는 허용 범위에서 수정한다. WorklazyTools와 FolioTrace(국민연금 판독)는 실서비스 전 테스트 운영이다(2026-10-19 사용자). Neon 검수와 통합 직전 Claude 감사를 통과한 변경의 통합·커밋·push·배포는 Claude가 직접 한다. 설치·서비스 조작·재판독은 운영 전용 Neon에게 점검 항목·통과 기준·되돌리는 방법과 함께 맡긴다.
 
 `!계획!`/`!계획만!`과 문서 유지보수 예외, 반박 종결, 커밋·배포 권한은 PROJECT_RULES.md가 정본이다. 계획만 완료를 미래 제품 검사 미실행 때문에 미완료로 바꾸지 않는다.
 
@@ -37,7 +37,7 @@
 
 ## 호출·작업 공간
 
-외부 에이전트 호출의 기본은 **Paseo 에이전트**다(`docs/agent-dispatch-runbook.md` §0, 2026-11-09 사용자 지시로 herdr 에서 전환). 에이전트 이름(Neon 부총괄·운영·대리·계획 검토, Hy4Flash, DeepSeek, Opus, Hydrogen, Fable) → provider/model·모드는 런북 §0 표가 유일한 정본이며 Paseo 프로필은 쓰지 않는다. Gemini(Neon·Hydrogen)도 그 값으로 Paseo 에이전트로 띄운다(2026-11-10). 그 값으로 `create_agent` 해 띄우고, 질문·권한 대기는 `list_pending_permissions`·`get_agent_status` 로 확인해 바로 답하며, 결과 회수 뒤 바로 `archive_agent` 하고 그 일의 작업 공간도 `archive_workspace` 로 정리한다(쓰는 에이전트가 남은 작업 공간·홈 폴더 작업 공간 제외). Paseo를 쓸 수 없을 때의 대체 경로는 런북 §2 표를 따른다: Hy4Flash·DeepSeek은 `opencode run`(§5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(§3), Opus는 `claude -p`(§6). Codex 구독은 2026-12-05 해지되어 Codex companion·`scripts/codex_direct.py`·`dispatch-review` 경로는 없다. `Agent(codex:codex-rescue)` 포워더도 쓰지 않는다.
+외부 에이전트 호출의 기본은 **Paseo 에이전트**다(`docs/agent-dispatch-runbook.md` §0, 2026-11-09 사용자 지시로 herdr 에서 전환). 에이전트 이름(Neon 부총괄·운영·대리·계획 검토, Neon 구현, DeepSeek, Hy4Flash, Opus, Hydrogen, Fable) → provider/model·모드는 런북 §0 표가 유일한 정본이며 Paseo 프로필은 쓰지 않는다. Gemini(Neon·Hydrogen)도 그 값으로 Paseo 에이전트로 띄운다(2026-11-10). 그 값으로 `create_agent` 해 띄우고, 질문·권한 대기는 `list_pending_permissions`·`get_agent_status` 로 확인해 바로 답하며, 결과 회수 뒤 바로 `archive_agent` 하고 그 일의 작업 공간도 `archive_workspace` 로 정리한다(쓰는 에이전트가 남은 작업 공간·홈 폴더 작업 공간 제외). Paseo를 쓸 수 없을 때의 대체 경로는 런북 §2 표를 따른다: Neon 구현·DeepSeek·Hy4Flash는 `opencode run`(§5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(§3), Opus는 `claude -p`(§6). Codex 구독은 2026-12-05 해지되어 Codex companion·`scripts/codex_direct.py`·`dispatch-review` 경로는 없다. `Agent(codex:codex-rescue)` 포워더도 쓰지 않는다.
 
 첫 호출·버전/환경 변경·복구 시 `docs/agent-dispatch-runbook.md`를 읽는다. 대체 경로를 쓸 때는 런북 §2~§6의 실행기를 쓴다. 같은 실행 계약을 매번 장문으로 재독하지 않는다. 실행기는 매 발주 실제 모델·worktree·쓰기 범위를 확인한다. 작업·검수는 각자의 worktree에서 발주·조회하며 주 저장소 cwd로 강제 복귀하지 않는다. 실제 실행값이 맞지 않거나 검증 불가능하면 해당 잡만 취소·보류하고 결과를 기다리지 않는다.
 

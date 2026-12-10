@@ -10,7 +10,7 @@
 |---|---|
 | 부총괄: 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고. 어려운 작업은 직접 수정 | Neon `gemini-4-neon-high` |
 | 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | Neon `gemini-4-neon-high`(`neon-ops`), 한도 시 Opus(`opus-ops`) |
-| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | DeepSeek(`opencode-go/deepseek-v4.1-flash`, 우선), 여러 일을 병렬로 할 때 Hy4Flash(`opencode-go/hy4-flash`)도 함께. 둘 다 항상 thinking `high`로 호출(2026-12-05 사용자 지시) |
+| 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | 2027-01-09 까지: Neon 구현(`opencode/google-ai-plan/gemini-4-neon`, 1순위·적극 사용, 부총괄·운영·대리·계획 검토 Neon과 별도 세션·역할) → DeepSeek(`opencode-go/deepseek-v4.1-flash`) → Hy4Flash(`opencode-go/hy4-flash`, 병렬·보조). 2027-01-10 부터 D9 순서(DeepSeek 우선, 여러 일을 병렬로 할 때 Hy4Flash도 함께)로 복귀. 모두 항상 thinking `high`로 호출 |
 | Neon이 직접 고친 것의 검수, 디자인 | Opus `claude-opus-5-5` |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Neon(계획 검토) `gemini-4-neon-high`(2026-12-05 사용자 결정: 구 Astra 역할 실행 모델을 Neon 값으로) |
 | 조사 | Hydrogen `gemini-4-hydrogen-high` 하나(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) |
@@ -39,7 +39,7 @@ Claude 총괄이 없을 때 대리(임시) 총괄은 Neon(`neon-deputy`)이다. 
 
 승인된 자기 작업 브랜치의 보존용 커밋에는 매번 검수자·Claude 판정을 요구하지 않는다. 중간 상태를 저장할 수 있지만 완료·검수 통과로 표기하지 않는다. push·정식 통합·배포는 별도 승인·조건을 지킨다. 단독 작업도 묶음 동안 하나의 작업 브랜치/worktree를 사용한다.
 
-독립성이 확인된 작업은 DeepSeek과 Hy4Flash에게 나눠 병렬 수행할 수 있다. DeepSeek 우선 배정한다. 공용 파일·상대 작업 전제·다른 worktree는 임의로 수정하지 않는다. 각자 고정 커밋·변경 목록·검사 결과·미완료를 제출하고 공통 기록은 통합 담당이 취합한다. 제출 후 수정은 새 커밋과 무효화 범위로 알린다. 담당 교체는 기존 실행 종료·diff·증거 보존 뒤 수행한다. reset·clean으로 미완료를 지우지 않는다.
+독립성이 확인된 작업은 구현자에게 나눠 병렬 수행할 수 있다. 2027-01-09 까지는 Neon 구현 → DeepSeek → Hy4Flash 순으로 배정하고, 2027-01-10 부터는 D9 순서(DeepSeek 우선, 병렬 시 Hy4Flash)로 돌아간다. 공용 파일·상대 작업 전제·다른 worktree는 임의로 수정하지 않는다. 각자 고정 커밋·변경 목록·검사 결과·미완료를 제출하고 공통 기록은 통합 담당이 취합한다. 제출 후 수정은 새 커밋과 무효화 범위로 알린다. 담당 교체는 기존 실행 종료·diff·증거 보존 뒤 수행한다. reset·clean으로 미완료를 지우지 않는다.
 
 ## Paseo 실행
 

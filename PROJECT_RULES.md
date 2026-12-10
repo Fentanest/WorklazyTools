@@ -75,7 +75,7 @@
 | Claude 총괄(Fable 또는 실제 확인한 Opus, 사용자가 Paseo 에서 직접 띄움. 부재 시 대리 총괄은 Neon) | 요구·범위·완료 기준, 일 묶기와 Neon 발주·감독, 통합 직전 감사·최종 판정, 통합·커밋·push·배포, 계획·운영 문서 유지보수 |
 | 부총괄 Neon(`gemini-4-neon-high`) | 받은 묶음의 원인 찾기·코드 파악, 구현자 지시, 검수, 총괄 보고. 제품 코드는 어려운 작업일 때만 직접 고친다 |
 | 운영 전용 Neon(`gemini-4-neon-high`, `neon-ops`) | 받은 점검 항목대로 설치·서비스 조작·재판독·운영 실행 확인을 하고 보고한다. 한도면 Opus 전용 세션(`opus-ops`) |
-| DeepSeek(`opencode-go/deepseek-v4.1-flash`, 우선)·Hy4Flash(`opencode-go/hy4-flash`, 여러 일을 병렬로 할 때 함께) — 둘 다 항상 thinking `high`로 호출(2026-12-05 사용자 지시) | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
+| Neon 구현(`opencode/google-ai-plan/gemini-4-neon`, 2027-01-09 까지 1순위·적극 사용, 부총괄·운영·대리·계획 검토 Neon과 별도 세션·역할)·DeepSeek(`opencode-go/deepseek-v4.1-flash`, 2027-01-09 까지 2순위·2027-01-10 부터 우선)·Hy4Flash(`opencode-go/hy4-flash`, 병렬·보조) — 모두 항상 thinking `high`로 호출 | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
 | Neon(계획 검토)(`gemini-4-neon-high`) | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계의 원인·설계 검토 |
 | Opus(`claude-opus-5-5`) | Neon이 직접 고친 것의 검수, 디자인, 운영 전용 Neon 한도 시 운영 조작 |
 | Hydrogen(`gemini-4-hydrogen-high`, 조사 담당 하나. 한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) | 코드·문서·외부 자료 조사, 원문 수집, 지정 시각 검토, 필요한 보충 분석 |
@@ -83,11 +83,11 @@
 
 Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은 검수 중 제품 코드 수정·커밋·push·배포를 하지 않는다(Neon이 어려운 작업을 직접 고치는 경우는 「에이전트 배정·검수」). 조사(Hydrogen) 결과는 검수나 감사 자체가 아니다. 임시 재현과 제품 변경은 구분한다. 사용자가 명시한 문서·스킬·운영 보조 코드 유지보수는 해당 범위의 예외이며 일반 제품 구현·배포 권한으로 확대하지 않는다. WorklazyTools와 FolioTrace(국민연금 판독)는 실서비스 전 테스트 운영이다(2026-10-19 사용자). Neon 검수와 Claude 감사를 통과한 변경의 통합·커밋·push·배포는 Claude가 직접 한다. 설치·서비스 조작·재판독 같은 운영 조작은 운영 전용 Neon이 총괄이 정한 점검 항목·통과 기준과 함께 맡는다(2026-11-28 사용자 결정).
 
-외부 에이전트는 Paseo 에이전트로 띄워 사용자가 Paseo 앱에서 직접 관찰한다(2026-10-26 사용자 지시, 2026-11-09 herdr 에서 Paseo 로 전환). Gemini(Neon·Hydrogen)도 Paseo 에이전트로 띄운다(2026-11-10 사용자 지시). Paseo 로는 메모리 상한을 씌울 수 없으므로 2026-10-13 OOM 재발을 막기 위해 작은 전용 작업 폴더만 작업 공간으로 주고 대용량 미추적 폴더(`artifacts/` 등)는 주지 않는다. Paseo 를 쓸 수 없을 때의 대체 경로는 런북 §2 표를 따른다: Hy4Flash·DeepSeek은 `opencode run`(§5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(§3), Opus는 `claude -p`(§6). Codex 구독은 2026-12-05 해지되어 Codex companion·`dispatch-review` 경로는 없다. 에이전트 이름 → provider/model·모드의 유일한 정본은 호출 런북 §0 표다(Paseo 프로필은 쓰지 않는다). 사용자는 이 협업에서 작업자의 권한 질문·샌드박스 우회 모드를 명시 승인했다(Claude `bypassPermissions`, antigravity `full-access`, OpenCode `build`; 대체 경로의 agy·opencode·claude 우회 플래그). **권한은 최대 허용이다**(2026-10-31 사용자 지시): 작업자는 작업서의 일에 필요한 명령(자기 작업 브랜치 커밋, 네트워크, 작업 공간 안 설치, docker·`sudo`, 운영 데이터 읽기, 지정 운영 단계 실행)을 질문 없이 한다. 남기는 금지는 비밀값 출력·전송, 실주문, 승인 없는 push·배포, 운영 데이터 삭제·수동 수정(지정 운영 단계 제외), 다른 worktree 쓰기, 전역 설정 변경, 공용 서비스 재시작뿐이다. 구현·검수 배정은 「에이전트 배정·검수」를 따른다. 절차는 호출 런북 §0이다.
+외부 에이전트는 Paseo 에이전트로 띄워 사용자가 Paseo 앱에서 직접 관찰한다(2026-10-26 사용자 지시, 2026-11-09 herdr 에서 Paseo 로 전환). Gemini(Neon·Hydrogen)도 Paseo 에이전트로 띄운다(2026-11-10 사용자 지시). Paseo 로는 메모리 상한을 씌울 수 없으므로 2026-10-13 OOM 재발을 막기 위해 작은 전용 작업 폴더만 작업 공간으로 주고 대용량 미추적 폴더(`artifacts/` 등)는 주지 않는다. Paseo 를 쓸 수 없을 때의 대체 경로는 런북 §2 표를 따른다: Neon 구현·DeepSeek·Hy4Flash는 `opencode run`(§5), Gemini Neon·Hydrogen은 상한 셸 `agy -p`(§3), Opus는 `claude -p`(§6). Codex 구독은 2026-12-05 해지되어 Codex companion·`dispatch-review` 경로는 없다. 에이전트 이름 → provider/model·모드의 유일한 정본은 호출 런북 §0 표다(Paseo 프로필은 쓰지 않는다). 사용자는 이 협업에서 작업자의 권한 질문·샌드박스 우회 모드를 명시 승인했다(Claude `bypassPermissions`, antigravity `full-access`, OpenCode `build`; 대체 경로의 agy·opencode·claude 우회 플래그). **권한은 최대 허용이다**(2026-10-31 사용자 지시): 작업자는 작업서의 일에 필요한 명령(자기 작업 브랜치 커밋, 네트워크, 작업 공간 안 설치, docker·`sudo`, 운영 데이터 읽기, 지정 운영 단계 실행)을 질문 없이 한다. 남기는 금지는 비밀값 출력·전송, 실주문, 승인 없는 push·배포, 운영 데이터 삭제·수동 수정(지정 운영 단계 제외), 다른 worktree 쓰기, 전역 설정 변경, 공용 서비스 재시작뿐이다. 구현·검수 배정은 「에이전트 배정·검수」를 따른다. 절차는 호출 런북 §0이다.
 
 ## 에이전트 배정·검수 (2026-11-28 사용자 결정 — safetyreport D437~D451과 같은 체계)
 
-2026-12-05 사용자 결정(현재 배정): 역할 이름·분담은 그대로, 실행 모델만 바꾼다. 구 Codex 역할 Sol 은 DeepSeek(구현) = `opencode-go/deepseek-v4.1-flash`, 구 Astra 역할은 계획 검토 Neon = `gemini-4-neon-high`, Hy4Flash = `opencode-go/hy4-flash`. Codex 구독은 2026-12-05 해지되어 Codex 실행 경로를 제거했다. 아래 표가 현재 배정이며 2026-11-28 표기의 Sol·Astra 6.2·Terra 6.1 은 이력이다. 같은 날 뒤이어 조사 담당을 Hydrogen 하나로 정해 Flash·Terra 조사 단계는 없다. 2026-12-05 사용자 지시로 DeepSeek·Hy4Flash 는 모델과 무관하게 **항상 thinking `high`**(`settings.thinkingOptionId="high"`)로 호출한다. 2026-12-08 사용자 지시(원문 「너도 Hy4flash보다 딥시크 우선으로 써」): 구현 배정 순서를 **DeepSeek 우선, 여러 일을 병렬로 할 때 Hy4Flash도 함께**로 바꾼다. 실행값(provider/model)과 thinking `high`는 그대로다.
+2026-12-05 사용자 결정(현재 배정): 역할 이름·분담은 그대로, 실행 모델만 바꾼다. 구 Codex 역할 Sol 은 DeepSeek(구현) = `opencode-go/deepseek-v4.1-flash`, 구 Astra 역할은 계획 검토 Neon = `gemini-4-neon-high`, Hy4Flash = `opencode-go/hy4-flash`. Codex 구독은 2026-12-05 해지되어 Codex 실행 경로를 제거했다. 아래 표가 현재 배정이며 2026-11-28 표기의 Sol·Astra 6.2·Terra 6.1 은 이력이다. 같은 날 뒤이어 조사 담당을 Hydrogen 하나로 정해 Flash·Terra 조사 단계는 없다. 2026-12-05 사용자 지시로 DeepSeek·Hy4Flash 는 모델과 무관하게 **항상 thinking `high`**(`settings.thinkingOptionId="high"`)로 호출한다. 2026-12-08 사용자 지시(원문 「너도 Hy4flash보다 딥시크 우선으로 써」): 구현 배정 순서를 **DeepSeek 우선, 여러 일을 병렬로 할 때 Hy4Flash도 함께**로 바꾼다. 실행값(provider/model)과 thinking `high`는 그대로다. 2026-12-10 사용자 결정 D17(원문 「1월 9일까지 opencode 하위에 google ai ultra plan이 생겼어. 여기 neon high도 구현자에 추가해서 겁나게 써먹어봐」): **2027-01-09 까지** 구현 배정 순서를 **Neon 구현(OpenCode Google AI Ultra Plan, Paseo provider `opencode/google-ai-plan/gemini-4-neon`, thinking `high`, mode `build`, 제목 `neon-impl-<작업>`, 정액 요금제라 적극 사용) → DeepSeek → Hy4Flash(병렬·보조)**로 한다. Neon 구현은 부총괄·운영 전용·대리 총괄·계획 검토 Neon(`antigravity/gemini-4-neon-high`)과는 다른 세션·역할이다. **2027-01-10 부터**는 D9 순서(DeepSeek 우선, 여러 일을 병렬로 할 때 Hy4Flash도 함께)로 돌아간다.
 
 2026-11-28 이후 새로 발주하는 일부터 적용한다. 진행 중인 일은 기존 배정대로 마친다. 이 절이 2026-11-02 「검수자 배정」(이력: 당시 Sol·Sonnet 대척점 교차 검수)과 2026-11-10의 대리 총괄 지정(이력: 당시 Astra)을 대체한다. 이 문서와 역할 파일에서 "검수자"는 지시한 Neon(Neon이 직접 고친 것은 별도 Opus)을 뜻한다.
 
@@ -95,20 +95,21 @@ Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은
 |---|---|---|
 | 구현·수리 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고 | 부총괄 Neon | `gemini-4-neon-high` |
 | 설치·서비스 조작·재판독·운영 실행 확인 | 운영 전용 Neon(`neon-ops`) | `gemini-4-neon-high` |
-| 구현(우선) | DeepSeek | `opencode-go/deepseek-v4.1-flash` (항상 thinking `high`, 2026-12-05 사용자 지시) |
-| 구현(여러 일을 병렬로 할 때 함께) | Hy4Flash | `opencode-go/hy4-flash` (항상 thinking `high`, 2026-12-05 사용자 지시) |
+| 구현(1순위, 2027-01-09 까지 — 정액 요금제 적극 사용, 부총괄·운영·대리·계획 검토 Neon과 별도 세션·역할) | Neon 구현(`neon-impl-<작업>`) | `opencode/google-ai-plan/gemini-4-neon` (mode `build`, 항상 thinking `high`, 2026-12-10 D17) |
+| 구현(2027-01-09 까지 2순위, 2027-01-10 부터 우선) | DeepSeek | `opencode-go/deepseek-v4.1-flash` (항상 thinking `high`, 2026-12-05 사용자 지시) |
+| 구현(병렬·보조, 여러 일을 병렬로 할 때 함께) | Hy4Flash | `opencode-go/hy4-flash` (항상 thinking `high`, 2026-12-05 사용자 지시) |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계 | Neon(계획 검토) | `gemini-4-neon-high` |
 | Neon이 직접 고친 것의 검수, 디자인, 운영 전용 Neon이 한도일 때의 운영 조작(`opus-ops`) | Opus | `claude-opus-5-5` |
 | 조사(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) | Hydrogen | `gemini-4-hydrogen-high` |
 | 자문(필요할 때만) | Fable | `claude-fable-5-2` |
 | Claude 총괄이 없을 때의 대리(임시) 총괄 | Neon(`neon-deputy`) | `gemini-4-neon-high` |
 
-- **누가 누구를 띄우나:** 총괄은 묶음 Neon, 운영 전용 Neon, 계획 검토 Neon, 조사, Fable, 그리고 아래 「작은 일」의 구현자를 띄운다. 묶음 Neon은 자기 묶음의 구현자(DeepSeek 우선, 여러 일을 병렬로 할 때 Hy4Flash도 함께), 자기가 직접 고친 것을 검수할 Opus, 그 묶음에 필요한 조사(Hydrogen 순서)를 띄운다. 디자인 Opus는 총괄이 발주서에 적었을 때 묶음 Neon이 띄운다.
+- **누가 누구를 띄우나:** 총괄은 묶음 Neon, 운영 전용 Neon, 계획 검토 Neon, 조사, Fable, 그리고 아래 「작은 일」의 구현자를 띄운다. 묶음 Neon은 자기 묶음의 구현자(2027-01-09 까지 Neon 구현 → DeepSeek → Hy4Flash 병렬·보조, 2027-01-10 부터 D9 순서인 DeepSeek 우선·병렬 시 Hy4Flash), 자기가 직접 고친 것을 검수할 Opus, 그 묶음에 필요한 조사(Hydrogen 순서)를 띄운다. 디자인 Opus는 총괄이 발주서에 적었을 때 묶음 Neon이 띄운다.
 - **묶기:** 같은 코드·기능을 건드리는 일은 한 묶음으로 Neon 하나에게 맡기고, 서로 닿지 않는 일은 묶음마다 Neon을 따로 띄운다. 총괄은 발주서에 그 묶음이 맡는 파일·기능과, 함께 쓰는 자원 가운데 그 묶음이 쓸 것(공용 계약·생성기·lock 같은 공용 파일, 운영 서비스·운영 데이터, 유료 모델 예산)을 적는다. 적히지 않은 것이 필요하면 Neon은 쓰지 않고 총괄에게 요청한다. 같은 파일을 두 묶음이 동시에 고치지 않는다.
 - **작은 일:** 한두 줄 문서·문구 수정처럼 제품 동작이 바뀌지 않는 아주 작은 일은 총괄이 구현자에게 바로 맡기고, 그 일의 지시·검수를 총괄이 한다.
 - **작업 공간:** 총괄이 묶음마다 브랜치와 worktree를 만들고 `create_workspace(isolation="local", projectId=<총괄 작업 공간의 projectId>)`로 등록한 뒤 Neon을 띄운다. Neon은 묶음 브랜치에서 구현자마다 worktree를 따로 만들어 같은 `projectId`로 등록하고, 구현 결과를 묶음 브랜치에 합친다.
 - **Neon이 하는 일:** 수리면 원인을 코드·로그·원문·실측에서 직접 찾아(파일:줄) 구현자에게 수리를 지시하고, 기능이면 고칠 곳의 코드를 파악한 뒤 지시한다. 제품 코드는 구현자가 고친다. **어려운 작업이면 Neon이 직접 고칠 수 있다.** 그때는 어려운 이유를 보고서에 적고, Neon이 띄운 별도 Opus 세션(`opus-review-<작업>`)이 고정 커밋·별도 worktree에서 검수한다. 총괄은 보고를 보고 그 판단을 바꿀 수 있다.
-- **작업서:** 구현자에게 주는 작업서에는 원인 수리 원칙, 비현실적 시험 금지, 임시 파일 삭제, GitHub 보관 1일, 보고할 경로를 적는다. 구현자(DeepSeek·Hy4Flash) 작업서에는 호출 런북 §5 「Hy4Flash 작업서」 공통 문단을 붙인다.
+- **작업서:** 구현자에게 주는 작업서에는 원인 수리 원칙, 비현실적 시험 금지, 임시 파일 삭제, GitHub 보관 1일, 보고할 경로를 적는다. 구현자(Neon 구현·DeepSeek·Hy4Flash) 작업서에는 호출 런북 §5 「Hy4Flash 작업서」 공통 문단을 붙인다.
 - **검수는 지시한 Neon이 한다:** 구현자는 끝나면 지시한 Neon에게 보고한다. Neon은 고정 커밋에서 직접 검수한다(이력: 이전의 Gemini 1차 보충과 당시 Sol·Sonnet 정식 검수를 합친 자리). 지시대로 됐는지, 원인 설명이 실제 응답·로그·원문·실측과 맞는지, 수리를 빼면 실패하는 시험이 있는지, 바뀐 파일이 맡긴 범위 안인지, 우회·덮기가 없는지를 본다. 차단 사유는 실제로 일어날 수 있는 실패로만 한다(「시험·검수 범위」). 구현자의 종료 메시지나 빈 출력만으로 완료 처리하지 않는다. 지적을 고친 뒤 다시 확인하는 것도 Neon이 한다.
 - **5회 규칙(이전 3회 규칙을 대체):** 같은 지적·같은 실패를 구현자가 5회 고쳐도 해결되지 않으면 어려운 작업으로 보고 Neon이 한 번 직접 고치고, 별도 Opus가 검수한다. 그래도 안 되면 Neon은 멈추고 총괄에게 보고하고, 총괄은 Neon의 원인 판단과 기록을 붙여 계획 검토 Neon에게 원인·설계를 다시 보게 한다. 회차는 Neon이 세어 보고에 적는다. 작업자가 일하다 끊긴 것은 실패 회차가 아니다.
 - **운영 조작:** 설치·서비스 조작·재판독·운영 실행 확인은 총괄이 띄운 운영 전용 Neon 세션 하나가 맡고, 다른 세션은 운영 서비스·운영 데이터를 직접 조작하지 않는다. 묶음 Neon이나 총괄은 설치할 후보 커밋, 절차, 점검할 부분과 통과 기준, 되돌리는 방법을 적어 보낸다. 운영 전용 Neon은 받은 순서대로 하고 결과(로그·상태·통과 여부)를 요청한 쪽과 총괄에게 보고한다. 설치는 「커밋·통합·배포」의 조건(Neon 검수·총괄 감사·사용자 실행 권한)을 채운 후보만 한다. 운영 전용 Neon이 한도에 걸리면 Opus 전용 세션(`opus-ops`)이 같은 일을 맡는다.
@@ -120,7 +121,7 @@ Claude는 제품 구현을 직접 맡지 않고, 검수하는 쪽(Neon·Opus)은
 - **대리(임시) 총괄:** Claude 총괄이 없을 때(사용량 소진 등)는 Neon이 대리 총괄을 맡는다(이력: 당시 Astra 대리 총괄을 대체). 사용자가 띄우거나, 총괄이 물러나기 전에 `HANDOFF.md`를 고쳐 쓰고 띄운다. 대리 총괄 Neon은 묶음 Neon과 다른 세션(`neon-deputy`)으로 띄워, 자기가 검수한 묶음을 자기가 감사하지 않게 한다. 총괄 몫(묶기·발주·감독·통합 직전 감사·통합·`.team` 갱신)을 하고, 원격 push·배포·운영 설치는 지금처럼 사용자 승인 범위 안에서만 한다. Claude 총괄이 돌아오면 `HANDOFF.md` 맨 위 현황으로 인계한다.
 - **정리:** 각자 자기가 띄운 에이전트만 `archive_agent`로 정리하고, 그 일에 쓴 작업 공간도 `archive_workspace`로 정리해 사이드바에서 뺀다. 작업 공간 정리는 폴더를 지우지 않으므로(2026-11-28 실측) worktree는 합쳐졌고 남길 파일이 없음을 확인한 뒤 `git worktree remove`로 따로 지운다. 아직 쓰는 에이전트가 있는 작업 공간과 여러 세션이 함께 쓰는 홈 폴더 작업 공간은 정리하지 않는다.
 - **결정 기록:** 사용자 결정은 결정 담당 세션(Paseo 작업 공간 `wks_0faa2e06f73041fa`의 세션 `hermes-worklazytools-decisions`, provider `hermes/anthropic:claude-haiku-5-5`)이 `.team/decisions.md`와 결정 요약을 적는다. 총괄은 사용자에게 물을 결정을 이 세션에 보내고, 이 세션이 사용자에게 묻는다. 사용자의 답은 원문과 D번호로 적고 총괄에게 `[결정 D번호]`로 알린다. 총괄과 Neon은 지난 결정을 기억으로 쓰지 않고 이 세션에 조회한다. 사용자에게 새로 물을 일은 Neon이 총괄에게 올린다. Hermes 결정 세션끼리 paseo 발신자 ID 가 섞일 수 있어(2026-12-05 확인), worklazytools 결정 세션은 보내는 모든 메시지 맨 앞에 「[worklazytools 결정]」을 붙이고, 받는 쪽은 발신자 ID 가 아니라 이 머리말로 출처를 가린다.
-- 에이전트 제목은 `<에이전트>-<작업>`으로 단다(예: `neon-<작업>`, `neon-ops`, `neon-deputy`, `hy4-<작업>`, `deepseek-<작업>`, `opus-review-<작업>`, `hydrogen-<작업>`, `neon-plan-<작업>`). 실행값과 절차는 호출 런북 §0이다.
+- 에이전트 제목은 `<에이전트>-<작업>`으로 단다(예: `neon-<작업>`, `neon-ops`, `neon-deputy`, `neon-impl-<작업>`, `deepseek-<작업>`, `hy4-<작업>`, `opus-review-<작업>`, `hydrogen-<작업>`, `neon-plan-<작업>`). 실행값과 절차는 호출 런북 §0이다.
 
 ## 요청 모드와 구현 허가
 
@@ -166,7 +167,7 @@ A+B 검수 중 C가 추가되면 A+B의 고정 검수는 유지하고 C는 별�
 
 ## 작업 공간·병렬 구현·인계
 
-단독 구현도 묶음별 작업 브랜치·worktree를 기본으로 한다. 세부 작업·커밋마다 새 worktree를 만들지 않는다. 독립성이 확인된 작업은 DeepSeek과 Hy4Flash에게 나눠 병렬 수행할 수 있다(DeepSeek 우선 배정).
+단독 구현도 묶음별 작업 브랜치·worktree를 기본으로 한다. 세부 작업·커밋마다 새 worktree를 만들지 않는다. 독립성이 확인된 작업은 구현자(2027-01-09 까지 Neon 구현 → DeepSeek → Hy4Flash 순, 2027-01-10 부터 D9 순서인 DeepSeek 우선·Hy4Flash 병렬)에게 나눠 병렬 수행할 수 있다.
 같은 작업 공간에서 동시에 구현하지 않는다. 공용 API·타입·상태·출력·생성기·lock·통합 문서는 소유자 한 명과 순서를 정한다. 파일명이 달라도 독립성을 확인하며, 읽기 전용 공통 라이브러리를 함께 읽는 것 자체는 병렬 금지 사유가 아니다. 신규 의존·겹침이 생기면 관련 부분만 보류한다.
 
 각 작업에 ID·기준·정확한 모델·브랜치·절대 worktree·소유 파일·공유 계약·의존 순서·통합 담당·검사·산출물·포트/임시 경로를 기록한다.  빌드·변경 가능한 의존성·fixture·브라우저 세션·로그는 분리한다. 분리 불가능한 검사만 순차로 하고 전체 구현을 불필요하게 직렬화하지 않는다. 변경 가능한 폴더를 심볼릭 링크로 공유하지 않는다.
