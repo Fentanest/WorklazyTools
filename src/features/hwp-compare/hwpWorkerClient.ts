@@ -5,6 +5,7 @@ export interface HwpCompareOptions {
   formatting: boolean;
   tables: boolean;
   metadata: boolean;
+  trackedDocument: boolean;
 }
 
 export interface HwpFilePair {
@@ -16,6 +17,8 @@ export interface HwpFilePair {
 
 export interface HwpWorkerPairResult {
   result: WordCompareResult;
+  trackedBuffer?: ArrayBuffer;
+  trackedFormat?: "hwp" | "hwpx";
 }
 
 export async function compareHwpFilePairs(

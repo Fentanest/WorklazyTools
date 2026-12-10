@@ -52,7 +52,7 @@ export async function compareDocumentFilePairs(
     // Events carry the caller's pair index; screen results of groups without a separate tracked pass arrive with the group.
     const forward: WordComparisonEvents | undefined = events && {
       onScreen: (index, result) => { nativeWarning(result); events.onScreen?.(group.pairs[index].index, result); },
-      onTracked: (index, buffer, warnings) => events.onTracked?.(group.pairs[index].index, buffer, warnings),
+      onTracked: (index, buffer, warnings, format) => events.onTracked?.(group.pairs[index].index, buffer, warnings, format),
     };
     const results = group.family === "word"
       ? await compareWordFilePairs(group.pairs.map(({ beforeFile, afterFile }) => ({ beforeFile, afterFile })), applied, progress, language, signal, forward)
@@ -60,7 +60,12 @@ export async function compareDocumentFilePairs(
     results.forEach((result, resultIndex) => {
       nativeWarning(result.result);
       indexedResults.set(group.pairs[resultIndex].index, result);
-      if (group.family === "hwp") events?.onScreen?.(group.pairs[resultIndex].index, result.result);
+      if (group.family === "hwp") {
+        const pairIndex = group.pairs[resultIndex].index;
+        events?.onScreen?.(pairIndex, result.result);
+        // The HWP worker already put any redline failure warning into the screen result once.
+        if (options.trackedDocument) events?.onTracked?.(pairIndex, result.trackedBuffer, [], result.trackedFormat);
+      }
     });
     completed += group.pairs.length;
   }
