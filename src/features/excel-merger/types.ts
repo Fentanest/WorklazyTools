@@ -69,6 +69,17 @@ export interface WordDiffItem {
   after: string;
   segments: WordDiffSegment[];
   moved?: boolean;
+  tableIndex?: number;
+  beforeRow?: number | null;
+  beforeCol?: number | null;
+  afterRow?: number | null;
+  afterCol?: number | null;
+  alignedRowIndex?: number;
+  alignedColumnIndex?: number;
+  beforePage?: number;
+  afterPage?: number;
+  pageNumber?: number;
+  columnHeader?: string;
 }
 
 export interface WordCommentViewItem {
@@ -94,6 +105,9 @@ export interface WordDocumentViewItem {
   segments: WordDiffSegment[];
   comments: WordCommentViewItem[];
   moved?: boolean;
+  beforePage?: number;
+  afterPage?: number;
+  pageNumber?: number;
 }
 
 export interface WordCellComment {
@@ -116,6 +130,42 @@ export interface WordTableAxisPair {
   afterIndex: number | null;
 }
 
+export type WordTableLayoutUnit = "hwpunit" | "twips" | "none";
+
+export interface WordTableLayoutCell {
+  row: number;
+  col: number;
+  rowSpan: number;
+  colSpan: number;
+  fill?: string;
+  header?: boolean;
+}
+
+export interface WordTableCellBox {
+  row: number;
+  col: number;
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface WordTableLayout {
+  unit: WordTableLayoutUnit;
+  colWidths: number[];
+  rowHeightsPx?: number[];
+  headerRows: number;
+  cells: WordTableLayoutCell[];
+  boxes?: WordTableCellBox[];
+}
+
+export type WordExcelTableSheetScope = "changed-only" | "all";
+
+export interface WordExcelReportOptions {
+  tableSheetScope?: WordExcelTableSheetScope;
+}
+
 export interface WordTableComparison {
   index: number;
   kind: "added" | "deleted" | "changed" | "unchanged";
@@ -127,6 +177,10 @@ export interface WordTableComparison {
   columnPairs: WordTableAxisPair[];
   beforeKinds: WordViewKind[][];
   afterKinds: WordViewKind[][];
+  layout?: {
+    before?: WordTableLayout;
+    after?: WordTableLayout;
+  };
 }
 
 export interface WordCompareResult {
