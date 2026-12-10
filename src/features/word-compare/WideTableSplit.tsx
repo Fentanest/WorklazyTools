@@ -18,6 +18,7 @@ export interface WideTableSplitProps {
   halfAvailablePx: number;
   targets: DocumentChangeTarget[];
   activeTarget?: DocumentChangeTarget;
+  onSelectTargetIndex?: (index: number) => void;
   elementId?: string;
   activeBlock?: boolean;
 }
@@ -37,6 +38,7 @@ export function WideTableSplit({
   halfAvailablePx,
   targets,
   activeTarget,
+  onSelectTargetIndex,
   elementId,
   activeBlock = false,
 }: WideTableSplitProps) {
@@ -88,6 +90,9 @@ export function WideTableSplit({
         <div
           className="doc-cmp-wide-scroll"
           ref={beforeRef}
+          role="region"
+          tabIndex={0}
+          aria-label={language === "en" ? `Before table ${table.index + 1} scroll area` : `수정 전 표 ${table.index + 1} 스크롤 영역`}
           onScroll={() => follow(beforeRef.current, afterRef.current)}
         >
           <OriginalTable
@@ -98,6 +103,7 @@ export function WideTableSplit({
             foldUnchanged={foldUnchanged}
             targets={targets}
             activeTarget={activeTarget}
+            onSelectTargetIndex={onSelectTargetIndex}
             caption={false}
           />
         </div>
@@ -109,6 +115,9 @@ export function WideTableSplit({
         <div
           className="doc-cmp-wide-scroll"
           ref={afterRef}
+          role="region"
+          tabIndex={0}
+          aria-label={language === "en" ? `After table ${table.index + 1} scroll area` : `수정 후 표 ${table.index + 1} 스크롤 영역`}
           onScroll={() => follow(afterRef.current, beforeRef.current)}
         >
           <OriginalTable
@@ -119,6 +128,7 @@ export function WideTableSplit({
             foldUnchanged={foldUnchanged}
             targets={targets}
             activeTarget={activeTarget}
+            onSelectTargetIndex={onSelectTargetIndex}
             caption={false}
           />
         </div>

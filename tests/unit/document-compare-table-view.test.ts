@@ -7,6 +7,7 @@ import {
   collectChangedTableRows,
   computeHalfFitScale,
   shouldStackWideTable,
+  synthesizeTableLayout,
   tableNaturalWidthPx,
 } from "../../src/features/word-compare/tableFold.ts";
 import type { WordDiffItem, WordDocumentViewItem, WordTableComparison, WordTableCell } from "../../src/features/excel-merger/types.ts";
@@ -159,6 +160,51 @@ test("folding keeps header and changed rows, bands the gaps and re-clips a verti
   const all = buildFoldedTableRows(layout, 5, new Set([2]), false, []);
   assert.equal(all.length, 1);
   assert.ok(all[0].type === "rows" && all[0].startRow === 0 && all[0].endRow === 4);
+});
+
+test("a continued merged cell is sorted back into its real HTML column order", () => {
+  const layout = {
+    unit: "hwpunit" as const,
+    colWidths: [100, 100, 100],
+    headerRows: 1,
+    cells: [
+      { row: 0, col: 0, rowSpan: 1, colSpan: 1, header: true },
+      { row: 0, col: 1, rowSpan: 1, colSpan: 1, header: true },
+      { row: 0, col: 2, rowSpan: 1, colSpan: 1, header: true },
+      { row: 1, col: 0, rowSpan: 1, colSpan: 1 },
+      { row: 1, col: 1, rowSpan: 1, colSpan: 1 },
+      { row: 1, col: 2, rowSpan: 1, colSpan: 1 },
+      { row: 2, col: 2, rowSpan: 3, colSpan: 1 },
+      { row: 2, col: 0, rowSpan: 1, colSpan: 1 },
+      { row: 2, col: 1, rowSpan: 1, colSpan: 1 },
+      { row: 3, col: 0, rowSpan: 1, colSpan: 1 },
+      { row: 3, col: 1, rowSpan: 1, colSpan: 1 },
+      { row: 4, col: 0, rowSpan: 1, colSpan: 1 },
+      { row: 4, col: 1, rowSpan: 1, colSpan: 1 },
+    ],
+  };
+  const folded = buildFoldedTableRows(layout, 5, new Set([3]), true, []);
+  const visible = folded.find((block) => block.type === "rows" && block.startRow === 3);
+  assert.ok(visible && visible.type === "rows");
+  assert.deepEqual(visible.rows[0].cells.map((entry) => entry.col), [0, 1, 2], "the continued cell keeps column 2 after the ordinary cells");
+  const continued = visible.rows[0].cells[2];
+  assert.equal(continued.continued, true);
+  assert.equal(continued.source.row, 2);
+});
+
+test("a table without a layout gets 1x1 cells from its grid instead of an empty body", () => {
+  const grid = [
+    [cell("A1", "1행 1열"), cell("B1", "1행 2열")],
+    [cell("A2", "2행 1열"), cell("B2", "2행 2열")],
+  ];
+  const synthesized = synthesizeTableLayout(undefined, grid);
+  assert.equal(synthesized.unit, "none");
+  assert.equal(synthesized.cells.length, 4, "one cell per grid slot");
+  assert.ok(synthesized.cells.every((entry) => entry.rowSpan === 1 && entry.colSpan === 1));
+  const folded = buildFoldedTableRows(synthesized, 2, new Set(), false, []);
+  assert.equal(folded.length, 1);
+  assert.ok(folded[0].type === "rows");
+  assert.deepEqual(folded[0].rows.map((row) => row.cells.map((entry) => entry.col)), [[0, 1], [0, 1]]);
 });
 
 test("change targets carry list metadata from the change list and from the layout alone", () => {

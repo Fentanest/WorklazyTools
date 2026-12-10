@@ -32,6 +32,7 @@ import { computeHalfFitScale, shouldStackWideTable, tableNaturalWidthPx } from "
 import {
   DOCUMENT_COLUMN_GAP_PX,
   DOCUMENT_SIDE_PADDING_PX,
+  LARGE_TABLE_AUTO_FOLD_CELL_THRESHOLD,
   MOBILE_BREAKPOINT_PX,
   MOBILE_MIN_TABLE_SCALE,
   ZOOM_MAX,
@@ -110,6 +111,17 @@ export function DocumentCompareResultPage({
 
   useEffect(() => setExpandedItemRanges([]), [pairNumberParam, resultTab, showOnlyChanges]);
   useEffect(() => { setZoom(1); }, [pairNumberParam, resultTab]);
+  const autoFoldLargeTables = useMemo(() => {
+    let cells = 0;
+    for (const table of tables) {
+      const beforeCells = table.before.length * (table.before[0]?.length ?? 0);
+      const afterCells = table.after.length * (table.after[0]?.length ?? 0);
+      cells += Math.max(beforeCells, afterCells);
+      if (cells > LARGE_TABLE_AUTO_FOLD_CELL_THRESHOLD) return true;
+    }
+    return false;
+  }, [tables]);
+  useEffect(() => setShowOnlyChanges(autoFoldLargeTables), [autoFoldLargeTables, pairNumberParam]);
 
   const documentRows = useMemo(
     () => buildDocumentRows(areaPages, showOnlyChanges && resultTab === "document", expandedItemRanges),
@@ -237,6 +249,7 @@ export function DocumentCompareResultPage({
           onPrev={goPrev}
           onNext={goNext}
           onExpandItems={(from, to) => setExpandedItemRanges((current) => [...current, [from, to] as const])}
+          onSelectTargetIndex={revealIndex}
           showOnlyChanges={showOnlyChanges}
           zoom={zoom}
         />
@@ -392,6 +405,7 @@ function DocumentPageComparison({
   onPrev,
   onNext,
   onExpandItems,
+  onSelectTargetIndex,
   showOnlyChanges,
   zoom,
 }: {
@@ -406,6 +420,7 @@ function DocumentPageComparison({
   onPrev: () => void;
   onNext: () => void;
   onExpandItems: (from: number, to: number) => void;
+  onSelectTargetIndex: (index: number) => void;
   showOnlyChanges: boolean;
   zoom: number;
 }) {
@@ -429,7 +444,7 @@ function DocumentPageComparison({
           <Button variant="secondary" className="min-w-0 justify-center rounded-xl max-[1599px]:whitespace-normal max-[1599px]:leading-[1.3]" type="button" onClick={onNext} disabled={currentIndex === targets.length - 1} aria-label={language === "en" ? "Next change" : "다음 변경"} title={language === "en" ? "Next change" : "다음 변경"}><span className="min-[1600px]:inline max-[1599px]:hidden">{language === "en" ? "Next" : "다음"}</span> <ArrowRight size={14} aria-hidden="true" /></Button>
         </nav>}
         <div ref={deskRef} className="doc-cmp-desk col-start-1 row-start-1 min-w-0 overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-slate-200 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[var(--wl-focus)] max-[820px]:col-start-1 max-[820px]:row-start-2 dark:bg-slate-800" role="region" aria-label={language === "en" ? "Side-by-side document scroll area" : "수정 전후 문서 가로 스크롤 영역"} tabIndex={0}>
-        <div className="grid min-w-[940px] grid-cols-2 gap-x-[22px] p-5 text-[#1d1d1f] max-[820px]:min-w-0" role="table" data-testid="document-page-view" data-mobile-side={mobileSide} aria-label={language === "en" ? "Full before-and-after document comparison" : "수정 전후 문서 전체 비교"}>
+        <div className="grid min-w-0 grid-cols-2 gap-x-[22px] p-5 text-[#1d1d1f] max-[820px]:min-w-0" role="table" data-testid="document-page-view" data-mobile-side={mobileSide} aria-label={language === "en" ? "Full before-and-after document comparison" : "수정 전후 문서 전체 비교"}>
           <div role="row" className="col-span-full grid grid-cols-2 gap-x-[22px] max-[820px]:grid-cols-1">
           <div className="sticky top-0 z-[3] flex min-w-0 items-center gap-2 rounded-t-lg border border-b-0 border-[#d5d5da] bg-white/[.97] px-9 py-3 shadow-[0_-3px_14px_rgba(35,38,45,.08)]" role="columnheader" data-document-side="before"><span className="shrink-0 rounded-md bg-[#efeff2] px-1.5 py-1 text-xs font-extrabold text-[#606066]">{language === "en" ? "Before" : "수정 전"}</span><strong className="overflow-hidden text-ellipsis whitespace-nowrap text-sm">{beforeName}</strong></div>
           <div className="sticky top-0 z-[3] flex min-w-0 items-center gap-2 rounded-t-lg border border-b-0 border-[#d5d5da] bg-white/[.97] px-9 py-3 shadow-[0_-3px_14px_rgba(35,38,45,.08)]" role="columnheader" data-document-side="after"><span className="shrink-0 rounded-md bg-[#efeff2] px-1.5 py-1 text-xs font-extrabold text-[#606066]">{language === "en" ? "After" : "수정 후"}</span><strong className="overflow-hidden text-ellipsis whitespace-nowrap text-sm">{afterName}</strong></div>
@@ -474,6 +489,7 @@ function DocumentPageComparison({
                     halfAvailablePx={halfAvailable}
                     targets={targets}
                     activeTarget={activeTarget}
+                    onSelectTargetIndex={onSelectTargetIndex}
                     elementId={item.kind === "unchanged" ? undefined : `comparison-change-${index}`}
                     activeBlock={activeTarget?.kind === "block" && activeTarget.itemIndex === index}
                   />
@@ -484,15 +500,15 @@ function DocumentPageComparison({
                 : computeHalfFitScale(naturalWidth, halfAvailable);
               return (
                 <div id={item.kind === "unchanged" ? undefined : `comparison-change-${index}`} data-active-change={activeTarget?.kind === "block" && activeTarget.itemIndex === index ? "true" : undefined} className={cn("col-span-full grid grid-cols-2 gap-x-[22px] max-[820px]:grid-cols-1", activeTarget?.kind === "block" && activeTarget.itemIndex === index && "doc-cmp-focus-pulse")} data-document-kind={item.kind} data-table-block="true" role="row" key={`${item.section}-${item.beforeLocation}-${item.afterLocation}-${index}`}>
-                  <DocumentBlock item={item} itemIndex={index} side="before" table={table} scale={fit * zoom} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} first={index === 0} last={index === lastItemIndex} />
-                  <DocumentBlock item={item} itemIndex={index} side="after" table={table} scale={fit * zoom} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} first={index === 0} last={index === lastItemIndex} />
+                  <DocumentBlock item={item} itemIndex={index} side="before" table={table} scale={fit * zoom} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} onSelectTargetIndex={onSelectTargetIndex} first={index === 0} last={index === lastItemIndex} />
+                  <DocumentBlock item={item} itemIndex={index} side="after" table={table} scale={fit * zoom} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} onSelectTargetIndex={onSelectTargetIndex} first={index === 0} last={index === lastItemIndex} />
                 </div>
               );
             }
             return (
               <div id={item.kind === "unchanged" ? undefined : `comparison-change-${index}`} data-active-change={activeTarget?.kind === "block" && activeTarget.itemIndex === index ? "true" : undefined} className={cn("col-span-full grid grid-cols-2 gap-x-[22px] max-[820px]:grid-cols-1", activeTarget?.kind === "block" && activeTarget.itemIndex === index && "doc-cmp-focus-pulse")} data-document-kind={item.kind} role="row" key={`${item.section}-${item.beforeLocation}-${item.afterLocation}-${index}`}>
-                <DocumentBlock item={item} itemIndex={index} side="before" scale={1} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} first={index === 0} last={index === lastItemIndex} />
-                <DocumentBlock item={item} itemIndex={index} side="after" scale={1} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} first={index === 0} last={index === lastItemIndex} />
+                <DocumentBlock item={item} itemIndex={index} side="before" scale={1} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} onSelectTargetIndex={onSelectTargetIndex} first={index === 0} last={index === lastItemIndex} />
+                <DocumentBlock item={item} itemIndex={index} side="after" scale={1} foldUnchanged={showOnlyChanges} targets={targets} activeTarget={activeTarget} onSelectTargetIndex={onSelectTargetIndex} first={index === 0} last={index === lastItemIndex} />
               </div>
             );
           })}
@@ -509,7 +525,7 @@ function DocumentPageComparison({
   );
 }
 
-function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, targets, activeTarget, first, last }: {
+function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, targets, activeTarget, onSelectTargetIndex, first, last }: {
   item: WordDocumentViewItem;
   itemIndex: number;
   side: "before" | "after";
@@ -518,6 +534,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
   foldUnchanged: boolean;
   targets: DocumentChangeTarget[];
   activeTarget?: DocumentChangeTarget;
+  onSelectTargetIndex?: (index: number) => void;
   first: boolean;
   last: boolean;
 }) {
@@ -546,6 +563,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
               foldUnchanged={foldUnchanged}
               targets={targets}
               activeTarget={activeTarget}
+              onSelectTargetIndex={onSelectTargetIndex}
             />}
       </div>
     );

@@ -1,4 +1,4 @@
-import type { WordTableLayout, WordTableLayoutCell, WordTableComparison } from "../excel-merger/types";
+import type { WordTableLayout, WordTableLayoutCell, WordTableComparison, WordTableCell } from "../excel-merger/types";
 
 import {
   DEFAULT_UNMEASURED_COL_PX,
@@ -40,6 +40,33 @@ export interface FoldedTableBand {
 export type FoldedTableBlock = FoldedTableSegment | FoldedTableBand;
 
 export type TableRowRange = readonly [number, number];
+
+/** Build a 1x1 cell layout from the side grid when the extractor could not provide one.
+ *  Without this, a minimal `WordTableComparison` (or the word-mobile fixture) renders an
+ *  empty table body because the fold renderer only walks `layout.cells`. */
+export function synthesizeTableLayout(layout: WordTableLayout | undefined, grid: WordTableCell[][]): WordTableLayout {
+  if (layout?.cells?.length) return layout;
+  const columnCount = Math.max(grid[0]?.length ?? 0, layout?.colWidths.length ?? 0, 1);
+  const rowCount = Math.max(grid.length, layout?.rowHeightsPx?.length ?? 0);
+  const cells: WordTableLayoutCell[] = [];
+  for (let row = 0; row < rowCount; row += 1) {
+    const columns = Math.max(grid[row]?.length ?? 0, columnCount);
+    for (let col = 0; col < columns; col += 1) {
+      cells.push({ row, col, rowSpan: 1, colSpan: 1, ...(row < (layout?.headerRows ?? 0) ? { header: true } : {}) });
+    }
+  }
+  const validWidths = Boolean(layout
+    && layout.colWidths.length === columnCount
+    && layout.colWidths.every((width) => Number.isFinite(width) && width > 0));
+  return {
+    unit: validWidths ? layout!.unit : "none",
+    colWidths: validWidths ? layout!.colWidths : Array.from({ length: columnCount }, () => 1),
+    headerRows: layout?.headerRows ?? 0,
+    cells,
+    ...(layout?.rowHeightsPx ? { rowHeightsPx: layout.rowHeightsPx } : {}),
+    ...(layout?.boxes ? { boxes: layout.boxes } : {}),
+  };
+}
 
 /** Natural width of a table at 100%. Unknown units fall back to a readable column width
  *  instead of treating placeholder widths as real measurements. */
@@ -165,6 +192,7 @@ function segmentFor(layout: WordTableLayout | undefined, startRow: number, endRo
       source: cell,
     });
   }
+  for (const row of rows) row.cells.sort((left, right) => left.col - right.col);
   return { type: "rows", startRow, endRow, rows };
 }
 

@@ -12,6 +12,7 @@ import type { DocumentCellChangeTarget, DocumentChangeTarget } from "../document
 import {
   buildFoldedTableRows,
   collectChangedTableRows,
+  synthesizeTableLayout,
   tableNaturalWidthPx,
   type FoldedTableSegment,
   type TableRowRange,
@@ -26,6 +27,7 @@ export interface OriginalTableProps {
   foldUnchanged: boolean;
   targets: DocumentChangeTarget[];
   activeTarget?: DocumentChangeTarget;
+  onSelectTargetIndex?: (index: number) => void;
   caption?: boolean;
 }
 
@@ -39,11 +41,13 @@ export function OriginalTable({
   foldUnchanged,
   targets,
   activeTarget,
+  onSelectTargetIndex,
   caption = true,
 }: OriginalTableProps) {
   const language = useAppLanguage();
-  const layout = table.layout?.[side];
+  const sourceLayout = table.layout?.[side];
   const grid = table[side];
+  const layout = useMemo(() => synthesizeTableLayout(sourceLayout, grid), [grid, sourceLayout]);
   const kinds = side === "before" ? table.beforeKinds : table.afterKinds;
   const rowCount = grid.length;
   const columnCount = Math.max(grid[0]?.length ?? 0, layout?.colWidths.length ?? 0, 1);
@@ -93,7 +97,7 @@ export function OriginalTable({
   );
 
   const cellTargets = useMemo(() => {
-    const map = new Map<string, { primaryId: string; extraIds: string[]; active: boolean }>();
+    const map = new Map<string, { primaryId: string; extraIds: string[]; active: boolean; targetIndex: number }>();
     for (const target of targetsForTable) {
       const row = side === "before" ? target.beforeRow : target.afterRow;
       const col = side === "before" ? target.beforeCol : target.afterCol;
@@ -106,11 +110,11 @@ export function OriginalTable({
         entry.extraIds.push(id);
         entry.active ||= active;
       } else {
-        map.set(key, { primaryId: id, extraIds: [], active });
+        map.set(key, { primaryId: id, extraIds: [], active, targetIndex: targets.indexOf(target) });
       }
     }
     return map;
-  }, [activeTarget?.key, side, targetsForTable]);
+  }, [activeTarget?.key, side, targets, targetsForTable]);
 
   const columnWidths = layout?.unit !== "none" && layout?.colWidths.length === columnCount
     && layout.colWidths.every((width) => Number.isFinite(width) && width > 0)
@@ -146,15 +150,25 @@ export function OriginalTable({
       side,
       tableIndex: table.index,
       rowHeights: layout?.rowHeightsPx,
+      scale,
       cellTargets,
+      onSelectTargetIndex,
       headRows,
       bodyRows,
     });
   }
 
+  const scrollRegionProps = caption ? {
+    role: "region" as const,
+    tabIndex: 0,
+    "aria-label": language === "en"
+      ? `${side === "before" ? "Before" : "After"} table ${table.index + 1} scroll area`
+      : `${side === "before" ? "수정 전" : "수정 후"} 표 ${table.index + 1} 스크롤 영역`,
+  } : {};
+
   if (!mounted) {
     return (
-      <div className="doc-cmp-mtable" ref={wrapperRef}>
+      <div className="doc-cmp-mtable" ref={wrapperRef} {...scrollRegionProps}>
         {caption && <TableCaption table={table} side={side} scale={scale} />}
         <div className="doc-cmp-table-placeholder" style={{ height: `${Math.min(rowCount * 26, 620)}px` }} role="status">
           {language === "en" ? "Loading table…" : "표를 불러오는 중…"}
@@ -164,7 +178,7 @@ export function OriginalTable({
   }
 
   return (
-    <div className="doc-cmp-mtable" ref={wrapperRef}>
+    <div className="doc-cmp-mtable" ref={wrapperRef} {...scrollRegionProps}>
       {caption && <TableCaption table={table} side={side} scale={scale} />}
       <table
         className="doc-cmp-table"
@@ -183,7 +197,7 @@ export function OriginalTable({
         {headRows.length > 0 && <thead>{headRows}</thead>}
         <tbody>{bodyRows.length > 0 ? bodyRows : <tr><td colSpan={columnCount}>&nbsp;</td></tr>}</tbody>
       </table>
-      {layout?.unit === "none" && (
+      {sourceLayout?.unit === "none" && (
         <p className="doc-cmp-unit-note">
           {language === "en"
             ? "Column widths are unavailable for DOC files; equal widths are shown."
@@ -201,17 +215,20 @@ function renderSegmentRows(segment: FoldedTableSegment, context: {
   side: "before" | "after";
   tableIndex: number;
   rowHeights?: number[];
-  cellTargets: Map<string, { primaryId: string; extraIds: string[]; active: boolean }>;
+  scale: number;
+  cellTargets: Map<string, { primaryId: string; extraIds: string[]; active: boolean; targetIndex: number }>;
+  onSelectTargetIndex?: (index: number) => void;
   headRows: ReactNode[];
   bodyRows: ReactNode[];
 }) {
-  const { grid, kinds, headerRows, side, rowHeights, cellTargets, headRows, bodyRows } = context;
+  const { grid, kinds, headerRows, side, rowHeights, scale, cellTargets, onSelectTargetIndex, headRows, bodyRows } = context;
   for (const row of segment.rows) {
     const height = rowHeights?.[row.row];
     const cells = row.cells.map((placement) => {
-      const cell = grid[row.row]?.[placement.col];
-      const kind = kinds[row.row]?.[placement.col];
-      const target = cellTargets.get(`${row.row}:${placement.col}`);
+      const sourceRow = placement.source.row;
+      const cell = grid[sourceRow]?.[placement.col];
+      const kind = kinds[sourceRow]?.[placement.col];
+      const target = placement.continued ? undefined : cellTargets.get(`${sourceRow}:${placement.col}`);
       const changed = kind !== undefined && kind !== "unchanged";
       const isHeader = row.row < headerRows || placement.source.header === true;
       const classes = [
@@ -237,6 +254,13 @@ function renderSegmentRows(segment: FoldedTableSegment, context: {
           style={style}
           data-document-kind={kind}
           data-active-change={target?.active ? "true" : undefined}
+          tabIndex={target ? 0 : undefined}
+          onClick={target ? () => onSelectTargetIndex?.(target.targetIndex) : undefined}
+          onKeyDown={target ? (event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            onSelectTargetIndex?.(target.targetIndex);
+          } : undefined}
         >
           {target?.extraIds.map((id) => <span id={id} key={id} aria-hidden="true" />)}
           {changed
@@ -247,7 +271,7 @@ function renderSegmentRows(segment: FoldedTableSegment, context: {
       );
     });
     const tr = (
-      <tr key={`row-${row.row}`} style={height ? { height: `${(height).toFixed(1)}px` } : undefined}>
+      <tr key={`row-${row.row}`} style={height ? { height: `${(height * scale).toFixed(1)}px` } : undefined}>
         {cells}
       </tr>
     );

@@ -166,7 +166,7 @@
 .doc-cmp-wide-scroll .doc-cmp-mtable { overflow: visible; }
 .doc-cmp-wide-scroll thead { position: sticky; top: 0; z-index: 2; }
 .doc-cmp-wide-scroll thead th,
-.doc-cmp-wide-scroll thead .doc-cmp-td { position: sticky; top: 0; z-index: 2; background: #f3f5f8; box-shadow: inset 0 -1px #3b3b40; }
+.doc-cmp-wide-scroll thead .doc-cmp-td { background: #f3f5f8; box-shadow: inset 0 -1px #3b3b40; }
 
 /* ── 문단 접힘 띠 ─────────────────────────────────────────── */
 .doc-cmp-parafold {
@@ -238,10 +238,10 @@
 
 /* Dark mode: the change-list preview sits on the dark card, so use the dark-side
  * ink colours (the paper/table area above stays white by design). */
-:root[data-theme="dark-coral"] .doc-cmp-change-delta del { color: #93c5fd; background: rgba(59, 130, 246, .24); }
-:root[data-theme="dark-coral"] .doc-cmp-change-delta ins { color: #fca5a5; background: rgba(239, 68, 68, .22); }
-:root[data-theme="dark-coral"] .doc-cmp-chip-added { background: #4a2222; color: #fecaca; }
-:root[data-theme="dark-coral"] .doc-cmp-chip-deleted { background: #1e3a5f; color: #bfdbfe; }
-:root[data-theme="dark-coral"] .doc-cmp-chip-format { background: #35245c; color: #ddd6fe; }
-:root[data-theme="dark-coral"] .doc-cmp-chip-comment { background: #4a3714; color: #fde68a; }
-:root[data-theme="dark-coral"] .doc-cmp-chip-moved { background: #123f3d; color: #99f6e4; }
+:root[data-theme^="dark-"] .doc-cmp-change-delta del { color: #93c5fd; background: rgba(59, 130, 246, .24); }
+:root[data-theme^="dark-"] .doc-cmp-change-delta ins { color: #fca5a5; background: rgba(239, 68, 68, .22); }
+:root[data-theme^="dark-"] .doc-cmp-chip-added { background: #4a2222; color: #fecaca; }
+:root[data-theme^="dark-"] .doc-cmp-chip-deleted { background: #1e3a5f; color: #bfdbfe; }
+:root[data-theme^="dark-"] .doc-cmp-chip-format { background: #35245c; color: #ddd6fe; }
+:root[data-theme^="dark-"] .doc-cmp-chip-comment { background: #4a3714; color: #fde68a; }
+:root[data-theme^="dark-"] .doc-cmp-chip-moved { background: #123f3d; color: #99f6e4; }
