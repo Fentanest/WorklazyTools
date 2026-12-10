@@ -10,7 +10,7 @@ import ExcelJS from 'exceljs';
 import initRhwp, { HwpDocument } from '@rhwp/core';
 import { loadPyodide } from 'pyodide';
 
-import { compareDocumentModels } from '../../src/features/document-compare/documentComparison.ts';
+import { compareDocumentModels, diffText } from '../../src/features/document-compare/documentComparison.ts';
 import { collectDocumentChangeTargets } from '../../src/features/document-compare/documentChangeTargets.ts';
 import { restoreModelTransport } from '../../src/features/word-compare/modelTransport.ts';
 import { buildWordReport } from '../../src/features/excel-merger/wordReport.ts';
@@ -122,24 +122,96 @@ async function runHwpPair(before: Uint8Array, after: Uint8Array): Promise<WordCo
 const py = await loadPyodide();
 py.globals.set('WORKLAZY_FORMATTING_POLICY_JSON', fs.readFileSync('src/features/word-compare/formatting-policy.json', 'utf8'));
 py.runPython(fs.readFileSync('src/features/word-compare/compare.py', 'utf8'));
+// The tracked generator reads the screen manifest through the same bridge the worker installs.
+(globalThis as any).worklazyDiffJson = (before: string, after: string) => JSON.stringify(diffText(before, after));
+(globalThis as any).worklazyComparisonManifestJson = (before: string, after: string, formatting: boolean, tables: boolean, metadata: boolean) => JSON.stringify(compareDocumentModels(
+  '', '', JSON.parse(before), JSON.parse(after), { formatting: Boolean(formatting), tables: Boolean(tables), metadata: Boolean(metadata) }, 'en',
+).manifest);
+py.runPython(fs.readFileSync('src/features/word-compare/accept_revisions.py', 'utf8'));
+py.runPython(fs.readFileSync('src/features/word-compare/tracked_docx.py', 'utf8'));
 const extractCompact = py.globals.get('extract_document_model_compact') as any;
 
 function escapeXml(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-async function buildDocx(rows: string[][]) {
+async function docxPackage(table: string) {
   const zip = new JSZip();
   zip.file('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
   zip.file('_rels/.rels', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="main" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/document.xml', `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>표 문서</w:t></w:r></w:p>${table}<w:p><w:r><w:t>끝</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`);
+  zip.forEach((_, entry) => { entry.date = new Date('2000-01-01T00:00:00Z'); });
+  return zip.generateAsync({ type: 'nodebuffer' });
+}
+
+async function buildDocx(rows: string[][]) {
   const table = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>'
     + rows[0].map(() => '<w:gridCol w:w="1800"/>').join('')
     + '</w:tblGrid>'
     + rows.map((row) => '<w:tr>' + row.map((text) => `<w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/></w:tcPr><w:p><w:r><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p></w:tc>`).join('') + '</w:tr>').join('')
     + '</w:tbl>';
-  zip.file('word/document.xml', `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>표 문서</w:t></w:r></w:p>${table}<w:p><w:r><w:t>끝</w:t></w:r></w:p><w:sectPr/></w:body></w:document>`);
-  zip.forEach((_, entry) => { entry.date = new Date('2000-01-01T00:00:00Z'); });
-  return zip.generateAsync({ type: 'nodebuffer' });
+  return docxPackage(table);
+}
+
+// A 22-column table shaped like the reported 58x22 table: two header rows with gridSpan and
+// vMerge, a data row, and a 소계 row whose merged cell carries both gridSpan and vMerge.
+type MergedCell = { text: string; span?: number; merge?: 'restart' | 'continue' };
+const MERGED_WIDTH = 22;
+const MERGED_EDITS = [
+  { row: 0, column: 7, before: '노무비', after: '인건비' },
+  { row: 0, column: 17, before: '발주처', after: '발주 기관' },
+  { row: 3, column: 6, before: '값', after: '금액' },
+];
+function mergedRows(side: 'before' | 'after'): MergedCell[][] {
+  const edited = (row: number, column: number, fallback: string) => {
+    const edit = MERGED_EDITS.find((candidate) => candidate.row === row && candidate.column === column);
+    return edit ? (side === 'before' ? edit.before : edit.after) : fallback;
+  };
+  return [
+    [
+      { text: '구분', span: 2, merge: 'restart' },
+      { text: '사업비', span: 4 },
+      { text: '연번' },
+      { text: edited(0, 7, '노무비') },
+      { text: '재료비' },
+      { text: '경비' },
+      { text: '합계' },
+      { text: '1분기' },
+      { text: '2분기' },
+      { text: '3분기' },
+      { text: '4분기' },
+      { text: '연간' },
+      { text: '비율' },
+      { text: edited(0, 17, '발주처') },
+      { text: '계약일' },
+      { text: '금액' },
+      { text: '비고' },
+      { text: '확인' },
+    ],
+    [
+      { text: '구분', merge: 'continue' },
+      ...Array.from({ length: MERGED_WIDTH - 2 }, (_, index) => ({ text: `세부 ${index + 1}` })),
+    ],
+    Array.from({ length: MERGED_WIDTH }, (_, index) => ({ text: `데이터 ${index + 1}` })),
+    [
+      { text: '구분' },
+      { text: '세부' },
+      { text: '소계', span: 4, merge: 'restart' },
+      { text: edited(3, 6, '값') },
+      ...Array.from({ length: MERGED_WIDTH - 7 }, (_, index) => ({ text: `합계 ${index + 8}` })),
+    ],
+  ];
+}
+async function buildMergedDocx(rows: MergedCell[][]) {
+  const table = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>'
+    + Array.from({ length: MERGED_WIDTH }, () => '<w:gridCol w:w="800"/>').join('')
+    + '</w:tblGrid>'
+    + rows.map((row) => '<w:tr>' + row.map((cell) => `<w:tc><w:tcPr><w:tcW w:w="800" w:type="dxa"/>`
+      + (cell.span ? `<w:gridSpan w:val="${cell.span}"/>` : '')
+      + (cell.merge === 'restart' ? '<w:vMerge w:val="restart"/>' : cell.merge === 'continue' ? '<w:vMerge/>' : '')
+      + `</w:tcPr><w:p><w:r><w:t xml:space="preserve">${escapeXml(cell.text)}</w:t></w:r></w:p></w:tc>`).join('') + '</w:tr>').join('')
+    + '</w:tbl>';
+  return docxPackage(table);
 }
 
 function docxModel(bytes: Uint8Array) {
@@ -153,6 +225,12 @@ async function runDocxPair(beforeRows: string[][], afterRows: string[][]): Promi
   const beforeModel = docxModel(new Uint8Array(await buildDocx(beforeRows)));
   const afterModel = docxModel(new Uint8Array(await buildDocx(afterRows)));
   return compareDocumentModels('표-before.docx', '표-after.docx', beforeModel, afterModel, OPTIONS, 'ko') as WordCompareResult;
+}
+
+async function runMergedDocxPair(): Promise<WordCompareResult> {
+  const beforeModel = docxModel(new Uint8Array(await buildMergedDocx(mergedRows('before'))));
+  const afterModel = docxModel(new Uint8Array(await buildMergedDocx(mergedRows('after'))));
+  return compareDocumentModels('병합-before.docx', '병합-after.docx', beforeModel, afterModel, OPTIONS, 'ko') as WordCompareResult;
 }
 
 // --- shared assertions ---
@@ -328,3 +406,61 @@ test('a deleted table row is reported in the Changes sheet, styled as deleted an
   assert.equal(targets.length, 4, 'each deleted cell is its own change target');
   assert.ok(targets.every((target) => target.kind === 'cell'), 'deleted cells are cell targets');
 });
+
+test('a DOCX table with gridSpan and vMerge keeps every row on the real 22-column grid', { timeout: 240_000 }, async () => {
+  const result = await runMergedDocxPair();
+  const table = result.tables[0];
+  assert.ok(table, 'one table compared');
+  for (const side of ['before', 'after'] as const) for (const [rowIndex, row] of table[side].entries()) {
+    assert.equal(row.length, MERGED_WIDTH, `${side} row ${rowIndex + 1} keeps all 22 grid columns`);
+  }
+  assert.equal(table.before[0][7].location, '표 1 · 1행 8열', 'the cell right of gridSpan=2/gridSpan=4 keeps column 8');
+  assert.equal(table.before[0][17].location, '표 1 · 1행 18열', 'the cell at column 18 keeps its place');
+  assert.equal(table.before[0][21].location, '표 1 · 1행 22열', 'the last column keeps its place');
+  assert.equal(table.before[3][6].location, '표 1 · 4행 7열', 'the cell right of the 소계 gridSpan=4 keeps column 7');
+  assert.equal(table.before[0][7].text, '노무비');
+  assert.equal(table.after[0][7].text, '인건비');
+  assert.equal(result.summary.changed, MERGED_EDITS.length, 'only the three edited cells changed');
+  assert.equal(result.summary.added, 0, 'no added cells');
+  assert.equal(result.summary.deleted, 0, 'no deleted cells');
+
+  const { changes, tableSheet } = await reportOf(result);
+  assert.equal(changes.rowCount, MERGED_EDITS.length + 1, 'header plus one row per changed cell');
+  const locations = MERGED_EDITS.map((_, index) => changes.getRow(index + 2).getCell(REPORT_LABELS.location).text);
+  assert.deepEqual(locations, ['표 1 · 1행 8열', '표 1 · 1행 18열', '표 1 · 4행 7열'], 'changes use real grid columns');
+
+  const afterStartColumn = MERGED_WIDTH + 2;
+  for (const edit of MERGED_EDITS) {
+    const beforeCell = tableSheet.getCell(3 + edit.row, 1 + edit.column);
+    const afterCell = tableSheet.getCell(3 + edit.row, afterStartColumn + edit.column);
+    assert.equal(plain(beforeCell.value), edit.before, `before ${edit.row}:${edit.column} text`);
+    assert.equal(plain(afterCell.value), edit.after, `after ${edit.row}:${edit.column} text`);
+    assert.equal(fillArgb(beforeCell), SOLID_CHANGED, `before ${edit.row}:${edit.column} fill`);
+    assert.equal(fillArgb(afterCell), SOLID_CHANGED, `after ${edit.row}:${edit.column} fill`);
+  }
+  assert.equal(fillArgb(tableSheet.getCell(3, 1)), undefined, 'the merged header cell keeps no change fill');
+
+  const targets = collectDocumentChangeTargets(result.views.document, result.tables);
+  assert.deepEqual(
+    targets.map((target) => target.kind === 'cell' ? expectedCellPosition(target.alignedRowIndex, target.alignedColumnIndex) : target.kind),
+    MERGED_EDITS.map((edit) => expectedCellPosition(edit.row, edit.column)),
+    'change targets point at the real grid columns',
+  );
+});
+
+test('the 22-column merged table also generates a tracked DOCX without a manifest error', { timeout: 240_000 }, async () => {
+  const before = await buildMergedDocx(mergedRows('before'));
+  const after = await buildMergedDocx(mergedRows('after'));
+  (py as any).FS.writeFile('/merged-before.docx', new Uint8Array(before));
+  (py as any).FS.writeFile('/merged-after.docx', new Uint8Array(after));
+  const generate = py.globals.get('generate_tracked_document') as any;
+  const revisions = generate('/merged-before.docx', '/merged-after.docx', '/merged-tracked.docx', '검수', false, true, false);
+  assert.ok(revisions > 0, 'the tracked file records revisions');
+  const tracked = (py as any).FS.readFile('/merged-tracked.docx') as Uint8Array;
+  assert.ok(tracked.length > 0, 'the tracked file is written');
+  const document = await JSZip.loadAsync(tracked);
+  const xml = await document.file('word/document.xml')!.async('string');
+  assert.match(xml, /<w:ins\b/u, 'the tracked file marks inserted content');
+  assert.match(xml, /<w:del\b/u, 'the tracked file marks deleted content');
+});
+

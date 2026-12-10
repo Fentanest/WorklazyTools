@@ -1,5 +1,6 @@
 import type { ComparisonDecision, DocumentComparisonManifest, DocumentSourceReference, SourceSlices } from "./comparisonManifest.ts";
 import { childSources, findSource, paragraphSources, sourceTextLength } from "./manifestIndex.ts";
+import { tableRowCellsByGridColumn } from "./tableGridProjection.ts";
 const key = (ref: DocumentSourceReference) => JSON.stringify([ref.part, ref.path]);
 const sameSource = (a: DocumentSourceReference | undefined, b: DocumentSourceReference | undefined) => a === b || (a ? key(a) : "") === (b ? key(b) : "");
 export function comparisonSourceSlices(manifest: DocumentComparisonManifest, decision: ComparisonDecision, index: number): SourceSlices {
@@ -72,10 +73,12 @@ export function buildRestoreStyleProjections(manifest: DocumentComparisonManifes
     if (decision.type !== "table" || decision.before.length !== 1 || decision.after.length !== 1) continue;
     const before = decision.before[0], after = decision.after[0]; add(before, after, "tblPr"); add(before, after, "tblGrid");
     const left = children("before", before, "tr"), right = children("after", after, "tr");
+    const beforeGrid = tableRowCellsByGridColumn(left, (row) => children("before", row, "tc"));
+    const afterGrid = tableRowCellsByGridColumn(right, (row) => children("after", row, "tc"));
     for (const row of decision.rows ?? []) if (row.beforeIndex !== null && row.afterIndex !== null) {
       const a = left[row.beforeIndex], b = right[row.afterIndex]; add(a, b, "trPr");
-      const oldCells = children("before", a, "tc"), newCells = children("after", b, "tc");
-      for (const column of decision.columns ?? []) if (column.beforeIndex !== null && column.afterIndex !== null) add(oldCells[column.beforeIndex], newCells[column.afterIndex], "tcPr");
+      const oldCells = beforeGrid[row.beforeIndex], newCells = afterGrid[row.afterIndex];
+      for (const column of decision.columns ?? []) if (column.beforeIndex !== null && column.afterIndex !== null) add(oldCells?.get(column.beforeIndex), newCells?.get(column.afterIndex), "tcPr");
     }
   } };
   tables(manifest.decisions);

@@ -1,5 +1,6 @@
 import { formattingGroup } from "./formattingMask.ts";
 import { childSources, findSource, paragraphSources } from "./manifestIndex.ts";
+import { tableRowCellsByGridColumn } from "./tableGridProjection.ts";
 import type { ComparisonDecision, DocumentComparisonManifest, DocumentSourceReference, FormattingScope, PropertyFact, TextComparison } from "./comparisonManifest.ts";
 
 const W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}";
@@ -132,11 +133,13 @@ export function buildWordFormatting(manifest: DocumentComparisonManifest, charac
     const before = findSource(manifest, "before", decision.before[0])!, after = findSource(manifest, "after", decision.after[0])!;
     add(before, after, "tblPr", decision.id); add(before, after, "tblGrid", decision.id);
     const a = children("before", before, "tr"), b = children("after", after, "tr");
+    const beforeGrid = tableRowCellsByGridColumn(a, (row) => children("before", row, "tc"));
+    const afterGrid = tableRowCellsByGridColumn(b, (row) => children("after", row, "tc"));
     for (const row of decision.rows ?? []) {
       if (row.beforeIndex === null || row.afterIndex === null) continue;
       add(a[row.beforeIndex], b[row.afterIndex], "trPr", decision.id);
-      const left = children("before", a[row.beforeIndex], "tc"), right = children("after", b[row.afterIndex], "tc");
-      for (const column of decision.columns ?? []) if (column.beforeIndex !== null && column.afterIndex !== null) add(left[column.beforeIndex], right[column.afterIndex], "tcPr", decision.id);
+      const left = beforeGrid[row.beforeIndex], right = afterGrid[row.afterIndex];
+      for (const column of decision.columns ?? []) if (column.beforeIndex !== null && column.afterIndex !== null) add(left?.get(column.beforeIndex), right?.get(column.afterIndex), "tcPr", decision.id);
     }
   }
   for(const section of manifest.storyProjection.sections)if(!section.final&&section.before&&section.after)add(findSource(manifest,"before",section.before!.source),findSource(manifest,"after",section.after!.source),"sectPr",section.ownerDecisionId);
