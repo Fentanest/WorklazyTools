@@ -63,7 +63,18 @@ function bodyBlocks(
     if (tableRow.length) tableRows.push(tableRow);
     if (options.tables) {
       const location = language === "en" ? `Table ${tableIndex + 1}` : `표 ${tableIndex + 1}`;
-      const table: ComparisonTable = { location, sourceIndex: tableIndex, grid: tableRows };
+      const colCount = Math.max(1, ...tableRows.map((row) => row.length));
+      const table: ComparisonTable = {
+        location,
+        sourceIndex: tableIndex,
+        grid: tableRows,
+        layout: {
+          unit: "none",
+          colWidths: Array.from({ length: colCount }, () => 1),
+          headerRows: 0,
+          cells: tableRows.flatMap((row, rowIndex) => row.map((_cell, columnIndex) => ({ row: rowIndex, col: columnIndex, rowSpan: 1, colSpan: 1 }))),
+        },
+      };
       blocks.push({
         type: "table",
         text: tableRows.map((row) => row.map((cell) => cell.text).join("\u241f")).filter(Boolean).join(" | "),

@@ -13,6 +13,7 @@ import type {
   WordTableAxisPair,
   WordTableCell,
   WordTableComparison,
+  WordTableLayout,
   WordViewKind,
 } from "../excel-merger/types";
 import { alignDocumentSequence, alignSequence, type SequenceGroup, type SequencePair } from "./documentAlignment.ts";
@@ -37,12 +38,14 @@ export interface ComparisonRecord {
   formatRuns?: Array<{ text: string; style: string }>;
   location: string;
   comments?: WordCellComment[];
+  pageNumber?: number;
 }
 
 export interface ComparisonTable {
   location: string;
   grid: WordTableCell[][];
   sourceIndex?: number;
+  layout?: WordTableLayout;
 }
 
 export interface ComparisonBlock {
@@ -56,6 +59,7 @@ export interface ComparisonBlock {
   location: string;
   comments?: WordCellComment[];
   table?: ComparisonTable;
+  pageNumber?: number;
 }
 
 export interface ComparisonModel {
@@ -419,7 +423,7 @@ function paragraphDecisions(before: ManifestRecord[], after: ManifestRecord[], c
   ));
 }
 
-function combineRecords(records: Array<Pick<ComparisonRecord, "text" | "format" | "formatRuns" | "location" | "comments"> | ComparisonBlock>) {
+function combineRecords(records: Array<Pick<ComparisonRecord, "text" | "format" | "formatRuns" | "location" | "comments" | "pageNumber"> | ComparisonBlock>) {
   if (!records.length) return undefined;
   const first = records[0];
   const last = records[records.length - 1];
@@ -435,6 +439,7 @@ function combineRecords(records: Array<Pick<ComparisonRecord, "text" | "format" 
     formatRuns,
     location: first.location === last.location ? first.location : `${first.location}~${last.location}`,
     comments: records.flatMap((record) => record.comments ?? []),
+    pageNumber: first.pageNumber,
   };
 }
 
@@ -464,6 +469,14 @@ function compareRecord(
             : "unchanged";
   const kind: WordViewKind = moved && baseKind === "unchanged" ? "moved" : baseKind;
   const segments = decision?.segments ?? diffText(beforeText, afterText);
+  const beforePage = before?.pageNumber;
+  const afterPage = after?.pageNumber;
+  const pageNumber = afterPage ?? beforePage;
+  const pageFields = {
+    ...(beforePage !== undefined ? { beforePage } : {}),
+    ...(afterPage !== undefined ? { afterPage } : {}),
+    ...(pageNumber !== undefined ? { pageNumber } : {}),
+  };
   if (kind !== "unchanged" && kind !== "comment") {
     changes.push({
       kind,
@@ -475,6 +488,7 @@ function compareRecord(
       after: afterText,
       segments,
       moved,
+      ...pageFields,
     });
     if (baseKind === "changed" && formatting) {
       changes.push(...inlineFormattingChanges(before, after, section));
@@ -492,6 +506,7 @@ function compareRecord(
     segments,
     comments,
     moved,
+    ...pageFields,
   };
 }
 
@@ -585,9 +600,11 @@ function compareTable(
     : before ? beforeColumns.map((_, col) => ({ beforeIndex: col, afterIndex: null })) : afterColumns.map((_, col) => ({ beforeIndex: null, afterIndex: col }));
   const beforeKinds = beforeGrid.map((row) => row.map<WordViewKind>(() => "unchanged"));
   const afterKinds = afterGrid.map((row) => row.map<WordViewKind>(() => "unchanged"));
+  const beforePages = cellPageNumbers(before?.layout);
+  const afterPages = cellPageNumbers(after?.layout);
 
-  for (const rowPair of rowPairs) {
-    for (const columnPair of columnPairs) {
+  for (const [alignedRowIndex, rowPair] of rowPairs.entries()) {
+    for (const [alignedColumnIndex, columnPair] of columnPairs.entries()) {
       const beforeCell = rowPair.beforeIndex === null || columnPair.beforeIndex === null ? undefined : beforeGrid[rowPair.beforeIndex]?.[columnPair.beforeIndex];
       const afterCell = rowPair.afterIndex === null || columnPair.afterIndex === null ? undefined : afterGrid[rowPair.afterIndex]?.[columnPair.afterIndex];
       if (!beforeCell && !afterCell) continue;
@@ -611,6 +628,18 @@ function compareTable(
         afterKinds[rowPair.afterIndex!][columnPair.afterIndex!] = kind;
       }
       if (kind !== "unchanged" && kind !== "comment") {
+        const beforePage = rowPair.beforeIndex === null || columnPair.beforeIndex === null
+          ? undefined
+          : beforePages.get(`${rowPair.beforeIndex}:${columnPair.beforeIndex}`);
+        const afterPage = rowPair.afterIndex === null || columnPair.afterIndex === null
+          ? undefined
+          : afterPages.get(`${rowPair.afterIndex}:${columnPair.afterIndex}`);
+        const pageNumber = afterPage ?? beforePage;
+        const columnHeader = rowPair.afterIndex !== null && columnPair.afterIndex !== null
+          ? resolveTableColumnHeader(afterGrid, after?.layout, rowPair.afterIndex, columnPair.afterIndex)
+          : rowPair.beforeIndex !== null && columnPair.beforeIndex !== null
+            ? resolveTableColumnHeader(beforeGrid, before?.layout, rowPair.beforeIndex, columnPair.beforeIndex)
+            : undefined;
         changes.push({
           kind,
           section: "table",
@@ -620,6 +649,17 @@ function compareTable(
           before: beforeCell?.text ?? "",
           after: afterCell?.text ?? "",
           segments,
+          tableIndex: index,
+          beforeRow: rowPair.beforeIndex,
+          beforeCol: columnPair.beforeIndex,
+          afterRow: rowPair.afterIndex,
+          afterCol: columnPair.afterIndex,
+          alignedRowIndex,
+          alignedColumnIndex,
+          ...(beforePage !== undefined ? { beforePage } : {}),
+          ...(afterPage !== undefined ? { afterPage } : {}),
+          ...(pageNumber !== undefined ? { pageNumber } : {}),
+          ...(columnHeader !== undefined ? { columnHeader } : {}),
         });
       }
     }
@@ -638,7 +678,48 @@ function compareTable(
     columnPairs,
     beforeKinds,
     afterKinds,
+    layout: before?.layout || after?.layout ? { before: before?.layout, after: after?.layout } : undefined,
   };
+}
+
+/** 1-based page number of each master cell, taking the earliest page a cell fragment
+ * appears on (a cell split over a page break has one box per fragment). */
+function cellPageNumbers(layout: WordTableLayout | undefined) {
+  const pages = new Map<string, number>();
+  for (const box of layout?.boxes ?? []) {
+    const key = `${box.row}:${box.col}`;
+    const page = box.page + 1;
+    const current = pages.get(key);
+    if (current === undefined || page < current) pages.set(key, page);
+  }
+  return pages;
+}
+
+/** Name a data cell by the header cells above it. Explicit header rows win; a table
+ * without them treats its first row as the header for rows below it. */
+function resolveTableColumnHeader(grid: WordTableCell[][], layout: WordTableLayout | undefined, row: number, col: number): string | undefined {
+  const explicitHeaderRows = layout?.headerRows ?? 0;
+  const headerRowCount = explicitHeaderRows > 0 ? explicitHeaderRows : grid.length > 1 && row > 0 ? 1 : 0;
+  if (headerRowCount === 0) return undefined;
+  const texts: string[] = [];
+  if (layout?.cells.length) {
+    const cells = [...layout.cells]
+      .filter((cell) => cell.row < headerRowCount && col >= cell.col && col < cell.col + cell.colSpan)
+      .sort((left, right) => left.row - right.row || left.col - right.col);
+    for (const cell of cells) {
+      const text = grid[cell.row]?.[cell.col]?.text ?? "";
+      const normalized = text.replace(/\s+/g, " ").trim();
+      if (normalized) texts.push(normalized);
+    }
+  } else {
+    for (let headerRow = 0; headerRow < headerRowCount; headerRow += 1) {
+      const text = grid[headerRow]?.[col]?.text ?? "";
+      const normalized = text.replace(/\s+/g, " ").trim();
+      if (normalized) texts.push(normalized);
+    }
+  }
+  const unique = [...new Set(texts)];
+  return unique.length ? unique.join(" ") : undefined;
 }
 
 export function diffText(before: string, after: string): WordDiffSegment[] {

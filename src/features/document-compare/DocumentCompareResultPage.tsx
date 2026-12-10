@@ -2,13 +2,16 @@ import { useNavigate } from "react-router-dom";
 import { useFileDropTarget } from "../../components/FileDropProvider";
 import { useDocumentPairFiles } from "./useDocumentPairFiles";
 import { isSupportedDocumentName } from "./filePairs";
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState } from "react";
 
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { RhwpVersionNotice } from "../../components/RhwpVersionNotice";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
 import { DocumentCompareResultPage as SharedDocumentCompareResultPage } from "../word-compare/WordCompareResultPage";
 import { useDocumentCompareSession } from "./documentCompareSession";
+import { createComparisonReportArtifact } from "./comparisonResults";
+import { callExcelReportWithOptions } from "./excelReportOptions";
+import type { WordExcelTableSheetScope } from "../excel-merger/types";
 
 export function DocumentCompareResultPage() {
   const language = useAppLanguage();
@@ -51,6 +54,19 @@ export function DocumentCompareResultPage() {
     document.addEventListener("click", onDownloadClick, true);
     return () => document.removeEventListener("click", onDownloadClick, true);
   }, []);
+  const refreshExcelReport = useCallback(async (pairNumber: number, scope: WordExcelTableSheetScope) => {
+    const current = session.results.find(item => item.pairNumber === pairNumber);
+    if (!current) return;
+    const [buffer] = await callExcelReportWithOptions([current.result], undefined, language, undefined, { tableSheetScope: scope });
+    if (!buffer) throw new Error("The Excel report was not produced.");
+    const previousUrl = current.reportUrl;
+    session.updateResult(pairNumber, item => ({
+      ...item,
+      ...createComparisonReportArtifact(buffer, pairNumber, item.result.beforeName, item.result.afterName, language),
+      reportUnavailable: false,
+    }));
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+  }, [language, session]);
   return <div ref={dropRef}><SharedDocumentCompareResultPage
     results={results}
     basePath="/tools/document-compare"
@@ -59,6 +75,12 @@ export function DocumentCompareResultPage() {
     accentClass="accent-context-blue"
     trackedLabel={language === "en" ? "Tracked Word file" : "Word 변경 추적"}
     showCommentLegend
+    excelTableSheetScope={session.excelTableSheetScope}
+    excelScopeAvailable={session.excelOutput}
+    onExcelTableSheetScopeChange={session.setExcelTableSheetScope}
+    onRegenerateExcelReport={refreshExcelReport}
+    wideTableLayoutMode={session.wideTableLayoutMode}
+    onWideTableLayoutModeChange={session.setWideTableLayoutMode}
     footer={<RhwpVersionNotice mode="compare" />}
   /></div>;
 }

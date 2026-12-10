@@ -21,13 +21,14 @@ import { OperationProgress } from "../../components/OperationProgress";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { RhwpVersionNotice } from "../../components/RhwpVersionNotice";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
-import { PageHeader, PrimaryButton, SectionCard, ToggleRow } from "../../components/ui";
+import { PageHeader, PrimaryButton, SectionCard, SegmentedControl, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
-import { createComparisonExcelReports, createComparisonReportArtifact } from "./comparisonResults";
+import { createComparisonReportArtifact } from "./comparisonResults";
+import { callExcelReportWithOptions } from "./excelReportOptions";
 import { compareDocumentFilePairs, inspectPairs } from "./documentCompareClient";
 import { fileKey, useDocumentCompareSession } from "./documentCompareSession";
 import { DocumentFileColumn } from "./DocumentFileColumn";
@@ -189,9 +190,9 @@ export function DocumentComparePage() {
         if (session.excelOutput) {
           operation.update(80, L(`${results.length}개 Excel 보고서를 준비합니다.`, `Preparing ${results.length} Excel reports.`));
           try {
-            reports = await createComparisonExcelReports(results, (nextProgress, message) => {
+            reports = await callExcelReportWithOptions(results, (nextProgress, message) => {
               operation.update(80 + Math.round(nextProgress * 0.2), message);
-            }, language, controller.signal);
+            }, language, controller.signal, { tableSheetScope: session.excelTableSheetScope });
           } catch (reason) {
             if (controller.signal.aborted || (reason instanceof DOMException && reason.name === "AbortError")) throw reason;
             reportUnavailable = true; // Report serialization failed; completed comparisons stay usable.
@@ -334,6 +335,21 @@ export function DocumentComparePage() {
             <ToggleRow label={L("Excel 보고서", "Excel report")} description={L("일반 변경과 표별 비교 시트를 만듭니다.", "Create worksheets for general changes and tables.")} checked={session.excelOutput} onChange={(checked) => { session.setExcelOutput(checked); resetOutput(); }} />
             <ToggleRow label={L("변경 추적·변경 표시 문서", "Tracked-change and redline files")} description={L("DOCX는 Word 변경 추적 파일로, HWP·HWPX는 입력과 같은 형식의 한글 변경 표시 문서로 만듭니다.", "DOCX pairs get a tracked Word file; HWP/HWPX pairs get a redline document in the same format as the input.")} checked={session.trackedOutput} onChange={(checked) => { session.setTrackedOutput(checked); resetOutput(); }} />
           </div>
+          {session.webOutput && <div className="mt-2 border-t border-border pt-2" data-testid="document-wide-table-layout">
+            <p className="mb-2 px-1 text-[13px] font-bold">{L("넓은 표 배치", "Wide table layout")}</p>
+            <SegmentedControl label={L("넓은 표 배치", "Wide table layout")} value={session.wideTableLayoutMode} onChange={(mode) => session.setWideTableLayoutMode(mode)} options={[
+              { value: "auto", label: L("자동 (70% 미만 위아래)", "Auto (stack <70%)") },
+              { value: "side-by-side", label: L("항상 좌우", "Always side-by-side") },
+              { value: "stacked", label: L("항상 위아래", "Always stacked") },
+            ]} />
+          </div>}
+          {session.excelOutput && <div className="mt-2 border-t border-border pt-2" data-testid="document-excel-table-scope">
+            <p className="mb-2 px-1 text-[13px] font-bold">{L("Excel 표 시트 범위", "Excel table-sheet scope")}</p>
+            <SegmentedControl label={L("Excel 표 시트 범위", "Excel table-sheet scope")} value={session.excelTableSheetScope} onChange={(scope) => { session.setExcelTableSheetScope(scope); resetOutput(); }} options={[
+              { value: "changed-only", label: L("바뀐 칸 있는 표만", "Tables with changes") },
+              { value: "all", label: L("전체 표", "All tables") },
+            ]} />
+          </div>}
           {session.trackedOutput && <>
             <div className="mt-2 border-t border-border pt-2 [&_[data-ui-component=toggle-row]]:min-h-[45px]">
               <ToggleRow

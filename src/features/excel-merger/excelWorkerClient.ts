@@ -4,6 +4,7 @@ import type {
   ExcelMergeOptions,
   ExcelMergeResult,
   WordCompareResult,
+  WordExcelReportOptions,
 } from "./types";
 import type { ExcelThemePalette } from "./excelThemeColors";
 import excelWorkerUrl from "./excel.worker.ts?worker&url";
@@ -124,10 +125,10 @@ export async function mergeExcelFiles(
   );
 }
 
-export function createWordExcelReport(result: WordCompareResult, onProgress?: WorkerProgress, language: AppLanguage = "ko") {
-  return runWorker<ArrayBuffer>({ type: "word-report", result, language }, [], onProgress, language);
+export function createWordExcelReport(result: WordCompareResult, onProgress?: WorkerProgress, language: AppLanguage = "ko", options?: WordExcelReportOptions) {
+  return runWorker<ArrayBuffer>({ type: "word-report", result, language, options }, [], onProgress, language);
 }
 
-export function createWordExcelReports(results: WordCompareResult[], onProgress?: WorkerProgress, language: AppLanguage = "ko", signal?: AbortSignal) {
-  return runWorker<ArrayBuffer[]>({ type: "word-reports", results, language }, [], onProgress, language, signal);
+export function createWordExcelReports(results: WordCompareResult[], onProgress?: WorkerProgress, language: AppLanguage = "ko", signal?: AbortSignal, options?: WordExcelReportOptions) {
+  return runWorker<ArrayBuffer[]>({ type: "word-reports", results, language, options }, [], onProgress, language, signal);
 }

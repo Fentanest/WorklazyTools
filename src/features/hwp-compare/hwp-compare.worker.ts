@@ -5,7 +5,7 @@ import { documentCapabilities, documentProvenance } from "../document-compare/do
 import initRhwp, { HwpDocument } from "@rhwp/core";
 import rhwpWasmUrl from "@rhwp/core/rhwp_bg.wasm?url";
 
-import type { WordTableCell } from "../excel-merger/types";
+import type { WordTableCell, WordTableCellBox, WordTableLayout, WordTableLayoutCell } from "../excel-merger/types";
 import {
   compareDocumentModels,
   type ComparisonBlock,
@@ -260,6 +260,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
         const outline = outlineLabels.get(key);
         const displayText = [outline, text].filter(Boolean).join(" ");
         if (displayText) {
+          const pageNumber = bodyPageNumber(document, entry.section, entry.para);
           blocks.push({
             type: "paragraph",
             nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para},
@@ -267,6 +268,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
             rawText,
             format: options.formatting ? bodyFormat(document, entry.section, entry.para, text.length) : "",
             location: L(`제${entry.section + 1}구역 ${entry.para + 1}문단`, `Section ${entry.section + 1}, paragraph ${entry.para + 1}`),
+            ...(pageNumber !== undefined ? { pageNumber } : {}),
           });
         }
         continue;
@@ -527,6 +529,7 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
   // The redline pass edits cells by grid position and measures against the raw (uncleaned) cell
   // paragraphs, whose UTF-16 offsets are the ones rhwp's insert/format APIs address.
   const cellsByPos: HwpTable["cellsByPos"] = {};
+  const cellProperties = new Map<number, CellProperties>();
 
   for (const cell of target.cells) {
     const paragraphs: string[] = [];
@@ -544,7 +547,12 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
         try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, parentPara, paragraphPath, 0), {})); } catch { /* 동일 */ }
       }
     }
-    try { formats.push(safeJson(document.getCellPropertiesByPath(section, parentPara, cellParagraphPath(cell.cellIdx, 0), cell.cellIdx), {})); } catch { /* 동일 */ }
+    let properties: CellProperties = {};
+    try {
+      properties = safeJson<CellProperties>(document.getCellPropertiesByPath(section, parentPara, cellParagraphPath(cell.cellIdx, 0), cell.cellIdx), {});
+      formats.push(properties);
+    } catch { /* 동일 */ }
+    cellProperties.set(cell.cellIdx, properties);
     const merged = (cell.rowSpan ?? 1) > 1 || (cell.colSpan ?? 1) > 1;
     const location = L(`${baseLocation} ${cell.row + 1}행 ${cell.col + 1}열${merged ? " (병합 셀)" : ""}`, `${baseLocation}, row ${cell.row + 1}, column ${cell.col + 1}${merged ? " (merged cell)" : ""}`);
     if (!grid[cell.row]?.[cell.col]) continue;
@@ -567,7 +575,195 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
     grid,
     path,
     cellsByPos,
+    layout: buildTableLayout(document, story, section, parentPara, pathJson, target.cells, cellProperties, rowCount, colCount),
   };
+}
+
+interface CellProperties {
+  width?: number;
+  height?: number;
+  isHeader?: boolean;
+  fillType?: string;
+  fillColor?: string;
+}
+
+interface CellBbox {
+  cellIdx?: number;
+  row?: number;
+  col?: number;
+  pageIndex?: number;
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+}
+
+/** The table's original layout: column widths, row heights, header rows, master cell
+ * spans/fills and page-space boxes. A caller that cannot read a fact leaves it out
+ * rather than inventing one; a table whose widths cannot be solved reports unit
+ * "none" so consumers never treat placeholder 1s as real widths. */
+function buildTableLayout(
+  document: HwpDocument,
+  story: TableStory,
+  section: number,
+  parentPara: number,
+  pathJson: string,
+  cells: TableCellBox[],
+  properties: Map<number, CellProperties>,
+  rowCount: number,
+  colCount: number,
+): WordTableLayout {
+  // rhwp's path-based layout API only resolves body controls; header/footer tables
+  // are flattened to headerFooter text and are never rendered as WordTableComparison,
+  // so their path lookup throws. For those stories keep the layout facts empty instead
+  // of swallowing errors on the body path.
+  const tableProperties = story === "body"
+    ? safeJson<{ repeatHeader?: boolean }>(document.getTablePropertiesByPath(section, parentPara, pathJson), {})
+    : {};
+  const bboxes = story === "body"
+    ? safeJson<CellBbox[]>(document.getTableCellBboxesByPath(section, parentPara, pathJson), [])
+    : [];
+
+  const cellsByRow = new Map<number, TableCellBox[]>();
+  for (const cell of cells) {
+    const row = cellsByRow.get(cell.row);
+    if (row) row.push(cell);
+    else cellsByRow.set(cell.row, [cell]);
+  }
+  let headerByConsecutive = 0;
+  for (let row = 0; row < rowCount; row += 1) {
+    const masters = cellsByRow.get(row);
+    if (!masters || !masters.every((cell) => properties.get(cell.cellIdx)?.isHeader === true)) break;
+    headerByConsecutive += 1;
+  }
+  const headerByRepeat = tableProperties.repeatHeader === true
+    ? Math.min(rowCount, Math.max(1, ...(cellsByRow.get(0) ?? []).map((cell) => cell.rowSpan ?? 1)))
+    : 0;
+  const headerRows = Math.max(headerByRepeat, headerByConsecutive);
+
+  const byCellIndex = new Map(cells.map((cell) => [cell.cellIdx, cell]));
+  const byRowCol = new Map(cells.map((cell) => [`${cell.row}:${cell.col}`, cell]));
+  const boxes: WordTableCellBox[] = [];
+  for (const bbox of bboxes) {
+    // The bbox list restarts `cellIdx` on every page fragment, so an index match is
+    // only valid when its row/col agree; otherwise the fragment's row/col is the address.
+    const indexed = bbox.cellIdx !== undefined ? byCellIndex.get(bbox.cellIdx) : undefined;
+    const master = indexed && indexed.row === bbox.row && indexed.col === bbox.col
+      ? indexed
+      : bbox.row !== undefined && bbox.col !== undefined ? byRowCol.get(`${bbox.row}:${bbox.col}`) : undefined;
+    if (!master) continue;
+    if (![bbox.pageIndex, bbox.x, bbox.y, bbox.w, bbox.h].every((value) => typeof value === "number" && Number.isFinite(value))) continue;
+    boxes.push({ row: master.row, col: master.col, page: bbox.pageIndex!, x: bbox.x!, y: bbox.y!, w: bbox.w!, h: bbox.h! });
+  }
+
+  const rowHeights: number[] = Array.from({ length: rowCount }, () => 0);
+  for (const box of boxes) {
+    if (box.row < 0 || box.row >= rowCount) continue;
+    if ((byRowCol.get(`${box.row}:${box.col}`)?.rowSpan ?? 1) !== 1) continue;
+    if (box.h > rowHeights[box.row]) rowHeights[box.row] = box.h;
+  }
+  const fallbackHeights: number[] = Array.from({ length: rowCount }, () => 0);
+  for (const cell of cells) {
+    if (cell.row < 0 || cell.row >= rowCount || (cell.rowSpan ?? 1) !== 1) continue;
+    const unitHeight = properties.get(cell.cellIdx)?.height;
+    if (typeof unitHeight === "number" && Number.isFinite(unitHeight) && unitHeight > 0) {
+      fallbackHeights[cell.row] = Math.max(fallbackHeights[cell.row], Math.round(unitHeight * (96 / 7200) * 10) / 10);
+    }
+  }
+  for (let row = 0; row < rowCount; row += 1) {
+    if (rowHeights[row] === 0) rowHeights[row] = fallbackHeights[row];
+  }
+
+  const measured = cells.flatMap((cell) => {
+    const width = properties.get(cell.cellIdx)?.width;
+    return typeof width === "number" && Number.isFinite(width) && width > 0 ? [{ col: cell.col, colSpan: cell.colSpan ?? 1, width }] : [];
+  });
+  const solved = solveColumnWidths(measured, colCount);
+  const widthKnown = solved !== undefined && solved.every((width) => Number.isFinite(width) && width > 0);
+  const layoutCells: WordTableLayoutCell[] = cells
+    .map((cell) => {
+      const facts = properties.get(cell.cellIdx);
+      const fill = normalizeFill(facts);
+      const header = facts?.isHeader === true || cell.row < headerRows;
+      return {
+        row: cell.row,
+        col: cell.col,
+        rowSpan: cell.rowSpan ?? 1,
+        colSpan: cell.colSpan ?? 1,
+        ...(fill ? { fill } : {}),
+        ...(header ? { header: true } : {}),
+      };
+    })
+    .sort((left, right) => left.row - right.row || left.col - right.col);
+
+  return {
+    unit: widthKnown ? "hwpunit" : "none",
+    colWidths: widthKnown ? solved! : Array.from({ length: colCount }, () => 1),
+    ...(rowHeights.some((height) => height > 0) ? { rowHeightsPx: rowHeights } : {}),
+    headerRows,
+    cells: layoutCells,
+    ...(boxes.length ? { boxes } : {}),
+  };
+}
+
+function normalizeFill(properties: CellProperties | undefined) {
+  if (!properties || properties.fillType === undefined || properties.fillType === "none") return undefined;
+  const color = properties.fillColor;
+  return typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color) ? color.toUpperCase() : undefined;
+}
+
+/** Solve the boundary array of the table grid from cells whose width is known.
+ * Every cell fixes one boundary from the other; gaps between known boundaries are
+ * interpolated evenly and a trailing gap is filled with the mean known column width. */
+function solveColumnWidths(cells: Array<{ col: number; colSpan: number; width: number }>, colCount: number) {
+  if (colCount <= 0) return undefined;
+  const boundaries: Array<number | null> = Array.from({ length: colCount + 1 }, () => null);
+  boundaries[0] = 0;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const cell of cells) {
+      const start = cell.col;
+      const end = cell.col + cell.colSpan;
+      if (start < 0 || end > colCount) continue;
+      if (boundaries[start] !== null && boundaries[end] === null) {
+        boundaries[end] = boundaries[start]! + cell.width;
+        changed = true;
+      } else if (boundaries[end] !== null && boundaries[start] === null) {
+        boundaries[start] = boundaries[end]! - cell.width;
+        changed = true;
+      }
+    }
+  }
+  const known = boundaries.flatMap((value, index) => value !== null ? [index] : []);
+  let mean = 1;
+  if (known.length > 1) {
+    const widths = known.slice(1).map((index, position) => boundaries[index]! - boundaries[known[position]]!).filter((width) => width > 0);
+    if (widths.length) mean = widths.reduce((sum, width) => sum + width, 0) / widths.length;
+  }
+  for (let index = 0; index < boundaries.length; index += 1) {
+    if (boundaries[index] !== null) continue;
+    const left = [...known].reverse().find((candidate) => candidate < index);
+    const right = known.find((candidate) => candidate > index);
+    if (left !== undefined && right !== undefined) {
+      boundaries[index] = boundaries[left]! + (boundaries[right]! - boundaries[left]!) * ((index - left) / (right - left));
+    } else if (left !== undefined) {
+      boundaries[index] = boundaries[left]! + mean * (index - left);
+    } else if (right !== undefined) {
+      boundaries[index] = boundaries[right]! - mean * (right - index);
+    }
+  }
+  const widths = Array.from({ length: colCount }, (_, index) => boundaries[index + 1]! - boundaries[index]!);
+  return widths.every((width) => Number.isFinite(width) && width > 0) ? widths : undefined;
+}
+
+function bodyPageNumber(document: HwpDocument, section: number, para: number): number | undefined {
+  try {
+    const position = safeJson<{ ok?: boolean; page?: number }>(document.getPageOfPosition(section, para), {});
+    return position.ok === true && Number.isFinite(position.page) ? position.page! + 1 : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function tableBaseLocation(story: TableStory, section: number, tableNumber: number) {

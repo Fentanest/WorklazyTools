@@ -1052,10 +1052,11 @@ def _table_row_grid_layout(rows, tbl_grid_count=0):
 
     Word lays a row on the `tblGrid` columns: `gridBefore` skips leading columns, a cell takes
     its `gridSpan` (1 by default), `gridAfter` skips trailing columns, and a vertical merge
-    continues the span of the cell above. Returns `[(placed, width)]` per row, where `placed`
-    is `[(grid_col, span, <w:tc>)]`. When a row's grid width exceeds the explicit `<w:tblGrid>`
-    column count the table fails closed to raw `<w:tc>` order, so no column beyond `tblGrid` is
-    invented and no widthless `gridCol` is written."""
+    continues the span of the cell above. Returns `(layout, exceeded_grid)` where `layout` is
+    `[(placed, width)]` per row, `placed` being `[(grid_col, span, <w:tc>)]`. When a row's grid
+    width exceeds the explicit `<w:tblGrid>` column count the table fails closed to raw `<w:tc>`
+    order, so no column beyond `tblGrid` is invented and no widthless `gridCol` is written;
+    `exceeded_grid` then tells the caller the fallback was used."""
     active_merge_spans = {}
     layout = []
     for row in rows:
@@ -1084,7 +1085,175 @@ def _table_row_grid_layout(rows, tbl_grid_count=0):
             column += span
         layout.append((placed, column + grid_after))
     if tbl_grid_count > 0 and any(width > tbl_grid_count for _, width in layout):
-        return [([(index, 1, cell) for index, cell in enumerate(row.findall(W + "tc"))], len(row.findall(W + "tc"))) for row in rows]
+        fallback = [([(index, 1, cell) for index, cell in enumerate(row.findall(W + "tc"))], len(row.findall(W + "tc"))) for row in rows]
+        return fallback, True
+    return layout, False
+
+
+def _table_cell_fill(properties):
+    """`shd@fill` as `#RRGGBB` when it is an explicit six-digit color (not `auto`)."""
+    shade = properties.find(W + "shd") if properties is not None else None
+    fill = shade.get(W + "fill") if shade is not None else None
+    if fill is not None and fill.lower() != "auto" and re.fullmatch(r"[0-9A-Fa-f]{6}", fill):
+        return "#" + fill.upper()
+    return None
+
+
+def _table_cell_twips(properties):
+    """`tcW@w` in twips when the width is in `dxa` (or untyped); else None."""
+    if properties is None:
+        return None
+    width = properties.find(W + "tcW")
+    if width is None:
+        return None
+    width_type = width.get(W + "type")
+    if width_type not in (None, "dxa"):
+        return None
+    try:
+        value = int(width.get(W + "w", ""))
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _solve_column_widths(measured, col_count):
+    """Boundary solve for tables whose widths come from cells (`tcW`) rather than
+    `tblGrid`: each cell fixes one boundary from the other, gaps are interpolated evenly
+    and a trailing gap advances by the mean known column width. Returns the per-column
+    widths only when every one is a positive finite number."""
+    boundaries = [None] * (col_count + 1)
+    boundaries[0] = 0
+    changed = True
+    while changed:
+        changed = False
+        for col, span, width in measured:
+            end = col + span
+            if col < 0 or end > col_count:
+                continue
+            if boundaries[col] is not None and boundaries[end] is None:
+                boundaries[end] = boundaries[col] + width
+                changed = True
+            elif boundaries[end] is not None and boundaries[col] is None:
+                boundaries[col] = boundaries[end] - width
+                changed = True
+    known = [index for index, value in enumerate(boundaries) if value is not None]
+    mean = 1
+    if len(known) > 1:
+        widths = [boundaries[b] - boundaries[a] for a, b in zip(known, known[1:])]
+        widths = [width for width in widths if width > 0]
+        if widths:
+            mean = sum(widths) / len(widths)
+    for index in range(len(boundaries)):
+        if boundaries[index] is not None:
+            continue
+        left = next((candidate for candidate in reversed(known) if candidate < index), None)
+        right = next((candidate for candidate in known if candidate > index), None)
+        if left is not None and right is not None:
+            boundaries[index] = boundaries[left] + (boundaries[right] - boundaries[left]) * ((index - left) / (right - left))
+        elif left is not None:
+            boundaries[index] = boundaries[left] + mean * (index - left)
+        elif right is not None:
+            boundaries[index] = boundaries[right] - mean * (right - index)
+    widths = [boundaries[index + 1] - boundaries[index] for index in range(col_count)]
+    if all(isinstance(width, (int, float)) and width > 0 for width in widths):
+        return [width if isinstance(width, int) else round(width, 6) for width in widths]
+    return None
+
+
+def _table_layout(tbl, rows, table_grid, exceeded_grid, layout_rows):
+    """`WordTableLayout` of one `<w:tbl>`: grid widths, row heights, header rows, master
+    cells with spans/fills and, when the explicit `tblGrid` cannot be trusted, a safe
+    `unit: "none"` fallback instead of invented widths."""
+    trs = rows
+    col_count = max((len(row) for row in table_grid), default=1)
+
+    header_rows = 0
+    for tr in trs:
+        row_properties = tr.find(W + "trPr")
+        marker = row_properties.find(W + "tblHeader") if row_properties is not None else None
+        if marker is None:
+            break
+        value = marker.get(W + "val")
+        if value is not None and value.lower() in ("0", "false", "off"):
+            break
+        header_rows += 1
+
+    row_heights = []
+    for tr in trs:
+        row_properties = tr.find(W + "trPr")
+        height = row_properties.find(W + "trHeight") if row_properties is not None else None
+        raw = height.get(W + "val") if height is not None else None
+        try:
+            value = int(raw) if raw is not None else 0
+        except (TypeError, ValueError):
+            value = 0
+        row_heights.append(round(value * 96 / 1440, 1) if value > 0 else 0)
+
+    cells = []
+    measured = []
+    if exceeded_grid:
+        for row_index, tr in enumerate(trs):
+            for column_index, tc in enumerate(tr.findall(W + "tc")):
+                properties = tc.find(W + "tcPr")
+                cell = {"row": row_index, "col": column_index, "rowSpan": 1, "colSpan": 1}
+                fill = _table_cell_fill(properties)
+                if fill:
+                    cell["fill"] = fill
+                if row_index < header_rows:
+                    cell["header"] = True
+                cells.append(cell)
+    else:
+        open_v = {}
+        for row_index, (placed, _row_width) in enumerate(layout_rows):
+            for grid_column, grid_span, tc in placed:
+                properties = tc.find(W + "tcPr")
+                merge = properties.find(W + "vMerge") if properties is not None else None
+                merge_value = merge.get(W + "val") if merge is not None else None
+                if merge is not None and merge_value != "restart" and grid_column in open_v:
+                    open_v[grid_column]["rowSpan"] += 1
+                    continue
+                cell = {"row": row_index, "col": grid_column, "rowSpan": 1, "colSpan": grid_span}
+                fill = _table_cell_fill(properties)
+                if fill:
+                    cell["fill"] = fill
+                if row_index < header_rows:
+                    cell["header"] = True
+                cells.append(cell)
+                width = _table_cell_twips(properties)
+                if width is not None:
+                    measured.append((grid_column, grid_span, width))
+                if merge_value == "restart":
+                    for covered in range(grid_column, grid_column + grid_span):
+                        open_v.pop(covered, None)
+                    open_v[grid_column] = cell
+                else:
+                    for covered in range(grid_column, grid_column + grid_span):
+                        open_v.pop(covered, None)
+        cells.sort(key=lambda cell: (cell["row"], cell["col"]))
+
+    if exceeded_grid:
+        unit, col_widths = "none", [1] * col_count
+    else:
+        grid_widths = []
+        tbl_grid = tbl.find(W + "tblGrid")
+        for grid_col in (tbl_grid.findall(W + "gridCol") if tbl_grid is not None else []):
+            try:
+                value = int(grid_col.get(W + "w", ""))
+            except (TypeError, ValueError):
+                value = None
+            grid_widths.append(value)
+        if len(grid_widths) >= col_count and all(width is not None and width > 0 for width in grid_widths[:col_count]):
+            unit, col_widths = "twips", grid_widths[:col_count]
+        else:
+            solved = _solve_column_widths(measured, col_count)
+            if solved is not None:
+                unit, col_widths = "twips", solved
+            else:
+                unit, col_widths = "none", [1] * col_count
+
+    layout = {"unit": unit, "colWidths": col_widths, "headerRows": header_rows, "cells": cells}
+    if any(height > 0 for height in row_heights):
+        layout["rowHeightsPx"] = row_heights
     return layout
 
 
@@ -1098,6 +1267,7 @@ def _parse_document(data, include_tables, include_metadata):
         "document": [],
         "documentBlocks": [],
         "tables": [],
+        "tableLayouts": [],
         "sourceInventory": [],
     }
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -1154,7 +1324,9 @@ def _parse_document(data, include_tables, include_metadata):
                         }
                     tbl_grid = child.find(W + "tblGrid")
                     tbl_grid_count = len(tbl_grid.findall(W + "gridCol")) if tbl_grid is not None else 0
-                    for row_index, (cells, row_width) in enumerate(_table_row_grid_layout(child.findall(W + "tr"), tbl_grid_count), 1):
+                    table_rows = child.findall(W + "tr")
+                    layout_rows, exceeded_grid = _table_row_grid_layout(table_rows, tbl_grid_count)
+                    for row_index, (cells, row_width) in enumerate(layout_rows, 1):
                         row_records = []
                         for grid_column, grid_span, cell in cells:
                             while len(row_records) < grid_column:
@@ -1201,6 +1373,7 @@ def _parse_document(data, include_tables, include_metadata):
                             row_records.append(empty_grid_record(len(row_records), row_index))
                         table_grid.append(row_records)
                     records["tables"].append(table_grid)
+                    records["tableLayouts"].append(_table_layout(child, table_rows, table_grid, exceeded_grid, layout_rows))
                     records["documentBlocks"].append({
                         "type": "table",
                         "tableIndex": table_index - 1,
@@ -1479,6 +1652,7 @@ def _extract_document_model_object(document_bytes, include_tables, include_metad
             "location": _l(f"표 {table_index + 1}", f"Table {table_index + 1}"),
             "sourceIndex": table_index,
             "grid": [[_cell_payload(cell) for cell in row] for row in table],
+            "layout": records["tableLayouts"][table_index],
         })
 
     blocks = []

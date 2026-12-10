@@ -234,10 +234,11 @@ async function runMergedDocxPair(): Promise<WordCompareResult> {
 }
 
 // --- shared assertions ---
-const REPORT_LABELS = { summaryChanged: 'B6', section: 1, location: 2, before: 3, after: 4, kind: 5 };
-const SOLID_CHANGED = 'FFFEF3C7';
-const SOLID_ADDED = 'FFFEE2E2';
-const SOLID_DELETED = 'FFDBEAFE';
+const REPORT_LABELS = { summaryChanged: 'B6', section: 2, location: 3, before: 6, after: 7, kind: 8 };
+const SOLID_CHANGED_BEFORE = 'FFDCE6FF';
+const SOLID_CHANGED_AFTER = 'FFFFE1DE';
+const DELETED_RUN_COLOR = 'FF1D4ED8';
+const ADDED_RUN_COLOR = 'FFDC2626';
 
 function plain(value: any) {
   return typeof value === 'string' ? value : value?.richText?.map((run: any) => run.text).join('') ?? '';
@@ -259,9 +260,10 @@ async function reportOf(result: WordCompareResult) {
   await workbook.xlsx.load(await buildWordReport(result, 'ko', () => {}));
   const summary = workbook.getWorksheet('요약');
   const changes = workbook.getWorksheet('변경 내용');
-  const tableSheet = workbook.getWorksheet('표 1');
-  assert.ok(summary && changes && tableSheet, 'the report keeps its summary, changes and table sheets');
-  return { summary, changes, tableSheet };
+  const beforeSheet = workbook.getWorksheet('표 1 (수정 전)');
+  const afterSheet = workbook.getWorksheet('표 1 (수정 후)');
+  assert.ok(summary && changes && beforeSheet && afterSheet, 'the report keeps its summary, changes and before/after table sheets');
+  return { summary, changes, beforeSheet, afterSheet };
 }
 
 function expectedCellPosition(row: number, column: number) {
@@ -273,7 +275,7 @@ async function assertFourChangedCells(result: WordCompareResult, label: string) 
   assert.equal(result.summary.added, 0, `${label}: summary.added`);
   assert.equal(result.summary.deleted, 0, `${label}: summary.deleted`);
 
-  const { summary, changes, tableSheet } = await reportOf(result);
+  const { summary, changes, beforeSheet, afterSheet } = await reportOf(result);
   assert.equal(summary.getCell(REPORT_LABELS.summaryChanged).value, 4, `${label}: summary sheet content changes`);
   assert.equal(changes.rowCount, 5, `${label}: one header plus four table change rows`);
 
@@ -290,11 +292,11 @@ async function assertFourChangedCells(result: WordCompareResult, label: string) 
     const beforeCell = row.getCell(REPORT_LABELS.before);
     const afterCell = row.getCell(REPORT_LABELS.after);
     for (const run of runsOf(beforeCell)) {
-      if (run.font?.strike) assert.equal(run.font.color?.argb, 'FF0000FF', `${label}: deleted run color`);
+      if (run.font?.strike) assert.equal(run.font.color?.argb, DELETED_RUN_COLOR, `${label}: deleted run color`);
       assert.notEqual(run.font?.bold, true, `${label}: the before side never carries added styling`);
     }
     for (const run of runsOf(afterCell)) {
-      if (run.font?.bold) assert.equal(run.font.color?.argb, 'FFFF0000', `${label}: added run color`);
+      if (run.font?.bold) assert.equal(run.font.color?.argb, ADDED_RUN_COLOR, `${label}: added run color`);
       assert.notEqual(run.font?.strike, true, `${label}: the after side never carries deleted styling`);
     }
   });
@@ -312,26 +314,26 @@ async function assertFourChangedCells(result: WordCompareResult, label: string) 
   let deletedRuns = 0;
   let addedRuns = 0;
   for (const edit of EDITS) {
-    const beforeCell = tableSheet.getCell(3 + edit.row, 1 + edit.column);
-    const afterCell = tableSheet.getCell(3 + edit.row, 6 + edit.column);
-    assert.equal(fillArgb(beforeCell), SOLID_CHANGED, `${label}: before cell ${edit.row}:${edit.column} fill`);
-    assert.equal(fillArgb(afterCell), SOLID_CHANGED, `${label}: after cell ${edit.row}:${edit.column} fill`);
+    const beforeCell = beforeSheet.getCell(3 + edit.row, 1 + edit.column);
+    const afterCell = afterSheet.getCell(3 + edit.row, 1 + edit.column);
+    assert.equal(fillArgb(beforeCell), SOLID_CHANGED_BEFORE, `${label}: before cell ${edit.row}:${edit.column} fill`);
+    assert.equal(fillArgb(afterCell), SOLID_CHANGED_AFTER, `${label}: after cell ${edit.row}:${edit.column} fill`);
     changedFills += 2;
     assert.equal(plain(beforeCell.value), edit.before, `${label}: before text ${edit.row}:${edit.column}`);
     assert.equal(plain(afterCell.value), edit.after, `${label}: after text ${edit.row}:${edit.column}`);
     if (edit.before === '') {
       assert.equal(runsOf(beforeCell).length, 0, `${label}: the empty table cell has no styled run`);
     }
-    if (styledRun(beforeCell, 'strike', 'FF0000FF')) deletedRuns += 1;
-    if (styledRun(afterCell, 'bold', 'FFFF0000')) addedRuns += 1;
+    if (styledRun(beforeCell, 'strike', DELETED_RUN_COLOR)) deletedRuns += 1;
+    if (styledRun(afterCell, 'bold', ADDED_RUN_COLOR)) addedRuns += 1;
   }
   assert.equal(changedFills, 8, `${label}: both sides of four changed cells are filled`);
   assert.ok(deletedRuns >= 1 && addedRuns >= 1, `${label}: deleted and inserted runs are styled (${deletedRuns}/${addedRuns})`);
 
   // Unchanged cells stay plain: no solid fill, no diff font.
   for (const [row, column] of [[1, 0], [4, 1], [5, 0]] as const) {
-    const beforeCell = tableSheet.getCell(3 + row, 1 + column);
-    const afterCell = tableSheet.getCell(3 + row, 6 + column);
+    const beforeCell = beforeSheet.getCell(3 + row, 1 + column);
+    const afterCell = afterSheet.getCell(3 + row, 1 + column);
     assert.equal(fillArgb(beforeCell), undefined, `${label}: unchanged before ${row}:${column} has no fill`);
     assert.equal(fillArgb(afterCell), undefined, `${label}: unchanged after ${row}:${column} has no fill`);
     assert.equal(plain(beforeCell.value), BASE(row, column), `${label}: unchanged text`);
@@ -364,7 +366,7 @@ test('an added table row is reported in the Changes sheet, styled as added and c
   assert.equal(result.summary.added, 4, 'four added cells');
   assert.equal(result.summary.changed, 0, 'nothing else changed');
 
-  const { changes, tableSheet } = await reportOf(result);
+  const { changes, afterSheet } = await reportOf(result);
   assert.equal(changes.rowCount, 5, 'header plus four added-cell rows');
   changes.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
@@ -372,10 +374,9 @@ test('an added table row is reported in the Changes sheet, styled as added and c
     assert.equal(row.getCell(REPORT_LABELS.kind).text, '추가', 'added row kind');
   });
   for (let column = 0; column < COLUMNS; column += 1) {
-    const cell = tableSheet.getCell(3 + ROWS, 6 + column);
-    assert.equal(fillArgb(cell), SOLID_ADDED, `added cell ${column} fill`);
-    assert.equal(cell.font?.color?.argb, 'FFFF0000', `added cell ${column} font color`);
-    assert.equal(cell.font?.bold, true, `added cell ${column} bold`);
+    const cell = afterSheet.getCell(3 + ROWS, 1 + column);
+    assert.equal(fillArgb(cell), SOLID_CHANGED_AFTER, `added cell ${column} fill`);
+    assert.ok(runsOf(cell).some((run) => run.font?.color?.argb === ADDED_RUN_COLOR && run.font?.bold === true), `added cell ${column} is bold red in its runs`);
   }
   const targets = collectDocumentChangeTargets(result.views.document, result.tables);
   assert.equal(targets.length, 4, 'each added cell is its own change target');
@@ -389,7 +390,7 @@ test('a deleted table row is reported in the Changes sheet, styled as deleted an
   assert.equal(result.summary.deleted, 4, 'four deleted cells');
   assert.equal(result.summary.changed, 0, 'nothing else changed');
 
-  const { changes, tableSheet } = await reportOf(result);
+  const { changes, beforeSheet } = await reportOf(result);
   assert.equal(changes.rowCount, 5, 'header plus four deleted-cell rows');
   changes.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
@@ -397,10 +398,9 @@ test('a deleted table row is reported in the Changes sheet, styled as deleted an
     assert.equal(row.getCell(REPORT_LABELS.kind).text, '삭제', 'deleted row kind');
   });
   for (let column = 0; column < COLUMNS; column += 1) {
-    const cell = tableSheet.getCell(3 + ROWS, 1 + column);
-    assert.equal(fillArgb(cell), SOLID_DELETED, `deleted cell ${column} fill`);
-    assert.equal(cell.font?.color?.argb, 'FF0000FF', `deleted cell ${column} font color`);
-    assert.equal(cell.font?.strike, true, `deleted cell ${column} strike`);
+    const cell = beforeSheet.getCell(3 + ROWS, 1 + column);
+    assert.equal(fillArgb(cell), SOLID_CHANGED_BEFORE, `deleted cell ${column} fill`);
+    assert.ok(runsOf(cell).some((run) => run.font?.color?.argb === DELETED_RUN_COLOR && run.font?.strike === true), `deleted cell ${column} is blue struck through in its runs`);
   }
   const targets = collectDocumentChangeTargets(result.views.document, result.tables);
   assert.equal(targets.length, 4, 'each deleted cell is its own change target');
@@ -424,21 +424,21 @@ test('a DOCX table with gridSpan and vMerge keeps every row on the real 22-colum
   assert.equal(result.summary.added, 0, 'no added cells');
   assert.equal(result.summary.deleted, 0, 'no deleted cells');
 
-  const { changes, tableSheet } = await reportOf(result);
+  const { changes, beforeSheet, afterSheet } = await reportOf(result);
   assert.equal(changes.rowCount, MERGED_EDITS.length + 1, 'header plus one row per changed cell');
   const locations = MERGED_EDITS.map((_, index) => changes.getRow(index + 2).getCell(REPORT_LABELS.location).text);
   assert.deepEqual(locations, ['표 1 · 1행 8열', '표 1 · 1행 18열', '표 1 · 4행 7열'], 'changes use real grid columns');
 
-  const afterStartColumn = MERGED_WIDTH + 2;
   for (const edit of MERGED_EDITS) {
-    const beforeCell = tableSheet.getCell(3 + edit.row, 1 + edit.column);
-    const afterCell = tableSheet.getCell(3 + edit.row, afterStartColumn + edit.column);
+    const beforeCell = beforeSheet.getCell(3 + edit.row, 1 + edit.column);
+    const afterCell = afterSheet.getCell(3 + edit.row, 1 + edit.column);
     assert.equal(plain(beforeCell.value), edit.before, `before ${edit.row}:${edit.column} text`);
     assert.equal(plain(afterCell.value), edit.after, `after ${edit.row}:${edit.column} text`);
-    assert.equal(fillArgb(beforeCell), SOLID_CHANGED, `before ${edit.row}:${edit.column} fill`);
-    assert.equal(fillArgb(afterCell), SOLID_CHANGED, `after ${edit.row}:${edit.column} fill`);
+    assert.equal(fillArgb(beforeCell), SOLID_CHANGED_BEFORE, `before ${edit.row}:${edit.column} fill`);
+    assert.equal(fillArgb(afterCell), SOLID_CHANGED_AFTER, `after ${edit.row}:${edit.column} fill`);
   }
-  assert.equal(fillArgb(tableSheet.getCell(3, 1)), undefined, 'the merged header cell keeps no change fill');
+  // This synthetic table declares no w:shd/w:tblHeader, so the unchanged master cell keeps no fill.
+  assert.equal(fillArgb(beforeSheet.getCell(3, 1)), undefined, 'the merged header cell keeps no change fill');
 
   const targets = collectDocumentChangeTargets(result.views.document, result.tables);
   assert.deepEqual(

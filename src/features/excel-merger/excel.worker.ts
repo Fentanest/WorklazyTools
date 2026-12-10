@@ -21,6 +21,7 @@ import type {
   MergeMode,
   SheetNameRule,
   WordCompareResult,
+  WordExcelReportOptions,
 } from "./types";
 
 // Some stream-based ExcelJS CSV paths expect the complete browser process shim.
@@ -97,13 +98,19 @@ worker.onmessage = async (event: MessageEvent) => {
     }
 
     if (event.data.type === "word-report") {
-      const buffer = await buildWordReport(event.data.result as WordCompareResult, currentLanguage, progress);
+      const buffer = await buildWordReport(
+        event.data.result as WordCompareResult,
+        currentLanguage,
+        progress,
+        event.data.options as WordExcelReportOptions | undefined,
+      );
       worker.postMessage({ type: "result", result: buffer }, [buffer]);
       return;
     }
 
     if (event.data.type === "word-reports") {
       const results = event.data.results as WordCompareResult[];
+      const options = event.data.options as WordExcelReportOptions | undefined;
       const buffers: ArrayBuffer[] = [];
       for (let index = 0; index < results.length; index += 1) {
         const result = results[index];
@@ -114,7 +121,7 @@ worker.onmessage = async (event: MessageEvent) => {
             Math.round(segmentStart + (value / 100) * segmentSize),
             `[${index + 1}/${results.length}] ${result.beforeName} ↔ ${result.afterName} · ${message}`,
           );
-        }));
+        }, options));
       }
       worker.postMessage({ type: "result", result: buffers }, buffers);
       return;
