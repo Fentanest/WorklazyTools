@@ -4,7 +4,7 @@ import type { DocumentCompareSessionValue, DocumentPairResult } from "./document
 import { documentFileKey, stripDocumentExtension } from "./filePairs.ts";
 
 type CompareSettings = Pick<DocumentCompareSessionValue,
-  "webOutput" | "excelOutput" | "trackedOutput" | "rewriteRevisionAuthor" | "revisionAuthor" |
+  "webOutput" | "excelOutput" | "trackedOutput" | "excelTableSheetScope" | "rewriteRevisionAuthor" | "revisionAuthor" |
   "formattingMask" | "formatting" | "tables" | "metadata">;
 
 type TransferResult = Omit<DocumentPairResult, "reportUrl" | "trackedUrl" | "originalBeforeUrl" | "originalAfterUrl">;
@@ -17,13 +17,13 @@ export interface DocumentCompareSnapshot extends CompareSettings {
 }
 
 export function createDocumentCompareSnapshot(session: DocumentCompareSessionValue): DocumentCompareSnapshot {
-  const { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput,
+  const { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
     rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata } = session;
   const results = session.results.map(pair => {
     const { reportUrl, trackedUrl, originalBeforeUrl, originalAfterUrl, ...data } = pair;
     return data;
   });
-  return { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput,
+  return { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
     rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, results };
 }
 

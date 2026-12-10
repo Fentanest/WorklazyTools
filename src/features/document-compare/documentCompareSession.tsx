@@ -5,7 +5,7 @@ import { defaultFormattingMask, type FormattingMask } from "./formattingMask";
 import { createContext, type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 
-import type { WordCompareResult } from "../excel-merger/types";
+import type { WordCompareResult, WordExcelTableSheetScope } from "../excel-merger/types";
 import { documentFileKey } from "./filePairs";
 import { useComparisonResults } from "./useComparisonResults";
 
@@ -41,6 +41,8 @@ export interface DocumentCompareSessionValue {
   setExcelOutput: Dispatch<SetStateAction<boolean>>;
   trackedOutput: boolean;
   setTrackedOutput: Dispatch<SetStateAction<boolean>>;
+  excelTableSheetScope: WordExcelTableSheetScope;
+  setExcelTableSheetScope: Dispatch<SetStateAction<WordExcelTableSheetScope>>;
   rewriteRevisionAuthor: boolean;
   setRewriteRevisionAuthor: Dispatch<SetStateAction<boolean>>;
   revisionAuthor: string;
@@ -76,6 +78,7 @@ export function DocumentCompareSessionProvider() {
   const [webOutput, setWebOutput] = useState(true);
   const [excelOutput, setExcelOutput] = useState(true);
   const [trackedOutput, setTrackedOutput] = useState(true);
+  const [excelTableSheetScope, setExcelTableSheetScope] = useState<WordExcelTableSheetScope>("changed-only");
   // On by default (2026-10-25 user decision): existing revisions are accepted first, so reject-all in Word returns
   // the original and the web view compares clean versions. The user's own files are never changed.
   const [rewriteRevisionAuthor, setRewriteRevisionAuthor] = useState(true);
@@ -104,6 +107,7 @@ export function DocumentCompareSessionProvider() {
       setWebOutput(snapshot.webOutput);
       setExcelOutput(snapshot.excelOutput);
       setTrackedOutput(snapshot.trackedOutput);
+      setExcelTableSheetScope(snapshot.excelTableSheetScope ?? "changed-only");
       setRewriteRevisionAuthor(snapshot.rewriteRevisionAuthor);
       setRevisionAuthor(snapshot.revisionAuthor);
       setFormattingMask(snapshot.formattingMask);
@@ -144,6 +148,8 @@ export function DocumentCompareSessionProvider() {
     setExcelOutput,
     trackedOutput,
     setTrackedOutput,
+    excelTableSheetScope,
+    setExcelTableSheetScope,
     rewriteRevisionAuthor,
     setRewriteRevisionAuthor,
     revisionAuthor,
