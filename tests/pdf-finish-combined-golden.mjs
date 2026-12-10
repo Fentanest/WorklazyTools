@@ -144,7 +144,6 @@ async function startModuleServer() {
   const port = await availablePort();
   const vite = await createServer({
     root,
-    envFile: false,
     logLevel: "error",
     server: { host: "127.0.0.1", port, strictPort: true },
     plugins: [{
