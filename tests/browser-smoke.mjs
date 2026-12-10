@@ -1110,11 +1110,12 @@ async function testWordCompare(page, fixtures, tempDir) {
     throw new Error(`Comments were not shown at their anchored paragraph: ${commentParagraphLocations.join(", ")}`);
   }
 
-  const allContentRowCount = await page.$$('[data-testid="document-page-view"] [role="row"][data-document-kind]').then((items) => items.length);
   const changesOnlyToggle = await page.$('[data-testid="document-result-toolbar"] button[aria-label="바뀐 곳만 보기"]');
   if (!changesOnlyToggle) throw new Error("Changes-only toggle was not rendered on the document tab.");
   await changesOnlyToggle.evaluate((button) => button.click());
-  await page.waitForFunction((previousCount) => document.querySelectorAll("[data-testid='document-page-view'] [role='row'][data-document-kind]").length < previousCount, {}, allContentRowCount);
+  await page.waitForFunction(() =>
+    document.querySelectorAll("[data-testid='document-page-view'] [role='row'][data-document-kind='unchanged']").length === 0
+    && document.querySelectorAll("[data-testid='document-page-view'] [role='row'][data-document-kind='fold']").length > 0);
   const filteredKinds = await page.$$eval('[data-testid="document-page-view"] [role="row"][data-document-kind]', (items) => items.map((item) => ({ kind: item.getAttribute("data-document-kind"), table: item.hasAttribute("data-table-block") })));
   if (filteredKinds.some(({ kind }) => kind === "unchanged")) throw new Error("Unchanged paragraphs remained after enabling changes-only view.");
   if (!filteredKinds.some(({ kind }) => kind === "fold")) throw new Error("The fold band for unchanged paragraphs did not appear in changes-only view.");
