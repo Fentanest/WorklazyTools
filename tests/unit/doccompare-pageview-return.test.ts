@@ -29,14 +29,25 @@ function loadTranspiledModule(relativePath: string, globals: Record<string, unkn
   return exports as any;
 }
 
-function createDocumentHandoffHarness(initialHref: string) {
+function createDocumentHandoffHarness(initialHref: string, options: { crossOriginIsolated?: boolean } = {}) {
   const storage = new Map<string, string>();
+  const localMap = new Map<string, string>();
   const records = new Map<string, any>();
   const locationState = { href: initialHref };
+  const windowState = {
+    crossOriginIsolated: Boolean(options.crossOriginIsolated),
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
   const sessionStorage = {
     getItem: (key: string) => storage.get(key) ?? null,
     setItem: (key: string, value: string) => { storage.set(key, value); },
     removeItem: (key: string) => { storage.delete(key); },
+  };
+  const localStorage = {
+    getItem: (key: string) => localMap.get(key) ?? null,
+    setItem: (key: string, value: string) => { localMap.set(key, value); },
+    removeItem: (key: string) => { localMap.delete(key); },
   };
   const indexedDB = {
     open: () => {
@@ -94,14 +105,12 @@ function createDocumentHandoffHarness(initialHref: string) {
   const mod = loadTranspiledModule("src/app/documentHandoff.ts", {
     location: locationState,
     sessionStorage,
+    localStorage,
     indexedDB,
     IDBKeyRange: { upperBound: (value: number) => value },
-    window: {
-      setTimeout: () => 1,
-      clearTimeout: () => {},
-    },
+    window: windowState,
   });
-  return { mod, locationState, storage, records };
+  return { mod, locationState, windowState, storage, localMap, records };
 }
 
 test("canonicalDestination normalizes only trailing slashes while keeping origin, query, and hash strict", () => {
@@ -153,6 +162,57 @@ test("documentHandoff restores staged payload across a trailing-slash redirect a
   assert.deepEqual(restored, payload);
   assert.equal(h.records.size, 0);
   assert.equal(h.storage.size, 0);
+  assert.equal(h.localMap.size, 0);
+});
+
+test("documentHandoff bridges COOP isolated return via localStorage even when BCG #1 holds a stale sessionStorage token", async () => {
+  const h = createDocumentHandoffHarness("https://worklazy.net/ko/tools/document-compare/page-view/?pair=1", {
+    crossOriginIsolated: true,
+  });
+  const payload = { results: [{ pairNumber: 1 }], beforeFiles: ["before.docx"] };
+  const staged = await h.mod.stageDocumentHandoff(
+    "document-compare",
+    "https://worklazy.net/ko/tools/document-compare",
+    payload,
+    () => true,
+  );
+  assert.equal(staged, true);
+  assert.equal(h.records.size, 1);
+  assert.equal(h.localMap.size, 1);
+
+  // Simulate Chromium returning to non-isolated BCG #1:
+  // crossOriginIsolated becomes false and sessionStorage reverts to the stale
+  // pre-isolation token pointing at /page-view/?pair=1, while localStorage is shared.
+  h.windowState.crossOriginIsolated = false;
+  h.storage.set(
+    "worklazy-document-transition:document-compare",
+    JSON.stringify({
+      id: "stale-bcg1-token",
+      destination: "https://worklazy.net/ko/tools/document-compare/page-view/?pair=1",
+      expiresAt: Date.now() + 30_000,
+    }),
+  );
+  h.locationState.href = "https://worklazy.net/ko/tools/document-compare/";
+
+  assert.equal(h.mod.hasDocumentHandoff("document-compare"), true);
+  const restored = await h.mod.takeDocumentHandoff("document-compare");
+  assert.deepEqual(restored, payload);
+  assert.equal(h.records.size, 0);
+  assert.equal(h.storage.get("worklazy-document-transition:document-compare"), undefined);
+  assert.equal(h.localMap.get("worklazy-document-transition:document-compare"), undefined);
+
+  // Expired localStorage token is cleaned up by purgeExpiredDocumentHandoffs
+  h.localMap.set(
+    "worklazy-document-transition:document-compare",
+    JSON.stringify({
+      id: "expired-token",
+      destination: "https://worklazy.net/ko/tools/document-compare/",
+      expiresAt: Date.now() - 1_000,
+    }),
+  );
+  assert.equal(h.mod.hasDocumentHandoff("document-compare"), false);
+  await h.mod.purgeExpiredDocumentHandoffs();
+  assert.equal(h.localMap.size, 0);
 });
 
 test("PageView renders cancel guidance with retry button after cancellation and notes Word cell tinting", async () => {
