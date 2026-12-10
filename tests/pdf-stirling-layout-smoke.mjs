@@ -1,3 +1,4 @@
+import { startOwnedPreview, stopOwnedPreview } from './helpers/owned-preview.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
@@ -9,23 +10,17 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
-
-const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4273';
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const port = Number(process.env.PDF_STIRLING_TEST_PORT ?? '4273');
+const base = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
 const errors = [], external = [];
-context.route('**/*', route => {
-  const url = new URL(route.request().url());
-  if (url.origin === new URL(base).origin || ['blob:', 'data:'].includes(url.protocol)) return route.continue();
-  external.push(url.href); return route.abort();
-});
-const page = await context.newPage();
-page.on('pageerror', error => errors.push(error.message));
-page.on('framenavigated', frame => { if (frame === page.mainFrame()) console.log('navigated:', frame.url()); });
-page.setDefaultTimeout(120_000);
+let server;
+let browser;
+let page;
 
 async function convert(path, selection, format, imageMode) {
   const bytes = await page.evaluate(async ({ path, selection, format, imageMode }) => {
@@ -49,6 +44,19 @@ async function convert(path, selection, format, imageMode) {
 }
 
 try {
+  if (!process.env.TEST_BASE_URL) server = await startDevServer();
+  browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === new URL(base).origin || ['blob:', 'data:'].includes(url.protocol)) return route.continue();
+    external.push(url.href); return route.abort();
+  });
+  page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) console.log('navigated:', frame.url()); });
+  page.setDefaultTimeout(120_000);
+
   await page.goto(base + '/en/tools/pdf-converter/pdf-to-document/');
   await page.locator('input[type=file]').waitFor();
   await page.evaluate(() => {
@@ -469,7 +477,18 @@ try {
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
   console.log('stirling layout: editable table text with vector borders; complete-page fallback for OCR/annotation, rotated, reflected and clipped content; scan and high-resolution preservation; timeout, cancellation, disposal and retry; no external requests or page errors');
-} finally { await browser.close(); }
+} finally {
+  await browser?.close();
+  if (server) await stopServer(server);
+}
+
+async function startDevServer() {
+  return startOwnedPreview({ repositoryRoot, port, mode: 'dev', timeoutMs: 60_000 });
+}
+
+async function stopServer(child) {
+  await stopOwnedPreview(child);
+}
 
 function countColor(png, match) {
   let count = 0;

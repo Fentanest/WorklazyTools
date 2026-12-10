@@ -24,11 +24,12 @@ const artifactDirectory = path.resolve(process.env.PDF_STAMP_ARTIFACTS || "/tmp/
 if (!Number.isInteger(browserPort) || browserPort < 1 || browserPort > 65_535) throw new Error(`PDF_STAMP_TEST_PORT is invalid: ${process.env.PDF_STAMP_TEST_PORT}.`);
 await fs.mkdir(artifactDirectory, { recursive: true });
 
+const stampRgb = Object.freeze([214, 26, 45]);
 const stamp = new PNG({ width: 160, height: 80 });
 for (let index = 0; index < stamp.data.length; index += 4) {
-  stamp.data[index] = 214;
-  stamp.data[index + 1] = 26;
-  stamp.data[index + 2] = 45;
+  stamp.data[index] = stampRgb[0];
+  stamp.data[index + 1] = stampRgb[1];
+  stamp.data[index + 2] = stampRgb[2];
   stamp.data[index + 3] = 255;
 }
 const stampBytes = PNG.sync.write(stamp);
@@ -351,7 +352,14 @@ function redBox(image) {
   for (let y = 0; y < image.height; y += 1) {
     for (let x = 0; x < image.width; x += 1) {
       const offset = (y * image.width + x) * 4;
-      if (image.data[offset] <= 160 || image.data[offset + 1] >= 105 || image.data[offset + 2] >= 110) continue;
+      // Match only pixels close to the golden stamp color (214, 26, 45) so the
+      // coral selection outline and resize handle (--brand #e8502f = 232, 80, 47)
+      // on the live preview do not expand the measured stamp box.
+      if (
+        Math.abs(image.data[offset] - stampRgb[0]) > 30
+        || Math.abs(image.data[offset + 1] - stampRgb[1]) > 25
+        || Math.abs(image.data[offset + 2] - stampRgb[2]) > 25
+      ) continue;
       count += 1;
       minX = Math.min(minX, x);
       minY = Math.min(minY, y);

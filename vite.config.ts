@@ -40,6 +40,11 @@ export default defineConfig({
       "@": bundleSourceRoot ? path.join(bundleSourceRoot, "src") : fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  // Pre-bundle module-worker dependencies up front in dev so cold-cache runs do
+  // not discover them mid-conversion and trigger an HMR full reload.
+  optimizeDeps: {
+    include: ["pptxgenjs", "@rhwp/core", "pdfjs-dist", "tesseract.js"],
+  },
   worker: {
     plugins: () => [browserNodePolyfills(), verifiedRuntimeWasmPlugin()],
     rollupOptions: {
