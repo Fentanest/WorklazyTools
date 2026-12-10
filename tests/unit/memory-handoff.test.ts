@@ -529,11 +529,11 @@ test("error document navigation prevents the shell sentinel pop; normal cleanup 
   const source = ts.createSourceFile("AppShell.tsx", readFileSync("src/components/AppShell.tsx", "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let effect = "";
   const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && node.expression.getText(source) === "useEffect" && node.arguments[0]?.getText(source).includes("else if (!unsavedActive && guardEntryRef.current)")) effect = node.arguments[0].getText(source);
+    if (ts.isCallExpression(node) && node.expression.getText(source) === "useEffect" && node.arguments[0]?.getText(source).includes("else if (!backSentinelActive && guardEntryRef.current)")) effect = node.arguments[0].getText(source);
     ts.forEachChild(node, visit);
   }; visit(source); assert.ok(effect);
   let pending = true, backs = 0;
-  const context = { leavingRef: { current: false }, unsavedActive: false, guardOpen: false, guardEntryRef: { current: true }, guardKeyRef: { current: "old" }, skipPopRef: { current: false }, location: { key: "old" }, window: { history: { back() { backs++; } } }, isErrorDocumentNavigationPending: () => pending };
+  const context = { leavingRef: { current: false }, backSentinelActive: false, guardOpen: false, guardEntryRef: { current: true }, guardKeyRef: { current: "old" }, skipPopRef: { current: false }, location: { key: "old" }, window: { history: { back() { backs++; } } }, isErrorDocumentNavigationPending: () => pending };
   const js = ts.transpileModule(`globalThis.effect=(${effect});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(js, context); (context as any).effect();
   assert.equal(backs, 0); assert.equal(context.guardEntryRef.current, true);

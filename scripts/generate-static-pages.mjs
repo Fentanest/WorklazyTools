@@ -71,6 +71,7 @@ const localizedRoutes = [...coreDirectRoutes, ...videoChildRoutes,"", "tools", .
 const videoRoute = "tools/video-studio";
 const officeAppRoute = "tools/office-editor/app";
 const excelPreserveRoute = "tools/excel-merger/xls-preserve";
+const comparePageViewRoute = "tools/document-compare/page-view";
 const retiredCompareRoutes = ["tools/word-compare", "tools/hwp-compare"];
 const retiredTextMergerRoute = "tools/text-merger";
 
@@ -109,6 +110,18 @@ for (const language of languages) {
 const unprefixedExcelPreserveDirectory = path.join(outputDirectory, excelPreserveRoute);
 await fs.mkdir(unprefixedExcelPreserveDirectory, { recursive: true });
 await fs.writeFile(path.join(unprefixedExcelPreserveDirectory, "index.html"), renderExcelPreserveApp(sourceHtml, "ko"));
+
+if (COMPARISON_PORT_PUBLIC) {
+  for (const language of languages) {
+    const directory = path.join(outputDirectory, language, comparePageViewRoute);
+    await fs.mkdir(directory, { recursive: true });
+    await fs.writeFile(path.join(directory, "index.html"), renderComparePageViewApp(sourceHtml, language));
+  }
+} else {
+  for (const language of languages) {
+    await fs.rm(path.join(outputDirectory, language, comparePageViewRoute), { recursive: true, force: true });
+  }
+}
 
 await fs.writeFile(path.join(outputDirectory, "index.html"), renderLanding(sourceHtml));
 await fs.writeFile(path.join(outputDirectory, "404.html"), renderNotFound(sourceHtml));
@@ -158,8 +171,14 @@ if (VIDEO_STUDIO_PUBLIC) {
     await fs.writeFile(target, credentiallessCoiSource);
   }
 }
+const isolatedOfficeRoutes = [
+  officeAppRoute,
+  excelPreserveRoute,
+  "tools/pdf-converter/document-to-pdf",
+  ...(COMPARISON_PORT_PUBLIC ? [comparePageViewRoute] : []),
+];
 for (const language of languages) {
-  for (const isolatedRoute of [officeAppRoute, excelPreserveRoute, "tools/pdf-converter/document-to-pdf"]) {
+  for (const isolatedRoute of isolatedOfficeRoutes) {
     const target = path.join(outputDirectory, language, isolatedRoute, "coi-serviceworker.js");
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, officeCoiSourceText);
@@ -291,7 +310,7 @@ function relatedLinkItems(language, pathname) {
     .filter((target) => isComparisonPathPublished(target))
     .filter((target) => {
       if (!VIDEO_STUDIO_PUBLIC && target.startsWith("/tools/video-studio")) return false;
-      if (target === "/tools/office-editor/app" || target === "/tools/excel-merger/xls-preserve") return false;
+      if (target === "/tools/office-editor/app" || target === "/tools/excel-merger/xls-preserve" || target === "/tools/document-compare/page-view") return false;
       if (target === "/tools/word-compare" || target === "/tools/hwp-compare") return false;
       return true;
     });
@@ -440,6 +459,24 @@ function renderOfficeApp(template, language) {
     .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex, nofollow" />')
     .replace("</head>", `    ${head}\n  </head>`)
     .replace('<div id="root"></div>', `<div id="root"><main class="seo-static-fallback"><h1>${escapeHtml(isKo ? "오피스 편집 작업 화면을 준비하는 중" : "Preparing the office editor workspace")}</h1></main></div>`);
+}
+
+function renderComparePageViewApp(template, language) {
+  const isKo = language === "ko";
+  const title = isKo ? "문서 비교 원본 쪽 보기 | Worklazy Tools" : "Document Comparison Original Page View | Worklazy Tools";
+  const canonical = absolute(language, "tools/document-compare");
+  const head = [
+    `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+    `<meta name="worklazy-office-isolation" content="document-scope" />`,
+    `<script>globalThis.coi={quiet:true};</script>`,
+    `<script data-worklazy-office-isolation src="./coi-serviceworker.js"></script>`,
+  ].join("\n    ");
+  return template
+    .replace(/<html[^>]*>/, `<html lang="${language}">`)
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
+    .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex, nofollow" />')
+    .replace("</head>", `    ${head}\n  </head>`)
+    .replace('<div id="root"></div>', `<div id="root"><main class="seo-static-fallback"><h1>${escapeHtml(isKo ? "문서 비교 원본 쪽 보기 준비 중" : "Preparing document comparison original page view")}</h1></main></div>`);
 }
 
 function renderExcelPreserveApp(template, language) {

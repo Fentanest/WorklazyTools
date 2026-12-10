@@ -309,7 +309,7 @@ for (const language of ["ko", "en"]) {
       }
       if (!fallback.includes("<ol>") || (fallback.match(/<ol>(.*?)<\/ol>/)?.[1].match(/<li>/g) ?? []).length !== 3) throw new Error(`${filePath} lacks the three steps.`);
     }
-    const unpublished = ["tools/office-editor/app", "tools/excel-merger/xls-preserve", "tools/word-compare", "tools/hwp-compare", "tools/text-merger"];
+    const unpublished = ["tools/office-editor/app", "tools/excel-merger/xls-preserve", "tools/document-compare/page-view", "tools/word-compare", "tools/hwp-compare", "tools/text-merger"];
     if (!VIDEO_STUDIO_PUBLIC) unpublished.push("tools/video-studio");
     if (!COMPARISON_PORT_PUBLIC) unpublished.push(...COMPARISON_TOOL_IDS.map((id) => `tools/${id}`));
     for (const route of unpublished) {
@@ -425,6 +425,29 @@ for (const language of ["ko", "en"]) {
     || html.includes('rel="alternate" hreflang=')
     || html.includes("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) {
     throw new Error(`${filePath} does not keep the XLS preservation workspace noindex, isolated, canonicalized only to its localized Excel Merger guide, excluded from hreflang, and free of ad code.`);
+  }
+}
+if (COMPARISON_PORT_PUBLIC) {
+  for (const language of ["ko", "en"]) {
+    const filePath = path.join("dist", language, "tools", "document-compare", "page-view", "index.html");
+    const html = await fs.readFile(filePath, "utf8");
+    const expectedCanonical = `https://worklazy.net/${language}/tools/document-compare/`;
+    if (!html.includes('name="robots" content="noindex, nofollow"')
+      || !html.includes('name="worklazy-office-isolation" content="document-scope"')
+      || !html.includes('data-worklazy-office-isolation')
+      || !html.includes('./coi-serviceworker.js')
+      || !html.includes(`<link rel="canonical" href="${expectedCanonical}" />`)
+      || html.includes('rel="alternate" hreflang=')
+      || html.includes("pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) {
+      throw new Error(`${filePath} does not keep the document comparison page-view workspace noindex, isolated, canonicalized only to its localized Document Compare guide, excluded from hreflang, and free of ad code.`);
+    }
+  }
+} else {
+  for (const language of ["ko", "en"]) {
+    const pageViewRoot = path.join("dist", language, "tools", "document-compare", "page-view");
+    if (await fs.stat(pageViewRoot).then(() => true, () => false)) {
+      throw new Error(`Unpublished document comparison page-view output remains: ${pageViewRoot}`);
+    }
   }
 }
 {
@@ -574,8 +597,13 @@ const [officeThread, officeThreadSource] = await Promise.all([
 if (officeThread.length !== 4397 || !officeThread.equals(officeThreadSource)) {
   throw new Error("The pinned office command bridge is missing or does not match the current source.");
 }
+const isolatedWorkerRoutes = [
+  ["tools", "office-editor", "app"],
+  ["tools", "excel-merger", "xls-preserve"],
+  ...(COMPARISON_PORT_PUBLIC ? [["tools", "document-compare", "page-view"]] : []),
+];
 for (const language of ["ko", "en"]) {
-  for (const isolatedRoute of [["tools", "office-editor", "app"], ["tools", "excel-merger", "xls-preserve"]]) {
+  for (const isolatedRoute of isolatedWorkerRoutes) {
     const officeIsolationPath = path.join("dist", language, ...isolatedRoute, "coi-serviceworker.js");
     const [officeIsolationWorker, officeIsolationText] = await Promise.all([fs.stat(officeIsolationPath), fs.readFile(officeIsolationPath, "utf8")]);
     if (officeIsolationWorker.size < 1_000 || !officeIsolationText.includes("caches.match(request)") || !officeIsolationText.includes("vendor\\/zetaoffice")
@@ -642,6 +670,8 @@ if (manifest.display !== "standalone" || manifest.scope !== "./" || manifest.sta
 if (!serviceWorker.includes('addEventListener("install"') || !serviceWorker.includes('addEventListener("fetch"')
   || !serviceWorker.includes('Cross-Origin-Embedder-Policy') || !serviceWorker.includes('Cross-Origin-Opener-Policy')
   || !serviceWorker.includes('Cross-Origin-Resource-Policy') || !serviceWorker.includes('vendor\\/zetaoffice')
+  || !serviceWorker.includes('tools\\/document-compare\\/page-view') || !serviceWorker.includes('vendor\\/libreoffice-converter')
+  || serviceWorker.includes('document-compare\\/results')
   || !serviceWorker.includes('event.request.destination === "worker"') || !serviceWorker.includes('event.request.destination === "sharedworker"')
   || installIcon180.size < 5_000 || installIcon192.size < 5_000 || installIcon512.size < 10_000) {
   throw new Error("The mobile web app service worker or install icons are incomplete.");
@@ -655,7 +685,7 @@ if (!robots.includes("Sitemap:")) throw new Error("robots.txt does not point to 
 if (!notFound.includes('name="robots" content="noindex, nofollow"') || !notFound.includes('id="root"')) throw new Error("GitHub Pages SPA 404 fallback is missing or indexable.");
 if (!robots.includes("https://worklazy.net/sitemap.xml")) throw new Error("robots.txt does not use the custom root domain.");
 if (sitemap.includes("/worklazytools/")) throw new Error("sitemap.xml still contains the repository subpath.");
-if (sitemap.includes("/tools/office-editor/app/") || sitemap.includes("/tools/excel-merger/xls-preserve/") || sitemap.includes("/tools/word-compare/") || sitemap.includes("/tools/hwp-compare/") || sitemap.includes("/tools/text-merger/")) throw new Error("sitemap.xml contains a workspace or retired route.");
+if (sitemap.includes("/tools/office-editor/app/") || sitemap.includes("/tools/excel-merger/xls-preserve/") || sitemap.includes("/tools/document-compare/page-view/") || sitemap.includes("/tools/word-compare/") || sitemap.includes("/tools/hwp-compare/") || sitemap.includes("/tools/text-merger/")) throw new Error("sitemap.xml contains a workspace or retired route.");
 if (!VIDEO_STUDIO_PUBLIC && sitemap.includes("/tools/video-studio/")) throw new Error("sitemap.xml contains unpublished Video Studio routes.");
 if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"')) throw new Error("sitemap.xml is missing multilingual alternate links.");
 
@@ -683,7 +713,7 @@ if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"
     }
     const guids = items.map((item) => item.querySelector("guid")?.textContent?.trim() ?? "");
     if (guids.some((guid, index) => guid !== itemLinks[index])) throw new Error(`${rssPath} guid must equal the canonical item link.`);
-    for (const forbidden of ["tools/pdf-editor/convert/", "tools/pdf-editor/ocr/", "tools/pdf-editor/image-to-pdf/", "tools/pdf-editor/pdf-to-image/", "/error/", "tools/office-editor/app/", "tools/excel-merger/xls-preserve/", "tools/word-compare/", "tools/hwp-compare/", "tools/text-merger/"]) {
+    for (const forbidden of ["tools/pdf-editor/convert/", "tools/pdf-editor/ocr/", "tools/pdf-editor/image-to-pdf/", "tools/pdf-editor/pdf-to-image/", "/error/", "tools/office-editor/app/", "tools/excel-merger/xls-preserve/", "tools/document-compare/page-view/", "tools/word-compare/", "tools/hwp-compare/", "tools/text-merger/"]) {
       if (rss.includes(`/${language}/${forbidden.replace(/^\//, "")}`)) throw new Error(`${rssPath} contains excluded address ${forbidden}.`);
     }
     if (!VIDEO_STUDIO_PUBLIC && rss.includes("/tools/video-studio/")) throw new Error(`${rssPath} contains unpublished video routes.`);

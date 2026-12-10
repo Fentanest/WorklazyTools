@@ -5,7 +5,13 @@ import { revealShellFocus, revealShellTab } from "../app/shellFocus";
 import { GUIDE_FRAGMENT } from "../app/guideFragment";
 import { FileDropProvider } from "./FileDropProvider";
 import { isVideoDirectPath, videoParentAssetUrl } from "../features/video-studio/videoDirectPaths";
-import { isRedactorDocument, isRedactorPath } from "../app/redactorIsolation";
+import {
+  hasIsolatedBackHandler,
+  invokeIsolatedBackHandler,
+  isRedactorDocument,
+  isRedactorPath,
+  subscribeIsolatedBackHandler,
+} from "../app/redactorIsolation";
 import { VIDEO_STUDIO_PUBLIC, documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { stripSiteBasePath, withSiteBasePath } from "../app/siteBasePath";
@@ -138,11 +144,15 @@ export function AppShell() {
   const [, setGuardTick] = useState(0);
   useEffect(() => subscribeUnsavedWork(() => setGuardTick((tick) => tick + 1)), []);
   const unsavedActive = hasUnsavedWork();
+  const [hasIsolatedBack, setHasIsolatedBack] = useState(() => hasIsolatedBackHandler());
+  useEffect(() => subscribeIsolatedBackHandler(() => setHasIsolatedBack(hasIsolatedBackHandler())), []);
+  const backSentinelActive = unsavedActive || hasIsolatedBack;
   const pendingActionRef = useRef<(() => void) | null>(null);
   const leaveAfterPopRef = useRef<(() => void) | null>(null);
   const [guardOpen, setGuardOpen] = useState(false);
   const guardEntryRef = useRef(false);
   const guardKeyRef = useRef<string | null>(null);
+  const guardIdxRef = useRef<number | null>(null);
   const skipPopRef = useRef(false);
   // Set while a confirmed "leave" is in flight so the sentinel effect below
   // neither re-pushes a guard entry nor pops one under the navigation.
@@ -161,10 +171,11 @@ export function AppShell() {
     pendingIsBackRef.current = false;
     leavingRef.current = false;
     setGuardOpen(false);
-    if (hasUnsavedWork() && !guardEntryRef.current) {
+    if ((hasUnsavedWork() || hasIsolatedBackHandler()) && !guardEntryRef.current) {
       window.history.pushState({ ...window.history.state, worklazyUnsavedGuard: true }, "", window.location.href);
       guardEntryRef.current = true;
       guardKeyRef.current = location.key;
+      guardIdxRef.current = typeof window.history.state?.idx === "number" ? window.history.state.idx : null;
     }
   }, [location.key]);
 
@@ -207,10 +218,11 @@ export function AppShell() {
       restoreLastOneShotSafeTarget();
       leavingRef.current = false;
       setGuardTick(tick => tick + 1);
-      if (hasUnsavedWork() && !guardEntryRef.current) {
+      if ((hasUnsavedWork() || hasIsolatedBackHandler()) && !guardEntryRef.current) {
         window.history.pushState({ ...window.history.state, worklazyUnsavedGuard: true }, "", window.location.href);
         guardEntryRef.current = true;
         guardKeyRef.current = location.key;
+        guardIdxRef.current = typeof window.history.state?.idx === "number" ? window.history.state.idx : null;
       }
     };
     try {
@@ -286,23 +298,26 @@ export function AppShell() {
 
   useEffect(() => {
     if (leavingRef.current || isErrorDocumentNavigationPending()) return;
-    if (unsavedActive && !guardOpen) {
+    if (backSentinelActive && !guardOpen) {
       // Keep a guard entry at the top of the stack (also after exempt
       // same-scope navigations, which push real entries above it) so Back is
       // always intercepted first and silent removal only ever pops our own
       // same-URL entry.
       if (!guardEntryRef.current || guardKeyRef.current !== location.key) {
-        window.history.pushState({ ...window.history.state, worklazyUnsavedGuard: true }, "", window.location.href);
+        if (!window.history.state?.worklazyUnsavedGuard) {
+          window.history.pushState({ ...window.history.state, worklazyUnsavedGuard: true }, "", window.location.href);
+        }
         guardEntryRef.current = true;
         guardKeyRef.current = location.key;
+        guardIdxRef.current = typeof window.history.state?.idx === "number" ? window.history.state.idx : null;
       }
-    } else if (!unsavedActive && guardEntryRef.current) {
+    } else if (!backSentinelActive && guardEntryRef.current) {
       guardEntryRef.current = false;
       guardKeyRef.current = null;
       skipPopRef.current = true;
       window.history.back();
     }
-  }, [unsavedActive, guardOpen, location.key]);
+  }, [backSentinelActive, guardOpen, location.key]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -314,8 +329,17 @@ export function AppShell() {
         return;
       }
       if (!guardEntryRef.current) return;
+      const prevGuardIdx = guardIdxRef.current;
       guardEntryRef.current = false;
       guardKeyRef.current = null;
+      guardIdxRef.current = null;
+      const nextIdx = typeof window.history.state?.idx === "number" ? window.history.state.idx : null;
+      if (prevGuardIdx !== null && nextIdx !== null && nextIdx > prevGuardIdx) return;
+      if (hasIsolatedBackHandler()) {
+        leavingRef.current = true;
+        if (invokeIsolatedBackHandler()) return;
+        leavingRef.current = false;
+      }
       if (hasUnsavedWork()) {
         pendingActionRef.current = () => {
           window.history.back();
@@ -341,7 +365,9 @@ export function AppShell() {
   const redactorDocument = isRedactorDocument();
   useEffect(() => { if (import.meta.env.PROD && redactorActive !== redactorDocument) window.location.replace(window.location.href); }, [redactorActive, redactorDocument]);
   const videoStudioActive = VIDEO_STUDIO_PUBLIC && isVideoDirectPath(location.pathname, import.meta.env.BASE_URL);
-  const officeEditorAppActive = normalizedPath === "/tools/office-editor/app" || normalizedPath === "/tools/pdf-converter/document-to-pdf";
+  const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
+    || normalizedPath === "/tools/pdf-converter/document-to-pdf"
+    || normalizedPath === "/tools/document-compare/page-view";
   const excelPreserveActive = normalizedPath === "/tools/excel-merger/xls-preserve";
   const [videoControllerReady, setVideoControllerReady] = useState(false);
   const [videoIsolationFailed, setVideoIsolationFailed] = useState(false);

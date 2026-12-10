@@ -125,6 +125,7 @@ export function App() {
           <Route path="tools/document-compare" element={<PublishedComparison id="document-compare"><DocumentCompareSessionProvider /></PublishedComparison>}>
             <Route index element={<LazyToolRoute label="Document compare"><DocumentComparePage /></LazyToolRoute>} />
             <Route path="results/:pairNumber" element={<LazyToolRoute label="Document comparison results"><DocumentCompareResultPage /></LazyToolRoute>} />
+            <Route path="page-view" element={<LazyToolRoute label="Document comparison results"><DocumentCompareResultPage isolatedPageView /></LazyToolRoute>} />
           </Route>
           <Route path="tools/pdf-compare" element={<PublishedComparison id="pdf-compare"><LazyToolRoute label="PDF compare"><PdfComparePage /></LazyToolRoute></PublishedComparison>} />
           <Route path="tools/hwp-editor" element={<LazyToolRoute label="HWP editor"><HwpEditorPage /></LazyToolRoute>} />

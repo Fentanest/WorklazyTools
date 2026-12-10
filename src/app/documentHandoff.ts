@@ -1,7 +1,8 @@
 const DATABASE = "worklazy-document-transition";
 const STORE = "handoffs";
 const TTL_MS = 30_000;
-export type DocumentHandoffOwner = "document-compare" | "hwp-editor";
+const DOCUMENT_HANDOFF_OWNERS = ["document-compare", "hwp-editor"] as const;
+export type DocumentHandoffOwner = (typeof DOCUMENT_HANDOFF_OWNERS)[number];
 
 interface HandoffToken {
   id: string;
@@ -43,14 +44,46 @@ async function transact<T>(action: (store: IDBObjectStore, result: (value: T) =>
   } finally { db.close(); }
 }
 
-function readToken(owner: DocumentHandoffOwner): HandoffToken | undefined {
+export function canonicalDestination(href: string): string {
   try {
-    const raw = sessionStorage.getItem(tokenKey(owner));
-    if (!raw) return undefined;
+    const url = new URL(href);
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    return `${url.origin}${pathname}${url.search}${url.hash}`;
+  } catch {
+    return href;
+  }
+}
+
+function parseMatchingToken(raw: string | null): HandoffToken | undefined {
+  if (!raw) return undefined;
+  try {
     const token = JSON.parse(raw);
-    return typeof token.id === "string" && token.destination === location.href
-      && Number.isFinite(token.expiresAt) ? token : undefined;
-  } catch { return undefined; }
+    return typeof token.id === "string"
+      && typeof token.destination === "string"
+      && canonicalDestination(token.destination) === canonicalDestination(location.href)
+      && Number.isFinite(token.expiresAt)
+      && Date.now() < token.expiresAt
+      ? token
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function readTokenFrom(storage: Storage | undefined, key: string): HandoffToken | undefined {
+  if (!storage) return undefined;
+  try {
+    return parseMatchingToken(storage.getItem(key));
+  } catch {
+    return undefined;
+  }
+}
+
+function readToken(owner: DocumentHandoffOwner): HandoffToken | undefined {
+  const key = tokenKey(owner);
+  const fromSession = readTokenFrom(typeof sessionStorage !== "undefined" ? sessionStorage : undefined, key);
+  if (fromSession) return fromSession;
+  return readTokenFrom(typeof localStorage !== "undefined" ? localStorage : undefined, key);
 }
 
 // The synchronous boot check has no side effects, including in Strict Mode.
@@ -72,7 +105,19 @@ export async function stageDocumentHandoff<T>(
       return false;
     }
     // Only a random capability and the destination enter tab storage.
-    sessionStorage.setItem(tokenKey(owner), JSON.stringify(token));
+    const key = tokenKey(owner);
+    const raw = JSON.stringify(token);
+    sessionStorage.setItem(key, raw);
+    // Leaving a COOP-isolated browsing context group in Chromium restores the
+    // previous group's stale sessionStorage, so mirror the 30s one-shot
+    // capability token in same-origin localStorage for the return handoff.
+    if (typeof window !== "undefined" && window.crossOriginIsolated) {
+      try {
+        if (typeof localStorage !== "undefined") localStorage.setItem(key, raw);
+      } catch {
+        // Fall back to sessionStorage when localStorage is unavailable.
+      }
+    }
   } catch (error) {
     await transact<void>(store => { store.delete(token.id); });
     throw error;
@@ -84,21 +129,51 @@ export async function stageDocumentHandoff<T>(
 export async function takeDocumentHandoff<T>(owner: DocumentHandoffOwner): Promise<T | undefined> {
   const token = readToken(owner);
   if (!token) return Promise.resolve(undefined);
-  sessionStorage.removeItem(tokenKey(owner));
+  const key = tokenKey(owner);
+  try {
+    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(key);
+  } catch { /* ignore */ }
+  try {
+    if (typeof localStorage !== "undefined") localStorage.removeItem(key);
+  } catch { /* ignore */ }
   // Claim and delete in one read/write transaction so two documents cannot
   // consume the same payload. Return it only after the delete commits.
   return transact<T | undefined>((store, result) => {
     const request = store.get(token.id);
     request.onsuccess = () => {
       const record: HandoffRecord<T> | undefined = request.result;
-      if (!record || record.owner !== owner || record.destination !== token.destination || record.expiresAt !== token.expiresAt) return;
+      if (
+        !record
+        || record.owner !== owner
+        || canonicalDestination(record.destination) !== canonicalDestination(location.href)
+        || record.expiresAt !== token.expiresAt
+      ) return;
       store.delete(token.id);
       if (Date.now() < record.expiresAt) result(record.payload);
     };
   });
 }
 
+function purgeExpiredLocalStorageTokens() {
+  if (typeof localStorage === "undefined") return;
+  const now = Date.now();
+  for (const owner of DOCUMENT_HANDOFF_OWNERS) {
+    const key = tokenKey(owner);
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const token = JSON.parse(raw);
+      if (!Number.isFinite(token?.expiresAt) || now >= token.expiresAt) {
+        localStorage.removeItem(key);
+      }
+    } catch {
+      try { localStorage.removeItem(key); } catch { /* ignore */ }
+    }
+  }
+}
+
 export function purgeExpiredDocumentHandoffs(): Promise<void> {
+  purgeExpiredLocalStorageTokens();
   return transact<void>(store => {
     const request = store.index("expiresAt").openKeyCursor(IDBKeyRange.upperBound(Date.now()));
     request.onsuccess = () => {
@@ -111,19 +186,28 @@ export function purgeExpiredDocumentHandoffs(): Promise<void> {
 }
 
 let transferredOwner: DocumentHandoffOwner | undefined;
+let transferResetTimer: number | undefined;
 
 export function navigateWithDocumentHandoff(owner: DocumentHandoffOwner, navigate: () => void) {
   transferredOwner = owner;
+  if (transferResetTimer !== undefined) window.clearTimeout(transferResetTimer);
   try {
     navigate();
   } finally {
-    // Beforeunload may dispatch after the navigation call returns.
-    window.setTimeout(() => { transferredOwner = undefined; }, 0);
+    // Beforeunload may dispatch asynchronously after location.assign() or history.back().
+    transferResetTimer = window.setTimeout(() => {
+      transferredOwner = undefined;
+      transferResetTimer = undefined;
+    }, 1_500);
   }
 }
 
 export function takeTransferredDocumentOwner() {
   const owner = transferredOwner;
   transferredOwner = undefined;
+  if (transferResetTimer !== undefined) {
+    window.clearTimeout(transferResetTimer);
+    transferResetTimer = undefined;
+  }
   return owner;
 }

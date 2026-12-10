@@ -17,17 +17,25 @@ export interface DocumentCompareSnapshot extends CompareSettings {
   results: TransferResult[];
   /** Display-only wide-table preference carried across the results handoff when known. */
   wideTableLayoutMode?: WideTableLayoutMode;
+  /** Originating URL to restore when leaving an isolated page-view document via Back. */
+  returnUrl?: string;
 }
 
-export function createDocumentCompareSnapshot(session: DocumentCompareSessionValue): DocumentCompareSnapshot {
+export function createDocumentCompareSnapshot(
+  session: DocumentCompareSessionValue,
+  options?: { returnUrl?: string },
+): DocumentCompareSnapshot {
   const { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
     rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, wideTableLayoutMode } = session;
   const results = session.results.map(pair => {
     const { reportUrl, trackedUrl, originalBeforeUrl, originalAfterUrl, ...data } = pair;
     return data;
   });
-  return { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
-    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, results, wideTableLayoutMode };
+  return {
+    beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
+    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, results, wideTableLayoutMode,
+    ...(options?.returnUrl ? { returnUrl: options.returnUrl } : {}),
+  };
 }
 
 export function comparisonPair(snapshot: Pick<DocumentCompareSnapshot, "beforeFiles" | "afterFiles" | "passwords">, index: number): DocumentFilePair {

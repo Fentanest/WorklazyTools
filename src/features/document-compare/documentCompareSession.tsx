@@ -62,6 +62,8 @@ export interface DocumentCompareSessionValue {
   replaceResults: (results: DocumentPairResult[]) => void;
   updateResult: (pairNumber: number, update: (current: DocumentPairResult) => DocumentPairResult) => void;
   clearResults: () => void;
+  /** Originating result URL carried across the isolated page-view handoff for Back navigation. */
+  isolatedReturnUrl?: string;
   /** Work that continues after the results are shown (tracked DOCX files); aborted when a new
    * comparison starts, the results are cleared or the tool is left. */
   adoptBackground: (controller: AbortController | undefined) => void;
@@ -71,9 +73,27 @@ export interface DocumentCompareSessionValue {
 
 const DocumentCompareSessionContext = createContext<DocumentCompareSessionValue | null>(null);
 
+const OFFICE_ISOLATION_WAIT_TIMEOUT_MS = 4_000;
+
+function isOfficeIsolationReloadExhausted(): boolean {
+  try {
+    const navEntry = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (navEntry?.type !== "reload") return false;
+    const script = document.querySelector<HTMLScriptElement>('script[data-worklazy-office-isolation][src]');
+    if (!script) return false;
+    const reloadKey = `worklazy_coi_reload:${new URL(script.src, window.location.href).pathname}`;
+    const reloadTarget = `${window.location.pathname}${window.location.search}`;
+    const used = sessionStorage.getItem(reloadKey);
+    return used === reloadTarget || used === `chunk:${reloadTarget}`;
+  } catch {
+    return false;
+  }
+}
+
 export function DocumentCompareSessionProvider() {
   const language = useAppLanguage();
   const [restoring, setRestoring] = useState(() => hasDocumentHandoff("document-compare"));
+  const [isolationWaitElapsed, setIsolationWaitElapsed] = useState(false);
   const restoreRequest = useRef<Promise<DocumentCompareSnapshot | undefined>>(undefined);
   const [beforeFiles, setBeforeFiles] = useState<File[]>([]);
   const [afterFiles, setAfterFiles] = useState<File[]>([]);
@@ -96,15 +116,30 @@ export function DocumentCompareSessionProvider() {
   const [formatting, setFormatting] = useState(true);
   const [tables, setTables] = useState(true);
   const [metadata, setMetadata] = useState(true);
+  const [isolatedReturnUrl, setIsolatedReturnUrl] = useState<string | undefined>(undefined);
   const { results, replaceResults, clearResults: clearComparisonResults } = useComparisonResults<DocumentPairResult>();
   const background = useRef<AbortController | undefined>(undefined);
   const adoptBackground = useCallback((controller: AbortController | undefined) => { if (background.current !== controller) background.current?.abort(); background.current = controller; }, []);
   const releaseBackground = useCallback((controller: AbortController) => { if (background.current === controller) background.current = undefined; }, []);
   useEffect(() => () => background.current?.abort(), []);
   const updateResult = useCallback((pairNumber: number, update: (current: DocumentPairResult) => DocumentPairResult) => replaceResults((current) => current.map((item) => item.pairNumber === pairNumber ? update(item) : item)), [replaceResults]);
-  const clearResults = useCallback(() => { adoptBackground(undefined); clearComparisonResults(); }, [adoptBackground, clearComparisonResults]);
+  const clearResults = useCallback(() => { adoptBackground(undefined); clearComparisonResults(); setIsolatedReturnUrl(undefined); }, [adoptBackground, clearComparisonResults]);
   useEffect(() => {
     if (!restoring) return;
+    // Wait until the document-scoped COI bootstrap finishes reloading so the
+    // one-shot IndexedDB handoff token is not consumed before isolation is ready.
+    // Fall back after a bounded timeout (or immediately when SW/reload is unavailable)
+    // so blocked-SW environments never hang on the restoring placeholder.
+    const shouldWaitForIsolation = !isolationWaitElapsed
+      && Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+      && !window.crossOriginIsolated
+      && window.isSecureContext
+      && "serviceWorker" in navigator
+      && !isOfficeIsolationReloadExhausted();
+    if (shouldWaitForIsolation) {
+      const timer = window.setTimeout(() => setIsolationWaitElapsed(true), OFFICE_ISOLATION_WAIT_TIMEOUT_MS);
+      return () => window.clearTimeout(timer);
+    }
     let active = true;
     restoreRequest.current ??= takeDocumentHandoff<DocumentCompareSnapshot>("document-compare");
     void restoreRequest.current.then(snapshot => {
@@ -124,6 +159,7 @@ export function DocumentCompareSessionProvider() {
       setFormatting(snapshot.formatting);
       setTables(snapshot.tables);
       setMetadata(snapshot.metadata);
+      setIsolatedReturnUrl(snapshot.returnUrl);
       replaceResults(restored);
       if (restored.some(pair => pair.trackedStatus === "pending")) {
         const controller = new AbortController();
@@ -139,7 +175,7 @@ export function DocumentCompareSessionProvider() {
         setRestoring(false);
       });
     return () => { active = false; };
-  }, [adoptBackground, language, releaseBackground, replaceResults, restoring, setWideTableLayoutMode, updateResult]);
+  }, [adoptBackground, isolationWaitElapsed, language, releaseBackground, replaceResults, restoring, setWideTableLayoutMode, updateResult]);
 
   if (restoring) return <div data-ad-unavailable="true" className="tool-route-loading" role="status">
     {language === "ko" ? "비교 결과를 여는 중입니다." : "Opening comparison results."}
@@ -178,6 +214,7 @@ export function DocumentCompareSessionProvider() {
     replaceResults,
     updateResult,
     clearResults,
+    isolatedReturnUrl,
     adoptBackground,
     releaseBackground,
   }}><Outlet /></DocumentCompareSessionContext.Provider>;

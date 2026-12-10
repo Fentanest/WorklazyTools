@@ -15,7 +15,7 @@ export function RouteSeo({ fallbackLanguage = defaultLanguage }: { fallbackLangu
     const path = normalizeSeoPath(location.pathname);
     const language = languageFromPath(path) ?? fallbackLanguage;
     const routePath = normalizeSeoPath(stripLanguagePrefix(path));
-    const isTemporaryResult = routePath.startsWith("/tools/document-compare/results/");
+    const isTemporaryResult = routePath.startsWith("/tools/document-compare/results/") || routePath === "/tools/document-compare/page-view";
     const isOfficeWorkspace = routePath === "/tools/office-editor/app";
     const isExcelPreserveWorkspace = routePath === "/tools/excel-merger/xls-preserve";
     const isUnavailableTool = isVideoUnavailablePath(routePath)||!isComparisonPathPublished(routePath);

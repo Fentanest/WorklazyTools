@@ -25,6 +25,17 @@ export function documentFamily(format: DocumentFormat): DocumentFamily | null {
   return null;
 }
 
+export async function isWordDocumentFile(file: File): Promise<boolean> {
+  try {
+    const format = sniffDocumentFormat(await file.arrayBuffer());
+    if (format === "docx" || format === "doc") return true;
+    if (format === "hwp" || format === "hwpx") return false;
+  } catch {
+    // Fall back to the file extension when bytes cannot be inspected.
+  }
+  return /\.(?:docx|doc)$/i.test(file.name);
+}
+
 export interface DocumentPairFormat {
   before: DocumentFormat;
   after: DocumentFormat;

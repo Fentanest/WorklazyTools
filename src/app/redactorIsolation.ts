@@ -10,11 +10,41 @@ export function isRedactorDocument() {
 }
 function isDedicatedWorkspacePath(pathname: string) {
   const route = stripSiteBasePath(pathname, import.meta.env.BASE_URL);
-  return route !== null && /^\/(?:ko\/|en\/)?tools\/(?:document-redactor|office-editor\/app|pdf-converter\/document-to-pdf|excel-merger\/xls-preserve)\/?$/.test(route);
+  return route !== null && /^\/(?:ko\/|en\/)?tools\/(?:document-redactor|office-editor\/app|pdf-converter\/document-to-pdf|excel-merger\/xls-preserve|document-compare\/page-view)\/?$/.test(route);
 }
 function isDedicatedWorkspaceDocument() {
   return Boolean(document.querySelector(`${REDACTOR_MARKER}, meta[name="worklazy-office-isolation"], meta[name="worklazy-excel-preserve-isolation"]`));
 }
+
+let isolatedReturnHandler: ((target: URL) => boolean) | undefined;
+export function setIsolatedReturnHandler(handler: ((target: URL) => boolean) | undefined) {
+  isolatedReturnHandler = handler;
+}
+
+let isolatedBackHandler: (() => boolean) | undefined;
+const isolatedBackListeners = new Set<() => void>();
+
+export function setIsolatedBackHandler(handler: (() => boolean) | undefined) {
+  if (isolatedBackHandler === handler) return;
+  isolatedBackHandler = handler;
+  for (const listener of isolatedBackListeners) listener();
+}
+
+export function hasIsolatedBackHandler(): boolean {
+  return Boolean(isolatedBackHandler);
+}
+
+export function invokeIsolatedBackHandler(): boolean {
+  return isolatedBackHandler ? isolatedBackHandler() : false;
+}
+
+export function subscribeIsolatedBackHandler(listener: () => void): () => void {
+  isolatedBackListeners.add(listener);
+  return () => {
+    isolatedBackListeners.delete(listener);
+  };
+}
+
 export function installRedactorNavigation() {
   // Capture before React Router handles links so dedicated CSP/COEP documents
   // are entered directly, without mounting a transient SPA work screen.
@@ -25,6 +55,12 @@ export function installRedactorNavigation() {
     const target = new URL(anchor.href, location.href);
     if (target.origin !== location.origin || !(isDedicatedWorkspaceDocument() || isDedicatedWorkspacePath(target.pathname))) return;
     if (target.href === location.href) return;
+    if (isDedicatedWorkspaceDocument() && isDedicatedWorkspacePath(target.pathname) && target.pathname.replace(/\/+$/, "") === location.pathname.replace(/\/+$/, "")) return;
+    if (isolatedReturnHandler?.(target)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     event.preventDefault(); event.stopImmediatePropagation(); location.assign(target.href);
   }, true);
   window.addEventListener('pageshow', event => {
