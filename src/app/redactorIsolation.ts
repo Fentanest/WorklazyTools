@@ -10,7 +10,7 @@ export function isRedactorDocument() {
 }
 function isDedicatedWorkspacePath(pathname: string) {
   const route = stripSiteBasePath(pathname, import.meta.env.BASE_URL);
-  return route !== null && /^\/(?:ko\/|en\/)?tools\/(?:document-redactor|office-editor\/app|pdf-converter\/document-to-pdf|excel-merger\/xls-preserve)\/?$/.test(route);
+  return route !== null && /^\/(?:ko\/|en\/)?tools\/(?:document-redactor|office-editor\/app|pdf-converter\/document-to-pdf|excel-merger\/xls-preserve|document-compare\/page-view)\/?$/.test(route);
 }
 function isDedicatedWorkspaceDocument() {
   return Boolean(document.querySelector(`${REDACTOR_MARKER}, meta[name="worklazy-office-isolation"], meta[name="worklazy-excel-preserve-isolation"]`));
@@ -25,6 +25,7 @@ export function installRedactorNavigation() {
     const target = new URL(anchor.href, location.href);
     if (target.origin !== location.origin || !(isDedicatedWorkspaceDocument() || isDedicatedWorkspacePath(target.pathname))) return;
     if (target.href === location.href) return;
+    if (isDedicatedWorkspaceDocument() && isDedicatedWorkspacePath(target.pathname) && target.pathname.replace(/\/+$/, "") === location.pathname.replace(/\/+$/, "")) return;
     event.preventDefault(); event.stopImmediatePropagation(); location.assign(target.href);
   }, true);
   window.addEventListener('pageshow', event => {

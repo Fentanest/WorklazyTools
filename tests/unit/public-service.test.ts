@@ -85,3 +85,22 @@ test("document to PDF waits for its own isolated document while other conversion
     assert.equal(documentReadiness(`/en/tools/pdf-converter/${mode}/`, noMarkers, false), "ready");
   }
 });
+
+test("document compare original page view requires its isolated document and allows only numeric pair query", () => {
+  const route = "/ko/tools/document-compare/page-view/";
+  assert.equal(documentReadiness(route, noMarkers, false), "navigation");
+  assert.equal(documentReadiness(route, noMarkers, true), "navigation");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, false), "isolation-pending");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, true), "isolation-pending");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, true, "", "https://worklazy.net/ko/tools/document-compare/page-view/coi-serviceworker.js"), "ready");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, true, "", "https://worklazy.net/service-worker.js"), "ready");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, true, "", "https://worklazy.net/worklazytools/ko/tools/document-compare/page-view/coi-serviceworker.js", "/worklazytools/"), "ready");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, true, "", "https://worklazy.net/worklazytools/service-worker.js", "/worklazytools/"), "ready");
+  assert.equal(documentReadiness(route, { ...noMarkers, office: true }, true, "", "https://worklazy.net/en/tools/office-editor/app/coi-serviceworker.js"), "isolation-pending");
+  assert.equal(safeAnalyticsPage(route)?.path, "/ko/tools/document-compare/page-view/");
+  assert.equal(safeAnalyticsPage(route, "?pair=1")?.path, "/ko/tools/document-compare/page-view/");
+  assert.equal(safeAnalyticsPage("/en/tools/document-compare/page-view/", "?pair=12")?.path, "/en/tools/document-compare/page-view/");
+  assert.equal(safeAnalyticsPage(route, "?pair=bad"), null);
+  assert.equal(safeAnalyticsPage(route, "?pair=1&file=secret.docx"), null);
+  assert.equal(safeAnalyticsPage(route, "?file=secret.docx"), null);
+});

@@ -25,6 +25,7 @@ test("AppShell keeps SEO, analytics, ad isolation, navigation, and redirect owne
   assert.match(appShellSource, /videoParentAssetUrl\(window\.location\.pathname/);
   assert.match(appShellSource, /function OfficeIsolationBoundary[\s\S]*?const target = new URL\(window\.location\.href\)[\s\S]*?target\.pathname = target\.pathname\.replace/);
   assert.match(appShellSource, /normalizedPath === "\/tools\/pdf-converter\/document-to-pdf"/);
+  assert.match(appShellSource, /normalizedPath === "\/tools\/document-compare\/page-view"/);
   assert.match(appShellSource, /target\.pathname = withSiteBasePath\(localizedPath\(language, "\/tools\/excel-merger\/xls-preserve\/"\), import\.meta\.env\.BASE_URL\)/);
   assert.match(appShellSource, /<aside className="sidebar glass-panel"/);
   assert.match(appShellSource, /<nav className="bottom-tabs glass-bar" aria-label=/);

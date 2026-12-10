@@ -2,6 +2,7 @@ import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { DocumentFieldNotes } from "../document-compare/DocumentFieldNotes";
 import { collectDocumentChangeTargets, type DocumentChangeTarget } from "../document-compare/documentChangeTargets";
+import { isWordDocumentFile } from "../document-compare/documentFormat";
 import { documentFileKey } from "../document-compare/filePairs";
 import { buildPageOverlayTargets } from "../document-compare/pageView/changeTargets";
 import { PageView } from "../document-compare/pageView/PageView";
@@ -87,6 +88,12 @@ export interface DocumentCompareResultPageProps {
     afterFiles: File[];
     passwords?: Record<string, string>;
   };
+  initialViewMode?: ResultViewMode;
+  pairNumberOverride?: number;
+  isolatedPageView?: boolean;
+  onRequestIsolatedPageView?: (pairNumber: number) => Promise<void>;
+  isolatedPageViewBusy?: boolean;
+  isolatedPageViewError?: string | null;
   extraActions?: (pair: DocumentCompareResultPair) => ReactNode;
   footer?: ReactNode;
 }
@@ -105,6 +112,12 @@ export function DocumentCompareResultPage({
   wideTableLayoutMode,
   onWideTableLayoutModeChange,
   sourceFiles,
+  initialViewMode = "table",
+  pairNumberOverride,
+  isolatedPageView = false,
+  onRequestIsolatedPageView,
+  isolatedPageViewBusy = false,
+  isolatedPageViewError = null,
   extraActions,
   footer,
 }: DocumentCompareResultPageProps) {
@@ -112,10 +125,12 @@ export function DocumentCompareResultPage({
   const L = (ko: string, en: string) => language === "en" ? en : ko;
   const localizedBasePath = useLocalizedPath(basePath);
   const { pairNumber: pairNumberParam } = useParams();
-  const pairNumber = Number(pairNumberParam);
+  const pairNumber = pairNumberOverride ?? Number(pairNumberParam);
   const pair = results.find((item) => item.pairNumber === pairNumber);
   const [resultTab, setResultTab] = useState<ResultTab>("document");
-  const [viewMode, setViewMode] = useState<ResultViewMode>("table");
+  const [viewMode, setViewMode] = useState<ResultViewMode>(initialViewMode);
+  const viewModeRequestRef = useRef(0);
+  const previousPairNumberRef = useRef(pairNumber);
   const [discoveredPageNumbersByPair, setDiscoveredPageNumbersByPair] = useState<Record<number, PageNumberMap>>({});
   const [showOnlyChanges, setShowOnlyChanges] = useState(false);
   const [mobileSide, setMobileSide] = useState<"before" | "after">("before");
@@ -190,9 +205,32 @@ export function DocumentCompareResultPage({
 
   const nav = useChangeNavigation(changeTargets, mobileSide, `${pairNumber}-${resultTab}`);
 
-  useEffect(() => setExpandedItemRanges([]), [pairNumberParam, resultTab, showOnlyChanges]);
-  useEffect(() => { setZoom(1); }, [pairNumberParam, resultTab]);
-  useEffect(() => { setViewMode("table"); }, [pairNumberParam]);
+  useEffect(() => setExpandedItemRanges([]), [pairNumber, resultTab, showOnlyChanges]);
+  useEffect(() => { setZoom(1); }, [pairNumber, resultTab]);
+  useEffect(() => {
+    if (previousPairNumberRef.current === pairNumber) return;
+    previousPairNumberRef.current = pairNumber;
+    viewModeRequestRef.current += 1;
+    setViewMode(initialViewMode);
+  }, [initialViewMode, pairNumber]);
+  const handleViewModeChange = useCallback((nextMode: ResultViewMode) => {
+    if (isolatedPageViewBusy) return;
+    const requestId = ++viewModeRequestRef.current;
+    if (nextMode === "page" && onRequestIsolatedPageView && !window.crossOriginIsolated && pair && pairBeforeFile && pairAfterFile) {
+      const targetPairNumber = pair.pairNumber;
+      void (async () => {
+        const isWord = await isWordDocumentFile(pairBeforeFile) || await isWordDocumentFile(pairAfterFile);
+        if (viewModeRequestRef.current !== requestId) return;
+        if (isWord) {
+          await onRequestIsolatedPageView(targetPairNumber);
+        } else {
+          setViewMode("page");
+        }
+      })();
+      return;
+    }
+    setViewMode(nextMode);
+  }, [isolatedPageViewBusy, onRequestIsolatedPageView, pair, pairAfterFile, pairBeforeFile]);
   const autoFoldLargeTables = useMemo(() => {
     let cells = 0;
     for (const table of tables) {
@@ -203,7 +241,7 @@ export function DocumentCompareResultPage({
     }
     return false;
   }, [tables]);
-  useEffect(() => setShowOnlyChanges(autoFoldLargeTables), [autoFoldLargeTables, pairNumberParam]);
+  useEffect(() => setShowOnlyChanges(autoFoldLargeTables), [autoFoldLargeTables, pairNumber]);
 
   const documentRows = useMemo(
     () => buildDocumentRows(areaPages, showOnlyChanges && resultTab === "document", expandedItemRanges),
@@ -313,16 +351,17 @@ export function DocumentCompareResultPage({
               ]}
             />
             {resultTab === "document" && pageViewAvailable && (
-              <div data-testid="document-view-mode">
+              <div className="inline-flex items-center gap-2" data-testid="document-view-mode">
                 <SegmentedControl
                   label={L("보기 방식", "View mode")}
                   value={viewMode}
-                  onChange={setViewMode}
+                  onChange={handleViewModeChange}
                   options={[
                     { value: "table", label: L("표 보기", "Table view") },
                     { value: "page", label: L("원본 쪽 보기", "Original page view") },
                   ]}
                 />
+                {isolatedPageViewBusy && <LoaderCircle className="animate-spin text-primary" size={16} aria-hidden="true" />}
               </div>
             )}
           </div>
@@ -332,6 +371,7 @@ export function DocumentCompareResultPage({
             <small className="whitespace-nowrap text-xs text-muted-foreground">{L(`${visibleItemIndexes.size}개 표시 · ${changedPages}개 변경`, `${visibleItemIndexes.size} shown · ${changedPages} changed`)}</small>
           </div>
         </div>
+        {isolatedPageViewError && <UtilityNotice className="mt-3" kind="error" role="alert">{isolatedPageViewError}</UtilityNotice>}
 
         <div className="word-result-mobile-switch mt-3" data-testid="document-mobile-side">
           <SegmentedControl label={L("표시할 문서", "Visible document")} value={mobileSide} onChange={setMobileSide} options={[
@@ -381,8 +421,8 @@ export function DocumentCompareResultPage({
       </Card>
 
       <nav className="mt-3.5 flex flex-wrap items-center justify-between gap-y-2" aria-label={L("다른 문서 쌍 비교 결과", "Other document-pair results")}>
-        {previous ? <Button render={<Link to={`${localizedBasePath}/results/${previous.pairNumber}`} />} variant="secondary" className="min-w-0 rounded-xl font-bold text-primary max-[720px]:whitespace-normal"><ArrowLeft size={15} /> {L(`${previous.pairNumber}번 비교`, `Comparison ${previous.pairNumber}`)}</Button> : <span />}
-        {next && <Button render={<Link to={`${localizedBasePath}/results/${next.pairNumber}`} />} variant="secondary" className="min-w-0 rounded-xl font-bold text-primary max-[720px]:whitespace-normal">{L(`${next.pairNumber}번 비교`, `Comparison ${next.pairNumber}`)} <ArrowRight size={15} /></Button>}
+        {previous ? <Button render={<Link to={isolatedPageView ? `${localizedBasePath}/page-view/?pair=${previous.pairNumber}` : `${localizedBasePath}/results/${previous.pairNumber}`} />} variant="secondary" className="min-w-0 rounded-xl font-bold text-primary max-[720px]:whitespace-normal"><ArrowLeft size={15} /> {L(`${previous.pairNumber}번 비교`, `Comparison ${previous.pairNumber}`)}</Button> : <span />}
+        {next && <Button render={<Link to={isolatedPageView ? `${localizedBasePath}/page-view/?pair=${next.pairNumber}` : `${localizedBasePath}/results/${next.pairNumber}`} />} variant="secondary" className="min-w-0 rounded-xl font-bold text-primary max-[720px]:whitespace-normal">{L(`${next.pairNumber}번 비교`, `Comparison ${next.pairNumber}`)} <ArrowRight size={15} /></Button>}
       </nav>
       {footer}
     </UtilityPage>

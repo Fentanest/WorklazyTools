@@ -30,7 +30,9 @@ export function documentReadiness(
   if (isVideoUnavailablePath(pathname)) return "unavailable";
   const path = stripLanguagePrefix(pathname).replace(/\/+$/, "") || "/";
   const redactor = path === "/tools/document-redactor";
-  const office = path === "/tools/office-editor/app" || path === "/tools/pdf-converter/document-to-pdf";
+  const office = path === "/tools/office-editor/app"
+    || path === "/tools/pdf-converter/document-to-pdf"
+    || path === "/tools/document-compare/page-view";
   const excel = path === "/tools/excel-merger/xls-preserve";
   if (redactor !== markers.redactor || office !== markers.office || excel !== markers.excel) return "navigation";
   if (office || excel) {
@@ -48,7 +50,7 @@ export function documentReadiness(
 }
 
 const ordinaryPages = new Set(["/", "/tools", "/about", "/privacy", "/terms", "/contact", "/licenses", "/error"]);
-const workspacePages = new Set(["/tools/office-editor/app", "/tools/excel-merger/xls-preserve"]);
+const workspacePages = new Set(["/tools/office-editor/app", "/tools/excel-merger/xls-preserve", "/tools/document-compare/page-view"]);
 export const toolFilterValues = {
   category: ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"],
   from: ["pdf", "image", "spreadsheet", "document", "hwp", "text", "audio"],
@@ -96,7 +98,8 @@ export function safeAnalyticsPage(pathname: string, search = "", hash = "") {
     || path === "/tools/market-calendar" && parseCalendarSelection(parameters) !== null
     || path === "/tools/text-tools" && parameters.size === 1 && parameters.get("tab") === "merge"
     || path === "/tools/office-editor" && parameters.size === 1 && parameters.get("guide") === "1"
-    || path === "/tools/excel-merger/xls-preserve" && [...parameters].every(([key, value]) => (key === "formula" || key === "format") && (value === "0" || value === "1")) && parameters.size <= 2;
+    || path === "/tools/excel-merger/xls-preserve" && [...parameters].every(([key, value]) => (key === "formula" || key === "format") && (value === "0" || value === "1")) && parameters.size <= 2
+    || path === "/tools/document-compare/page-view" && [...parameters].every(([key, value]) => key === "pair" && /^\d+$/.test(value)) && parameters.size <= 1;
   if (search && !allowed) return null;
   if (/^\/tools\/document-compare\/results\/\d+$/.test(path)) path = "/tools/document-compare/results";
   return { path: `/${language}${path === "/" ? "/" : path + "/"}`, title: `Worklazy Tools · ${path === "/" ? "home" : path.split("/").filter(Boolean).join(" · ")}` };

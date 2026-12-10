@@ -341,7 +341,9 @@ export function AppShell() {
   const redactorDocument = isRedactorDocument();
   useEffect(() => { if (import.meta.env.PROD && redactorActive !== redactorDocument) window.location.replace(window.location.href); }, [redactorActive, redactorDocument]);
   const videoStudioActive = VIDEO_STUDIO_PUBLIC && isVideoDirectPath(location.pathname, import.meta.env.BASE_URL);
-  const officeEditorAppActive = normalizedPath === "/tools/office-editor/app" || normalizedPath === "/tools/pdf-converter/document-to-pdf";
+  const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
+    || normalizedPath === "/tools/pdf-converter/document-to-pdf"
+    || normalizedPath === "/tools/document-compare/page-view";
   const excelPreserveActive = normalizedPath === "/tools/excel-merger/xls-preserve";
   const [videoControllerReady, setVideoControllerReady] = useState(false);
   const [videoIsolationFailed, setVideoIsolationFailed] = useState(false);
