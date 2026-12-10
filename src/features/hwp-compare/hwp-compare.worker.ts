@@ -575,7 +575,7 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
     grid,
     path,
     cellsByPos,
-    layout: buildTableLayout(document, section, parentPara, pathJson, target.cells, cellProperties, rowCount, colCount),
+    layout: buildTableLayout(document, story, section, parentPara, pathJson, target.cells, cellProperties, rowCount, colCount),
   };
 }
 
@@ -604,6 +604,7 @@ interface CellBbox {
  * "none" so consumers never treat placeholder 1s as real widths. */
 function buildTableLayout(
   document: HwpDocument,
+  story: TableStory,
   section: number,
   parentPara: number,
   pathJson: string,
@@ -612,8 +613,16 @@ function buildTableLayout(
   rowCount: number,
   colCount: number,
 ): WordTableLayout {
-  const tableProperties = safeJson<{ repeatHeader?: boolean }>(document.getTablePropertiesByPath(section, parentPara, pathJson), {});
-  const bboxes = safeJson<CellBbox[]>(document.getTableCellBboxesByPath(section, parentPara, pathJson), []);
+  // rhwp's path-based layout API only resolves body controls; header/footer tables
+  // are flattened to headerFooter text and are never rendered as WordTableComparison,
+  // so their path lookup throws. For those stories keep the layout facts empty instead
+  // of swallowing errors on the body path.
+  const tableProperties = story === "body"
+    ? safeJson<{ repeatHeader?: boolean }>(document.getTablePropertiesByPath(section, parentPara, pathJson), {})
+    : {};
+  const bboxes = story === "body"
+    ? safeJson<CellBbox[]>(document.getTableCellBboxesByPath(section, parentPara, pathJson), [])
+    : [];
 
   const cellsByRow = new Map<number, TableCellBox[]>();
   for (const cell of cells) {

@@ -1010,40 +1010,49 @@ async function testWordCompare(page, fixtures, tempDir) {
   const sectionValues = [];
   let hasBlueStrikethrough = false;
   let hasRedBold = false;
+  let hasSheetJumpLink = false;
   changesSheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
-    sectionValues.push(row.getCell(1).text);
-    const beforeRichText = row.getCell(3).value?.richText || [];
-    const afterRichText = row.getCell(4).value?.richText || [];
-    hasBlueStrikethrough ||= beforeRichText.some((part) => part.font?.strike && part.font?.color?.argb === "FF0000FF");
-    hasRedBold ||= afterRichText.some((part) => part.font?.bold && part.font?.color?.argb === "FFFF0000");
+    sectionValues.push(row.getCell(2).text);
+    const beforeRichText = row.getCell(6).value?.richText || [];
+    const afterRichText = row.getCell(7).value?.richText || [];
+    hasBlueStrikethrough ||= beforeRichText.some((part) => part.font?.strike && part.font?.color?.argb === "FF1D4ED8");
+    hasRedBold ||= afterRichText.some((part) => part.font?.bold && part.font?.color?.argb === "FFDC2626");
+    for (const column of [9, 10]) {
+      const value = row.getCell(column).value;
+      if (value && typeof value === "object" && "hyperlink" in value && String(value.hyperlink).startsWith("#")) hasSheetJumpLink = true;
+    }
   });
   if (!sectionValues.includes("메모")) throw new Error("Word comments were not classified as 메모 in the Excel report.");
   if (!sectionValues.includes("표")) throw new Error("Table changes were omitted from the Changes sheet.");
   if (!hasBlueStrikethrough || !hasRedBold) throw new Error("Word Excel report rich diff styles are missing.");
-  if (!changesSheet.getCell("C2").text.startsWith("1. ") || !changesSheet.getCell("D2").text.startsWith("1. ")) {
-    throw new Error(`Word list labels were not included in the Excel report: ${changesSheet.getCell("C2").text} / ${changesSheet.getCell("D2").text}`);
+  if (!hasSheetJumpLink) throw new Error("Changes sheet has no internal sheet-jump hyperlink for a table change.");
+  if (!changesSheet.getCell("F2").text.startsWith("1. ") || !changesSheet.getCell("G2").text.startsWith("1. ")) {
+    throw new Error(`Word list labels were not included in the Excel report: ${changesSheet.getCell("F2").text} / ${changesSheet.getCell("G2").text}`);
   }
 
-  const tableSheet = workbook.getWorksheet("표 1");
-  if (!tableSheet) throw new Error("Dedicated table comparison sheet was not created.");
-  if (tableSheet.getCell("A3").text !== "항목" || tableSheet.getCell("E3").text !== "항목" || tableSheet.getCell("F3").text !== "신규열") {
-    throw new Error("Before/after table grids were not laid out side by side.");
+  const beforeTableSheet = workbook.getWorksheet("표 1 (수정 전)");
+  const afterTableSheet = workbook.getWorksheet("표 1 (수정 후)");
+  if (!beforeTableSheet || !afterTableSheet) throw new Error("Separate before/after table sheets were not created.");
+  if (beforeTableSheet.getCell("A3").text !== "항목" || afterTableSheet.getCell("A3").text !== "항목" || afterTableSheet.getCell("B3").text !== "신규열") {
+    throw new Error(`Before/after table sheets did not keep each side's original shape: ${beforeTableSheet.getCell("A3").text} / ${afterTableSheet.getCell("A3").text} / ${afterTableSheet.getCell("B3").text}`);
   }
   let redAddedCells = 0;
   let blueDeletedCells = 0;
-  tableSheet.eachRow((row, rowNumber) => {
-    if (rowNumber < 3) return;
-    row.eachCell({ includeEmpty: false }, (cell) => {
-      const richText = cell.value?.richText || [];
-      const red = cell.font?.color?.argb === "FFFF0000" || richText.some((part) => part.font?.color?.argb === "FFFF0000");
-      const blue = cell.font?.color?.argb === "FF0000FF" || richText.some((part) => part.font?.color?.argb === "FF0000FF");
-      if (red) redAddedCells += 1;
-      if (blue) blueDeletedCells += 1;
+  for (const sheet of [beforeTableSheet, afterTableSheet]) {
+    sheet.eachRow((row, rowNumber) => {
+      if (rowNumber < 3) return;
+      row.eachCell({ includeEmpty: false }, (cell) => {
+        const richText = cell.value?.richText || [];
+        const red = cell.font?.color?.argb === "FFDC2626" || richText.some((part) => part.font?.color?.argb === "FFDC2626");
+        const blue = cell.font?.color?.argb === "FF1D4ED8" || richText.some((part) => part.font?.color?.argb === "FF1D4ED8");
+        if (red) redAddedCells += 1;
+        if (blue) blueDeletedCells += 1;
+      });
     });
-  });
+  }
   if (redAddedCells !== 8 || blueDeletedCells !== 0) {
-    throw new Error(`Smart table alignment produced false changes: red=${redAddedCells}, blue=${blueDeletedCells}`);
+    throw new Error(`Table sheets produced unexpected changes: red=${redAddedCells}, blue=${blueDeletedCells}`);
   }
 
   const trackedPath = path.join(tempDir, "word-tracked.docx");
@@ -1084,9 +1093,9 @@ async function testWordCompare(page, fixtures, tempDir) {
     cells: Array.from(table.rows).reduce((total, row) => total + row.cells.length, 0),
     gaps: table.querySelectorAll("td[aria-hidden='true']").length,
   })));
-  if (alignedTableShape[0]?.rows !== 5 || alignedTableShape[0]?.cells !== 20 || alignedTableShape[0]?.gaps !== 8
+  if (alignedTableShape[0]?.rows !== 4 || alignedTableShape[0]?.cells !== 12 || alignedTableShape[0]?.gaps !== 0
     || alignedTableShape[1]?.rows !== 5 || alignedTableShape[1]?.cells !== 20 || alignedTableShape[1]?.gaps !== 0) {
-    throw new Error(`Inserted table axes were not aligned in the web document view: ${JSON.stringify(alignedTableShape)}`);
+    throw new Error(`Web table view did not keep each side's original shape: ${JSON.stringify(alignedTableShape)}`);
   }
   if (!await page.$('[data-diff-kind="deleted"]') || !await page.$('[data-diff-kind="added"]')) {
     throw new Error("Inline deleted/inserted highlights were not rendered in the web comparison.");
@@ -1102,12 +1111,13 @@ async function testWordCompare(page, fixtures, tempDir) {
   }
 
   const allContentRowCount = await page.$$('[data-testid="document-page-view"] [role="row"][data-document-kind]').then((items) => items.length);
-  const fullContentToggle = await page.$('[data-testid="document-result-toolbar"] button[aria-label="내용 전체"]');
-  if (!fullContentToggle) throw new Error("Full-content toggle was not rendered on the document tab.");
-  await fullContentToggle.evaluate((button) => button.click());
+  const changesOnlyToggle = await page.$('[data-testid="document-result-toolbar"] button[aria-label="바뀐 곳만 보기"]');
+  if (!changesOnlyToggle) throw new Error("Changes-only toggle was not rendered on the document tab.");
+  await changesOnlyToggle.evaluate((button) => button.click());
   await page.waitForFunction((previousCount) => document.querySelectorAll("[data-testid='document-page-view'] [role='row'][data-document-kind]").length < previousCount, {}, allContentRowCount);
   const filteredKinds = await page.$$eval('[data-testid="document-page-view"] [role="row"][data-document-kind]', (items) => items.map((item) => ({ kind: item.getAttribute("data-document-kind"), table: item.hasAttribute("data-table-block") })));
-  if (filteredKinds.some(({ kind }) => kind === "unchanged")) throw new Error("Unchanged paragraphs remained after disabling full content.");
+  if (filteredKinds.some(({ kind }) => kind === "unchanged")) throw new Error("Unchanged paragraphs remained after enabling changes-only view.");
+  if (!filteredKinds.some(({ kind }) => kind === "fold")) throw new Error("The fold band for unchanged paragraphs did not appear in changes-only view.");
   if (!await page.$('[data-testid="document-page-view"] [role="row"][data-document-kind] [data-comment-kind]')) throw new Error("A changed paragraph's comment was hidden by the change filter.");
   if (!filteredKinds.some(({ table }) => table)) throw new Error("The changed table was hidden by the change filter.");
   const backHref = await page.$eval('[data-testid="document-result-back"]', (link) => link.getAttribute("href"));

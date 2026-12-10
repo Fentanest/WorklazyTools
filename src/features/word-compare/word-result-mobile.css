@@ -3,11 +3,11 @@
 /* ── 바뀐 곳 목록 ─────────────────────────────────────────── */
 .doc-cmp-changes {
   margin-top: 14px;
-  border: 1px solid var(--wl-border, #c8d1dc);
+  border: 1px solid var(--border, #c8d1dc);
   border-radius: 18px;
   overflow: hidden;
-  background: var(--wl-surface, #fff);
-  color: var(--wl-text, #101827);
+  background: var(--card, #fff);
+  color: var(--foreground, #101827);
 }
 .doc-cmp-changes-head {
   display: flex;
@@ -15,10 +15,10 @@
   justify-content: space-between;
   gap: 10px;
   padding: 10px 14px;
-  background: var(--wl-muted, #edf2f7);
+  background: var(--muted, #edf2f7);
 }
 .doc-cmp-changes-head h2 { margin: 0; font-size: 15px; font-weight: 800; }
-.doc-cmp-changes-head small { color: var(--wl-secondary, #56657c); }
+.doc-cmp-changes-head small { color: var(--muted-foreground, #56657c); }
 .doc-cmp-changes-list { position: relative; list-style: none; margin: 0; padding: 0; max-height: 206px; overflow: auto; }
 .doc-cmp-change-row {
   display: grid;
@@ -28,16 +28,16 @@
   width: 100%;
   padding: 6px 14px;
   border: 0;
-  border-top: 1px solid var(--wl-border, #c8d1dc);
+  border-top: 1px solid var(--border, #c8d1dc);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.doc-cmp-change-row:hover { background: var(--wl-muted, #edf2f7); }
-.doc-cmp-change-row[aria-current="true"] { background: var(--wl-soft, #ffedea); }
-.doc-cmp-change-no { font-weight: 800; color: var(--wl-secondary, #56657c); text-align: right; }
+.doc-cmp-change-row:hover { background: var(--muted, #edf2f7); }
+.doc-cmp-change-row[aria-current="true"] { background: var(--brand-soft, #ffedea); }
+.doc-cmp-change-no { font-weight: 800; color: var(--muted-foreground, #56657c); text-align: right; }
 .doc-cmp-chip {
   display: inline-block;
   font-size: 11px;
@@ -49,20 +49,20 @@
 }
 .doc-cmp-chip-added { background: #fde2e1; color: #9a211b; }
 .doc-cmp-chip-deleted { background: #dbe6ff; color: #1e3a8a; }
-.doc-cmp-chip-changed { background: var(--wl-infoBg, #e8f2ff); color: var(--wl-infoText, #174f91); }
+.doc-cmp-chip-changed { background: #e8f2ff; color: #174f91; }
 .doc-cmp-chip-format { background: #ede9fe; color: #5b21b6; }
 .doc-cmp-chip-comment { background: #fef3c7; color: #92400e; }
 .doc-cmp-chip-moved { background: #ccfbf1; color: #115e59; }
-.doc-cmp-chip-unchanged { background: var(--wl-muted, #edf2f7); color: var(--wl-secondary, #56657c); }
+.doc-cmp-chip-unchanged { background: var(--muted, #edf2f7); color: var(--muted-foreground, #56657c); }
 .doc-cmp-change-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-cmp-change-loc strong { font-size: 13px; }
-.doc-cmp-change-loc span { margin-left: 6px; font-size: 12px; color: var(--wl-secondary, #56657c); }
+.doc-cmp-change-loc span { margin-left: 6px; font-size: 12px; color: var(--muted-foreground, #56657c); }
 .doc-cmp-change-delta { font-family: "Noto Serif KR", serif; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc-cmp-change-delta del { color: #1d4ed8; background: rgba(59, 130, 246, .12); text-decoration: line-through; }
-.doc-cmp-change-delta ins { color: #dc2626; background: rgba(239, 68, 68, .1); font-weight: 800; text-decoration: none; }
-.doc-cmp-change-delta i { color: var(--wl-secondary, #56657c); font-style: normal; }
-.doc-cmp-change-arrow { margin: 0 6px; color: var(--wl-secondary, #56657c); font-family: sans-serif; }
-.doc-cmp-change-page { font-size: 12px; color: var(--wl-secondary, #56657c); text-align: right; }
+.doc-cmp-change-delta ins { color: #b91c1c; background: rgba(239, 68, 68, .1); font-weight: 800; text-decoration: none; }
+.doc-cmp-change-delta i { color: var(--muted-foreground, #56657c); font-style: normal; }
+.doc-cmp-change-arrow { margin: 0 6px; color: var(--muted-foreground, #56657c); font-family: sans-serif; }
+.doc-cmp-change-page { font-size: 12px; color: var(--muted-foreground, #56657c); text-align: right; }
 
 /* ── 도구 막대 ────────────────────────────────────────────── */
 .doc-cmp-zoom-btn {
@@ -79,7 +79,7 @@
   font-weight: 800;
   cursor: pointer;
 }
-.doc-cmp-zoom-btn:hover { background: var(--wl-surface, #fff); }
+.doc-cmp-zoom-btn:hover { background: var(--card, #fff); }
 .doc-cmp-zoom-fit { font-size: 12px; }
 
 /* ── 원본 비율 표 ─────────────────────────────────────────── */
@@ -89,7 +89,7 @@
   align-items: center;
   gap: 8px;
   margin: 8px 0 2px;
-  color: #6b7280;
+  color: #4b5563;
   font: 600 12px "Noto Sans KR", system-ui, sans-serif;
 }
 .doc-cmp-tcap .doc-cmp-scale { margin-left: auto; font-weight: 500; }
@@ -112,24 +112,24 @@
 }
 .doc-cmp-table .doc-cmp-th { background: #f3f5f8; text-align: center; font-weight: 700; }
 .doc-cmp-table .doc-cmp-num { text-align: right; }
-.doc-cmp-table .doc-cmp-cont { color: #9aa1ab; font-style: italic; }
+.doc-cmp-table .doc-cmp-cont { color: #525866; font-style: italic; }
 .doc-cmp-cell-before { background: #e6eeff !important; }
 .doc-cmp-cell-after { background: #ffe9e7 !important; }
 .doc-cmp-cell-format { background: #ede9fe !important; }
 .doc-cmp-del { color: #1d4ed8; background: rgba(59, 130, 246, .12); text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.doc-cmp-ins { color: #dc2626; background: rgba(239, 68, 68, .1); font-weight: 800; text-decoration: none; }
+.doc-cmp-ins { color: #b91c1c; background: rgba(239, 68, 68, .1); font-weight: 800; text-decoration: none; }
 .doc-cmp-cell-comments { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .doc-cmp-cell-comment { display: inline-flex; align-items: flex-start; gap: 4px; border-radius: 4px; background: #fef3c7; padding: 2px 6px; color: #78350f; font: 400 12px "Noto Sans KR", system-ui, sans-serif; }
 .doc-cmp-cell-comment strong::after { content: " · "; }
-.doc-cmp-unit-note { margin: 2px 0 8px; color: #6b7280; font-size: 11px; }
-.doc-cmp-table-placeholder { display: grid; place-items: center; border: 1px dashed #c9ced6; border-radius: 8px; color: #6b7280; font-size: 12px; }
+.doc-cmp-unit-note { margin: 2px 0 8px; color: #4b5563; font-size: 11px; }
+.doc-cmp-table-placeholder { display: grid; place-items: center; border: 1px dashed #c9ced6; border-radius: 8px; color: #4b5563; font-size: 12px; }
 
 .doc-cmp-foldrow .doc-cmp-td,
 .doc-cmp-foldrow td {
   border-left: 0;
   border-right: 0;
   background: repeating-linear-gradient(-45deg, #f6f7f9, #f6f7f9 6px, #eef0f3 6px, #eef0f3 12px);
-  color: #6b7280;
+  color: #4b5563;
   text-align: center;
 }
 .doc-cmp-fold-btn {
@@ -155,13 +155,13 @@
   box-shadow: 0 4px 12px rgba(35, 38, 45, .07);
 }
 .doc-cmp-wide-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 2px 2px 8px; font: 600 13px "Noto Sans KR", system-ui, sans-serif; }
-.doc-cmp-wide-note { color: #6b7280; font-weight: 500; font-size: 12px; }
+.doc-cmp-wide-note { color: #4b5563; font-weight: 500; font-size: 12px; }
 .doc-cmp-wide-head .doc-cmp-scale { margin-left: auto; font-weight: 500; }
 .doc-cmp-wide-pane { margin-top: 8px; border: 1px solid #d5d5da; border-radius: 12px; overflow: hidden; background: #fff; }
 .doc-cmp-wide-bar { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid #d5d5da; background: #f6f7f9; font: 700 12px "Noto Sans KR", system-ui, sans-serif; }
 .doc-cmp-wide-bar[data-document-side="before"] { color: #1e40af; }
 .doc-cmp-wide-bar[data-document-side="after"] { color: #b91c1c; }
-.doc-cmp-wide-bar span { overflow: hidden; color: #6b7280; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.doc-cmp-wide-bar span { overflow: hidden; color: #4b5563; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .doc-cmp-wide-scroll { overflow: auto; max-height: min(40vh, 400px); }
 .doc-cmp-wide-scroll .doc-cmp-mtable { overflow: visible; }
 .doc-cmp-wide-scroll thead { position: sticky; top: 0; z-index: 2; }
@@ -177,7 +177,7 @@
   border: 1px dashed #c9ced6;
   border-radius: 8px;
   background: #fafbfc;
-  color: #6b7280;
+  color: #4b5563;
   font-size: 12px;
   text-align: center;
   cursor: pointer;
@@ -185,7 +185,7 @@
 .doc-cmp-parafold:hover { color: #374151; background: #f3f4f6; }
 
 /* ── 이동 강조 ────────────────────────────────────────────── */
-[data-active-change="true"] { outline: 2px solid var(--wl-primary, #d53228); outline-offset: -2px; }
+[data-active-change="true"] { outline: 2px solid var(--primary, #d53228); outline-offset: -2px; }
 .doc-cmp-focus-pulse { animation: doc-cmp-pulse 1.2s ease 2; }
 @keyframes doc-cmp-pulse { 50% { outline-color: transparent; } }
 
@@ -228,20 +228,21 @@
     left: 0;
     z-index: 20;
     padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--wl-border, #c8d1dc);
-    background: var(--wl-surface, #fff);
-    color: var(--wl-text, #101827);
+    border-top: 1px solid var(--border, #c8d1dc);
+    background: var(--card, #fff);
+    color: var(--foreground, #101827);
     box-shadow: 0 -6px 18px rgba(0, 0, 0, .08);
   }
-  .doc-cmp-mobile-current { grid-column: 1 / -1; overflow: hidden; margin-top: -2px; color: var(--wl-secondary, #56657c); font-size: 12px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-cmp-mobile-current { grid-column: 1 / -1; overflow: hidden; margin-top: -2px; color: var(--muted-foreground, #56657c); font-size: 12px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Dark mode: the change-list preview sits on the dark card, so use the dark-side
  * ink colours (the paper/table area above stays white by design). */
-:root[data-theme^="dark-"] .doc-cmp-change-delta del { color: #93c5fd; background: rgba(59, 130, 246, .24); }
-:root[data-theme^="dark-"] .doc-cmp-change-delta ins { color: #fca5a5; background: rgba(239, 68, 68, .22); }
+:root[data-theme^="dark-"] .doc-cmp-change-delta del { color: #dbeafe; background: rgba(59, 130, 246, .22); }
+:root[data-theme^="dark-"] .doc-cmp-change-delta ins { color: #fee2e2; background: rgba(239, 68, 68, .22); }
 :root[data-theme^="dark-"] .doc-cmp-chip-added { background: #4a2222; color: #fecaca; }
 :root[data-theme^="dark-"] .doc-cmp-chip-deleted { background: #1e3a5f; color: #bfdbfe; }
+:root[data-theme^="dark-"] .doc-cmp-chip-changed { background: #1e3a5f; color: #bfdbfe; }
 :root[data-theme^="dark-"] .doc-cmp-chip-format { background: #35245c; color: #ddd6fe; }
 :root[data-theme^="dark-"] .doc-cmp-chip-comment { background: #4a3714; color: #fde68a; }
 :root[data-theme^="dark-"] .doc-cmp-chip-moved { background: #123f3d; color: #99f6e4; }

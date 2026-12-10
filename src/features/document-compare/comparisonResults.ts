@@ -8,8 +8,8 @@ type WorkerProgress = (progress: number, message: string) => void;
 
 export async function createComparisonExcelReports(
   results: WordCompareResult[],
-  onProgress: WorkerProgress,
-  language: AppLanguage,
+  onProgress?: WorkerProgress,
+  language: AppLanguage = "ko",
   signal?: AbortSignal,
   options?: WordExcelReportOptions,
 ) {
