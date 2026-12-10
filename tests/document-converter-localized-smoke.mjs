@@ -4,9 +4,11 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 const repo=path.resolve(import.meta.dirname,'..');
-const out=await fs.mkdtemp('/tmp/worklazy-t7-localized-');
+const outDir=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-t7-localized-'});
+const out=outDir.path;
 const require=createRequire(repo+'/package.json');
 const {chromium}=require('playwright'),{PDFDocument}=require('pdf-lib'),JSZip=require('jszip'),{PNG}=require('pngjs');
 const fixture=repo+'/tests/fixtures/document-converters';

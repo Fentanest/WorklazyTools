@@ -5,10 +5,11 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { startRecoveryServer } from '../recovery-server.mjs';
+import { createTempOutputDir } from '../helpers/temp-output.mjs';
 
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4207';
-const out = process.env.IE_TRANSPARENT_OUTPUT || '/tmp/ie-transparent-eraser';
-await fs.mkdir(out, { recursive: true });
+const outDir = createTempOutputDir({ envVar: 'IE_TRANSPARENT_OUTPUT', prefix: 'worklazy-ie-transparent-eraser-' });
+const out = outDir.path;
 // UI checks use a completed immutable production build. Vite remains only the
 // QA engine host, so another suite's dependency discovery cannot reload the UI.
 const uiServer = process.env.IE_UI_BASE_URL ? undefined : await startRecoveryServer({ root: process.env.IE_DIST || 'dist', port: 0 });

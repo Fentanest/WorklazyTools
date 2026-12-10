@@ -7,10 +7,12 @@ import { promisify } from "node:util";
 
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-hybrid-benchmark"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-video-hybrid-benchmark-" });
+const outputDirectory = outputDir.path;
 const small = process.argv.includes("--small");
 const concat = process.argv.includes("--concat");
 const debugDirect = process.argv.includes("--debug-direct");

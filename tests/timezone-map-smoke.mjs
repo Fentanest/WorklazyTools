@@ -4,8 +4,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 import { startRecoveryServer } from "./recovery-server.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
-const output = process.env.TZMAP_OUTPUT || await fs.mkdtemp("/tmp/worklazy-tzmap-smoke-");
+const outputDir = createTempOutputDir({ envVar: "TZMAP_OUTPUT", prefix: "worklazy-tzmap-smoke-" });
+const output = outputDir.path;
 const names = {
   ko: { toronto: "토론토", paris: "파리", zoom: "지도 확대", zoomOut: "지도 축소" },
   en: { toronto: "Toronto", paris: "Paris", zoom: "Zoom in", zoomOut: "Zoom out" },

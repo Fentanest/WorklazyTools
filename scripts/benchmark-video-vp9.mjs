@@ -10,6 +10,7 @@ import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
 
 import { appendVideoRateControl } from "../src/features/video-studio/videoEncoding.ts";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
@@ -17,7 +18,8 @@ const fixtureRelativePath = "tests/fixtures/video-vp9-benchmark.mp4";
 const fixturePath = path.join(projectRoot, fixtureRelativePath);
 const expectedFixtureSha256 = "15115424e7ed5e2bd589c392b87fea726e204f685151b744a5b3baa299b276c5";
 const label = argumentValue("--label") || "benchmark";
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-vp9-benchmark"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-video-vp9-benchmark-" });
+const outputDirectory = outputDir.path;
 const measuredRuns = Number(argumentValue("--runs") || 3);
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 

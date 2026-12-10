@@ -7,9 +7,10 @@ import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
 import JSZip from 'jszip';
 import { PNG } from 'pngjs';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4187';
-let browser, page, output, sourcePdf;
+let browser, page, output, outputDir, sourcePdf;
 const external = [];
 const errors = [];
 function png(width, height, color) {
@@ -23,7 +24,8 @@ async function resultBytes() {
   return Buffer.from(await link.evaluate(async element => Array.from(new Uint8Array(await (await fetch(element.href)).arrayBuffer()))));
 }
 before(async () => {
-  output = await mkdtemp(path.join(os.tmpdir(), 'worklazy-pdf-converter-'));
+  outputDir = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-pdf-converter-' });
+  output = outputDir.path;
   browser = await chromium.launch({ headless: true });
   page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   page.setDefaultTimeout(30000);

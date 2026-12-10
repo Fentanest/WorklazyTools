@@ -4,11 +4,12 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 await test('Bento PDF Worker reports cold engine initialization separately from warm page profiling', async () => {
   const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4272';
-  const evidence = process.env.EVIDENCE_DIR || await fs.mkdtemp('/tmp/worklazy-bento-startup-');
-  await fs.mkdir(evidence, { recursive: true });
+  const evidenceDir = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-bento-startup-' });
+  const evidence = evidenceDir.path;
   const input = await fs.readFile('tests/fixtures/document-converters/rich.pdf');
   const inputSha256 = createHash('sha256').update(input).digest('hex');
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--disable-dev-shm-usage'], chromiumSandbox: true });

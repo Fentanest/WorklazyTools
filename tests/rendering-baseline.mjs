@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputFile } from "./helpers/temp-output.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,6 @@ const repositoryRoot = path.resolve(testDirectory, "..");
 const port = readInteger("RENDER_TEST_PORT", 4179);
 const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
 const chromeExecutable = process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome";
-const reportPath = process.env.RENDER_REPORT_PATH || "/tmp/worklazytools-rendering-baseline.json";
 const runsPerPage = readInteger("RENDER_RUNS", 3);
 const settleTimeMs = readInteger("RENDER_SETTLE_MS", 3_000);
 export const targets = Object.freeze([
@@ -82,6 +82,8 @@ export function assertRenderingResults(results, { registeredTargets = targets, m
 }
 
 export async function runRenderingBaseline() {
+  const reportOutput = createTempOutputFile({ envVar: "RENDER_REPORT_PATH", prefix: "worklazy-rendering-baseline-", fileName: "rendering-baseline.json" });
+  const reportPath = reportOutput.path;
   let server;
   let browser;
 
@@ -199,13 +201,14 @@ export async function runRenderingBaseline() {
     await fs.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     for (const result of results) console.log(`${result.id}: ${JSON.stringify(result.median)}`);
     console.log(`Rendering baseline summary: pages=${results.length}; runs=${runsPerPage}; externalRequests=${externalRequests.length}.`);
-    console.log(`Rendering baseline report: ${reportPath}`);
+    if (reportOutput.keep) console.log(`Rendering baseline report: ${reportPath}`);
     const maxima = assertRenderingResults(results, { registeredTargets: measuredTargets, maxCls: report.conditions.maxCls });
     console.log(`CLS gate passed (page maxima): ${JSON.stringify(maxima)}`);
     if (externalRequests.length) throw new Error(`Rendering baseline made ${externalRequests.length} external request(s).`);
   } finally {
     await browser?.close();
     if (server) await stopServer(server);
+    await reportOutput.cleanup();
   }
 
 }

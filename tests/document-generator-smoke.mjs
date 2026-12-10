@@ -6,10 +6,11 @@ import {build, preview} from 'vite';
 import {nodePolyfills} from 'vite-plugin-node-polyfills';
 import {chromium} from 'playwright';
 import {generatorTemplate, generatorWorkbook} from './helpers/document-generator-fixtures.mjs';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
-const output=process.env.GENERATOR_EVIDENCE_DIR ?? await fs.mkdtemp(path.join(os.tmpdir(),'worklazy-generator-smoke-'));
-await fs.mkdir(output,{recursive:true});
+const outputDir=createTempOutputDir({envVar:'GENERATOR_EVIDENCE_DIR',prefix:'worklazy-generator-smoke-'});
+const output=outputDir.path;
 const entry=path.join(output,'entry.ts');
 await fs.writeFile(entry, `import {createDocumentGeneratorClient} from '${root}/src/features/document-generator/client.ts';
 import {createGeneratorWorkerBridge} from '${root}/src/features/document-generator/workerClient.ts';

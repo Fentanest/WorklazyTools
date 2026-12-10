@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputFile } from "./helpers/temp-output.mjs";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
@@ -12,7 +13,8 @@ const fixtureDirectory = path.join(repositoryRoot, "tests/fixtures/pdf-watermark
 const manifest = JSON.parse(await fs.readFile(path.join(fixtureDirectory, "manifest.json"), "utf8"));
 const port = Number(process.env.PDF_WATERMARK_PERFORMANCE_PORT ?? "4282");
 const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
-const reportPath = process.env.PDF_WATERMARK_PERFORMANCE_REPORT || "/tmp/worklazy-u4-4-fix2/performance.json";
+const reportOutput = createTempOutputFile({ envVar: "PDF_WATERMARK_PERFORMANCE_REPORT", prefix: "worklazy-pdf-watermark-perf-", fileName: "performance.json" });
+const reportPath = reportOutput.path;
 const repeats = Number(process.env.PDF_WATERMARK_PERFORMANCE_REPEATS ?? "3");
 const chromeExecutable = process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome";
 const fixtureFilter = process.env.PDF_WATERMARK_PERFORMANCE_FILTER;

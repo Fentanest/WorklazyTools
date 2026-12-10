@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from './helpers/owned-preview.mjs';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import JSZip from 'jszip';
@@ -351,8 +352,8 @@ try {
   assert.match(layout050Section, /Balloons fill all small rooms\./, 'doubled letters retained in HWPX');
 
   if (process.env.STIRLING_NATIVE_RENDER === '1') {
-    const keepArtifacts = Boolean(process.env.STIRLING_NATIVE_OUT);
-    const artifacts = process.env.STIRLING_NATIVE_OUT || await fs.mkdtemp(path.join(os.tmpdir(), 'worklazy-stirling-native-'));
+    const artifactOutput = createTempOutputDir({ envVar: 'STIRLING_NATIVE_OUT', prefix: 'worklazy-stirling-native-' });
+    const artifacts = artifactOutput.path;
     try {
     const pdfFile = path.join(artifacts, 'source.pdf');
     const pptxFile = path.join(artifacts, 'layered.pptx');
@@ -468,9 +469,9 @@ try {
           `source page ${index + 1} text is visible in HWPX SDK render`);
       }
     } finally { richHwp.free(); }
-    if (keepArtifacts) console.log('native render artifacts:', artifacts);
+    if (artifactOutput.keep) console.log('native render artifacts:', artifacts);
     } finally {
-      if (!keepArtifacts) await fs.rm(artifacts, { recursive: true, force: true });
+      await artifactOutput.cleanup();
     }
   }
 

@@ -124,7 +124,7 @@ def native(cases,directory):
   records.append({'source':str(path.resolve()),'pdf':str(pdf.resolve()),'pdfSha256':sha(pdf.read_bytes()),'renderedText':text,'numberedOrCustomNoteMarkerVisible':('Numbered 'in text or 'custom 'in text),'noteMarkerExpected':path.stem.startswith('custom-path')or path.stem.endswith('before')})
  return {'available':True,'version':subprocess.check_output([executable,'--version'],text=True).strip(),'command':command,'exitCode':0,'records':records,'limits':'Input-only native open/render markers, not producer/native operations/fullXSD/MSWord proof.'}
 if __name__=='__main__':
- parser=argparse.ArgumentParser();parser.add_argument('--out',default='/tmp/word-note-dependencies');parser.add_argument('--native',action='store_true');args=parser.parse_args();cases=fixtures(args.out)
+ parser=argparse.ArgumentParser();parser.add_argument('--out',required=True);parser.add_argument('--native',action='store_true');args=parser.parse_args();cases=fixtures(args.out)
  report={'generatorSha256':sha(pathlib.Path(__file__).read_bytes()),'helperSha256':sha((ROOT/'word-note-fixtures.py').read_bytes()),'cases':cases,'validation':'Partial OPC/types/owner relationships/basic decimal references/literalrawgraph checks only; no fullXSD.'}
  if args.native:report['native']=native(cases,args.out)
  for c in cases:

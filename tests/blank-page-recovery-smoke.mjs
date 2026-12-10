@@ -7,9 +7,10 @@ import puppeteer from "puppeteer-core";
 import { availableToolRoutes } from "./tool-registry-routes.mjs";
 import { startRecoveryServer } from "./recovery-server.mjs";
 import { VIDEO_STUDIO_PUBLIC } from "../src/app/publicServiceConfig.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
-const output = path.resolve(process.env.RECOVERY_OUTPUT || "/tmp/worklazy-s0/recovery");
-await fs.mkdir(output, { recursive: true });
+const recoveryOutput = createTempOutputDir({ envVar: "RECOVERY_OUTPUT", prefix: "worklazy-recovery-" });
+const output = recoveryOutput.path;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const server = await startRecoveryServer({
   root: process.env.RECOVERY_DIST || "dist",

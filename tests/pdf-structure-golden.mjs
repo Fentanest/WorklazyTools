@@ -11,14 +11,17 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFStrea
 import { PNG } from "pngjs";
 
 import { PdfStructureError, rebuildPdfStructure } from "../src/features/pdf-editor/finish/structure.ts";
+import { createTempOutputDir, createTempOutputFile } from "./helpers/temp-output.mjs";
 
 const testsDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testsDirectory, "..");
 const fixtureRoot = path.join(testsDirectory, "fixtures", "pdf-finish");
 const manifest = JSON.parse(await fs.readFile(path.join(fixtureRoot, "manifest.json"), "utf8"));
 const pdfjs = await import(path.join(repositoryRoot, "node_modules", "pdfjs-dist", "legacy", "build", "pdf.mjs"));
-const temporaryRoot = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-pdf-structure-golden-"));
-const reportPath = path.resolve(process.env.PDF_STRUCTURE_GOLDEN_OUTPUT || path.join(temporaryRoot, "results.json"));
+const temporaryOutput = createTempOutputDir({ prefix: "worklazy-pdf-structure-golden-" });
+const temporaryRoot = temporaryOutput.path;
+const reportOutput = createTempOutputFile({ envVar: "PDF_STRUCTURE_GOLDEN_OUTPUT", prefix: "worklazy-pdf-structure-report-", fileName: "results.json" });
+const reportPath = reportOutput.path;
 const key = (name) => PDFName.of(name);
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 

@@ -13,6 +13,7 @@ import {
 } from "./helpers/pdf-finish-ocg-transform.mjs";
 import { rebuildPdfStructure } from "../src/features/pdf-editor/finish/structure.ts";
 import { classifyOcgPreflight as classifyProductionOcgPreflight } from "../src/features/pdf-editor/finish/preflight.ts";
+import { createTempOutputFile } from "./helpers/temp-output.mjs";
 
 const testsDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testsDirectory, "..");
@@ -24,7 +25,8 @@ const { PNG } = require("pngjs");
 const { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFStream, decodePDFRawStream } = require("pdf-lib");
 const nodePdfjs = await import(pathToFileURL(path.join(repositoryRoot, "node_modules", "pdfjs-dist", "legacy", "build", "pdf.mjs")).href);
 const sha256 = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
-const outputPath = process.env.PDF_FINISH_ORACLE_OUTPUT || path.join(os.tmpdir(), "worklazy-u4-0", "pdf-finish-oracle.json");
+const reportOutput = createTempOutputFile({ envVar: "PDF_FINISH_ORACLE_OUTPUT", prefix: "worklazy-pdf-finish-oracle-report-", fileName: "pdf-finish-oracle.json" });
+const outputPath = reportOutput.path;
 const chromeExecutable = process.env.CHROME_BIN || "/usr/bin/google-chrome";
 const oraclePort = Number(process.env.PDF_FINISH_ORACLE_PORT || "4278");
 if (!Number.isSafeInteger(oraclePort) || oraclePort < 4270 || oraclePort > 4279) throw new Error("PDF_FINISH_ORACLE_PORT must be between 4270 and 4279.");

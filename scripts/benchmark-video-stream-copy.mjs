@@ -10,11 +10,13 @@ import { createFile } from "mp4box";
 import { Muxer, StreamTarget } from "mp4-muxer";
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-stream-copy-benchmark"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-video-stream-copy-benchmark-" });
+const outputDirectory = outputDir.path;
 const skipLarge = process.argv.includes("--skip-large");
 const sourcePath = path.join(projectRoot, "tests/fixtures/video-vp9-benchmark.mp4");
 const TWO_GIB = 2 * 1024 * 1024 * 1024;

@@ -4,9 +4,10 @@ import test from "node:test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 const base = process.env.TEST_BASE_URL || "http://127.0.0.1:5430";
-const output = process.env.UC_OUTPUT || "/tmp/sol-uc/screenshots";
-await fs.mkdir(output, { recursive: true });
+const outputDir = createTempOutputDir({ envVar: "UC_OUTPUT", prefix: "worklazy-ui-catalog-" });
+const output = outputDir.path;
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 try {
   for (const language of ["ko", "en"]) for (const width of [390, 1280]) for (const theme of ["light-coral", "dark-mint"]) {

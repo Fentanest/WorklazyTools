@@ -3,10 +3,22 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 import { startRecoveryServer } from "./recovery-server.mjs";
+import { createTempOutputDir, requireExistingInput } from "./helpers/temp-output.mjs";
 
-const outgoing = path.resolve(process.env.STALE_OLD || "/tmp/worklazy-s0/s0-original");
-const incoming = path.resolve(process.env.STALE_NEW || "/tmp/worklazy-s0/variant-source/dist");
-const output = path.resolve(process.env.STALE_OUTPUT || "/tmp/worklazy-s0/stale");
+const outgoing = requireExistingInput({
+  envVar: "STALE_OLD",
+  description: "outgoing production dist directory",
+  requiredFile: "en/index.html",
+  producer: "npm run build (copying the outgoing dist directory to an explicit path)",
+});
+const incoming = requireExistingInput({
+  envVar: "STALE_NEW",
+  description: "incoming replacement production dist directory",
+  requiredFile: "en/index.html",
+  producer: "npm run build (building a distinct incoming dist directory)",
+});
+const outputDir = createTempOutputDir({ envVar: "STALE_OUTPUT", prefix: "worklazy-stale-recovery-" });
+const output = outputDir.path;
 const control = process.env.STALE_CONTROL === "1";
 const storageThrows = process.env.STALE_STORAGE_THROWS === "1";
 const persistent = process.env.STALE_PERSISTENT === "1";

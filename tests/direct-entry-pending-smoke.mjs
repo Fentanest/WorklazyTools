@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import {chromium} from 'playwright';
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4199';const out=process.env.DIRECT_ENTRY_OUTPUT||'/tmp/worklazy-u9-core/browser';
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import {chromium} from 'playwright';import {requireExistingInput} from './helpers/temp-output.mjs';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4199';const out=requireExistingInput({envVar:'DIRECT_ENTRY_OUTPUT',description:'direct-entry synthetic fixtures directory (input.pdf, input.wav, input.png)',requiredFile:'input.pdf',producer:'DIRECT_ENTRY_OUTPUT=<dir> node tests/direct-entry-core-smoke.mjs'});
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const c=await b.newContext();const p=await c.newPage();p.setDefaultTimeout(30000);const checks=[];const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await c.addInitScript(()=>{
  const read=File.prototype.arrayBuffer;const seen=new WeakSet();window.__releaseInputs=[];window.__blockedInputs=0;window.__readAttempts=0;

@@ -3,11 +3,13 @@ import {test,before,after} from 'node:test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {chromium} from 'playwright';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4197';
-const out=await fs.mkdtemp('/tmp/worklazy-converter-a11y-');let browser;
+const outDir=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-converter-a11y-'});
+const out=outDir.path;let browser;
 const rows=[];
 before(async()=>{browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});});
-after(async()=>{await browser?.close();await fs.writeFile(path.join(out,'summary.json'),JSON.stringify(rows,null,2));console.log('Evidence:',out);});
+after(async()=>{await browser?.close();await fs.writeFile(path.join(out,'summary.json'),JSON.stringify(rows,null,2));if(outDir.keep)console.log('Evidence:',out);await outDir.cleanup();});
 for(const lang of ['ko','en'])for(const route of ['pdf-converter/image-to-pdf','pdf-converter/document-to-pdf','pdf-converter/pdf-to-document','document-markdown','vendor'])test(lang+' '+route+' accessible names and measured contrast',async()=>{
  const context=await browser.newContext({reducedMotion:"reduce",viewport:route==='vendor'?{width:1280,height:800}:{width:390,height:844}});
  try{await context.addInitScript(()=>localStorage.setItem('worklazy_privacy_consent_v2','denied'));await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());

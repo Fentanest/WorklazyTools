@@ -3,14 +3,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const testsDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testsDirectory, "..");
 const baselineDirectory = path.join(testsDirectory, "fixtures", "pdf-finish", "legacy-oracle");
-const artifactDirectory = path.resolve(process.env.PDF_LEGACY_ORACLE_ARTIFACT_DIR || "/tmp/worklazy-u4-2");
+const artifactOutput = createTempOutputDir({ envVar: "PDF_LEGACY_ORACLE_ARTIFACT_DIR", prefix: "worklazy-pdf-legacy-oracle-compare-" });
+const artifactDirectory = artifactOutput.path;
 const relativeToTemp = path.relative(path.resolve("/tmp"), artifactDirectory);
 assert.ok(relativeToTemp && !relativeToTemp.startsWith("..") && !path.isAbsolute(relativeToTemp), "PDF_LEGACY_ORACLE_ARTIFACT_DIR must be a child of /tmp.");
-await fs.mkdir(artifactDirectory, { recursive: true });
 const candidateDirectory = path.join(artifactDirectory, "legacy-oracle-current");
 
 const capture = spawnSync(process.execPath, [path.join(testsDirectory, "capture-pdf-legacy-oracle.mjs")], {

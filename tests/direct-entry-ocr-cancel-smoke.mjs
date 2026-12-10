@@ -9,11 +9,13 @@ import { createServer as createNetServer } from 'node:net';
 import { PDFDocument } from 'pdf-lib';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 // Own a Vite listener (port 0 by default), cache, browser context and fixture.
 // No existing server, external input PDF, .env file or operating provider is used.
 const root = fileURLToPath(new URL('../', import.meta.url));
-const out = await fs.mkdtemp(path.join(path.resolve(process.env.DIRECT_ENTRY_OUTPUT || os.tmpdir()), 'ocr-cancel-'));
+const outDir = createTempOutputDir({ envVar: 'DIRECT_ENTRY_OUTPUT', prefix: 'worklazy-ocr-cancel-' });
+const out = outDir.path;
 const negative = process.env.OCR_CANCEL_NEGATIVE || '';
 assert.ok(['', 'owner', 'selection'].includes(negative), 'unknown negative control');
 const port = Number(process.env.OCR_CANCEL_PORT || 0);

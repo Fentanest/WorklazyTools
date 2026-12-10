@@ -7,12 +7,14 @@ import { promisify } from "node:util";
 
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
 const fixturePath = path.join(projectRoot, "tests/fixtures/video-vp9-benchmark.mp4");
 const expectedFixtureSha256 = "15115424e7ed5e2bd589c392b87fea726e204f685151b744a5b3baa299b276c5";
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-webcodecs-benchmark"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-video-webcodecs-benchmark-" });
+const outputDirectory = outputDir.path;
 const measuredRuns = Number(argumentValue("--runs") || 3);
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 

@@ -4,9 +4,10 @@ import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { startRecoveryServer } from '../recovery-server.mjs';
+import { createTempOutputDir } from '../helpers/temp-output.mjs';
 
-const out = process.env.IE1_OUTPUT || '/tmp/sol-bg-notice-20261103/ui';
-await fs.mkdir(out, { recursive: true });
+const outDir = createTempOutputDir({ envVar: 'IE1_OUTPUT', prefix: 'worklazy-ie1-bg-restrict-notice-' });
+const out = outDir.path;
 const server = process.env.TEST_BASE_URL ? null : await startRecoveryServer({ root: 'dist' });
 const base = process.env.TEST_BASE_URL || server.url;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });

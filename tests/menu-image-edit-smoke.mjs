@@ -5,16 +5,17 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { JSDOM } from "jsdom";
 import { startRecoveryServer } from "./recovery-server.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
-const output=process.env.MENU_OUTPUT||await fs.mkdtemp("/tmp/worklazy-menu-smoke-");
+const outputDir = createTempOutputDir({ envVar: "MENU_OUTPUT", prefix: "worklazy-menu-smoke-" });
+const output = outputDir.path;
 let browser,server,base;
 before(async()=>{
-  await fs.mkdir(output,{recursive:true});
   if(!process.env.TEST_BASE_URL)server=await startRecoveryServer({root:"dist"});
   base=process.env.TEST_BASE_URL||server.url;
   browser=await chromium.launch({executablePath:"/usr/bin/google-chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
 });
-after(async()=>{await browser?.close();await server?.close();console.log(`Menu screenshots: ${output}`);});
+after(async()=>{await browser?.close();await server?.close();if(outputDir.keep)console.log(`Menu screenshots: ${output}`);await outputDir.cleanup();});
 async function settle(page){await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));}
 async function position(locator){await locator.evaluate(el=>{el.scrollIntoView({block:"start",behavior:"instant"});let p=el.parentElement;while(p){if(p.scrollHeight>p.clientHeight&&/(auto|scroll)/.test(getComputedStyle(p).overflowY)){p.scrollTop-=110;return;}p=p.parentElement;}window.scrollBy({top:-110,behavior:"instant"});});}
 

@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
@@ -20,7 +21,8 @@ const repositoryRoot = path.resolve(testDirectory, "..");
 const distDirectory = path.resolve(process.env.PDF_FINISH_DIST_DIR || path.join(repositoryRoot, "dist"));
 const port = Number(process.env.PDF_FINISH_TEST_PORT ?? "4183");
 const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
-const shots = path.resolve(process.env.PDF_FINISH_SHOTS || "/tmp/worklazy-u4-3/shots");
+const shotsOutput = createTempOutputDir({ envVar: "PDF_FINISH_SHOTS", prefix: "worklazy-pdf-finish-shots-" });
+const shots = shotsOutput.path;
 const runtimeReportPath = process.env.PDF_FINISH_RUNTIME_REPORT ? path.resolve(process.env.PDF_FINISH_RUNTIME_REPORT) : undefined;
 const tempDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-pdf-finish-"));
 
@@ -104,11 +106,12 @@ try {
   await testBoundaryCropRendering(browser, boundaryCropFixture);
   await assertLazyChunks(watermarkRuntimeRequests);
   console.log(`PDF finish smoke passed: ${directEntries.length} direct entries, one-reload chunk recovery, protected/corrupt upload errors, input recovery, preflight guidance, ko/en three-output font totals, 6 preflight reselection/change combinations, 8 raw numeric representation changes, 2 equal-settings tab changes, 10 fresh PDF outputs for those changes, 4 localized edge-name downloads, combined two-file output with two safe Unicode ZIP entries, 48 preview placements, structure cleanup/form flatten in ko/en with three preserved link kinds, two appearance-preserving UI downloads, localized unsupported-form blocking and a 13-row pre-execution table, selected-page raster flatten with fixed defaults and size warning, one shared PDF display runtime with complete JS/MJS inventory, watermark text/image/tile/risk confirmation, stamp drag/resize/fixed-ratio/undo/redo/same-position/selected-pages, rotated visibility boundaries, ko/en whitespace errors, F2 DOM ownership, four-rotation boundary CropBox pixels, output, cancel and retry.`);
-  console.log(`PDF finish screenshots: ${shots}`);
+  if (shotsOutput.keep) console.log(`PDF finish screenshots: ${shots}`);
 } finally {
   await browser?.close();
   if (server) await stopServer(server);
   await fs.rm(tempDirectory, { recursive: true, force: true });
+  await shotsOutput.cleanup();
 }
 
 async function testChunkRecovery(browserInstance) {

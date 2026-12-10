@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:https";
 import { createServer as createProxy } from "node:http";
 import { connect, type Socket } from "node:net";
@@ -25,6 +25,7 @@ test("R3a-F01 initial UI srcdoc: event/state timeline and loading-transition con
   let imageServer: ReturnType<typeof createServer> | undefined;
   if (network) {
     const directory = await mkdtemp(join(tmpdir(), "pb-sol-r3a-tls-"));
+    t.after(() => rm(directory, { recursive: true, force: true }));
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", `${directory}/key.pem`, "-out", `${directory}/cert.pem`, "-subj", "/CN=example.com", "-addext", "subjectAltName=DNS:example.com", "-days", "1"], { stdio: "ignore" });
     imageServer = createServer({ key: await readFile(`${directory}/key.pem`), cert: await readFile(`${directory}/cert.pem`) }, (req, res) => {
       served.push({ time: Date.now(), index: /img\/(\d+)/u.exec(req.url || "")?.[1], status: 200 });

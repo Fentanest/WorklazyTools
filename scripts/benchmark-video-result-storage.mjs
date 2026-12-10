@@ -4,13 +4,15 @@ import fs from "node:fs/promises";
 
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const outputCount = Number(argumentValue("--outputs") || 4);
 const bytesPerOutput = Number(argumentValue("--bytes-per-output") || 64 * 1024 * 1024);
 const runs = Number(argumentValue("--runs") || 3);
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-result-storage-benchmark"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-video-result-storage-benchmark-" });
+const outputDirectory = outputDir.path;
 
 if (!Number.isInteger(outputCount) || outputCount < 2) throw new Error("--outputs must be an integer of at least 2");
 if (!Number.isInteger(bytesPerOutput) || bytesPerOutput < 1024 * 1024) throw new Error("--bytes-per-output must be at least 1 MiB");

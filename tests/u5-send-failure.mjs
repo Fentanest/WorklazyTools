@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {PDFDocument} from 'pdf-lib';
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:5480';const out='/tmp/sol-u5send/failure';await fs.mkdir(out,{recursive:true});
+import {createTempOutputDir} from './helpers/temp-output.mjs';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:5480';const outDir=createTempOutputDir({envVar:'U5_FAILURE_OUTPUT',prefix:'worklazy-u5send-failure-'});const out=outDir.path;
 const doc=await PDFDocument.create();doc.addPage([64,64]);const pdf=Buffer.from(await doc.save());
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});
 async function setup(){const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:940}});await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());await context.addInitScript(()=>window.__documentMarker=crypto.randomUUID());const page=await context.newPage();page.setDefaultTimeout(45000);page.on('dialog',d=>d.accept());return {context,page};}

@@ -4,8 +4,10 @@ import path from "node:path";
 
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-excel-compare-alignment"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-excel-compare-alignment-" });
+const outputDirectory = outputDir.path;
 const runs = Number(argumentValue("--runs") || 3);
 const withinBudgetSize = 3_000;
 const overBudgetSize = 3_465;

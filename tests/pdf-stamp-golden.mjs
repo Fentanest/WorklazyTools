@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
@@ -20,9 +21,9 @@ const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testDirectory, "..");
 const browserPort = Number(process.env.PDF_STAMP_TEST_PORT ?? "4184");
 const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${browserPort}`;
-const artifactDirectory = path.resolve(process.env.PDF_STAMP_ARTIFACTS || "/tmp/worklazy-u4-5/golden");
+const artifactOutput = createTempOutputDir({ envVar: "PDF_STAMP_ARTIFACTS", prefix: "worklazy-pdf-stamp-golden-" });
+const artifactDirectory = artifactOutput.path;
 if (!Number.isInteger(browserPort) || browserPort < 1 || browserPort > 65_535) throw new Error(`PDF_STAMP_TEST_PORT is invalid: ${process.env.PDF_STAMP_TEST_PORT}.`);
-await fs.mkdir(artifactDirectory, { recursive: true });
 
 const stampRgb = Object.freeze([214, 26, 45]);
 const stamp = new PNG({ width: 160, height: 80 });

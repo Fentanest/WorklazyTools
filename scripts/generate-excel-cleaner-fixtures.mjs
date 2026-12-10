@@ -3,7 +3,8 @@ import path from "node:path";
 
 import ExcelJS from "exceljs";
 
-const outputDirectory = path.resolve(process.argv[2] || "/tmp/worklazy-excel-cleaner-fixtures");
+if (!process.argv[2]) throw new Error("Provide an explicit output directory as the first argument.");
+const outputDirectory = path.resolve(process.argv[2]);
 await fs.mkdir(outputDirectory, { recursive: true });
 
 await write("formula.xlsx", formulaWorkbook());

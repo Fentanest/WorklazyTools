@@ -5,13 +5,14 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 // Run against a tracking-free Vite dev server. The fixture is generated from
 // public font assets, never from a user's document.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const base = process.env.TEST_BASE_URL || "http://127.0.0.1:4275";
-const output = process.env.PDF_PREVIEW_FONT_OUTPUT || "/tmp/worklazy-pdf-preview-font";
-await fs.mkdir(output, { recursive: true });
+const outputDir = createTempOutputDir({ envVar: "PDF_PREVIEW_FONT_OUTPUT", prefix: "worklazy-pdf-preview-font-" });
+const output = outputDir.path;
 const pdf = await PDFDocument.create({ updateMetadata: false });
 pdf.registerFontkit(fontkit);
 const korean = await pdf.embedFont(await fs.readFile(path.join(root, "public/vendor/qr-label-font/noto-cjk-sans-2.004/NotoSansKR-Regular.otf")), { subset: false });

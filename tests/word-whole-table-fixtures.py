@@ -130,7 +130,7 @@ def native_sources(cases,root):
     return {'available':True,'version':subprocess.check_output([executable,'--version'],text=True).strip(),'sourceOpensAndPdfRenders':records,'zeroRowNativeSavedGraph':graph(saved,False),'zeroRowNormalizedSha256':SHA(saved.read_bytes()),'limits':'Source opening/render only, not full XSD, MS Word, tracked producer or accept/reject proof.'}
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--out',default='/tmp/word-whole-table-fixtures');parser.add_argument('--native',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--out',required=True);parser.add_argument('--native',action='store_true');args=parser.parse_args()
     cases=fixtures(args.out);report={'cases':cases,'generatorSha256':SHA(pathlib.Path(__file__).read_bytes()),'existingNoteHelperSha256':SHA(helper_path.read_bytes()),'validation':'partial OPC/CT_Tbl order/row/cell shape + literal raw graphs, no full XSD'}
     if args.native:report['native']=native_sources(cases,args.out)
     for c in cases:

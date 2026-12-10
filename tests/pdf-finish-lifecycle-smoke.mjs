@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputFile } from "./helpers/temp-output.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -10,7 +11,8 @@ import { PDFDocument } from "pdf-lib";
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.PDF_FINISH_LIFECYCLE_PORT ?? "4184");
 const baseUrl = `http://127.0.0.1:${port}`;
-const reportPath = path.resolve(process.env.PDF_FINISH_LIFECYCLE_REPORT ?? "/tmp/worklazy-u4-8-fix1/lifecycle-smoke.json");
+const reportOutput = createTempOutputFile({ envVar: "PDF_FINISH_LIFECYCLE_REPORT", prefix: "worklazy-pdf-finish-lifecycle-", fileName: "lifecycle-smoke.json" });
+const reportPath = reportOutput.path;
 let server;
 let browser;
 
@@ -202,6 +204,7 @@ try {
 } finally {
   await browser?.close();
   await stopServer(server);
+  await reportOutput.cleanup();
 }
 
 async function inspectPage(page) {

@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -25,9 +26,8 @@ import { buildCaptureMatrix, parseVisualShard, selectVisualShard } from "./visua
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testDirectory, "..");
 const baselineDirectory = path.join(testDirectory, "visual-baselines");
-const artifactDirectory = process.env.VISUAL_ARTIFACT_DIR
-  ? path.resolve(process.env.VISUAL_ARTIFACT_DIR)
-  : path.join(os.tmpdir(), "worklazytools-visual-regression");
+const artifactOutput = createTempOutputDir({ envVar: "VISUAL_ARTIFACT_DIR", prefix: "worklazy-visual-regression-" });
+const artifactDirectory = artifactOutput.path;
 const captureDirectory = process.env.VISUAL_CAPTURE_DIR
   ? path.resolve(process.env.VISUAL_CAPTURE_DIR)
   : undefined;

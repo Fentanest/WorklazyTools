@@ -6,12 +6,14 @@ import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright';
 import JSZip from 'jszip';
 import {PDFDocument} from 'pdf-lib';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4197';
 const fixtures=path.join(import.meta.dirname,'fixtures/document-converters');
-const output=await fs.mkdtemp('/tmp/worklazy-ko-formats-');
+const outputDir=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-ko-formats-'});
+const output=outputDir.path;
 let browser,context,page;const external=[];
 before(async()=>{browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--disable-dev-shm-usage']});context=await browser.newContext({reducedMotion:'reduce'});await context.addInitScript(()=>localStorage.setItem('worklazy_privacy_consent_v2','denied'));await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===new URL(base).origin||['blob:','data:'].includes(u.protocol))return r.continue();external.push(u.href);return r.abort();});page=await context.newPage();page.setDefaultTimeout(150000);});
-after(async()=>{await browser?.close();console.log('Evidence:',output);});
+after(async()=>{await browser?.close();if(outputDir.keep)console.log('Evidence:',output);await outputDir.cleanup();});
 async function visit(route){await page.goto(base+'/ko/tools/'+route+'/');await page.locator('[data-tool-page]').waitFor();}
 async function bytes(id,file){await page.getByTestId(id).waitFor();assert.deepEqual(await page.getByRole('alert').allTextContents(),[]);const b=Buffer.from(await page.getByTestId(id).evaluate(async a=>Array.from(new Uint8Array(await(await fetch(a.href)).arrayBuffer()))));await fs.writeFile(path.join(output,file),b);await page.getByTestId(id).scrollIntoViewIfNeeded();await page.screenshot({path:path.join(output,file+'.png')});return b;}
 for(const ext of ['doc','docx','xls','xlsx','ppt','pptx'])test('KO '+ext+' to PDF',async()=>{if(ext==='doc')await visit('pdf-converter/document-to-pdf');await page.locator('input[type=file]').setInputFiles(path.join(fixtures,'sample.'+ext));await page.getByRole('button',{name:'PDF 만들기',exact:true}).click();const file='office-'+ext+'.pdf',b=await bytes('document-pdf-download',file);assert.equal((await PDFDocument.load(b)).getPageCount(),1);assert.match(execFileSync('pdftotext',[path.join(output,file),'-'],{encoding:'utf8'}),/한글/);});

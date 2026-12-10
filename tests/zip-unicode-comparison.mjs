@@ -7,6 +7,7 @@ import JSZip from "jszip";
 import { BlobWriter } from "@zip.js/zip.js";
 import { createIncrementalZipArchiveWriter } from "../src/utils/zipArchive.ts";
 import { validateSafeZipEntryPath } from "../src/utils/fileNameSafety.ts";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 export const unicodeZipFixture = Object.freeze([
   { name: "한글 결과.txt", text: "한글 본문과 English\n" },
@@ -47,5 +48,10 @@ export async function compareUnicodeZips(directory) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(JSON.stringify(await compareUnicodeZips(process.env.ZIP_COMPARISON_OUTPUT || "/tmp/worklazy-zip-unicode"), null, 2));
+  const outputDir = createTempOutputDir({ envVar: "ZIP_COMPARISON_OUTPUT", prefix: "worklazy-zip-unicode-" });
+  try {
+    console.log(JSON.stringify(await compareUnicodeZips(outputDir.path), null, 2));
+  } finally {
+    await outputDir.cleanup();
+  }
 }

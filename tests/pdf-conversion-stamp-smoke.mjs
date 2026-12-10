@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 await test('OCR word cleanup retains a colored stamp crossing recognized text', async () => {
   const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4188';
-  const evidenceDir = process.env.EVIDENCE_DIR || await fs.mkdtemp('/tmp/worklazy-pdf-stamp-');
-  await fs.mkdir(evidenceDir, { recursive: true });
+  const evidenceOutput = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-pdf-stamp-' });
+  const evidenceDir = evidenceOutput.path;
   const source = await PDFDocument.create();
   const page = source.addPage([400, 400]);
   const font = await source.embedFont(StandardFonts.Helvetica);
@@ -53,5 +54,5 @@ await test('OCR word cleanup retains a colored stamp crossing recognized text', 
     assert.match(result.pages[0].warnings.join(' '), /stamp/);
     assert.deepEqual(external, []);
     console.log(JSON.stringify(summary), 'Evidence:', evidenceDir);
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await evidenceOutput.cleanup(); }
 });

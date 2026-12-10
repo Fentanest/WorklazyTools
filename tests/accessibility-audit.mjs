@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputFile } from "./helpers/temp-output.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
@@ -19,7 +20,6 @@ const productDefaultLanguage = await readProductDefaultLanguage();
 const port = readInteger("A11Y_TEST_PORT", 4178);
 const baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
 const chromeExecutable = process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome";
-const reportPath = process.env.A11Y_REPORT_PATH || "/tmp/worklazytools-a11y-report.json";
 const limits = {
   critical: readInteger("A11Y_MAX_CRITICAL", 0),
   serious: readInteger("A11Y_MAX_SERIOUS", 0),
@@ -332,6 +332,8 @@ export function assertAccessibilityResults(report, { registeredPages = pages, li
 }
 
 export async function runAccessibilityAudit() {
+  const reportOutput = createTempOutputFile({ envVar: "A11Y_REPORT_PATH", prefix: "worklazy-a11y-", fileName: "a11y-report.json" });
+  const reportPath = reportOutput.path;
   let server;
   let browser;
 
@@ -699,12 +701,13 @@ export async function runAccessibilityAudit() {
     for (const result of results.filter(({ stampContrast }) => stampContrast)) {
       console.log(`${result.id} stamp notice contrast: ${result.stampContrast.map(({ target, ratio }) => `${target}=${ratio.toFixed(4)}:1`).join(", ")}`);
     }
-    console.log(`Accessibility report: ${reportPath}`);
+    if (reportOutput.keep) console.log(`Accessibility report: ${reportPath}`);
 
     assertAccessibilityResults(report, { registeredPages: auditedPages, limits });
   } finally {
     await browser?.close();
     if (server) await stopServer(server);
+    await reportOutput.cleanup();
   }
 }
 

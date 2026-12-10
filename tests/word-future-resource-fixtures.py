@@ -139,7 +139,8 @@ def build_fixtures(directory):
  return cases
 if __name__=='__main__':
  import sys
- directory=sys.argv[1]if len(sys.argv)>1 else'/tmp/word-future-resources';cases=build_fixtures(directory)
+ if len(sys.argv)<2:raise SystemExit('Provide an explicit output directory as the first argument.')
+ directory=sys.argv[1];cases=build_fixtures(directory)
  for c in cases:
   c['sources']={}
   for side in ['before','after']:

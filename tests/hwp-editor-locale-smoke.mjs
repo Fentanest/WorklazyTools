@@ -6,9 +6,11 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { chromium } from 'playwright';
 import initRhwp, { HwpDocument } from '@rhwp/core';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:5430';
-const output = process.env.HWPEN_OUTPUT || '/tmp/sol-hwpen/browser';
+const outputDir = createTempOutputDir({ envVar: 'HWPEN_OUTPUT', prefix: 'worklazy-hwpen-browser-' });
+const output = outputDir.path;
 const input = Buffer.from((await fs.readFile(new URL('./fixtures/rhwp-roundtrip-empty.hwp.b64', import.meta.url), 'utf8')).trim(), 'base64');
 let browser;
 const records = [];

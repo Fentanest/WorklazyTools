@@ -8,8 +8,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { consumerLifecycle, ownedServerConsumers } from "./helpers/owned-server-consumers.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
+const evidenceDir = createTempOutputDir({ envVar: "OWNED_SERVER_EVIDENCE_DIR", prefix: "worklazy-owned-server-startup-" });
 const evidence = [];
 async function listen(server, port = 0) {
   await new Promise((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", resolve); });
@@ -29,7 +31,7 @@ test("all 22 actual harness start functions verify the real repository server an
   for (const consumer of ownedServerConsumers) await t.test(consumer[0], async () => {
     const port = await freePort();
     const started = Date.now();
-    const logfile = path.join(process.env.OWNED_SERVER_EVIDENCE_DIR ?? "/tmp", `u05b2-${consumer[0]}-vite.log`);
+    const logfile = path.join(evidenceDir.path, `u05b2-${consumer[0]}-vite.log`);
     const viteLog = fs.openSync(logfile, "w");
     let child;
     let lifecycle;
@@ -106,6 +108,7 @@ for (const [name, variable] of [["control-geometry-smoke", "CONTROL_GEOMETRY_TES
   });
 }
 
-test.after(() => {
-  if (process.env.OWNED_SERVER_EVIDENCE_DIR) fs.writeFileSync(path.join(process.env.OWNED_SERVER_EVIDENCE_DIR, "startup-results.json"), `${JSON.stringify(evidence, null, 2)}\n`);
+test.after(async () => {
+  if (evidenceDir.keep) fs.writeFileSync(path.join(evidenceDir.path, "startup-results.json"), `${JSON.stringify(evidence, null, 2)}\n`);
+  await evidenceDir.cleanup();
 });

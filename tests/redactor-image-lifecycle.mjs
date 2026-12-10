@@ -1,5 +1,5 @@
-import fs from'node:fs';import path from'node:path';import assert from'node:assert/strict';import{chromium}from'playwright';
-const base=process.env.REDACTOR_BASE_URL??'http://127.0.0.1:4330',out=process.env.REDACTOR_OUTPUT??'/tmp/worklazy-u6-preflight/p1-engine/image-lifecycle';fs.mkdirSync(out,{recursive:true});
+import fs from'node:fs';import path from'node:path';import assert from'node:assert/strict';import{chromium}from'playwright';import{createTempOutputDir}from'./helpers/temp-output.mjs';
+const base=process.env.REDACTOR_BASE_URL??'http://127.0.0.1:4330',outDir=createTempOutputDir({envVar:'REDACTOR_OUTPUT',prefix:'worklazy-redactor-image-lifecycle-'}),out=outDir.path;
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const c=await browser.newContext({serviceWorkers:'block'});let active=false;const requests=[],errors=[];await c.route('**/*',r=>{if(active||!r.request().url().startsWith(base+'/')){requests.push(r.request().url());return r.abort();}return r.continue();});const p=await c.newPage();p.on('pageerror',e=>errors.push(String(e)));
 try{
  await p.goto(base+'/tests/redactor-browser.html');await p.waitForFunction(()=>window.ready||window.fatal,{},{timeout:120000});assert.equal(await p.evaluate(()=>window.fatal),undefined);active=true;

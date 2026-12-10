@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs/promises';
 import {chromium} from 'playwright';
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4196',out=process.env.IE1_SEND_OUTPUT||'/tmp/sol-ie1/integration';await fs.mkdir(out,{recursive:true});
+import {createTempOutputDir} from '../helpers/temp-output.mjs';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4196',outDir=createTempOutputDir({envVar:'IE1_SEND_OUTPUT',prefix:'worklazy-ie1-send-lifecycle-'}),out=outDir.path;
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 async function fixture(){
  const context=await browser.newContext({serviceWorkers:'block'});await context.route('**/*',r=>r.request().url().startsWith(base+'/')||/^(blob:|data:)/.test(r.request().url())?r.continue():r.abort());

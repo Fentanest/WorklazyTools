@@ -4,10 +4,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4271';
-const outputDir = path.resolve(process.env.EVIDENCE_DIR || '/tmp/worklazy-office-bento-smoke');
-await fs.mkdir(outputDir, { recursive: true });
+const output = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-office-bento-smoke-' });
+const outputDir = output.path;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--disable-dev-shm-usage'], chromiumSandbox: true });
 const context = await browser.newContext({ serviceWorkers: 'block' });
 const external = [];

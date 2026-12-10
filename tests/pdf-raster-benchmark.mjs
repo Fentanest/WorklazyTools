@@ -1,4 +1,5 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -27,7 +28,8 @@ import {
 const { PNG } = pngjs;
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureRoot = path.join(repositoryRoot, "tests/fixtures/pdf-raster-benchmark");
-const outputRoot = path.resolve(process.env.PDF_RASTER_BENCH_OUTPUT || "/tmp/worklazy-u4-7/benchmark");
+const outputDir = createTempOutputDir({ envVar: "PDF_RASTER_BENCH_OUTPUT", prefix: "worklazy-pdf-raster-benchmark-" });
+const outputRoot = outputDir.path;
 const port = Number(process.env.PDF_RASTER_BENCH_PORT || 4276);
 const baseUrl = `http://127.0.0.1:${port}`;
 const chromeExecutable = process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome";

@@ -5,10 +5,11 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import JSZip from "jszip";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const base = process.env.PDF_MOVE_BASE_URL || "http://127.0.0.1:5184";
-const out = process.env.PDF_MOVE_EVIDENCE || await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-pdf-move-"));
-await fs.mkdir(out, { recursive: true });
+const outDir = createTempOutputDir({ envVar: "PDF_MOVE_EVIDENCE", prefix: "worklazy-pdf-move-" });
+const out = outDir.path;
 const files = [];
 for (const prefix of ["A", "B"]) {
   const pdf = await PDFDocument.create();

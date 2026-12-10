@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +12,8 @@ import { readNetLogResponses, attachTransferBytes } from "./qr-network-metrics.m
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 const scenario = readQrFontScenario(process.argv.slice(2));
-const outputDirectory = path.join(process.env.QR_METRICS_OUTPUT || "/tmp/worklazy-qr-stage-metrics", scenario);
+const outputDir = createTempOutputDir({ envVar: "QR_METRICS_OUTPUT", prefix: "worklazy-qr-stage-metrics-", subpath: scenario });
+const outputDirectory = outputDir.path;
 const port = Number(process.env.QR_METRICS_PORT || 4180);
 let baseUrl = process.env.TEST_BASE_URL || `http://127.0.0.1:${port}`;
 const stages = ["entry", "file-selected", "generated-manifest", "pdf-complete"];

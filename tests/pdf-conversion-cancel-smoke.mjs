@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 await test('Bento Python and OCR cancellation stop their workers and allow the next file', async () => {
   const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4188';
-  const evidenceDir = process.env.EVIDENCE_DIR || await fs.mkdtemp('/tmp/worklazy-pdf-cancel-');
-  await fs.mkdir(evidenceDir, { recursive: true });
+  const evidenceOutput = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-pdf-cancel-' });
+  const evidenceDir = evidenceOutput.path;
   const rich = await fs.readFile('tests/fixtures/document-converters/rich.pdf');
   const large = await fs.readFile('tests/fixtures/document-conversion-engines/highres.png');
   const small = await fs.readFile('tests/fixtures/document-conversion-engines/oracle.png');
@@ -113,5 +114,5 @@ await test('Bento Python and OCR cancellation stop their workers and allow the n
     assert.deepEqual(external, []);
     assert.deepEqual(pageErrors, []);
     console.log('Evidence:', evidenceDir);
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await evidenceOutput.cleanup(); }
 });

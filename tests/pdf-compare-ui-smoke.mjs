@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const root = process.cwd();
 const require = createRequire(`${root}/package.json`);
@@ -13,7 +14,8 @@ const { preview } = await import("vite");
 const JSZip = require("jszip");
 const ExcelJS = require("exceljs");
 const { PDFDocument } = require("pdf-lib");
-const out = process.env.PDF_COMPARE_UI_EVIDENCE || await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-u8-ui-"));
+const evidenceOutput = createTempOutputDir({ envVar: "PDF_COMPARE_UI_EVIDENCE", prefix: "worklazy-u8-ui-" });
+const out = evidenceOutput.path;
 const corpus = path.join(out, "corpus");
 const fixtureRun = spawnSync(process.execPath, ["tests/helpers/pdf-compare-fixtures.mjs", corpus], { cwd: root, encoding: "utf8" });
 if (fixtureRun.status !== 0) throw new Error(fixtureRun.stderr || "Synthetic fixture generation failed");

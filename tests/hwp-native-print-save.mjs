@@ -6,8 +6,10 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 import {PDFDocument} from 'pdf-lib';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4197';
-const root=await fs.mkdtemp('/tmp/worklazy-native-print-');
+const rootDir=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-native-print-'});
+const root=rootDir.path;
 const records=[];
 for(const lang of ['ko','en'])for(const input of ['sample.hwpx','rich.hwp'])test(lang+' '+input+' saves through native browser print and reopens',async()=>{
  const folder=path.join(root,lang+'-'+input),profile=path.join(folder,'profile'),saved=path.join(folder,'saved');

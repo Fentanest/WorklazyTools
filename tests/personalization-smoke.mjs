@@ -4,9 +4,10 @@ import test from "node:test";
 import fs from "node:fs/promises";
 import { chromium } from "playwright";
 import { startRecoveryServer } from "./recovery-server.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
-const output = process.env.U6_OUTPUT || "/tmp/sol-u6/browser";
-await fs.mkdir(output, { recursive: true });
+const outputDir = createTempOutputDir({ envVar: "U6_OUTPUT", prefix: "worklazy-personalization-" });
+const output = outputDir.path;
 const server = await startRecoveryServer({ root: process.env.U6_DIST || "dist", port: 0 });
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const measurements = [];

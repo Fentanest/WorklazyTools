@@ -4,8 +4,10 @@ import path from "node:path";
 
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-excel-cleaner-heap"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-excel-cleaner-heap-" });
+const outputDirectory = outputDir.path;
 const rowCount = Number(argumentValue("--rows") || 100_000);
 const columnCount = 10;
 const heapLimitBytes = 1_200 * 1024 * 1024;

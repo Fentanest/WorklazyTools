@@ -6,8 +6,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4187';
-const output = process.env.EVIDENCE_DIR || '/tmp/worklazy-document-pdf-recovery';
+const outputDir = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-document-pdf-recovery-' });
+const output = outputDir.path;
 const fixture = path.join(import.meta.dirname, 'fixtures/document-converters/sample.docx');
 const locales = Object.fromEntries(await Promise.all(['ko', 'en'].map(async language => [language,
   JSON.parse(await fs.readFile(new URL(`../src/locales/${language}/features.json`, import.meta.url), 'utf8')).documentPdf])));

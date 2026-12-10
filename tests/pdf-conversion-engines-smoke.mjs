@@ -7,10 +7,12 @@ import JSZip from 'jszip';
 import {PDFDocument} from 'pdf-lib';
 import {PNG} from 'pngjs';
 import {test} from 'node:test';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
 await test('PDF conversion engines preserve source content, order, images and OCR behavior',async()=>{
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4188';
 const root=path.resolve('tests/fixtures/document-conversion-engines');
-const out=process.env.EVIDENCE_DIR||await fs.mkdtemp('/tmp/worklazy-pdf-conversion-engines-');await fs.mkdir(out,{recursive:true});
+const evidenceOutput=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-pdf-conversion-engines-'});
+const out=evidenceOutput.path;
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--disable-dev-shm-usage'],chromiumSandbox:true});
 const context=await browser.newContext({serviceWorkers:'block'});const external=[],requests=[],errors=[];
 await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===new URL(base).origin||['data:','blob:'].includes(u.protocol)){requests.push(u.pathname);return route.continue();}external.push(u.href);return route.abort();});
@@ -116,7 +118,7 @@ for(const test of selected){
  }catch(e){data.verdict='FAIL';data.assertion=String(e);}
  delete data.bytes;Object.assign(data,{id:test.id,input:test.input,format:test.format,mediaCount:media.length,tables,xmlText:text.slice(0,1200),workerURLs:page.workers().map(w=>w.url())});results.push(data);await fs.writeFile(path.join(out,'results.json'),JSON.stringify({base,results,external,errors},null,2));console.log(data.verdict,test.id,data.ms,data.error||data.assertion||'');
 }
-}finally{await browser.close();}
+}finally{await browser.close();await evidenceOutput.cleanup();}
 console.log('Evidence:',out,'scenarios:',selected.length);
 assert.equal(results.filter(t=>t.verdict!=='PASS').length,0,JSON.stringify(results.filter(t=>t.verdict!=='PASS').map(t=>({id:t.id,error:t.error,assertion:t.assertion}))));
 assert.deepEqual(external,[]);

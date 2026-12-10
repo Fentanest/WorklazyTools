@@ -4,8 +4,15 @@ import { PDFDocument, PDFName, PDFRawStream, PDFArray, PDFString, decodePDFRawSt
 import { verifyPdfStructure } from '../src/features/document-redactor/verify.ts';
 import { OwnedLedger } from '../src/features/document-redactor/ledger.ts';
 import { pngPlan } from '../src/features/document-redactor/input.ts';
-const input = process.env.REDACTOR_OUTPUT ?? '/tmp/worklazy-u6-preflight/p1-engine/acceptance-first';
-const output = process.env.REDACTOR_GOLDEN_OUTPUT ?? '/tmp/worklazy-u6-preflight/p1-engine/golden.json';
+import { createTempOutputFile, requireExistingInput } from './helpers/temp-output.mjs';
+const input = requireExistingInput({
+  envVar: 'REDACTOR_OUTPUT',
+  description: 'output directory produced by tests/redactor-negative-controls.mjs',
+  requiredFile: 'output.pdf',
+  producer: 'REDACTOR_OUTPUT=<dir> node tests/redactor-negative-controls.mjs',
+});
+const outputFile = createTempOutputFile({ envVar: 'REDACTOR_GOLDEN_OUTPUT', prefix: 'worklazy-redactor-golden-', fileName: 'golden.json' });
+const output = outputFile.path;
 const bytes = new Uint8Array(await fs.readFile(input + '/output.pdf'));
 const sizes = (await PDFDocument.load(bytes)).getPages().map(p => p.getSize());
 const rows = [];

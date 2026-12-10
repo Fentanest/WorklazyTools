@@ -4,9 +4,11 @@ import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import JSZip from 'jszip';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4197';
-const evidence=process.env.BATCH_EVIDENCE_DIR||await fs.mkdtemp('/tmp/worklazy-batch-lifecycle-');await fs.mkdir(evidence,{recursive:true});
-let browser;before(async()=>{browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',chromiumSandbox:true,args:['--disable-dev-shm-usage']});});after(async()=>{await browser?.close();console.log('Evidence:',evidence);});
+const evidenceDir=createTempOutputDir({envVar:'BATCH_EVIDENCE_DIR',prefix:'worklazy-batch-lifecycle-'});
+const evidence=evidenceDir.path;
+let browser;before(async()=>{browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',chromiumSandbox:true,args:['--disable-dev-shm-usage']});});after(async()=>{await browser?.close();if(evidenceDir.keep)console.log('Evidence:',evidence);await evidenceDir.cleanup();});
 async function open(route,lang='en'){
  const context=await browser.newContext();await context.addInitScript(()=>localStorage.setItem('worklazy_privacy_consent_v2','denied'));
  const page=await context.newPage();page.setDefaultTimeout(120000);await page.goto(`${base}/${lang}/tools/${route}/`);return {page,context};

@@ -22,10 +22,12 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 import { PDFDocument } from "pdf-lib";
+import { createTempOutputFile } from "./helpers/temp-output.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:4173";
-const reportPath = path.resolve(process.env.PDF_W1_SMOKE_REPORT || "/tmp/muse-w1-fix2/w1-handoff-smoke.json");
+const reportOutput = createTempOutputFile({ envVar: "PDF_W1_SMOKE_REPORT", prefix: "worklazy-w1-handoff-", fileName: "w1-handoff-smoke.json" });
+const reportPath = reportOutput.path;
 const results = [];
 let TIME_SCALE = 1;
 

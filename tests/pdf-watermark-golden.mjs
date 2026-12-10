@@ -11,12 +11,13 @@ import { PNG } from "pngjs";
 
 import { finishPdfFiles, preflightPdfFiles, PdfFinishEngineError } from "../src/features/pdf-editor/finish/engine.ts";
 import { createPageSelection } from "../src/features/pdf-editor/finish/selection.ts";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const testDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(testDirectory, "..");
-const artifactDirectory = path.resolve(process.env.PDF_WATERMARK_ARTIFACTS || "/tmp/worklazy-u4-4/golden");
-await fs.mkdir(artifactDirectory, { recursive: true });
+const artifactOutput = createTempOutputDir({ envVar: "PDF_WATERMARK_ARTIFACTS", prefix: "worklazy-pdf-watermark-golden-" });
+const artifactDirectory = artifactOutput.path;
 
 const selection = (totalPages) => {
   const result = createPageSelection(totalPages, `1-${totalPages}`, "all", { startPage: 1, excludeCover: false });

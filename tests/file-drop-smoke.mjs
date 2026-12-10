@@ -8,8 +8,9 @@ import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
-const output = process.env.FILE_DROP_OUTPUT || "/tmp/sol-h1core/browser";
+let output;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=", "base64");
 const payload = (name, buffer, mimeType = "application/octet-stream") => ({ name, buffer: Buffer.from(buffer), mimeType });
 export async function dropFiles(page, files) {
@@ -21,12 +22,13 @@ export async function dropFiles(page, files) {
   await page.waitForFunction(() => !document.querySelector('[data-testid="home-dropzone"] button:disabled'));
 }
 async function environment() {
-  await fs.mkdir(output, { recursive: true });
+  const outputDir = createTempOutputDir({ envVar: "FILE_DROP_OUTPUT", prefix: "worklazy-file-drop-browser-" });
+  output = outputDir.path;
   const base = process.env.TEST_BASE_URL || `http://127.0.0.1:${process.env.FILE_DROP_PORT || 5370}`;
   const server = process.env.TEST_BASE_URL ? null : await startPreview(new URL(base).port);
   try {
     const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-    return { browser, base, close: async () => { try { await browser.close(); } finally { await stopOwnedPreview(server); } } };
+    return { browser, base, close: async () => { try { await browser.close(); } finally { await stopOwnedPreview(server); await outputDir.cleanup(); } } };
   } catch (error) {
     await stopOwnedPreview(server);
     throw error;
@@ -147,8 +149,8 @@ async function runLegacyDropSmoke(serverBase) {
   const { StandardFonts } = await import("pdf-lib");
   const { PNG } = await import("pngjs");
 const base = serverBase;
-const output = process.env.FILE_DROP_OUTPUT || '/tmp/worklazy-file-drop';
-await fs.mkdir(output, { recursive: true });
+const legacyOutputDir = createTempOutputDir({ envVar: 'FILE_DROP_OUTPUT', prefix: 'worklazy-file-drop-legacy-' });
+const output = legacyOutputDir.path;
 for (const name of ['A', 'B']) {
   const pdf = await PDFDocument.create(); const font = await pdf.embedFont(StandardFonts.Helvetica);
   for (let n = 1; n <= 3; n++) pdf.addPage([300, 400]).drawText(`${name}${n}`, { x: 40, y: 200, font, size: 36 });

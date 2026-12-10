@@ -10,15 +10,19 @@ import QRCode from "qrcode";
 
 import coverageInput from "../scripts/assets/qr-label-font/noto-cjk-sans-2.004-ksx1001-v1/coverage.json" with { type: "json" };
 import { createQrLabelPdf } from "../src/features/qr-studio/qrLabelPdf.ts";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
-const outputRoot = process.env.QR_FONT_RENDER_OUTPUT || "/tmp/worklazy-qr-font-render";
+const outputDir = createTempOutputDir({ envVar: "QR_FONT_RENDER_OUTPUT", prefix: "worklazy-qr-font-render-" });
+const outputRoot = outputDir.path;
 const fullFontPath = path.join(repositoryRoot, "public/vendor/qr-label-font/noto-cjk-sans-2.004/NotoSansKR-Regular.otf");
 const subsetFontPath = path.join(repositoryRoot, "public/vendor/qr-label-font/noto-cjk-sans-2.004-ksx1001-v1/NotoSansKR-Regular.ksx1001.otf");
 const pdfjs = await import(pathToFileURL(path.join(repositoryRoot, "node_modules/pdfjs-dist/legacy/build/pdf.mjs")).href);
 
-await fs.rm(outputRoot, { recursive: true, force: true });
-await fs.mkdir(outputRoot, { recursive: true });
+if (outputDir.keep) {
+  await fs.rm(outputRoot, { recursive: true, force: true });
+  await fs.mkdir(outputRoot, { recursive: true });
+}
 
 const fullFont = await fs.readFile(fullFontPath);
 const subsetFont = await fs.readFile(subsetFontPath);

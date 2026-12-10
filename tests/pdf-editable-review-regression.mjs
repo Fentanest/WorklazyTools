@@ -9,10 +9,12 @@ import {PDFDocument} from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import {PNG} from 'pngjs';
 import initRhwp,{HwpDocument} from '@rhwp/core';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
 
 const base=process.env.TEST_BASE_URL || 'http://127.0.0.1:4189';
 const fixture=path.join(import.meta.dirname,'fixtures/document-converters');
-const output=await fs.mkdtemp('/tmp/worklazy-pdf-review-fixes-');
+const outputDir=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-pdf-review-fixes-'});
+const output=outputDir.path;
 let browser,page;const external=[],errors=[];
 before(async()=>{
  await initRhwp({module_or_path:await fs.readFile(new URL('../node_modules/@rhwp/core/rhwp_bg.wasm',import.meta.url))});
@@ -22,7 +24,7 @@ before(async()=>{
  page=await context.newPage();page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/en/tools/pdf-converter/pdf-to-document/');
 });
-after(async()=>{await browser?.close();console.log('Evidence:',output);});
+after(async()=>{await browser?.close();if(outputDir.keep)console.log('Evidence:',output);await outputDir.cleanup();});
 async function start(input,format){
  // The first load has no file list; later calls replace the current file the
  // way a person does (remove, then choose) because adding a second file opens

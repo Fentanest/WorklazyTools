@@ -8,10 +8,12 @@ import { promisify } from "node:util";
 
 import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-concat-memory"));
+const outputDir = createTempOutputDir({ explicitPath: argumentValue("--output-dir"), cliFlag: "--output-dir", prefix: "worklazy-video-concat-memory-" });
+const outputDirectory = outputDir.path;
 const measuredRuns = Number(argumentValue("--runs") || 3);
 const fixtureDurationSeconds = Number(argumentValue("--fixture-duration") || 14);
 const selectedDurationSeconds = Number(argumentValue("--selected-duration") || 4.5);

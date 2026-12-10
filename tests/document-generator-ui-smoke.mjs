@@ -6,10 +6,11 @@ import ExcelJS from 'exceljs';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 import { generatorTemplate, generatorWorkbook } from './helpers/document-generator-fixtures.mjs';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
 const base = process.env.TEST_BASE_URL ?? 'http://127.0.0.1:4389';
-const output = process.env.GENERATOR_UI_EVIDENCE_DIR ?? '/tmp/worklazy-u7-ui-prep/u7-2/ui-smoke';
-await fs.mkdir(output, { recursive: true });
+const outputDir = createTempOutputDir({ envVar: 'GENERATOR_UI_EVIDENCE_DIR', prefix: 'worklazy-generator-ui-smoke-' });
+const output = outputDir.path;
 const template = path.join(output, 'synthetic-template.docx');
 const dataA = path.join(output, 'synthetic-a.xlsx');
 const dataB = path.join(output, 'synthetic-b.xlsx');

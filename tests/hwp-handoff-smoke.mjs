@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {test,before,after} from 'node:test';
 import fs from 'node:fs/promises';
 import {chromium} from 'playwright';
-const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4198',out=process.env.HWP_OUTPUT||'/tmp/sol-hwp';
+import {createTempOutputDir} from './helpers/temp-output.mjs';
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:4198',outDir=createTempOutputDir({envVar:'HWP_OUTPUT',prefix:'worklazy-hwp-handoff-'}),out=outDir.path;
 let browser,context,hwp,hwpx;
 const external=[],errors=[];
 before(async()=>{

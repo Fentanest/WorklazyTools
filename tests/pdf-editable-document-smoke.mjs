@@ -8,7 +8,9 @@ import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {PNG} from 'pngjs';
 import {execFileSync} from 'node:child_process';
 import initRhwp, {HwpDocument} from '@rhwp/core';
-const output=await fs.mkdtemp('/tmp/worklazy-pdf-editable-');
+import {createTempOutputDir} from './helpers/temp-output.mjs';
+const outputDir=createTempOutputDir({envVar:'EVIDENCE_DIR',prefix:'worklazy-pdf-editable-'});
+const output=outputDir.path;
 await initRhwp({module_or_path:await fs.readFile(new URL('../node_modules/@rhwp/core/rhwp_bg.wasm',import.meta.url))});
 const base=process.env.TEST_BASE_URL || 'http://127.0.0.1:4188';
 const fixture=path.join(import.meta.dirname,'fixtures/document-converters');
@@ -25,7 +27,7 @@ before(async()=>{
  await page.locator('input[type=file]').setInputFiles(path.join(fixture,'rich.pdf'));
  await page.locator('.pdf-page-card').first().waitFor();
 });
-after(async()=>{await browser?.close();console.log('Evidence:',output);});
+after(async()=>{await browser?.close();if(outputDir.keep)console.log('Evidence:',output);await outputDir.cleanup();});
 async function convert(format){
  await page.getByRole('radio',{name:new RegExp('^'+format.toUpperCase())}).click();
  await page.getByRole('button',{name:'Convert to '+format.toUpperCase(),exact:true}).click();

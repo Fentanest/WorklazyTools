@@ -2,12 +2,13 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { createTempOutputDir } from '../../helpers/temp-output.mjs';
 const root=path.resolve(import.meta.dirname,'../../..');
 const require=createRequire(root+'/package.json');
 const puppeteer=require('puppeteer-core');
 const {PDFDocument}=require('pdf-lib');
-const out=process.env.CONVERTER_FIXTURE_DIR || '/tmp/worklazy-office-pdf-fixture-regeneration';
-await fs.mkdir(out,{recursive:true});
+const outDir=createTempOutputDir({envVar:'CONVERTER_FIXTURE_DIR',prefix:'worklazy-office-pdf-fixture-'});
+const out=outDir.path;
 const vendor=root+'/public/vendor/zetaoffice/2026-10-07';
 const thread=`'use strict';
 Module.zetajs.then(z=> {

@@ -7,9 +7,10 @@ import { PDFDocument } from 'pdf-lib';
 import { PNG } from 'pngjs';
 import JSZip from 'jszip';
 import { createServer } from 'vite';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 
-const evidence = process.env.ZIP_EVIDENCE_DIR || '/tmp/sol-zip-evidence';
-await fs.mkdir(evidence, { recursive: true });
+const evidenceDir = createTempOutputDir({ envVar: 'ZIP_EVIDENCE_DIR', prefix: 'worklazy-zip-evidence-' });
+const evidence = evidenceDir.path;
 const port = Number(process.env.ZIP_TEST_PORT || 4295);
 const cacheDir = await fs.mkdtemp(path.join(process.cwd(), 'node_modules/.vite-zip-'));
 const server = await createServer({ root: process.cwd(), envFile: false, cacheDir, optimizeDeps: { include: ['gifenc', 'pdf-lib'] }, server: { host: '127.0.0.1', port, strictPort: true } });

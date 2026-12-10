@@ -5,9 +5,10 @@ import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { startRecoveryServer } from '../recovery-server.mjs';
 import { IOS_PRODUCT_RUN_KEY, productRecoveryMessages } from '../../src/features/image-studio/bgRemoval/recovery.ts';
+import { createTempOutputDir } from '../helpers/temp-output.mjs';
 
-const out = process.env.IE1_OUTPUT || '/tmp/sol-bg-notice-p3-20261103/ui';
-await fs.mkdir(out, { recursive: true });
+const outDir = createTempOutputDir({ envVar: 'IE1_OUTPUT', prefix: 'worklazy-ie1-bg-notice-p3-' });
+const out = outDir.path;
 const server = await startRecoveryServer({ root: process.env.BG_P3_DIST || 'dist' });
 const base = server.url;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });

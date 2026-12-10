@@ -8,14 +8,15 @@ import { createReadStream } from 'node:fs';
 import { chromium } from 'playwright';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { createTempOutputDir } from '../helpers/temp-output.mjs';
 const exec = promisify(execFile);
 const root = process.cwd();
 let dist = path.resolve(process.env.BG_MEMORY_DIST || 'scratch/bg-memory/dist');
 const variants = process.env.BG_MEMORY_BASELINE_DIST ? [{ label: 'baseline', dist: path.resolve(process.env.BG_MEMORY_BASELINE_DIST) }, { label: 'candidate', dist }] : [{ label: 'profile', dist }];
-const out = path.resolve(process.env.BG_MEMORY_OUTPUT || '/tmp/bg-memory');
+const outDir = createTempOutputDir({ envVar: 'BG_MEMORY_OUTPUT', prefix: 'worklazy-bg-memory-' });
+const out = outDir.path;
 const repetitions = Number(process.env.BG_MEMORY_REPETITIONS || 3);
 assert.ok(Number.isSafeInteger(repetitions) && repetitions > 0, 'BG_MEMORY_REPETITIONS must be a positive integer');
-await fs.mkdir(out, { recursive: true });
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost'), route = decodeURIComponent(url.pathname);

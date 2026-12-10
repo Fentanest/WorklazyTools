@@ -5,8 +5,8 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
-const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4210', out = process.env.IE1_OUTPUT || '/tmp/sol-ie1/safari-fix/output-pixels';
-await fs.mkdir(out, { recursive: true });
+import { createTempOutputDir } from '../helpers/temp-output.mjs';
+const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4210', outDir = createTempOutputDir({ envVar: 'IE1_OUTPUT', prefix: 'worklazy-ie1-output-pixels-' }), out = outDir.path;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const facts = [];
 function fixture(width, height, alpha = false) {

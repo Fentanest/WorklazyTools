@@ -7,6 +7,7 @@ import ExcelJS from 'exceljs';
 import {PNG} from 'pngjs';
 import {PDFDocument,rgb} from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import {createTempOutputDir} from '../../helpers/temp-output.mjs';
 const directory=import.meta.dirname;
 const fixed=new Date('2000-01-01T00:00:00Z');
 const png=new PNG({width:160,height:80});
@@ -43,9 +44,12 @@ await fs.writeFile(path.join(directory,'rich.pdf'),await pdf.save());
 console.log('Generated synthetic rich DOCX, XLSX and PDF with Korean text, table, image and two pages/sheets.');
 
 // Raster-only PDF: exercises the explicit OCR/off distinction.
-const rasterBase='/tmp/worklazy-rich-fixture-raster';
-execFileSync('pdftoppm',['-f','1','-singlefile','-r','150','-png',path.join(directory,'rich.pdf'),rasterBase]);
-const scan=await PDFDocument.create();scan.setCreationDate(fixed);scan.setModificationDate(fixed);
-const bitmap=await scan.embedPng(await fs.readFile(rasterBase+'.png'));
-scan.addPage([595.28,841.89]).drawImage(bitmap,{x:0,y:0,width:595.28,height:841.89});
-await fs.writeFile(path.join(directory,'scanned.pdf'),await scan.save());
+const rasterDir=createTempOutputDir({prefix:'worklazy-rich-fixture-raster-'});
+try{
+ const rasterBase=path.join(rasterDir.path,'raster');
+ execFileSync('pdftoppm',['-f','1','-singlefile','-r','150','-png',path.join(directory,'rich.pdf'),rasterBase]);
+ const scan=await PDFDocument.create();scan.setCreationDate(fixed);scan.setModificationDate(fixed);
+ const bitmap=await scan.embedPng(await fs.readFile(rasterBase+'.png'));
+ scan.addPage([595.28,841.89]).drawImage(bitmap,{x:0,y:0,width:595.28,height:841.89});
+ await fs.writeFile(path.join(directory,'scanned.pdf'),await scan.save());
+}finally{await rasterDir.cleanup();}

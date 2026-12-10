@@ -5,9 +5,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
+import { createTempOutputDir } from './helpers/temp-output.mjs';
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4187';
 const fixtures = path.join(import.meta.dirname, 'fixtures/document-converters');
-const output = await fs.mkdtemp('/tmp/worklazy-hwp-pdf-product-');
+const outputDir = createTempOutputDir({ envVar: 'EVIDENCE_DIR', prefix: 'worklazy-hwp-pdf-product-' });
+const output = outputDir.path;
 let browser, context, page;
 const external = [], errors = [];
 before(async () => {

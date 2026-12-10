@@ -10,18 +10,22 @@ import puppeteer from "puppeteer-core";
 import { createServer } from "vite";
 
 import { resolveVideoEncodingThreadCount } from "../src/features/video-studio/videoEncoding.ts";
+import { createTempOutputDir } from "../tests/helpers/temp-output.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
 const sourceFixtureRelativePath = "tests/fixtures/video-vp9-benchmark.mp4";
 const sourceFixturePath = path.join(projectRoot, sourceFixtureRelativePath);
 const expectedSourceFixtureSha256 = "15115424e7ed5e2bd589c392b87fea726e204f685151b744a5b3baa299b276c5";
-const outputDirectory = path.resolve(argumentValue("--output-dir") || path.join(os.tmpdir(), "worklazy-video-thread-benchmark"));
+const resume = process.argv.includes("--resume");
+const explicitOutputDir = argumentValue("--output-dir");
+if (resume && !explicitOutputDir) throw new Error("--resume requires an explicit --output-dir.");
+const outputDir = createTempOutputDir({ explicitPath: explicitOutputDir, cliFlag: "--output-dir", prefix: "worklazy-video-thread-benchmark-" });
+const outputDirectory = outputDir.path;
 const measuredRuns = Number(argumentValue("--runs") || 3);
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const browserTimeoutMs = Number(argumentValue("--browser-timeout-ms") || 10 * 60 * 1000);
 const vp9TimeoutMs = Number(argumentValue("--vp9-timeout-ms") || 45 * 1000);
-const resume = process.argv.includes("--resume");
 const hostOnly = process.argv.includes("--host-only");
 const fixtureFrameCount = 24;
 const resolutions = [

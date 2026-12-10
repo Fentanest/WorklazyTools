@@ -1,6 +1,7 @@
-import fs from'node:fs/promises';import assert from'node:assert/strict';import{chromium}from'playwright';
-const base=process.env.REDACTOR_BASE_URL??'http://127.0.0.1:4330';const output=process.env.REDACTOR_OUTPUT??'/tmp/worklazy-u6-preflight/p1-engine/network';await fs.mkdir(output,{recursive:true});
-const input=Array.from(await fs.readFile(process.env.REDACTOR_FIXTURES?process.env.REDACTOR_FIXTURES+'/three-pages.pdf':'/tmp/worklazy-u6-preflight/p1-engine/fixtures/three-pages.pdf'));const png=Array.from(await fs.readFile(process.env.REDACTOR_FIXTURES?process.env.REDACTOR_FIXTURES+'/palette-alpha.png':'/tmp/worklazy-u6-preflight/p1-engine/fixtures/palette-alpha.png'));
+import fs from'node:fs/promises';import path from'node:path';import assert from'node:assert/strict';import{chromium}from'playwright';import{createTempOutputDir,requireExistingInput}from'./helpers/temp-output.mjs';
+const base=process.env.REDACTOR_BASE_URL??'http://127.0.0.1:4330';const outputDir=createTempOutputDir({envVar:'REDACTOR_OUTPUT',prefix:'worklazy-redactor-network-'});const output=outputDir.path;
+const fixtures=requireExistingInput({envVar:'REDACTOR_FIXTURES',description:'redactor synthetic fixtures directory',requiredFile:'three-pages.pdf',producer:'node scripts/generate-redactor-fixtures.mjs --out <dir>'});
+const input=Array.from(await fs.readFile(path.join(fixtures,'three-pages.pdf')));const png=Array.from(await fs.readFile(path.join(fixtures,'palette-alpha.png')));
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const rows=[];
 for(const mutant of [false,true]){
 const context=await browser.newContext({serviceWorkers:'block'});const contextRequests=[],workers=[],websockets=[],errors=[];let marker;const requests=new Map();

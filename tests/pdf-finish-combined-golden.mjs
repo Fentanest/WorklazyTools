@@ -9,9 +9,11 @@ import { chromium } from "playwright";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts, decodePDFRawStream, rgb } from "pdf-lib";
 import { PNG } from "pngjs";
 import { createServer } from "vite";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const artifactDirectory = path.resolve(process.env.PDF_COMBINED_ARTIFACTS || "/tmp/worklazy-u4-8/combined-golden");
+const artifactOutput = createTempOutputDir({ envVar: "PDF_COMBINED_ARTIFACTS", prefix: "worklazy-pdf-combined-golden-" });
+const artifactDirectory = artifactOutput.path;
 const specification = JSON.parse(await fs.readFile(path.join(root, "tests/fixtures/pdf-finish-combined-golden.json"), "utf8"));
 const axes = {
   cleanup: ["remove", "preserve"],
