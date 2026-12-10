@@ -118,9 +118,9 @@ export function usePageViewSession({
 
     void (async () => {
       try {
-        const header = await beforeFile.slice(0, 64).arrayBuffer();
+        const buffer = await beforeFile.arrayBuffer();
         if (!active || controller.signal.aborted) return;
-        const format = sniffDocumentFormat(header);
+        const format = sniffDocumentFormat(buffer);
 
         let loaded: PageViewDocumentData;
         if (format === "hwp" || format === "hwpx") {

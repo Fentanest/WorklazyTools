@@ -2,6 +2,11 @@ import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { DocumentFieldNotes } from "../document-compare/DocumentFieldNotes";
 import { collectDocumentChangeTargets, type DocumentChangeTarget } from "../document-compare/documentChangeTargets";
+import { documentFileKey } from "../document-compare/filePairs";
+import { buildPageOverlayTargets } from "../document-compare/pageView/changeTargets";
+import { PageView } from "../document-compare/pageView/PageView";
+import type { PageNumberMap } from "../document-compare/pageView/types";
+import { usePageViewSession } from "../document-compare/pageView/usePageViewSession";
 import type { ScreenManifest } from "../document-compare/screenResult";
 import { ArrowLeft, ArrowRight, Download, LoaderCircle, MessageSquare, Minus, Plus, TextSearch } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
@@ -47,6 +52,7 @@ import { useChangeNavigation } from "./useChangeNavigation";
 import "./word-result-mobile.css";
 
 type ResultTab = "document" | "headerFooter" | "note";
+type ResultViewMode = "table" | "page";
 
 export interface DocumentCompareResultPair {
   pairNumber: number;
@@ -76,6 +82,11 @@ export interface DocumentCompareResultPageProps {
   onRegenerateExcelReport?: (pairNumber: number, scope: WordExcelTableSheetScope) => Promise<void>;
   wideTableLayoutMode?: WideTableLayoutMode;
   onWideTableLayoutModeChange?: (mode: WideTableLayoutMode) => void;
+  sourceFiles?: {
+    beforeFiles: File[];
+    afterFiles: File[];
+    passwords?: Record<string, string>;
+  };
   extraActions?: (pair: DocumentCompareResultPair) => ReactNode;
   footer?: ReactNode;
 }
@@ -93,6 +104,7 @@ export function DocumentCompareResultPage({
   onRegenerateExcelReport,
   wideTableLayoutMode,
   onWideTableLayoutModeChange,
+  sourceFiles,
   extraActions,
   footer,
 }: DocumentCompareResultPageProps) {
@@ -103,6 +115,8 @@ export function DocumentCompareResultPage({
   const pairNumber = Number(pairNumberParam);
   const pair = results.find((item) => item.pairNumber === pairNumber);
   const [resultTab, setResultTab] = useState<ResultTab>("document");
+  const [viewMode, setViewMode] = useState<ResultViewMode>("table");
+  const [discoveredPageNumbersByPair, setDiscoveredPageNumbersByPair] = useState<Record<number, PageNumberMap>>({});
   const [showOnlyChanges, setShowOnlyChanges] = useState(false);
   const [mobileSide, setMobileSide] = useState<"before" | "after">("before");
   const [zoom, setZoom] = useState(1);
@@ -121,14 +135,64 @@ export function DocumentCompareResultPage({
 
   const tables = useMemo(() => pair?.result.tables ?? [], [pair]);
   const areaPages = useMemo(() => pair?.result.views?.[resultTab] ?? [], [pair, resultTab]);
-  const changeTargets = useMemo(
+  const documentPages = useMemo(() => pair?.result.views?.document ?? [], [pair]);
+  const pairBeforeFile = pair && sourceFiles ? sourceFiles.beforeFiles[pair.pairNumber - 1] : undefined;
+  const pairAfterFile = pair && sourceFiles ? sourceFiles.afterFiles[pair.pairNumber - 1] : undefined;
+  const pairBeforePassword = pairBeforeFile && sourceFiles?.passwords ? sourceFiles.passwords[documentFileKey(pairBeforeFile)] || undefined : undefined;
+  const pairAfterPassword = pairAfterFile && sourceFiles?.passwords ? sourceFiles.passwords[documentFileKey(pairAfterFile)] || undefined : undefined;
+  const pageViewAvailable = Boolean(pairBeforeFile && pairAfterFile);
+  const effectiveViewMode: ResultViewMode = resultTab === "document" && pageViewAvailable ? viewMode : "table";
+
+  const rawChangeTargets = useMemo(
     () => collectDocumentChangeTargets(areaPages, tables, pair?.result.changes, language),
     [areaPages, language, pair?.result.changes, tables],
   );
+  const discoveredPageNumbers = pair ? discoveredPageNumbersByPair[pair.pairNumber] : undefined;
+  const changeTargets = useMemo(() => {
+    if (!discoveredPageNumbers || resultTab !== "document") return rawChangeTargets;
+    return rawChangeTargets.map((target) => {
+      if (target.pageNumber !== undefined) return target;
+      const entry = discoveredPageNumbers[target.key];
+      const discovered = entry?.after ?? entry?.before;
+      return discovered !== undefined ? { ...target, pageNumber: discovered + 1 } : target;
+    });
+  }, [discoveredPageNumbers, rawChangeTargets, resultTab]);
+
+  const pageOverlayTargets = useMemo(() => {
+    const built = buildPageOverlayTargets(documentPages, tables);
+    if (resultTab !== "document" || built.length !== changeTargets.length) return built;
+    return built.map((overlay, index) => {
+      const target = changeTargets[index];
+      if (!target || target.key !== overlay.id) return overlay;
+      return {
+        ...overlay,
+        label: target.label || overlay.label,
+        ...(target.columnHeader ? { header: target.columnHeader } : {}),
+      };
+    });
+  }, [changeTargets, documentPages, resultTab, tables]);
+
+  const handlePageNumbersReady = useCallback((pageNumbers: PageNumberMap) => {
+    if (!pair || !Object.keys(pageNumbers).length) return;
+    setDiscoveredPageNumbersByPair((current) => ({ ...current, [pair.pairNumber]: pageNumbers }));
+  }, [pair]);
+
+  const pageViewSession = usePageViewSession({
+    enabled: effectiveViewMode === "page",
+    beforeFile: pairBeforeFile,
+    afterFile: pairAfterFile,
+    beforePassword: pairBeforePassword,
+    afterPassword: pairAfterPassword,
+    targets: pageOverlayTargets,
+    language,
+    onPageNumbersReady: handlePageNumbersReady,
+  });
+
   const nav = useChangeNavigation(changeTargets, mobileSide, `${pairNumber}-${resultTab}`);
 
   useEffect(() => setExpandedItemRanges([]), [pairNumberParam, resultTab, showOnlyChanges]);
   useEffect(() => { setZoom(1); }, [pairNumberParam, resultTab]);
+  useEffect(() => { setViewMode("table"); }, [pairNumberParam]);
   const autoFoldLargeTables = useMemo(() => {
     let cells = 0;
     for (const table of tables) {
@@ -153,13 +217,13 @@ export function DocumentCompareResultPage({
   const revealIndex = useCallback((index: number) => {
     const target = changeTargets[index];
     if (!target) return;
-    if (showOnlyChanges && !visibleItemIndexes.has(target.itemIndex)) {
+    if (effectiveViewMode === "table" && showOnlyChanges && !visibleItemIndexes.has(target.itemIndex)) {
       setExpandedItemRanges((current) => [...current, [target.itemIndex, target.itemIndex] as const]);
       requestAnimationFrame(() => requestAnimationFrame(() => nav.goTo(index)));
       return;
     }
     nav.goTo(index);
-  }, [changeTargets, nav, showOnlyChanges, visibleItemIndexes]);
+  }, [changeTargets, effectiveViewMode, nav, showOnlyChanges, visibleItemIndexes]);
   const goPrev = useCallback(() => {
     if (!changeTargets.length) return;
     revealIndex(nav.currentIndex < 0 ? changeTargets.length - 1 : Math.max(0, nav.currentIndex - 1));
@@ -233,20 +297,35 @@ export function DocumentCompareResultPage({
         {pair.originalAfterUrl && <a href={pair.originalAfterUrl} download={pair.result.afterName} data-original-file="after" className="underline">{L("수정 후 원본 파일", "Original revised file")}</a>}
       </div>}
 
-      <Card as="section" className="mt-3 gap-0 overflow-visible rounded-4xl border border-border p-5 shadow-md" data-testid="document-result-view" key={`${pair.pairNumber}-${resultTab}-${showOnlyChanges}`}>
+      <Card as="section" className="mt-3 gap-0 overflow-visible rounded-4xl border border-border p-5 shadow-md" data-testid="document-result-view" key={`${pair.pairNumber}-${resultTab}`}>
         <ComparisonSummary result={pair.result} />
         <ChangeList targets={changeTargets} currentIndex={nav.currentIndex} onSelect={revealIndex} />
-        <div className="flex items-center justify-between gap-4 max-[1200px]:flex-col max-[1200px]:items-stretch [&_[data-ui-component=segmented-control]]:min-w-[380px] max-[1200px]:[&_[data-ui-component=segmented-control]]:min-w-0 max-[1200px]:[&_[data-ui-component=segmented-control]_button]:min-w-0 max-[1200px]:[&_[data-ui-component=segmented-control]_button]:whitespace-normal max-[1200px]:[&_[data-ui-component=segmented-control]_button]:px-2 max-[1200px]:[&_[data-ui-component=segmented-control]_button]:leading-tight" data-testid="document-result-toolbar">
-          <SegmentedControl
-            label={L("문서 영역", "Document area")}
-            value={resultTab}
-            onChange={setResultTab}
-            options={[
-              { value: "document", label: L("문서 전체", "Entire document") },
-              { value: "headerFooter", label: L("머리말·꼬리말", "Headers & footers") },
-              { value: "note", label: L("각주·미주", "Footnotes & endnotes") },
-            ]}
-          />
+        <div className="flex flex-wrap items-center justify-between gap-3 max-[1200px]:flex-col max-[1200px]:items-stretch [&_[data-ui-component=segmented-control]]:min-w-[220px] max-[1200px]:[&_[data-ui-component=segmented-control]]:min-w-0 max-[1200px]:[&_[data-ui-component=segmented-control]_button]:min-w-0 max-[1200px]:[&_[data-ui-component=segmented-control]_button]:whitespace-normal max-[1200px]:[&_[data-ui-component=segmented-control]_button]:px-2 max-[1200px]:[&_[data-ui-component=segmented-control]_button]:leading-tight" data-testid="document-result-toolbar">
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl
+              label={L("문서 영역", "Document area")}
+              value={resultTab}
+              onChange={setResultTab}
+              options={[
+                { value: "document", label: L("문서 전체", "Entire document") },
+                { value: "headerFooter", label: L("머리말·꼬리말", "Headers & footers") },
+                { value: "note", label: L("각주·미주", "Footnotes & endnotes") },
+              ]}
+            />
+            {resultTab === "document" && pageViewAvailable && (
+              <div data-testid="document-view-mode">
+                <SegmentedControl
+                  label={L("보기 방식", "View mode")}
+                  value={viewMode}
+                  onChange={setViewMode}
+                  options={[
+                    { value: "table", label: L("표 보기", "Table view") },
+                    { value: "page", label: L("원본 쪽 보기", "Original page view") },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-3 max-[720px]:justify-between">
             {resultTab === "document" && <ContentToggle checked={showOnlyChanges} onChange={setShowOnlyChanges} />}
             {resultTab === "document" && <ZoomControls zoom={zoom} onChange={setZoom} />}
@@ -261,23 +340,42 @@ export function DocumentCompareResultPage({
           ]} />
         </div>
         <DiffLegend showComments={showCommentLegend} />
-        <DocumentPageComparison
-          beforeName={pair.result.beforeName}
-          afterName={pair.result.afterName}
-          mobileSide={mobileSide}
-          rows={documentRows}
-          tables={tables}
-          targets={changeTargets}
-          activeTarget={nav.activeTarget}
-          currentIndex={nav.currentIndex}
-          onPrev={goPrev}
-          onNext={goNext}
-          onExpandItems={(from, to) => setExpandedItemRanges((current) => [...current, [from, to] as const])}
-          onSelectTargetIndex={revealIndex}
-          showOnlyChanges={showOnlyChanges}
-          zoom={zoom}
-          wideTableLayoutMode={resolvedWideTableLayoutMode}
-        />
+        {effectiveViewMode === "page" ? (
+          <OriginalPageComparison
+            beforeName={pair.result.beforeName}
+            afterName={pair.result.afterName}
+            mobileSide={mobileSide}
+            targets={changeTargets}
+            overlayTargets={pageOverlayTargets}
+            activeTarget={nav.activeTarget}
+            currentIndex={nav.currentIndex}
+            onPrev={goPrev}
+            onNext={goNext}
+            onSelectTargetIndex={revealIndex}
+            onlyChanges={showOnlyChanges}
+            zoom={zoom}
+            language={language}
+            session={pageViewSession}
+          />
+        ) : (
+          <DocumentPageComparison
+            beforeName={pair.result.beforeName}
+            afterName={pair.result.afterName}
+            mobileSide={mobileSide}
+            rows={documentRows}
+            tables={tables}
+            targets={changeTargets}
+            activeTarget={nav.activeTarget}
+            currentIndex={nav.currentIndex}
+            onPrev={goPrev}
+            onNext={goNext}
+            onExpandItems={(from, to) => setExpandedItemRanges((current) => [...current, [from, to] as const])}
+            onSelectTargetIndex={revealIndex}
+            showOnlyChanges={showOnlyChanges}
+            zoom={zoom}
+            wideTableLayoutMode={resolvedWideTableLayoutMode}
+          />
+        )}
 
         {pair.result.warnings.map((warning) => <UtilityNotice className="mt-3" key={warning}>{warning}</UtilityNotice>)}
       </Card>
@@ -440,6 +538,78 @@ export function buildDocumentRows(
     rows.push({ type: "fold", from, to: index - 1, paragraphs, tables });
   }
   return rows;
+}
+
+function OriginalPageComparison({
+  beforeName,
+  afterName,
+  mobileSide,
+  targets,
+  overlayTargets,
+  activeTarget,
+  currentIndex,
+  onPrev,
+  onNext,
+  onSelectTargetIndex,
+  onlyChanges,
+  zoom,
+  language,
+  session,
+}: {
+  beforeName: string;
+  afterName: string;
+  mobileSide: "before" | "after";
+  targets: DocumentChangeTarget[];
+  overlayTargets: ReturnType<typeof buildPageOverlayTargets>;
+  activeTarget?: DocumentChangeTarget;
+  currentIndex: number;
+  onPrev: () => void;
+  onNext: () => void;
+  onSelectTargetIndex: (index: number) => void;
+  onlyChanges: boolean;
+  zoom: number;
+  language: "ko" | "en";
+  session: ReturnType<typeof usePageViewSession>;
+}) {
+  const activeLabel = activeTarget
+    ? `${activeTarget.label}${activeTarget.columnHeader ? ` · ${activeTarget.columnHeader}` : ""}`
+    : "";
+  return (
+    <>
+      <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)_156px] items-start gap-x-3 max-[1599px]:grid-cols-[minmax(0,1fr)_52px] max-[1599px]:gap-x-2 max-[820px]:grid-cols-1" data-testid="document-original-page-scroll">
+        {!!targets.length && <nav className="sticky top-[80px] col-start-2 row-start-1 flex flex-col items-stretch gap-2 self-start max-[820px]:hidden" data-testid="document-change-rail" aria-label={language === "en" ? "Navigate changes" : "변경 내용 이동"}>
+          <Button variant="secondary" className="min-w-0 justify-center rounded-xl max-[1599px]:whitespace-normal max-[1599px]:leading-[1.3]" type="button" onClick={onPrev} disabled={currentIndex === 0} aria-label={language === "en" ? "Previous change" : "이전 변경"} title={language === "en" ? "Previous change" : "이전 변경"}><ArrowLeft size={14} aria-hidden="true" /> <span className="min-[1600px]:inline max-[1599px]:hidden">{language === "en" ? "Previous" : "이전"}</span></Button>
+          <span className="min-w-0 text-center text-[13px] font-extrabold text-muted-foreground">{currentIndex < 0 ? `– / ${targets.length}` : `${currentIndex + 1} / ${targets.length}`}</span>
+          <Button variant="secondary" className="min-w-0 justify-center rounded-xl max-[1599px]:whitespace-normal max-[1599px]:leading-[1.3]" type="button" onClick={onNext} disabled={currentIndex === targets.length - 1} aria-label={language === "en" ? "Next change" : "다음 변경"} title={language === "en" ? "Next change" : "다음 변경"}><span className="min-[1600px]:inline max-[1599px]:hidden">{language === "en" ? "Next" : "다음"}</span> <ArrowRight size={14} aria-hidden="true" /></Button>
+        </nav>}
+        <div className="col-start-1 row-start-1 min-w-0 rounded-2xl border border-border bg-slate-200 p-4 max-[820px]:col-start-1 max-[820px]:row-start-2 max-[820px]:p-2.5 dark:bg-slate-800" data-testid="document-original-page-view">
+          <PageView
+            beforeName={beforeName}
+            afterName={afterName}
+            targets={overlayTargets}
+            data={session.data}
+            loading={session.loading}
+            progress={session.progress}
+            error={session.error}
+            onCancel={session.cancel}
+            onRetry={session.retry}
+            onlyChanges={onlyChanges}
+            zoom={zoom}
+            mobileSide={mobileSide}
+            activeChangeIndex={currentIndex}
+            onSelectChange={onSelectTargetIndex}
+            language={language}
+          />
+        </div>
+      </div>
+      {!!targets.length && <div className="doc-cmp-mobile-nav" data-testid="document-mobile-nav">
+        <Button variant="secondary" type="button" className="justify-center rounded-xl" onClick={onPrev} disabled={currentIndex === 0} aria-label={language === "en" ? "Previous change" : "이전 변경"}><ArrowLeft size={14} aria-hidden="true" /> {language === "en" ? "Previous" : "이전"}</Button>
+        <span className="text-center text-[13px] font-extrabold text-muted-foreground">{currentIndex < 0 ? `– / ${targets.length}` : `${currentIndex + 1} / ${targets.length}`}</span>
+        <Button variant="secondary" type="button" className="justify-center rounded-xl" onClick={onNext} disabled={currentIndex === targets.length - 1} aria-label={language === "en" ? "Next change" : "다음 변경"}>{language === "en" ? "Next" : "다음"} <ArrowRight size={14} aria-hidden="true" /></Button>
+        <span className="doc-cmp-mobile-current">{activeLabel || (language === "en" ? "Press next to jump to a change" : "다음 변경을 누르면 그 위치로 이동합니다")}</span>
+      </div>}
+    </>
+  );
 }
 
 function DocumentPageComparison({

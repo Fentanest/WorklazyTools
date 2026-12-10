@@ -137,7 +137,7 @@ export function buildPageOverlayTargets(items: WordDocumentViewItem[], tables: W
       // A table that moved or changed only in formatting has no changed cell to box,
       // but it is still one navigable change.
       targets.push({
-        id: `table:${itemIndex}`,
+        id: `block:${itemIndex}`,
         kind: item.kind,
         where: "cell",
         label: item.afterLocation || item.beforeLocation,

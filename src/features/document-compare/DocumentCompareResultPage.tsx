@@ -81,6 +81,7 @@ export function DocumentCompareResultPage() {
     onRegenerateExcelReport={refreshExcelReport}
     wideTableLayoutMode={session.wideTableLayoutMode}
     onWideTableLayoutModeChange={session.setWideTableLayoutMode}
+    sourceFiles={{ beforeFiles, afterFiles, passwords: session.passwords }}
     footer={<RhwpVersionNotice mode="compare" />}
   /></div>;
 }
