@@ -204,7 +204,7 @@
   [data-testid="document-page-view"][data-mobile-side="before"] [data-document-side="after"],
   [data-testid="document-page-view"][data-mobile-side="after"] [data-document-side="before"] { display: none; }
 
-  .doc-cmp-desk { padding-bottom: 88px; }
+  .doc-cmp-desk { padding-bottom: calc(var(--wl-bottom-nav-height, 72px) + 104px); }
   .doc-cmp-changes-list { max-height: 170px; }
   .doc-cmp-change-row {
     grid-template-columns: 28px minmax(0, 1fr) 40px;
@@ -217,21 +217,24 @@
   .doc-cmp-change-delta { grid-area: delta; }
   .doc-cmp-change-page { grid-area: pg; }
   .doc-cmp-mtable { margin: 0 -12px; padding: 0 12px; }
+  /* Float above the global .bottom-tabs bar (same inset/clearance formula as
+   * src/styles/worklazy-theme.css) so < 이전 / 다음 > stay clickable. */
   .doc-cmp-mobile-nav {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     gap: 8px;
     align-items: center;
     position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border, #c8d1dc);
+    left: 10px;
+    right: 10px;
+    bottom: calc(var(--wl-bottom-nav-height, 72px) + max(9px, env(safe-area-inset-bottom)) + 8px);
+    z-index: 45;
+    padding: 8px 12px;
+    border: 1px solid var(--border, #c8d1dc);
+    border-radius: 16px;
     background: var(--card, #fff);
     color: var(--foreground, #101827);
-    box-shadow: 0 -6px 18px rgba(0, 0, 0, .08);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .12);
   }
   .doc-cmp-mobile-current { grid-column: 1 / -1; overflow: hidden; margin-top: -2px; color: var(--muted-foreground, #56657c); font-size: 12px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 }
