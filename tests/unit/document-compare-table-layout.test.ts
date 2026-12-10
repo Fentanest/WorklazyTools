@@ -14,12 +14,13 @@ import { compareDocumentModels } from '../../src/features/document-compare/docum
 import { restoreModelTransport } from '../../src/features/word-compare/modelTransport.ts';
 import type { WordCompareResult, WordDiffItem, WordTableComparison } from '../../src/features/excel-merger/types.ts';
 
-// The 58x22 table pair the design capture produced from the reported documents.
-const SAMPLE_ROOT = '/home/better0101/projects/worklazytools/wt/_captures/opus-design-doccompare-20261210/samples';
-const HWP_BEFORE = path.join(SAMPLE_ROOT, 'hwp-wide-table-before.hwp');
-const HWP_AFTER = path.join(SAMPLE_ROOT, 'hwp-wide-table-after.hwp');
-const DOCX_BEFORE = path.join(SAMPLE_ROOT, 'docx-wide-table-before.docx');
-const DOCX_AFTER = path.join(SAMPLE_ROOT, 'docx-wide-table-after.docx');
+// The 58x22 table pair the design capture produced from the reported documents,
+// copied into the repo so CI does not depend on the capture directory.
+const FIXTURES = new URL('../fixtures/document-compare/wide-table/', import.meta.url);
+const HWP_BEFORE = new URL('hwp-wide-table-before.hwp', FIXTURES);
+const HWP_AFTER = new URL('hwp-wide-table-after.hwp', FIXTURES);
+const DOCX_BEFORE = new URL('docx-wide-table-before.docx', FIXTURES);
+const DOCX_AFTER = new URL('docx-wide-table-after.docx', FIXTURES);
 
 const OPTIONS = { formatting: false, tables: true, metadata: false };
 

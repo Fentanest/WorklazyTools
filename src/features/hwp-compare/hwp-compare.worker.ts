@@ -615,21 +615,25 @@ function buildTableLayout(
   const tableProperties = safeJson<{ repeatHeader?: boolean }>(document.getTablePropertiesByPath(section, parentPara, pathJson), {});
   const bboxes = safeJson<CellBbox[]>(document.getTableCellBboxesByPath(section, parentPara, pathJson), []);
 
-  const headerByConsecutive = (() => {
-    let count = 0;
-    for (let row = 0; row < rowCount; row += 1) {
-      const masters = cells.filter((cell) => cell.row === row);
-      if (!masters.length || !masters.every((cell) => properties.get(cell.cellIdx)?.isHeader === true)) break;
-      count += 1;
-    }
-    return count;
-  })();
+  const cellsByRow = new Map<number, TableCellBox[]>();
+  for (const cell of cells) {
+    const row = cellsByRow.get(cell.row);
+    if (row) row.push(cell);
+    else cellsByRow.set(cell.row, [cell]);
+  }
+  let headerByConsecutive = 0;
+  for (let row = 0; row < rowCount; row += 1) {
+    const masters = cellsByRow.get(row);
+    if (!masters || !masters.every((cell) => properties.get(cell.cellIdx)?.isHeader === true)) break;
+    headerByConsecutive += 1;
+  }
   const headerByRepeat = tableProperties.repeatHeader === true
-    ? Math.min(rowCount, Math.max(1, ...cells.filter((cell) => cell.row === 0).map((cell) => cell.rowSpan ?? 1)))
+    ? Math.min(rowCount, Math.max(1, ...(cellsByRow.get(0) ?? []).map((cell) => cell.rowSpan ?? 1)))
     : 0;
   const headerRows = Math.max(headerByRepeat, headerByConsecutive);
 
   const byCellIndex = new Map(cells.map((cell) => [cell.cellIdx, cell]));
+  const byRowCol = new Map(cells.map((cell) => [`${cell.row}:${cell.col}`, cell]));
   const boxes: WordTableCellBox[] = [];
   for (const bbox of bboxes) {
     // The bbox list restarts `cellIdx` on every page fragment, so an index match is
@@ -637,27 +641,28 @@ function buildTableLayout(
     const indexed = bbox.cellIdx !== undefined ? byCellIndex.get(bbox.cellIdx) : undefined;
     const master = indexed && indexed.row === bbox.row && indexed.col === bbox.col
       ? indexed
-      : cells.find((cell) => cell.row === bbox.row && cell.col === bbox.col);
+      : bbox.row !== undefined && bbox.col !== undefined ? byRowCol.get(`${bbox.row}:${bbox.col}`) : undefined;
     if (!master) continue;
     if (![bbox.pageIndex, bbox.x, bbox.y, bbox.w, bbox.h].every((value) => typeof value === "number" && Number.isFinite(value))) continue;
     boxes.push({ row: master.row, col: master.col, page: bbox.pageIndex!, x: bbox.x!, y: bbox.y!, w: bbox.w!, h: bbox.h! });
   }
-  const singleSpanCells = new Set(cells.filter((cell) => (cell.rowSpan ?? 1) === 1).map((cell) => `${cell.row}:${cell.col}`));
 
-  const rowHeights: number[] = Array.from({ length: rowCount }, (_, row) => {
-    let height = 0;
-    for (const box of boxes) if (box.row === row && singleSpanCells.has(`${box.row}:${box.col}`)) height = Math.max(height, box.h);
-    return height;
-  });
-  for (let row = 0; row < rowCount; row += 1) {
-    if (rowHeights[row] > 0) continue;
-    let fallback = 0;
-    for (const cell of cells) {
-      if (cell.row !== row || (cell.rowSpan ?? 1) !== 1) continue;
-      const unitHeight = properties.get(cell.cellIdx)?.height;
-      if (typeof unitHeight === "number" && Number.isFinite(unitHeight) && unitHeight > 0) fallback = Math.max(fallback, unitHeight * (96 / 7200));
+  const rowHeights: number[] = Array.from({ length: rowCount }, () => 0);
+  for (const box of boxes) {
+    if (box.row < 0 || box.row >= rowCount) continue;
+    if ((byRowCol.get(`${box.row}:${box.col}`)?.rowSpan ?? 1) !== 1) continue;
+    if (box.h > rowHeights[box.row]) rowHeights[box.row] = box.h;
+  }
+  const fallbackHeights: number[] = Array.from({ length: rowCount }, () => 0);
+  for (const cell of cells) {
+    if (cell.row < 0 || cell.row >= rowCount || (cell.rowSpan ?? 1) !== 1) continue;
+    const unitHeight = properties.get(cell.cellIdx)?.height;
+    if (typeof unitHeight === "number" && Number.isFinite(unitHeight) && unitHeight > 0) {
+      fallbackHeights[cell.row] = Math.max(fallbackHeights[cell.row], Math.round(unitHeight * (96 / 7200) * 10) / 10);
     }
-    rowHeights[row] = Math.round(fallback * 10) / 10;
+  }
+  for (let row = 0; row < rowCount; row += 1) {
+    if (rowHeights[row] === 0) rowHeights[row] = fallbackHeights[row];
   }
 
   const measured = cells.flatMap((cell) => {

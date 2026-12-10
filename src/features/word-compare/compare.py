@@ -1223,6 +1223,8 @@ def _table_layout(tbl, rows, table_grid, exceeded_grid, layout_rows):
                 if width is not None:
                     measured.append((grid_column, grid_span, width))
                 if merge_value == "restart":
+                    for covered in range(grid_column, grid_column + grid_span):
+                        open_v.pop(covered, None)
                     open_v[grid_column] = cell
                 else:
                     for covered in range(grid_column, grid_column + grid_span):
