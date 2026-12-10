@@ -335,6 +335,14 @@ export function DocumentComparePage() {
             <ToggleRow label={L("Excel 보고서", "Excel report")} description={L("일반 변경과 표별 비교 시트를 만듭니다.", "Create worksheets for general changes and tables.")} checked={session.excelOutput} onChange={(checked) => { session.setExcelOutput(checked); resetOutput(); }} />
             <ToggleRow label={L("변경 추적·변경 표시 문서", "Tracked-change and redline files")} description={L("DOCX는 Word 변경 추적 파일로, HWP·HWPX는 입력과 같은 형식의 한글 변경 표시 문서로 만듭니다.", "DOCX pairs get a tracked Word file; HWP/HWPX pairs get a redline document in the same format as the input.")} checked={session.trackedOutput} onChange={(checked) => { session.setTrackedOutput(checked); resetOutput(); }} />
           </div>
+          {session.webOutput && <div className="mt-2 border-t border-border pt-2" data-testid="document-wide-table-layout">
+            <p className="mb-2 px-1 text-[13px] font-bold">{L("넓은 표 배치", "Wide table layout")}</p>
+            <SegmentedControl label={L("넓은 표 배치", "Wide table layout")} value={session.wideTableLayoutMode} onChange={(mode) => session.setWideTableLayoutMode(mode)} options={[
+              { value: "auto", label: L("자동 (70% 미만 위아래)", "Auto (stack <70%)") },
+              { value: "side-by-side", label: L("항상 좌우", "Always side-by-side") },
+              { value: "stacked", label: L("항상 위아래", "Always stacked") },
+            ]} />
+          </div>}
           {session.excelOutput && <div className="mt-2 border-t border-border pt-2" data-testid="document-excel-table-scope">
             <p className="mb-2 px-1 text-[13px] font-bold">{L("Excel 표 시트 범위", "Excel table-sheet scope")}</p>
             <SegmentedControl label={L("Excel 표 시트 범위", "Excel table-sheet scope")} value={session.excelTableSheetScope} onChange={(scope) => { session.setExcelTableSheetScope(scope); resetOutput(); }} options={[

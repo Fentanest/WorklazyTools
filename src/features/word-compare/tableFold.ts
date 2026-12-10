@@ -2,9 +2,11 @@ import type { WordTableLayout, WordTableLayoutCell, WordTableComparison, WordTab
 
 import {
   DEFAULT_UNMEASURED_COL_PX,
+  DEFAULT_WIDE_TABLE_LAYOUT_MODE,
   HWPUNIT_TO_PX,
   TWIPS_TO_PX,
   WIDE_TABLE_STACK_THRESHOLD,
+  type WideTableLayoutMode,
 } from "./tableViewConfig.ts";
 
 export interface FoldedTableRow {
@@ -85,13 +87,19 @@ export function computeHalfFitScale(naturalWidthPx: number, halfAvailablePx: num
   return Math.min(1, halfAvailablePx / Math.max(1, naturalWidthPx));
 }
 
-/** A desktop table is stacked above/below only when fitting it next to its pair would
- *  shrink the text below the agreed readability ratio. */
-export function shouldStackWideTable(naturalWidthPx: number, halfAvailablePx: number, isMobile: boolean) {
-  return !isMobile
-    && naturalWidthPx > 0
-    && halfAvailablePx > 0
-    && computeHalfFitScale(naturalWidthPx, halfAvailablePx) < WIDE_TABLE_STACK_THRESHOLD;
+/** A desktop table is stacked above/below only when the user pinned it, or when
+ *  fitting it next to its pair would shrink the text below the agreed ratio.
+ *  Mobile always uses the Before/After single-pane switcher. */
+export function shouldStackWideTable(
+  halfFitScale: number,
+  isMobile: boolean,
+  mode: WideTableLayoutMode = DEFAULT_WIDE_TABLE_LAYOUT_MODE,
+  threshold: number = WIDE_TABLE_STACK_THRESHOLD,
+): boolean {
+  if (isMobile) return false;
+  if (mode === "side-by-side") return false;
+  if (mode === "stacked") return true;
+  return halfFitScale < threshold;
 }
 
 /** Rows that own at least one changed grid slot, including every row covered by a

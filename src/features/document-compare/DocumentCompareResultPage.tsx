@@ -79,6 +79,8 @@ export function DocumentCompareResultPage() {
     excelScopeAvailable={session.excelOutput}
     onExcelTableSheetScopeChange={session.setExcelTableSheetScope}
     onRegenerateExcelReport={refreshExcelReport}
+    wideTableLayoutMode={session.wideTableLayoutMode}
+    onWideTableLayoutModeChange={session.setWideTableLayoutMode}
     footer={<RhwpVersionNotice mode="compare" />}
   /></div>;
 }

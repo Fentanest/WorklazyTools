@@ -11,6 +11,12 @@ import {
   tableNaturalWidthPx,
 } from "../../src/features/word-compare/tableFold.ts";
 import type { WordDiffItem, WordDocumentViewItem, WordTableComparison, WordTableCell } from "../../src/features/excel-merger/types.ts";
+import {
+  DEFAULT_WIDE_TABLE_LAYOUT_MODE,
+  readStoredWideTableLayoutMode,
+  WIDE_TABLE_LAYOUT_STORAGE_KEY,
+  writeStoredWideTableLayoutMode,
+} from "../../src/features/word-compare/tableViewConfig.ts";
 
 function cell(text: string, location: string): WordTableCell {
   return { text, format: "", location, segments: [], comments: [] };
@@ -120,9 +126,48 @@ test("natural width follows HWPUNIT, twips and unmeasured tables", () => {
 test("a desktop table stacks above and below only below the 70% half-width fit", () => {
   assert.equal(computeHalfFitScale(1000, 600), 0.6);
   assert.equal(computeHalfFitScale(1000, 1200), 1);
-  assert.equal(shouldStackWideTable(1000, 600, false), true);
-  assert.equal(shouldStackWideTable(1000, 800, false), false, "80% fit stays side by side");
-  assert.equal(shouldStackWideTable(1000, 600, true), false, "mobile keeps the horizontal-scroll table");
+  assert.equal(shouldStackWideTable(computeHalfFitScale(1000, 600), false), true);
+  assert.equal(shouldStackWideTable(computeHalfFitScale(1000, 800), false), false, "80% fit stays side by side");
+  assert.equal(shouldStackWideTable(computeHalfFitScale(1000, 600), true), false, "mobile keeps the horizontal-scroll table");
+});
+
+test("wide-table layout mode overrides the automatic half-width rule", () => {
+  assert.equal(shouldStackWideTable(0.69, false, "auto"), true, "69% auto fit stacks");
+  assert.equal(shouldStackWideTable(0.70, false, "auto"), false, "70% auto fit stays side by side");
+  assert.equal(shouldStackWideTable(0.84, false, "auto"), false, "84% auto fit stays side by side");
+  assert.equal(shouldStackWideTable(0.35, false, "side-by-side"), false, "side-by-side is pinned even when very narrow");
+  assert.equal(shouldStackWideTable(1, false, "stacked"), true, "stacked is pinned even at full width");
+  for (const mode of ["auto", "side-by-side", "stacked"] as const) {
+    assert.equal(shouldStackWideTable(0.1, true, mode), false, `mobile keeps the single-pane switcher (${mode})`);
+  }
+});
+
+function memoryStorage(initial?: string) {
+  const values = new Map<string, string>();
+  if (initial !== undefined) values.set(WIDE_TABLE_LAYOUT_STORAGE_KEY, initial);
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+  };
+}
+
+test("wide-table layout choice round-trips through browser storage", () => {
+  const storage = memoryStorage();
+  assert.equal(readStoredWideTableLayoutMode(storage), DEFAULT_WIDE_TABLE_LAYOUT_MODE);
+  for (const mode of ["auto", "side-by-side", "stacked"] as const) {
+    writeStoredWideTableLayoutMode(mode, storage);
+    assert.equal(readStoredWideTableLayoutMode(storage), mode);
+  }
+  assert.equal(readStoredWideTableLayoutMode(memoryStorage("nonsense")), "auto", "unknown stored strings fall back to auto");
+});
+
+test("wide-table layout storage failures never throw and fall back to auto", () => {
+  const throwing = {
+    getItem: () => { throw new Error("blocked"); },
+    setItem: () => { throw new Error("blocked"); },
+  };
+  assert.equal(readStoredWideTableLayoutMode(throwing), "auto");
+  assert.doesNotThrow(() => writeStoredWideTableLayoutMode("stacked", throwing));
 });
 
 test("changed rows include every row covered by a changed merged cell", () => {

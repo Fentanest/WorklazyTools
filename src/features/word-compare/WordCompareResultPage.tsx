@@ -35,9 +35,12 @@ import {
   LARGE_TABLE_AUTO_FOLD_CELL_THRESHOLD,
   MOBILE_BREAKPOINT_PX,
   MOBILE_MIN_TABLE_SCALE,
+  readStoredWideTableLayoutMode,
+  writeStoredWideTableLayoutMode,
   ZOOM_MAX,
   ZOOM_MIN,
   ZOOM_STEP,
+  type WideTableLayoutMode,
 } from "./tableViewConfig";
 import { useChangeNavigation } from "./useChangeNavigation";
 
@@ -71,6 +74,8 @@ export interface DocumentCompareResultPageProps {
   excelScopeAvailable?: boolean;
   onExcelTableSheetScopeChange?: (scope: WordExcelTableSheetScope) => void;
   onRegenerateExcelReport?: (pairNumber: number, scope: WordExcelTableSheetScope) => Promise<void>;
+  wideTableLayoutMode?: WideTableLayoutMode;
+  onWideTableLayoutModeChange?: (mode: WideTableLayoutMode) => void;
   extraActions?: (pair: DocumentCompareResultPair) => ReactNode;
   footer?: ReactNode;
 }
@@ -86,6 +91,8 @@ export function DocumentCompareResultPage({
   excelScopeAvailable = false,
   onExcelTableSheetScopeChange,
   onRegenerateExcelReport,
+  wideTableLayoutMode,
+  onWideTableLayoutModeChange,
   extraActions,
   footer,
 }: DocumentCompareResultPageProps) {
@@ -100,6 +107,17 @@ export function DocumentCompareResultPage({
   const [mobileSide, setMobileSide] = useState<"before" | "after">("before");
   const [zoom, setZoom] = useState(1);
   const [expandedItemRanges, setExpandedItemRanges] = useState<Array<readonly [number, number]>>([]);
+  // Uncontrolled fallback: standalone result pages remember the wide-table choice per browser.
+  const [localWideTableLayoutMode, setLocalWideTableLayoutMode] = useState<WideTableLayoutMode>(() => readStoredWideTableLayoutMode());
+  const resolvedWideTableLayoutMode = wideTableLayoutMode ?? localWideTableLayoutMode;
+  const changeWideTableLayoutMode = (mode: WideTableLayoutMode) => {
+    if (onWideTableLayoutModeChange) {
+      onWideTableLayoutModeChange(mode);
+      return;
+    }
+    setLocalWideTableLayoutMode(mode);
+    writeStoredWideTableLayoutMode(mode);
+  };
 
   const tables = useMemo(() => pair?.result.tables ?? [], [pair]);
   const areaPages = useMemo(() => pair?.result.views?.[resultTab] ?? [], [pair, resultTab]);
@@ -191,6 +209,12 @@ export function DocumentCompareResultPage({
           {pair.trackedStatus === "pending" && resolvedTrackedLabel && <Button type="button" variant="secondary" disabled className="rounded-xl font-bold" data-testid="document-result-tracked-pending"><LoaderCircle className="animate-spin" size={15} /> {L(`${resolvedTrackedLabel} 만드는 중`, `Creating ${resolvedTrackedLabel.toLowerCase()}`)}</Button>}
           {pair.trackedUrl && resolvedTrackedLabel && <Button render={<a href={pair.trackedUrl} download={pair.trackedFileName} data-testid="document-result-tracked-download" />} variant="secondary" className="rounded-xl font-bold"><Download size={15} /> {resolvedTrackedLabel}</Button>}
           {pair.trackedUrl && resolvedTrackedLabel && <FileShareButton url={pair.trackedUrl} fileName={pair.trackedFileName || (language === "en" ? "worklazy-tracked-changes.docx" : "worklazy-변경추적.docx")} />}
+          <WideTableLayoutSelect
+            visible={pair.result.tables.length > 0}
+            value={resolvedWideTableLayoutMode}
+            language={language}
+            onSelect={changeWideTableLayoutMode}
+          />
           <ExcelTableSheetScopeSelect
             visible={excelScopeSelectable}
             value={excelTableSheetScope}
@@ -252,6 +276,7 @@ export function DocumentCompareResultPage({
           onSelectTargetIndex={revealIndex}
           showOnlyChanges={showOnlyChanges}
           zoom={zoom}
+          wideTableLayoutMode={resolvedWideTableLayoutMode}
         />
 
         {pair.result.warnings.map((warning) => <UtilityNotice className="mt-3" key={warning}>{warning}</UtilityNotice>)}
@@ -295,6 +320,30 @@ function ExcelTableSheetScopeSelect({ visible, value, language, onSelect }: {
       </select>
       {busy && <LoaderCircle className="animate-spin" size={14} aria-hidden="true" />}
       {failed && <span className="text-red-700 dark:text-red-300" role="status">{language === "en" ? "Report update failed" : "보고서 갱신 실패"}</span>}
+    </label>
+  );
+}
+
+function WideTableLayoutSelect({ visible, value, language, onSelect }: {
+  visible: boolean;
+  value: WideTableLayoutMode;
+  language: "ko" | "en";
+  onSelect: (mode: WideTableLayoutMode) => void;
+}) {
+  if (!visible) return null;
+  return (
+    <label className="inline-flex items-center gap-2 rounded-xl bg-muted px-2.5 py-1 text-[13px] font-bold" data-testid="document-result-wide-table-layout">
+      <span className="whitespace-nowrap">{language === "en" ? "Wide tables" : "넓은 표 배치"}</span>
+      <select
+        className="h-8 rounded-lg border border-border bg-card px-1.5 text-[13px] font-bold"
+        value={value}
+        aria-label={language === "en" ? "Wide table layout" : "넓은 표 배치"}
+        onChange={(event) => onSelect(event.target.value as WideTableLayoutMode)}
+      >
+        <option value="auto">{language === "en" ? "Auto (<70% stacked)" : "자동 (70% 미만 위아래)"}</option>
+        <option value="side-by-side">{language === "en" ? "Always side-by-side" : "항상 좌우"}</option>
+        <option value="stacked">{language === "en" ? "Always stacked" : "항상 위아래"}</option>
+      </select>
     </label>
   );
 }
@@ -408,6 +457,7 @@ function DocumentPageComparison({
   onSelectTargetIndex,
   showOnlyChanges,
   zoom,
+  wideTableLayoutMode,
 }: {
   mobileSide: "before" | "after";
   beforeName: string;
@@ -423,6 +473,7 @@ function DocumentPageComparison({
   onSelectTargetIndex: (index: number) => void;
   showOnlyChanges: boolean;
   zoom: number;
+  wideTableLayoutMode: WideTableLayoutMode;
 }) {
   const language = useAppLanguage();
   const [deskRef, deskWidth] = useElementWidth<HTMLDivElement>();
@@ -473,7 +524,7 @@ function DocumentPageComparison({
               const layout = table.layout?.after ?? table.layout?.before;
               const columnCount = Math.max(table.after[0]?.length ?? 0, table.before[0]?.length ?? 0, layout?.colWidths.length ?? 0, 1);
               const naturalWidth = tableNaturalWidthPx(layout, columnCount);
-              const wide = shouldStackWideTable(naturalWidth, halfAvailable, isMobile);
+              const wide = shouldStackWideTable(computeHalfFitScale(naturalWidth, halfAvailable), isMobile, wideTableLayoutMode);
               if (wide) {
                 return (
                   <WideTableSplit
@@ -492,6 +543,7 @@ function DocumentPageComparison({
                     onSelectTargetIndex={onSelectTargetIndex}
                     elementId={item.kind === "unchanged" ? undefined : `comparison-change-${index}`}
                     activeBlock={activeTarget?.kind === "block" && activeTarget.itemIndex === index}
+                    layoutMode={wideTableLayoutMode}
                   />
                 );
               }

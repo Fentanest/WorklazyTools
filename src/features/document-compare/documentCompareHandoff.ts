@@ -1,6 +1,7 @@
 import type { AppLanguage } from "../../i18n/languages";
 import type { DocumentCompareOptions, DocumentFilePair } from "./documentCompareClient";
 import type { DocumentCompareSessionValue, DocumentPairResult } from "./documentCompareSession";
+import type { WideTableLayoutMode } from "../word-compare/tableViewConfig";
 import { documentFileKey, stripDocumentExtension } from "./filePairs.ts";
 
 type CompareSettings = Pick<DocumentCompareSessionValue,
@@ -14,17 +15,19 @@ export interface DocumentCompareSnapshot extends CompareSettings {
   afterFiles: File[];
   passwords: Record<string, string>;
   results: TransferResult[];
+  /** Display-only wide-table preference carried across the results handoff when known. */
+  wideTableLayoutMode?: WideTableLayoutMode;
 }
 
 export function createDocumentCompareSnapshot(session: DocumentCompareSessionValue): DocumentCompareSnapshot {
   const { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
-    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata } = session;
+    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, wideTableLayoutMode } = session;
   const results = session.results.map(pair => {
     const { reportUrl, trackedUrl, originalBeforeUrl, originalAfterUrl, ...data } = pair;
     return data;
   });
   return { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
-    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, results };
+    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, results, wideTableLayoutMode };
 }
 
 export function comparisonPair(snapshot: Pick<DocumentCompareSnapshot, "beforeFiles" | "afterFiles" | "passwords">, index: number): DocumentFilePair {

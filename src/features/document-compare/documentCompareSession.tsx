@@ -6,6 +6,7 @@ import { createContext, type Dispatch, type SetStateAction, useCallback, useCont
 import { Outlet } from "react-router-dom";
 
 import type { WordCompareResult, WordExcelTableSheetScope } from "../excel-merger/types";
+import { readStoredWideTableLayoutMode, writeStoredWideTableLayoutMode, type WideTableLayoutMode } from "../word-compare/tableViewConfig";
 import { documentFileKey } from "./filePairs";
 import { useComparisonResults } from "./useComparisonResults";
 
@@ -43,6 +44,8 @@ export interface DocumentCompareSessionValue {
   setTrackedOutput: Dispatch<SetStateAction<boolean>>;
   excelTableSheetScope: WordExcelTableSheetScope;
   setExcelTableSheetScope: Dispatch<SetStateAction<WordExcelTableSheetScope>>;
+  wideTableLayoutMode: WideTableLayoutMode;
+  setWideTableLayoutMode: (mode: WideTableLayoutMode) => void;
   rewriteRevisionAuthor: boolean;
   setRewriteRevisionAuthor: Dispatch<SetStateAction<boolean>>;
   revisionAuthor: string;
@@ -79,6 +82,12 @@ export function DocumentCompareSessionProvider() {
   const [excelOutput, setExcelOutput] = useState(true);
   const [trackedOutput, setTrackedOutput] = useState(true);
   const [excelTableSheetScope, setExcelTableSheetScope] = useState<WordExcelTableSheetScope>("changed-only");
+  // Display-only preference remembered in this browser; never invalidates computed results.
+  const [wideTableLayoutMode, setWideTableLayoutModeState] = useState<WideTableLayoutMode>(() => readStoredWideTableLayoutMode());
+  const setWideTableLayoutMode = useCallback((mode: WideTableLayoutMode) => {
+    setWideTableLayoutModeState(mode);
+    writeStoredWideTableLayoutMode(mode);
+  }, []);
   // On by default (2026-10-25 user decision): existing revisions are accepted first, so reject-all in Word returns
   // the original and the web view compares clean versions. The user's own files are never changed.
   const [rewriteRevisionAuthor, setRewriteRevisionAuthor] = useState(true);
@@ -108,6 +117,7 @@ export function DocumentCompareSessionProvider() {
       setExcelOutput(snapshot.excelOutput);
       setTrackedOutput(snapshot.trackedOutput);
       setExcelTableSheetScope(snapshot.excelTableSheetScope ?? "changed-only");
+      if (snapshot.wideTableLayoutMode) setWideTableLayoutMode(snapshot.wideTableLayoutMode);
       setRewriteRevisionAuthor(snapshot.rewriteRevisionAuthor);
       setRevisionAuthor(snapshot.revisionAuthor);
       setFormattingMask(snapshot.formattingMask);
@@ -129,7 +139,7 @@ export function DocumentCompareSessionProvider() {
         setRestoring(false);
       });
     return () => { active = false; };
-  }, [adoptBackground, language, releaseBackground, replaceResults, restoring, updateResult]);
+  }, [adoptBackground, language, releaseBackground, replaceResults, restoring, setWideTableLayoutMode, updateResult]);
 
   if (restoring) return <div data-ad-unavailable="true" className="tool-route-loading" role="status">
     {language === "ko" ? "비교 결과를 여는 중입니다." : "Opening comparison results."}
@@ -150,6 +160,8 @@ export function DocumentCompareSessionProvider() {
     setTrackedOutput,
     excelTableSheetScope,
     setExcelTableSheetScope,
+    wideTableLayoutMode,
+    setWideTableLayoutMode,
     rewriteRevisionAuthor,
     setRewriteRevisionAuthor,
     revisionAuthor,
