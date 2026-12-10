@@ -1019,7 +1019,7 @@ async function testWordCompare(page, fixtures, tempDir) {
     hasRedBold ||= afterRichText.some((part) => part.font?.bold && part.font?.color?.argb === "FFFF0000");
   });
   if (!sectionValues.includes("메모")) throw new Error("Word comments were not classified as 메모 in the Excel report.");
-  if (sectionValues.includes("표")) throw new Error("Table changes should be written to dedicated table sheets.");
+  if (!sectionValues.includes("표")) throw new Error("Table changes were omitted from the Changes sheet.");
   if (!hasBlueStrikethrough || !hasRedBold) throw new Error("Word Excel report rich diff styles are missing.");
   if (!changesSheet.getCell("C2").text.startsWith("1. ") || !changesSheet.getCell("D2").text.startsWith("1. ")) {
     throw new Error(`Word list labels were not included in the Excel report: ${changesSheet.getCell("C2").text} / ${changesSheet.getCell("D2").text}`);

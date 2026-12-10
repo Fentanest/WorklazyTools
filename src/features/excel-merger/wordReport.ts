@@ -1,7 +1,7 @@
 import {encodeWordReportCells} from "./wordReportText.ts";
 import ExcelJS from "exceljs";
 
-import type { WordCompareResult } from "./types";
+import type { WordCompareResult, WordDiffSegment, WordTableCell } from "./types";
 
 type Localizer = (ko: string, en: string) => string;
 
@@ -42,9 +42,8 @@ export async function buildWordReport(result: WordCompareResult, language: "ko" 
   };
   summary.getCell("A10").value = local("삽입 표시", "Insertion mark");
 
-  const generalChanges = result.changes.filter((change) => change.section !== "table");
   const changes = workbook.addWorksheet(local("변경 내용", "Changes"));
-  reportProgress(40, local(`${generalChanges.length}개 일반 변경 내용을 보고서에 기록합니다.`, `Writing ${generalChanges.length} general changes to the report.`));
+  reportProgress(40, local(`${result.changes.length}개 변경 내용을 보고서에 기록합니다.`, `Writing ${result.changes.length} changes to the report.`));
   changes.columns = [
     { header: local("구분", "Section"), key: "section", width: 13 },
     { header: local("위치", "Location"), key: "location", width: 24 },
@@ -52,7 +51,7 @@ export async function buildWordReport(result: WordCompareResult, language: "ko" 
     { header: local("수정 후", "After"), key: "after", width: 55 },
     { header: local("변경 유형", "Change type"), key: "kind", width: 14 },
   ];
-  generalChanges.forEach((change) => {
+  result.changes.forEach((change) => {
     const row = changes.addRow({
       section: sectionLabel(change.section, local),
       location: change.location,
@@ -92,9 +91,9 @@ export async function buildWordReport(result: WordCompareResult, language: "ko" 
 }
 
 function buildWordTableSheets(workbook: ExcelJS.Workbook, result: WordCompareResult, local: Localizer) {
-  const beforeChanges = new Map(result.changes.filter((change) => change.section === "table" && change.beforeLocation)
+  const beforeChanges = new Map(result.changes.filter((change) => change.section === "table" && change.kind !== "format" && change.beforeLocation)
     .map((change) => [change.beforeLocation, change]));
-  const afterChanges = new Map(result.changes.filter((change) => change.section === "table" && change.afterLocation)
+  const afterChanges = new Map(result.changes.filter((change) => change.section === "table" && change.kind !== "format" && change.afterLocation)
     .map((change) => [change.afterLocation, change]));
 
   (result.tables ?? []).forEach((table) => {
@@ -113,12 +112,12 @@ function buildWordTableSheets(workbook: ExcelJS.Workbook, result: WordCompareRes
     table.before.forEach((row, rowIndex) => row.forEach((sourceCell, columnIndex) => {
       const kind = table.beforeKinds[rowIndex]?.[columnIndex] ?? "deleted";
       const cell = sheet.getCell(tableStartRow + rowIndex, 1 + columnIndex);
-      styleWordTableCell(cell, sourceCell.text, kind, "before", beforeChanges.get(sourceCell.location));
+      styleWordTableCell(cell, sourceCell, kind, "before", beforeChanges.get(sourceCell.location));
     }));
     table.after.forEach((row, rowIndex) => row.forEach((sourceCell, columnIndex) => {
       const kind = table.afterKinds[rowIndex]?.[columnIndex] ?? "added";
       const cell = sheet.getCell(tableStartRow + rowIndex, afterStartColumn + columnIndex);
-      styleWordTableCell(cell, sourceCell.text, kind, "after", afterChanges.get(sourceCell.location));
+      styleWordTableCell(cell, sourceCell, kind, "after", afterChanges.get(sourceCell.location));
     }));
 
     for (let column = 1; column <= beforeWidth; column += 1) sheet.getColumn(column).width = 18;
@@ -140,20 +139,30 @@ function styleWordTableHeader(sheet: ExcelJS.Worksheet, row: number, startColumn
 
 function styleWordTableCell(
   cell: ExcelJS.Cell,
-  text: string,
+  sourceCell: WordTableCell,
   kind: string,
   side: "before" | "after",
   change?: WordCompareResult["changes"][number],
 ) {
-  if (change && (kind === "changed" || kind === "deleted" || kind === "added")) {
-    cell.value = wordDiffRichText(change, side);
+  if (kind === "changed" || kind === "deleted" || kind === "added") {
+    const segments = sourceCell.segments.length ? sourceCell.segments : change?.segments ?? [];
+    cell.value = diffSegmentsRichText(segments, sourceCell.text, side);
   } else {
-    cell.value = text;
+    cell.value = sourceCell.text;
   }
   cell.alignment = { vertical: "top", wrapText: true };
   cell.border = wordTableBorder();
-  if (kind === "deleted") cell.font = { color: { argb: "FF0000FF" }, strike: true };
-  if (kind === "added") cell.font = { color: { argb: "FFFF0000" }, bold: true };
+  if (kind === "changed") {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
+  }
+  if (kind === "deleted") {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
+    cell.font = { color: { argb: "FF0000FF" }, strike: true };
+  }
+  if (kind === "added") {
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEE2E2" } };
+    cell.font = { color: { argb: "FFFF0000" }, bold: true };
+  }
   if (kind === "format") {
     cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDE9FE" } };
     cell.font = { color: { argb: "FF6D28D9" } };
@@ -165,20 +174,27 @@ function wordTableBorder(): Partial<ExcelJS.Borders> {
   return { top: edge, left: edge, bottom: edge, right: edge };
 }
 
-function wordDiffRichText(change: WordCompareResult["changes"][number], side: "before" | "after"): ExcelJS.CellRichTextValue {
-  const allowedType = side === "before" ? "deleted" : "added";
-  const segments = change.segments.filter((segment) => segment.type === "equal" || segment.type === allowedType);
+function wordDiffRichText(change: WordCompareResult["changes"][number], side: "before" | "after"): ExcelJS.CellValue {
   const fallbackText = side === "before" ? change.before : change.after;
-  const richText = (segments.length ? segments : [{ type: allowedType, text: fallbackText }]).map((segment) => {
-    if (segment.type === "deleted") {
-      return { text: segment.text, font: { color: { argb: "FF0000FF" }, strike: true } };
-    }
-    if (segment.type === "added") {
-      return { text: segment.text, font: { color: { argb: "FFFF0000" }, bold: true } };
-    }
-    return { text: segment.text };
-  });
-  return { richText };
+  return diffSegmentsRichText(change.segments, fallbackText, side);
+}
+
+function diffSegmentsRichText(segments: WordDiffSegment[], fallbackText: string, side: "before" | "after"): ExcelJS.CellValue {
+  const allowedType = side === "before" ? "deleted" : "added";
+  const visible = segments.filter((segment) => segment.type === "equal" || segment.type === allowedType);
+  const runs = visible.length ? visible : fallbackText === "" ? [] : [{ type: allowedType, text: fallbackText }];
+  if (!runs.length) return "";
+  return {
+    richText: runs.map((segment) => {
+      if (segment.type === "deleted") {
+        return { text: segment.text, font: { color: { argb: "FF0000FF" }, strike: true } };
+      }
+      if (segment.type === "added") {
+        return { text: segment.text, font: { color: { argb: "FFFF0000" }, bold: true } };
+      }
+      return { text: segment.text };
+    }),
+  };
 }
 
 function styleHeader(row: ExcelJS.Row, color: string, fontColor = "FFFFFFFF") {

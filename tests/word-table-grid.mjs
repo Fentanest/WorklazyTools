@@ -160,5 +160,4 @@ for case in ['span','offset','history-structure']:
 json.dumps(checks)
 `));
 assert.equal(checks.length,23);console.log(JSON.stringify(checks));
-fs.mkdirSync('docs/jobs/todo/diffchecker-port-20261023/grid-packages',{recursive:true});
-for(const name of py.FS.readdir('/grid-packages').filter(name=>name.endsWith('.docx')))fs.writeFileSync('docs/jobs/todo/diffchecker-port-20261023/grid-packages/'+name,py.FS.readFile('/grid-packages/'+name));
+if(process.env.WORD_TABLE_GRID_OUT){fs.mkdirSync(process.env.WORD_TABLE_GRID_OUT,{recursive:true});for(const name of py.FS.readdir('/grid-packages').filter(name=>name.endsWith('.docx')))fs.writeFileSync(process.env.WORD_TABLE_GRID_OUT+'/'+name,py.FS.readFile('/grid-packages/'+name));}

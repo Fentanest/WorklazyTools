@@ -1035,6 +1035,59 @@ def _story_package_facts(archive):
     even=settings.find(W+'evenAndOddHeaders')
     return {'policy':'worklazy-story-facts-1','parts':sorted(parts.values(),key=lambda item:item['part']),'sections':sections,'bindings':bindings,'settings':{'evenAndOddHeaders':even is not None and even.get(W+'val','true').lower() not in ('false','off','0')},'errors':sorted(set(errors))}
 
+def _grid_integer(container, name, minimum, default):
+    """The integer `w:val` of a grid property, or `default` when missing or invalid."""
+    node = container.find(W + name) if container is not None else None
+    if node is None:
+        return default
+    try:
+        value = int(node.get(W + "val", ""))
+    except (TypeError, ValueError):
+        return default
+    return value if value >= minimum else default
+
+
+def _table_row_grid_layout(rows, tbl_grid_count=0):
+    """Place each row's `<w:tc>` on the real table grid.
+
+    Word lays a row on the `tblGrid` columns: `gridBefore` skips leading columns, a cell takes
+    its `gridSpan` (1 by default), `gridAfter` skips trailing columns, and a vertical merge
+    continues the span of the cell above. Returns `[(placed, width)]` per row, where `placed`
+    is `[(grid_col, span, <w:tc>)]`. When a row's grid width exceeds the explicit `<w:tblGrid>`
+    column count the table fails closed to raw `<w:tc>` order, so no column beyond `tblGrid` is
+    invented and no widthless `gridCol` is written."""
+    active_merge_spans = {}
+    layout = []
+    for row in rows:
+        row_properties = row.find(W + "trPr")
+        grid_before = _grid_integer(row_properties, "gridBefore", 0, 0)
+        grid_after = _grid_integer(row_properties, "gridAfter", 0, 0)
+        placed = []
+        column = grid_before
+        for cell in row.findall(W + "tc"):
+            properties = cell.find(W + "tcPr")
+            explicit_span = _grid_integer(properties, "gridSpan", 1, None)
+            merge = properties.find(W + "vMerge") if properties is not None else None
+            if merge is None:
+                span = explicit_span or 1
+                for covered in range(column, column + span):
+                    active_merge_spans.pop(covered, None)
+            elif merge.get(W + "val") == "restart":
+                span = explicit_span or 1
+                for covered in range(column, column + span):
+                    active_merge_spans.pop(covered, None)
+                active_merge_spans[column] = span
+            else:
+                span = explicit_span if explicit_span is not None else active_merge_spans.get(column, 1)
+                active_merge_spans[column] = span
+            placed.append((column, span, cell))
+            column += span
+        layout.append((placed, column + grid_after))
+    if tbl_grid_count > 0 and any(width > tbl_grid_count for _, width in layout):
+        return [([(index, 1, cell) for index, cell in enumerate(row.findall(W + "tc"))], len(row.findall(W + "tc"))) for row in rows]
+    return layout
+
+
 def _parse_document(data, include_tables, include_metadata):
     records = {
         "body": [],
@@ -1084,9 +1137,28 @@ def _parse_document(data, include_tables, include_metadata):
                 elif child.tag == W + "tbl" and include_tables:
                     table_index += 1
                     table_grid = []
-                    for row_index, row in enumerate(child.findall(W + "tr"), 1):
+                    def empty_grid_record(column, row_number):
+                        return {
+                            "paragraphs": [],
+                            "section": "table",
+                            "location": _l(f"표 {table_index} · {row_number}행 {column + 1}열", f"Table {table_index} · row {row_number}, column {column + 1}"),
+                            "text": "",
+                            "displayText": "",
+                            "listLabel": "",
+                            "format": "",
+                            "formatRuns": [],
+                            "comments": [],
+                            "tableIndex": table_index - 1,
+                            "rowIndex": row_number - 1,
+                            "columnIndex": column,
+                        }
+                    tbl_grid = child.find(W + "tblGrid")
+                    tbl_grid_count = len(tbl_grid.findall(W + "gridCol")) if tbl_grid is not None else 0
+                    for row_index, (cells, row_width) in enumerate(_table_row_grid_layout(child.findall(W + "tr"), tbl_grid_count), 1):
                         row_records = []
-                        for cell_index, cell in enumerate(row.findall(W + "tc"), 1):
+                        for grid_column, grid_span, cell in cells:
+                            while len(row_records) < grid_column:
+                                row_records.append(empty_grid_record(len(row_records), row_index))
                             paragraphs = cell.findall(".//" + W + "p")
                             paragraph_records = [{**_paragraph_record(p, "table", "", numbering), "source": sources[id(p)]} for p in paragraphs]
                             text = "\n".join(record["text"] for record in paragraph_records)
@@ -1107,7 +1179,7 @@ def _parse_document(data, include_tables, include_metadata):
                                 "source": sources[id(cell)],
                                 "paragraphs": paragraph_records,
                                 "section": "table",
-                                "location": _l(f"표 {table_index} · {row_index}행 {cell_index}열", f"Table {table_index} · row {row_index}, column {cell_index}"),
+                                "location": _l(f"표 {table_index} · {row_index}행 {grid_column + 1}열", f"Table {table_index} · row {row_index}, column {grid_column + 1}"),
                                 "text": text,
                                 "displayText": display_text,
                                 "listLabel": list_labels,
@@ -1116,13 +1188,17 @@ def _parse_document(data, include_tables, include_metadata):
                                 "comments": [comments[item] for item in comment_ids if item in comments],
                                 "tableIndex": table_index - 1,
                                 "rowIndex": row_index - 1,
-                                "columnIndex": cell_index - 1,
+                                "columnIndex": grid_column,
                             }
                             for comment_id in comment_ids:
                                 comment_locations.setdefault(comment_id, record["location"])
                             if record["text"] or record["format"] or record["comments"] or record.get("source", {}).get("opaqueSignature"):
                                 records["table"].append(record)
                             row_records.append(record)
+                            for covered in range(grid_column + 1, grid_column + grid_span):
+                                row_records.append(empty_grid_record(covered, row_index))
+                        while len(row_records) < row_width:
+                            row_records.append(empty_grid_record(len(row_records), row_index))
                         table_grid.append(row_records)
                     records["tables"].append(table_grid)
                     records["documentBlocks"].append({
