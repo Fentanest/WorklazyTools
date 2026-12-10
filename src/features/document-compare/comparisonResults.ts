@@ -1,5 +1,5 @@
 import type { AppLanguage } from "../../i18n/languages";
-import type { WordCompareResult } from "../excel-merger/types";
+import type { WordCompareResult, WordExcelReportOptions } from "../excel-merger/types";
 import { createWordExcelReports } from "../excel-merger/excelWorkerClient";
 import { stripDocumentExtension } from "./filePairs";
 
@@ -11,8 +11,9 @@ export async function createComparisonExcelReports(
   onProgress: WorkerProgress,
   language: AppLanguage,
   signal?: AbortSignal,
+  options?: WordExcelReportOptions,
 ) {
-  return createWordExcelReports(results, onProgress, language, signal);
+  return createWordExcelReports(results, onProgress, language, signal, options);
 }
 
 export function createComparisonReportArtifact(
