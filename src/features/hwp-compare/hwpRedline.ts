@@ -193,7 +193,7 @@ function paintDocument(doc: HwpDocument, input: HwpRedlineInput, insertions: Ins
       const leftTable = leftBlocks.find((block) => block.type === "table")?.table;
       const rightTable = rightBlocks.find((block) => block.type === "table")?.table;
       if (rightTable) {
-        paintTable(doc, comparison, leftTable, rightTable, insertions, nextPositions[groupIndex], L);
+        paintTable(doc, comparison, leftTable, rightTable, insertions, L);
         continue;
       }
       if (leftTable) {
@@ -265,7 +265,6 @@ function paintTable(
   beforeTable: RedlineTable | undefined,
   afterTable: RedlineTable,
   insertions: Insertion[],
-  next: Position | undefined,
   L: (ko: string, en: string) => string,
 ) {
   const rowBefore = new Map<number, number | null>();
@@ -308,7 +307,8 @@ function paintTable(
     if (!line) continue;
     insertions.push({
       section: afterTable.section,
-      insertBeforePara: afterTable.paragraph > 0 ? afterTable.paragraph : (next && next.section === afterTable.section ? next.paragraph : null),
+      // The deleted row is summarised right below the surviving table, not above it.
+      insertBeforePara: afterTable.paragraph + 1,
       text: line,
     });
   }
@@ -388,7 +388,7 @@ function insertDeletedParagraphs(doc: HwpDocument, insertions: Insertion[], L: (
   for (const entry of entries) {
     const count = doc.getParagraphCount(entry.section);
     if (count <= 0) continue;
-    if (entry.paragraph === 0 || (entry.paragraph === null && count <= 1)) {
+    if (entry.paragraph === 0) {
       for (const line of [...entry.lines].reverse()) {
         okay(doc.insertText(entry.section, 0, 0, line), L);
         okay(doc.splitParagraph(entry.section, 0, line.length), L);
@@ -397,7 +397,7 @@ function insertDeletedParagraphs(doc: HwpDocument, insertions: Insertion[], L: (
       }
       continue;
     }
-    let index = entry.paragraph === null ? count - 1 : Math.min(entry.paragraph, count - 1);
+    let index = entry.paragraph === null ? count : Math.min(entry.paragraph, count);
     for (const line of entry.lines) {
       okay(doc.insertParagraph(entry.section, index), L);
       okay(doc.insertText(entry.section, index, 0, line), L);

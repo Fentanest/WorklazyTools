@@ -263,7 +263,12 @@ test('an HWP pair produces a same-format HWP redline with the note, added/delete
     assert.equal(untouched.textColor, originalStyle.textColor);
     assert.equal(untouched.strikethrough, false);
     assert.equal(untouched.fontSize, originalStyle.fontSize);
-    assert.equal(tracked.getParagraphCount(0), 4, 'note + deleted paragraph + changed paragraph + added paragraph');
+    assert.equal(tracked.getParagraphCount(0), 4, 'note + changed paragraph + added paragraph + deleted paragraph');
+    // Placement: the deleted paragraph that used to be last stays last, after the added paragraph.
+    const paragraphText = (index: number) => tracked.getTextRange(0, index, 0, tracked.getParagraphLength(0, index));
+    assert.ok(paragraphText(1).includes('PC에서는') && paragraphText(1).includes('컴퓨터에서는'), paragraphText(1));
+    assert.equal(paragraphText(2), '새로 넣은 문단 (추가)');
+    assert.equal(paragraphText(3), '이 있습니다.');
   } finally {
     tracked.free();
     original.free();

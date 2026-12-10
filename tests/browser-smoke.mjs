@@ -1172,7 +1172,7 @@ async function testWordFormattingBoundaries(page, fixtures) {
   await dropFiles(page, "[data-ui-part=drop-target]", [fixtures.boundaryBeforeDocx, fixtures.formattingBeforeDocx], 0);
   await dropFiles(page, "[data-ui-part=drop-target]", [fixtures.boundaryAfterDocx, fixtures.formattingAfterDocx], 1);
   await clickSetting(page, "Excel 보고서");
-  await clickSetting(page, "Word 변경 추적 (DOCX 전용)");
+  await clickSetting(page, "변경 추적·변경 표시 문서");
   await page.click("[data-testid='document-action-bar'] [data-ui-component='primary-button']");
   await page.waitForFunction(() => !document.querySelector(".ui-operation-progress.ui-status-running")
     && (document.querySelector("[data-testid='document-result-card']") || document.querySelector("[data-tool-page='document-compare'] [role='alert']")), { timeout: 240_000 });
