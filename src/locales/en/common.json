@@ -72,9 +72,6 @@
       "other": "Other"
     }
   },
-  "brand": {
-    "tagline": "Complex work,\nsimpler and smarter."
-  },
   "topbar": {
     "searchPlaceholder": "Search tools (e.g. PDF, Excel, merge)",
     "searchLabel": "Search tools",

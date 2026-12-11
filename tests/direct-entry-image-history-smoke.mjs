@@ -147,13 +147,13 @@ async function testW2(page) {
   });
   await scenario('handoff-only work guards navigation and direct-entry changes; removal clears guard',async()=>{
    await fresh();await addOne();
-   await page.locator('.brand-card').click();await page.locator('[data-testid=unsaved-work-dialog][open]').waitFor();
+   await page.locator('.brand-slot').click();await page.locator('[data-testid=unsaved-work-dialog][open]').waitFor();
    await page.locator('[data-testid=unsaved-stay]').click();assert.match(page.url(),/image-studio/);
    await page.evaluate(()=>{history.pushState({},'','/en/tools/image-studio/mosaic/');dispatchEvent(new PopStateEvent('popstate'));});
    await page.locator('[data-testid=direct-entry-confirm][open]').waitFor();await page.locator('[data-testid=direct-entry-reject]').click();if(await page.locator('[data-testid=unsaved-work-dialog][open]').count())await page.locator('[data-testid=unsaved-stay]').click();
    await page.waitForFunction(()=>location.pathname==='/en/tools/image-studio/');
    await tab('batch');await count(1);await page.locator('[data-testid=image-batch-edited-file] button').click();await count(0);
-   await page.locator('.brand-card').click();await page.waitForURL(/\/en\/?$/);
+   await page.locator('.brand-slot').click();await page.waitForURL(/\/en\/?$/);
    assert.equal(await page.locator('[data-testid=unsaved-work-dialog][open]').count(),0);
   });
   await scenario('native beforeunload cancellation preserves handoff and acceptance leaves',async()=>{

@@ -17,8 +17,7 @@
   --brand-soft: rgba(232, 80, 47, 0.1);
   --brand-border: rgba(232, 80, 47, 0.24);
   --brand-glow: rgba(232, 80, 47, 0.32);
-  --brandcard-1: #f26744;
-  --brandcard-2: #d63e1f;  --hero-bg: linear-gradient(118deg, #fff9f6 0%, #ffeee6 58%, #ffd9cb 100%);
+  --hero-bg: linear-gradient(118deg, #fff9f6 0%, #ffeee6 58%, #ffd9cb 100%);
   --hero-decor: rgba(232, 80, 47, 0.12);
   --hero-border: rgba(255, 255, 255, 0.8);
   --bg: #f2f2f7;
@@ -40,8 +39,6 @@
   --sky: #159bd7;
   --sky-soft: rgba(21, 155, 215, 0.12);
   --success: #159947;
-  --brand-facet-back: rgba(255, 255, 255, 0.12);
-  --brand-facet-front: rgba(255, 255, 255, 0.22);
 }
 
 :root[data-theme="light-mint"] {
@@ -53,8 +50,6 @@
   --brand-soft: rgba(12, 155, 108, 0.1);
   --brand-border: rgba(12, 155, 108, 0.24);
   --brand-glow: rgba(12, 155, 108, 0.3);
-  --brandcard-1: #10855d;
-  --brandcard-2: #05402c;
   --hero-bg: linear-gradient(118deg, #f7fcf9 0%, #e6f5ed 58%, #cdeedb 100%);
   --hero-decor: rgba(12, 155, 108, 0.12);
   --hero-border: rgba(255, 255, 255, 0.8);
@@ -77,8 +72,6 @@
   --sky: #159bd7;
   --sky-soft: rgba(21, 155, 215, 0.12);
   --success: #159947;
-  --brand-facet-back: rgba(255, 255, 255, 0.12);
-  --brand-facet-front: rgba(255, 255, 255, 0.22);
 }
 
 :root[data-theme="dark-coral"] {
@@ -90,13 +83,9 @@
   --brand-soft: rgba(255, 110, 84, 0.14);
   --brand-border: rgba(255, 110, 84, 0.32);
   --brand-glow: rgba(255, 110, 84, 0.45);
-  --brandcard-1: #8a2e1b;
-  --brandcard-2: #3d1109;
   --hero-bg: linear-gradient(118deg, #171114 0%, #251210 58%, #33120b 100%);
   --hero-decor: rgba(255, 110, 84, 0.16);
   --hero-border: rgba(255, 255, 255, 0.09);
-  --brand-facet-back: rgba(0, 0, 0, 0.15);
-  --brand-facet-front: rgba(255, 110, 84, 0.15);
   --bg: #0d1117;
   --bg-elevated: rgba(30, 35, 44, 0.78);
   --bg-solid: #1a2029;
@@ -127,13 +116,9 @@
   --brand-soft: rgba(61, 213, 152, 0.13);
   --brand-border: rgba(61, 213, 152, 0.3);
   --brand-glow: rgba(61, 213, 152, 0.42);
-  --brandcard-1: #0e5c42;
-  --brandcard-2: #041f16;
   --hero-bg: linear-gradient(118deg, #07110d 0%, #0a2018 58%, #0d2f21 100%);
   --hero-decor: rgba(61, 213, 152, 0.15);
   --hero-border: rgba(255, 255, 255, 0.09);
-  --brand-facet-back: rgba(0, 0, 0, 0.15);
-  --brand-facet-front: rgba(61, 213, 152, 0.15);
   --bg: #08120e;
   --bg-elevated: rgba(24, 38, 31, 0.78);
   --bg-solid: #14231c;
@@ -187,82 +172,74 @@
   background: rgba(24, 27, 32, 0.68);
 }
 
-/* ---------- Brand card (sidebar top) ---------- */
-.brand-card {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  margin: 2px 2px 14px;
-  padding: 18px 16px 16px;
-  border-radius: 20px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--brandcard-1), var(--brandcard-2));
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--brandcard-2) 45%, transparent);
-}
-.brand-card::before,
-.brand-card::after {
-  display: none;
-}
-.brand-panel-art {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-}
-.brand-card-row {
-  position: relative;
-  z-index: 1;
+/* ---------- Brand wordmark (sidebar top, mobile header) ---------- */
+.brand-slot {
+  /* Matches the 70px top search strip so the name sits on the same line. */
   display: flex;
   align-items: center;
-  gap: 10px;
+  height: 70px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  color: var(--label);
+  text-decoration: none;
+  border-radius: 14px;
 }
-.brand-mark {
-  width: 38px;
-  height: 38px;
-  display: grid;
+.brand-slot:focus-visible {
+  outline: 3px solid var(--brand-border);
+  outline-offset: -3px;
+}
+.brand-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  font-family: inherit;
+  color: var(--label);
+  font-size: 26px;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  text-decoration: none;
+}
+.brand-wordmark::before {
+  content: "";
+  align-self: baseline;
+  position: relative;
+  top: 0.19em;
   flex: 0 0 auto;
-  place-items: center;
-  border-radius: 12px;
-  color: var(--brandcard-2);
-  background: rgba(255, 255, 255, 0.94);
-  font-size: 21px;
-  font-weight: 900;
-  letter-spacing: -0.05em;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  width: 5px;
+  height: 0.92em;
+  margin-right: 10px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--brand), var(--brand-strong));
 }
-.brand-name {
-  min-width: 0;
-  font-size: 16.5px;
+.brand-wordmark-primary,
+.brand-wordmark-accent {
+  display: inline-block;
+}
+.brand-wordmark-primary {
   font-weight: 850;
+  color: var(--label);
+}
+.brand-wordmark-accent {
+  font-weight: 400;
+  /* --brand-strong keeps "Tools" at >=4.5:1 on the mobile header (21px normal
+   * text is below the WCAG large-text size); --brand-on-bg was 4.3:1 there. */
+  color: var(--brand-strong);
+  margin-left: 0.2em;
   letter-spacing: -0.02em;
-  line-height: 1.2;
 }
-.brand-side-pill {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: fit-content;
-  margin-top: 10px;
-  padding: 3px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+.brand-wordmark-mobile {
+  font-size: 21px;
 }
-.brand-tagline {
-  position: relative;
-  z-index: 1;
-  display: block;
-  margin: 10px 0 0;
-  font-size: 13.5px;
-  font-weight: 650;
-  line-height: 1.55;
-  white-space: pre-line;
-  color: rgba(255, 255, 255, 0.92);
+.brand-wordmark-mobile::before {
+  width: 4px;
+  margin-right: 8px;
+}
+/* Narrow phones (<=340px): the bar adds width, so shrink the mobile name
+ * to keep clear of the header buttons. The bar height follows (em). */
+@media (max-width: 340px) {
+  .brand-wordmark-mobile {
+    font-size: 19px;
+  }
 }
 
 /* ---------- Sidebar nav (theme accent active) ---------- */
@@ -663,12 +640,6 @@ input:focus-visible {
   align-items: center;
   gap: 5px;
 }
-.mobile-brand-logo {
-  width: 190px;
-  height: 38px;
-  display: block;
-  border-radius: 11px;
-}
 @media (max-width: 820px) {
   .app-shell { --wl-sticky-top: calc(var(--wl-mobile-header-inset) + var(--wl-mobile-header-height) + 8px); }
   .mobile-header {
@@ -687,15 +658,10 @@ input:focus-visible {
   .mobile-header-actions {
     margin-left: auto;
   }
-  .mobile-brand-logo {
-    width: min(190px, 45vw);
-  }
   .mobile-brand {
     display: flex;
     align-items: center;
-    gap: 9px;
-    font-size: 15px;
-    letter-spacing: -0.03em;
+    text-decoration: none;
   }
 }
 }

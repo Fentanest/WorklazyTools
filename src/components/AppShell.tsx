@@ -97,6 +97,7 @@ import { CoupangBanner } from "./CoupangBanner";
 
 import { AnalyticsLoader, trackToolOpen } from "./AnalyticsLoader";
 import { AppInstallControl } from "./AppInstallControl";
+import { BrandWordmark } from "./BrandWordmark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { RouteSeo } from "./RouteSeo";
 import { HandoffRecoveryHost } from "./HandoffRecoveryHost";
@@ -457,29 +458,8 @@ export function AppShell() {
       <AnalyticsLoader ready={pageReady} />
       <AdSenseLoader ready={adReady} terminalIneligible={terminalAdState} />
       <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")}>
-        <NavLink className="brand-card" to={localizedPath(language, "/")} aria-label={`Worklazy Tools ${t("navigation.home")}`}>
-          <svg
-            className="brand-panel-art"
-            viewBox="0 0 264 144"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <polygon
-              points="244,0 264,0 264,44 164,144 116,144"
-              fill="var(--brand-facet-back)"
-            />
-            <polygon
-              points="264,44 264,144 164,144"
-              fill="var(--brand-facet-front)"
-            />
-          </svg>
-          <span className="brand-card-row">
-            <span className="brand-mark" aria-hidden="true">W</span>
-            <span className="brand-name">Worklazy Tools</span>
-          </span>
-          <span className="brand-side-pill">CLIENT SIDE</span>
-          <span className="brand-tagline">{t("brand.tagline")}</span>
+        <NavLink className="brand-slot" to={localizedPath(language, "/")} aria-label={`Worklazy Tools ${t("navigation.home")}`}>
+          <BrandWordmark />
         </NavLink>
 
         <nav className="sidebar-nav">
@@ -524,8 +504,8 @@ export function AppShell() {
       </aside>
 
       <header className="mobile-header glass-bar">
-        <NavLink className="mobile-brand" to={localizedPath(language, "/")}>
-          <img className="mobile-brand-logo" src={`${import.meta.env.BASE_URL}${theme.startsWith("light-") ? "logo-light.svg" : "logo.svg"}`} alt="Worklazy Tools" />
+        <NavLink className="mobile-brand" to={localizedPath(language, "/")} aria-label={`Worklazy Tools ${t("navigation.home")}`}>
+          <BrandWordmark variant="mobile" />
         </NavLink>
         <div className="mobile-header-actions">
           <AppInstallControl />

@@ -72,9 +72,6 @@
       "other": "기타"
     }
   },
-  "brand": {
-    "tagline": "복잡한 작업을\n더 간단하게, 더 스마트하게."
-  },
   "topbar": {
     "searchPlaceholder": "도구를 검색해보세요. (예: PDF, Excel, 병합)",
     "searchLabel": "도구 검색",

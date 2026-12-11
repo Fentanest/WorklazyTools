@@ -527,7 +527,6 @@ export async function runAccessibilityAudit() {
           const shell = element.closest(".sidebar,.mobile-header,.wl-topbar,.global-footer,.bottom-tabs,.mobile-sheet");
           const rect = element.getBoundingClientRect();
           return { owner: shell ? "shared-shell" : "page", shell: shell?.className,
-            acceptedBrandDebt: Boolean(element.closest(".brand-card")),
             rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
             foreground: getComputedStyle(element).color, background: getComputedStyle(element).backgroundColor };
         }), rule.nodes.map(({ target }) => target));
