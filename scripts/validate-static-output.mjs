@@ -339,7 +339,7 @@ for (const language of ["ko", "en"]) {
       throw new Error(`${filePath}: incomplete ${language} landing introduction.`);
     }
   }
-  const expectedTitle = "무료 브라우저 업무 도구 · Free Work Tools | Worklazy Tools";
+  const expectedTitle = "Worklazy";
   const expectedDescription = "설치 없이 엑셀·PDF·문서·이미지 작업하는 무료 도구. Free browser tools for everyday work.";
   const expectedUrl = "https://worklazy.net/";
   const expectedImage = "https://worklazy.net/social/worklazy-tools-share.png";
