@@ -143,10 +143,16 @@ function SheetTrigger({ id, render, children, onClick, ...props }: {
       </button>
     );
   }
+  const renderProps = (render as React.ReactElement<Record<string, unknown>>).props;
   return React.cloneElement(render as React.ReactElement<Record<string, unknown>>, {
-    ...(render as React.ReactElement<Record<string, unknown>>).props,
+    ...renderProps,
     ...props,
-    id: (render as React.ReactElement<Record<string, unknown>>).props.id ?? (props.id as string | undefined) ?? id,
+    // cloneElement keeps the render element's own children only when the
+    // children key is absent, so a caller that puts its label/icon between
+    // <SheetTrigger> tags lost it. Same precedence as renderPrimitive:
+    // explicit children win, otherwise the element's own children stay.
+    children: children ?? (renderProps.children as React.ReactNode),
+    id: renderProps.id ?? (props.id as string | undefined) ?? id,
     "data-slot": "sheet-trigger",
     onClick: (event: React.MouseEvent<HTMLElement>) => {
       ((render as React.ReactElement<Record<string, unknown>>).props.onClick as React.MouseEventHandler<HTMLElement> | undefined)?.(event);
@@ -176,9 +182,12 @@ function SheetClose({ render, children, onClick, ...props }: {
       </button>
     );
   }
+  const renderProps = (render as React.ReactElement<Record<string, unknown>>).props;
   return React.cloneElement(render as React.ReactElement<Record<string, unknown>>, {
-    ...(render as React.ReactElement<Record<string, unknown>>).props,
+    ...renderProps,
     ...props,
+    // Same reason as SheetTrigger: keep children passed as props.
+    children: children ?? (renderProps.children as React.ReactNode),
     "data-slot": "sheet-close",
     onClick: (event: React.MouseEvent<HTMLElement>) => {
       ((render as React.ReactElement<Record<string, unknown>>).props.onClick as React.MouseEventHandler<HTMLElement> | undefined)?.(event);

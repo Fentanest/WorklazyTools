@@ -110,6 +110,14 @@ function SheetDemo() {
           {!triggerGone && (
             <SheetTrigger data-testid="sheet-open-trigger" render={<button type="button">Open sheet</button>} />
           )}
+          {!triggerGone && (
+            // AppShell/ExcelCompare shape: label and icon live between the
+            // trigger tags, so they must survive the render clone.
+            <SheetTrigger data-testid="sheet-open-trigger-children" render={<button type="button" />}>
+              <svg data-icon="menu" aria-hidden="true" />
+              <span>Children label</span>
+            </SheetTrigger>
+          )}
           <SheetContent data-testid="sheet-dialog" side="left" aria-label="Demo sheet">
             <SheetTitle>Demo</SheetTitle>
             <SheetDescription>Drawer contract fixture.</SheetDescription>
@@ -148,6 +156,14 @@ function SheetDemo() {
           </SheetContent>
         </Sheet>
       )}
+      {/* Isolated drawer for the SheetClose children contract so the shared
+          fixture's tab-order assertions above stay unchanged. */}
+      <Sheet>
+        <SheetTrigger data-testid="sheet-close-demo-trigger" render={<button type="button" />}>Open close demo</SheetTrigger>
+        <SheetContent data-testid="sheet-close-demo-dialog" side="right" aria-label="Close demo" showCloseButton={false}>
+          <SheetClose data-testid="sheet-close-children" render={<button type="button" />}>Close as child</SheetClose>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }

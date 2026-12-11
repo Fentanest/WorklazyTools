@@ -180,6 +180,11 @@ try {
   await page.waitForFunction((expectedCount) => new URLSearchParams(location.search).get("category") === "media" && document.querySelectorAll(".tool-category-section").length === 1 && document.querySelectorAll(".ui-tool-card").length === expectedCount, {}, expectedPaths("ko", "media").length);
   verifyPaths(await page.$$eval(".ui-tool-card", (cards) => cards.map((card) => card.getAttribute("href"))), "ko", "media");
   await page.click(".tool-category-filter button:first-child");
+  // The filter click navigates with replace:true, and ToolsPage re-bases the
+  // search draft on the new location key. Typing before that commit lands
+  // lost every keystroke, so wait for the route to settle first.
+  await page.waitForFunction(() => !new URLSearchParams(location.search).get("category"));
+  await page.click("[data-testid='tools-search-input']");
   await page.type("[data-testid='tools-search-input']", "비밀번호");
   await page.waitForFunction(() => document.querySelectorAll(".tool-category-section").length === 1 && document.querySelectorAll(".ui-tool-card").length === 1 && document.querySelector(".tool-category-heading h2")?.textContent === "보안·공유");
   const searchStatus = await page.$eval("[data-testid='tools-search-status']", (element) => ({
@@ -204,6 +209,18 @@ try {
   }));
   if (mobileToolsLayout.columns !== 1 || mobileToolsLayout.pageWidth > mobileToolsLayout.viewportWidth + 1 || !mobileToolsLayout.categoryScrollable) {
     throw new Error(`Mobile tool categories overflow incorrectly: ${JSON.stringify(mobileToolsLayout)}`);
+  }
+  const mobileMenuTrigger = await page.$eval("#mobile-navigation-trigger", (element) => ({
+    tag: element.tagName,
+    label: element.getAttribute("aria-label"),
+    icons: element.querySelectorAll("svg").length,
+    childText: (element.textContent || "").trim(),
+    width: element.getBoundingClientRect().width,
+    height: element.getBoundingClientRect().height,
+  }));
+  if (mobileMenuTrigger.tag !== "BUTTON" || !mobileMenuTrigger.label || mobileMenuTrigger.icons !== 1
+    || mobileMenuTrigger.childText !== "" || mobileMenuTrigger.width < 1 || mobileMenuTrigger.height < 1) {
+    throw new Error(`Mobile menu trigger is empty or unnamed: ${JSON.stringify(mobileMenuTrigger)}`);
   }
   await page.click('#mobile-navigation-trigger');
   await page.waitForSelector('[data-slot="sheet-content"]', { visible: true });
@@ -238,8 +255,12 @@ try {
       listOverflowY: list ? getComputedStyle(list).overflowY : "",
       listScrollable: list instanceof HTMLElement && list.scrollHeight > list.clientHeight,
       pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      closeIcons: Array.from(sheet.querySelectorAll("[data-slot='sheet-close']"), (element) => element.querySelectorAll("svg").length),
     };
   });
+  if (mobileNavigationSheet.closeIcons.length === 0 || mobileNavigationSheet.closeIcons.some((count) => count < 1)) {
+    throw new Error(`Drawer close buttons lost their icons: ${JSON.stringify(mobileNavigationSheet.closeIcons)}`);
+  }
   verifyPaths(mobileNavigationSheet.paths, "ko");
   if (mobileNavigationSheet.role !== "dialog" || mobileNavigationSheet.modal !== "true" || mobileNavigationSheet.label !== "바로가기"
     || mobileNavigationSheet.title !== "어떤 작업을 할까요?" || !mobileNavigationSheet.overlay || mobileNavigationSheet.links !== expectedPaths("ko").length + 1

@@ -51,6 +51,23 @@ try {
     await page.locator("[data-testid='sheet-dialog']").waitFor({ state: "detached" });
     passed.push("accepted close removes the dialog");
 
+    // Triggers and closes keep the label/icon passed as children through the
+    // render clone (the AppShell menu button and Excel compare button shapes).
+    assert.equal(await page.locator("[data-testid='sheet-open-trigger']").innerText(), "Open sheet");
+    const labelTrigger = page.locator("[data-testid='sheet-open-trigger-children']");
+    assert.equal((await labelTrigger.innerText()).trim(), "Children label");
+    assert.equal(await labelTrigger.locator("svg[data-icon='menu']").count(), 1);
+    await labelTrigger.click();
+    await page.locator("[data-testid='sheet-dialog']").waitFor();
+    await page.locator("[data-testid='sheet-close-button']").click();
+    await page.locator("[data-testid='sheet-dialog']").waitFor({ state: "detached" });
+    await page.locator("[data-testid='sheet-close-demo-trigger']").click();
+    await page.locator("[data-testid='sheet-close-demo-dialog']").waitFor();
+    assert.equal((await page.locator("[data-testid='sheet-close-children']").innerText()).trim(), "Close as child");
+    await page.locator("[data-testid='sheet-close-children']").click();
+    await page.locator("[data-testid='sheet-close-demo-dialog']").waitFor({ state: "detached" });
+    passed.push("sheet trigger and close keep children passed as props");
+
     // Focus trap wraps both directions; body scroll lock restores overflow clip.
     await page.evaluate(() => { document.body.style.overflow = "clip"; });
     await page.locator("[data-testid='sheet-open-trigger']").click();

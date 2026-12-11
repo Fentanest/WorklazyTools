@@ -893,6 +893,14 @@ async function assertGroupedDuplicateUi(browser, files) {
     await page.waitForFunction((selector) => document.querySelectorAll(`${selector} [data-testid=excel-duplicate-list][data-side=right] li`).length === 50, {}, secondRow);
 
     const fullValueTrigger = await page.$(`${secondRow} [data-testid=excel-full-value-trigger][data-side=left]`);
+    const fullValueLabel = await fullValueTrigger.evaluate((element) => ({
+      text: (element.textContent || "").trim(),
+      width: element.getBoundingClientRect().width,
+      height: element.getBoundingClientRect().height,
+    }));
+    if (fullValueLabel.text !== "전체 값" || fullValueLabel.width < 1 || fullValueLabel.height < 1) {
+      throw new Error(`Full-value trigger is empty or invisible: ${JSON.stringify(fullValueLabel)}`);
+    }
     await fullValueTrigger.focus();
     await page.keyboard.press("Enter");
     await page.waitForSelector('[data-testid=excel-full-value-dialog][role="dialog"]');
