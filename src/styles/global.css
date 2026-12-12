@@ -3,7 +3,6 @@
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
   color: var(--label);
   background: var(--bg);
-  font-synthesis: none;
   text-rendering: optimizeLegibility;
   --glass-border: rgba(255, 255, 255, 0.68);
   --glass-shadow: 0 18px 50px rgba(54, 54, 72, 0.08), 0 2px 8px rgba(54, 54, 72, 0.04);
