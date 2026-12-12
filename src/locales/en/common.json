@@ -241,6 +241,7 @@
   "progress": {
     "title": "Progress",
     "running": "Processing",
+    "waiting": "Waiting for input",
     "success": "Complete",
     "needsAttention": "Needs attention",
     "logs": "{{count}} log entries",

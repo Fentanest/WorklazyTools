@@ -29,6 +29,7 @@ async function fixture(run:(f:{adapter:()=>HandoffAdapter; select:(files:File[])
  const context=vm.createContext({exports:{},DOMException,window:dom.window,require:(id:string)=>{
   if(id==='react')return React;if(id==='react/jsx-runtime')return jsx;
   if(id==='lucide-react')return stub;
+  if(id==='./editorInputWait')return {parseRhwpUserInputWaitMessage:()=>null,focusEditorDialog:()=>{},scrollEditorIntoViewIfNeeded:()=>false,waitingMessageKeyForKind:()=>"hwpEditor.waitingEditorInput"};
   if(id==='react-i18next')return {useTranslation:()=>({t,i18n})};
   if(id==='../../app/fileAccepts')return {acceptsFile};
   if(id==='../../app/useHandoffReceiver')return {useHandoffReceiver:(_id:string,next:HandoffAdapter)=>{adapter=next;return {recoveryFiles:[],dismiss:noop};}};

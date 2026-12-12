@@ -1,4 +1,4 @@
-export type OperationLogStatus = "running" | "success" | "error";
+export type OperationLogStatus = "running" | "waiting" | "success" | "error";
 
 export interface OperationLogEntryValue {
   id: number;

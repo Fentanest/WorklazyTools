@@ -6,7 +6,7 @@
   "commit": "c5208776a4d6c53eb228ad240a5253f79934eb19",
   "localPatch": {
     "path": "scripts/rhwp-worklazy.patch",
-    "sha256": "0474d133f7321d2aaffedd44b0e3d05e0619c69764b95b64fb3b3331bbc9d4c8"
+    "sha256": "a471ded6afbff37f109e5f9fdc38284bd1d28a24edc70faa93876f58f937011c"
   },
   "packages": {
     "@rhwp/core": "0.9.2",
@@ -17,9 +17,9 @@
   "withoutHwpCtrl": true,
   "networkPolicy": "same-origin-only",
   "files": {
-    "assets/canvaskit-renderer-BMLy66in.js": {
+    "assets/canvaskit-renderer-DqXfLYSe.js": {
       "bytes": 343953,
-      "sha256": "2b2bcde1cc8f319ea5da29cfeb3bffde24487af9b22ca214042c2c8c9ac1789a"
+      "sha256": "35d328d5d38fb8b0085ecec8d5ef17a40eb07879828d316aeec8c289d9ece9fa"
     },
     "assets/canvaskit-SCAxUyCS.wasm": {
       "bytes": 7317345,
@@ -33,9 +33,9 @@
       "bytes": 165196,
       "sha256": "39267337c47eed5081284a875704bfe5553a7e92e7a76f9fcef9ba91852c3b2e"
     },
-    "assets/index-CaPcGXlB.js": {
-      "bytes": 2440170,
-      "sha256": "fb99cb6a0babe476b99e06e74ece89c82c3c788a215e93f3ebd32b8af74cdc92"
+    "assets/index-CSfuBPpC.js": {
+      "bytes": 2441277,
+      "sha256": "2e73ee3c259f51110bf72e623aae0cbc60f3145bcdf37e00bfb66ce3ab76d595"
     },
     "assets/index-Rvhji_zj.css": {
       "bytes": 126984,
@@ -351,7 +351,7 @@
     },
     "index.html": {
       "bytes": 88883,
-      "sha256": "53d516ba6fb5995f7053fb801e759a312a64170d9ddb77f1f39702d8c3e656a2"
+      "sha256": "9e79c2f44cb179cd9c39d9fdb391e12728e2920c8ce5c69d6df4341c386ce3ca"
     },
     "LICENSE.rhwp.txt": {
       "bytes": 1072,

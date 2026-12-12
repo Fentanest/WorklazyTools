@@ -47,10 +47,18 @@ index 5c6a710e..974d6bb7 100644
                  <option value="130">130 %</option>
                  <option value="160" selected>160 %</option>
 diff --git a/rhwp-studio/src/command/commands/file.ts b/rhwp-studio/src/command/commands/file.ts
-index 0b49f8ea..75fcea97 100644
+index 0b49f8ea..14dc4c0a 100644
 --- a/rhwp-studio/src/command/commands/file.ts
 +++ b/rhwp-studio/src/command/commands/file.ts
-@@ -70,7 +70,7 @@ import { addRecentDoc, clearRecentDocs, listRecentDocs, removeRecentDoc } from '
+@@ -11,6 +11,7 @@ import { showSaveAs } from '@/ui/save-as-dialog';
+ import { showConfirm } from '@/ui/confirm-dialog';
+ import { showHwpSavePasswordDialog } from '@/ui/hwp-password-dialog';
+ import { showUnsavedChangesDialog } from '@/ui/unsaved-changes-dialog';
++import { withUserInputWait } from '@/embed/user-input-wait';
+ import { showHmlSaveFormatDialog } from '@/ui/hml-save-format-dialog';
+ import { showPdfSaveFormatDialog } from '@/ui/pdf-save-format-dialog';
+ import {
+@@ -70,7 +71,7 @@ import { addRecentDoc, clearRecentDocs, listRecentDocs, removeRecentDoc } from '
  import { openRecentEntry } from '@/recent/recent-open';
  import { isDesktopFormat } from '@/desktop/desktop-host';
  
@@ -59,7 +67,23 @@ index 0b49f8ea..75fcea97 100644
  /**
   * 파일 열기 대화상자(File System Access picker, 미지원 시 숨김 input 폴백)를 열어
   * 문서를 로드한다. `file:open` 커맨드와 "최근 문서" 메타-only 항목 재열기가 공유한다.
-@@ -543,7 +543,7 @@ function setupPrintDocument(
+@@ -519,13 +520,13 @@ export async function confirmSaveBeforeReplacingDocument(
+   if (!ctx.hasDocument || !ctx.isDirty) return true;
+ 
+   const allowLocalSave = options.allowLocalSave !== false;
+-  const choice = await showUnsavedChangesDialog({
++  const choice = await withUserInputWait('unsaved-changes', () => showUnsavedChangesDialog({
+     fileName: services.wasm.fileName,
+     canSave: allowLocalSave, // full: HWPX 직접 저장 활성화로 모든 출처 저장 가능
+     ...(allowLocalSave ? {} : {
+       saveUnavailableReason: '저장은 호스트 애플리케이션이 담당합니다.',
+     }),
+-  });
++  }));
+ 
+   if (choice === 'cancel') return false;
+   if (choice === 'discard') return true;
+@@ -543,7 +544,7 @@ function setupPrintDocument(
    previewWindow: Window | null = null,
    updateMemos?: (options: PrintMemoOptions) => PrintPage[],
  ): void {
@@ -68,7 +92,7 @@ index 0b49f8ea..75fcea97 100644
  
    doc.head.replaceChildren();
    const meta = doc.createElement('meta');
-@@ -745,8 +745,8 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
+@@ -745,8 +746,8 @@ async function runPdfPrint(services: CommandServices): Promise<void> {
      surface.window.print();
    } catch (err) {
      restoreStatus = false;
@@ -79,7 +103,7 @@ index 0b49f8ea..75fcea97 100644
      if (statusEl) statusEl.textContent = t('command.file.statusEl.text', { p1: msg });
      if (dialogVisible && dialog) {
        dialog.showError(msg);
-@@ -806,8 +806,8 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
+@@ -806,8 +807,8 @@ async function runPrintPreview(services: CommandServices): Promise<void> {
      );
    } catch (err) {
      restoreStatus = false;
@@ -153,6 +177,141 @@ index f547aa1b..24a7f8d5 100644
        fontResources.set(file, resource);
        return resource;
      } finally {
+diff --git a/rhwp-studio/src/embed/runtime.ts b/rhwp-studio/src/embed/runtime.ts
+index 6361c4ab..c73408cd 100644
+--- a/rhwp-studio/src/embed/runtime.ts
++++ b/rhwp-studio/src/embed/runtime.ts
+@@ -17,6 +17,7 @@ import {
+ } from './protocol.ts';
+ import { routeEmbedRequest, type EmbedRpcHandlers } from './rpc-router.ts';
+ import { isDocumentAgentError } from '../document-agent/types.ts';
++import type { UserInputWaitEvent } from './user-input-wait.ts';
+ 
+ interface EmbedRuntimeOptions {
+   hostWindow: Window;
+@@ -26,6 +27,9 @@ interface EmbedRuntimeOptions {
+   subscribeDocumentChanged?: (listener: (payload: unknown) => void) => () => void;
+   /** 누름틀 진입·이탈. 클라이언트가 `field-focus-events-v1` 을 협상했을 때만 구독한다. */
+   subscribeFieldChanged?: (listener: (payload: unknown) => void) => () => void;
++  /** 호스트가 문서 열기 중 화면을 안내할 수 있도록 사용자 입력 대기 상태를 알린다. */
++  subscribeUserInputWait?: (listener: (event: UserInputWaitEvent) => void) => () => void;
++  getCurrentUserInputWait?: () => UserInputWaitEvent;
+ }
+ 
+ type EventSubscriptions = Partial<Record<'documentChanged' | 'fieldChanged' | 'commandError',
+@@ -258,7 +262,34 @@ export function installEmbedRuntime(options: EmbedRuntimeOptions): () => void {
+         options.handlers,
+         subscriptions,
+       );
+-      binding = { origin: event.origin, sessionId: event.data.sessionId, port, offEvents };
++      const origin = event.origin;
++      const sessionId = event.data.sessionId;
++      const parentWindow = options.parentWindow;
++      const postUserInputWait = (payload: UserInputWaitEvent) => {
++        parentWindow.postMessage({
++          type: 'rhwp-user-input-wait',
++          version: EMBED_PROTOCOL_VERSION,
++          sessionId,
++          payload,
++        }, origin);
++      };
++      let offUserInputWait: (() => void) | undefined;
++      if (!isTopLevelSameWindow && options.subscribeUserInputWait) {
++        offUserInputWait = options.subscribeUserInputWait(postUserInputWait);
++        // 연결 시점에 이미 대기 중인 모달이 있으면 호스트가 놓치지 않게 1회 보낸다.
++        if (options.getCurrentUserInputWait?.()?.waiting) {
++          postUserInputWait(options.getCurrentUserInputWait());
++        }
++      }
++      binding = {
++        origin,
++        sessionId,
++        port,
++        offEvents: () => {
++          offUserInputWait?.();
++          offEvents();
++        },
++      };
+       return;
+     }
+     if (binding && !isPasswordSaveMethod(event.data?.method)) return;
+diff --git a/rhwp-studio/src/embed/user-input-wait.ts b/rhwp-studio/src/embed/user-input-wait.ts
+new file mode 100644
+index 00000000..eceb07eb
+--- /dev/null
++++ b/rhwp-studio/src/embed/user-input-wait.ts
+@@ -0,0 +1,71 @@
++/**
++ * Hosted embed가 사용자 입력을 기다리는 동안(로컬 글꼴 확인, 암호 입력, 미저장
++ * 변경 확인, PDF 가져오기 설정, 자동저장 복구 선택)의 상태를 추적한다.
++ *
++ * 모달이 열리고 닫히는 모든 경로(선택·취소·ESC·예외)에서 상태가 반드시
++ * 해제되도록 try/finally로만 스택을 조작한다. 중첩 대기는 바깥 대기로 복원된다.
++ */
++
++export type UserInputWaitKind =
++  | 'local-fonts'
++  | 'password'
++  | 'unsaved-changes'
++  | 'pdf-import'
++  | 'autosave-recovery';
++
++export interface UserInputWaitEvent {
++  schemaVersion: 1;
++  waiting: boolean;
++  kind: UserInputWaitKind | null;
++}
++
++type UserInputWaitListener = (event: UserInputWaitEvent) => void;
++
++const waitStack: UserInputWaitKind[] = [];
++const listeners = new Set<UserInputWaitListener>();
++
++function snapshot(): UserInputWaitEvent {
++  return {
++    schemaVersion: 1,
++    waiting: waitStack.length > 0,
++    kind: waitStack.at(-1) ?? null,
++  };
++}
++
++function notify(): void {
++  const event = snapshot();
++  for (const listener of listeners) {
++    try {
++      listener(event);
++    } catch (error) {
++      console.warn('[embed] user-input-wait listener failed:', error);
++    }
++  }
++}
++
++export function getCurrentUserInputWait(): UserInputWaitEvent {
++  return snapshot();
++}
++
++export function subscribeUserInputWait(listener: UserInputWaitListener): () => void {
++  listeners.add(listener);
++  return () => {
++    listeners.delete(listener);
++  };
++}
++
++export async function withUserInputWait<T>(
++  kind: UserInputWaitKind,
++  run: () => Promise<T>,
++): Promise<T> {
++  waitStack.push(kind);
++  notify();
++  try {
++    return await run();
++  } finally {
++    const index = waitStack.lastIndexOf(kind);
++    if (index >= 0) waitStack.splice(index, 1);
++    else waitStack.pop();
++    notify();
++  }
++}
 diff --git a/rhwp-studio/src/i18n/locales/en.ts b/rhwp-studio/src/i18n/locales/en.ts
 index 32917e0e..03c4abe6 100644
 --- a/rhwp-studio/src/i18n/locales/en.ts
@@ -205,6 +364,79 @@ index a3e7dadf..dcf54ce1 100644
    "dialog.pdfPrint.title": "PDF로 저장",
    "dialog.pictureProps.buildBasicPanel.label": "자리 차지",
    "dialog.pictureProps.buildBasicPanel.label.x03fc93": "글 뒤로",
+diff --git a/rhwp-studio/src/main.ts b/rhwp-studio/src/main.ts
+index b0079fb7..1eeaef0d 100644
+--- a/rhwp-studio/src/main.ts
++++ b/rhwp-studio/src/main.ts
+@@ -118,6 +118,7 @@ import { CENTER_ZOOM_ANCHOR } from '@/view/zoom-anchor';
+ import { withBusyCursor } from '@/view/busy-cursor';
+ import { formatPageIndicator } from '@/view/page-indicator';
+ import { installEmbedRuntime } from '@/embed/runtime';
++import { getCurrentUserInputWait, subscribeUserInputWait, withUserInputWait } from '@/embed/user-input-wait';
+ import { HostPasswordSave } from '@/embed/host-password-save';
+ import { PasswordSaveError } from '../../npm/editor/password-save-contract.js';
+ import { subscribeFieldChanges } from '@/embed/field-events';
+@@ -1647,7 +1648,8 @@ async function promptLocalFontsIfNeeded(displayName: string): Promise<void> {
+     if (!candidates.length) return;
+     const report = analyzeDocumentFonts(candidates);
+     if (!report.shouldPromptLocalAccess) return;
+-    const choice = await showLocalFontsModalIfNeeded(report, extensionViewerSettings);
++    const choice = await withUserInputWait('local-fonts', () =>
++      showLocalFontsModalIfNeeded(report, extensionViewerSettings));
+     if (choice !== 'detect') return;
+     // 호출한 문서 초기화가 이 결과로 공급·조판·뷰를 순서대로 준비한다.
+     await detectLocalFonts({ force: true, candidateFamilies: candidates });
+@@ -1710,7 +1712,7 @@ async function openPasswordProtectedDocument(
+   const generation = wasm.documentGeneration;
+ 
+   while (true) {
+-    let password = await showHwpPasswordDialog(fileName, retryMessage);
++    let password = await withUserInputWait('password', () => showHwpPasswordDialog(fileName, retryMessage));
+     signal.throwIfAborted();
+     if (password === null) throw new DocumentOpenCancelledError();
+ 
+@@ -1755,12 +1757,12 @@ async function loadDocumentForOpen(
+     if (!wasm.hasPdfImportCapability()) throw new Error('PDF_IMPORT_DISABLED: 이 빌드에서는 PDF 가져오기를 사용할 수 없습니다.');
+     const generation = wasm.documentGeneration;
+     let imported: DocumentInfo | undefined;
+-    await showPdfImportDialog(pdfSource ?? { byteLength: data.byteLength, read: async () => data },
++    await withUserInputWait('pdf-import', () => showPdfImportDialog(pdfSource ?? { byteLength: data.byteLength, read: async () => data },
+       fileName, options => wasm.getPdfImportPolicy(options), async (prepared, signal) => {
+         if (validateBeforeOpen) await validateBeforeOpen();
+         openSignal.throwIfAborted();
+         imported = await wasm.loadImportedPdf(prepared, fileName, signal, generation);
+-      }, userSettings.getPdfImportLayout());
++      }, userSettings.getPdfImportLayout()));
+     openSignal.throwIfAborted();
+     if (!imported) throw new Error('PDF_IMPORT_CANCELLED');
+     return imported;
+@@ -2038,7 +2040,7 @@ async function offerAutosaveRecoveryIfIdle(): Promise<void> {
+     if (documentOpenSession.pending) return;
+     if (wasm.pageCount > 0 || documentState.isDirty()) return;
+ 
+-    const choice = await showAutosaveRecoveryDialog(drafts);
++    const choice = await withUserInputWait('autosave-recovery', () => showAutosaveRecoveryDialog(drafts));
+     if (choice.action === 'later') return;
+     if (documentOpenSession.pending || wasm.pageCount > 0 || documentState.isDirty()) return;
+     if (choice.action === 'delete-all') {
+@@ -2067,7 +2069,7 @@ async function restoreAutosaveDraft(draft: AutosaveDraft): Promise<void> {
+   if (draft.protection) {
+     let retryMessage: string | undefined;
+     while (true) {
+-      let password = await showHwpPasswordDialog(fileName, retryMessage);
++      let password = await withUserInputWait('password', () => showHwpPasswordDialog(fileName, retryMessage));
+       if (password === null) throw new DocumentOpenCancelledError();
+       try {
+         const unlocked = await RecoveryCipher.unlock(draft, password);
+@@ -2459,6 +2461,8 @@ installEmbedRuntime({
+   parentWindow: window.parent,
+   subscribeCommandError: (listener) => eventBus.on('command-error', listener),
+   subscribeDocumentChanged: (listener) => eventBus.on('document-agent-changed', listener),
++  subscribeUserInputWait,
++  getCurrentUserInputWait,
+   subscribeFieldChanged: (listener) => {
+     // 연결마다 새로 센다 — 직전 누름틀 기억이 다른 세션으로 새지 않게.
+     return subscribeFieldChanges(eventBus, (fieldId) => {
 diff --git a/rhwp-studio/src/styles/dialogs.css b/rhwp-studio/src/styles/dialogs.css
 index 9273f9e3..8367dc9b 100644
 --- a/rhwp-studio/src/styles/dialogs.css
@@ -248,6 +480,42 @@ index 03021cf5..8b6ec3e8 100644
    padding: 0 12px;
    line-height: 22px;
  }
+diff --git a/rhwp-studio/src/ui/hwp-password-dialog.ts b/rhwp-studio/src/ui/hwp-password-dialog.ts
+index f0ae3abb..75cd7861 100644
+--- a/rhwp-studio/src/ui/hwp-password-dialog.ts
++++ b/rhwp-studio/src/ui/hwp-password-dialog.ts
+@@ -88,7 +88,7 @@ class HwpPasswordDialog extends ModalDialog {
+       };
+       document.addEventListener('keydown', this.inputEnterHandler, true);
+       requestAnimationFrame(() => {
+-        if (this.isTopmostDialog() && !this.dialog.querySelector('input:focus, textarea:focus')) this.input.focus();
++        if (this.isTopmostDialog() && !this.dialog.querySelector('input:focus, textarea:focus')) this.input.focus({ preventScroll: true });
+       });
+     });
+   }
+diff --git a/rhwp-studio/src/ui/local-fonts-modal.ts b/rhwp-studio/src/ui/local-fonts-modal.ts
+index 458e7fba..3c26218e 100644
+--- a/rhwp-studio/src/ui/local-fonts-modal.ts
++++ b/rhwp-studio/src/ui/local-fonts-modal.ts
+@@ -42,7 +42,7 @@ export class LocalFontsModal {
+       const primaryBtn = this.overlay!.querySelector(
+         '.dialog-btn-primary',
+       ) as HTMLButtonElement | null;
+-      primaryBtn?.focus();
++      primaryBtn?.focus({ preventScroll: true });
+     });
+   }
+ 
+@@ -53,6 +53,9 @@ export class LocalFontsModal {
+     const dialog = document.createElement('div');
+     dialog.className = 'dialog-wrap';
+     dialog.style.width = '520px';
++    dialog.setAttribute('role', 'dialog');
++    dialog.setAttribute('aria-modal', 'true');
++    dialog.setAttribute('aria-label', t('dialog.localFontsModal.title.text'));
+ 
+     const title = document.createElement('div');
+     title.className = 'dialog-title';
 diff --git a/rhwp-studio/src/ui/pdf-print-dialog.ts b/rhwp-studio/src/ui/pdf-print-dialog.ts
 index 323b6d22..369ea815 100644
 --- a/rhwp-studio/src/ui/pdf-print-dialog.ts
@@ -260,3 +528,19 @@ index 323b6d22..369ea815 100644
        this.cancelButton = this.dialog.querySelector(
          '.dialog-footer .dialog-btn:not(.dialog-btn-primary)',
        );
+diff --git a/rhwp-studio/src/ui/unsaved-changes-dialog.ts b/rhwp-studio/src/ui/unsaved-changes-dialog.ts
+index e8ec4ebb..658ec460 100644
+--- a/rhwp-studio/src/ui/unsaved-changes-dialog.ts
++++ b/rhwp-studio/src/ui/unsaved-changes-dialog.ts
+@@ -83,6 +83,11 @@ class UnsavedChangesDialog extends ModalDialog {
+         super.hide();
+       });
+       footer?.insertBefore(discardBtn, cancelBtn ?? null);
++
++      // embed 모드에서는 '저장'이 비활성이라 초점이 죽은 버튼에 남지 않게 실제
++      // 활성 버튼으로 옮긴다(모달 키보드 조작과 화면 낭독기 안내 유지).
++      if (saveBtn && !saveBtn.disabled) saveBtn.focus({ preventScroll: true });
++      else discardBtn.focus({ preventScroll: true });
+     });
+   }
+ }

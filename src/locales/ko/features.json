@@ -3796,6 +3796,11 @@
     "passwordError": "암호를 확인한 뒤 문서를 다시 열어 주세요.",
     "unsavedError": "현재 문서의 미저장 변경 확인 과정에서 열기를 취소했습니다.",
     "operationError": "HWP 편집 작업에 실패했습니다.",
+    "waitingLocalFonts": "글꼴 확인을 기다리는 중 — 아래 편집기 창에서 선택하세요.",
+    "waitingPassword": "문서 암호 입력을 기다리는 중 — 아래 편집기 창에서 입력하세요.",
+    "waitingUnsavedChanges": "저장하지 않은 변경 확인을 기다리는 중 — 아래 편집기 창에서 선택하세요.",
+    "waitingPdfImport": "PDF 가져오기 설정을 기다리는 중 — 아래 편집기 창에서 선택하세요.",
+    "waitingEditorInput": "편집기 확인을 기다리는 중 — 아래 편집기 창에서 선택하세요.",
     "documentInputLabel": "문서 편집 입력"
   }
 }

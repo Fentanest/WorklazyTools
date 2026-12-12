@@ -3803,6 +3803,11 @@
     "passwordError": "Check the password and open the document again.",
     "unsavedError": "Opening was cancelled while checking unsaved changes in the current document.",
     "operationError": "The HWP editing operation failed.",
+    "waitingLocalFonts": "Waiting for font confirmation — choose an option in the editor below.",
+    "waitingPassword": "Waiting for document password — enter it in the editor below.",
+    "waitingUnsavedChanges": "Waiting for unsaved changes confirmation — choose an option in the editor below.",
+    "waitingPdfImport": "Waiting for PDF import options — confirm in the editor below.",
+    "waitingEditorInput": "Waiting for editor confirmation — respond in the editor below.",
     "documentInputLabel": "Document editing input"
   }
 }

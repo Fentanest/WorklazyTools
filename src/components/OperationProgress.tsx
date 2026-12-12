@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Circle, LoaderCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, Circle, Clock, LoaderCircle } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -57,7 +57,7 @@ export function OperationProgress({
   const logRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    if (status === "running" && !compact) setExpanded(true);
+    if ((status === "running" || status === "waiting") && !compact) setExpanded(true);
   }, [compact, status]);
 
   useLayoutEffect(() => {
@@ -68,8 +68,8 @@ export function OperationProgress({
 
   if (status === "idle" || !logs.length) return null;
 
-  const stateLabel = status === "running" ? t("progress.running") : status === "success" ? t("progress.success") : t("progress.needsAttention");
-  const StateIcon = status === "running" ? LoaderCircle : status === "success" ? CheckCircle2 : AlertCircle;
+  const stateLabel = status === "running" ? t("progress.running") : status === "waiting" ? t("progress.waiting") : status === "success" ? t("progress.success") : t("progress.needsAttention");
+  const StateIcon = status === "running" ? LoaderCircle : status === "waiting" ? Clock : status === "success" ? CheckCircle2 : AlertCircle;
 
   return (
     <Card
@@ -108,7 +108,7 @@ export function OperationProgress({
         <ol ref={logRef} className="ui-operation-log" aria-label={`${displayTitle} · ${t("progress.logs", { count: logs.length })}`} aria-live="polite" aria-relevant="additions text" tabIndex={0}>
           {logs.map((entry) => {
             const isCurrent = entry.id === activeLogId || Boolean(entry.stageKey && entry.stageKey === activeStageKey);
-            const Icon = entry.status === "success" ? CheckCircle2 : entry.status === "error" ? AlertCircle : isCurrent && status === "running" ? LoaderCircle : Circle;
+            const Icon = entry.status === "success" ? CheckCircle2 : entry.status === "error" ? AlertCircle : entry.status === "waiting" ? Clock : isCurrent && status === "running" ? LoaderCircle : Circle;
             return (
               <li className={cn(`ui-log-${entry.status}${isCurrent ? " ui-current" : ""}`, "text-muted-foreground", entry.status === "success" && "text-green-700 dark:text-green-300", entry.status === "error" && "text-red-700 dark:text-red-300")} key={entry.id}>
                 <Icon className={isCurrent && status === "running" ? "animate-spin" : ""} size={13} />

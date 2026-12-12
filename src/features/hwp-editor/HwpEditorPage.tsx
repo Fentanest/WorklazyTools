@@ -24,6 +24,7 @@ import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { getRhwpStudioUrl } from "../../config/rhwp";
 import { cn } from "../../lib/utils";
 import { useFocusMode } from "../../components/AppShell";
+import { focusEditorDialog, parseRhwpUserInputWaitMessage, scrollEditorIntoViewIfNeeded, waitingMessageKeyForKind } from "./editorInputWait";
 
 interface HwpOpenRecovery {
   files: File[];
@@ -59,6 +60,8 @@ export function HwpEditorPage() {
   const editorPromiseRef = useRef<Promise<RhwpEditor> | undefined>(undefined);
   const openGeneration = useRef(0);
   const pendingOpen = useRef(false);
+  const openingFileNameRef = useRef<string | undefined>(undefined);
+  const waitFrameRef = useRef<number | undefined>(undefined);
   const pendingHandoff = useRef<number | undefined>(undefined);
   const restartEditorRef = useRef<(() => void) | undefined>(undefined);
   const progress = useOperationProgress();
@@ -87,6 +90,46 @@ export function HwpEditorPage() {
     setFocusMode(documentOpen ? "editor" : "standard");
     return () => setFocusMode("standard");
   }, [documentOpen, setFocusMode]);
+
+  // 편집기(Studio)가 사용자 입력을 기다리면 화면을 편집기로 옮기고 진행 표시를
+  // 대기 상태로 바꾼다. 응답이 끝나면 원래 여는 중 문구로 되돌린다.
+  const inputWaitHandlerRef = useRef<(event: MessageEvent) => void>(() => {});
+  inputWaitHandlerRef.current = (event: MessageEvent) => {
+    if (event.origin !== window.location.origin) return;
+    const frame = editorRef.current?.element ?? containerRef.current?.querySelector("iframe");
+    if (!frame || event.source !== frame.contentWindow) return;
+    const message = parseRhwpUserInputWaitMessage(event.data);
+    if (!message) return;
+    if (message.payload.waiting) {
+      if (pendingOpen.current) progress.wait(progressT(waitingMessageKeyForKind(message.payload.kind)), "input-wait");
+      if (containerRef.current) scrollEditorIntoViewIfNeeded(containerRef.current);
+      if (waitFrameRef.current !== undefined) window.cancelAnimationFrame(waitFrameRef.current);
+      waitFrameRef.current = window.requestAnimationFrame(() => {
+        waitFrameRef.current = undefined;
+        const target = editorRef.current?.element ?? containerRef.current?.querySelector("iframe");
+        if (target instanceof HTMLIFrameElement) focusEditorDialog(target);
+      });
+      return;
+    }
+    if (waitFrameRef.current !== undefined) {
+      window.cancelAnimationFrame(waitFrameRef.current);
+      waitFrameRef.current = undefined;
+    }
+    if (pendingOpen.current && openingFileNameRef.current) {
+      progress.resume(progressT("hwpEditor.opening", { name: openingFileNameRef.current }));
+    }
+  };
+  useEffect(() => {
+    const listener = (event: MessageEvent) => inputWaitHandlerRef.current(event);
+    window.addEventListener("message", listener);
+    return () => {
+      window.removeEventListener("message", listener);
+      if (waitFrameRef.current !== undefined) {
+        window.cancelAnimationFrame(waitFrameRef.current);
+        waitFrameRef.current = undefined;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -157,6 +200,11 @@ export function HwpEditorPage() {
   // its iframe. Generation checks alone would protect only the React labels.
   const cancelOpen = () => {
     openGeneration.current++; pendingOpen.current = false;
+    openingFileNameRef.current = undefined;
+    if (waitFrameRef.current !== undefined) {
+      window.cancelAnimationFrame(waitFrameRef.current);
+      waitFrameRef.current = undefined;
+    }
     setFiles([]); setDocumentOpen(false); setDocumentName(""); setPageCount(0); setHmlSaveState(undefined);
     progress.reset();
     restartEditorRef.current?.();
@@ -165,6 +213,7 @@ export function HwpEditorPage() {
     if (pendingOpen.current) cancelOpen();
     const generation = ++openGeneration.current;
     pendingOpen.current = true;
+    openingFileNameRef.current = nextFile.name;
     const current = () => generation === openGeneration.current && !context?.signal.aborted;
     progressCopyRef.current.clear();
     progress.start(progressT("hwpEditor.opening", { name: nextFile.name }));
@@ -206,7 +255,10 @@ export function HwpEditorPage() {
       if (current()) progress.fail(context ? progressT("hwpEditor.operationError") : normalizeEditorError(error, progressT, i18n.resolvedLanguage === "en"));
       return false;
     } finally {
-      if (generation === openGeneration.current) pendingOpen.current = false;
+      if (generation === openGeneration.current) {
+        pendingOpen.current = false;
+        openingFileNameRef.current = undefined;
+      }
       if (pendingHandoff.current === generation) pendingHandoff.current = undefined;
     }
   };
@@ -317,14 +369,14 @@ export function HwpEditorPage() {
 
   const progressToneClass = progress.status === "error"
     ? "text-destructive"
-    : progress.status === "running"
+    : progress.status === "running" || progress.status === "waiting"
       ? "text-orange-600 dark:text-orange-300"
       : undefined;
 
   return (
     <UtilityPage
       toolId="hwp-editor"
-      adState={focusWorkspace || documentOpen || initializationFailed ? "unavailable" : !editorReady || progress.status === "running" ? "pending" : "ready"}
+      adState={focusWorkspace || documentOpen || initializationFailed ? "unavailable" : !editorReady || progress.status === "running" || progress.status === "waiting" ? "pending" : "ready"}
       flush={documentOpen}
       className={documentOpen ? "relative z-20 m-0 flex h-dvh w-full max-w-none flex-col overflow-hidden bg-background p-2 [animation:none] max-[820px]:p-0" : undefined}
     >
@@ -361,7 +413,7 @@ export function HwpEditorPage() {
         {documentOpen && <div className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 bg-card py-[7px] pr-2.5 pl-[13px] min-[821px]:pr-[133px] max-[620px]:min-h-[94px] max-[620px]:flex-col max-[620px]:items-stretch max-[620px]:gap-1.5 max-[620px]:p-[7px]" data-testid="hwp-focus-toolbar">
           <div className="flex min-w-0 items-center gap-[9px] text-orange-600 max-[620px]:min-h-[31px] max-[620px]:px-1 dark:text-orange-300" data-testid="hwp-focus-document">
             <FileText size={18} />
-            <span className="flex min-w-0 flex-col gap-0.5"><strong className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-foreground max-[620px]:max-w-60">{documentName || t("hwpEditor.hwpDocument")}</strong><small aria-live="polite" className={cn("text-xs tabular-nums text-muted-foreground", progressToneClass)}>{t("hwpEditor.pageCount", { count: pageCount })} · {progress.status === "running" || progress.status === "error" ? localizeProgress(progress.message) : t("hwpEditor.editing")}</small></span>
+            <span className="flex min-w-0 flex-col gap-0.5"><strong className="max-w-[360px] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-foreground max-[620px]:max-w-60">{documentName || t("hwpEditor.hwpDocument")}</strong><small aria-live="polite" className={cn("text-xs tabular-nums text-muted-foreground", progressToneClass)}>{t("hwpEditor.pageCount", { count: pageCount })} · {progress.status === "running" || progress.status === "waiting" || progress.status === "error" ? localizeProgress(progress.message) : t("hwpEditor.editing")}</small></span>
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-1.5" data-testid="hwp-focus-actions">
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" onClick={() => setDocumentOpen(false)}><X size={16} /> {t("hwpEditor.toolScreen")}</Button>
