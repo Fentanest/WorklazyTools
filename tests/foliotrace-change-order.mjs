@@ -10,7 +10,7 @@ const before = process.env.FT_CHANGE_PHASE === 'before';
 assert.ok(process.env.FT_CHANGE_OUTPUT, 'Set FT_CHANGE_OUTPUT to an evidence directory');
 const out = process.env.FT_CHANGE_OUTPUT;
 await fs.mkdir(out, { recursive: true });
-const payload = await fs.readFile(process.env.FT_CHANGE_SNAPSHOT || 'artifacts/ft-change/public-snapshot.json');
+const payload = await fs.readFile(process.env.FT_CHANGE_SNAPSHOT || 'tests/fixtures/foliotrace/chart-snapshot-20261103.json');
 const snapshot = JSON.parse(payload);
 const manifest = { schemaVersion: 1, datasetVersion: snapshot.datasetVersion,
   snapshotPath: `snapshots/${snapshot.datasetVersion}.json`, snapshotSha256: createHash('sha256').update(payload).digest('hex') };
