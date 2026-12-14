@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { PageHeader, SectionCard } from "../../components/ui";
+import { ToolIntro } from "../../components/ToolIntro";
 import { Button } from "../../components/ui/button";
 import { UtilityPage, UtilitySelect, UtilityTextarea } from "../../components/UtilitySurface";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -96,7 +97,7 @@ export function ProductBannerPage() {
   }
   return <UtilityPage toolId="product-banner">
     {confirmation}
-    <PageHeader eyebrow={text.title} title={text.title} description={text.description} />
+    <PageHeader intro={<ToolIntro toolId="product-banner" guideSlug="productBanner" />} eyebrow={text.title} title={text.title} description={text.description} />
     <p className="mb-5 max-w-3xl text-sm text-muted-foreground">{text.privacy}</p>
     <div role="status" aria-live="polite" className="mb-4">{message === text.copyFailed ? "" : message}</div>
     <div className={inputMode === "file" ? "grid items-start gap-5 xl:grid-cols-2" : "space-y-5"}>
