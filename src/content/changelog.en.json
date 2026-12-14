@@ -3,196 +3,203 @@
     {
       "date": "2026-12-12",
       "category": "fix",
-      "title": "HWP editor waiting state and bold font rendering fixed",
-      "summary": "The editor now shows clear progress while it waits for your input, and Latin bold text renders at a normal weight with device default fonts.",
+      "title": "HWP editor waiting state and bold font fix",
+      "summary": "The editor now shows a waiting state when it prompts for input. Also fixed Latin bold text rendering at regular weight on default fonts.",
       "toolPath": "/tools/hwp-editor"
     },
     {
       "date": "2026-12-11",
       "category": "feature",
-      "title": "Site wordmark cleanup and more stable mobile menu display",
-      "summary": "The site name in the header and sidebar now uses one clean text wordmark, and the mobile menu open and close buttons no longer show display errors."
+      "title": "Text wordmark and mobile menu button fix",
+      "summary": "Replaced the header and sidebar logo with a plain text wordmark. Also fixed display glitches on the mobile menu open and close buttons."
     },
     {
       "date": "2026-12-10",
       "category": "feature",
-      "title": "Original page view, original table layout and HWP/HWPX change tracking export in Word and HWP comparison",
-      "summary": "Comparison results now show changed locations in the original page shape, let you choose a split or original layout for wide tables, and export HWP and HWPX tracked-change documents along with a summary Excel report.",
+      "title": "Original page view and HWP tracked-change export in document compare",
+      "summary": "Inspect document differences directly on the original page layout. You can now switch wide tables between split and original widths and export HWP/HWPX redline files with an Excel summary.",
       "toolPath": "/tools/document-compare"
     },
     {
       "date": "2026-12-10",
       "category": "fix",
-      "title": "Better spaced-title and shadow-text handling in PDF document conversion",
-      "summary": "When converting PDF to PPTX or HWPX, widely spaced title letters are grouped naturally and overlapping duplicate shadow letters are reduced.",
+      "title": "Spaced titles and shadow text fixes in PDF conversion",
+      "summary": "Wide-tracked title letters now stay grouped when converting PDF to PPTX or HWPX. Duplicate text from drop shadows is also reduced.",
       "toolPath": "/tools/pdf-converter"
     },
     {
       "date": "2026-12-09",
       "category": "fix",
-      "title": "More accurate reading of nested tables, text boxes and captions in HWP comparison",
-      "summary": "HWP comparison now reads nested tables, text boxes, captions and table headers inside headers completely, and the HWP document engine is updated to the latest version.",
+      "title": "Nested tables, text boxes and captions in HWP compare",
+      "summary": "HWP comparison now reads nested tables, text boxes, captions and tables inside headers. Updated the HWP engine to 0.9.2.",
       "toolPath": "/tools/document-compare"
     },
     {
       "date": "2026-12-08",
       "category": "feature",
-      "title": "Detailed market calendar guidance and redesigned trading session display",
-      "summary": "Regular and split sessions for KRX, NXT, NYSE and Nasdaq, plus footnotes to the official rule sources, are now easier to read.",
+      "title": "Stock market calendar v2 update",
+      "summary": "Schedules are now built from a public financial calendar library and exchange rules, then cross-checked across sources. Removed the inline source-quote panel from date details.",
       "toolPath": "/tools/market-calendar"
     },
     {
       "date": "2026-12-07",
       "category": "feature",
-      "title": "FolioTrace listing market labels and official reference date improved",
-      "summary": "The official listing market (KOSPI or KOSDAQ) for each stock and the snapshot reference date are now stated clearly.",
+      "title": "FolioTrace listing market and reference date updates",
+      "summary": "Each stock now shows its official listing market (KOSPI or KOSDAQ) alongside the snapshot reference date.",
       "toolPath": "/tools/foliotrace"
+    },
+    {
+      "date": "2026-12-04",
+      "category": "feature",
+      "title": "Compact split KRX regular sessions in market calendar",
+      "summary": "Split KRX regular trading sessions now appear on one line in the date details.",
+      "toolPath": "/tools/market-calendar"
     },
     {
       "date": "2026-12-03",
       "category": "feature",
-      "title": "Text merging consolidated and tool summary guidance added",
-      "summary": "Merging several TXT files and pasted text is now a tab inside the text cleanup tool, and each tool's first screen gained a summary of its key features.",
+      "title": "Text merging tab and tool intro summaries",
+      "summary": "Moved TXT and pasted-text merging into a tab inside Text Tools. Added a short summary at the top of each tool page.",
       "toolPath": "/tools/text-tools"
     },
     {
       "date": "2026-12-03",
       "category": "feature",
-      "title": "Broader historical trading day and holiday coverage in the market calendar",
-      "summary": "You can now look up past KRX Saturday trading sessions since 1985 together with holiday guidance for past years.",
+      "title": "Historical trading days since 1985 in market calendar",
+      "summary": "You can now browse past KRX Saturday sessions back to 1985 along with historical holiday records.",
       "toolPath": "/tools/market-calendar"
     },
     {
       "date": "2026-12-02",
       "category": "feature",
-      "title": "More Korean and English guidance and FAQs across the tools",
-      "summary": "Static copy on main tools and guide pages is now more complete, and Korean and English FAQs are organized around each tool's features.",
+      "title": "Expanded Korean and English tool guides and FAQs",
+      "summary": "Filled in static page copy across the main tools and aligned Korean and English FAQs with each tool's behavior.",
       "toolPath": "/tools"
     },
     {
       "date": "2026-12-01",
       "category": "feature",
-      "title": "Market weight donut charts and unified percentage display in FolioTrace",
-      "summary": "KOSPI and KOSDAQ weights appear in a donut chart at a glance, and every ratio follows the same two-decimal format.",
+      "title": "FolioTrace market donut chart and percentage formatting",
+      "summary": "Added a donut chart for KOSPI and KOSDAQ weights. All displayed percentages now use two decimal places.",
       "toolPath": "/tools/foliotrace"
     },
     {
       "date": "2026-11-29",
       "category": "fix",
-      "title": "U.S. market holiday names and guidance copy cleaned up in the market calendar",
-      "summary": "Holidays shared by Nasdaq and NYSE now show both names, and the guidance text for each date is easier to read.",
+      "title": "U.S. holiday names and date notes in market calendar",
+      "summary": "Shared Nasdaq and NYSE holidays now show both holiday names, with cleaner date descriptions.",
       "toolPath": "/tools/market-calendar"
     },
     {
       "date": "2026-11-28",
       "category": "feature",
-      "title": "Quantity basis guidance added to FolioTrace",
-      "summary": "The disclosure basis and reference notes applied to each stock's holding quantity are now available on the detail screen.",
+      "title": "Holding quantity basis notes in FolioTrace",
+      "summary": "Stock detail views now show the disclosure basis and notes used to estimate holding quantities.",
       "toolPath": "/tools/foliotrace"
     },
     {
       "date": "2026-11-23",
       "category": "feature",
-      "title": "Nasdaq overnight trading hours from the previous day added",
-      "summary": "Nasdaq overnight trading, which starts the previous evening, is shown in both local time and Korean time.",
+      "title": "Nasdaq overnight session hours added",
+      "summary": "Added Nasdaq overnight trading hours starting the previous evening, shown in both local and Korea time.",
       "toolPath": "/tools/market-calendar"
     },
     {
       "date": "2026-11-22",
       "category": "feature",
-      "title": "Stock cancellation filing evidence added to FolioTrace",
-      "summary": "Among changes in shares outstanding used for ownership ratios, stock cancellation filings are now cited in Korean and English.",
+      "title": "Share cancellation filing citations in FolioTrace",
+      "summary": "Share count changes from stock cancellations are now cited in Korean and English.",
       "toolPath": "/tools/foliotrace"
     },
     {
       "date": "2026-11-12",
       "category": "feature",
-      "title": "HWP editor and comparison engine upgrade with formulas and old Hangul fonts",
-      "summary": "The HWP document editor and comparison tool now run on a newer engine, with improved formula and old Hangul font rendering.",
+      "title": "HWP engine 0.9.0 with formula and old Hangul fonts",
+      "summary": "Upgraded the HWP editor and comparison engine to 0.9.0 and added formula and old Hangul font support.",
       "toolPath": "/tools/hwp-editor"
     },
     {
       "date": "2026-11-05",
       "category": "fix",
-      "title": "Payroll calculator rounding fixed and single results saved directly",
-      "summary": "Floating-point differences at the 10-won level in the four major insurances, income tax and weekly holiday pay are now corrected with integer ratio math, and a single result downloads directly without an unnecessary ZIP.",
+      "title": "Payroll rounding fix and direct single-file downloads",
+      "summary": "Switched insurance, tax and holiday pay math to integer ratios to fix 10-won rounding drift. Single output files now download directly instead of inside a ZIP.",
       "toolPath": "/tools/payroll-calculator"
     },
     {
       "date": "2026-11-04",
       "category": "fix",
-      "title": "Excel data cleaner keeps cell error values and improves home button contrast",
-      "summary": "Formula error cells now keep their original error type, and key buttons on the light-theme home screen are easier to read.",
+      "title": "Preserved Excel error types and improved home button contrast",
+      "summary": "Excel Data Cleaner now keeps original formula error types intact. Also raised text contrast on light-theme home buttons.",
       "toolPath": "/tools/excel-cleaner"
     },
     {
       "date": "2026-11-03",
       "category": "feature",
-      "title": "FolioTrace value trend chart, market split view and image editor eraser improvements",
-      "summary": "A period-based estimated value chart and KOSPI and KOSDAQ split views were added, and the image editor's transparent background eraser and time-zone map label placement were improved.",
+      "title": "FolioTrace value chart, market split view and image eraser fix",
+      "summary": "Added an estimated value history chart and separate KOSPI/KOSDAQ views. Also fixed the image editor's transparent eraser and overlapping time-zone map labels.",
       "toolPath": "/tools/foliotrace"
     },
     {
       "date": "2026-11-02",
       "category": "feature",
-      "title": "PDF organize-to-finish handoff and Korean and English RSS feeds added",
-      "summary": "Merge and split results can continue directly in the page number, watermark and stamp tools, and each language now has its own RSS feed.",
+      "title": "PDF organize-to-finish handoff and RSS feeds",
+      "summary": "Send merged or split PDFs straight to page numbers, watermarks and stamps. Also launched Korean and English RSS feeds.",
       "toolPath": "/tools/pdf-editor"
     },
     {
       "date": "2026-10-26",
       "category": "feature",
-      "title": "FolioTrace key metrics panel and mobile holdings screen redesigned",
-      "summary": "Top holdings summaries, recent filing changes, excluded valuation items and mobile screen readability were all improved.",
+      "title": "FolioTrace key metrics panel and mobile list layout",
+      "summary": "Reorganized top holdings, recent filing changes and excluded stocks into summary panels, and cleaned up the mobile holdings list.",
       "toolPath": "/tools/foliotrace"
     },
     {
       "date": "2026-10-18",
       "category": "new",
-      "title": "Market holiday and trading hours calendar released, plus banner URL conversion",
-      "summary": "A calendar tool for official KRX, NXT, NYSE and Nasdaq holidays, early closes and trading hours is now public, and the product banner tool converts a URL into an iframe snippet.",
+      "title": "Stock market calendar launch and banner URL converter",
+      "summary": "Launched the holiday, early-close and trading-hours calendar for KRX, NXT, NYSE and Nasdaq. Also added URL-to-iframe conversion in the product banner tool.",
       "toolPath": "/tools/market-calendar"
     },
     {
       "date": "2026-10-16",
       "category": "feature",
-      "title": "PDF file grouping, batch page dragging and direct external file drop",
-      "summary": "Several PDFs can be viewed file by file and selected pages moved together, and files can be dropped onto an open tool screen to start directly.",
+      "title": "PDF file grouping, multi-page drag and direct file drop",
+      "summary": "View multiple PDFs grouped by file and drag selected pages together. You can also drop files straight onto an open tool screen.",
       "toolPath": "/tools/pdf-editor"
     },
     {
       "date": "2026-10-14",
       "category": "fix",
-      "title": "Holiday history and calculation period notes improved in the workday and PTO calculator",
-      "summary": "Yearly holiday history and the PTO accrual period are shown more clearly, and the calculation basis area is wider.",
+      "title": "Holiday history and accrual period fixes in workday calculator",
+      "summary": "Updated yearly holiday history and PTO accrual period labels, and gave calculation details more room.",
       "toolPath": "/tools/work-calculator"
     },
     {
       "date": "2026-10-08",
       "category": "new",
-      "title": "PDF and document conversion, plus a document-to-Markdown tool, released",
-      "summary": "Convert Word, Excel, PowerPoint and PDF in the browser, recognize text in scanned PDFs (OCR), and extract document headings and tables as Markdown.",
+      "title": "PDF converter and document-to-Markdown tools launched",
+      "summary": "Added browser conversion between Office files and PDF, scanned-PDF OCR, and a tool to export headings and tables to Markdown.",
       "toolPath": "/tools/pdf-converter"
     },
     {
       "date": "2026-09-26",
       "category": "new",
-      "title": "National Pension Service public filing tracker (FolioTrace) released",
-      "summary": "Track each stock's disclosed holdings and filing history based on the year-end National Pension Service domestic equity holdings list and later DART filings.",
+      "title": "National Pension Service filing tracker (FolioTrace) launched",
+      "summary": "Launched FolioTrace to browse disclosed domestic equity holdings and DART filing history for the National Pension Service.",
       "toolPath": "/tools/foliotrace"
     },
     {
       "date": "2026-09-22",
       "category": "fix",
-      "title": "Better keyboard focus movement and contrast in Excel comparison",
-      "summary": "Keyboard focus in the duplicate key list and result search is improved, and overlapping badges and gray text contrast on narrow screens are strengthened.",
+      "title": "Keyboard focus and contrast fixes in Excel compare",
+      "summary": "Fixed keyboard focus in duplicate-key lists and result search, stopped badges from overlapping on narrow screens, and raised gray text contrast.",
       "toolPath": "/tools/excel-compare"
     },
     {
       "date": "2026-09-18",
       "category": "feature",
-      "title": "Search metadata and Korean and English FAQs refreshed across the tools",
-      "summary": "Search titles, descriptions and FAQs for all major tools are now consistent in Korean and English.",
+      "title": "Updated search metadata and bilingual FAQs across tools",
+      "summary": "Refreshed search titles, descriptions and Korean/English FAQs across the main tools.",
       "toolPath": "/tools"
     }
   ]

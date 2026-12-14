@@ -61,14 +61,14 @@
       {
         "title": "Operator and maintenance principles",
         "paragraphs": [
-          "Worklazy has been operated since August 2026 as a browser-based collection of practical work utilities.",
-          "For tool questions, bug reports, or privacy inquiries, contact us by email at lazydevfenta@gmail.com or through public GitHub Issues."
+          "Worklazy has been running since August 2026 as a set of browser work tools.",
+          "Send questions, bug reports or privacy inquiries to lazydevfenta@gmail.com or open a public GitHub Issue."
         ],
         "items": [
-          "Local processing: selected files, entered passwords, and output files are never sent to an external server.",
-          "Bug report handling: reproducible errors and compatibility reports are investigated and fixed, and changes to supported scope are reflected in each tool's guide.",
-          "Public changelog: new tools, major improvements, and user-facing fixes are published by date on the changelog page.",
-          "Primary sources and reference notice for financial and calculation tools: payroll and workday calculators, the stock market calendar, and FolioTrace rely on primary sources such as DART, KRX, official exchange notices, and statutory rules, and are provided for reference rather than as legal, tax, or investment advice."
+          "Local processing: selected files, passwords and outputs never leave your browser.",
+          "Bug fixes: reproducible bugs and format issues are investigated and fixed, and tool guides are updated when behavior changes.",
+          "Public changelog: new tools, major changes and user-facing fixes are posted by date on the changelog page.",
+          "Reference data notice: payroll and workday tools follow statutory rules, FolioTrace uses NPS and DART filings, and the market calendar combines a public financial calendar library with exchange rules. All calculation, schedule and filing views are for reference only and are not legal, tax or investment advice."
         ]
       }
     ]
@@ -86,20 +86,20 @@
   },
   "contact": {
     "title": "Contact, ideas & bug reports",
-    "description": "Use public GitHub Issues for questions about the tools, bug reports and feature suggestions, or send an email to lazydevfenta@gmail.com. Include the affected page and describe what you were doing.",
+    "description": "Use public GitHub Issues or email lazydevfenta@gmail.com for questions, bug reports and feature ideas. Include the page URL and what happened.",
     "githubTitle": "Tell us about bugs and improvements",
     "githubDescription": "Search existing issues for the tool and symptom before opening a new one. If an issue already describes the same problem, add your environment and steps there. For a new report, put the tool name and symptom in the title.",
     "githubAction": "Open GitHub Issues",
     "emailAddress": "lazydevfenta@gmail.com",
     "emailTitle": "Contact by email",
-    "emailDescription": "Send an email for general questions, privacy inquiries, or reports you prefer not to post publicly. Never attach sensitive original files or real passwords.",
+    "emailDescription": "Use email for general questions, privacy inquiries or reports you prefer not to post publicly. Do not attach original work files or real passwords.",
     "operatorTitle": "Operator and maintenance principles",
-    "operatorDescription": "Worklazy has been operated since August 2026 and maintains its tools under the following principles.",
+    "operatorDescription": "Worklazy has been running since August 2026 under these principles.",
     "operatorItems": [
-      "Local processing: selected files, entered passwords, and output files are never sent to an external server.",
-      "Bug report handling: reproducible errors and compatibility reports are investigated and fixed, and changes to supported scope are reflected in each tool's guide.",
-      "Public changelog: new tools, major improvements, and user-facing fixes are published by date on the changelog page.",
-      "Primary sources and reference notice for financial and calculation tools: payroll and workday calculators, the stock market calendar, and FolioTrace rely on primary sources such as DART, KRX, official exchange notices, and statutory rules, and are provided for reference rather than as legal, tax, or investment advice."
+      "Local processing: selected files, passwords and outputs never leave your browser.",
+      "Bug fixes: reproducible bugs and format issues are investigated and fixed, and tool guides are updated when behavior changes.",
+      "Public changelog: new tools, major changes and user-facing fixes are posted by date on the changelog page.",
+      "Reference data notice: payroll and workday tools follow statutory rules, FolioTrace uses NPS and DART filings, and the market calendar combines a public financial calendar library with exchange rules. All calculation, schedule and filing views are for reference only and are not legal, tax or investment advice."
     ],
     "changelogAction": "View changelog",
     "ideaTitle": "Feature suggestions",
@@ -185,7 +185,7 @@
       {
         "title": "7. Children, updates and contact",
         "paragraphs": [
-          "The service targets general work users and does not offer accounts or forms intended to collect information from children under 14. This policy and its effective date may be updated when features, providers or applicable law change. For privacy inquiries, contact Worklazy by email at lazydevfenta@gmail.com or through public GitHub Issues, and never attach real work documents or passwords."
+          "This site is built for general work users and does not offer accounts or forms to collect data from children under 14. When features, providers or laws change, we update this policy and its effective date. Send privacy questions to Worklazy at lazydevfenta@gmail.com or open a public GitHub Issue, without attaching real work files or passwords."
         ]
       },
       {

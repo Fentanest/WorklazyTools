@@ -20,7 +20,7 @@ const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 test("changelog sources keep Korean and English entries in exact agreement", () => {
   const ko = koChangelog.entries;
   const en = enChangelog.entries;
-  assert.equal(ko.length, 28);
+  assert.equal(ko.length, 29);
   assert.equal(en.length, ko.length);
   const categories = new Set(["new", "feature", "fix"]);
   for (const [index, entry] of ko.entries()) {
@@ -41,6 +41,21 @@ test("changelog sources keep Korean and English entries in exact agreement", () 
   }
   assert.equal(getLatestChangelogDate("ko"), ko[0].date);
   assert.equal(getChangelogEntries("en").length, ko.length);
+});
+
+test("the market calendar v2 entry describes the switch and the removed source quotes", () => {
+  const entry = koChangelog.entries.find((item) => item.date === "2026-12-08");
+  assert.ok(entry, "the 2026-12-08 entry must stay in the changelog");
+  assert.equal(entry.toolPath, "/tools/market-calendar");
+  assert.match(entry.title, /v2/u);
+  assert.match(entry.summary, /공개 금융 달력 라이브러리/u);
+  assert.match(entry.summary, /근거 원문 인용 표시는 없앴/u);
+  // Earlier copy advertised the source-quote footnotes as a feature; the v2
+  // release removed them, so the entry must not read as if they are present.
+  assert.doesNotMatch(`${entry.title}${entry.summary}`, /원문 각주|각주 표시/u);
+  const english = enChangelog.entries.find((item) => item.date === "2026-12-08");
+  assert.ok(english);
+  assert.match(english.summary, /Removed the inline source-quote panel/u);
 });
 
 test("English changelog copy stays English and free of internal implementation terms", () => {
