@@ -73,7 +73,7 @@ export function PageHeader({ eyebrow, title, description, children, intro }: {
         <p className="ui-page-description mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">{description}</p>
       </div>
       {children}
-      {intro && <div className="w-full basis-full empty:hidden max-[821px]:hidden">{intro}</div>}
+      {intro && <div className="w-full basis-full empty:hidden">{intro}</div>}
     </header>
   );
 }

@@ -753,7 +753,7 @@ export function FolioTracePage({ lang, view, onRefresh }: FolioTracePageProps) {
             : t.loading;
     return (
       <UtilityPage toolId="foliotrace" className="foliotrace-page" adState={view.status === "loading" ? "pending" : "unavailable"}>
-        <PageHeader eyebrow={t.eyebrow} title={title} description={desc} />
+        <PageHeader intro={<ToolIntro toolId="foliotrace" guideSlug="foliotrace" guideHref="#foliotrace-guide-h" />} eyebrow={t.eyebrow} title={title} description={desc} />
         <SectionCard title={title} description={view.message ?? desc}>
           {view.status === "loading" ? (
             <p role="status" className="foliotrace-state-text">

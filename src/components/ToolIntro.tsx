@@ -19,13 +19,15 @@ export function ToolIntro({ toolId, guideSlug, guideHref = "#tool-guide-title" }
 
   const tool = tools.find(({ id }) => id === toolId);
   return (
-    <div className="max-[821px]:hidden" data-ui-component="tool-intro">
+    <div data-ui-component="tool-intro">
       <p className="mt-3 mb-0 max-w-[720px] text-sm leading-[1.6] text-[var(--label-secondary)]">{intro}</p>
       <div className="ui-tool-highlights ui-tool-intro-highlights">
-        {tool?.highlights.slice(0, 4).map(({ icon: Icon, label }) => (
-          <span key={label}><Icon size={13} /> {label}</span>
-        ))}
-        <ToolGuideLink href={guideHref} className="ml-auto text-sm font-bold text-[var(--brand-on-bg)] hover:underline" />
+        <div className="flex flex-wrap items-center gap-[5px] max-[821px]:hidden">
+          {tool?.highlights.slice(0, 4).map(({ icon: Icon, label }) => (
+            <span key={label}><Icon size={13} /> {label}</span>
+          ))}
+        </div>
+        <ToolGuideLink href={guideHref} className="mt-1 inline-block text-sm font-bold text-[var(--brand-on-bg)] hover:underline min-[821px]:mt-0 min-[821px]:ml-auto" />
       </div>
     </div>
   );
