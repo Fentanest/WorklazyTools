@@ -51,7 +51,8 @@ try {
             assert.ok(k2.x > k1.x + k1.width, 'markets must be side by side');
             assert.ok(Math.abs(k2.y - k1.y) < 2);
           }
-          const geometry = await page.locator('.foliotrace-table-wrap').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().width).map(n => ({
+          // Holdings tables only; the valuation-history table has its own layout check.
+          const geometry = await page.locator('#foliotrace-holdings .foliotrace-table-wrap').evaluateAll(nodes => nodes.filter(n => n.getBoundingClientRect().width).map(n => ({
             width: n.clientWidth, scroll: n.scrollWidth,
             panelWidth: n.closest('.foliotrace-market-panel').clientWidth,
             columns: [...n.querySelectorAll('thead th')].filter(th => th.getBoundingClientRect().width).map(th => th.textContent),

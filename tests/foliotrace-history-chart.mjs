@@ -192,6 +192,8 @@ try {
       assert.equal(await page.locator('.foliotrace-trend details, .foliotrace-trend-legend').count(), 0);
       assert.equal(await page.getByRole('alert').count(), 0);
       assert.equal(await page.locator('#foliotrace-latest-list > li').count(), 30);
+      // Each market panel opens with its first rows; expanding must still reach every holding.
+      await page.locator('.foliotrace-holdings-more button').evaluateAll(buttons => buttons.forEach(button => button.click()));
       assert.equal(await page.locator('#foliotrace-holdings .foliotrace-table tbody tr, #foliotrace-holdings .foliotrace-mrow').count(), original.holdings.length);
       assert.deepEqual(errors, []);
       if (name === 'reversed extension') {
@@ -208,6 +210,9 @@ try {
     try {
       await page.getByRole('alert').waitFor();
       assert.equal(await page.locator('#foliotrace-holdings, #foliotrace-events, .foliotrace-trend').count(), 0);
+      // The explanation stays readable when the data cannot be shown.
+      assert.equal(await page.locator('#foliotrace-guide-h').isVisible(), true);
+      assert.match(await page.locator('.foliotrace-faq').innerText(), /Is this the NPS actual account balance\?/);
     } finally { await context.close(); }
   });
   await test('theme changes and resizing replace chart resources without duplicate canvases', async () => {

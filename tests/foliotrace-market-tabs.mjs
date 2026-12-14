@@ -65,6 +65,10 @@ try {
       });
       const page = await context.newPage(); await page.goto(`${base}/ko/tools/foliotrace/`);
       const kospi = page.locator('[data-market=KOSPI]'); await kospi.waitFor();
+      // The 774-row list opens with its first 30 rows so the guide below stays reachable.
+      assert.equal(await kospi.locator('.foliotrace-mrow').count(), 30);
+      await kospi.locator('.foliotrace-holdings-more button').click();
+      assert.equal(await kospi.locator('.foliotrace-mrow').count(), 774);
       const box = await kospi.boundingBox();
       const deep = await page.evaluate(({ top, height }) => {
         window.scrollTo({ top: top + scrollY + height / 2, behavior: 'instant' }); return scrollY;

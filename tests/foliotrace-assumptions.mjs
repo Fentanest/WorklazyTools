@@ -126,6 +126,7 @@ try {
           assert.doesNotMatch(await page.locator('.foliotrace-trend').innerText(), /평가 방법|방법\s*[123]|Valuation method|Method[- ]?[123]|2 → 3/i);
           await oldRecords.locator('summary').click();
           await page.locator('.foliotrace-trend').screenshot({ path: path.join(out, `${id}-history.png`), style: shotStyle, animations: 'disabled' });
+          await page.locator('.foliotrace-holdings-more button').evaluateAll(buttons => buttons.forEach(button => button.click()));
           assert.equal(await page.locator('#foliotrace-holdings .foliotrace-table tbody tr, #foliotrace-holdings .foliotrace-mrow').count(), data.holdings.length);
           // Audit the changed filter/empty-state controls on old data; the existing full-list
           // smoke covers its 1,192 unchanged rows. No assumption is invented for old data.

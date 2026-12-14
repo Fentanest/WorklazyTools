@@ -78,6 +78,9 @@ const delistedItems = [...delistedReference.items].sort((a, b) =>
   (a.delistedDate ?? "").localeCompare(b.delistedDate ?? "") || a.nameKo.localeCompare(b.nameKo, "ko"));
 
 const LATEST_FILINGS_PREVIEW = 30;
+// The live portfolio has over a thousand rows; rendering all of them by default pushes
+// the guide and FAQ ~50,000px down the page. Show the first rows per market and expand on request.
+const HOLDINGS_PREVIEW = 30;
 const MARKET_TAB_KEY = "worklazy.foliotrace.market-tab.v1";
 function readMarketTab(): "KOSPI" | "KOSDAQ" {
   try { return window.sessionStorage.getItem(MARKET_TAB_KEY) === "KOSDAQ" ? "KOSDAQ" : "KOSPI"; }
@@ -159,6 +162,9 @@ const STR = {
     resetFilters: "필터 초기화",
     resultCount: "검색 결과",
     unitCount: "건",
+    holdingsVisible: "{total}건 중 처음 {shown}건 표시",
+    holdingsMore: "더 보기 (남은 {remaining}건)",
+    holdingsCollapse: "접기 (처음 {limit}건만 보기)",
     colName: "종목",
     colQuantity: "공시 수량",
     colOwnership: "회사 지분율",
@@ -396,6 +402,9 @@ const STR = {
     resetFilters: "Reset filters",
     resultCount: "Results",
     unitCount: "items",
+    holdingsVisible: "Showing the first {shown} of {total}",
+    holdingsMore: "Show more ({remaining} remaining)",
+    holdingsCollapse: "Collapse to the first {limit}",
     colName: "Security",
     colQuantity: "Filed quantity",
     colOwnership: "Company ownership",
@@ -763,11 +772,58 @@ export function FolioTracePage({ lang, view, onRefresh }: FolioTracePageProps) {
             </div>
           )}
         </SectionCard>
+        <FolioTraceExplanation lang={lang} />
       </UtilityPage>
     );
   }
 
   return <ReadyView lang={lang} view={view} onRefresh={onRefresh} />;
+}
+
+/** Guide and FAQ. Shown under the data screen and under the loading/error screens,
+ * so the explanation stays readable even when the published data cannot be loaded. */
+function FolioTraceExplanation({ lang }: { lang: Lang }) {
+  const t = STR[lang];
+  const guide = useToolGuideData("foliotrace");
+  return (
+    <>
+      <section className="foliotrace-block foliotrace-guide" aria-labelledby="foliotrace-guide-h">
+        <div className="foliotrace-block-head">
+          <h2 id="foliotrace-guide-h" className="foliotrace-h2">{guide.title}</h2>
+          <span className="foliotrace-block-hint">{guide.description}</span>
+        </div>
+        <div className="foliotrace-guide-blocks">
+          {guide.blocks.map((block) => (
+            <article className="foliotrace-guide-block" key={block.title}>
+              <h3 className="foliotrace-h3">{block.title}</h3>
+              <GuideBlockItems
+                paragraphs={block.paragraphs}
+                items={block.items}
+                columns={block.columns}
+                ordered={block.ordered}
+                link={block.link}
+              />
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="foliotrace-block" aria-labelledby="foliotrace-faq-h">
+        <div className="foliotrace-block-head">
+          <h2 id="foliotrace-faq-h" className="foliotrace-h2">{t.faqTitle}</h2>
+          <span className="foliotrace-block-hint">{t.faqDesc}</span>
+        </div>
+        <div className="foliotrace-faq">
+          {getFaqsForPath(lang, "foliotrace", "/tools/foliotrace").map((entry) => (
+            <details open key={entry.question}>
+              <summary>{entry.question}</summary>
+              <p>{entry.answer}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+    </>
+  );
 }
 
 function ReadyView({
@@ -780,11 +836,11 @@ function ReadyView({
   onRefresh: () => void;
 }) {
   const t = STR[lang];
-  const guide = useToolGuideData("foliotrace");
   const { snapshot, stale } = view;
   const [marketFilters, setMarketFilters] = useState(initialMarketFilters);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [showAllFilings, setShowAllFilings] = useState(false);
+  const [expandedMarkets, setExpandedMarkets] = useState<Partial<Record<ListingMarket, boolean>>>({});
   const [activeMarket, setActiveMarket] = useState(readMarketTab);
   const marketTabs = useMarketTabs();
   const effectiveReferenceDate = snapshot.listingMarketDate ?? marketReferenceDate;
@@ -973,6 +1029,14 @@ function ReadyView({
     const setQuery = (query: string) => updateMarketFilter(market, { query });
     const setQuality = (quality: QualityFilter) => updateMarketFilter(market, { quality });
     const setSortKey = (sortKey: SortKey) => updateMarketFilter(market, { sortKey });
+    const expanded = expandedMarkets[market] === true;
+    const visible = expanded ? filtered : filtered.slice(0, HOLDINGS_PREVIEW);
+    const listId = `foliotrace-market-${market}-list`;
+    const toggleExpanded = () => {
+      setExpandedMarkets(current => ({ ...current, [market]: !expanded }));
+      // Collapsing from deep in the list would otherwise leave the reader far below the shortened panel.
+      if (expanded) requestAnimationFrame(() => document.getElementById(`foliotrace-market-${market}-h`)?.scrollIntoView({ block: "start", behavior: "instant" }));
+    };
     return (
       <section data-market={market} id={`foliotrace-market-${market}-panel`} className="foliotrace-market-panel"
         hidden={marketTabs && (market === "KOSPI" || market === "KOSDAQ") && activeMarket !== market}
@@ -1042,8 +1106,8 @@ function ReadyView({
                 <strong>{t.searchNoResults}</strong> {t.searchNoResultsDesc}
               </p>
             ) : isPhone ? (
-              <ul className="foliotrace-mlist">
-                {filtered.map((h) => {
+              <ul className="foliotrace-mlist" id={listId}>
+                {visible.map((h) => {
                   const change = filingChanges.get(h);
                   const reasons = rowReasons(h);
                   return (
@@ -1073,7 +1137,7 @@ function ReadyView({
                 })}
               </ul>
             ) : (
-              <div className="foliotrace-table-wrap">
+              <div className="foliotrace-table-wrap" id={listId}>
                 <table className="foliotrace-table" aria-label={`${marketLabels[market]} ${t.tableAll}`}>
                   <thead>
                     <tr>
@@ -1087,7 +1151,7 @@ function ReadyView({
                     </tr>
                   </thead>
                   <tbody>
-                    {filtered.map((h) => {
+                    {visible.map((h) => {
                       const reasons = rowReasons(h);
                       return (
                         <tr key={holdingKey(h)} onClick={() => setSelectedCode(holdingKey(h))}>
@@ -1126,6 +1190,18 @@ function ReadyView({
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+            {filtered.length > HOLDINGS_PREVIEW && (
+              <div className="foliotrace-log-pagination foliotrace-holdings-more">
+                <p className="foliotrace-block-hint" role="status" aria-live="polite">
+                  {expanded ? `${t.resultCount}: ${formatCount(filtered.length)} ${t.unitCount}` :
+                    t.holdingsVisible.replace("{total}", formatCount(filtered.length)).replace("{shown}", formatCount(visible.length))}
+                </p>
+                <button type="button" className="foliotrace-retry" aria-controls={listId} aria-expanded={expanded} onClick={toggleExpanded}>
+                  {expanded ? t.holdingsCollapse.replace("{limit}", String(HOLDINGS_PREVIEW)) :
+                    t.holdingsMore.replace("{remaining}", formatCount(filtered.length - visible.length))}
+                </button>
               </div>
             )}
             <p className="foliotrace-note">{t.tableUnavailable}</p>
@@ -1474,41 +1550,7 @@ function ReadyView({
         </div>
       </section>
 
-      <section className="foliotrace-block foliotrace-guide" aria-labelledby="foliotrace-guide-h">
-        <div className="foliotrace-block-head">
-          <h2 id="foliotrace-guide-h" className="foliotrace-h2">{guide.title}</h2>
-          <span className="foliotrace-block-hint">{guide.description}</span>
-        </div>
-        <div className="foliotrace-guide-blocks">
-          {guide.blocks.map((block) => (
-            <article className="foliotrace-guide-block" key={block.title}>
-              <h3 className="foliotrace-h3">{block.title}</h3>
-              <GuideBlockItems
-                paragraphs={block.paragraphs}
-                items={block.items}
-                columns={block.columns}
-                ordered={block.ordered}
-                link={block.link}
-              />
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="foliotrace-block" aria-labelledby="foliotrace-faq-h">
-        <div className="foliotrace-block-head">
-          <h2 id="foliotrace-faq-h" className="foliotrace-h2">{t.faqTitle}</h2>
-          <span className="foliotrace-block-hint">{t.faqDesc}</span>
-        </div>
-        <div className="foliotrace-faq">
-          {getFaqsForPath(lang, "foliotrace", "/tools/foliotrace").map((entry) => (
-            <details open key={entry.question}>
-              <summary>{entry.question}</summary>
-              <p>{entry.answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      <FolioTraceExplanation lang={lang} />
 
       <section className="foliotrace-block" aria-labelledby="foliotrace-delisted-h">
         <div className="foliotrace-block-head">
