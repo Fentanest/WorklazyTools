@@ -119,6 +119,10 @@ async function testPdfTools(page, fixtures, tempDir) {
   const watermarkInput = await page.$('.pdf-output-field input[maxlength="120"]');
   if (!watermarkInput) throw new Error("Legacy PDF watermark field was not found.");
   await replaceInputValue(page, watermarkInput, "호환 프리셋");
+  // At the bottom scroll offset the output card sits beneath the sticky header,
+  // so a raw pointer click lands on the header. Scroll the page to the top where
+  // the switch is unobstructed before toggling it.
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.click('button[role="switch"][aria-label="페이지 번호 넣기"]');
   await page.waitForFunction(() => document.querySelector('.pdf-output-field input[maxlength="120"]')?.value === "호환 프리셋"
     && document.querySelector('button[role="switch"][aria-label="페이지 번호 넣기"]')?.getAttribute("aria-checked") === "true");
@@ -201,7 +205,9 @@ async function testPdfTools(page, fixtures, tempDir) {
   let groupRows = await page.$$(".pdf-range-group");
   if (groupRows.length !== 1) throw new Error(`Expected one seeded PDF range row, got ${groupRows.length}.`);
   let groupInputs = await page.$$(".pdf-range-group input");
-  await replaceInputValue(page, groupInputs[1], "1");
+  // The output-name field is hidden while a single range is seeded, so the
+  // range field is the last input in the group rather than a fixed index.
+  await replaceInputValue(page, groupInputs[groupInputs.length - 1], "1");
   await page.$eval(".pdf-multi-range-actions button:last-child", (button) => button.click());
   groupRows = await page.$$(".pdf-range-group");
   if (groupRows.length !== 2) throw new Error(`Expected a second PDF range row after adding one, got ${groupRows.length}.`);
@@ -247,13 +253,12 @@ async function testPdfTools(page, fixtures, tempDir) {
   await page.waitForFunction(() => document.querySelector('.pdf-output-mode-list button:nth-child(3)')?.getAttribute("aria-checked") === "true");
   await clickPrimaryAction(page);
   await waitForResult(page);
-  const separateZipPath = path.join(tempDir, "separate-pages.zip");
-  await saveBlobLink(page, "[data-testid='pdf-download']", separateZipPath);
-  const separateZip = await JSZip.loadAsync(await fs.readFile(separateZipPath));
-  const separatePdfNames = Object.keys(separateZip.files).filter((name) => name.endsWith(".pdf"));
-  if (separatePdfNames.length !== 1) throw new Error(`Expected one selected page PDF, got ${separatePdfNames.length}.`);
+  const separatePdfPath = path.join(tempDir, "separate-pages.pdf");
+  await saveBlobLink(page, "[data-testid='pdf-download']", separatePdfPath);
+  const separatePdf = await PDFDocument.load(await fs.readFile(separatePdfPath));
+  if (separatePdf.getPageCount() !== 1) throw new Error(`Expected one selected page PDF, got ${separatePdf.getPageCount()}.`);
 
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  await page.setViewport({ width: 320, height: 844, deviceScaleFactor: 1 });
   await page.waitForFunction(() => document.querySelector("[data-testid='pdf-navigation-shell']")?.getAttribute("data-scroll-cue") === "right");
   const navigationCueAtStart = await page.$eval(".pdf-tool-navigation", (navigation) => ({
     clientWidth: navigation.clientWidth,
@@ -397,6 +402,13 @@ async function navigateTo(page, url) {
 
 async function navigatePdfTab(page, pathname, mode, acceptedType) {
   await page.$eval(`.pdf-tool-navigation a[href="/ko${pathname}"]`, (link) => link.click());
+  // Switching converter tabs with a file or result registered shows the
+  // in-app unsaved-work confirmation; leaving is the user's next step.
+  const guarded = await page.waitForFunction(() => {
+    const dialog = document.querySelector("[data-testid='unsaved-work-dialog']");
+    return dialog instanceof HTMLDialogElement && dialog.open;
+  }, { timeout: 2_000 }).then(() => true).catch(() => false);
+  if (guarded) await page.$eval("[data-testid='unsaved-leave']", (button) => button.click());
   await page.waitForFunction((expectedPath, expectedMode, expectedType) => {
     const panel = document.querySelector(`.pdf-tool-page[data-pdf-mode="${expectedMode}"]`);
     const input = document.querySelector(".pdf-tool-page input[type='file']");

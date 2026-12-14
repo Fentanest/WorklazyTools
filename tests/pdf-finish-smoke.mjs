@@ -202,7 +202,7 @@ async function assertEditorNavigation(page, language) {
 }
 
 async function testNavigation(browserInstance) {
-  for (const [width, expectedOverflow] of [[320, true], [390, true], [820, false], [821, false]]) {
+  for (const [width, expectedOverflow] of [[320, true], [390, false], [820, false], [821, false]]) {
     const context = await browserInstance.newContext({ viewport: { width, height: 844 }, locale: "en-US", serviceWorkers: "block" });
     await context.addInitScript(() => localStorage.setItem("worklazy_privacy_consent_v2", "denied"));
     const page = await context.newPage();

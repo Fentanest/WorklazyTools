@@ -845,7 +845,7 @@ function PdfModeNavigation({ mode, labels, ariaLabel, language }: {
     >
       <nav
         ref={navigationRef}
-        className="pdf-tool-navigation grid grid-cols-[repeat(3,minmax(148px,1fr))] gap-1 overflow-x-auto rounded-2xl bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="pdf-tool-navigation grid grid-cols-[repeat(2,minmax(148px,1fr))] gap-1 overflow-x-auto rounded-2xl bg-muted p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label={ariaLabel}
       >
         {navigation.map((item) => {
