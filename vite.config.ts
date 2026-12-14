@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { moduleAttributionPlugin } from "./scripts/bundle-output-metadata.mjs";
 import { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, IMAGE_EDITOR_ENGINE } from "./src/app/publicServiceConfig.mjs";
 import { productBannerRuntimePlugin } from "./scripts/product-banner-runtime.mjs";
+import { computeRouteIsoDateMap } from "./scripts/route-last-modified.mjs";
 
 const configuredBase = process.env.VITE_BASE_PATH || "/";
 const base = `${configuredBase.startsWith("/") ? "" : "/"}${configuredBase.replace(/\/$/, "")}/`;
@@ -27,7 +28,7 @@ const browserNodePolyfills = () => nodePolyfills({
 
 export default defineConfig({
   base,
-  define: { __IMAGE_EDITOR_ENGINE__: JSON.stringify(IMAGE_EDITOR_ENGINE), __VIDEO_STUDIO_PUBLIC__: JSON.stringify(VIDEO_STUDIO_PUBLIC), __COMPARISON_PORT_PUBLIC__: JSON.stringify(COMPARISON_PORT_PUBLIC) },
+  define: { __IMAGE_EDITOR_ENGINE__: JSON.stringify(IMAGE_EDITOR_ENGINE), __VIDEO_STUDIO_PUBLIC__: JSON.stringify(VIDEO_STUDIO_PUBLIC), __COMPARISON_PORT_PUBLIC__: JSON.stringify(COMPARISON_PORT_PUBLIC), __ROUTE_LAST_MODIFIED__: JSON.stringify(computeRouteIsoDateMap(bundleSourceRoot ?? fileURLToPath(new URL(".", import.meta.url)))) },
   plugins: [
     productBannerRuntimePlugin(),
     react(),

@@ -152,6 +152,13 @@ test("moved image conversion URLs canonicalize to the converter and expose local
   }
 });
 
+test("changelog and policy pages keep distinct localized metadata", () => {
+  assert.equal(getSeoDefinition("ko", "/changelog").title, "업데이트 기록 | Worklazy Tools");
+  assert.equal(getSeoDefinition("en", "/changelog").title, "Changelog | Worklazy Tools");
+  assert.equal(canonicalSeoPath("/changelog"), "/changelog");
+  assert.equal(getSeoDefinition("en", "/changelog").title, getSeoDefinition("en", "/changelog/").title);
+});
+
 test("alias image-conversion FAQs equal the representative Q/A content (S5 regression)", () => {
   for (const mode of ["image-to-pdf", "pdf-to-image"] as const) {
     for (const language of ["ko", "en"] as const) {

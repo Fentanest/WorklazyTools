@@ -12,6 +12,7 @@ test("public tools are eligible by readiness, not an old tool-type ad or analyti
     "/ko/tools/image-compare/", "/en/tools/image-compare/", "/ko/tools/folder-compare/", "/en/tools/folder-compare/",
     "/ko/tools/pdf-editor/", "/ko/tools/pdf-compare/", "/ko/tools/document-compare/",
     "/ko/tools/hwp-editor/", "/en/tools/hwp-editor/", "/ko/tools/excel-merger/", "/ko/tools/audio-studio/",
+    "/ko/changelog/", "/en/changelog/",
   ]) {
     assert.equal(documentReadiness(route, noMarkers, false), "ready", route);
     assert.ok(safeAnalyticsPage(route), route);
@@ -62,6 +63,9 @@ test("analytics metadata accepts only known routes and fixed parameters", () => 
   assert.equal(safeAnalyticsPage("/ko/tools/document-compare/results/my-file"), null);
   assert.equal(safeAnalyticsPage("/ko/tools/document-compare/results/1/")?.path, "/ko/tools/document-compare/results/");
   assert.equal(safeAnalyticsPage("/ko/error/")?.path, "/ko/error/");
+  assert.deepEqual(safeAnalyticsPage("/en/changelog/"), { path: "/en/changelog/", title: "Worklazy Tools · changelog" });
+  assert.equal(safeAnalyticsPage("/ko/changelog/", "?file=secret.txt"), null);
+  assert.equal(isKnownPublicPath("/changelog"), true);
   assert.equal(isKnownPublicPath("/tools/unknown-tool"), false);
 });
 

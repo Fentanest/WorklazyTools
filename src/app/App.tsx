@@ -11,6 +11,7 @@ import { AppShell } from "../components/AppShell";
 import { ExcelMergerPage } from "../features/excel-merger/ExcelMergerPage";
 import { DocumentCompareSessionProvider } from "../features/document-compare/documentCompareSession";
 import { AboutPage } from "../pages/AboutPage";
+import { ChangelogPage } from "../pages/ChangelogPage";
 import { ContactPage } from "../pages/ContactPage";
 import { HomePage } from "../pages/HomePage";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -160,6 +161,7 @@ export function App() {
           <Route path="tools/data-converter" element={<LazyToolRoute label="Table Data Converter"><DataConverterPage /></LazyToolRoute>} />
           {!__VIDEO_STUDIO_PUBLIC__ && <Route path="video-studio/*" element={<UnavailableToolPage />} />}
           <Route path="about" element={<div data-ad-content-ready="true"><AboutPage /></div>} />
+          <Route path="changelog" element={<div data-ad-content-ready="true"><ChangelogPage /></div>} />
           <Route path="privacy" element={<div data-ad-unavailable="true"><PrivacyPage /></div>} />
           <Route path="terms" element={<div data-ad-unavailable="true"><TermsPage /></div>} />
           <Route path="contact" element={<div data-ad-unavailable="true"><ContactPage /></div>} />

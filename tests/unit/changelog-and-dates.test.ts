@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import koChangelog from "../../src/content/changelog.ko.json" with { type: "json" };
+import enChangelog from "../../src/content/changelog.en.json" with { type: "json" };
+import { getChangelogEntries, getLatestChangelogDate } from "../../src/content/changelog.ts";
+import { canonicalSeoPath, seoByPath, toolSlugByPath } from "../../src/app/seo.ts";
+import { TOOL_GUIDE_KEYS, resolveRouteLastModifiedMap, routeSourceFiles } from "../../scripts/route-last-modified.mjs";
+
+const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
+
+test("changelog sources keep Korean and English entries in exact agreement", () => {
+  const ko = koChangelog.entries;
+  const en = enChangelog.entries;
+  assert.equal(ko.length, 28);
+  assert.equal(en.length, ko.length);
+  const categories = new Set(["new", "feature", "fix"]);
+  for (const [index, entry] of ko.entries()) {
+    const translated = en[index];
+    assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(categories.has(entry.category), entry.category);
+    assert.deepEqual(
+      [translated.date, translated.category, translated.toolPath],
+      [entry.date, entry.category, entry.toolPath],
+      `entry ${index} differs between languages`,
+    );
+    assert.ok(entry.title.trim() && entry.summary.trim() && translated.title.trim() && translated.summary.trim());
+    if (index > 0) assert.ok(ko[index - 1].date >= entry.date, "entries must stay newest first");
+    if (entry.toolPath) {
+      assert.equal(canonicalSeoPath(entry.toolPath), entry.toolPath, `${entry.toolPath} is not a canonical public route`);
+      assert.ok(seoByPath[entry.toolPath] || toolSlugByPath[entry.toolPath], `${entry.toolPath} is not a public tool path`);
+    }
+  }
+  assert.equal(getLatestChangelogDate("ko"), ko[0].date);
+  assert.equal(getChangelogEntries("en").length, ko.length);
+});
+
+test("English changelog copy stays English and free of internal implementation terms", () => {
+  const forbidden = /\b(?:claude|neon|deepseek|sol|codx|gemini|opus|ffmpeg|wasm)\b|Worker|에이전트|모델명|비용/iu;
+  const text = enChangelog.entries.flatMap((entry) => [entry.title, entry.summary]).join("\n");
+  assert.doesNotMatch(text, /[가-힣ㄱ-ㅎ]/u);
+  assert.doesNotMatch(text, forbidden);
+  assert.doesNotMatch(koChangelog.entries.map((entry) => `${entry.title}${entry.summary}`).join("\n"), /FFmpeg|WASM|Worker|에이전트|모델명/iu);
+});
+
+test("the static generator writes byte-identical sitemap, RSS and changelog pages for the same commit", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-determinism-"));
+  try {
+    const template = "<!doctype html><html lang=\"en\"><head><title>Worklazy</title><meta name=\"description\" content=\"\" /><meta name=\"robots\" content=\"index, follow\" /></head><body><div id=\"root\"></div></body></html>";
+    const outputs = [path.join(root, "first"), path.join(root, "second")];
+    for (const output of outputs) {
+      await fs.mkdir(output, { recursive: true });
+      await fs.writeFile(path.join(output, "index.html"), template);
+      const result = spawnSync(process.execPath, ["--experimental-strip-types", "scripts/generate-static-pages.mjs"], {
+        cwd: repositoryRoot,
+        env: { ...process.env, WORKLAZY_STATIC_OUTPUT_DIR: output, WORKLAZY_SOURCE_ROOT: repositoryRoot },
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    for (const relative of ["sitemap.xml", "ko/rss.xml", "en/rss.xml", "ko/changelog/index.html", "en/changelog/index.html"]) {
+      const [first, second] = await Promise.all(outputs.map((output) => fs.readFile(path.join(output, relative))));
+      assert.deepEqual(first, second, `${relative} changed between two builds of the same commit`);
+      assert.ok(first.length > 0);
+    }
+    const rss = await fs.readFile(path.join(outputs[0], "ko/rss.xml"), "utf8");
+    assert.match(rss, /<lastBuildDate>[^<]+<\/lastBuildDate>/);
+    assert.ok([...rss.matchAll(/<pubDate>[^<]+<\/pubDate>/g)].length > 0);
+    const sitemap = await fs.readFile(path.join(outputs[0], "sitemap.xml"), "utf8");
+    assert.ok([...sitemap.matchAll(/<loc>[^<]+<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g)].length > 0);
+    const changelog = await fs.readFile(path.join(outputs[0], "ko/changelog/index.html"), "utf8");
+    assert.ok(changelog.includes("업데이트 기록"));
+    assert.ok(changelog.includes(koChangelog.entries[0].title));
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+async function createStubRepository(root: string) {
+  for (const file of routeSourceFiles()) {
+    const fullPath = path.join(root, file);
+    const name = path.basename(file);
+    if (!name.includes(".")) {
+      // Mapped feature folders: keep them directories so sibling mapped files can exist too.
+      await fs.mkdir(fullPath, { recursive: true });
+      await fs.writeFile(path.join(fullPath, "index.ts"), `export const stub = ${JSON.stringify(file)};\n`);
+      continue;
+    }
+    let content: string;
+    if (name === "common.json") content = JSON.stringify({ home: { title: `home ${file}` } }, null, 2);
+    else if (name === "pages.json") content = JSON.stringify(Object.fromEntries(
+      ["about", "changelog", "privacy", "terms", "contact", "licenses"].map((key) => [key, { title: `${key} ${file}` }]),
+    ), null, 2);
+    else if (name === "guides.json") content = JSON.stringify(Object.fromEntries(
+      Object.values(TOOL_GUIDE_KEYS).map((key) => [key, { title: `${key} ${file}` }]),
+    ), null, 2);
+    else if (name.startsWith("changelog.")) content = JSON.stringify({ entries: [{ date: "2026-12-12", category: "fix", title: "t", summary: "s" }] }, null, 2);
+    else content = `export const stub = ${JSON.stringify(file)};\n`;
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
+    await fs.writeFile(fullPath, content);
+  }
+}
+
+function git(cwd: string, args: string[], extraEnv: NodeJS.ProcessEnv = {}) {
+  return execFileSync("git", ["-C", cwd, ...args], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+      ...extraEnv,
+    },
+  });
+}
+
+async function commitAll(repository: string, message: string, date: string) {
+  git(repository, ["add", "-A"]);
+  git(repository, ["commit", "-q", "-m", message], { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date });
+}
+
+test("only the page whose own source changed gets a new date", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-route-dates-"));
+  try {
+    const repository = path.join(root, "repository");
+    await fs.mkdir(repository, { recursive: true });
+    await createStubRepository(repository);
+    git(repository, ["init", "-q"]);
+    await commitAll(repository, "initial", "2026-01-01T00:00:00Z");
+    const baseline = resolveRouteLastModifiedMap(repository);
+
+    await fs.writeFile(path.join(repository, "src/pages/AboutPage.tsx"), "export const stub = \"modified\";\n");
+    const pagesFile = path.join(repository, "src/locales/ko/pages.json");
+    const pages = JSON.parse(await fs.readFile(pagesFile, "utf8"));
+    pages.privacy = { title: "privacy changed" };
+    await fs.writeFile(pagesFile, JSON.stringify(pages, null, 2));
+    await commitAll(repository, "touch about and privacy", "2026-02-03T04:05:06Z");
+
+    const updated = resolveRouteLastModifiedMap(repository);
+    const changed = [...updated].filter(([key, value]) => baseline.get(key)?.epochSec !== value.epochSec).map(([key]) => key).sort();
+    // AboutPage.tsx is one component shared by both languages, so both about
+    // pages move; the privacy copy only changed for Korean.
+    assert.deepEqual(changed, ["en:/about", "ko:/about", "ko:/privacy"]);
+    assert.equal(updated.get("ko:/about").rfc2822, "Tue, 03 Feb 2026 04:05:06 GMT");
+    assert.equal(updated.get("ko:/privacy").rfc2822, "Tue, 03 Feb 2026 04:05:06 GMT");
+    for (const key of ["en:/privacy", "ko:/terms", "en:/terms", "ko:/contact", "ko:/licenses", "ko:/changelog", "ko:/tools/hwp-editor"]) {
+      assert.equal(updated.get(key)?.epochSec, baseline.get(key)?.epochSec, `${key} must keep its own date`);
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a shallow clone is rejected instead of falling back to the build clock", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-shallow-"));
+  try {
+    const repository = path.join(root, "repository");
+    await fs.mkdir(repository, { recursive: true });
+    await createStubRepository(repository);
+    git(repository, ["init", "-q"]);
+    await commitAll(repository, "initial", "2026-01-01T00:00:00Z");
+    const clone = path.join(root, "clone");
+    execFileSync("git", ["clone", "--depth", "1", `file://${repository}`, clone], { encoding: "utf8" });
+    assert.throws(() => resolveRouteLastModifiedMap(clone), /Shallow git clone/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

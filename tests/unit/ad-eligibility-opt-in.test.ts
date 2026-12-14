@@ -49,6 +49,7 @@ test("policies and workspace declarations distinguish pending setup from termina
     ["Privacy", "Terms", "Contact", "Licenses"],
   );
   assert.match(app, /data-ad-content-ready="true"><AboutPage/);
+  assert.match(app, /data-ad-content-ready="true"><ChangelogPage/);
   assert.match(source("features/office-editor/OfficeEditorAppPage.tsx"), /data-tool-page="office-editor-app"\s+data-ad-unavailable="true"/);
   assert.match(source("features/excel-merger/ExcelMergerPage.tsx"), /adState=\{preserveLegacyXls \? "unavailable" : "ready"\}/);
   const result = source("features/word-compare/WordCompareResultPage.tsx");

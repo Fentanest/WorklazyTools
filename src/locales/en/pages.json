@@ -55,6 +55,17 @@
       }
     ]
   },
+  "changelog": {
+    "eyebrow": "CHANGELOG",
+    "title": "Changelog",
+    "description": "New tools, improvements and fixes, organized by release date.",
+    "categories": {
+      "new": "New tool",
+      "feature": "Improvement",
+      "fix": "Fix"
+    },
+    "openTool": "Open tool"
+  },
   "contact": {
     "title": "Contact, ideas & bug reports",
     "description": "Use public GitHub Issues for questions about the tools, bug reports and feature suggestions. Include the affected page and describe what you were doing.",

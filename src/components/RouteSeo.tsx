@@ -127,6 +127,7 @@ function setJsonLd(value: object[]) {
 
 function createStructuredData(language: "ko" | "en", path: string, canonical: string) {
   const seo = getSeoDefinition(language, path);
+  const dateModified = typeof __ROUTE_LAST_MODIFIED__ !== "undefined" ? __ROUTE_LAST_MODIFIED__[`${language}:${path}`] : undefined;
   const data: object[] = [{
     "@context": "https://schema.org",
     "@type": path === "/" ? "WebSite" : "WebPage",
@@ -135,6 +136,7 @@ function createStructuredData(language: "ko" | "en", path: string, canonical: st
     url: canonical,
     inLanguage: language === "ko" ? "ko-KR" : "en-US",
     image: getSocialImageUrl(language, path),
+    ...(dateModified ? { dateModified } : {}),
   }];
 
   if (seo.application) {

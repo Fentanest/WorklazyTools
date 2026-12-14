@@ -8,3 +8,5 @@ declare module "*.py?raw" {
 }
 
 declare const __COMPARISON_PORT_PUBLIC__: boolean;
+
+declare const __ROUTE_LAST_MODIFIED__: Record<string, string>;

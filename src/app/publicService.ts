@@ -49,7 +49,7 @@ export function documentReadiness(
   return isKnownPublicPath(path) ? "ready" : "unavailable";
 }
 
-const ordinaryPages = new Set(["/", "/tools", "/about", "/privacy", "/terms", "/contact", "/licenses", "/error"]);
+const ordinaryPages = new Set(["/", "/tools", "/about", "/changelog", "/privacy", "/terms", "/contact", "/licenses", "/error"]);
 const workspacePages = new Set(["/tools/office-editor/app", "/tools/excel-merger/xls-preserve", "/tools/document-compare/page-view"]);
 export const toolFilterValues = {
   category: ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"],

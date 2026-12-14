@@ -1,4 +1,5 @@
 import { assertRedactorStatic } from "./redactor-static-contract.mjs";
+import { resolveRouteLastModifiedMap } from "./route-last-modified.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -118,6 +119,44 @@ for (const alias of ["convert", "ocr", "image-to-pdf", "pdf-to-image"]) {
   canonicalParents.set(`tools/pdf-editor/${alias}`, "tools/pdf-converter");
 }
 
+// Mirrors src/content/changelog.ts formatChangelogMonth. Kept here because this
+// validator runs without the TypeScript strip flag.
+function changelogMonthLabel(month, language) {
+  const [year, index] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat(language === "ko" ? "ko-KR" : "en-US", {
+    year: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, index - 1, 1)));
+}
+
+export function assertStaticChangelogHtml(html, { entries, pageCopy, language, filePath = "static changelog output" }) {
+  const document = new JSDOM(html).window.document;
+  const main = document.querySelector("main.seo-static-fallback");
+  if (!main) throw new Error(`${filePath}: missing static changelog fallback`);
+  if (main.querySelector("[hidden], [aria-hidden=\"true\"]")) throw new Error(`${filePath}: hidden static changelog content`);
+  const months = [...new Set(entries.map((entry) => entry.date.slice(0, 7)))];
+  const headings = [...main.children].filter((node) => node.tagName === "H2").map((node) => node.textContent);
+  const expectedHeadings = months.map((month) => changelogMonthLabel(month, language));
+  if (JSON.stringify(headings) !== JSON.stringify(expectedHeadings)) {
+    throw new Error(`${filePath}: static changelog month headings do not match the changelog source`);
+  }
+  const items = [...main.querySelectorAll("li")].filter((item) => item.querySelector("time"));
+  if (items.length !== entries.length) throw new Error(`${filePath}: static changelog lists ${items.length} of ${entries.length} entries`);
+  for (const [index, entry] of entries.entries()) {
+    const item = items[index];
+    const time = item.querySelector("time");
+    const text = item.textContent ?? "";
+    if (time?.getAttribute("datetime") !== entry.date || !text.includes(entry.title) || !text.includes(pageCopy.categories[entry.category])) {
+      throw new Error(`${filePath}: static changelog entry ${entry.date} ${entry.title} is missing or incomplete`);
+    }
+    if (entry.toolPath) {
+      const href = `/${language}${entry.toolPath}/`;
+      if (!item.querySelector(`a[href="${href}"]`)) throw new Error(`${filePath}: static changelog entry ${entry.title} lacks its tool link ${href}`);
+    }
+  }
+}
+
 async function main() {
 const { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, COMPARISON_TOOL_IDS, isComparisonPathPublished } = await import("../src/app/publicServiceConfig.mjs");
 
@@ -158,8 +197,25 @@ const routes = ["tools/product-banner", "tools/market-calendar",
   "tools/image-compare", "tools/folder-compare", "tools/text-compare", "tools/text-tools", "tools/text-formatter", "tools/work-calculator",
   "tools/document-redactor", "tools/timezone-calculator", "tools/payroll-calculator", "tools/image-privacy",
   "tools/security-tools", "tools/qr-studio", "tools/qr-studio/bulk", "tools/data-converter",
-  "about", "privacy", "terms", "contact", "licenses",
+  "about", "changelog", "privacy", "terms", "contact", "licenses",
 ].filter(route=>isComparisonPathPublished(route));
+
+const routeLastModified = resolveRouteLastModifiedMap(".");
+const changelogPageCopy = {};
+const changelogEntries = {};
+for (const language of ["ko", "en"]) {
+  changelogPageCopy[language] = JSON.parse(await fs.readFile(`src/locales/${language}/pages.json`, "utf8")).changelog;
+  changelogEntries[language] = JSON.parse(await fs.readFile(`src/content/changelog.${language}.json`, "utf8")).entries;
+}
+
+// Presets publish their parent's date; only self-canonical paths have entries.
+function expectedRouteDate(language, route) {
+  const canonical = canonicalParents.get(route) ?? route;
+  const pathname = canonical ? `/${canonical}` : "/";
+  const entry = routeLastModified.get(`${language}:${pathname}`);
+  if (!entry) throw new Error(`No commit-time update date recorded for ${language}${pathname}.`);
+  return entry;
+}
 const socialSlugByRoute = {
   "tools/market-calendar": "market-calendar",
   "tools/image-compare": "image-compare",
@@ -204,6 +260,7 @@ for (const route of routes) {
     console.log(`HWP static coverage: ${language}/tools/hwp-editor/ (metadata, paired hreflang, assets).`);
   }
   if (route === "tools/document-redactor") assertRedactorStatic(html);
+  if (route === "changelog") assertStaticChangelogHtml(html, { entries: changelogEntries[language], pageCopy: changelogPageCopy[language], language, filePath });
   if (route === "tools/pdf-converter/document-to-pdf") {
     if (!html.includes('name="worklazy-office-isolation"') || !html.includes('src="./coi-serviceworker.js"')) throw new Error(`${filePath}: missing Office isolation bootstrap`);
     const worker = await fs.readFile(path.join("dist", language, route, "coi-serviceworker.js"), "utf8");
@@ -260,6 +317,17 @@ for (const route of routes) {
   const faqExpectation = faqExpectations[`/${route}`];
   if (faqExpectation) assertStaticFaqHtml(html, { filePath, expectedQuestion: faqExpectation[language] });
   if (html.includes("#/")) throw new Error(`${filePath} still contains a hash route.`);
+  {
+    const document = new JSDOM(html).window.document;
+    const script = document.getElementById("worklazy-route-jsonld");
+    if (!script) throw new Error(`${filePath}: missing route JSON-LD`);
+    const nodes = JSON.parse(script.textContent || "null");
+    const pageNode = Array.isArray(nodes) ? nodes.find((node) => node?.["@type"] === "WebPage" || node?.["@type"] === "WebSite") : null;
+    const expectedDate = expectedRouteDate(language, route).isoDate;
+    if (pageNode?.dateModified !== expectedDate) {
+      throw new Error(`${filePath}: JSON-LD dateModified ${pageNode?.dateModified} does not match the real commit date ${expectedDate}.`);
+    }
+  }
   if (canonicalParents.has(route)) {
     const expectedCanonical = `https://worklazy.net/${language}/${canonicalParents.get(route)}/`;
     if (!html.includes(`<link rel="canonical" href="${expectedCanonical}" />`) || !html.includes(`<meta property="og:url" content="${expectedCanonical}" />`)) {
@@ -519,6 +587,20 @@ for (const prefix of ["", "ko", "en"]) {
       if (!locSet.has(`https://worklazy.net/${language}/${route ? `${route}/` : ""}`)) throw new Error(`sitemap.xml is missing self-canonical ${language}/${route}.`);
     }
   }
+  // Every <url> carries exactly one <lastmod> equal to the route's real commit date.
+  const urlBlocks = [...sitemap.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?/g)];
+  if (urlBlocks.length !== locs.length) throw new Error(`sitemap.xml has ${urlBlocks.length} url blocks for ${locs.length} locations.`);
+  for (const [, loc, lastmod] of urlBlocks) {
+    if (!lastmod) throw new Error(`sitemap.xml ${loc} is missing lastmod.`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lastmod)) throw new Error(`sitemap.xml ${loc} has an invalid lastmod ${lastmod}.`);
+    const url = new URL(loc);
+    const parts = url.pathname.split("/").filter(Boolean);
+    const language = parts[0];
+    const route = parts.slice(1).join("/");
+    const expected = expectedRouteDate(language, route).isoDate;
+    if (lastmod !== expected) throw new Error(`sitemap.xml ${loc} lastmod ${lastmod} does not match the real commit date ${expected}.`);
+  }
+  console.log(`Sitemap lastmod check passed: ${urlBlocks.length} entries match their commit dates.`);
   console.log(`Sitemap canonical check passed: ${locs.length} locs, all self-canonical and indexable.`);
 }
 
@@ -697,8 +779,6 @@ if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"
   for (const language of ["ko", "en"]) {
     const rssPath = path.join("dist", language, "rss.xml");
     const rss = await fs.readFile(rssPath, "utf8");
-    // R1: feeds carry no dates, so the same input always yields identical bytes.
-    if (rss.includes("<pubDate>") || rss.includes("<lastBuildDate>")) throw new Error(`${rssPath} must not contain pubDate or lastBuildDate.`);
     const rssDocument = new JSDOM(rss, { contentType: "text/xml" }).window.document;
     if (rssDocument.querySelector("parsererror")) throw new Error(`${rssPath} is not well-formed XML.`);
     const items = [...rssDocument.querySelectorAll("channel > item")];
@@ -713,6 +793,26 @@ if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"
     }
     const guids = items.map((item) => item.querySelector("guid")?.textContent?.trim() ?? "");
     if (guids.some((guid, index) => guid !== itemLinks[index])) throw new Error(`${rssPath} guid must equal the canonical item link.`);
+    // R1 (revised): every item carries the real commit date of its page and the
+    // channel lastBuildDate is the newest of them, so the same commit always
+    // produces byte-identical feeds.
+    const pubDates = items.map((item) => item.querySelector("pubDate")?.textContent?.trim() ?? "");
+    if (pubDates.some((date) => !date || Number.isNaN(Date.parse(date)))) throw new Error(`${rssPath} has an item without a valid pubDate.`);
+    const epochs = [];
+    for (const [index, link] of itemLinks.entries()) {
+      const pathname = new URL(link).pathname.split("/").filter(Boolean).slice(1).join("/");
+      const expected = expectedRouteDate(language, pathname);
+      if (pubDates[index] !== expected.rfc2822) {
+        throw new Error(`${rssPath} item ${link} pubDate ${pubDates[index]} does not match the real commit date ${expected.rfc2822}.`);
+      }
+      epochs.push(expected.epochSec);
+    }
+    const lastBuildDates = [...rssDocument.querySelectorAll("channel > lastBuildDate")];
+    if (lastBuildDates.length !== 1) throw new Error(`${rssPath} must contain exactly one channel lastBuildDate.`);
+    const expectedLastBuildDate = new Date(Math.max(...epochs) * 1000).toUTCString();
+    if (lastBuildDates[0].textContent?.trim() !== expectedLastBuildDate) {
+      throw new Error(`${rssPath} lastBuildDate ${lastBuildDates[0].textContent} does not match its newest item ${expectedLastBuildDate}.`);
+    }
     for (const forbidden of ["tools/pdf-editor/convert/", "tools/pdf-editor/ocr/", "tools/pdf-editor/image-to-pdf/", "tools/pdf-editor/pdf-to-image/", "/error/", "tools/office-editor/app/", "tools/excel-merger/xls-preserve/", "tools/document-compare/page-view/", "tools/word-compare/", "tools/hwp-compare/", "tools/text-merger/"]) {
       if (rss.includes(`/${language}/${forbidden.replace(/^\//, "")}`)) throw new Error(`${rssPath} contains excluded address ${forbidden}.`);
     }

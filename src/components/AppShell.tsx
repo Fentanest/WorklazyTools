@@ -533,6 +533,7 @@ export function AppShell() {
           <span>© {new Date().getFullYear()} Worklazy Tools</span>
           <nav aria-label={t("footer.policyLabel")}>
             <NavLink to={localizedPath(language, "/about")}>{t("footer.service")}</NavLink>
+            <NavLink to={localizedPath(language, "/changelog")}>{t("footer.changelog")}</NavLink>
             <NavLink to={localizedPath(language, "/privacy")}>{t("footer.privacy")}</NavLink>
             <NavLink to={localizedPath(language, "/terms")}>{t("footer.terms")}</NavLink>
             <NavLink to={localizedPath(language, "/licenses")}>{t("footer.licenses")}</NavLink>

@@ -1,8 +1,10 @@
 import { VIDEO_DIRECT_PATHS } from "../src/features/video-studio/videoDirectPaths.ts";
 import { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, COMPARISON_TOOL_IDS, isComparisonToolPublished, isComparisonPathPublished } from "../src/app/publicServiceConfig.mjs";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { resolveRouteLastModifiedMap } from "./route-last-modified.mjs";
 
 // Production builds use dist; bundle measurement supplies its own Vite output
 // so static generation and measurement see the exact same deployment tree.
@@ -12,8 +14,10 @@ const sourceHtml = await fs.readFile(path.join(outputDirectory, "index.html"), "
 const siteUrl = ensureTrailingSlash(process.env.VITE_SITE_URL || "https://worklazy.net/");
 const languages = ["ko", "en"];
 const { canonicalSeoPath, getSeoDefinition, getSocialImageDefinition, toolSlugByPath } = await import("../src/app/seo.ts");
+const { groupChangelogByMonth } = await import("../src/content/changelog.ts");
 const { getGuideData, getGuideKeyForPath } = await import("../src/i18n/guideData.ts");
 const { relatedToolsFor } = await import("../src/app/relatedTools.ts");
+const routeLastModified = resolveRouteLastModifiedMap(sourceRoot);
 const copyByLanguage = Object.fromEntries(await Promise.all(languages.map(async (language) => {
   const entries = await Promise.all(["common", "pages", "tools"].map(async (name) => {
     const text = await fs.readFile(path.join(sourceRoot, `src/locales/${language}/${name}.json`), "utf8");
@@ -64,7 +68,7 @@ const toolRoutes = ["image-studio", "product-banner",
   "document-redactor", "image-privacy", "security-tools", "qr-studio", "qr-studio/bulk", "data-converter",
 ].filter(id=>isComparisonToolPublished(id));
 const pdfRoutes = ["pdf-converter/image-to-pdf", "pdf-converter/pdf-to-image", "pdf-converter/document-to-pdf", "pdf-converter/pdf-to-document", "pdf-converter/pdf-to-document/ocr", "pdf-editor/image-to-pdf", "pdf-editor/pdf-to-image", "pdf-editor/convert", "pdf-editor/finish", "pdf-editor/page-numbers", "pdf-editor/header-footer", "pdf-editor/watermark", "pdf-editor/stamp"];
-const pageRoutes = ["about", "privacy", "terms", "contact", "licenses"];
+const pageRoutes = ["about", "changelog", "privacy", "terms", "contact", "licenses"];
 const videoChildRoutes = VIDEO_STUDIO_PUBLIC ? VIDEO_DIRECT_PATHS.slice(1).map(route => route.slice(1)) : [];
 const coreDirectRoutes = ["tools/pdf-editor/merge", "tools/pdf-editor/split", "tools/pdf-editor/delete", "tools/pdf-editor/rotate", "tools/pdf-editor/ocr", "tools/image-studio/resize", "tools/image-studio/mosaic", "tools/image-studio/watermark", "tools/audio-studio/trim"];
 const localizedRoutes = [...coreDirectRoutes, ...videoChildRoutes,"", "tools", ...toolRoutes.map((slug) => `tools/${slug}`), ...pdfRoutes.map((slug) => `tools/${slug}`), ...pageRoutes, "error"];
@@ -202,16 +206,16 @@ for (const legacy of [{ from: "privacy-policy", target: absolute("ko", "privacy"
 // self-canonical, indexable, public entries in `generated` are included, with
 // title/description taken from the same SEO source and link/guid canonical.
 // No root /rss.xml: the two languages stay separate, matching the hreflang design.
-// R1: no item pubDate and no channel lastBuildDate. Item-level modification
-// evidence does not exist in this static build, so dates are omitted entirely
-// and the same input always produces byte-identical feeds.
+// R1 (revised): dates come from the commit that last changed each page's own
+// source (scripts/route-last-modified.mjs); the build clock is never read, so
+// the same commit always produces byte-identical feeds.
 for (const language of languages) {
   const items = generated
     .filter((entry) => entry.language === language)
     .map((entry) => {
       const pathname = entry.route ? `/${entry.route}` : "/";
       const definition = getSeoDefinition(language, pathname);
-      return { title: definition.title, description: definition.description, link: entry.canonical };
+      return { title: definition.title, description: definition.description, link: entry.canonical, ...routeLastModifiedFor(language, pathname) };
     });
   await fs.writeFile(path.join(outputDirectory, language, "rss.xml"), createRssFeed(language, items));
 }
@@ -242,6 +246,7 @@ function makePage(language, route) {
     heading: copy?.title ?? definition.title.split(/\s(?:\||—|-)\s/)[0],
     intro: copy?.description ?? definition.description,
     date: route === "terms" ? copy.date : null,
+    dateModified: routeLastModifiedFor(language, pathname).isoDate,
     application: definition.application?.name ?? null,
     highlights: definition.application?.featureList ?? [],
     faq: definition.faq ?? [],
@@ -285,7 +290,27 @@ function policyBlocks(language, route, copy) {
         })),
         { title: copy.ffmpegTitle, paragraphs: [copy.ffmpeg] },
       ];
+    case "changelog":
+      return changelogBlocks(language);
   }
+}
+
+// Crawlers read the whole release history without JavaScript, in the same order
+// and wording as the React page.
+function changelogBlocks(language) {
+  const { entries } = JSON.parse(readFileSync(path.join(sourceRoot, `src/content/changelog.${language}.json`), "utf8"));
+  const copy = copyByLanguage[language].pages.changelog;
+  return groupChangelogByMonth(entries, language).map((month) => ({
+    title: month.label,
+    entries: month.entries.map((entry) => ({
+      date: entry.date,
+      category: copy.categories[entry.category],
+      title: entry.title,
+      summary: entry.summary,
+      href: entry.toolPath ? `/${language}${entry.toolPath}/` : null,
+      linkLabel: copy.openTool,
+    })),
+  }));
 }
 
 function linkTitle(language, targetPath) {
@@ -373,7 +398,7 @@ function renderPage(template, page, canonical) {
   const image = new URL(page.socialImage.path, siteUrl).href;
   const locale = page.language === "ko" ? "ko_KR" : "en_US";
   const inLanguage = page.language === "ko" ? "ko-KR" : "en-US";
-  const structuredData = [{ "@context": "https://schema.org", "@type": page.route ? "WebPage" : "WebSite", name: page.title, description: page.description, url: canonical, inLanguage, image }];
+  const structuredData = [{ "@context": "https://schema.org", "@type": page.route ? "WebPage" : "WebSite", name: page.title, description: page.description, url: canonical, inLanguage, image, ...(page.dateModified ? { dateModified: page.dateModified } : {}) }];
   if (page.application) structuredData.push({ "@context": "https://schema.org", "@type": "WebApplication", name: page.application, description: page.description, url: canonical, applicationCategory: "BusinessApplication", operatingSystem: "Any", featureList: page.highlights ?? [], offers: { "@type": "Offer", price: "0", priceCurrency: "KRW" } });
   if (page.faq?.length) structuredData.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: page.faq.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })) });
   const head = [
@@ -523,8 +548,11 @@ function staticBody(page) {
     const tag = item.ordered ? "ol" : "ul";
     const paragraphs = (item.paragraphs ?? []).map((p) => `<p>${escapeHtml(p)}</p>`).join("");
     const list = item.items?.length ? `<${tag}>${item.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</${tag}>` : "";
+    const entries = item.entries?.length
+      ? `<ul>${item.entries.map((entry) => `<li><time dateTime="${escapeHtml(entry.date)}">${escapeHtml(entry.date)}</time> · ${escapeHtml(entry.category)} · <strong>${escapeHtml(entry.title)}</strong> — ${escapeHtml(entry.summary)}${entry.href ? ` <a href="${escapeHtml(entry.href)}">${escapeHtml(entry.linkLabel)}</a>` : ""}</li>`).join("")}</ul>`
+      : "";
     const link = item.link ? `<p><a href="${escapeHtml(item.link.href)}">${escapeHtml(item.link.label)}</a></p>` : "";
-    return `<h2>${escapeHtml(item.title)}</h2>${paragraphs}${list}${link}`;
+    return `<h2>${escapeHtml(item.title)}</h2>${paragraphs}${list}${entries}${link}`;
   }).join("");
   const faq = (page.faq ?? []).map((item) => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join("");
   // S7/B1: tool pages end with 2-4 related tools plus the parent hub link.
@@ -536,9 +564,10 @@ function staticBody(page) {
 function createRssFeed(language, items) {
   const home = absolute(language, "");
   const channelDescription = getSeoDefinition(language, "/").description;
-  const rows = items.map(({ title, description, link }) =>
-    `    <item><title>${escapeXml(title)}</title><link>${escapeXml(link)}</link><guid>${escapeXml(link)}</guid><description>${escapeXml(description)}</description></item>`).join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>${escapeXml(`Worklazy Tools (${language})`)}</title>\n    <link>${escapeXml(home)}</link>\n    <description>${escapeXml(channelDescription)}</description>\n    <language>${language === "ko" ? "ko-kr" : "en-us"}</language>\n${rows}\n  </channel>\n</rss>\n`;
+  const lastBuildDate = new Date(Math.max(...items.map(({ epochSec }) => epochSec)) * 1000).toUTCString();
+  const rows = items.map(({ title, description, link, rfc2822 }) =>
+    `    <item><title>${escapeXml(title)}</title><link>${escapeXml(link)}</link><guid>${escapeXml(link)}</guid><pubDate>${escapeXml(rfc2822)}</pubDate><description>${escapeXml(description)}</description></item>`).join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>${escapeXml(`Worklazy Tools (${language})`)}</title>\n    <link>${escapeXml(home)}</link>\n    <description>${escapeXml(channelDescription)}</description>\n    <language>${language === "ko" ? "ko-kr" : "en-us"}</language>\n    <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>\n${rows}\n  </channel>\n</rss>\n`;
 }
 
 function createSitemap(entries) {
@@ -546,9 +575,17 @@ function createSitemap(entries) {
   const rows = entries.map(({ language, route, canonical }) => {
     const ko = byRoute.get(`ko:${route}`) ?? absolute("ko", "tools");
     const en = byRoute.get(`en:${route}`) ?? absolute("en", "tools");
-    return `  <url><loc>${escapeXml(canonical)}</loc><xhtml:link rel="alternate" hreflang="ko" href="${escapeXml(ko)}"/><xhtml:link rel="alternate" hreflang="en" href="${escapeXml(en)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(en)}"/></url>`;
+    const lastmod = routeLastModifiedFor(language, route ? `/${route}` : "/").isoDate;
+    return `  <url><loc>${escapeXml(canonical)}</loc><lastmod>${lastmod}</lastmod><xhtml:link rel="alternate" hreflang="ko" href="${escapeXml(ko)}"/><xhtml:link rel="alternate" hreflang="en" href="${escapeXml(en)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(en)}"/></url>`;
   }).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${rows}\n</urlset>\n`;
+}
+
+function routeLastModifiedFor(language, pathname) {
+  if (pathname === "/error") return { epochSec: null, isoDate: null, rfc2822: null };
+  const entry = routeLastModified.get(`${language}:${canonicalSeoPath(pathname)}`);
+  if (!entry) throw new Error(`No commit-time update date recorded for ${language}${pathname}.`);
+  return entry;
 }
 
 function absolute(language, route) { return new URL(`${language}/${route ? `${route}/` : ""}`, siteUrl).href; }

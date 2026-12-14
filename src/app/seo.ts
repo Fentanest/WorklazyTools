@@ -348,6 +348,10 @@ export const seoByPath: Record<string, SeoDefinition> = {
     title: "서비스 소개 | Worklazy Tools",
     description: "Worklazy Tools가 파일을 서버에 올리지 않고 브라우저에서 문서, PDF, 이미지와 오디오 작업을 처리하는 방법과 지원 범위를 안내합니다.",
   },
+  "/changelog": {
+    title: "업데이트 기록 | Worklazy Tools",
+    description: "새 도구 출시와 기능 개선, 오류 수정 소식을 날짜별로 확인하세요. Worklazy Tools의 실제 변경 기록을 안내합니다.",
+  },
   "/privacy": {
     title: "개인정보처리방침 | Worklazy Tools",
     description: "Worklazy Tools의 로컬 파일 처리, Google·Naver 방문 분석, 광고와 쿠키에 관한 개인정보 처리 방침을 확인하세요.",
@@ -432,6 +436,7 @@ const englishPageSeo: Record<string, SeoDefinition> = {
   "/tools/video-studio/extract-audio": { title: "Extract Audio from Video - MP4 to MP3 | Worklazy Tools", description: "Extract only the sound track from a video file and save it as a high-quality MP3 audio file.", application: { name: "Extract Audio", featureList: ["Audio extraction", "MP3 output", "Section guidance", "Browser processing"] } },
   "/tools/audio-studio/trim": { title: "Trim Audio & MP3 - Save Needed Sections | Worklazy Tools", description: "Select the specific sections you need from an audio or recording file, cut out the rest, and save the result.", application: { name: "Trim Audio", featureList: ["Section selection", "Save selection", "No automatic processing", "Browser processing"] } },
   "/about": { title: "About | Worklazy Tools", description: "Learn how Worklazy Tools processes documents and media in the browser and where each tool's compatibility boundaries apply." },
+  "/changelog": { title: "Changelog | Worklazy Tools", description: "Review new tools, improvements and fixes by release date across Worklazy Tools." },
   "/privacy": { title: "Privacy Policy | Worklazy Tools", description: "Read how local file processing, Google and Naver Analytics, advertising and cookies are handled by Worklazy Tools." },
   "/terms": { title: "Terms of Use | Worklazy Tools", description: "Review the conditions, supported scope, user responsibilities and limitations for Worklazy Tools browser utilities." },
   "/contact": { title: "Contact, Suggestions & Bug Reports | Worklazy Tools", description: "Report a bug, suggest a feature or contact Worklazy Tools about privacy without attaching sensitive work files." },

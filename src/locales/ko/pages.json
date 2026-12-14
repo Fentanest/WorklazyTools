@@ -55,6 +55,17 @@
       }
     ]
   },
+  "changelog": {
+    "eyebrow": "CHANGELOG",
+    "title": "업데이트 기록",
+    "description": "새 도구와 기능 개선, 오류 수정 소식을 날짜별로 모아 안내합니다.",
+    "categories": {
+      "new": "새 도구",
+      "feature": "기능 개선",
+      "fix": "오류 수정"
+    },
+    "openTool": "도구 열기"
+  },
   "contact": {
     "title": "문의·건의·버그 제보",
     "description": "도구 이용 문의, 버그 제보, 기능 제안은 공개 GitHub Issues에 남겨 주세요. 페이지 주소와 상황을 함께 적으면 어떤 동작을 확인해야 하는지 파악할 수 있습니다.",
