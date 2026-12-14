@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
 import { useAppLanguage } from "../../i18n/routing";
 import type { DocumentChangeTarget } from "../document-compare/documentChangeTargets";
@@ -23,6 +24,7 @@ const chipClasses: Record<string, string> = {
  *  column header, a before → after preview and the page. Every row is a button. */
 export function ChangeList({ targets, currentIndex, onSelect }: ChangeListProps) {
   const language = useAppLanguage();
+  const { t } = useTranslation("features");
   const listRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
@@ -57,7 +59,7 @@ export function ChangeList({ targets, currentIndex, onSelect }: ChangeListProps)
                 onClick={() => onSelect(index)}
               >
                 <span className="doc-cmp-change-no">{index + 1}</span>
-                <span className={`doc-cmp-chip ${chipClasses[target.changeKind] ?? ""}`}>{changeKindText(target.changeKind, language)}</span>
+                <span className={`doc-cmp-chip ${chipClasses[target.changeKind] ?? ""}`}>{t(`documentCompare.changeKind.${target.changeKind}`)}</span>
                 <span className="doc-cmp-change-loc">
                   <strong>{target.label || (language === "en" ? "Document" : "문서")}</strong>
                   {target.columnHeader && <span>{target.columnHeader}</span>}
@@ -81,9 +83,3 @@ export function ChangeList({ targets, currentIndex, onSelect }: ChangeListProps)
   );
 }
 
-function changeKindText(kind: string, language: "ko" | "en") {
-  if (language === "en") {
-    return kind === "added" ? "Added" : kind === "deleted" ? "Deleted" : kind === "format" ? "Formatting" : kind === "comment" ? "Comment" : kind === "changed" ? "Changed" : kind === "moved" ? "Moved" : "Unchanged";
-  }
-  return kind === "added" ? "추가" : kind === "deleted" ? "삭제" : kind === "format" ? "서식" : kind === "comment" ? "메모" : kind === "changed" ? "내용 변경" : kind === "moved" ? "이동" : "변경 없음";
-}

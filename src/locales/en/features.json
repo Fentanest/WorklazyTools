@@ -15,7 +15,16 @@
     "moveUp": "Move {{name}} up",
     "moveDown": "Move {{name}} down",
     "remove": "Remove {{name}}",
-    "dropToAdd": "Drop to add {{side}} documents"
+    "dropToAdd": "Drop to add {{side}} documents",
+    "changeKind": {
+      "added": "Added",
+      "deleted": "Deleted",
+      "format": "Formatting",
+      "comment": "Comment",
+      "changed": "Changed",
+      "moved": "Moved",
+      "unchanged": "Unchanged"
+    }
   },
   "security": {
     "title": "Password Generator",
