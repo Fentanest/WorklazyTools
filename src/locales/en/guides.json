@@ -160,7 +160,7 @@
           "Included in valuation (confirmed quantity × KRX close) | Only holdings whose quantity is confirmed by a DART filing or the year-end list and whose KRX regular-session close exists for the same trading day are valued as quantity × close and added to the total and weight | Every amount and quantity is processed as a decimal string to avoid rounding errors on large totals. A holding that falls below 5 percent and loses its reporting duty stays in the list and total at the last confirmed quantity × close, which does not mean it was fully sold.",
           "Ratio adjustment (corporate actions) | When one of six corporate actions is confirmed by a filing, meaning a bonus issue, stock split, reverse split, capital reduction, spin-off, or stock dividend, the reported quantity is adjusted by reported quantity × numerator ÷ denominator with the fraction dropped, and the row shows the adjustment and the source filing | The adjusted number is an estimate and is replaced by the filing quantity once an actual holding filing appears.",
           "Included with a quantity assumption (quantity unknown after a rights issue) | When the actual subscription quantity after a shareholder-allocation rights issue is not yet filed, the tool does not assume full participation. It treats the holding as not subscribed and values the existing reported quantity with confirmed ratio adjustments, showing the assumed count and amount separately | The actual subscribed quantity and the value of subscription rights are not reflected.",
-          "Excluded from valuation (not valuable) | A holding is excluded from the total instead of being valued at zero when the KRX close for the trading day is missing, only a percentage is filed without a share count, same-day filing figures conflict, or the latest filing is unconfirmed; the row shows the reason | The estimated total covers only valuable holdings, so a large number of excluded holdings needs care when comparing totals.",
+          "Excluded from valuation (Valuation unavailable) | A holding is excluded from the total instead of being valued at zero when the KRX close for the trading day is missing, only a percentage is filed without a share count, same-day filing figures conflict, or the latest filing is unconfirmed; the row shows the reason | The estimated total covers only valued holdings, so a large number of excluded holdings needs care when comparing totals.",
           "Delisted reference list | Holdings present in the 2025 year-end list that were later delisted, or decided to be delisted, are separated into a reference section with a DART source link | There is no market close after delisting, so these are not part of the valuation total."
         ]
       },
@@ -216,7 +216,7 @@
       },
       "exclusion": {
         "q": "Why are some holdings left out of the amount?",
-        "a": "A holding without a confirmed close or without a confirmed latest filing is not valued. It stays in the list with its reason and is shown as not valuable rather than as zero."
+        "a": "A holding without a confirmed close or without a confirmed latest filing is not valued. It stays in the list with its reason and is shown as Valuation unavailable rather than as zero."
       },
       "threshold": {
         "q": "Does a stake below 5 percent mean the holding was fully sold?",
@@ -240,7 +240,7 @@
         "paragraphs": [
           "When you review a revised contract, report, or official notice, the comparison runs inside the browser without uploading the originals to an external server. Once you choose the files, the document content stays on your device until the comparison finishes.",
           "The tool does not judge the format from the extension alone. It reads the leading bytes of each file, so a renamed file or an encrypted Word document is rejected before analysis, and a Word and Hangul pair is blocked before the comparison starts.",
-          "Choose the result that fits the review. Web comparison offers automatic side-by-side switching below 70 percent, always side by side, or always stacked; the original page view shows the real page layout; the Excel report exports only the tables whose cells changed. You can also create a Word tracked-changes file (.docx) or a Hangul change-marked file (.hwp or .hwpx).",
+          "Choose the result that fits the review. Web comparison offers automatic side-by-side switching below 70 percent, always side by side, or always stacked; the original page view shows the real page layout; the Excel report lets you choose between exporting only tables with changed cells or all tables as worksheets. You can also create a Word tracked-changes file (.docx) or a Hangul change-marked file (.hwp or .hwpx).",
           "Password-protected Hangul documents accept a per-file open password. Encrypted Word documents are not supported, so prepare an unprotected copy first."
         ]
       },
@@ -264,10 +264,10 @@
         "span": "full",
         "items": [
           "A wide table such as 58 rows by 22 columns squeezes the text in side-by-side mode, so when one table drops below 70 percent of the width the layout switches to stacked automatically. You can pin either layout yourself, and tables above 20,000 cells open collapsed to keep the screen responsive.",
-          "The Excel report exports only tables with changed cells, so you can find the tables that need review even in a document with many tables.",
+          "The Excel report lets you choose between exporting only tables with changed cells or all tables as worksheets, so you can find the tables that need review even in a document with many tables.",
           "Hangul tables and text boxes are tracked by cell path, including nested tables. A Word table that contains an abnormal row beyond its declared column grid stops safely instead of forcing cells into place.",
           "Our checks found that LibreOffice Writer does not recognize some table revisions as accept or reject entries. Open the tracked file in the editor you will use for final approval or submission.",
-          "The Word original page view renders in an isolated browser view and keeps the comparison result when you return, while the Hangul page view puts a numbered badge on every page so one click compares the before and after state."
+          "The Word original page view renders in an isolated browser view and keeps the comparison result when you return, while the Hangul page view puts numbered badges on the pages and positions that changed so one click compares the before and after state."
         ]
       },
       {
@@ -1915,8 +1915,8 @@
         "title": "Built-in checks and counterexamples from our tests",
         "span": "full",
         "items": [
-          "Double pixel verification: pixels are checked once right after PNG encoding and again after the final PDF is saved and rendered. Every pixel at least 1 pixel inside a mask must be fully opaque black (RGBA 0,0,0,255), and a single different pixel fails the check.",
-          "Unintended damage guard: at least 2 pixels outside each mask must stay within 0.1 percent difference from the original (mean difference 0.25), so untouched areas are verified as unchanged.",
+          "Double pixel verification: pixels are checked once right after PNG encoding and again after the final PDF is saved and rendered. Every pixel inside each mask plus a 1-pixel outward margin must be fully opaque black (RGBA 0,0,0,255), and a single different pixel fails the check.",
+          "Unintended damage guard: beyond the 2-pixel outward margin of each mask, pixels must stay within 0.1 percent difference from the original (mean difference 0.25), so untouched areas are verified as unchanged.",
           "PDF structure and zero-text verification: the generated PDF is reopened to confirm that each page holds exactly one image object, /Info is empty, /Encrypt is absent, and text extraction returns no characters at all before the download is allowed.",
           "The most common mistakes are covering only the first page and missing a signature block, a header, or an account field later, or drawing a box too tightly without zooming so the top or bottom edge of a glyph sticks out. This tool lists the pages without a mask and requires a confirmation check before running."
         ]
@@ -2851,9 +2851,9 @@
         "title": "Emergency edits without Hangul software",
         "span": "full",
         "paragraphs": [
-          "When you have to fix a typo, a date, or a table cell in an HWP, HWPX, or HML document on a PC without Hancom Office Hangul, open it directly in the rhwp Studio editor (@rhwp/editor 0.9.2) bundled with the browser. The file is not sent to an external server.",
+          "When you have to fix a typo, a date, or a table cell in an HWP, HWPX, or HML document on a PC without Hancom Office Hangul, open it directly in the rhwp Studio editor bundled with the browser. The file is not sent to an external server.",
           "Opening a document switches to a focused editing view with more working space, and leaving the page during editing shows an unsaved-work warning. Saving never overwrites the original: the download adds -edited to the file name.",
-          "If the editor opens a password or recovery confirmation dialog, the page switches to a waiting-for-input state and scrolls the editor into view with focus on the dialog, so the loading screen is not mistaken for a freeze."
+          "If the editor opens a local-font, password, or recovery confirmation dialog, the page switches to a waiting-for-input state and scrolls the editor into view with focus on the dialog, so the loading screen is not mistaken for a freeze."
         ]
       },
       {
@@ -2868,7 +2868,7 @@
           "HWP (.hwp) | Open, edit body text and tables, save as HWP | Browser substitute fonts can change line breaks and pagination compared with Hancom Office Hangul. Before saving, the editor reopens the document and compares the page count, and it stops the save when the check fails.",
           "HWPX (.hwpx) | Open, edit body text and tables, save as HWPX | Complex special objects, equations, charts, and advanced styles can look different from the original, so reopen the file in the target program before final submission.",
           "HML (.hml) | Open, edit, conditional HML save | When the document contains an element that HML cannot hold, a pre-check disables the HML save button and shows the reason. Save as HWP or HWPX instead.",
-          "Documents with password or confirmation dialogs | Wait for the password or recovery confirmation inside the editor while showing the waiting state | Without the password, or if input is cancelled, the document cannot be opened."
+          "Documents needing a local-font, password, or recovery confirmation | Wait for the local-font check, password, or recovery confirmation inside the editor while showing the waiting state | Without the password, or if input is cancelled, the document cannot be opened."
         ]
       },
       {
@@ -2876,7 +2876,7 @@
         "span": "full",
         "items": [
           "Page-count mismatch blocked before saving as HWP: after editing, the HWP save path rereads the document to verify it can be restored and that the page count is unchanged, and reports an error instead of silently exporting a broken file.",
-          "Waiting-state confusion resolved: while the editor waits for a password or recovery confirmation, a plain loading message made the page look frozen, so the waiting state, automatic scroll, and dialog focus were added.",
+          "Waiting-state confusion resolved: while the editor waits for a local-font check, a password, or a recovery confirmation, a plain loading message made the page look frozen, so the waiting state, automatic scroll, and dialog focus were added.",
           "A browser recovery draft continues only in the same browser profile and disappears on another device or after site data is cleared. For sensitive documents, clean up downloaded files and browser storage on a shared PC.",
           "Changing the extension alone can shift headers, table margins, and special object placement. Confirm which format the recipient can open and, where possible, save in the original format and verify the result."
         ]
@@ -3150,6 +3150,7 @@
           "Nextrade official trading hours and operating guidance (https://www.nextrade.co.kr)",
           "New York Stock Exchange official hours and holiday calendar (https://www.nyse.com/markets/hours-calendars)",
           "Nasdaq official holiday and trading schedule (https://www.nasdaq.com/market-activity/stock-market-holiday-schedule)",
+          "Schedules are cross-checked between public financial calendar libraries and official exchange notices.",
           "This calendar is a reference for understanding exchange schedules. Temporary closures, emergency market actions, per-symbol trading halts, and the sessions your broker actually supports must be confirmed in the official exchange notice and your broker's guidance before trading."
         ],
         "link": {
