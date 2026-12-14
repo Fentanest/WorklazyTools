@@ -656,9 +656,9 @@ select.ui-language-switcher.ui-compact { min-height: 30px; padding: 0 5px; font-
 .changelog .changelog-entry:last-child { padding-bottom: 0; border-bottom: 0; }
 .changelog .changelog-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--label-tertiary); font-size: 12.5px; font-weight: 800; }
 .changelog .changelog-meta time { font-variant-numeric: tabular-nums; }
-.changelog .changelog-badge { padding: 2px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--color-blue-700); font-size: 11.5px; }
-.changelog .changelog-badge[data-category="new"] { background: var(--green-soft); color: var(--success); }
-.changelog .changelog-badge[data-category="fix"] { background: var(--orange-soft); color: #b45309; }
+.changelog .changelog-badge { padding: 2px 9px; border-radius: 999px; background: var(--wl-infoBg); color: var(--wl-infoText); font-size: 11.5px; }
+.changelog .changelog-badge[data-category="new"] { background: var(--wl-successBg); color: var(--wl-successText); }
+.changelog .changelog-badge[data-category="fix"] { background: var(--wl-warningBg); color: var(--wl-warningText); }
 .changelog .changelog-entry h3 { margin: 0; font-size: 15.5px; letter-spacing: -.03em; }
 .changelog .changelog-entry p { margin: 0; }
 .content-callouts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 15px; }

@@ -2,7 +2,7 @@ import {isComparisonPathPublished} from "../app/publicServiceConfig.mjs";
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
-import { getCanonicalUrl, getSeoDefinition, getSocialImageDefinition, getSocialImageUrl, normalizeSeoPath } from "../app/seo";
+import { canonicalSeoPath, getCanonicalUrl, getSeoDefinition, getSocialImageDefinition, getSocialImageUrl, normalizeSeoPath } from "../app/seo";
 import { defaultLanguage, languageFromPath, stripLanguagePrefix, type AppLanguage } from "../i18n/languages";
 import { isKnownPublicPath, isVideoUnavailablePath } from "../app/publicService";
 
@@ -127,7 +127,7 @@ function setJsonLd(value: object[]) {
 
 function createStructuredData(language: "ko" | "en", path: string, canonical: string) {
   const seo = getSeoDefinition(language, path);
-  const dateModified = typeof __ROUTE_LAST_MODIFIED__ !== "undefined" ? __ROUTE_LAST_MODIFIED__[`${language}:${path}`] : undefined;
+  const dateModified = typeof __ROUTE_LAST_MODIFIED__ !== "undefined" ? __ROUTE_LAST_MODIFIED__[`${language}:${canonicalSeoPath(path)}`] : undefined;
   const data: object[] = [{
     "@context": "https://schema.org",
     "@type": path === "/" ? "WebSite" : "WebPage",

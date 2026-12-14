@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -46,6 +47,15 @@ test("English changelog copy stays English and free of internal implementation t
   assert.doesNotMatch(text, /[가-힣ㄱ-ㅎ]/u);
   assert.doesNotMatch(text, forbidden);
   assert.doesNotMatch(koChangelog.entries.map((entry) => `${entry.title}${entry.summary}`).join("\n"), /FFmpeg|WASM|Worker|에이전트|모델명/iu);
+});
+
+test("client JSON-LD lookup resolves preset routes to their canonical date key", () => {
+  // Presets such as /tools/pdf-editor/merge have no map key of their own; the
+  // client must canonicalize before reading __ROUTE_LAST_MODIFIED__, or it
+  // drops the dateModified that the static HTML already published.
+  const source = readFileSync(new URL("../../src/components/RouteSeo.tsx", import.meta.url), "utf8");
+  assert.match(source, /import \{[^}]*canonicalSeoPath[^}]*\} from "\.\.\/app\/seo"/);
+  assert.ok(source.includes("${language}:${canonicalSeoPath(path)}"), "RouteSeo must read the canonical route date");
 });
 
 test("the static generator writes byte-identical sitemap, RSS and changelog pages for the same commit", async () => {
