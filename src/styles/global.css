@@ -37,6 +37,8 @@ small { font-size: smaller; }
 
 .ui-tool-guide-grid ul,
 .prose-card ul { list-style-type: disc; }
+/* Deep-guide checklists are ordered steps; the base reset removes their numbers otherwise. */
+.ui-tool-guide-grid ol { list-style-type: decimal; }
 .prose-card ol { list-style-type: decimal; }
 
 button:where(:not([data-slot])),

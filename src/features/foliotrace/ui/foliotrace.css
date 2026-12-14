@@ -1440,6 +1440,9 @@ th.foliotrace-num,
   margin-top: .55rem;
 }
 
+.foliotrace-guide ul { list-style-type: disc; }
+.foliotrace-guide ol { list-style-type: decimal; }
+
 .foliotrace-guide ul,
 .foliotrace-guide ol {
   display: flex;
