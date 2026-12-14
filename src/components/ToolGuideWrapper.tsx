@@ -68,6 +68,7 @@ function InnerToolGuide({ slug, children }: { slug: string; children?: ReactNode
       description={data.description}
       blocks={blocks}
       faq={faqs}
+      layout={data.layout}
     >
       {children}
     </ToolGuide>

@@ -1409,6 +1409,93 @@ th.foliotrace-num,
   color: var(--brand-strong, #b93a1b);
 }
 
+/* Deep guide: editorial blocks between the method summary and the FAQ. */
+.foliotrace-guide {
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--separator, rgba(60, 60, 67, .13));
+}
+
+.foliotrace-guide-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.foliotrace-guide-block {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+.foliotrace-guide p,
+.foliotrace-guide li {
+  margin: 0;
+  font-size: .9rem;
+  line-height: 1.75;
+  color: var(--label-secondary, #636369);
+  overflow-wrap: anywhere;
+}
+
+.foliotrace-guide p + p {
+  margin-top: .55rem;
+}
+
+.foliotrace-guide ul,
+.foliotrace-guide ol {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  margin: .25rem 0 0;
+  padding-left: 1.15rem;
+}
+
+.foliotrace-guide .ui-tool-guide-table-wrap {
+  margin-top: .5rem;
+  overflow-x: auto;
+  border: 1px solid var(--separator, rgba(60, 60, 67, .13));
+  border-radius: 12px;
+}
+
+.foliotrace-guide .ui-tool-guide-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: .82rem;
+}
+
+.foliotrace-guide .ui-tool-guide-table th,
+.foliotrace-guide .ui-tool-guide-table td {
+  padding: .55rem .7rem;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.6;
+  border-bottom: 1px solid var(--separator, rgba(60, 60, 67, .13));
+}
+
+.foliotrace-guide .ui-tool-guide-table th {
+  color: var(--label, #18181b);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.foliotrace-guide .ui-tool-guide-table td {
+  color: var(--label-secondary, #636369);
+}
+
+.foliotrace-guide .ui-tool-guide-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.foliotrace-guide a {
+  color: var(--brand, #0a84ff);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.foliotrace-guide .ui-tool-guide-link {
+  margin-top: .5rem;
+}
+
 /* Method: three short columns */
 .foliotrace-method {
   display: flex;

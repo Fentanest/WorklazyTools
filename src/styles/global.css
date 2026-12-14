@@ -626,6 +626,25 @@ select.ui-language-switcher.ui-compact { min-height: 30px; padding: 0 5px; font-
 .ui-tool-guide-grid p { margin: 0; }
 .ui-tool-guide-grid p + p { margin-top: 7px; }
 .ui-tool-guide-grid ul { margin: 9px 0 0; padding-left: 17px; }
+/* Deep guides: one editorial column, responsive tables, and primary-source links. */
+[data-guide-layout="deep"] .ui-tool-guide-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+[data-guide-layout="deep"] .ui-tool-guide-grid article { padding: 22px 24px; }
+[data-guide-layout="deep"] .ui-tool-guide-grid h3 { font-size: 16px; }
+[data-guide-layout="deep"] .ui-tool-guide-grid p, [data-guide-layout="deep"] .ui-tool-guide-grid li { font-size: 14.5px; line-height: 1.75; }
+[data-guide-layout="deep"] .ui-tool-guide-grid ul, [data-guide-layout="deep"] .ui-tool-guide-grid ol { margin: 9px 0 0; padding-left: 20px; }
+.ui-tool-guide-table-wrap { margin-top: 10px; overflow-x: auto; border: 1px solid var(--separator); border-radius: 13px; }
+.ui-tool-guide-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13.5px; }
+.ui-tool-guide-table th, .ui-tool-guide-table td { padding: 10px 12px; text-align: left; vertical-align: top; line-height: 1.6; border-bottom: 1px solid var(--separator); }
+.ui-tool-guide-table th { color: var(--label); font-weight: 750; white-space: nowrap; background: rgba(120,120,128,.08); }
+.ui-tool-guide-table td { color: var(--label-secondary); }
+.ui-tool-guide-table tbody tr:last-child td { border-bottom: 0; }
+.ui-tool-guide-table a, .ui-tool-guide-link a { color: var(--brand-on-bg); font-weight: 700; overflow-wrap: anywhere; }
+.ui-tool-guide-link { margin-top: 10px; font-size: 13.5px; }
+@media (max-width: 620px) {
+  [data-guide-layout="deep"] .ui-tool-guide-grid article { padding: 18px; }
+  .ui-tool-guide-table { min-width: 520px; font-size: 13px; }
+  .ui-tool-guide-table th, .ui-tool-guide-table td { padding: 9px 10px; }
+}
 .ui-tool-faq { margin-top: 24px; }
 .ui-tool-faq > h2 { margin: 0 0 11px; font-size: 18px; letter-spacing: -.035em; }
 .ui-tool-faq details { border-top: 1px solid var(--separator); }

@@ -134,135 +134,192 @@
     }
   },
   "foliotrace": {
-    "intro": "Choose a date to see estimated holdings by stock and trace the changes back to the disclosures.",
-    "title": "Using FolioTrace",
-    "description": "An estimated portfolio following NPS domestic equities through the year-end holdings list and later DART filings. This is neither an actual account balance nor all NPS assets.",
+    "layout": "deep",
+    "intro": "Pick a reference date to see estimated NPS domestic equity weights and open the original filings behind each number.",
+    "title": "FolioTrace Guide",
+    "description": "An estimate built from the NPS year-end domestic equity list and later DART filings. It is not the actual account balance or total NPS assets.",
     "blocks": [
       {
-        "title": "Filing date and holding date are different",
+        "title": "Why the filings are confusing, and how tracking works",
+        "span": "full",
         "paragraphs": [
-          "Each filing shows the date it was received and the holding date it refers to. These are different dates, so always check them together. Records for the same company with different holding dates describe different points in time."
+          "The NPS domestic equity holdings are spread across a year-end holdings list published once a year and the large-holding and issuer reports that DART receives whenever a stake of 5 percent or more changes. Seeing the whole picture and the latest moves at once is hard.",
+          "FolioTrace starts from the year-end list, links later DART filings in time order, and calculates the estimated holding quantity at the reference date plus an estimated value and weight based on the KRX regular-session close.",
+          "The result is an estimate built from public data and differs from the actual NPS account balance, total fund assets, and realized return. Confirm every important investment or business decision against the original filing."
         ]
       },
       {
-        "title": "Values use valuation quantities and same-day closing prices",
-        "paragraphs": [
-          "A value is calculated only when the filing gives a checked share quantity and a checked KRX regular-session close exists for the same trading day. Each holding's share is shown as a percentage of the combined value of all holdings with a calculated value. Holdings without a checked close are left out of the value calculation. Unconfirmed post-offering quantities are valued using the existing reported quantity, assuming no subscription, with confirmed ratio adjustments applied. Quantity-assumed counts and amounts are then shown separately as part of the total. Actual subscriptions and subscription-right values are not shown in the data."
+        "title": "Calculation basis and limits by holding status",
+        "span": "full",
+        "columns": [
+          "Category / status",
+          "How it is calculated & shown",
+          "Caveats & limits"
+        ],
+        "items": [
+          "Included in valuation (confirmed quantity × KRX close) | Only holdings whose quantity is confirmed by a DART filing or the year-end list and whose KRX regular-session close exists for the same trading day are valued as quantity × close and added to the total and weight | Every amount and quantity is processed as a decimal string to avoid rounding errors on large totals. A holding that falls below 5 percent and loses its reporting duty stays in the list and total at the last confirmed quantity × close, which does not mean it was fully sold.",
+          "Ratio adjustment (corporate actions) | When one of six corporate actions is confirmed by a filing, meaning a bonus issue, stock split, reverse split, capital reduction, spin-off, or stock dividend, the reported quantity is adjusted by reported quantity × numerator ÷ denominator with the fraction dropped, and the row shows the adjustment and the source filing | The adjusted number is an estimate and is replaced by the filing quantity once an actual holding filing appears.",
+          "Included with a quantity assumption (quantity unknown after a rights issue) | When the actual subscription quantity after a shareholder-allocation rights issue is not yet filed, the tool does not assume full participation. It treats the holding as not subscribed and values the existing reported quantity with confirmed ratio adjustments, showing the assumed count and amount separately | The actual subscribed quantity and the value of subscription rights are not reflected.",
+          "Excluded from valuation (not valuable) | A holding is excluded from the total instead of being valued at zero when the KRX close for the trading day is missing, only a percentage is filed without a share count, same-day filing figures conflict, or the latest filing is unconfirmed; the row shows the reason | The estimated total covers only valuable holdings, so a large number of excluded holdings needs care when comparing totals.",
+          "Delisted reference list | Holdings present in the 2025 year-end list that were later delisted, or decided to be delisted, are separated into a reference section with a DART source link | There is no market close after delisting, so these are not part of the valuation total."
         ]
       },
       {
-        "title": "A percentage alone does not give a value",
-        "paragraphs": [
-          "Records that show only a percentage, without a checked share quantity, stay on the list but get no calculated value. A percentage on its own does not settle the amount."
+        "title": "Common situations when comparing filings",
+        "span": "full",
+        "items": [
+          "Filing date versus holding reference date: a large-holding report is received days to weeks after the actual trade or holding date, so mixing the two dates for one stock shifts the point in time. The screen shows the holding reference date, filing date, price date, and data publication time separately.",
+          "Combined common and preferred shares with different denominators: some filings count only common shares or state the percentage on a voting-rights, total-issued-share, or preferred-inclusive basis. The tool separates the common-share percentage from the preferred-inclusive basis and shows both the filed ratio and the denominator date.",
+          "Corrections, withdrawals, and re-entry above 5 percent: a correction filing shows the original receipt number, and a third-party filing that confirms a stake above 5 percent again is labeled with its own source.",
+          "The reload published data button downloads the latest verified snapshot again. Pressing it does not query DART in real time for new filings."
         ]
       },
       {
-        "title": "Dates and reloading data",
-        "paragraphs": [
-          "The filing receipt date, price date, and time the data was prepared are different. Publication time appears when available. ‘Reload published data’ shows the latest posted records; it does not fetch new DART filings right away."
+        "title": "Checking the numbers against the original filings",
+        "span": "full",
+        "ordered": true,
+        "items": [
+          "Check the price date, the number of included holdings, the number of excluded holdings, and the weight of quantity-assumed holdings in the summary figures first.",
+          "Click a holding name to open the detail panel and review the data source (year-end list, NPS large-holding filing, issuer report, or filing text reading), the holding reference date, and the filing date.",
+          "Open the original report from the DART original link in the detail panel and compare the filed quantity, percentage, and correction history.",
+          "For a row marked with a ratio adjustment or an unknown quantity after a rights issue, open the applied ratio (reported quantity × numerator ÷ denominator) and the source receipt number to check for later filings.",
+          "Review market weights (KOSPI, KOSDAQ, KONEX) and the delisted reference list together, and settle the final investment or business decision with the official filing text."
         ]
+      },
+      {
+        "title": "Official primary sources and investment notice",
+        "span": "full",
+        "paragraphs": [
+          "The Financial Supervisory Service DART system publishes large-holding reports and issuer reports (https://dart.fss.or.kr).",
+          "The NPS Fund Management office publishes domestic equity investment status and the year-end holdings list (https://fund.nps.or.kr).",
+          "The KRX information data system provides listed market classification and regular-session closes (https://data.krx.co.kr).",
+          "FolioTrace is a reference estimate built from public filings and is not an investment recommendation or advice. It can differ from the actual account balance, undisclosed trades, and realized return, so settle every investment and business decision with the official filing text."
+        ],
+        "link": {
+          "href": "https://dart.fss.or.kr",
+          "label": "Open the DART filing system"
+        }
       }
     ],
     "faq": {
       "scope": {
         "q": "Is this the NPS actual account balance?",
-        "a": "An estimated portfolio following NPS domestic equities through the year-end holdings list and later DART filings. It is not total NPS assets, actual account balances, or actual returns."
+        "a": "It is an estimate built from the NPS domestic equity year-end list and later DART filings. It is not total NPS assets, the actual account balance, or the realized return."
       },
       "valuation": {
-        "q": "How is the estimated value calculated?",
-        "a": "The checked share quantity from the filing is multiplied by the KRX regular-session close on the same trading day. The values of holdings with a calculated value are added up, and each holding's share of that total is shown as a percentage. Unconfirmed post-offering quantities are valued using the existing reported quantity, assuming no subscription, with confirmed ratio adjustments applied. Quantity-assumed counts and amounts are then shown separately as part of the total. Actual subscriptions and subscription-right values are not shown in the data."
+        "q": "How is the estimated amount calculated?",
+        "a": "The confirmed share quantity from a filing is multiplied by the KRX regular-session close of the same trading day. Valued holdings are summed, and each holding's share of that total is shown as a percentage. A holding whose post-rights-issue quantity is unknown is treated as not subscribed and valued at the existing reported quantity with confirmed ratio adjustments. The actual subscribed quantity and the value of subscription rights are not shown."
       },
       "dates": {
-        "q": "How do the price date and the filings check differ?",
-        "a": "The price date is the trading day whose closing price is final. The filing receipt date and time the data was prepared are shown separately; publication time appears when available."
+        "q": "How do the price date and the filing check time differ?",
+        "a": "The price date is the trading day whose close is used. The filing receipt date and the data creation time are shown separately, and the publication time appears only when it can be confirmed."
       },
       "exclusion": {
-        "q": "Why are some holdings left out of the value calculation?",
-        "a": "Holdings without a checked close or with an unchecked latest filing get no calculated value. They stay on the list with their reason, and a missing value is shown as unavailable rather than zero."
+        "q": "Why are some holdings left out of the amount?",
+        "a": "A holding without a confirmed close or without a confirmed latest filing is not valued. It stays in the list with its reason and is shown as not valuable rather than as zero."
       },
       "threshold": {
-        "q": "Does below 5% ownership mean everything was sold?",
-        "a": "No. Holdings below 5% stay on the list, and the total includes them at the last confirmed quantity times the closing price. It does not mean all shares were sold or that the value is zero."
+        "q": "Does a stake below 5 percent mean the holding was fully sold?",
+        "a": "No. A holding below 5 percent stays in the list and the total at the last confirmed quantity × close. It does not mean the shares were all sold or that the value is zero."
       },
       "refresh": {
-        "q": "What does ‘Reload published data’ do?",
-        "a": "It reloads the currently published records. It does not fetch new DART filings right away."
+        "q": "What changes when I press reload published data?",
+        "a": "It loads the currently published data again. It does not query DART for new filings."
       }
     }
   },
   "documentCompare": {
-    "intro": "Pair two revisions to see which passages and tables changed side by side before signing off.",
-    "title": "Document Compare Usage Guide",
-    "description": "Compare Word and Hangul (HWP) documents before and after revisions to check for changes in text, tables, and formatting.",
+    "layout": "deep",
+    "intro": "Pair two revisions to read changed passages and tables side by side and confirm the revision is complete.",
+    "title": "Document Compare Guide",
+    "description": "Compare Word and Hangul (HWP) documents before and after revision to check changed text, tables, and formatting in your browser.",
     "blocks": [
       {
-        "title": "Use Cases",
+        "title": "The real problem and how it is handled",
+        "span": "full",
+        "paragraphs": [
+          "When you review a revised contract, report, or official notice, the comparison runs inside the browser without uploading the originals to an external server. Once you choose the files, the document content stays on your device until the comparison finishes.",
+          "The tool does not judge the format from the extension alone. It reads the leading bytes of each file, so a renamed file or an encrypted Word document is rejected before analysis, and a Word and Hangul pair is blocked before the comparison starts.",
+          "Choose the result that fits the review. Web comparison offers automatic side-by-side switching below 70 percent, always side by side, or always stacked; the original page view shows the real page layout; the Excel report exports only the tables whose cells changed. You can also create a Word tracked-changes file (.docx) or a Hangul change-marked file (.hwp or .hwpx).",
+          "Password-protected Hangul documents accept a per-file open password. Encrypted Word documents are not supported, so prepare an unprotected copy first."
+        ]
+      },
+      {
+        "title": "Support and limits by format pair",
+        "span": "full",
+        "columns": [
+          "Format pair",
+          "Supported comparison & outputs",
+          "Limits & caveats"
+        ],
         "items": [
-          "Finding changes in a revised report",
-          "Comparing multiple drafts against the original",
-          "Checking for missing or added document content."
+          "DOCX ↔ DOCX | Body text, tables (by the real column grid), detailed formatting groups, headers and footers, comments, footnotes and endnotes, web comparison, original page view, Excel report, Word tracked changes (.docx) | Encrypted files are not supported. Tracked export is limited for some merged-cell and offset-row layout changes, moved, split, or merged section breaks, changed header/footer sharing or inheritance, moved, partial, or renamed bookmarks, and notes whose storage location moved together with the note.",
+          "DOC ↔ DOCX, DOC ↔ DOC | Body text, tables, and basic formatting in web comparison, Excel report, original page view with page images | Word tracked changes (.docx) require two DOCX files, and detailed formatting group selection is unavailable. Legacy .doc files do not show the change overlay in the original page view.",
+          "HWP ↔ HWP, HWPX ↔ HWPX, HWP ↔ HWPX | Body text, tables, nested tables, headers and footers, text boxes, and basic formatting, per-file open passwords, web comparison, original page view with page badges and popovers, Excel report, change-marked files in the input format | Detailed formatting group selection is unavailable. Some special or non-standard native objects can be skipped, and complex structures can limit part of the change-marked output.",
+          "Word ↔ Hangul pairs | Not supported | Different document families are blocked automatically before comparison. Pair Word with Word and Hangul with Hangul."
         ]
       },
       {
-        "title": "How to Use",
+        "title": "What our own checks showed",
+        "span": "full",
         "items": [
-          "Add the pre-revision and post-revision files respectively.",
-          "Check the file mapping and order for comparison.",
-          "Run the comparison.",
-          "Review the original and revised versions along with the list of changes on the result screen.",
-          "Save the desired results."
+          "A wide table such as 58 rows by 22 columns squeezes the text in side-by-side mode, so when one table drops below 70 percent of the width the layout switches to stacked automatically. You can pin either layout yourself, and tables above 20,000 cells open collapsed to keep the screen responsive.",
+          "The Excel report exports only tables with changed cells, so you can find the tables that need review even in a document with many tables.",
+          "Hangul tables and text boxes are tracked by cell path, including nested tables. A Word table that contains an abnormal row beyond its declared column grid stops safely instead of forcing cells into place.",
+          "Our checks found that LibreOffice Writer does not recognize some table revisions as accept or reject entries. Open the tracked file in the editor you will use for final approval or submission.",
+          "The Word original page view renders in an isolated browser view and keeps the comparison result when you return, while the Hangul page view puts a numbered badge on every page so one click compares the before and after state."
         ]
       },
       {
-        "title": "Results and Precautions",
-        "paragraphs": [
-          "Read the original text alongside the change indicators to verify if it represents an actual meaning change. Indicators might appear due to internal structure or formatting differences. Automated handling may be difficult if similar types of content repeat.",
-          "When table comparison is on, column additions and deletions in paired tables are tracked even if column widths and layout are excluded. Remaining columns use revised widths, while restored deleted columns keep their original widths. Some merged-cell or offset-row layout changes cannot yet be exported with tracked changes.",
-          "In our checks, LibreOffice did not recognize some table revisions for Accept/Reject. Review the result beside the originals in your chosen editor.",
-          "Headers and footers are compared across stable sections, including shared parts and sections linked to a previous one. Shared content is compared once. Tracked export is limited when section breaks are moved, split or merged, or when header/footer sharing and inheritance change. Excluded headers, footers and document information stay as in the revised file.",
-          "Excluded tables and their note anchors stay as revised. Footnote and endnote content is compared when an included body reference establishes the correspondence. Tracked export is unavailable when a table note has no established correspondence.",
-          "A single whole-paragraph bookmark in plain body text and its unchanged named jump are preserved when both stay in place. Partial ranges, moved, added, removed, renamed or complex bookmark contexts are refused for export.",
-          "Supported single-level decimal numbered lists inside footnotes and endnotes, and their image/link resources, are preserved through the document’s actual part relationships. Tracked export is unavailable when a note part moves and its link changes cannot preserve both versions. Turning off Other document areas keeps the revised notes."
+        "title": "Verify the comparison result yourself",
+        "span": "full",
+        "ordered": true,
+        "items": [
+          "A no-change result does not prove the two files are completely identical, so first confirm that table comparison, other document areas (headers, footers, comments, footnotes, endnotes), and formatting changes are all enabled for your purpose.",
+          "Start with dates, amounts, quantities, and recipients in the change list, and compare each one against the original and revised text side by side.",
+          "For wide tables or merged cells, check both the wide-table layout in web comparison and the per-table sheets in the Excel report.",
+          "Open the downloaded tracked (.docx) or change-marked (.hwp or .hwpx) file in the program you will actually submit with, such as Microsoft Word or Hancom Office Hangul, and confirm that tables, notes, and headers still line up."
         ]
       },
       {
-        "title": "Can I compare a Word document with an HWP file?",
+        "title": "Standards and public references",
+        "span": "full",
         "paragraphs": [
-          "When revising reports or notices multiple times, it is easy to miss what has changed. Document Compare highlights the differences in text, tables, and formatting between two versions to help you locate areas for review. Connect Word documents with Word documents, and Hangul documents with Hangul documents.",
-          "Select Web Comparison to read the changed parts immediately, or Excel Report to organize a review list. If both files are DOCX, you can also generate a Track Changes result to view in Word. Because change indicators do not judge the business significance of the document, please read them alongside the original text."
-        ]
-      },
-      {
-        "title": "Examples and Selection Help",
-        "paragraphs": [
-          "When one document changes a submission date and a department-table cell, review both the body-text differences and the table differences on the result screen. Check every reported change against the original documents before using the comparison result."
-        ]
+          "The Word document format is defined by the ECMA-376 Office Open XML (WordprocessingML) standard (https://ecma-international.org/publications-and-standards/standards/ecma-376/).",
+          "The HWPX format is described by KS X 6101, the open word processor markup language, published by the Korean national standards portal (https://standard.go.kr).",
+          "An open-source implementation of Hangul documents is published in the rhwp project (https://github.com/edwardkim/rhwp).",
+          "Change markers help you find review locations quickly, but the final legal or business judgment on a contract or official notice still requires reading the originals."
+        ],
+        "link": {
+          "href": "https://ecma-international.org/publications-and-standards/standards/ecma-376/",
+          "label": "Open the ECMA-376 standard"
+        }
       }
     ],
     "faq": {
       "faq_0": {
         "q": "Can I use both Word and Hangul files?",
-        "a": "You can select and compare supported Word and Hangul files. Check the support guide in the selection area for openable formats and file-specific limitations."
+        "a": "You can compare both Word and Hangul documents. Pair Word with Word and Hangul with Hangul, and use an unprotected copy for encrypted Word files."
       },
       "faq_1": {
         "q": "Can I compare DOC with DOCX?",
-        "a": "Yes. Both belong to the Word family, so either order is supported."
+        "a": "Yes. Both belong to the Word family, so either order works, and web comparison, the Excel report, and the original page view remain available. A Word tracked-changes file requires two DOCX files."
       },
       "faq_2": {
         "q": "Can I compare DOCX with HWP?",
-        "a": "No. The pair is rejected before analysis. Pair Word files together and HWP files together."
+        "a": "No. They belong to different document families, so the pair is blocked before analysis. Pair Word files together and HWP files together."
       },
       "faq_3": {
-        "q": "Does tracked Word output work for DOC?",
-        "a": "No. It is limited to pairs where both files are DOCX. Some document structures cannot be represented safely in a tracked file; the on-screen comparison and supported reports remain available."
+        "q": "Which file formats do the downloaded change files use?",
+        "a": "DOCX pairs produce a Word tracked-changes file (.docx), and HWP or HWPX pairs produce a change-marked file in the input format (.hwp or .hwpx). Some structures cannot be represented safely, so export is limited for those; web comparison and the Excel report remain available."
       },
       "new_faq_4": {
         "q": "Can the exact same text be marked as a change?",
-        "a": "Formatting or internal document structure might have changed. Read the marked section along with the original and check if it's a comparison that includes formatting changes."
+        "a": "Formatting or internal structure changes can mark the same text as changed. Read the marked section with the original and check whether formatting changes are included in the comparison."
       },
       "new_faq_5": {
-        "q": "Do I have to read every single difference?",
-        "a": "First, look at the list of additions, deletions, and modifications, and prioritize important details like dates, amounts, and subjects. Also check if you have selected table comparison and other document areas."
+        "q": "Do I have to read every difference?",
+        "a": "Review the addition, deletion, and modification list first, and prioritize dates, amounts, and recipients. Also confirm that table comparison and other document areas are enabled."
       }
     },
     "pathFaqs": {
@@ -279,7 +336,7 @@
         {
           "title": "Reading change marks alongside the original text",
           "paragraphs": [
-            "Select a change from the list to view the corresponding location in both the original and revised documents simultaneously. Prioritize important details such as dates, amounts, and subjects. Manually review areas where the connection is ambiguous or where the table or formatting structure has changed. If you need a review record, save the results."
+            "Select a change from the list to view the corresponding location in both the original and revised documents. Prioritize important details such as dates, amounts, and recipients, review areas where the connection is ambiguous or the table or formatting structure changed, and save the result when you need a review record."
           ]
         }
       ]
@@ -1825,119 +1882,123 @@
     }
   },
   "documentRedactor": {
-    "intro": "Draw rectangles over details in a PDF or image, preview the redactions, and save a new copy.",
-    "title": "Document Redactor Usage Guide",
-    "description": "Creates a new file by manually selecting and blacking out parts like names, phone numbers, and addresses in PDFs or images.",
+    "layout": "deep",
+    "intro": "Draw boxes over the parts to hide, verify the preview, and save a copy whose pages were all redrawn without the original text.",
+    "title": "Document Redaction Guide",
+    "description": "Select names, phone numbers, and addresses in PDFs or images, paint them fully black, and produce a new file with no original text left behind.",
     "blocks": [
       {
-        "title": "Use Cases",
+        "title": "Why a black box alone can still leak",
+        "span": "full",
+        "paragraphs": [
+          "A black shape placed over text in an ordinary PDF editor only looks hidden on screen. The original text layer, annotations, forms, and metadata stay inside the file, so copying or searching the text exposes the information that was supposed to be covered.",
+          "This tool redraws every PDF page as an image, paints the selected areas in fully opaque black (#000000), and rebuilds a new PDF from minimal PNG images that keep only IHDR, IDAT, and IEND chunks. The original text, signatures, annotations, links, and /Info metadata are removed at the source.",
+          "Files are isolated by a page-level content security policy, so they do not leave the device during processing. Confirm first that your purpose fits the result: text search, copying, digital signatures, links, and form fields are all gone from the output PDF."
+        ]
+      },
+      {
+        "title": "Formats, processing limits, and blocked cases",
+        "span": "full",
+        "columns": [
+          "Category / format",
+          "Supported scope & behavior",
+          "Blocked cases & limits"
+        ],
         "items": [
-          "Obscuring some information before sending evidence externally",
-          "Redacting contacts or account numbers in receipts or contracts",
-          "Covering text that shouldn't be revealed in captures."
+          "PDF (.pdf) | Choose 150, 200, or 300 DPI; every page is regenerated as a new image-based PDF | Encrypted PDFs, XFA dynamic-form PDFs, and damaged PDFs are blocked immediately. Text search, copying, digital signatures, links, and form fields do not exist in the result.",
+          "Images (PNG, JPG, JPEG, WebP) | Saved as a new PNG after all metadata chunks are removed | Animated PNG (APNG) and animated WebP are blocked, along with unsupported formats such as HEIC, GIF, and SVG.",
+          "Batch, size, and resolution limits | Up to 20 files, 32 MiB per file, 64 MiB per batch, 100 PDF pages per file and 200 pages per batch, 16 million image pixels, and up to 1,000 masks per file | Rendering is capped at 4,096 by 4,096 pixels per page. For large drawings or high-resolution pages, lower the DPI or split the document.",
+          "Detection scope | You place every rectangle while reviewing each page | ID numbers, phone numbers, and account numbers are not detected automatically. Pages without a mask are not judged safe, and personal information in the file name stays there."
         ]
       },
       {
-        "title": "How to Use",
+        "title": "Built-in checks and counterexamples from our tests",
+        "span": "full",
         "items": [
-          "Add a file and select the document and pages to redact.",
-          "Press 'Add Area' to create a black rectangle. Adjust its position and size so no text is left. Move to the next page and check all necessary parts.",
-          "Check the 'Pages without redacted marks' list. No marks does not mean it is automatically determined to be safe.",
-          "Read about the output resolution and what changes upon output, check the confirmation items, and press 'Create Redacted File'.",
-          "Check 'View Results' and re-open the downloaded file to verify all pages. Share the resulting file, not the original."
+          "Double pixel verification: pixels are checked once right after PNG encoding and again after the final PDF is saved and rendered. Every pixel at least 1 pixel inside a mask must be fully opaque black (RGBA 0,0,0,255), and a single different pixel fails the check.",
+          "Unintended damage guard: at least 2 pixels outside each mask must stay within 0.1 percent difference from the original (mean difference 0.25), so untouched areas are verified as unchanged.",
+          "PDF structure and zero-text verification: the generated PDF is reopened to confirm that each page holds exactly one image object, /Info is empty, /Encrypt is absent, and text extraction returns no characters at all before the download is allowed.",
+          "The most common mistakes are covering only the first page and missing a signature block, a header, or an account field later, or drawing a box too tightly without zooming so the top or bottom edge of a glyph sticks out. This tool lists the pages without a mask and requires a confirmation check before running."
         ]
       },
       {
-        "title": "Good to Know",
-        "paragraphs": [
-          "This tool does not automatically find personal information. The user must manually select the areas to redact. Information may remain in the file name or unredacted pages."
+        "title": "Five-step self-check before sharing",
+        "span": "full",
+        "ordered": true,
+        "items": [
+          "Open the list of pages without a mask and check each page for phone numbers or account numbers repeated in the body, headers, signature blocks, or appendices.",
+          "Choose the DPI that fits the purpose, and for receipts or ID copies with small print, zoom the saved result to confirm the information you must keep is still readable.",
+          "Open the downloaded PDF in a viewer and try select-all (Ctrl+A or Cmd+A) and find (Ctrl+F) to confirm that the covered text cannot be selected or found.",
+          "Scan every page to confirm that no glyph stroke or digit remains at the edge of a black rectangle.",
+          "Before attaching the file in mail or a messenger, confirm that you picked the new result rather than the original and that the file name contains no name, birth date, or employee number."
         ]
       },
       {
-        "title": "What should I double-check before sharing the redacted file?",
+        "title": "Technical standards and sources",
+        "span": "full",
         "paragraphs": [
-          "This tool does not automatically find personal information for you. Manually check if the same contact details or names are repeated on other pages, tables, or headers. A page without redaction marks is not guaranteed to be safe.",
-          "Once the result is generated, all pages of the PDF are re-saved as images. Search, text selection, existing signatures, form fields, and links will not be maintained, so ensure this method fits your submission purpose first. When sharing, choose the new result file, not the original, and ensure the file name does not contain sensitive information."
-        ]
-      },
-      {
-        "title": "Examples and Selection Help",
-        "paragraphs": [
-          "Document review precaution: Redacting personal information (e.g., contact details) on a specific page does not automatically remove the same information from signature blocks or other sections. Check the entire document and manually designate all areas to be redacted."
-        ]
-      },
-      {
-        "title": "Preparing a contract or ID copy for submission",
-        "paragraphs": [
-          "Determine what the recipient needs before covering account numbers from a contract or unnecessary fields on an ID copy. Check headers, signature blocks and reverse sides for the same information, then mark each area by hand. Numbers embedded in images also need to be selected manually. Zoom in to make sure the entire field is covered."
-        ]
-      },
-      {
-        "title": "Choosing output resolution within the limits",
-        "paragraphs": [
-          "Choose 150, 200 or 300 DPI for a PDF. For evidence with small print, open a test result at a higher setting and check legibility. For a size-constrained submission, try a lower setting first. Each page can render up to 4,096 by 4,096 pixels. If a large page exceeds that size, try a lower DPI.",
-          "Select up to 20 PDF, JPG, JPEG, PNG or WebP files. Each file can be up to 32 MiB, with a total of 64 MiB per batch. PDFs can contain up to 100 pages each and 200 pages combined. Images can contain up to 16 million pixels, and each file can have up to 1,000 masks. For a longer PDF, make separate copies containing the pages required for submission."
-        ]
-      },
-      {
-        "title": "Checking the exported copy",
-        "paragraphs": [
-          "Every PDF page is rebuilt as an image, removing the original hidden text, layers, comments and signatures. Image outputs are re-encoded as PNGs. The tool verifies pixels for the selected regions. Reopen the saved file to look for anything missed and check that the information the recipient needs is still readable."
-        ]
+          "In-browser PDF rendering uses PDF.js (https://github.com/mozilla/pdf.js), and new PDF documents are assembled with pdf-lib (https://github.com/Hopding/pdf-lib).",
+          "Removal of auxiliary metadata chunks from the images follows the W3C PNG specification, which keeps IHDR, IDAT, and IEND (https://www.w3.org/TR/png-3/).",
+          "The built-in checks verify the masks you drew and the removal of the PDF text layer. Deciding whether every piece of information that should be hidden was selected remains your responsibility."
+        ],
+        "link": {
+          "href": "https://github.com/mozilla/pdf.js",
+          "label": "Open the PDF.js repository"
+        }
       }
     ],
     "faq": {
       "faq_0": {
-        "q": "Does it automatically detect and redact personal information like ID or phone numbers?",
-        "a": "No. You must review the pages yourself and specify the areas to redact. Unmarked areas will remain visible in the result."
+        "q": "Does it find ID numbers or phone numbers automatically?",
+        "a": "No. You must review each page and place the rectangles yourself. Any part without a black mask can still appear in the result."
       },
       "faq_1": {
-        "q": "Is the original file modified?",
-        "a": "The original file is not modified and remains safely on your device. Please ensure you share the newly saved result."
+        "q": "Is the original file changed?",
+        "a": "The original is not changed and stays on your device. Always share the newly downloaded result instead of the original."
       },
       "faq_2": {
-        "q": "Are unredacted pages also converted to images?",
-        "a": "Yes. To ensure the entire document is securely processed, all pages are recreated as an image-based PDF."
+        "q": "Are pages without a mask converted to images too?",
+        "a": "Yes. Every page is rebuilt as a new image-based PDF so that old text and annotations cannot remain anywhere in the document."
       },
       "faq_3": {
-        "q": "Are search and links retained in the document?",
-        "a": "Because the document is converted to images, text search, selection, copying, existing links, signatures, forms, and metadata are not retained."
+        "q": "Are search and links inside the document preserved?",
+        "a": "Because pages are redrawn as images, text search, copying, and the existing links, signatures, forms, and metadata are not preserved."
       },
       "faq_4": {
-        "q": "What is the resolution of the output?",
-        "a": "The document is converted according to the quality option you select (Standard or High Quality)."
+        "q": "How do I choose the resolution?",
+        "a": "PDF output offers 150, 200, or 300 DPI. For evidence with small print, check the result at 300 DPI; when file size matters, try a lower setting first."
       },
       "faq_5": {
         "q": "Are password-protected PDFs supported?",
-        "a": "Password-protected or encrypted PDFs are not supported. Please use an unprotected copy."
+        "a": "Password-protected or encrypted PDFs are not supported. Prepare a copy with the protection removed."
       },
       "faq_6": {
-        "q": "What happens if I cancel or if it fails?",
-        "a": "If the operation is interrupted, the files are immediately discarded and never leave your device."
+        "q": "What happens if I cancel or processing fails?",
+        "a": "Data in progress is never sent to a server and is discarded from browser memory when the work stops."
       },
       "faq_7": {
-        "q": "What should I check in the final result?",
-        "a": "Please review all pages, ensure text edges are fully redacted, and check that the filename does not contain personal information."
+        "q": "What should I check in the result?",
+        "a": "Reopen every page to confirm the edges of each glyph are covered, and check that the file name carries no personal information."
       },
       "faq_8": {
-        "q": "Are private details detected automatically?",
-        "a": "No. Select every area yourself. Private details outside those areas may remain, so review the output."
+        "q": "Does it find personal information automatically?",
+        "a": "No. You must select the areas to hide. Information outside the selected areas can remain, so review the result again."
       },
       "faq_9": {
-        "q": "Does the PDF keep text and signatures?",
-        "a": "Every page is rasterized. Searchable and selectable text, digital signatures, forms and links are not preserved. The original file is unchanged."
+        "q": "Are the PDF text and signatures preserved?",
+        "a": "Every page is rebuilt as an image, so searchable or copyable text, digital signatures, forms, and links are not preserved. The original file is not changed."
       },
       "faq_10": {
-        "q": "How do resolution and file size change?",
-        "a": "PDF output uses the selected resolution and may be larger than the original. Processing stops at memory limits. Image output is PNG."
+        "q": "What about resolution and file size?",
+        "a": "PDFs are saved at the chosen DPI and can be larger than the original. Processing stops when a memory limit is exceeded. Image results are PNG files with metadata removed."
       },
       "new_faq_11": {
-        "q": "How is it different from removing hidden info in photos?",
-        "a": "Personal Info Redaction allows you to select and obscure visible parts of documents or images. Removing photo metadata deals with information like shooting location and device stored inside the file. Choose the tool that fits your purpose."
+        "q": "How is this different from removing hidden photo metadata?",
+        "a": "Redaction paints over visible parts of a document or image. Photo metadata removal handles stored information such as capture location and device. Choose the tool that matches your goal."
       },
       "new_faq_12": {
-        "q": "What should I check before sharing?",
-        "a": "Check if it is the new result file, if all pages have been reviewed, if no text remains around the edges of the black marks, and if the file name is free of personal information."
+        "q": "What must I check before sharing?",
+        "a": "Confirm that you are sharing the new result, that you reviewed every page, that no glyph remains at the edge of a mask, and that the file name holds no personal information."
       }
     },
     "pathFaqs": {
@@ -2781,68 +2842,90 @@
     }
   },
   "hwpEditor": {
-    "intro": "Open an HWP or HWPX file to inspect text and tables before saving an edited copy.",
-    "title": "09. Edit Hangul Document",
-    "description": "Load the official rhwp Studio editor in your browser to modify HWP documents without transmitting files externally.",
+    "layout": "deep",
+    "intro": "Open an HWP, HWPX, or HML document in the browser, fix text and tables, and download a copy that passed validation.",
+    "title": "Hangul Document (HWP/HWPX/HML) Editing & Verification Guide",
+    "description": "Load the official rhwp Studio editor in your browser to edit Hangul documents and save a copy without sending files externally.",
     "blocks": [
       {
-        "title": "Keep the original and double-check the saved file",
+        "title": "Emergency edits without Hangul software",
+        "span": "full",
         "paragraphs": [
-          "You can use this to quickly open a Hangul document and edit sentences or tables. Edit text, tables, and formatting within the supported range of the browser editor, and save a new file.",
-          "The fonts or complex objects used in the original document may be displayed differently. For documents to be submitted, reopen the saved file in the actual program you will use to check page counts, line breaks, table clipping, and image placements. It is best to keep important originals separately without overwriting them."
+          "When you have to fix a typo, a date, or a table cell in an HWP, HWPX, or HML document on a PC without Hancom Office Hangul, open it directly in the rhwp Studio editor (@rhwp/editor 0.9.2) bundled with the browser. The file is not sent to an external server.",
+          "Opening a document switches to a focused editing view with more working space, and leaving the page during editing shows an unsaved-work warning. Saving never overwrites the original: the download adds -edited to the file name.",
+          "If the editor opens a password or recovery confirmation dialog, the page switches to a waiting-for-input state and scrolls the editor into view with focus on the dialog, so the loading screen is not mistaken for a freeze."
         ]
       },
       {
-        "title": "Examples and Selection Help",
-        "paragraphs": [
-          "Four items to check before submission: 1. Changes in the total page count, 2. Where tables break across pages, 3. Line breaks affected by unsupported substitute fonts, 4. Whether the final saved file format matches your requirements."
+        "title": "Open, save, and validation support by format",
+        "span": "full",
+        "columns": [
+          "Format",
+          "Open, edit & save support",
+          "Limits & caveats"
+        ],
+        "items": [
+          "HWP (.hwp) | Open, edit body text and tables, save as HWP | Browser substitute fonts can change line breaks and pagination compared with Hancom Office Hangul. Before saving, the editor reopens the document and compares the page count, and it stops the save when the check fails.",
+          "HWPX (.hwpx) | Open, edit body text and tables, save as HWPX | Complex special objects, equations, charts, and advanced styles can look different from the original, so reopen the file in the target program before final submission.",
+          "HML (.hml) | Open, edit, conditional HML save | When the document contains an element that HML cannot hold, a pre-check disables the HML save button and shows the reason. Save as HWP or HWPX instead.",
+          "Documents with password or confirmation dialogs | Wait for the password or recovery confirmation inside the editor while showing the waiting state | Without the password, or if input is cancelled, the document cannot be opened."
         ]
       },
       {
-        "title": "Updating a notice and its attendance table",
-        "paragraphs": [
-          "Keep the original HWP notice, open a copy, and update the date and attendance table cells in the editor. Save with a distinct name so recipients can tell the revision from the earlier notice. Reopen the saved file to verify the edits, then check fonts and page breaks in the Hancom application your recipients use. For printing, inspect page numbers and tables that cross a page boundary."
+        "title": "Cases confirmed by our checks and operations",
+        "span": "full",
+        "items": [
+          "Page-count mismatch blocked before saving as HWP: after editing, the HWP save path rereads the document to verify it can be restored and that the page count is unchanged, and reports an error instead of silently exporting a broken file.",
+          "Waiting-state confusion resolved: while the editor waits for a password or recovery confirmation, a plain loading message made the page look frozen, so the waiting state, automatic scroll, and dialog focus were added.",
+          "A browser recovery draft continues only in the same browser profile and disappears on another device or after site data is cleared. For sensitive documents, clean up downloaded files and browser storage on a shared PC.",
+          "Changing the extension alone can shift headers, table margins, and special object placement. Confirm which format the recipient can open and, where possible, save in the original format and verify the result."
         ]
       },
       {
-        "title": "Choosing an input and output format",
-        "paragraphs": [
-          "The editor opens and saves HWP, HWPX and HML. If someone else will edit the result, confirm which format they can open and choose it when saving. Switching formats can affect headers, tables, pictures and special objects as well as body text. When working through several submissions, save and verify each document before opening the next."
+        "title": "Four-step self-check before submission",
+        "span": "full",
+        "ordered": true,
+        "items": [
+          "Keep the original in a separate folder, then reopen the saved -edited file in this editor and confirm that every edit is present.",
+          "Scan from the first page to the last to confirm the total page count did not change and no table is cut off when it continues on the next page.",
+          "Check in the Hangul program used by the recipient or the submitting office that substitute fonts did not change paragraph line breaks or table row heights.",
+          "Confirm that the saved extension (.hwp, .hwpx, or .hml) matches the required submission format, and if HML save is disabled, read the shown reason and save as HWP or HWPX."
         ]
       },
       {
-        "title": "Recovery drafts and downloaded files",
+        "title": "Open engine, standards, and guidance",
+        "span": "full",
         "paragraphs": [
-          "A recovery draft in your browser can help you resume a session. Use the save controls to download the document for sharing or editing on another device. Clearing site data or switching profiles or devices can make an earlier draft unavailable. When working on a shared device, check both the downloads folder and any saved recovery drafts for sensitive material."
-        ]
-      },
-      {
-        "title": "If a file will not open or the saved copy looks different",
-        "paragraphs": [
-          "Check for an HWP, HWPX or HML extension and verify that your usual editor can open the source. If one file fails, resave a copy in that application and see whether the problem remains. If text moves to the next page, check whether the destination has the same fonts. Report persistent problems with a one-page example containing no private data and include the steps that reproduce the issue."
-        ]
+          "The editor uses the editor and core of the open-source rhwp project as they are (https://github.com/edwardkim/rhwp).",
+          "The HWPX format is described by KS X 6101 on the Korean national standards portal (https://standard.go.kr).",
+          "Browser editing suits quick reading, small fixes, and producing a copy. For official submission or printing, confirm the layout and print preview in the program you will finally use."
+        ],
+        "link": {
+          "href": "https://github.com/edwardkim/rhwp",
+          "label": "Open the rhwp open-source repository"
+        }
       }
     ],
     "faq": {
       "new_faq_0": {
-        "q": "How is it different from the Office Editor?",
-        "a": "This tool is specifically provided for Hangul documents like HWP and HWPX. To edit DOCX, XLSX, or PPTX, please select the Office Editor."
+        "q": "How is this different from the office editor?",
+        "a": "This tool targets Hangul documents such as HWP, HWPX, and HML. Choose the office editor to edit DOCX, XLSX, or PPTX files."
       },
       "new_faq_1": {
-        "q": "If it looks good on the screen, can I submit it right away?",
-        "a": "Reopen and check the saved file. The line breaks and page layouts you saw in the browser might differ from those in the final program you use."
+        "q": "Can I submit as soon as it looks right on screen?",
+        "a": "No. Reopen the saved file and check it, because line breaks and page layout can differ between the browser view and the program used for final submission."
       },
       "faq_view": {
-        "q": "Can I view HWP files without the Hangul program?",
-        "a": "Yes. Open and view HWP and HWPX documents in the browser without installing software. Original files are not sent elsewhere."
+        "q": "Can I view an HWP file without Hangul software?",
+        "a": "Yes. You can open HWP and HWPX documents in the browser without installing anything, and the original file is not sent externally."
       },
       "faq_hwpx": {
         "q": "Does HWPX open as well?",
-        "a": "Yes. HWP, HWPX and HML documents can be opened. Choose the matching extension in file selection."
+        "a": "Yes. HWP, HWPX, and HML documents can be opened. Choose the matching extension in the file picker."
       },
       "faq_save": {
-        "q": "Which formats can edited files be saved as?",
-        "a": "Files can be saved as HWP, HWPX or HML. Reopen the saved file in the program you will actually use."
+        "q": "Which format is used for the edited file?",
+        "a": "You can save as HWP, HWPX, or HML, and an HWP download is offered only after the page-count check passes. Reopen the saved file in the program you will actually use."
       }
     }
   },
@@ -3009,73 +3092,92 @@
     }
   },
   "market-calendar": {
-    "intro": "Choose an exchange and a date to see local trading hours, holidays, and early closes.",
-    "title": "Check market holidays and hours",
-    "description": "Choose an exchange and a date to see why it is closed and when trading starts and ends.",
+    "layout": "deep",
+    "intro": "Pick an exchange and a date to see local market hours, the holiday reason, and whether the session closes early.",
+    "title": "Market Holiday and Trading Hours",
+    "description": "Choose an exchange and a date to see that day's holiday reason and opening or closing times, with US sessions also shown in Korean time.",
     "blocks": [
       {
-        "title": "When does trading start and end?",
+        "title": "Why four exchange calendars get confusing, and how this works",
+        "span": "full",
         "paragraphs": [
-          "Select a date to see trading hours. U.S. sessions show both New York and Korea time, including a different date when trading crosses midnight in Korea."
+          "The KRX regular session, the NXT pre-market, main market, and after-market sessions, the NYSE and Nasdaq daylight saving change between EDT and EST with early closes, and the Korean date boundary all overlap. It is easy to schedule an earnings release, an order, or a deadline for the wrong moment, and a US close can fall in the early morning of the next Korean day.",
+          "This tool shows the published schedules of KRX, NXT, NYSE, and Nasdaq on each exchange's local date, and it shows US exchanges in both New York time and Korean time, including date changes.",
+          "Only year files that pass a SHA-256 hash check are shown. A day that is not yet confirmed stays marked as undecided instead of being filled with a default weekday schedule."
         ]
       },
       {
-        "title": "What does Pending mean?",
-        "paragraphs": [
-          "The schedule is not confirmed or is not available yet. Check the exchange and broker notices before trading."
+        "title": "What each exchange shows, and its special rules",
+        "span": "full",
+        "columns": [
+          "Exchange",
+          "Displayed trading sessions & clocks",
+          "Special rules & limits"
+        ],
+        "items": [
+          "KRX (Korea Exchange) | Opening auction, regular session, and closing auction in Korean time; past years with a split regular session are shown in one row | Public years from 1985 onward are supported, and Saturday trading before December 5, 1998 is reflected so earlier Saturday closures are labeled as holidays rather than weekends. Same-day changes such as the CSAT day, the first trading day of the year, and temporary holidays must be reconfirmed in the exchange notice.",
+          "NXT (Nextrade) | Pre-market, main market, and after-market in Korean time | Days without a pre-market, such as the first trading day of the year, show a notice. Only the range published since launch is offered, and since not every broker supports all NXT sessions, check your broker's order hours separately.",
+          "NYSE (New York Stock Exchange) | Regular session in New York time with automatic Korean time conversion, including date changes | Early closes (such as a 13:00 ET close), substitute holidays, national days of mourning, and historical closures such as Hurricane Sandy are labeled. US pre-market and after-market hours differ from the official regular session, so check your broker's notice.",
+          "Nasdaq | Regular session plus the overnight session, including the previous day's start time, in New York and Korean time | When the Nasdaq annual calendar shows only a generic closure, the same-day NYSE holiday name is added as a reference. Overnight session hours and rollout dates can change with later exchange notices."
         ]
       },
       {
-        "title": "How do I check hours by market?",
-        "paragraphs": [
-          "Choose KRX, NXT, NYSE or Nasdaq in the venue selector to see that market’s trading hours for the date.",
-          "Calendar dates follow the exchange’s local date, and U.S. sessions show both New York and Korea time."
+        "title": "Cases confirmed by operations and tests",
+        "span": "full",
+        "items": [
+          "Undecided stays undecided: a date or year without an exchange notice, or one that failed cross-checking, is shown as undecided or with an unconfirmed banner, so a delayed opening on CSAT day or a temporary holiday is not mistaken for a normal weekday.",
+          "Daylight saving and the Korean date boundary: Korean time shifts by one hour around the EDT and EST change, a New York afternoon close becomes the next Korean early morning, and the Nasdaq overnight session starts on the previous local evening, so the date and the time must be read together.",
+          "Past years versus freshness warnings: current and future years show an update-delay warning when the last check is more than 48 hours old, while fixed past data such as KRX Saturday trading before 1998 does not trigger an unnecessary delay warning.",
+          "Past KRX regular sessions with a lunch break show the morning and afternoon ranges in one row, and days with an early close or a special schedule carry a dot in the calendar cell for a quick visual difference."
         ]
       },
       {
-        "title": "How is the calendar data compiled?",
-        "paragraphs": [
-          "We combine a public financial calendar library with exchange rules to cross-check the schedule.",
-          "Temporary closures and same-day changes may be reflected late, so check your exchange and broker notices before trading."
+        "title": "Checklist before fixing a trade or team schedule",
+        "span": "full",
+        "ordered": true,
+        "items": [
+          "Set the exchange (KRX, NXT, NYSE, or Nasdaq), year, and month, then read the warning banner above the calendar (unconfirmed, subject to change, update delayed) and the last update time in Korean time.",
+          "Check each date cell's state (open, closed, or undecided) and the special-schedule dot, then open the date to read the detail and the session list.",
+          "Because NYSE and Nasdaq schedules use the local date, copy both the month, day, and time of the Korean time shown in the detail into the team calendar.",
+          "For undecided dates, update-delay warnings, temporary holidays, natural disasters, or overnight sessions, press refresh and cross-check the official exchange notice and your broker's order hours."
         ]
       },
       {
-        "title": "Planning around a US session from Korea",
+        "title": "Official primary sources and guidance",
+        "span": "full",
         "paragraphs": [
-          "For a team that reviews earnings after the New York close, pick NYSE or Nasdaq and select the release date. Check the New York session time, then record the Korean time for the same session. A US close can fall on the following calendar day in Korea, so check the date boundary as well as the clock. Switch venues to check the status and trading hours for the same date separately."
-        ]
-      },
-      {
-        "title": "Venues and sessions",
-        "paragraphs": [
-          "The venue selector covers KRX, NXT, NYSE and Nasdaq. The calendar groups dates by the selected exchange’s local calendar, while the detail panel lists the sessions and times available in the published data. To compare a Korean venue with a US venue, align the month and day, change venues and check the venue name in the detail heading. Your broker can confirm which of those sessions it supports."
-        ]
-      },
-      {
-        "title": "Closed dates and unconfirmed data",
-        "paragraphs": [
-          "Treat an explicit closure separately from a date with missing or unconfirmed data. Applying the ordinary hours to an unconfirmed date can miss a delayed opening or a special session. If a date is marked as special, select it and review the explanation and sessions together. Check the appropriate notices for intraday changes, broker order hours and security-specific trading halts."
-        ]
-      },
-      {
-        "title": "When the calendar is empty or stale",
-        "paragraphs": [
-          "Check the displayed venue, year and month first. Coverage of another venue or a past year gives no confirmation for the date you selected. If the page warns that the data is stale, use Refresh, then check the update time below the calendar. If the date is still missing, consult the exchange and broker notices before including it in a team announcement or trading plan."
-        ]
+          "Korea Exchange official holiday and trading hours guidance (https://www.krx.co.kr)",
+          "Nextrade official trading hours and operating guidance (https://www.nextrade.co.kr)",
+          "New York Stock Exchange official hours and holiday calendar (https://www.nyse.com/markets/hours-calendars)",
+          "Nasdaq official holiday and trading schedule (https://www.nasdaq.com/market-activity/stock-market-holiday-schedule)",
+          "This calendar is a reference for understanding exchange schedules. Temporary closures, emergency market actions, per-symbol trading halts, and the sessions your broker actually supports must be confirmed in the official exchange notice and your broker's guidance before trading."
+        ],
+        "link": {
+          "href": "https://www.krx.co.kr",
+          "label": "Open the Korea Exchange guidance"
+        }
       }
     ],
     "faq": {
       "source": {
-        "q": "Can I see U.S. market holidays in Korea time?",
-        "a": "Yes. NYSE and Nasdaq sessions show both New York and Korea time, including a different date when trading crosses midnight in Korea."
+        "q": "Can I see US market holidays in Korean time?",
+        "a": "Yes. NYSE and Nasdaq are shown in both New York time and Korean time. Dates follow the exchange's local calendar, and the Korean date is shown when it differs."
       },
       "early_close": {
         "q": "Are early closes shown?",
-        "a": "Yes. Early-close days show a different end time from the regular session. Check the exchange and broker notices before trading as well."
+        "a": "Yes. An early close is shown with its different closing time. Confirm the exchange notice and your broker's guidance before trading."
       },
       "nxt": {
         "q": "Are NXT trading hours included?",
-        "a": "Yes. Choose NXT in the venue selector to see that date’s trading hours the same way as KRX, NYSE and Nasdaq."
+        "a": "Yes. Selecting NXT shows the pre-market, main market, and after-market hours for that date in the same way as KRX, NYSE, and Nasdaq."
+      },
+      "unknown": {
+        "q": "What does an undecided date mean?",
+        "a": "The schedule could not be confirmed because the exchange notice is not available yet or cross-checking failed. Default weekday hours are not applied, so check the exchange and broker guidance before trading."
+      },
+      "stale": {
+        "q": "When does the update-delay warning appear?",
+        "a": "It appears when the last check of current or future year data is more than 48 hours old. Fixed past data, such as Saturday trading before 1998, does not trigger it."
       }
     }
   },

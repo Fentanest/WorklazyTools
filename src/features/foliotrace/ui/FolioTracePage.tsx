@@ -1,4 +1,6 @@
 import { ToolIntro } from "../../../components/ToolIntro";
+import { GuideBlockItems } from "../../../components/GuideBlockItems";
+import { useToolGuideData } from "../../../hooks/useToolGuideData";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode, KeyboardEvent } from "react";
 
@@ -778,6 +780,7 @@ function ReadyView({
   onRefresh: () => void;
 }) {
   const t = STR[lang];
+  const guide = useToolGuideData("foliotrace");
   const { snapshot, stale } = view;
   const [marketFilters, setMarketFilters] = useState(initialMarketFilters);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
@@ -1135,7 +1138,7 @@ function ReadyView({
 
   return (
     <UtilityPage toolId="foliotrace" className="foliotrace-page">
-      <PageHeader intro={<ToolIntro toolId="foliotrace" guideSlug="foliotrace" guideHref="#foliotrace-faq-h" />} eyebrow={t.eyebrow} title={t.title} description={t.description}>
+      <PageHeader intro={<ToolIntro toolId="foliotrace" guideSlug="foliotrace" guideHref="#foliotrace-guide-h" />} eyebrow={t.eyebrow} title={t.title} description={t.description}>
         <div className="foliotrace-header-side">
           <dl className="foliotrace-header-dates">
             <dt>{t.detailPrice}</dt>
@@ -1468,6 +1471,27 @@ function ReadyView({
               {snapshot.publishedAt && ` · ${t.publishedAt}: ${formatKstTimestamp(snapshot.publishedAt, lang)}`}
             </p>
           </div>
+        </div>
+      </section>
+
+      <section className="foliotrace-block foliotrace-guide" aria-labelledby="foliotrace-guide-h">
+        <div className="foliotrace-block-head">
+          <h2 id="foliotrace-guide-h" className="foliotrace-h2">{guide.title}</h2>
+          <span className="foliotrace-block-hint">{guide.description}</span>
+        </div>
+        <div className="foliotrace-guide-blocks">
+          {guide.blocks.map((block) => (
+            <article className="foliotrace-guide-block" key={block.title}>
+              <h3 className="foliotrace-h3">{block.title}</h3>
+              <GuideBlockItems
+                paragraphs={block.paragraphs}
+                items={block.items}
+                columns={block.columns}
+                ordered={block.ordered}
+                link={block.link}
+              />
+            </article>
+          ))}
         </div>
       </section>
 

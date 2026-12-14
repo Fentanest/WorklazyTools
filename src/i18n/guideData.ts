@@ -2,10 +2,23 @@ import koGuides from "../locales/ko/guides.json" with { type: "json" };
 import enGuides from "../locales/en/guides.json" with { type: "json" };
 import type { AppLanguage } from "./languages.ts";
 
+export interface ToolGuideLink {
+  href: string;
+  label: string;
+}
+
 export interface ToolGuideBlock {
   title: string;
   paragraphs?: string[];
   items?: string[];
+  /** Table header cells. Rows stay in `items`, one row per entry, cells joined with " | ". */
+  columns?: string[];
+  /** Render the items as an ordered list instead of a bullet list. */
+  ordered?: boolean;
+  /** Deep layouts let a block occupy the full editorial width. */
+  span?: "full";
+  /** External primary source shown after the block content. */
+  link?: ToolGuideLink;
 }
 
 export interface ToolGuideFaq {
@@ -17,6 +30,7 @@ export interface ToolGuideDefinition {
   title: string;
   description: string;
   intro: string;
+  layout?: "deep";
   blocks: ToolGuideBlock[];
   faq: Record<string, ToolGuideFaq>;
   pathFaqs?: Record<string, string[]>;
@@ -28,21 +42,43 @@ const guidesMap: Record<AppLanguage, Record<string, any>> = {
   en: enGuides,
 };
 
-export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefinition {
-  // we fallback to 'en' if slug doesn't exist in current lang, but for guide data we might strictly want it
-  const guide = guidesMap[language]?.[slug];
-  if (!guide) {
-    throw new Error(`Guide data not found for slug: ${slug}`);
-  }
+/** Table rows stay in `items`; one cell per column, separated by " | ". */
+export function splitGuideTableRow(row: string): string[] {
+  return row.split(" | ").map((cell) => cell.trim());
+}
 
-  // Validate schema
+const GUIDE_URL = /https:\/\/[^\s<>"']+/g;
+// Sentence punctuation directly after a URL must stay outside the link.
+const TRAILING_PUNCTUATION = /[.,;:!?'"”’)\]}>]+$/;
+
+export interface GuideLinkPart {
+  text: string;
+  href?: string;
+}
+
+/** Split plain guide text into text parts and safe https link parts. */
+export function guideLinkParts(text: string): GuideLinkPart[] {
+  const parts: GuideLinkPart[] = [];
+  let index = 0;
+  for (const match of text.matchAll(GUIDE_URL)) {
+    const start = match.index ?? 0;
+    const href = match[0].replace(TRAILING_PUNCTUATION, "");
+    if (!href || href === "https://") continue;
+    if (start > index) parts.push({ text: text.slice(index, start) });
+    parts.push({ text: href, href });
+    index = start + href.length;
+  }
+  if (index < text.length) parts.push({ text: text.slice(index) });
+  return parts;
+}
+
+export function validateGuideDefinition(guide: any, slug: string): void {
   if (typeof guide.title !== "string" || !guide.title.trim()) {
     throw new Error(`Invalid guide data for ${slug}: missing or empty 'title'`);
   }
   if (typeof guide.description !== "string" || !guide.description.trim()) {
     throw new Error(`Invalid guide data for ${slug}: missing or empty 'description'`);
   }
-  
   if (typeof guide.intro !== "string" || !guide.intro.trim()) {
     throw new Error(`Invalid guide data for ${slug}: missing or empty 'intro'`);
   }
@@ -53,6 +89,26 @@ export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefi
     if (typeof block.title !== "string" || !block.title.trim()) {
       throw new Error(`Invalid guide data for ${slug}: blocks[${i}] missing 'title'`);
     }
+    if (block.columns !== undefined) {
+      if (!Array.isArray(block.columns) || block.columns.length === 0 || block.columns.some((cell: unknown) => typeof cell !== "string" || !cell.trim())) {
+        throw new Error(`Invalid guide data for ${slug}: blocks[${i}] missing 'columns' cells`);
+      }
+      for (const row of Array.isArray(block.items) ? block.items : []) {
+        if (typeof row !== "string" || splitGuideTableRow(row).length !== block.columns.length) {
+          throw new Error(`Invalid guide data for ${slug}: blocks[${i}] table row does not match 'columns'`);
+        }
+      }
+    }
+    if (block.link !== undefined) {
+      const href = typeof block.link.href === "string" ? block.link.href : "";
+      if (!href.startsWith("https://") || typeof block.link.label !== "string" || !block.link.label.trim()) {
+        throw new Error(`Invalid guide data for ${slug}: blocks[${i}] has an unsafe 'link'`);
+      }
+    }
+  }
+
+  if (guide.layout !== undefined && guide.layout !== "deep") {
+    throw new Error(`Invalid guide data for ${slug}: unsupported 'layout'`);
   }
 
   const faq = guide.faq || {};
@@ -61,13 +117,24 @@ export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefi
       throw new Error(`Invalid guide data for ${slug}: faq[${key}] missing 'q' or 'a'`);
     }
   }
+}
+
+export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefinition {
+  // we fallback to 'en' if slug doesn't exist in current lang, but for guide data we might strictly want it
+  const guide = guidesMap[language]?.[slug];
+  if (!guide) {
+    throw new Error(`Guide data not found for slug: ${slug}`);
+  }
+
+  validateGuideDefinition(guide, slug);
 
   return {
     title: guide.title,
     description: guide.description,
     intro: guide.intro,
-    blocks,
-    faq,
+    layout: guide.layout,
+    blocks: Array.isArray(guide.blocks) ? guide.blocks : [],
+    faq: guide.faq || {},
     pathFaqs: guide.pathFaqs || {},
     pathBlocks: guide.pathBlocks || {}
   };
