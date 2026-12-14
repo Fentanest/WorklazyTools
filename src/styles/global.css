@@ -667,6 +667,7 @@ select.ui-language-switcher.ui-compact { min-height: 30px; padding: 0 5px; font-
 .content-callouts strong { color: var(--label); font-size: 14px; }
 .content-callouts small { margin-top: 3px; color: var(--label-secondary); font-size: 13px; }
 .contact-card { display: grid; grid-template-columns: auto 1fr; gap: 18px; padding: 26px; border: 1px solid var(--separator); border-radius: 23px; background: linear-gradient(135deg, var(--bg-elevated), var(--blue-soft)); box-shadow: var(--card-shadow); }
+.contact-card + .contact-card, .contact-card + .prose-card { margin-top: 15px; }
 .contact-icon { width: 52px; height: 52px; display: grid; place-items: center; color: var(--color-blue-700); background: var(--blue-soft); border-radius: 16px; }
 .contact-card h2 { margin: 0; font-size: 20px; letter-spacing: -.04em; }
 .contact-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 15px 0; }

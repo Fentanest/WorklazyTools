@@ -17,6 +17,11 @@
     "appearanceDescription": "You can manually select light mode, dark mode, or a high-contrast theme according to your usage environment.",
     "light": "Light",
     "dark": "Dark",
+    "emailAddress": "lazydevfenta@gmail.com",
+    "emailAction": "Email lazydevfenta@gmail.com",
+    "changelogAction": "View changelog",
+    "githubAction": "GitHub Issues",
+    "githubUrl": "https://github.com/Fentanest/WorklazyTools/issues",
     "sections": [
       {
         "title": "Why we built Worklazy Tools",
@@ -52,6 +57,19 @@
           "Each tool guide lists its inputs and explains what carries over to the result. Fonts, layout, formulas or special objects can change during conversion, and available device memory affects how large a file you can process. Keep the original and open important outputs in the app where you plan to use them.",
           "When supported formats or behavior change, we update the corresponding tool guidance. Report recurring problems or suggest a format in GitHub Issues with steps and a safe example."
         ]
+      },
+      {
+        "title": "Operator and maintenance principles",
+        "paragraphs": [
+          "Worklazy has been operated since August 2026 as a browser-based collection of practical work utilities.",
+          "For tool questions, bug reports, or privacy inquiries, contact us by email at lazydevfenta@gmail.com or through public GitHub Issues."
+        ],
+        "items": [
+          "Local processing: selected files, entered passwords, and output files are never sent to an external server.",
+          "Bug report handling: reproducible errors and compatibility reports are investigated and fixed, and changes to supported scope are reflected in each tool's guide.",
+          "Public changelog: new tools, major improvements, and user-facing fixes are published by date on the changelog page.",
+          "Primary sources and reference notice for financial and calculation tools: payroll and workday calculators, the stock market calendar, and FolioTrace rely on primary sources such as DART, KRX, official exchange notices, and statutory rules, and are provided for reference rather than as legal, tax, or investment advice."
+        ]
       }
     ]
   },
@@ -68,14 +86,26 @@
   },
   "contact": {
     "title": "Contact, ideas & bug reports",
-    "description": "Use public GitHub Issues for questions about the tools, bug reports and feature suggestions. Include the affected page and describe what you were doing.",
+    "description": "Use public GitHub Issues for questions about the tools, bug reports and feature suggestions, or send an email to lazydevfenta@gmail.com. Include the affected page and describe what you were doing.",
     "githubTitle": "Tell us about bugs and improvements",
     "githubDescription": "Search existing issues for the tool and symptom before opening a new one. If an issue already describes the same problem, add your environment and steps there. For a new report, put the tool name and symptom in the title.",
     "githubAction": "Open GitHub Issues",
+    "emailAddress": "lazydevfenta@gmail.com",
+    "emailTitle": "Contact by email",
+    "emailDescription": "Send an email for general questions, privacy inquiries, or reports you prefer not to post publicly. Never attach sensitive original files or real passwords.",
+    "operatorTitle": "Operator and maintenance principles",
+    "operatorDescription": "Worklazy has been operated since August 2026 and maintains its tools under the following principles.",
+    "operatorItems": [
+      "Local processing: selected files, entered passwords, and output files are never sent to an external server.",
+      "Bug report handling: reproducible errors and compatibility reports are investigated and fixed, and changes to supported scope are reflected in each tool's guide.",
+      "Public changelog: new tools, major improvements, and user-facing fixes are published by date on the changelog page.",
+      "Primary sources and reference notice for financial and calculation tools: payroll and workday calculators, the stock market calendar, and FolioTrace rely on primary sources such as DART, KRX, official exchange notices, and statutory rules, and are provided for reference rather than as legal, tax, or investment advice."
+    ],
+    "changelogAction": "View changelog",
     "ideaTitle": "Feature suggestions",
     "ideaDescription": "Describe the task you repeat, how often you do it, where you get stuck, and what result would help. Include the input and output formats and use invented data in any examples.",
     "privacyTitle": "Privacy questions",
-    "privacyDescription": "See the Privacy Policy for local file processing, browser storage, removal controls, analytics and ads. You can ask follow-up questions in the public issue tracker without identifying yourself. Leave out file names, original documents and real passwords. Check your address bar, file paths and visible results for sensitive details if you share a screenshot.",
+    "privacyDescription": "See the Privacy Policy for local file processing, browser storage, removal controls, analytics and ads. For follow-up questions, email lazydevfenta@gmail.com or post in the public issue tracker without identifying yourself. Leave out file names, original documents and real passwords. Check your address bar, file paths and visible results for sensitive details if you share a screenshot.",
     "reportTitle": "Useful details for a bug report",
     "reportItems": [
       "Operating system and browser name and version",
@@ -92,7 +122,7 @@
     "description": "How local file processing differs from network requests used to operate this site.",
     "principleTitle": "Core principle",
     "principle": "Documents, file passwords and generated results are not uploaded to or stored on a Worklazy Tools server.",
-    "date": "Effective December 2, 2026",
+    "date": "Effective December 14, 2026",
     "providerLinksTitle": "Provider information and your choice",
     "providerLinksDescription": "The providers' official pages explain their data practices and available choices. You can also use browser cookie and content-blocking settings.",
     "googlePolicyLink": "Google Privacy Policy",
@@ -155,7 +185,7 @@
       {
         "title": "7. Children, updates and contact",
         "paragraphs": [
-          "The service targets general work users and does not offer accounts or forms intended to collect information from children under 14. This policy and its effective date may be updated when features, providers or applicable law change. Never attach real work documents or passwords to a privacy inquiry."
+          "The service targets general work users and does not offer accounts or forms intended to collect information from children under 14. This policy and its effective date may be updated when features, providers or applicable law change. For privacy inquiries, contact Worklazy by email at lazydevfenta@gmail.com or through public GitHub Issues, and never attach real work documents or passwords."
         ]
       },
       {

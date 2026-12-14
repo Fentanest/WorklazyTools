@@ -1,10 +1,26 @@
 import { Github, Heart, LockKeyhole, Moon, ShieldCheck, Sun } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import { PageHeader, SectionCard } from "../components/ui";
+import { localizedPath } from "../i18n/languages";
+import { useAppLanguage } from "../i18n/routing";
+
+function linkifiedText(text: string, email: string): ReactNode {
+  if (!email || !text.includes(email)) return text;
+  return text.split(email).map((part, index) => (
+    <Fragment key={`${index}-${part}`}>
+      {index > 0 ? <a href={`mailto:${email}`}>{email}</a> : null}
+      {part}
+    </Fragment>
+  ));
+}
 
 export function AboutPage() {
   const { t } = useTranslation("pages");
+  const language = useAppLanguage();
+  const emailAddress = t("about.emailAddress");
   const sections = t("about.sections", { returnObjects: true }) as {
     title: string;
     paragraphs: string[];
@@ -32,10 +48,13 @@ export function AboutPage() {
         {sections.map(({ title, paragraphs, items }) => (
           <section key={title}>
             <h2>{title}</h2>
-            {paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+            {paragraphs.map((paragraph) => <p key={paragraph}>{linkifiedText(paragraph, emailAddress)}</p>)}
             {items ? <ul>{items.map((item) => <li key={item}>{item}</li>)}</ul> : null}
           </section>
         ))}
+        <p>
+          <a href={`mailto:${emailAddress}`}>{t("about.emailAction")}</a> · <Link to={localizedPath(language, "/changelog")}>{t("about.changelogAction")}</Link> · <a href={t("about.githubUrl")} target="_blank" rel="noreferrer">{t("about.githubAction")}</a>
+        </p>
       </article>
 
       <SectionCard title={t("about.appearanceTitle")} description={t("about.appearanceDescription")}>

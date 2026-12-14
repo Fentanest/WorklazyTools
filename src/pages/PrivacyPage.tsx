@@ -1,6 +1,6 @@
 import { personalization, usePersonalization } from "../app/personalization";
 import { FileLock2, Globe2, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { clearRecipes } from "../features/excel-cleaner/recipeStore";
 import { Button } from "../components/ui/button";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,12 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../components/ui";
 
 interface PolicySection { title: string; paragraphs: string[]; items?: string[] }
+
+function linkifiedText(text: string): ReactNode {
+  return text.split(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g).map((part, index) =>
+    index % 2 === 1 ? <a key={index} href={`mailto:${part}`}>{part}</a> : part,
+  );
+}
 
 export function PrivacyPage() {
   const { t } = useTranslation("pages");
@@ -20,7 +26,7 @@ export function PrivacyPage() {
       <div className="policy-summary"><ShieldCheck size={25} /><div><strong>{t("privacy.principleTitle")}</strong><p>{t("privacy.principle")}</p></div></div>
       <article className="prose-card">
         <p className="policy-date">{t("privacy.date")}</p>
-        {sections.map((section) => <section key={section.title}><h2>{section.title}</h2>{section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}{section.items && <ul>{section.items.map((item) => <li key={item}>{item}</li>)}</ul>}</section>)}
+        {sections.map((section) => <section key={section.title}><h2>{section.title}</h2>{section.paragraphs.map((paragraph) => <p key={paragraph}>{linkifiedText(paragraph)}</p>)}{section.items && <ul>{section.items.map((item) => <li key={item}>{item}</li>)}</ul>}</section>)}
         <section data-testid="privacy-personalization">
           <h2>{t("privacy.personalizationControls")}</h2>
           <div className="flex flex-wrap gap-2">{(["recent", "favorites"] as const).map(kind => <Button key={kind} type="button" variant="outline" disabled={!personal[`${kind}Enabled`] || !personal[kind].length} onClick={() => personalization.clear(kind)}>{t(`privacy.clear${kind === "recent" ? "Recent" : "Favorites"}`)}</Button>)}</div>

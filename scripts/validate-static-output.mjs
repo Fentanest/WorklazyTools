@@ -855,13 +855,41 @@ for (const [language, source] of [["ko", koreanPages], ["en", englishPages]]) {
   });
   const titlesByRoute = {
     about: [about.localTitle, about.privacyTitle, ...about.sections.map(({ title }) => title), about.appearanceTitle],
-    contact: [contact.githubTitle, contact.ideaTitle, contact.privacyTitle, contact.reportTitle],
+    contact: [contact.githubTitle, contact.emailTitle, contact.ideaTitle, contact.privacyTitle, contact.operatorTitle, contact.reportTitle],
     licenses: [licenses.summaryTitle, licenses.ownTitle, licenses.brandTitle, licenses.thirdTitle, ...libraries.map(({ name }) => name), licenses.ffmpegTitle],
     terms: [...terms.sections.map(({ title }) => title), terms.backupTitle, terms.verifyTitle],
   };
   for (const [route, titles] of Object.entries(titlesByRoute)) {
     const filePath = path.join("dist", language, route, "index.html");
     assertStaticPolicySectionsHtml(await fs.readFile(filePath, "utf8"), { titles, filePath });
+  }
+  // D22: the operator address is visible plain text with a mailto: link in the
+  // static fallback (no image, canvas or script obfuscation).
+  const operatorEmail = "lazydevfenta@gmail.com";
+  const operatorStart = language === "ko" ? "2026년 8월" : "August 2026";
+  const privacyDate = language === "ko" ? "2026년 12월 14일" : "December 14, 2026";
+  for (const route of ["about", "contact", "privacy"]) {
+    const filePath = path.join("dist", language, route, "index.html");
+    const document = new JSDOM(await fs.readFile(filePath, "utf8")).window.document;
+    const main = document.querySelector("main.seo-static-fallback");
+    if (!main) throw new Error(`${filePath}: static fallback is missing.`);
+    const hidden = (node) => {
+      for (let element = node; element; element = element.parentElement) {
+        if (element.matches('[hidden], [aria-hidden="true"]') || element.style.display === "none" || element.style.visibility === "hidden") return true;
+      }
+      return false;
+    };
+    const anchors = [...main.querySelectorAll(`a[href="mailto:${operatorEmail}"]`)];
+    if (!anchors.some((anchor) => anchor.textContent === operatorEmail && !hidden(anchor))) {
+      throw new Error(`${filePath}: visible mailto:${operatorEmail} link is missing.`);
+    }
+    const text = main.textContent ?? "";
+    if (!text.includes(operatorEmail) || !text.includes("Worklazy")) {
+      throw new Error(`${filePath}: operator address or brand is missing from the static fallback.`);
+    }
+    if (route === "privacy" ? !text.includes(privacyDate) : !text.includes(operatorStart)) {
+      throw new Error(`${filePath}: missing ${route === "privacy" ? "privacy effective date" : "operator start date"}.`);
+    }
   }
 }
 if (!koreanPages.includes("광고는 게시자 콘텐츠가 표시된 공개 색인 화면에서만 요청할 수 있습니다. 작업·오류·준비 화면과 문의·약관·개인정보처리방침·라이선스 화면에서는 광고를 요청하지 않습니다. 방문 분석에는 별도의 실행 조건이 적용됩니다.")

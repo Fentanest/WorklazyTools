@@ -9,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 import koChangelog from "../../src/content/changelog.ko.json" with { type: "json" };
 import enChangelog from "../../src/content/changelog.en.json" with { type: "json" };
+import koPages from "../../src/locales/ko/pages.json" with { type: "json" };
+import enPages from "../../src/locales/en/pages.json" with { type: "json" };
 import { getChangelogEntries, getLatestChangelogDate } from "../../src/content/changelog.ts";
 import { canonicalSeoPath, seoByPath, toolSlugByPath } from "../../src/app/seo.ts";
 import { TOOL_GUIDE_KEYS, resolveRouteLastModifiedMap, routeSourceFiles } from "../../scripts/route-last-modified.mjs";
@@ -86,8 +88,32 @@ test("the static generator writes byte-identical sitemap, RSS and changelog page
     const changelog = await fs.readFile(path.join(outputs[0], "ko/changelog/index.html"), "utf8");
     assert.ok(changelog.includes("업데이트 기록"));
     assert.ok(changelog.includes(koChangelog.entries[0].title));
+    // D22: the operator address is plain, visible text with a mailto: link in
+    // every generated about, contact and privacy page.
+    for (const relative of ["ko/about/index.html", "en/about/index.html", "ko/contact/index.html", "en/contact/index.html", "ko/privacy/index.html", "en/privacy/index.html"]) {
+      const html = await fs.readFile(path.join(outputs[0], relative), "utf8");
+      assert.ok(html.includes('<a href="mailto:lazydevfenta@gmail.com">lazydevfenta@gmail.com</a>'), `${relative} must publish the operator email as visible text`);
+    }
   } finally {
     await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("operator contact details are published in the Korean and English page copy", () => {
+  const email = "lazydevfenta@gmail.com";
+  const cases = [
+    [koPages, "2026년 8월", "2026년 12월 14일"],
+    [enPages, "August 2026", "December 14, 2026"],
+  ] as const;
+  for (const [pages, operatorStart, privacyDate] of cases) {
+    for (const [name, block] of [["about", pages.about], ["contact", pages.contact], ["privacy", pages.privacy]] as const) {
+      const text = JSON.stringify(block);
+      assert.ok(text.includes("Worklazy"), `${name} copy must name the Worklazy operator`);
+      assert.ok(text.includes(email), `${name} copy must publish ${email}`);
+    }
+    assert.ok(JSON.stringify(pages.about).includes(operatorStart), "about copy must state the operator start date");
+    assert.ok(JSON.stringify(pages.contact).includes(operatorStart), "contact copy must state the operator start date");
+    assert.ok(pages.privacy.date.includes(privacyDate), "privacy effective date must be updated");
   }
 });
 

@@ -13,6 +13,9 @@ const outputDirectory = path.resolve(process.env.WORKLAZY_STATIC_OUTPUT_DIR || p
 const sourceHtml = await fs.readFile(path.join(outputDirectory, "index.html"), "utf8");
 const siteUrl = ensureTrailingSlash(process.env.VITE_SITE_URL || "https://worklazy.net/");
 const languages = ["ko", "en"];
+// Single operator address shared by the about, contact and privacy pages. The
+// static fallback keeps it as visible text with a mailto: link; no obfuscation.
+const contactEmail = "lazydevfenta@gmail.com";
 const { canonicalSeoPath, getSeoDefinition, getSocialImageDefinition, toolSlugByPath } = await import("../src/app/seo.ts");
 const { groupChangelogByMonth } = await import("../src/content/changelog.ts");
 const { getGuideData, getGuideKeyForPath } = await import("../src/i18n/guideData.ts");
@@ -245,7 +248,7 @@ function makePage(language, route) {
     description: definition.description,
     heading: copy?.title ?? definition.title.split(/\s(?:\||—|-)\s/)[0],
     intro: copy?.description ?? definition.description,
-    date: route === "terms" ? copy.date : null,
+    date: route === "terms" || route === "privacy" ? copy.date : null,
     dateModified: routeLastModifiedFor(language, pathname).isoDate,
     application: definition.application?.name ?? null,
     highlights: definition.application?.featureList ?? [],
@@ -259,18 +262,26 @@ function makePage(language, route) {
 
 function policyBlocks(language, route, copy) {
   switch (route) {
-    case "about":
+    case "about": {
+      // The operating section is the last about.sections entry; it carries the
+      // changelog link so the static HTML keeps the same destinations as React.
+      const sections = copy.sections.map((section, index) => index === copy.sections.length - 1
+        ? { ...section, link: { href: `/${language}/changelog/`, label: copy.changelogAction } }
+        : section);
       return [
         { title: copy.localTitle, paragraphs: [copy.localDescription] },
         { title: copy.privacyTitle, paragraphs: [copy.items.uploadDescription, copy.items.accountDescription, copy.items.transparentDescription] },
-        ...copy.sections,
+        ...sections,
         { title: copy.appearanceTitle, paragraphs: [copy.appearanceDescription] },
       ];
+    }
     case "contact":
       return [
         { title: copy.githubTitle, paragraphs: [copy.githubDescription], link: { href: copy.githubUrl, label: copy.githubAction } },
+        { title: copy.emailTitle, paragraphs: [copy.emailDescription], link: { href: `mailto:${contactEmail}`, label: copy.emailAddress } },
         { title: copy.ideaTitle, paragraphs: [copy.ideaDescription] },
         { title: copy.privacyTitle, paragraphs: [copy.privacyDescription] },
+        { title: copy.operatorTitle, paragraphs: [copy.operatorDescription], items: copy.operatorItems, link: { href: `/${language}/changelog/`, label: copy.changelogAction } },
         { title: copy.reportTitle, paragraphs: [copy.reportDescription], items: copy.reportItems, ordered: true },
       ];
     case "terms":
@@ -546,7 +557,7 @@ function staticBody(page) {
   const sections = (page.highlights ?? []).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
   const blocks = page.blocks.map((item) => {
     const tag = item.ordered ? "ol" : "ul";
-    const paragraphs = (item.paragraphs ?? []).map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+    const paragraphs = (item.paragraphs ?? []).map((p) => `<p>${linkifyContactEmail(escapeHtml(p))}</p>`).join("");
     const list = item.items?.length ? `<${tag}>${item.items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</${tag}>` : "";
     const entries = item.entries?.length
       ? `<ul>${item.entries.map((entry) => `<li><time dateTime="${escapeHtml(entry.date)}">${escapeHtml(entry.date)}</time> · ${escapeHtml(entry.category)} · <strong>${escapeHtml(entry.title)}</strong> — ${escapeHtml(entry.summary)}${entry.href ? ` <a href="${escapeHtml(entry.href)}">${escapeHtml(entry.linkLabel)}</a>` : ""}</li>`).join("")}</ul>`
@@ -591,6 +602,9 @@ function routeLastModifiedFor(language, pathname) {
 function absolute(language, route) { return new URL(`${language}/${route ? `${route}/` : ""}`, siteUrl).href; }
 function ensureTrailingSlash(value) { return value.endsWith("/") ? value : `${value}/`; }
 function escapeHtml(value) { return String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"); }
+// The address is plain text in the locale JSON. Link the escaped copy so the
+// paragraph textContent stays byte-identical to the source string.
+function linkifyContactEmail(escapedHtml) { return escapedHtml.split(contactEmail).join(`<a href="mailto:${contactEmail}">${contactEmail}</a>`); }
 function escapeXml(value) { return escapeHtml(value).replaceAll("'", "&apos;"); }
 
 function renderRedactorPage(template, page, canonical) {
