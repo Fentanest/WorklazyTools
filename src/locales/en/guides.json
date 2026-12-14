@@ -140,20 +140,20 @@
     "description": "An estimate that starts from the NPS year-end list of domestic stock holdings and follows later DART filings. It is not the actual account balance or total NPS assets.",
     "blocks": [
       {
-        "title": "Pulling scattered filings into one view",
+        "title": "When you want to know what NPS holds",
         "span": "full",
         "paragraphs": [
-          "NPS domestic stock holdings are not published in one place. There is a year-end holdings list once a year, and a large-holding or issuer report lands on DART whenever a stake of 5 percent or more changes. That makes it hard to see the whole picture and the latest moves together.",
-          "FolioTrace starts from the year-end list and links the later DART filings in date order. From that it estimates the quantity held on the reference date, then values it at the KRX regular-session close to get amounts and weights.",
+          "NPS domestic stock holdings are not published in one place. The year-end holdings list comes out once a year, and changes in between land on DART as separate large-holding or issuer reports whenever a stake of 5 percent or more moves. By hand, that means piecing the filings together one by one.",
+          "FolioTrace starts from the year-end list, links the later DART filings in date order to estimate the quantity held on the reference date, and values it at the KRX regular-session close to get amounts and weights.",
           "The result is an estimate built from public data. It differs from the actual NPS account balance, the fund's total assets and its realized return. Check any important investment or business decision against the original filing."
         ]
       },
       {
-        "title": "How each status is calculated, and its limits",
+        "title": "How far can I trust the numbers on screen?",
         "span": "full",
         "columns": [
-          "Status",
-          "How it is calculated and shown",
+          "Label",
+          "How it is calculated",
           "Keep in mind"
         ],
         "items": [
@@ -165,13 +165,13 @@
         ]
       },
       {
-        "title": "Things that trip people up when comparing filings",
+        "title": "When a number seems not to match the filing",
         "span": "full",
         "items": [
-          "The filing date is not the holding date. A large-holding report is received days or weeks after the actual trade or holding date, so mixing the two puts a holding at the wrong point in time. The page shows the holding date, filing date, price date and data publication time separately.",
-          "Percentages can use different denominators. Some filings count common shares only; others use voting rights, total issued shares or common plus preferred. The tool separates the common-share percentage from the preferred-inclusive basis and shows the filed ratio together with its denominator date.",
-          "A correction filing is shown with its original receipt number. When a third-party filing confirms a stake above 5 percent again, it is labeled with its own source.",
-          "The reload published data button fetches the latest verified, published snapshot again. It does not query DART for new filings in real time."
+          "Start with the dates. A large-holding report is received days or weeks after the actual trade or holding date, so mixing the two up puts a holding at the wrong point in time. The page lists the holding date, filing date, price date and data publication time separately.",
+          "If the percentage differs, check the denominator. Some filings count common shares only; others use voting rights, total issued shares or common plus preferred. The page separates the common-share percentage from the preferred-inclusive basis and shows the filed ratio with its denominator date.",
+          "A correction filing carries its original receipt number, so you can trace what it corrects. When a third-party filing confirms a stake above 5 percent again, it is labeled with its own source.",
+          "Pressing reload published data does not pull new filings from DART in real time. It only fetches the latest verified, published snapshot again."
         ]
       },
       {
@@ -235,22 +235,22 @@
     "description": "Compare Word or Hangul (HWP) documents before and after a revision and see what changed in the text, tables and formatting, all in your browser.",
     "blocks": [
       {
-        "title": "When a revised contract comes back",
+        "title": "When you just need to find what changed",
         "span": "full",
         "paragraphs": [
-          "When a revised contract or report comes back, the first job is finding what changed. Both files are compared inside your browser. Nothing is uploaded, and the content stays on your device for the whole comparison.",
-          "The format is identified from the start of the file itself, not from its extension. A file merely renamed to .docx or an encrypted Word file is turned away before analysis, and a Word file paired with a Hangul file is refused before the comparison starts.",
-          "Pick the output that suits the review. The web view can lay wide tables out automatically, side by side or stacked. The original page view shows the real page layout. The Excel report can hold only the tables with changed cells, or every table. You can also produce a Word tracked-changes file (.docx) or a Hangul change-marked file (.hwp or .hwpx).",
-          "Password-protected Hangul documents work: enter the open password for each file. Encrypted Word documents are not supported, so make an unprotected copy first."
+          "When a revised contract or report comes back, the first job is finding what changed. Add the original and the revision, and the changed passages and tables appear side by side. Nothing is uploaded, and the content stays on your device for the whole comparison.",
+          "Pair Word with Word and Hangul with Hangul; a mixed pair will not start. The format is read from the start of the file, not its extension, so a file merely renamed to .docx or an encrypted Word file is turned away before analysis.",
+          "Password-protected Hangul documents work if you enter the open password for each file. Encrypted Word documents are not supported, so make an unprotected copy first.",
+          "Pick the output for the job: the web view to skim, the original page view for the real page layout, and the Excel report for tables (only those with changed cells, or all of them). To send marked-up changes back, download a Word tracked-changes file (.docx) or a Hangul change-marked file (.hwp or .hwpx)."
         ]
       },
       {
-        "title": "What works for each format pair",
+        "title": "What can I get from my file pair?",
         "span": "full",
         "columns": [
-          "Format pair",
-          "What you can compare and export",
-          "Limits"
+          "Files you add",
+          "What is compared and what you get",
+          "What is unavailable or limited"
         ],
         "items": [
           "DOCX ↔ DOCX | Body text, tables (by their real column layout), detailed formatting groups, headers and footers, comments, footnotes and endnotes. Web view, original page view, Excel report, Word tracked changes (.docx) | Encrypted files are not supported. Tracked-changes export is limited for some merged-cell and indented-row layout changes, moved, split or merged section breaks, changes to how headers and footers are shared or inherited, bookmarks that were moved, renamed or only partly covered, and notes whose storage location moved with them.",
@@ -260,17 +260,17 @@
         ]
       },
       {
-        "title": "What we found in our own testing",
+        "title": "Where people get stuck on the results",
         "span": "full",
         "items": [
-          "A table as wide as 58 rows by 22 columns gets cramped side by side, so in automatic layout the view switches to stacked when one table falls below 70 percent of the width. You can pin either layout yourself. Tables over 20,000 cells start collapsed so the page stays responsive.",
-          "Hangul documents are followed cell by cell, so tables inside tables and text-box paragraphs are compared too. If a Word table has a row that runs past its declared columns, the comparison stops rather than forcing cells into place.",
+          "If a wide table gets too cramped, change the layout. Automatic layout switches a crowded side-by-side table to stacked, and you can pin either layout yourself. Tables over 20,000 cells start collapsed so the page stays responsive.",
+          "Hangul documents are compared down to tables inside tables and text-box paragraphs. If a Word table has a row that runs past its declared columns, the comparison stops rather than forcing cells into place; check that table's columns in Word.",
           "LibreOffice Writer did not list some table revisions as changes you can accept or reject. Open the tracked file in the program you will use for final sign-off or submission.",
-          "The Word original page view renders in a separate isolated view, and your comparison is still there when you come back. The Hangul page view puts numbered badges on the pages and spots that changed; click one to compare before and after."
+          "In the original page view, Word documents render in a separate view, and your comparison is still there when you come back. Hangul documents get numbered badges on the pages and spots that changed; click one to compare before and after."
         ]
       },
       {
-        "title": "Before you trust the result",
+        "title": "Before you reply or submit",
         "span": "full",
         "ordered": true,
         "items": [
@@ -287,7 +287,7 @@
           "The Word format is defined by the ECMA-376 Office Open XML (WordprocessingML) standard (https://ecma-international.org/publications-and-standards/standards/ecma-376/).",
           "HWPX is specified in KS X 6101, the open word processor markup language, which you can find on the Korean national standards portal (https://standard.go.kr).",
           "The rhwp project publishes an open-source implementation for Hangul documents (https://github.com/edwardkim/rhwp).",
-          "Comparison results help you find what to review. Judge the legal or business meaning of a contract or official notice by reading the originals."
+          "Comparison results only help you find what to review. Judge the legal or business meaning of a contract or official notice by reading the originals."
         ],
         "link": {
           "href": "https://ecma-international.org/publications-and-standards/standards/ecma-376/",
@@ -1882,63 +1882,63 @@
   },
   "documentRedactor": {
     "layout": "deep",
-    "intro": "Draw boxes over what you want hidden, check the result, and save a copy in which every page has been redrawn.",
+    "intro": "Draw boxes over what you want hidden. Every page is redrawn, so the covered text cannot be copied or found in the saved copy.",
     "title": "Document Redaction Guide",
     "description": "Pick names, phone numbers, addresses and other details in a PDF or image, paint them solid black, and get a new file with none of the original text left inside.",
     "blocks": [
       {
-        "title": "Why a black box on top is not enough",
+        "title": "Why isn't a black box on top enough?",
         "span": "full",
         "paragraphs": [
-          "In an ordinary PDF editor, a black shape over text only hides it on screen. The text layer, annotations, form fields and metadata are still in the file, so anyone who copies or searches the text can read what you meant to cover.",
-          "This tool redraws every PDF page as an image and paints the areas you chose in solid, fully opaque black (#000000). Each page becomes a stripped-down PNG placed into a brand-new PDF, so the original text, signatures, annotations, links and document metadata never make it into the result.",
+          "Put a black shape over text in an ordinary PDF editor and it only looks hidden. Anyone who copies or searches that spot can still read the name or number underneath, because the original text, annotations, form fields and metadata are still in the file.",
+          "Here, every page is redrawn as an image, the areas you chose are painted solid, fully opaque black (#000000), and each page goes into a brand-new PDF as a stripped-down PNG. The original text, signatures, annotations, links and document metadata never reach the result.",
           "While it works, the page's security settings block outside connections, so your files stay on your device. The trade-off is that the output PDF has no searchable or copyable text, digital signatures, links or form fields. Make sure that suits what you need it for."
         ]
       },
       {
-        "title": "Formats, limits and what gets refused",
+        "title": "Which files can I use?",
         "span": "full",
         "columns": [
-          "Item / format",
-          "What is supported",
+          "What you add",
+          "What you get",
           "Refused or limited"
         ],
         "items": [
-          "PDF (.pdf) | 150, 200 or 300 DPI; every page is rebuilt as a new image-based PDF | Encrypted PDFs, XFA dynamic-form PDFs and damaged PDFs are refused at once. The result has no text search, copying, digital signatures, links or form fields.",
-          "Images (PNG, JPG, JPEG, WebP) | Saved as a new PNG with all metadata removed | Animated PNG (APNG), animated WebP, and unsupported formats such as HEIC, GIF and SVG are refused.",
-          "Files, size and resolution | Up to 20 files, 32 MiB per file and 64 MiB per batch; up to 100 pages per PDF and 200 pages per batch; up to 16 million pixels per image; up to 1,000 boxes per file | Each page can be rendered at up to 4,096 × 4,096 pixels. For large drawings or high-resolution pages beyond that, lower the DPI or split the document.",
-          "Finding personal data | You draw every box yourself while looking at the page | ID numbers, phone numbers and account numbers are not detected for you. A page without boxes is not treated as safe, and personal details in the file name stay there."
+          "PDF (.pdf) | A new PDF at 150, 200 or 300 DPI, with every page rebuilt as an image | Encrypted PDFs, XFA dynamic-form PDFs and damaged PDFs are refused at once. The result has no text search, copying, digital signatures, links or form fields.",
+          "Images (PNG, JPG, JPEG, WebP) | A new PNG with all metadata removed | Animated PNG (APNG), animated WebP, and unsupported formats such as HEIC, GIF and SVG are refused.",
+          "How much at once | Up to 20 files, 32 MiB per file and 64 MiB per batch; up to 100 pages per PDF and 200 pages per batch; up to 16 million pixels per image; up to 1,000 boxes per file | A page can be drawn at up to 4,096 × 4,096 pixels. If a large drawing or high-resolution page goes over, lower the DPI or split the document.",
+          "Finding personal data | You draw every box yourself while looking at the page | ID numbers, phone numbers and account numbers are not found for you. A page without boxes is not treated as safe, and personal details in the file name stay there."
         ]
       },
       {
-        "title": "Built-in checks, and mistakes we saw in testing",
+        "title": "Is the covered text really gone from the download?",
         "span": "full",
         "items": [
-          "Pixels are checked twice: once right after the PNG is made, and again after the final PDF is saved and rendered. Every pixel inside each box, plus one pixel beyond its edge, must be solid, fully opaque black. A single different pixel fails the check.",
-          "Areas you did not cover are checked too. Beyond two pixels outside each box, the image must stay within 0.1 percent of the original (mean difference 0.25).",
-          "The finished PDF is reopened to confirm that each page holds exactly one image, the document information is empty, there is no encryption, and not a single character of text can be extracted. Only then can you download it.",
-          "The most common mistake is covering the name and phone number on page one and missing a signature block, header or account field later on. Another is drawing a tight box without zooming in, so the tops or bottoms of letters peek out. That is why the tool lists pages without any box and asks you to confirm before it runs."
+          "Yes, nothing under the black survives. Before download, the finished PDF is reopened to confirm that no text can be extracted, the document information is empty, there is no encryption and each page holds one image. If any check fails, you do not get the file.",
+          "Thin spots are caught too. Each box, plus one pixel past its edge, is checked for solid black twice: when the image is made and after the PDF is saved. Uncovered areas are checked to still match the original closely.",
+          "What needs hiding is still your call. People most often miss later pages: page one's name and phone number get covered, but a signature block, header or account field further on does not. Before it runs, the tool lists pages with no boxes; open them, then tick the confirmation.",
+          "A tight box drawn without zooming in often lets the tops or bottoms of letters peek out. Zoom in on small print and leave room around it."
         ]
       },
       {
-        "title": "Five checks before you share",
+        "title": "Check these five things before you send it",
         "span": "full",
         "ordered": true,
         "items": [
           "Open the list of pages without boxes and go through them one by one, looking for contact or account details repeated in the body, headers, signature blocks or appendices.",
-          "Choose the DPI that fits the purpose. For receipts or ID copies with small print, zoom into the result to make sure what you need to keep is still readable.",
+          "Choose 150, 200 or 300 DPI to suit the purpose. For receipts or ID copies with small print, zoom into the result to make sure what you need to keep is still readable.",
           "Open the downloaded PDF in a viewer and try select-all (Ctrl+A or Cmd+A) and find (Ctrl+F). Covered text should not be selectable or findable.",
-          "Look over every page for strokes of letters or digits showing at the edge of a black box.",
-          "When attaching the file to an email or message, make sure it is the new result, not the original, and that the file name has no name, birth date or employee number in it."
+          "Page through every page and look for strokes of letters or digits showing at the edge of a black box.",
+          "When you attach it to an email or message, make sure it is the new result, not the original, and that the file name has no name, birth date or employee number in it."
         ]
       },
       {
-        "title": "Technology and standards used",
+        "title": "Open-source technology and standards used",
         "span": "full",
         "paragraphs": [
           "Pages are rendered in the browser with PDF.js (https://github.com/mozilla/pdf.js), and new PDFs are assembled with pdf-lib (https://github.com/Hopding/pdf-lib).",
           "Result PNGs keep only the required parts defined in the W3C PNG specification (IHDR, IDAT and IEND); all other metadata chunks are removed (https://www.w3.org/TR/png-3/).",
-          "The built-in checks cover the boxes you drew and the removal of the PDF text layer. Whether you selected everything that needed hiding is still your call."
+          "The automatic checks cover the boxes you drew and the removal of the PDF text. Whether you picked everything that needed hiding is up to you."
         ],
         "link": {
           "href": "https://github.com/mozilla/pdf.js",
@@ -1973,7 +1973,7 @@
       },
       "faq_6": {
         "q": "What happens if I cancel or processing fails?",
-        "a": "Nothing is sent to a server. When the work stops, the data being processed is discarded from browser memory."
+        "a": "Nothing is sent to a server. The data being processed is discarded from browser memory, and the original file is untouched."
       },
       "faq_7": {
         "q": "What should I check in the result?",
@@ -1989,7 +1989,7 @@
       },
       "faq_10": {
         "q": "What about resolution and file size?",
-        "a": "PDFs are saved at the DPI you choose and can end up larger than the original. Processing stops if a memory limit is reached. Image results are PNG files with metadata removed."
+        "a": "PDFs are saved at the DPI you choose and can end up larger than the original. Processing stops if a memory limit is reached; if that happens, try a lower DPI. Image results are PNG files with metadata removed."
       },
       "new_faq_11": {
         "q": "How is this different from removing hidden photo metadata?",
@@ -2842,7 +2842,7 @@
   },
   "hwpEditor": {
     "layout": "deep",
-    "intro": "Open an HWP, HWPX or HML document in the browser, fix the text and tables, and download a copy that passed the save checks.",
+    "intro": "Edit an HWP, HWPX or HML document in your browser without Hangul installed, and download a copy that passed the save checks.",
     "title": "Hangul Document (HWP/HWPX/HML) Editing Guide",
     "description": "Loads the official rhwp Studio editor in your browser so you can edit a Hangul document and save a copy without sending the file anywhere.",
     "blocks": [
@@ -2850,13 +2850,13 @@
         "title": "Quick fixes without Hangul installed",
         "span": "full",
         "paragraphs": [
-          "Sometimes you need to fix one typo, one date or one table cell on a PC that has no Hancom Office Hangul. This tool opens HWP, HWPX and HML documents directly in the rhwp Studio editor that runs in your browser. The file is not sent to any server.",
-          "Opening a document switches to a wider editing view, and you are warned if you try to leave with unsaved work. Saving never overwrites the original; you download a new file with -edited added to its name.",
-          "If the editor asks you to confirm local fonts, enter a password or confirm recovery, the status changes to waiting for input and the page scrolls to the editor with focus on that dialog, so the page does not look frozen."
+          "Sometimes you need to fix one typo, one date or one table cell on a PC that has no Hancom Office Hangul. Here, HWP, HWPX and HML documents open directly in the rhwp Studio editor that runs in your browser. The file is not sent to any server.",
+          "Opening a document switches to a wider editing view. You are warned if you try to leave with unsaved work, and saving never overwrites the original: you download a new file with -edited added to its name.",
+          "If opening seems stuck, look for a dialog inside the editor. While it waits for you to confirm local fonts, enter a password or confirm recovery, the status changes to waiting for input, and the page scrolls to the editor with focus on that dialog."
         ]
       },
       {
-        "title": "What each format supports",
+        "title": "How far does my file format go?",
         "span": "full",
         "columns": [
           "Format",
@@ -2871,13 +2871,12 @@
         ]
       },
       {
-        "title": "What testing and real use showed",
+        "title": "Could my saved file break or get lost?",
         "span": "full",
         "items": [
-          "When you save as HWP after editing, the document is read back once more to make sure it reopens with the same page count. If it does not, you get an error instead of a silently broken file.",
-          "While the editor waited for a font, password or recovery confirmation, a plain loading message made the page look frozen. The waiting state, automatic scrolling and dialog focus were added for that reason.",
+          "When you save as HWP, the document is read back once more before download to make sure it reopens with the same page count. If it does not, you get an error instead of a silently broken file.",
           "Recovery drafts continue only in the same browser profile. They do not follow you to another device and disappear when site data is cleared. If you handled a sensitive document on a shared PC, delete the downloads and clear the browser's stored data.",
-          "Changing only the extension can move headers, table margins and special objects. Check which format the recipient can open, and where possible save in the original format and check the result."
+          "Changing only the extension can move headers, table margins and special objects. Check which format the recipient can open, and where possible save in the original format."
         ]
       },
       {
@@ -3097,16 +3096,16 @@
     "description": "Choose an exchange and a date to see that day's holiday reason and opening and closing times, with US sessions also shown in Korean time.",
     "blocks": [
       {
-        "title": "Why four exchange calendars get confusing",
+        "title": "Korean and US market hours in one place",
         "span": "full",
         "paragraphs": [
-          "The KRX regular session, NXT's pre-market, main and after-market sessions, the US switch between EDT and EST, early closes on NYSE and Nasdaq, and the Korean date line all pile up. It is easy to put an earnings release, an order or a deadline at the wrong time, and a US close can fall in the early hours of the next day in Korea.",
-          "This tool shows the published schedules of KRX, NXT, NYSE and Nasdaq by each exchange's local date. US exchanges are shown in both New York time and Korean time (KST), including when the date changes.",
-          "Each year's schedule file is shown only after it passes a SHA-256 hash check. A day that is not confirmed yet stays marked as undecided instead of being filled in with normal weekday hours."
+          "The KRX regular session, NXT's pre-market, main and after-market sessions, the US switch between EDT and EST, and early closes on NYSE and Nasdaq all pile up. A US close can fall in the early hours of the next day in Korea, so it is easy to put an earnings release, an order or a deadline at the wrong time.",
+          "This calendar shows the published schedules of KRX, NXT, NYSE and Nasdaq by each exchange's local date. US exchanges are shown in both New York time and Korean time (KST), including when the date changes in Korea.",
+          "What you see comes from yearly schedule files that passed a SHA-256 hash check. A day that is not confirmed yet stays marked as undecided instead of being filled in with normal weekday hours; for those days, check the exchange notice yourself."
         ]
       },
       {
-        "title": "What each exchange shows",
+        "title": "What can I see for each exchange?",
         "span": "full",
         "columns": [
           "Exchange",
@@ -3121,13 +3120,13 @@
         ]
       },
       {
-        "title": "What we have seen in operation and testing",
+        "title": "Dates and times that are easy to misread",
         "span": "full",
         "items": [
-          "Undecided stays undecided. A date or year with no exchange notice yet, or one that failed cross-checking, is shown as undecided or under an unconfirmed banner, so a delayed CSAT-day open or a temporary holiday is not mistaken for a normal weekday.",
+          "Do not read undecided or unconfirmed as a normal weekday. That label goes on dates or years with no exchange notice yet, or ones that failed cross-checking, so a delayed CSAT-day open or a temporary holiday is not mistaken for an ordinary day.",
           "Korean time shifts by an hour around the switch between EDT and EST. A New York afternoon close lands in the early morning of the next day in Korea, and the Nasdaq overnight session starts on the previous local evening, so read the date and the time together.",
-          "For the current and future years, an update-delay warning appears when the last check is more than 48 hours old. Fixed past data, such as KRX Saturday trading before 1998, does not trigger that warning.",
-          "Past KRX regular sessions with a lunch break show the morning and afternoon parts on one line. Days with an early close or another special schedule get a dot (•) in the calendar cell so they stand out."
+          "An update-delay warning means the last check of current or future year data is more than 48 hours old. Fixed past data, such as KRX Saturday trading before 1998, never shows it.",
+          "A dot (•) in a calendar cell marks an early close or another special schedule. Past KRX regular sessions with a lunch break show the morning and afternoon parts on one line."
         ]
       },
       {
