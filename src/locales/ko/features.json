@@ -24,6 +24,15 @@
       "changed": "내용 변경",
       "moved": "이동",
       "unchanged": "변경 없음"
+    },
+    "changeKindBadge": {
+      "added": "추가",
+      "deleted": "삭제",
+      "format": "서식 변경",
+      "comment": "메모 변경",
+      "changed": "내용 변경",
+      "moved": "이동",
+      "unchanged": "변경 없음"
     }
   },
   "security": {

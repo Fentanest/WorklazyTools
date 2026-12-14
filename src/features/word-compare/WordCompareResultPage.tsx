@@ -10,6 +10,7 @@ import type { PageNumberMap } from "../document-compare/pageView/types";
 import { usePageViewSession } from "../document-compare/pageView/usePageViewSession";
 import type { ScreenManifest } from "../document-compare/screenResult";
 import { ArrowLeft, ArrowRight, Download, LoaderCircle, MessageSquare, Minus, Plus, TextSearch } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -802,6 +803,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
   last: boolean;
 }) {
   const language = useAppLanguage();
+  const { t } = useTranslation("features");
   const location = side === "before" ? item.beforeLocation : item.afterLocation;
   const text = side === "before" ? item.before : item.after;
   const objectLabels = (item as WordDocumentViewItem & {objectLabels?:string[]}).objectLabels ?? [];
@@ -812,7 +814,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
       <div className={documentBlockClasses(item, side, tableMissing, first, last, true)} data-document-side={side} data-document-kind={item.kind} data-missing={tableMissing || undefined} role="cell">
         <div className={documentMetadataClasses(item, true)} data-testid="document-block-meta">
           <small className="sr-only">{location || (side === "before" ? (language === "en" ? "Not in before" : "수정 전에는 없음") : (language === "en" ? "Not in after" : "수정 후에는 없음"))}</small>
-          {(item.kind !== "unchanged" || item.moved) && <span className="rounded-md bg-[#f0f0f3]/90 px-1.5 py-1 text-xs font-extrabold text-[#57575e]">{changeKindLabel(item.kind, language)}{item.moved && item.kind !== "moved" ? ` · ${language === "en" ? "Moved" : "이동"}` : ""}</span>}
+          {(item.kind !== "unchanged" || item.moved) && <span className="rounded-md bg-[#f0f0f3]/90 px-1.5 py-1 text-xs font-extrabold text-[#57575e]">{t(`documentCompare.changeKindBadge.${item.kind}`)}{item.moved && item.kind !== "moved" ? ` · ${t("documentCompare.changeKind.moved")}` : ""}</span>}
         </div>
         {objectLabels.length > 0 && <p className="my-1 text-xs text-blue-700">{objectLabels.join(" · ")}</p>}
         {formattingLabels.length > 0 && <p className="my-1 text-xs text-violet-700" data-testid="document-formatting-labels">{formattingLabels.join(" · ")}</p>}
@@ -839,7 +841,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
     <div className={documentBlockClasses(item, side, isMissing, first, last, false)} data-document-side={side} data-document-kind={item.kind} data-document-section={item.section} data-missing={isMissing || undefined} role="cell">
       <div className={documentMetadataClasses(item, false)} data-testid="document-block-meta">
         <small className="sr-only">{location || (side === "before" ? (language === "en" ? "Not in before" : "수정 전에는 없음") : (language === "en" ? "Not in after" : "수정 후에는 없음"))}</small>
-        {(item.kind !== "unchanged" || item.moved) && <span className="rounded-md bg-[#f0f0f3]/90 px-1.5 py-1 text-xs font-extrabold text-[#57575e]">{changeKindLabel(item.kind, language)}{item.moved && item.kind !== "moved" ? ` · ${language === "en" ? "Moved" : "이동"}` : ""}</span>}
+        {(item.kind !== "unchanged" || item.moved) && <span className="rounded-md bg-[#f0f0f3]/90 px-1.5 py-1 text-xs font-extrabold text-[#57575e]">{t(`documentCompare.changeKindBadge.${item.kind}`)}{item.moved && item.kind !== "moved" ? ` · ${t("documentCompare.changeKind.moved")}` : ""}</span>}
       </div>
       {isMissing
         ? <p className="m-0 text-center font-sans text-[13px] text-[#99999f]">{item.kind === "added" ? (language === "en" ? "Added item" : "추가된 항목") : (language === "en" ? "Deleted item" : "삭제된 항목")}</p>
@@ -943,7 +945,3 @@ function useElementWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-function changeKindLabel(kind: WordDocumentViewItem["kind"], language: "ko" | "en") {
-  if (language === "en") return kind === "added" ? "Added" : kind === "deleted" ? "Deleted" : kind === "format" ? "Formatting changed" : kind === "comment" ? "Comment changed" : kind === "changed" ? "Content changed" : kind === "moved" ? "Moved" : "Unchanged";
-  return kind === "added" ? "추가" : kind === "deleted" ? "삭제" : kind === "format" ? "서식 변경" : kind === "comment" ? "메모 변경" : kind === "changed" ? "내용 변경" : kind === "moved" ? "이동" : "변경 없음";
-}

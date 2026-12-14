@@ -24,6 +24,15 @@
       "changed": "Changed",
       "moved": "Moved",
       "unchanged": "Unchanged"
+    },
+    "changeKindBadge": {
+      "added": "Added",
+      "deleted": "Deleted",
+      "format": "Formatting changed",
+      "comment": "Comment changed",
+      "changed": "Content changed",
+      "moved": "Moved",
+      "unchanged": "Unchanged"
     }
   },
   "security": {
