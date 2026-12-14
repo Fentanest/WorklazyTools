@@ -116,6 +116,7 @@ def _remove_paragraph_mark(paragraph, kind):
 def _fully_deleted_supported_paragraph(paragraph):
     # Terminal deleted-mark rule: every payload is explicitly inside deletion.
     # Anchors, surviving objects, section boundaries and history stay protected.
+    # A moved-from paragraph carries the same payload under `w:moveFrom`, with `w:t` runs.
     protected = PROPERTY_CHANGE_TAGS | COMMENT_MARKERS | {W+"commentReference",W+"bookmarkStart",W+"bookmarkEnd",W+"permStart",W+"permEnd"}
     saw_payload = False
     def run_payload(run):
@@ -125,16 +126,19 @@ def _fully_deleted_supported_paragraph(paragraph):
         for item in run:
             if any(node.tag in protected for node in item.iter()):return False
             if item.tag==W+"rPr":continue
-            if item.tag in {W+"delText",W+"delInstrText",W+"fldChar",W+"tab",W+"br",W+"cr",W+"sym",W+"softHyphen",W+"noBreakHyphen",W+"lastRenderedPageBreak",W+"footnoteReference",W+"endnoteReference",W+"drawing","{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"}:saw_payload=True
+            if item.tag in {W+"delText",W+"delInstrText",W+"t",W+"fldChar",W+"tab",W+"br",W+"cr",W+"sym",W+"softHyphen",W+"noBreakHyphen",W+"lastRenderedPageBreak",W+"footnoteReference",W+"endnoteReference",W+"drawing","{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"}:saw_payload=True
             else:return False
         return True
     for child in paragraph:
         if child.tag==W+"pPr":
             # Paragraph property history is accepted with the paragraph; a section break is not.
             if any(node.tag==W+"sectPr" for node in child.iter()):return False
+        elif child.tag in (W+"moveFromRangeStart",W+"moveFromRangeEnd"):
+            # Range markers bracket the moved copy; accepting removes them with it.
+            continue
         elif child.tag==W+"hyperlink":
-            if not len(child) or any(part.tag!=W+"del" or not len(part) or not all(run_payload(run) for run in part) for part in child):return False
-        elif child.tag!=W+"del" or not len(child) or not all(run_payload(run) for run in child):return False
+            if not len(child) or any(part.tag not in (W+"del",W+"moveFrom") or not len(part) or not all(run_payload(run) for run in part) for part in child):return False
+        elif child.tag not in (W+"del",W+"moveFrom") or not len(child) or not all(run_payload(run) for run in child):return False
     return saw_payload
 
 
@@ -148,7 +152,8 @@ def _merge_deleted_paragraph_marks(parent):
     index = 0
     while index < len(parent):
         paragraph = parent[index]
-        if paragraph.tag != W + "p" or not _has_paragraph_mark(paragraph, "del"):
+        mark = next((kind for kind in ("del", "moveFrom") if paragraph.tag == W + "p" and _has_paragraph_mark(paragraph, kind)), None)
+        if mark is None:
             index += 1
             continue
 
@@ -184,7 +189,7 @@ def _merge_deleted_paragraph_marks(parent):
                         target.append(child)
                 parent.remove(paragraph)
                 continue
-            _remove_paragraph_mark(paragraph, "del")
+            _remove_paragraph_mark(paragraph, mark)
             index += 1
             continue
 

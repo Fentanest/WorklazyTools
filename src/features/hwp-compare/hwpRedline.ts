@@ -64,6 +64,8 @@ export interface HwpRedlineResult {
 
 const ADD_FORMAT = JSON.stringify({ bold: true, textColor: "#dc2626" });
 const DEL_FORMAT = JSON.stringify({ strikethrough: true, strikeColor: "#1d4ed8", textColor: "#1d4ed8" });
+const MOVE_FROM_FORMAT = JSON.stringify({ strikethrough: true, strikeColor: "#15803d", textColor: "#15803d" });
+const MOVE_TO_FORMAT = JSON.stringify({ underline: true, textColor: "#15803d" });
 const NOTE_FORMAT = JSON.stringify({ bold: true, textColor: "#7c2d12", shadeColor: "#fff3b0" });
 const SHADE_FORMAT = JSON.stringify({ shadeColor: "#ede9fe" });
 const CELL_CHANGED_FILL = "#fff3b0";
@@ -92,6 +94,8 @@ interface Insertion {
   /** Paragraph to insert before; `null` appends at the end of the section. */
   insertBeforePara: number | null;
   text: string;
+  /** Character shape for the inserted line; deleted lines default to blue strikethrough. */
+  format?: string;
 }
 
 /**
@@ -107,9 +111,9 @@ export function buildHwpRedline(input: HwpRedlineInput): HwpRedlineResult {
   try {
     assertDocumentInfo(doc, L);
     const insertions: Insertion[] = [];
-    paintDocument(doc, input, insertions, L);
+    const moves = paintDocument(doc, input, insertions, L);
     insertDeletedParagraphs(doc, insertions, L);
-    insertNoteParagraph(doc, input, L);
+    insertNoteParagraph(doc, input, moves, L);
     const saved = format === "hwpx" ? doc.exportHwpx() : doc.exportHwp();
     if (!saved || saved.byteLength === 0) throw new RedlineError(L("저장한 파일이 비어 있습니다", "the saved file is empty"));
     const buffer = saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer;
@@ -183,6 +187,8 @@ function paintDocument(doc: HwpDocument, input: HwpRedlineInput, insertions: Ins
   // The comparison result lists one table entry per table group, in the same group order.
   let tableIndex = 0;
   const nextPositions = nextAfterPositions(groups, input.after.blocks);
+  const movedInsertions: Array<{ beforeIndex: number; insertion: Insertion }> = [];
+  let movedCount = 0;
   for (const [groupIndex, group] of groups.entries()) {
     const leftBlocks = group.beforeIndexes.map((index) => input.before.blocks[index]);
     const rightBlocks = group.afterIndexes.map((index) => input.after.blocks[index]);
@@ -222,8 +228,55 @@ function paintDocument(doc: HwpDocument, input: HwpRedlineInput, insertions: Ins
       }
       continue;
     }
+    if (group.moved && leftBlocks.length === 1 && rightBlocks.length === 1) {
+      // Word shows a moved paragraph struck through at its old position and underlined at the new
+      // one. Insert the struck original before its nearest surviving anchor, and mark the
+      // destination green (edits inside it keep the red/blue change marks on top).
+      const before = leftBlocks[0];
+      const after = rightBlocks[0];
+      const section = sectionOf(before);
+      const anchor = moveBeforeAnchor(group, groups, input.after.blocks);
+      const text = displayTextOf(before);
+      if (text.trim().length) {
+        movedInsertions.push({
+          beforeIndex: group.beforeIndexes[0],
+          insertion: { section, insertBeforePara: anchor && anchor.section === section ? anchor.paragraph : null, text, format: MOVE_FROM_FORMAT },
+        });
+      }
+      movedCount += 1;
+      const target = targetOf(after, L);
+      const afterText = rawTextOf(after);
+      if (afterText.length) {
+        applyCharacterFormat(doc, target, 0, afterText.length, MOVE_TO_FORMAT, L);
+        assertAppliedFont(doc, target, 0, L);
+      }
+      const ops = diffOps(rawTextOf(before), afterText);
+      if (ops.length) applyCharacterEdits(doc, target, afterText, ops, L);
+      continue;
+    }
     paintParagraphGroup(doc, leftBlocks, rightBlocks, input, L);
   }
+  movedInsertions.sort((left, right) => left.beforeIndex - right.beforeIndex);
+  for (const moved of movedInsertions) insertions.push(moved.insertion);
+  return movedCount;
+}
+
+/** The paragraph position of the nearest surviving block after `group` in the original order:
+ * inserting the struck moved copy before it keeps its place in the first version. */
+function moveBeforeAnchor(group: SequenceGroup, groups: SequenceGroup[], afterBlocks: RedlineBlock[]): Position | undefined {
+  const original = Math.min(...group.beforeIndexes);
+  let nextBefore = Number.POSITIVE_INFINITY;
+  let anchor: Position | undefined;
+  for (const other of groups) {
+    if (other === group || other.moved || !other.beforeIndexes.length || !other.afterIndexes.length) continue;
+    const before = Math.min(...other.beforeIndexes);
+    if (before <= original || before >= nextBefore) continue;
+    const position = positionOf(afterBlocks[other.afterIndexes[0]]);
+    if (!position) continue;
+    nextBefore = before;
+    anchor = position;
+  }
+  return anchor;
 }
 
 function paintParagraphGroup(doc: HwpDocument, leftBlocks: RedlineBlock[], rightBlocks: RedlineBlock[], input: HwpRedlineInput, L: (ko: string, en: string) => string) {
@@ -373,7 +426,7 @@ function queueDeletedTable(table: RedlineTable, next: Position | undefined, inse
  * paragraph 0 is written with `insertText` + `splitParagraph` because `insertParagraph(sec, 0)` moves
  * the section and column definitions that paragraph owns. */
 function insertDeletedParagraphs(doc: HwpDocument, insertions: Insertion[], L: (ko: string, en: string) => string) {
-  const grouped = new Map<string, { section: number; paragraph: number | null; lines: string[] }>();
+  const grouped = new Map<string, { section: number; paragraph: number | null; lines: Array<{ text: string; format?: string }> }>();
   for (const insertion of insertions) {
     const key = `${insertion.section}|${insertion.insertBeforePara}`;
     let entry = grouped.get(key);
@@ -381,7 +434,7 @@ function insertDeletedParagraphs(doc: HwpDocument, insertions: Insertion[], L: (
       entry = { section: insertion.section, paragraph: insertion.insertBeforePara, lines: [] };
       grouped.set(key, entry);
     }
-    entry.lines.push(insertion.text);
+    entry.lines.push({ text: insertion.text, format: insertion.format });
   }
   const order = (value: number | null) => value === null ? Number.POSITIVE_INFINITY : value;
   const entries = [...grouped.values()].sort((left, right) => right.section - left.section || order(right.paragraph) - order(left.paragraph));
@@ -390,9 +443,9 @@ function insertDeletedParagraphs(doc: HwpDocument, insertions: Insertion[], L: (
     if (count <= 0) continue;
     if (entry.paragraph === 0) {
       for (const line of [...entry.lines].reverse()) {
-        okay(doc.insertText(entry.section, 0, 0, line), L);
-        okay(doc.splitParagraph(entry.section, 0, line.length), L);
-        okay(doc.applyCharFormat(entry.section, 0, 0, line.length, DEL_FORMAT), L);
+        okay(doc.insertText(entry.section, 0, 0, line.text), L);
+        okay(doc.splitParagraph(entry.section, 0, line.text.length), L);
+        okay(doc.applyCharFormat(entry.section, 0, 0, line.text.length, line.format ?? DEL_FORMAT), L);
         assertAppliedFont(doc, { section: entry.section, paragraph: 0 }, 0, L);
       }
       continue;
@@ -400,19 +453,24 @@ function insertDeletedParagraphs(doc: HwpDocument, insertions: Insertion[], L: (
     let index = entry.paragraph === null ? count : Math.min(entry.paragraph, count);
     for (const line of entry.lines) {
       okay(doc.insertParagraph(entry.section, index), L);
-      okay(doc.insertText(entry.section, index, 0, line), L);
-      okay(doc.applyCharFormat(entry.section, index, 0, line.length, DEL_FORMAT), L);
+      okay(doc.insertText(entry.section, index, 0, line.text), L);
+      okay(doc.applyCharFormat(entry.section, index, 0, line.text.length, line.format ?? DEL_FORMAT), L);
       assertAppliedFont(doc, { section: entry.section, paragraph: index }, 0, L);
       index += 1;
     }
   }
 }
 
-function insertNoteParagraph(doc: HwpDocument, input: HwpRedlineInput, L: (ko: string, en: string) => string) {
+function insertNoteParagraph(doc: HwpDocument, input: HwpRedlineInput, moves: number, L: (ko: string, en: string) => string) {
   const changeCount = input.comparison.changes.length;
-  const note = input.language === "en"
+  const moveHint = moves > 0
+    ? input.language === "en"
+      ? " · Green strikethrough/underline = moved"
+      : " · 초록 취소선/밑줄 = 이동"
+    : "";
+  const note = (input.language === "en"
     ? `[Redline Copy] ${input.beforeName} → ${input.afterName} · ${changeCount} changes · Blue strikethrough = deleted, Red bold = added, Yellow cell = changed cell (layout may differ slightly from the original)`
-    : `[변경 표시본] ${input.beforeName} → ${input.afterName} · 바뀐 곳 ${changeCount}개 · 파란 취소선 = 삭제, 빨간 굵은 글자 = 추가, 노란 칸 = 바뀐 칸 (배치가 원본과 조금 다를 수 있음)`;
+    : `[변경 표시본] ${input.beforeName} → ${input.afterName} · 바뀐 곳 ${changeCount}개 · 파란 취소선 = 삭제, 빨간 굵은 글자 = 추가, 노란 칸 = 바뀐 칸 (배치가 원본과 조금 다를 수 있음)`) + moveHint;
   // Paragraph 0 carries the section/column definitions: write the note at its start and split,
   // never insert a paragraph before it.
   okay(doc.insertText(0, 0, 0, note), L);

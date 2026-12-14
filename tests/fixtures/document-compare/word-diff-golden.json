@@ -337,71 +337,11 @@
       "expected": [
         {
           "type": "deleted",
-          "text": "첫째"
+          "text": "첫째 회사가 납입한다. 둘째 투자자가 확인한다"
         },
         {
           "type": "added",
-          "text": "둘째"
-        },
-        {
-          "type": "equal",
-          "text": " "
-        },
-        {
-          "type": "deleted",
-          "text": "회사가"
-        },
-        {
-          "type": "added",
-          "text": "투자자가"
-        },
-        {
-          "type": "equal",
-          "text": " "
-        },
-        {
-          "type": "deleted",
-          "text": "납입한다"
-        },
-        {
-          "type": "added",
-          "text": "확인한다"
-        },
-        {
-          "type": "equal",
-          "text": ". "
-        },
-        {
-          "type": "deleted",
-          "text": "둘째"
-        },
-        {
-          "type": "added",
-          "text": "첫째"
-        },
-        {
-          "type": "equal",
-          "text": " "
-        },
-        {
-          "type": "deleted",
-          "text": "투자자가"
-        },
-        {
-          "type": "added",
-          "text": "회사가"
-        },
-        {
-          "type": "equal",
-          "text": " "
-        },
-        {
-          "type": "deleted",
-          "text": "확인한다"
-        },
-        {
-          "type": "added",
-          "text": "납입한다"
+          "text": "둘째 투자자가 확인한다. 첫째 회사가 납입한다"
         },
         {
           "type": "equal",
@@ -431,23 +371,11 @@
       "expected": [
         {
           "type": "deleted",
-          "text": "회사는"
+          "text": "회사는 납입한다"
         },
         {
           "type": "added",
-          "text": "투자자는"
-        },
-        {
-          "type": "equal",
-          "text": " "
-        },
-        {
-          "type": "deleted",
-          "text": "납입한다"
-        },
-        {
-          "type": "added",
-          "text": "확인한다"
+          "text": "투자자는 확인한다"
         }
       ]
     },
@@ -473,23 +401,11 @@
       "expected": [
         {
           "type": "deleted",
-          "text": "ab"
+          "text": "ab cd"
         },
         {
           "type": "added",
-          "text": "ac"
-        },
-        {
-          "type": "equal",
-          "text": " "
-        },
-        {
-          "type": "deleted",
-          "text": "cd"
-        },
-        {
-          "type": "added",
-          "text": "bd"
+          "text": "ac bd"
         }
       ]
     },

@@ -21,11 +21,13 @@ const fixture = JSON.parse(
   fs.readFileSync(new URL("../fixtures/document-compare/word-diff-golden.json", import.meta.url), "utf8"),
 ) as GoldenFixture;
 
-// Canonical sentence diff contract (2026-09-07): tokenize with
-// /\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu, build an LCS matrix with before
-// on rows and after on columns, prefer the left cell on backtracking ties,
-// reverse once, and merge adjacent segments of the same type. The 1,500,000
-// cell guard is calculated from token counts and preserves empty guard items.
+// Canonical sentence diff contract: tokenize with
+// /\s+|\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu (numeric runs keep their
+// decimal/thousands separators as one token), build an LCS matrix with before on rows and
+// after on columns, prefer the left cell on backtracking ties, reverse once, merge adjacent
+// segments of the same type, then coalesce substitutions split by a short punctuation/space
+// separator (Word word-level compare). The 1,500,000 cell guard is calculated from token
+// counts and preserves empty guard items.
 test("document diff golden fixture has the fixed 97-pair inventory", () => {
   assert.equal(fixture.schemaVersion, 1);
   assert.equal(fixture.offsetUnit, "unicode-code-point");

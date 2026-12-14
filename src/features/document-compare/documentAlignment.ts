@@ -274,7 +274,19 @@ export function textSimilarity(leftValue: string, rightValue: string) {
       counts.set(item, count - 1);
     }
   });
-  return (2 * matches) / (leftGrams.length + rightGrams.length);
+  const dice = (2 * matches) / (leftGrams.length + rightGrams.length);
+  // A short clause kept inside a much longer expansion (or a long paragraph reduced to a short
+  // remainder) is one edited paragraph, not a delete plus an unrelated insert. Dice is bounded by
+  // `2 * min / (min + max)`; once the shorter text's grams are mostly present, the geometric mean
+  // (Ochiai) keeps the pair above MATCH_THRESHOLD without lifting unrelated paragraphs.
+  if (Math.min(left.length, right.length) >= 12) {
+    const containment = matches / Math.min(leftGrams.length, rightGrams.length);
+    if (containment >= 0.55) {
+      const ochiai = matches / Math.sqrt(leftGrams.length * rightGrams.length);
+      return Math.max(dice, ochiai);
+    }
+  }
+  return dice;
 }
 
 function ngrams(value: string, size: number) {

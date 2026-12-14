@@ -831,11 +831,79 @@ function diffUnits(left: string[], right: string[], before: string, after: strin
     if (previous?.type === segment.type) previous.text += segment.text;
     else result.push({ ...segment });
   }
+  return coalesceWordDiffSegments(result);
+}
+
+/** Merge a substitution split by punctuation or spacing (`"일억, ₩100"` → `"이억, ₩200"`) back into
+ * one logical change, as Word's word-level compare shows it. Pure insertions and pure deletions
+ * never merge across a separator, so no fake text is created. */
+function coalesceWordDiffSegments(segments: WordDiffSegment[]): WordDiffSegment[] {
+  type Cluster = { deleted: string[]; added: string[] };
+  type Piece = { cluster: Cluster } | { equal: string };
+  const pieces: Piece[] = [];
+  let cluster: Cluster | null = null;
+  for (const segment of segments) {
+    if (segment.type === "equal") {
+      cluster = null;
+      pieces.push({ equal: segment.text });
+      continue;
+    }
+    if (!cluster) { cluster = { deleted: [], added: [] }; pieces.push({ cluster }); }
+    (segment.type === "deleted" ? cluster.deleted : cluster.added).push(segment.text);
+  }
+  const join = (parts: string[]) => parts.join("");
+  const mergeable = (left: Cluster, separator: string, right: Cluster) => {
+    const separatorLength = Array.from(separator).length;
+    if (!separatorLength || separatorLength > 8 || !/^[^\n\r\p{L}\p{N}]+$/u.test(separator)) return false;
+    const leftDeleted = Boolean(join(left.deleted));
+    const leftAdded = Boolean(join(left.added));
+    const rightDeleted = Boolean(join(right.deleted));
+    const rightAdded = Boolean(join(right.added));
+    if (!((leftDeleted || rightDeleted) && (leftAdded || rightAdded))) return false;
+    // At least one side is itself a substitution, or the gap is plain horizontal spacing.
+    return (leftDeleted && leftAdded) || (rightDeleted && rightAdded) || /^[ \t]+$/.test(separator);
+  };
+  let index = 1;
+  while (index + 1 < pieces.length) {
+    const left = pieces[index - 1];
+    const middle = pieces[index];
+    const right = pieces[index + 1];
+    if (!("cluster" in left) || !("equal" in middle) || !("cluster" in right)
+      || !mergeable(left.cluster, middle.equal, right.cluster)) {
+      index += 1;
+      continue;
+    }
+    left.cluster.deleted.push(middle.equal, ...right.cluster.deleted);
+    left.cluster.added.push(middle.equal, ...right.cluster.added);
+    pieces.splice(index, 2);
+    index = Math.max(1, index - 1);
+  }
+  const result: WordDiffSegment[] = [];
+  for (const piece of pieces) {
+    if ("equal" in piece) {
+      const previous = result[result.length - 1];
+      if (previous?.type === "equal") previous.text += piece.equal;
+      else result.push({ type: "equal", text: piece.equal });
+      continue;
+    }
+    const deleted = join(piece.cluster.deleted);
+    const added = join(piece.cluster.added);
+    if (deleted) {
+      const previous = result[result.length - 1];
+      if (previous?.type === "deleted") previous.text += deleted;
+      else result.push({ type: "deleted", text: deleted });
+    }
+    if (added) {
+      const previous = result[result.length - 1];
+      if (previous?.type === "added") previous.text += added;
+      else result.push({ type: "added", text: added });
+    }
+  }
   return result;
 }
 
 function tokenize(text: string) {
-  return text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [];
+  return text.match(/\s+|\p{N}+(?:[.,]\p{N}+)+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? [];
 }
 
 function rowText(row: WordTableCell[]) {

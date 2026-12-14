@@ -135,7 +135,13 @@ export function completeManifestCoverage(manifest: DocumentComparisonManifest) {
       if (!decision) for (let length = source.path.length - 1; length > 0; length--) {
         const ancestor = findSource(manifest, side, { part: source.part, path: source.path.slice(0, length) });
         const carrier = ancestor?.kind === "p" || ancestor?.kind === "tbl" ? owners.get(key(ancestor)) : undefined;
-        if (carrier) return { source, disposition: "nested", decisionId: carrier.id };
+        if (!carrier) continue;
+        // A blank paragraph that is the direct content of a table cell (`w:tbl/w:tr/w:tc/w:p`)
+        // is carried by the cell, not by the outer table: marking it "nested" would make the
+        // whole table a nested-table replacement. Let it fall through to the blank-paragraph
+        // disposition; a real nested table or text-box paragraph keeps the carrier.
+        if (ancestor?.kind === "tbl" && isBlankCellParagraph(manifest, side, source, length)) continue;
+        return { source, disposition: "nested", decisionId: carrier.id };
       }
       if (source.opaqueSignature && !source.objectEventsSupported) {
         const before = decision?.before.length === 1 ? findSource(manifest, "before", decision.before[0]) : undefined;
@@ -147,6 +153,16 @@ export function completeManifestCoverage(manifest: DocumentComparisonManifest) {
       return { source, disposition: "unsupported", reason: "unmapped-source" };
     });
   }
+}
+
+/** A blank paragraph directly inside a table cell (`w:tbl > w:tr > w:tc > w:p`), carried by the
+ * cell's own decision rather than by the outer table's whole-block replacement. */
+function isBlankCellParagraph(manifest: DocumentComparisonManifest, side: "before" | "after", source: DocumentSourceReference, length: number) {
+  if (source.kind !== "p" || source.rawText?.trim() || source.opaqueSignature) return false;
+  if (source.path.length !== length + 3) return false;
+  const row = findSource(manifest, side, { part: source.part, path: source.path.slice(0, length + 1) });
+  const cell = findSource(manifest, side, { part: source.part, path: source.path.slice(0, length + 2) });
+  return row?.kind === "tr" && cell?.kind === "tc";
 }
 
 /** Freeze only after the screen projection has completed its cell annotations. */

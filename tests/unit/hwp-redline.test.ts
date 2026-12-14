@@ -68,6 +68,7 @@ interface CharacterStyle {
   strikethrough: boolean;
   strikeColor: string;
   shadeColor: string;
+  underline: boolean;
   fontSize: number;
   fontFamily: string;
 }
@@ -141,6 +142,27 @@ const formAfter = (() => {
     doc.free();
   }
 })();
+
+// --- Pair builders from one sample document -------------------------------------------------
+// Set every body paragraph to a chosen text, adding paragraphs at the end when needed. Keeping a
+// real sample as the base means the HWP package still carries DocInfo, so the redline pass runs.
+function textPair(beforeTexts: string[], afterTexts: string[]) {
+  const build = (texts: string[]) => {
+    const doc = new HwpDocument(new Uint8Array(shiftBefore));
+    try {
+      while (doc.getParagraphCount(0) < texts.length) step(doc.insertParagraph(0, doc.getParagraphCount(0)));
+      for (let paragraph = 0; paragraph < texts.length; paragraph += 1) {
+        const length = doc.getParagraphLength(0, paragraph);
+        if (length) step(doc.deleteText(0, paragraph, 0, length));
+        if (texts[paragraph]) step(doc.insertText(0, paragraph, 0, texts[paragraph]));
+      }
+      return new Uint8Array(doc.exportHwp());
+    } finally {
+      doc.free();
+    }
+  };
+  return { before: build(beforeTexts), after: build(afterTexts) };
+}
 
 const opus = '/home/better0101/projects/worklazytools/wt/_captures/opus-design-doccompare-20261210/samples';
 const opusBeforePath = path.join(opus, 'hwp-wide-table-before.hwp');
@@ -458,6 +480,78 @@ test('a document with empty style information fails closed instead of painting o
     assert.ok(warning, JSON.stringify(entry.result.warnings));
     assert.ok(!warning!.includes('HWP/HWPX'), warning);
     assert.match(warning!, language === 'ko' ? /글자 모양·스타일 정보가 없습니다/ : /no character-shape or style information/);
+  }
+});
+
+test('a moved paragraph is struck green at its old place and underlined green at its new place', async () => {
+  const pair = textPair(
+    ['Movable unique clause', 'Anchor first clause', 'Anchor second clause'],
+    ['Anchor first clause', 'Anchor second clause', 'Movable unique clause'],
+  );
+  const entry = await runPair('move-before.hwp', 'move-after.hwp', pair.before, pair.after);
+  assert.ok(entry.trackedBuffer && entry.trackedBuffer.byteLength > 0, 'the moved-paragraph redline is produced');
+  const tracked = new HwpDocument(new Uint8Array(entry.trackedBuffer!));
+  try {
+    const note = tracked.getTextRange(0, 0, 0, tracked.getParagraphLength(0, 0));
+    assert.ok(note.includes('초록 취소선/밑줄 = 이동'), note);
+    const moved: Array<{ paragraph: number; text: string }> = [];
+    for (let paragraph = 0; paragraph < tracked.getParagraphCount(0); paragraph += 1) {
+      const text = tracked.getTextRange(0, paragraph, 0, tracked.getParagraphLength(0, paragraph));
+      if (text === 'Movable unique clause') moved.push({ paragraph, text });
+    }
+    assert.equal(moved.length, 2, 'the original struck copy and the revised copy are both present');
+    const from = characterStyle(tracked, 0, moved[0].paragraph, 0);
+    assert.equal(from.strikethrough, true, 'the original position carries a strikethrough');
+    assert.equal(from.strikeColor, '#15803d');
+    assert.equal(from.textColor, '#15803d');
+    const to = characterStyle(tracked, 0, moved[1].paragraph, 0);
+    assert.equal(to.strikethrough, false);
+    assert.equal(to.underline, true, 'the destination carries an underline');
+    assert.equal(to.textColor, '#15803d');
+  } finally {
+    tracked.free();
+  }
+});
+
+test('decimal and comma-grouped amounts are marked as one deleted block, not split at punctuation', async () => {
+  const pair = textPair(
+    ['금액은 일억, ₩100,000,000 입니다', '끝'],
+    ['금액은 이억, ₩200,500,000 입니다', '끝'],
+  );
+  const entry = await runPair('amount-before.hwp', 'amount-after.hwp', pair.before, pair.after);
+  assert.ok(entry.trackedBuffer, 'the amount redline is produced');
+  const tracked = new HwpDocument(new Uint8Array(entry.trackedBuffer!));
+  try {
+    const deleted = '일억, ₩100,000,000';
+    const paragraph = paragraphFor(tracked, (text) => text.includes(deleted));
+    assert.ok(paragraph, 'the deleted amount is inserted back into the revised paragraph');
+    const start = paragraph!.text.indexOf(deleted);
+    for (let offset = start; offset < start + deleted.length; offset += 1) {
+      const style = characterStyle(tracked, 0, paragraph!.paragraph, offset);
+      assert.equal(style.strikethrough, true, `deleted amount offset ${offset - start} stays struck`);
+      assert.equal(style.textColor, '#1d4ed8', `deleted amount offset ${offset - start} stays blue`);
+    }
+  } finally {
+    tracked.free();
+  }
+});
+
+test('a short clause expanded into a long paragraph is edited inline, not deleted and re-added', async () => {
+  const short = '제1조 회사는 투자자에게 매년 이익의 일부를 배당금으로 지급한다';
+  const long = `${short} 다만, 지급 시기와 방법은 주주총회의 승인을 받아 정하고, 그 내역을 주주에게 문서로 통지한다. ${'회사는 매년 결산일 기준으로 지급 시기와 방법을 정하고 그 내역을 주주에게 문서로 통지한다. '.repeat(3)}`;
+  const pair = textPair([short, '끝'], [long, '끝']);
+  const entry = await runPair('expand-before.hwp', 'expand-after.hwp', pair.before, pair.after);
+  assert.ok(entry.trackedBuffer, 'the expanded-clause redline is produced');
+  const tracked = new HwpDocument(new Uint8Array(entry.trackedBuffer!));
+  try {
+    assert.equal(tracked.getParagraphCount(0), 3, 'note + the paired paragraph + the unchanged tail');
+    const paragraph = paragraphFor(tracked, (text) => text.includes(short) && text.length > short.length + 40);
+    assert.ok(paragraph, 'the long revised paragraph is present');
+    const leading = characterStyle(tracked, 0, paragraph!.paragraph, 0);
+    assert.equal(leading.bold, false, 'the retained clause keeps its original shape');
+    assert.equal(leading.textColor, '#000000', 'the retained clause is not painted as an insertion');
+  } finally {
+    tracked.free();
   }
 });
 

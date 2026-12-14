@@ -402,6 +402,7 @@ class _RevisionWriter:
         self.author = (author or "Worklazy Tools").strip() or "Worklazy Tools"
         self.date = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
         self.next_id = start_id
+        self.next_move = 0
         self.count = 0
 
     def attributes(self):
@@ -413,6 +414,11 @@ class _RevisionWriter:
             W + "author": self.author,
             W + "date": self.date,
         }
+
+    def next_move_name(self):
+        """Package-wide unique `w:name` for one move pair, shared by its moveFrom and moveTo."""
+        self.next_move += 1
+        return "move%d" % self.next_move
 
 
 _QNAME_ATTRIBUTES = frozenset({
@@ -1059,7 +1065,7 @@ def _mark_paragraph_end(paragraph, kind, writer):
     run_properties = paragraph_properties.find(W + "rPr")
     if run_properties is None:
         run_properties = ET.SubElement(paragraph_properties, W + "rPr")
-    if kind == "ins":
+    if kind in ("ins", "moveTo"):
         # A mark carries one insertion: the wholly inserted paragraph's mark is this insertion (a
         # deletion of that mark recorded in the revision stays).
         for child in [child for child in run_properties if child.tag in INSERTED_CONTENT_TAGS]:
@@ -1215,11 +1221,27 @@ def _whole_paragraph_revision(source, kind, writer):
     return paragraph
 
 
+def _whole_paragraph_move_revision(source, kind, move_name, writer):
+    """A whole paragraph moved by Word's own move tracking: the old position keeps the original
+    runs inside `w:moveFrom` (paragraph mark included) and the new one carries them inside
+    `w:moveTo`, both bracketed by range markers sharing `w:name`. Accept All removes the moveFrom
+    copy, Reject All the moveTo copy, so both endpoints stay exact."""
+    paragraph = _whole_paragraph_revision_runs(source, kind, writer)
+    _restore_break_types(paragraph, source if kind == "moveFrom" else None, source if kind == "moveTo" else None)
+    range_attributes = writer.attributes()
+    start = ET.Element(W + kind + "RangeStart", dict(range_attributes, **{W + "name": move_name}))
+    end = ET.Element(W + kind + "RangeEnd", {W + "id": range_attributes[W + "id"]})
+    section = paragraph.find(W + "pPr")
+    paragraph.insert(1 if section is not None else 0, start)
+    paragraph.append(end)
+    return paragraph
+
+
 def _whole_paragraph_revision_runs(source, kind, writer):
     paragraph = _inherit_mc_context(ET.Element(W + "p", dict(source.attrib)),source)
     paragraph_properties = source.find(W + "pPr")
     restoration = None
-    if kind == "del" and source in _MANIFEST_NODE_KEYS:
+    if kind in ("del", "moveFrom") and source in _MANIFEST_NODE_KEYS:
         origin = _MANIFEST_NODE_KEYS[source][1]
         matches = _restore_index("paired-revised", lambda: (entry for decision in _MANIFEST_DECISIONS if decision.get("deletedFormattingPolicy") == "paired-revised" and decision["before"] and decision["after"] for entry in decision.get("wholeRestoreStyles", []))).get(origin, [])
         if len(matches) > 1: raise ValueError("INVALID_COMPARISON_MANIFEST_STYLE_SOURCE")
@@ -1241,14 +1263,14 @@ def _whole_paragraph_revision_runs(source, kind, writer):
             copied.insert(index, _deleted_section_copy(section, _donor_section(section)))
             paragraph.append(copied)
         else:
-            paragraph.append(copy.deepcopy(paragraph_properties) if kind == "ins" else _accepted_copy(paragraph_properties))
+            paragraph.append(copy.deepcopy(paragraph_properties) if kind in ("ins", "moveTo") else _accepted_copy(paragraph_properties))
     _mark_paragraph_end(paragraph, kind, writer)
-    if kind == "ins":
+    if kind in ("ins", "moveTo"):
         tokens, events = _styled_tokens(source, collect_events=True)
     else:
         tokens, events = _styled_tokens(source, collect_events=True)
         if restoration is not None: tokens = _restore_projected_tokens(tokens, 0, restoration["projections"])
-    if kind == "del":
+    if kind in ("del", "moveFrom"):
         cursor=0
         for position in sorted(set(events)|{len(tokens)}):
             if position>cursor:paragraph.extend(_revision_containers(kind,tokens[cursor:position],writer,strip_history=True))
@@ -3312,6 +3334,19 @@ class _PathNodes:
                 stack.extend((child, path + (index,)) for index, child in reversed(list(enumerate(node))))
 
 
+def _blank_cell_paragraph(actual_side, key, length):
+    """True for a blank paragraph that is the direct content of a table cell:
+    `w:tbl > w:tr > w:tc > w:p` addressed by `key`, with the table at `length`."""
+    ref = actual_side.get(key)
+    if ref is None or ref.get("kind") != "p" or (ref.get("rawText") or "").strip() or ref.get("opaqueSignature"):
+        return False
+    if len(key[1]) != length + 3:
+        return False
+    row = actual_side.get((key[0], key[1][:length + 1]), {}).get("kind")
+    cell = actual_side.get((key[0], key[1][:length + 2]), {}).get("kind")
+    return row == "tr" and cell == "tc"
+
+
 def _validate_manifest(before_path, after_path):
     """Validate ownership against raw input, without choosing correspondences."""
     actual = {}
@@ -3490,9 +3525,14 @@ def _validate_manifest(before_path, after_path):
             if owner is None:
                 for length in range(len(key[1]) - 1, 0, -1):
                     ancestor = (key[0], key[1][:length])
-                    if ancestor in structural and structural[ancestor]["kind"] in ("p", "tbl") and owners[side].get(ancestor) is not None:
-                        carrier = owners[side][ancestor]
-                        break
+                    if not (ancestor in structural and structural[ancestor]["kind"] in ("p", "tbl") and owners[side].get(ancestor) is not None):
+                        continue
+                    # A blank paragraph that is the direct content of a table cell is carried by the
+                    # cell, not by the outer table: "nested" here would replace the whole table.
+                    if structural[ancestor]["kind"] == "tbl" and _blank_cell_paragraph(actual[side], key, length):
+                        continue
+                    carrier = owners[side][ancestor]
+                    break
             if carrier is not None:
                 # Text box content moves with its anchoring paragraph (copied or replaced whole); a
                 # table inside a cell has no run-level path, so a paired outer table is replaced whole.
@@ -4399,19 +4439,20 @@ def _manifest_block_groups(before, after, include_tables=True):
                 raise ValueError("UNMAPPED_VISIBLE_XML_NODE")
             result.append(([], [index], {"untracked": True}))
     _balance_blank_paragraphs(before, after, result)
-    # Keep after order. Deletions remain at the source boundary preceding their
-    # next matched source node, rather than being collected at document end, in
-    # their original order.
+    # Keep after order. A one-sided deletion sorts just after the preceding matched anchor so that,
+    # in a gap holding both an unmatched deletion and an unmatched insertion, the deletion is
+    # emitted first (as Word shows `delete → insert`). Pure ordering only; no text is combined.
     matched = sorted((xs[0], ys[0]) for xs, ys, _ in result if xs and ys)
     keys = [x for x, _ in matched]
-    following = [len(after)] * (len(matched) + 1)
-    for index in range(len(matched) - 1, -1, -1):
-        following[index] = min(matched[index][1], following[index + 1])
+    # Cumulative maximum keeps the anchor monotonic even if matched after positions cross.
+    preceding = [-1] * (len(matched) + 1)
+    for index, (_, after_position) in enumerate(matched):
+        preceding[index + 1] = max(preceding[index], after_position)
     def position(item):
         a, b, _ = item
         if b:
             return (b[0], 1, 0)
-        return (following[bisect.bisect_right(keys, a[-1])], 0, a[0])
+        return (preceding[bisect.bisect_left(keys, a[0])], 2, a[0])
     return sorted(result, key=position)
 
 
@@ -4796,8 +4837,61 @@ def _manifest_rewrap(after_blocks, emitted, writer=None, include_formatting=Fals
 
 
 
+def _move_paragraph_eligible(before, after, decision, top_before, top_after):
+    """Only a plain 1:1 moved paragraph whose both versions the ordinary run path can carry is
+    written with `w:moveFrom`/`w:moveTo`. Cells, content controls, fields, bookmarks, objects,
+    existing history and whole-node replacements keep the previous delete/insert fallback."""
+    if _IN_CELL["depth"] != 0:
+        return False
+    if id(before) not in top_before or id(after) not in top_after:
+        return False
+    if before.tag != W + "p" or after.tag != W + "p":
+        return False
+    if decision.get("trackedRepresentation") != "revision" or _is_replaced(decision):
+        return False
+    for node in (before, after):
+        if _has_field_structure(node) or _needs_verbatim_copy(node) or _has_revision_history(node):
+            return False
+        if node.find(W + "pPr/" + W + "sectPr") is not None:
+            return False
+        # Notes and comments travel with their story; a move wrapper would duplicate or strand
+        # their references, so those paragraphs keep the plain delete/insert fallback.
+        if any(_is_note_event(child) or child.tag in (W + "commentReference",) for child in node.iter()):
+            return False
+    return not _is_deleted_in_source(before)
+
+
+def _move_plans(before_blocks, after_blocks, alignment, top_before, top_after, regions, fused, interleaved_groups, writer):
+    """Map the deletion/insertion group of each eligible move to its moveFrom/moveTo emission."""
+    by_decision = {}
+    for group_index, (before_indexes, after_indexes, decision) in enumerate(alignment):
+        if not decision.get("moved") or decision.get("untracked") or decision.get("type") != "paragraph":
+            continue
+        if group_index in regions or group_index in fused or group_index in interleaved_groups:
+            continue
+        by_decision.setdefault(id(decision), []).append(group_index)
+    plans = {}
+    for groups in by_decision.values():
+        deleted = next((group for group in groups if alignment[group][0] and not alignment[group][1]), None)
+        inserted = next((group for group in groups if alignment[group][1] and not alignment[group][0]), None)
+        if deleted is None or inserted is None:
+            continue
+        decision = alignment[deleted][2]
+        if len(decision.get("before", [])) != 1 or len(decision.get("after", [])) != 1:
+            continue
+        before = before_blocks[alignment[deleted][0][0]]
+        after = after_blocks[alignment[inserted][1][0]]
+        if not _move_paragraph_eligible(before, after, decision, top_before, top_after):
+            continue
+        name = writer.next_move_name()
+        plans[deleted] = (before, "moveFrom", name)
+        plans[inserted] = (after, "moveTo", name)
+    return plans
+
+
 def _revision_blocks_impl(before_blocks, after_blocks, include_formatting, writer, include_tables=True):
     global _MANIFEST_ACTIVE_DECISION, _MANIFEST_ACTIVE_COMPARISON
+    original_before_blocks = before_blocks
     original_after_blocks = after_blocks
     before_blocks = _manifest_flat_blocks(before_blocks)
     after_blocks = _manifest_flat_blocks(after_blocks)
@@ -4806,6 +4900,11 @@ def _revision_blocks_impl(before_blocks, after_blocks, include_formatting, write
     regions = _field_regions(before_blocks, after_blocks, alignment)
     fused = _fused_one_sided(before_blocks, after_blocks, alignment, regions, original_after_blocks)
     interleaved, interleaved_groups = _split_gap_blanks(alignment)
+    move_plans = _move_plans(
+        before_blocks, after_blocks, alignment,
+        {id(node) for node in original_before_blocks}, {id(node) for node in original_after_blocks},
+        regions, fused, interleaved_groups, writer,
+    )
     for group_index, (before_indexes, after_indexes, decision) in enumerate(alignment):
         _MANIFEST_ACTIVE_DECISION = decision
         _MANIFEST_ACTIVE_COMPARISON = decision.get("comparisons", [None])[0]
@@ -4832,6 +4931,15 @@ def _revision_blocks_impl(before_blocks, after_blocks, include_formatting, write
             continue
         if decision.get("untracked"):
             revised.extend(_untracked_blocks(after_blocks, after_indexes, decision, writer, include_formatting))
+            continue
+        move = move_plans.get(group_index)
+        if move is not None:
+            # A pair represented by Word's move tracking still spends the decision's whole-node
+            # property actions; each side keeps its own paragraph properties, as a move does.
+            for action in (_MANIFEST or {}).get("propertyActions", []):
+                if action.get("decisionId") == decision.get("id"):
+                    _MANIFEST_PROPERTY_USED.add(action["id"])
+            revised.append(_whole_paragraph_move_revision(move[0], move[1], move[2], writer))
             continue
         group_before = [before_blocks[index] for index in before_indexes]
         group_after = [after_blocks[index] for index in after_indexes]

@@ -25,9 +25,9 @@ def characters(path, reject, part='word/document.xml'):
     with zipfile.ZipFile(path) as archive: root=ET.fromstring(archive.read(part))
     result=[]
     def walk(node):
-        if reject and node.tag==W+'ins' and node.get(W+'author')=='projection-test': return
+        if reject and node.tag in (W+'ins', W+'moveTo') and node.get(W+'author')=='projection-test': return
         if node.tag==W+'tr' and node.find(W+'trPr/'+W+('ins' if reject else 'del')) is not None: return
-        if not reject and node.tag==W+'del': return
+        if not reject and node.tag in (W+'del', W+'moveFrom'): return
         if node.tag==W+'r':
             properties=node.find(W+'rPr')
             signature=tuple(sorted((child.tag.rsplit('}',1)[-1], tuple(sorted(child.attrib.items()))) for child in properties if child.tag!=W+'rPrChange')) if properties is not None else ()
