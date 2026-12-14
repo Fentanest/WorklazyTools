@@ -810,7 +810,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
     const tableMissing = side === "before" ? table.beforeIndex === null : table.afterIndex === null;
     return (
       <div className={documentBlockClasses(item, side, tableMissing, first, last, true)} data-document-side={side} data-document-kind={item.kind} data-missing={tableMissing || undefined} role="cell">
-        <div className={documentMetadataClasses(item)} data-testid="document-block-meta">
+        <div className={documentMetadataClasses(item, true)} data-testid="document-block-meta">
           <small className="sr-only">{location || (side === "before" ? (language === "en" ? "Not in before" : "수정 전에는 없음") : (language === "en" ? "Not in after" : "수정 후에는 없음"))}</small>
           {(item.kind !== "unchanged" || item.moved) && <span className="rounded-md bg-[#f0f0f3]/90 px-1.5 py-1 text-xs font-extrabold text-[#57575e]">{changeKindLabel(item.kind, language)}{item.moved && item.kind !== "moved" ? ` · ${language === "en" ? "Moved" : "이동"}` : ""}</span>}
         </div>
@@ -837,7 +837,7 @@ function DocumentBlock({ item, itemIndex, side, table, scale, foldUnchanged, tar
 
   return (
     <div className={documentBlockClasses(item, side, isMissing, first, last, false)} data-document-side={side} data-document-kind={item.kind} data-document-section={item.section} data-missing={isMissing || undefined} role="cell">
-      <div className={documentMetadataClasses(item)} data-testid="document-block-meta">
+      <div className={documentMetadataClasses(item, false)} data-testid="document-block-meta">
         <small className="sr-only">{location || (side === "before" ? (language === "en" ? "Not in before" : "수정 전에는 없음") : (language === "en" ? "Not in after" : "수정 후에는 없음"))}</small>
         {(item.kind !== "unchanged" || item.moved) && <span className="rounded-md bg-[#f0f0f3]/90 px-1.5 py-1 text-xs font-extrabold text-[#57575e]">{changeKindLabel(item.kind, language)}{item.moved && item.kind !== "moved" ? ` · ${language === "en" ? "Moved" : "이동"}` : ""}</span>}
       </div>
@@ -872,12 +872,16 @@ function documentBlockClasses(item: WordDocumentViewItem, side: "before" | "afte
   );
 }
 
-function documentMetadataClasses(item: WordDocumentViewItem) {
+function documentMetadataClasses(item: WordDocumentViewItem, inTable: boolean) {
   return cn(
-    "pointer-events-none absolute top-1.5 right-2 z-[2] flex justify-end",
-    // Narrow viewports: flow the kind badge above the text instead of
-    // overlaying it, so diff text is never covered (a11y-contrast-20260921 C2).
-    "max-[820px]:static max-[820px]:mb-1",
+    "pointer-events-none z-[2] flex justify-end",
+    // The kind badge lives in the text flow so it can never cover document
+    // text: paragraphs float it into the top-right corner and wrap the first
+    // lines beside it; table blocks keep it on its own line above the table.
+    // Narrow viewports flow it above the text on its own line as well
+    // (a11y-contrast-20260921 C2, compare-badge-20261214).
+    inTable ? "mb-1" : "float-right ml-2",
+    "max-[820px]:float-none max-[820px]:static max-[820px]:mb-1",
     item.kind === "unchanged" && !item.moved && "hidden",
   );
 }

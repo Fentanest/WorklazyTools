@@ -1173,9 +1173,82 @@ async function testWordCompare(page, fixtures, tempDir) {
     || splitParagraph.added.length !== 1 || !splitParagraph.added[0].includes("다만, 관계 법령에 따른 추가 확인")) {
     throw new Error(`Split paragraph was still rendered as a whole replacement: ${JSON.stringify(splitParagraph)}`);
   }
+  await testWordChangeBadgeLayout(page, tempDir);
 
   await testWordFormattingBoundaries(page, fixtures);
   await testWordUnifiedRevisionAuthor(page, fixtures, tempDir);
+}
+
+async function testWordChangeBadgeLayout(page, tempDir) {
+  // A change-kind badge (내용 변경, 추가, …) must never cover the paragraph text
+  // it labels (user report 2026-12-14). The badge used to sit absolutely over the
+  // paragraph's top-right corner; the second paragraph below is long enough that
+  // its first line runs under that corner, which is exactly what was reported.
+  const longBefore = "제8조 비밀유지 의무 발행회사와 인수인은 본 계약의 협상 과정에서 알게 된 상대방의 영업 비밀과 기술 자료를 제3자에게 공개하지 아니하며, 계약이 종료된 후에도 3년 동안 같은 의무를 부담한다.";
+  const longAfter = "제8조 비밀유지 의무 발행회사와 인수인은 본 계약의 협상 과정에서 알게 된 상대방의 영업 비밀과 기술 자료를 제3자에게 공개하지 아니하며, 계약이 종료된 후에도 5년 동안 같은 의무를 부담한다.";
+  const badgeBefore = path.join(tempDir, "badge-before.docx");
+  const badgeAfter = path.join(tempDir, "badge-after.docx");
+  await fs.writeFile(badgeBefore, await createDocx(["바뀌지 않는 첫 문단입니다.", longBefore], "배지 기존 표", "배지 기존 머리말", "배지 기존 메모", false));
+  await fs.writeFile(badgeAfter, await createDocx(["바뀌지 않는 첫 문단입니다.", longAfter], "배지 변경 표", "배지 변경 머리말", "배지 변경 메모", false));
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+  await navigateTo(page, `${koBaseUrl}/tools/document-compare/`);
+  await dropFiles(page, "[data-ui-part=drop-target]", [badgeBefore], 0);
+  await dropFiles(page, "[data-ui-part=drop-target]", [badgeAfter], 1);
+  await page.waitForFunction(() => {
+    const button = document.querySelector("[data-testid='document-action-bar'] [data-ui-component='primary-button']");
+    return button && !button.disabled;
+  });
+  await page.click("[data-testid='document-action-bar'] [data-ui-component='primary-button']");
+  await page.waitForSelector("[data-testid='document-result-card']", { timeout: 240_000 });
+  await page.click("[data-testid='document-view-result']");
+  await page.waitForFunction(() => Array.from(document.querySelectorAll("[data-testid='document-page-view'] [role='row'][data-document-kind]"))
+    .some((row) => row.textContent?.includes("비밀유지 의무")), { timeout: 240_000 });
+  for (const badgeViewportWidth of [1440, 1920]) {
+    await page.setViewport({ width: badgeViewportWidth, height: 1_000, deviceScaleFactor: 1 });
+    await page.waitForFunction((width) => document.documentElement.clientWidth === width, {}, badgeViewportWidth);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const badgeLayout = await page.evaluate(() => {
+      const covered = [];
+      let measured = 0;
+      let targetMeasured = 0;
+      let targetLines = 0;
+      for (const cell of document.querySelectorAll("[data-testid='document-page-view'] [role='cell']")) {
+        const badge = cell.querySelector("[data-testid='document-block-meta'] > span");
+        const paragraph = cell.querySelector(":scope > p");
+        if (!badge || !paragraph) continue;
+        const badgeRect = badge.getBoundingClientRect();
+        if (badgeRect.width < 1 || badgeRect.height < 1) continue;
+        measured += 1;
+        const isTarget = (paragraph.textContent || "").includes("비밀유지 의무");
+        const range = document.createRange();
+        range.selectNodeContents(paragraph);
+        const lineRects = Array.from(range.getClientRects()).filter((rect) => rect.width > 1 && rect.height > 1);
+        if (isTarget) {
+          targetMeasured += 1;
+          targetLines = Math.max(targetLines, lineRects.length);
+        }
+        const hit = lineRects.find((rect) => rect.right > badgeRect.left + 0.5 && rect.left < badgeRect.right - 0.5
+          && rect.bottom > badgeRect.top + 0.5 && rect.top < badgeRect.bottom - 0.5);
+        if (hit) {
+          covered.push({
+            text: (paragraph.textContent || "").slice(0, 24),
+            badge: badge.textContent,
+            badgeRect: [badgeRect.left, badgeRect.top, badgeRect.right, badgeRect.bottom].map(Math.round),
+            textRect: [hit.left, hit.top, hit.right, hit.bottom].map(Math.round),
+          });
+        }
+      }
+      return { covered, measured, targetMeasured, targetLines };
+    });
+    if (badgeLayout.targetMeasured !== 2 || badgeLayout.targetLines < 2) {
+      throw new Error(`The long paragraph did not exercise the badge corner at ${badgeViewportWidth}px: ${JSON.stringify(badgeLayout)}`);
+    }
+    if (badgeLayout.covered.length) {
+      throw new Error(`Change badge covered document text at ${badgeViewportWidth}px: ${JSON.stringify(badgeLayout.covered.slice(0, 4))}`);
+    }
+  }
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => document.documentElement.clientWidth === 1280);
 }
 
 async function testWordFormattingBoundaries(page, fixtures) {
