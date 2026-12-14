@@ -44,11 +44,13 @@ async function position(page, target) {
       return box && { top: box.top, bottom: box.bottom, left: box.left, right: box.right, width: box.width, height: box.height };
     };
     const intro = document.querySelector('[data-ui-component=tool-intro]');
+    const summaryNode = intro?.querySelector(':scope > p');
     const link = [...document.querySelectorAll('[data-ui-component=tool-intro] a')].find(a => a.getAttribute('href') === target && a.getClientRects().length);
     const headers = [...document.querySelectorAll('.wl-topbar,.mobile-header,.app-topbar')].filter(e => e.getClientRects().length);
     return {
       link: rect(link),
-      summary: rect(intro?.querySelector(':scope > p')),
+      summary: rect(summaryNode),
+      summaryVisible: Boolean(summaryNode?.getClientRects().length),
       heading: rect(document.querySelector(target)),
       headerBottom: Math.max(0, ...headers.map(e => e.getBoundingClientRect().bottom)),
       viewport: innerHeight,
@@ -93,7 +95,8 @@ async function check(tool, target, state, width) {
     assert.ok(before.link, 'the guide link is laid out');
     assert.ok(before.link.width > 0 && before.link.height > 0, 'the guide link is visible');
     assert.ok(before.link.top >= before.headerBottom - 1, 'the guide link is not under the fixed header');
-    assert.ok(before.summary && before.link.top >= before.summary.bottom - 1, `the guide link starts below the summary: ${JSON.stringify({ summary: before.summary, link: before.link })}`);
+    assert.equal(before.summaryVisible, false, 'the summary paragraph stays hidden on mobile');
+    assert.equal(before.summary?.height || 0, 0, 'the hidden summary paragraph has no layout box');
     assert.ok(before.scrollWidth <= before.innerWidth + 1, 'no horizontal overflow');
     assert.ok(before.heading, 'the guide heading exists');
     if (width === 390) await page.screenshot({ path: path.join(output, `${id}-header.png`) });
