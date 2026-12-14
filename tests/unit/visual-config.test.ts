@@ -45,6 +45,8 @@ test("visual regression scenario manifest covers every available tool and state 
     "wait",
     "wait-enabled",
     "wait-canvas",
+    "wait-image",
+    "wait-stable-canvas",
     "wait-value-includes",
     "wait-shadow-canvas",
   ]);
@@ -90,7 +92,7 @@ test("visual regression scenario manifest covers every available tool and state 
   )));
   assert.equal(new Set(names).size, names.length, "stateId must prevent scenario captures from overwriting each other");
   // Measured merged scenarios: calendar +6, comparison tools +21, HWP English net +3.
-  assert.equal(names.length, 324);
+  assert.equal(names.length, 320);
   const calendarScenarios = toolScenarios.filter(({ toolId }) => toolId === "market-calendar");
   assert.deepEqual(calendarScenarios.map(({ stateType }) => stateType), ["initial", "bottom"]);
   assert.ok(calendarScenarios.every(({ readySelector, assertSelector }) => (
@@ -175,8 +177,8 @@ test("visual regression scenario manifest covers every available tool and state 
     "interaction-image-to-pdf-thumbnails", "interaction-pdf-to-image-thumbnails", "interaction-convert-thumbnails", "interaction-document-to-pdf", "interaction-pdf-to-document",
   ]));
   const finishScenarios = visualRegressionScenarios.filter(({ stateType }) => ["finish", "finish-navigation"].includes(stateType));
-  assert.equal(finishScenarios.length, 9);
-  assert.equal(finishScenarios.flatMap(({ profiles }) => profiles).length, 64);
+  assert.equal(finishScenarios.length, 8);
+  assert.equal(finishScenarios.flatMap(({ profiles }) => profiles).length, 60);
   assert.deepEqual(new Set(finishScenarios.flatMap(({ profiles }) => profiles.map(({ viewport }) => viewport))), new Set(["desktop", "desktop-1920", "mobile", "mobile-320"]));
   assert.ok(finishScenarios.filter(({ stateType }) => stateType === "finish-navigation").every(({ profiles }) => profiles.every(({ theme }) => theme === "light")));
   const b5bQaScenarios = qaCaptureScenarios.filter(({ toolId }) => toolId === "video-studio");

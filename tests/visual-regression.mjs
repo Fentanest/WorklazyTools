@@ -17,9 +17,11 @@ import { configureVisualClock } from "./visual-regression-clock.mjs";
 import { qaCaptureScenarios, qrBulkQaScenarios, visualRegressionConfig as config } from "./visual-regression.config.mjs";
 import {
   buildVisualStateDistribution,
+  evaluateBaselineSet,
   filterVisualScenarios,
   parseVisualOnly,
   resolveVisualConcurrency,
+  selectUnexpectedBaselines,
 } from "./visual-regression-options.mjs";
 import { buildCaptureMatrix, parseVisualShard, selectVisualShard } from "./visual-regression-matrix.mjs";
 
@@ -79,8 +81,13 @@ if (qaCaptureOnly) {
 }
 const captures = selectVisualShard(buildCaptureMatrix(captureScenarios, config.viewports), visualShard);
 const expectedNames = captures.map(({ name }) => name);
+// Partial runs cannot vouch for baselines belonging to scenarios they never
+// capture. Scope the completeness/orphan check to the selected routes.
+const scopedRouteIds = visualOnly.length > 0 || qrBulkBaselinesOnly
+  ? new Set(captureScenarios.map(({ routeId }) => routeId))
+  : null;
 const captureBatches = buildCaptureBatches(captures, config.environment.maxCapturesPerBrowser);
-const effectiveConcurrency = Math.min(concurrency.value, captureBatches.length);
+const effectiveConcurrency = Math.min(concurrency.value, captureBatches.shared.length + captureBatches.isolated.length);
 let server;
 let serverOutput = [];
 const browsers = new Set();
@@ -99,13 +106,13 @@ try {
     await fs.rm(captureDirectory, { recursive: true, force: true });
     await fs.mkdir(captureDirectory, { recursive: true });
   }
-  if (updateBaselines) await removeUnexpectedBaselines(baselineNames);
+  if (updateBaselines) await removeUnexpectedBaselines(baselineNames, scopedRouteIds);
   if (!externallyManagedBaseUrl) server = await startPreviewServer();
 
   const failures = new Map();
   const infrastructureFailures = [];
   const browserVersions = new Set();
-  await runWithConcurrency(captureBatches, concurrency.value, async (batch) => {
+  const runBatch = async (batch) => {
     let browser;
     const captureTimeoutMs = readPositiveInteger("VISUAL_CAPTURE_TIMEOUT_MS", 600_000);
     const relaunchBatchBrowser = async () => {
@@ -156,14 +163,18 @@ try {
         }
       }
     }
-  });
+  };
+  await runWithConcurrency(captureBatches.shared, concurrency.value, runBatch);
+  // Heavy WASM captures run serially after the shared batches so no other
+  // browser competes with their runtime launch.
+  for (const batch of captureBatches.isolated) await runBatch(batch);
 
   const mode = updateBaselines ? "updated" : "matched";
   if (failures.size || infrastructureFailures.length) {
     const orderedFailures = [...failures].sort(([left], [right]) => left - right).map(([, failure]) => failure);
     throw new Error(`Visual regression failed (${failures.size}/${expectedNames.length} captures, ${infrastructureFailures.length} infrastructure errors):\n${[...orderedFailures, ...infrastructureFailures].join("\n")}\nArtifacts: ${artifactDirectory}`);
   }
-  if (!captureOnly) await assertBaselineSet(baselineNames);
+  if (!captureOnly) await assertBaselineSet(baselineNames, expectedNames, scopedRouteIds);
   const browserVersion = [...browserVersions].join(", ") || "unknown browser";
   console.log(captureOnly
     ? `${qaCaptureOnly ? "Bundle" : "Bulk QR"} local QA captured: ${expectedNames.length} captures, ${browserVersion}.`
@@ -211,10 +222,19 @@ console.log(buildRunReport({
 }));
 
 function buildCaptureBatches(matrix, maxCapturesPerBrowser) {
-  const localeEntries = new Map();
+  // Captures flagged as heavy (the 252 MB Office editor WASM runtime) get a
+  // fresh browser of their own: sharing a renderer with earlier WASM-heavy
+  // captures intermittently stalled the runtime launch during busy runs.
+  const shared = [];
+  const isolated = [];
   matrix.forEach((capture, index) => {
-    if (!localeEntries.has(capture.locale)) localeEntries.set(capture.locale, []);
-    localeEntries.get(capture.locale).push({ capture, index });
+    (capture.scenario.isolatedCapture ? isolated : shared).push({ capture, index });
+  });
+  const localeEntries = new Map();
+  shared.forEach((entry) => {
+    const { locale } = entry.capture;
+    if (!localeEntries.has(locale)) localeEntries.set(locale, []);
+    localeEntries.get(locale).push(entry);
   });
   const batchesByLocale = [...localeEntries].map(([locale, entries]) => {
     const batches = [];
@@ -224,13 +244,15 @@ function buildCaptureBatches(matrix, maxCapturesPerBrowser) {
     return batches;
   });
   const batches = [];
+  const isolatedBatches = [];
   while (batchesByLocale.some((localeBatches) => localeBatches.length > 0)) {
     for (const localeBatches of batchesByLocale) {
       const batch = localeBatches.shift();
       if (batch) batches.push(batch);
     }
   }
-  return batches;
+  for (const entry of isolated) isolatedBatches.push({ locale: entry.capture.locale, entries: [entry] });
+  return { shared: batches, isolated: isolatedBatches };
 }
 
 function readPositiveInteger(name, fallback) {
@@ -412,7 +434,10 @@ async function captureAndCompare(capture, browser) {
     // A top/bottom scroll changes compositor tiles after the earlier layout settle.
     // Capture only after the new viewport has had two paint opportunities.
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const actualBuffer = await page.screenshot({ type: "png", captureBeyondViewport: false });
+    // Capture only a frame that stopped changing: asynchronous image decode,
+    // canvas paints, and late layout shifts otherwise land at random points in
+    // the paint cycle and make pixel comparison flaky.
+    const actualBuffer = await captureStableScreenshot(page);
     if (captureDirectory) {
       await fs.writeFile(path.join(captureDirectory, capture.name), actualBuffer);
     }
@@ -477,6 +502,17 @@ async function captureAndCompare(capture, browser) {
   } finally {
     await page.close();
   }
+}
+
+async function captureStableScreenshot(page) {
+  let previous;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const buffer = await page.screenshot({ type: "png", captureBeyondViewport: false });
+    if (previous && buffer.equals(previous)) return buffer;
+    previous = buffer;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("The page never produced two identical frames; the capture is not deterministic.");
 }
 
 async function applyScenarioFixture(page, fixture) {
@@ -558,6 +594,35 @@ async function performScenarioActions(page, actions, fixture) {
         Object.defineProperty(input, "files", { configurable: true, value: transfer.files });
         input.dispatchEvent(new Event("change", { bubbles: true }));
       }, { bytes: [...bytes], fileName: action.fileName });
+    } else if (action.type === "wait-image") {
+      await page.waitForFunction((selector) => {
+        const image = document.querySelector(selector);
+        return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+      }, {}, action.selector);
+    } else if (action.type === "wait-stable-canvas") {
+      // Canvas-based runtimes (the Office editor's WASM canvas) resize and
+      // repaint after their ready message. Capture only once the intrinsic
+      // size matches the layout size and the pixels have stopped changing.
+      await page.evaluate(async (selector, quietMs, timeoutMs) => {
+        const canvas = document.querySelector(selector);
+        if (!(canvas instanceof HTMLCanvasElement)) throw new Error(`Stable canvas target ${selector} is missing.`);
+        const snapshot = () => `${canvas.width}x${canvas.height}:${canvas.toDataURL("image/png")}`;
+        const deadline = performance.now() + timeoutMs;
+        let previous = "";
+        let stableSince = performance.now();
+        while (performance.now() < deadline) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const laidOut = Math.abs(canvas.width - canvas.getBoundingClientRect().width) <= 1;
+          const current = snapshot();
+          if (!laidOut || current !== previous) {
+            previous = current;
+            stableSince = performance.now();
+            continue;
+          }
+          if (performance.now() - stableSince >= quietMs) return;
+        }
+        throw new Error(`Canvas ${selector} did not settle within ${timeoutMs}ms.`);
+      }, action.selector, action.quietMs ?? 750, action.timeoutMs ?? 60_000);
     } else if (action.type === "wait") {
       await page.waitForSelector(action.selector, { visible: true, timeout: action.timeoutMs });
     } else if (action.type === "wait-enabled") {
@@ -625,6 +690,13 @@ async function performScenarioActions(page, actions, fixture) {
 
 async function uploadScenarioFixture(page, selector, fixture, elementIndex = 0) {
   if (!fixture) throw new Error(`Upload action for ${selector} has no fixture.`);
+  // FileDropZone disables the input while it inspects the previous file. A
+  // synthetic change event sent to a disabled input is dropped, which silently
+  // lost second uploads. Wait until the target input exists and is accepting.
+  await page.waitForFunction((selector, elementIndex) => {
+    const input = document.querySelectorAll(selector)[elementIndex];
+    return input instanceof HTMLInputElement && !input.disabled;
+  }, {}, selector, elementIndex);
   if (fixture.kind === "file" && !fixture.fileName) {
     const inputs = await page.$$(selector);
     const input = inputs[elementIndex];
@@ -718,12 +790,10 @@ function createVisualWav({ durationSeconds, sampleRate }) {
   return buffer;
 }
 
-async function removeUnexpectedBaselines(expected) {
-  const expectedSet = new Set(expected);
+async function removeUnexpectedBaselines(fullExpected, scopedRouteIds = null) {
   const actual = (await fs.readdir(baselineDirectory)).filter((name) => name.endsWith(".png"));
-  await Promise.all(actual
-    .filter((name) => !expectedSet.has(name))
-    .map((name) => fs.unlink(path.join(baselineDirectory, name))));
+  const unexpected = selectUnexpectedBaselines({ actual, fullExpected, scopedRouteIds });
+  await Promise.all(unexpected.map((name) => fs.unlink(path.join(baselineDirectory, name))));
 }
 
 function buildStabilityCss() {
@@ -750,11 +820,9 @@ function buildStabilityCss() {
   `;
 }
 
-async function assertBaselineSet(expected) {
-  const actual = (await fs.readdir(baselineDirectory)).filter((name) => name.endsWith(".png")).sort();
-  const expectedSorted = [...expected].sort();
-  const missing = expectedSorted.filter((name) => !actual.includes(name));
-  const unexpected = actual.filter((name) => !expectedSorted.includes(name));
+async function assertBaselineSet(fullExpected, expected, scopedRouteIds = null) {
+  const actual = (await fs.readdir(baselineDirectory)).filter((name) => name.endsWith(".png"));
+  const { missing, unexpected } = evaluateBaselineSet({ actual, expected, fullExpected, scopedRouteIds });
   if (missing.length || unexpected.length) {
     throw new Error(`Visual baseline set is not reproducible. Missing: ${missing.join(", ") || "none"}. Unexpected: ${unexpected.join(", ") || "none"}.`);
   }

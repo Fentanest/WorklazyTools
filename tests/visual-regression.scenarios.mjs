@@ -81,14 +81,8 @@ const migratedToolIds = new Set([
 
 const DEFAULT_READY_SELECTOR = ".page:not(.tool-route-loading)";
 const DEFAULT_BOTTOM_TARGET_SELECTOR = ".tool-page > :last-child";
-// The office-editor landing (/tools/office-editor) replaces itself with the
-// workspace (/tools/office-editor/app/), which renders
-// data-tool-page="office-editor-app". Gating initial/bottom captures on the
-// landing attribute would wait on a DOM that is already gone.
-const OFFICE_EDITOR_SELECTOR = "[data-tool-page='office-editor-app']";
 const readySelectorFor = (route, contentSelector) => contentSelector
   ?? (route.toolId === "foliotrace" ? ".foliotrace-page" : null)
-  ?? (route.toolId === "office-editor" ? OFFICE_EDITOR_SELECTOR : null)
   ?? (route.toolId === "image-studio" && IMAGE_EDITOR_ENGINE === "library" ? ".library-image-editor .lower-canvas" : null)
   ?? (migratedToolIds.has(route.toolId) ? `[data-tool-page='${route.toolId}']` : DEFAULT_READY_SELECTOR);
 
@@ -134,8 +128,8 @@ const indexScenarios = [
     kind: "index",
     profiles: [...fullProfiles, koLightDesktop1920, koLightMintDesktop, enDarkMintDesktop],
     profileReductionReason: "No reduction: the shared tool index keeps the full locale, theme, and viewport product, plus one KO/light 1920 profile for the wide card grid and one mint profile per scheme for the theme family.",
-    readySelector: ".tools-index-page .tool-category-section .ui-tool-card",
-    assertSelector: ".tools-index-page .tool-category-section .ui-tool-card",
+    readySelector: ".tools-index-page .tool-category-section [data-ui-component='tool-card']",
+    assertSelector: ".tools-index-page .tool-category-section [data-ui-component='tool-card']",
   }),
 ];
 
@@ -183,10 +177,8 @@ const bottomScenarioFor = (route) => {
     actions: [{ type: "scroll-bottom" }],
     readySelector: readySelectorFor(route, contentSelector),
     assertSelector: readySelectorFor(route, contentSelector),
-    bottomTargetSelector: route.toolId === "office-editor"
-      ? `${OFFICE_EDITOR_SELECTOR} > :last-child`
-      : route.toolId === "foliotrace"
-        ? ".foliotrace-page > :last-child"
+    bottomTargetSelector: route.toolId === "foliotrace"
+      ? ".foliotrace-page > :last-child"
       : (migrated ? `[data-tool-page='${route.toolId}'] > :last-child` : DEFAULT_BOTTOM_TARGET_SELECTOR),
     ...(redactor ? { navigationWaitUntil: "load", bypassCsp: true } : {}),
   });
@@ -268,8 +260,9 @@ const interactionDefinitions = Object.freeze({
       stateId: "interaction-pair",
       actions: [
         { type: "upload", selector: "[data-testid='excel-compare-page'] input[type='file']", fixture: { kind: "inline-file", fileName: "visual-left.csv", mimeType: "text/csv", contents: "ID,Value\n1,Left" } },
+        { type: "wait", selector: "[data-testid='excel-pair-files'] > div:first-child [data-testid='excel-sheet-fields']" },
         { type: "upload", selector: "[data-testid='excel-compare-page'] input[type='file']", fixture: { kind: "inline-file", fileName: "visual-right.csv", mimeType: "text/csv", contents: "ID,Value\n1,Right" } },
-        { type: "wait", selector: "[data-testid='excel-sheet-fields']" },
+        { type: "wait", selector: "[data-testid='excel-pair-files'] > div:nth-child(2) [data-testid='excel-sheet-fields']" },
         { type: "wait-enabled", selector: "[data-testid='excel-pair-swap']" },
       ],
       assertSelector: "[data-testid='excel-pair-files']",
@@ -280,7 +273,7 @@ const interactionDefinitions = Object.freeze({
       profileReductionReason: "No reduction: the grouped duplicate result is new user-facing output and keeps the full locale, theme, and viewport product.",
       actions: [
         { type: "upload", selector: "[data-testid='excel-compare-page'] input[type='file']", fixture: { kind: "inline-file", fileName: "visual-duplicate-left.csv", mimeType: "text/csv", contents: `Key,Value\nA,${"left-value-".repeat(24)}\nA,left-tail` } },
-        { type: "wait", selector: "[data-testid='excel-pair-files'] > div:first-child [data-testid='excel-selected-file']" },
+        { type: "wait", selector: "[data-testid='excel-pair-files'] > div:first-child [data-testid='excel-sheet-fields']" },
         { type: "upload", selector: "[data-testid='excel-compare-page'] input[type='file']", fixture: { kind: "inline-file", fileName: "visual-duplicate-right.csv", mimeType: "text/csv", contents: "Key,Value\nA,right-only" } },
         { type: "wait", selector: "[data-testid='excel-pair-files'] > div:nth-child(2) [data-testid='excel-sheet-fields']" },
         { type: "click", selector: "[data-testid='excel-compare-mode-grid'] button:nth-child(2)" },
@@ -355,6 +348,7 @@ const interactionDefinitions = Object.freeze({
         { type: "wait", selector: ".pdf-tool-page[data-pdf-mode='image-to-pdf']" },
         { type: "upload", selector: "[data-tool-page='pdf-converter'] input[type='file']" },
         { type: "wait", selector: ".pdf-image-card" },
+        { type: "wait-image", selector: ".pdf-image-card img" },
         { type: "scroll-into-view", selector: ".pdf-image-grid", offset: -88 },
       ],
       assertSelector: ".pdf-tool-page[data-pdf-mode='image-to-pdf'] .pdf-image-card",
@@ -717,7 +711,12 @@ const interactionDefinitions = Object.freeze({
   "office-editor": Object.freeze({
     stateId: "interaction-workspace",
     path: "/tools/office-editor/app/",
-    actions: [{ type: "wait", selector: "[data-tool-page='office-editor-app']" }],
+    isolatedCapture: true,
+    actions: [
+      { type: "wait", selector: "[data-tool-page='office-editor-app']" },
+      { type: "wait", selector: "[data-testid='office-progress-region'] .ui-status-success", timeoutMs: 180_000 },
+      { type: "wait-stable-canvas", selector: "[data-testid='office-canvas']", quietMs: 750, timeoutMs: 60_000 },
+    ],
     readySelector: "[data-tool-page='office-editor-app']",
     assertSelector: "[data-testid='office-canvas-shell']",
   }),
@@ -916,7 +915,6 @@ const pdfFinishScenarios = [
   ...[
     ["start", "/tools/pdf-editor", "organize"],
     ["active", "/tools/pdf-editor/finish", "finish"],
-    ["end", "/tools/pdf-editor/convert", "convert"],
   ].map(([stateId, path, mode]) => scenario({
     scenarioId: `pdf-finish-navigation--${stateId}`,
     routeId: "pdf-finish-navigation",

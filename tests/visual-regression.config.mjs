@@ -43,6 +43,10 @@ export const visualRegressionConfig = Object.freeze({
       selector: ".global-footer > span:first-child",
       reason: "The copyright year is time-dependent and is not part of the UI migration contract.",
     }),
+    Object.freeze({
+      selector: ".ui-operation-log time",
+      reason: "Elapsed wall-clock milliseconds in OperationProgress logs vary by run speed and are not part of the layout contract.",
+    }),
   ]),
 });
 

@@ -3,9 +3,11 @@ import test from "node:test";
 
 import {
   buildVisualStateDistribution,
+  evaluateBaselineSet,
   filterVisualScenarios,
   parseVisualOnly,
   resolveVisualConcurrency,
+  selectUnexpectedBaselines,
 } from "../visual-regression-options.mjs";
 
 const scenarios = [
@@ -45,4 +47,71 @@ test("QA state distribution counts capture profiles by state type and exact stat
     stateTypes: { bottom: 2, initial: 2, interaction: 1 },
     stateIds: { bottom: 2, initial: 2, "interaction-result": 1 },
   });
+});
+
+const fullExpected = [
+  "excel-compare-empty__initial__ko__light__desktop.png",
+  "excel-compare-empty__bottom__ko__dark__mobile.png",
+  "document-compare-empty__initial__ko__light__desktop.png",
+];
+
+test("a full visual run judges the whole baseline set", () => {
+  const actual = [
+    "excel-compare-empty__initial__ko__light__desktop.png",
+    "orphan__state__ko__light__desktop.png",
+  ];
+  assert.deepEqual(evaluateBaselineSet({ actual, expected: fullExpected, fullExpected }), {
+    missing: [
+      "document-compare-empty__initial__ko__light__desktop.png",
+      "excel-compare-empty__bottom__ko__dark__mobile.png",
+    ],
+    unexpected: ["orphan__state__ko__light__desktop.png"],
+  });
+  assert.deepEqual(selectUnexpectedBaselines({ actual, fullExpected }), ["orphan__state__ko__light__desktop.png"]);
+});
+
+test("a tool-filtered visual run ignores baselines owned by other tools", () => {
+  const actual = [
+    "excel-compare-empty__initial__ko__light__desktop.png",
+    "document-compare-empty__initial__ko__light__desktop.png",
+    "stale-other-tool__state__ko__light__desktop.png",
+  ];
+  const scopedRouteIds = new Set(["excel-compare-empty"]);
+  assert.deepEqual(evaluateBaselineSet({
+    actual,
+    expected: ["excel-compare-empty__initial__ko__light__desktop.png"],
+    fullExpected,
+    scopedRouteIds,
+  }), { missing: [], unexpected: [] });
+});
+
+test("a single-scenario visual run does not flag uncaptured siblings of the same route", () => {
+  const actual = [...fullExpected];
+  assert.deepEqual(evaluateBaselineSet({
+    actual,
+    expected: ["excel-compare-empty__initial__ko__light__desktop.png"],
+    fullExpected,
+    scopedRouteIds: new Set(["excel-compare-empty"]),
+  }), { missing: [], unexpected: [] });
+});
+
+test("a partial visual run still reports missing captures and orphan files inside its scope", () => {
+  const actual = [
+    "excel-compare-empty__bottom__ko__dark__mobile.png",
+    "excel-compare-empty__interaction-removed__ko__light__desktop.png",
+    "document-compare-empty__initial__ko__light__desktop.png",
+  ];
+  const scopedRouteIds = new Set(["excel-compare-empty"]);
+  assert.deepEqual(evaluateBaselineSet({
+    actual,
+    expected: ["excel-compare-empty__initial__ko__light__desktop.png"],
+    fullExpected,
+    scopedRouteIds,
+  }), {
+    missing: ["excel-compare-empty__initial__ko__light__desktop.png"],
+    unexpected: ["excel-compare-empty__interaction-removed__ko__light__desktop.png"],
+  });
+  assert.deepEqual(selectUnexpectedBaselines({ actual, fullExpected, scopedRouteIds }), [
+    "excel-compare-empty__interaction-removed__ko__light__desktop.png",
+  ]);
 });

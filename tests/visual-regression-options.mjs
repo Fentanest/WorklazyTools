@@ -40,6 +40,43 @@ export function filterVisualScenarios(scenarios, terms) {
   ));
 }
 
+// A partial run (VISUAL_ONLY / basis-only mode) cannot judge the whole
+// checked-in baseline set: other tools legitimately hold scenarios that this
+// run does not capture. Scope the completeness check to the selected routes
+// and only treat extras under those routes as orphans.
+const scopedPrefixes = (scopedRouteIds) => [...scopedRouteIds].map((routeId) => `${routeId}__`);
+
+export function evaluateBaselineSet({ actual, expected, fullExpected, scopedRouteIds = null }) {
+  const actualSet = new Set(actual);
+  if (!scopedRouteIds) {
+    const fullExpectedSet = new Set(fullExpected);
+    return Object.freeze({
+      missing: fullExpected.filter((name) => !actualSet.has(name)).sort(),
+      unexpected: actual.filter((name) => !fullExpectedSet.has(name)).sort(),
+    });
+  }
+  const prefixes = scopedPrefixes(scopedRouteIds);
+  const fullExpectedSet = new Set(fullExpected);
+  return Object.freeze({
+    missing: expected.filter((name) => !actualSet.has(name)).sort(),
+    unexpected: actual
+      .filter((name) => prefixes.some((prefix) => name.startsWith(prefix)) && !fullExpectedSet.has(name))
+      .sort(),
+  });
+}
+
+export function selectUnexpectedBaselines({ actual, fullExpected, scopedRouteIds = null }) {
+  if (!scopedRouteIds) {
+    const fullExpectedSet = new Set(fullExpected);
+    return actual.filter((name) => !fullExpectedSet.has(name)).sort();
+  }
+  const prefixes = scopedPrefixes(scopedRouteIds);
+  const fullExpectedSet = new Set(fullExpected);
+  return actual
+    .filter((name) => prefixes.some((prefix) => name.startsWith(prefix)) && !fullExpectedSet.has(name))
+    .sort();
+}
+
 export function buildVisualStateDistribution(scenarios) {
   const stateTypes = new Map();
   const stateIds = new Map();
