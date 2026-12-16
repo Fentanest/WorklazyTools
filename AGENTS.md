@@ -9,7 +9,7 @@
 | 역할 | 모델 |
 |---|---|
 | 부총괄: 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고. 어려운 작업은 직접 수정 | Neon `gemini-4-neon-high` |
-| 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | Neon `gemini-4-neon-high`(`neon-ops`), 한도 시 Opus(`opus-ops`) |
+| 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | Neon `gemini-4-neon-high`(`neon-ops`), 한도면 총괄에게 알리고 기다림(다른 모델 대리 없음) |
 | 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | 2027-01-09 까지: Neon 구현(`opencode/google-ai-plan/gemini-4-neon`, 1순위·적극 사용, 부총괄·운영·대리·계획 검토 Neon과 별도 세션·역할) → DeepSeek(`opencode-go/deepseek-v4.1-flash`) → Hy4Flash(`opencode-go/hy4-flash`, 병렬·보조). 2027-01-10 부터 D9 순서(DeepSeek 우선, 여러 일을 병렬로 할 때 Hy4Flash도 함께)로 복귀. 모두 항상 thinking `high`로 호출 |
 | Neon이 직접 고친 것의 검수, 디자인 | Opus `claude-opus-5-5` |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Neon(계획 검토) `gemini-4-neon-high`(2026-12-05 사용자 결정: 구 Astra 역할 실행 모델을 Neon 값으로) |

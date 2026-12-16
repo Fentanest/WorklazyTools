@@ -21,7 +21,7 @@
 | DeepSeek | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | 구현(2027-01-09 까지 2순위, 2027-01-10 부터 우선 배정). 여러 일을 병렬로 할 때 Hy4Flash 와 함께 |
 | Hy4Flash | `opencode/opencode-go/hy4-flash` | `build` | `high` | 구현(병렬·보조, 여러 일을 병렬로 할 때 함께). 모델은 hy4-flash 이며 실제 ID 를 `hy4flash_runtime_id` 와 대조한다. Hy4Flash 는 OpenCode 로 띄운다 |
 | Neon(계획 검토) | `antigravity/gemini-4-neon-high` | `full-access` | — | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계의 원인·설계 검토(`neon-plan-<작업>`) |
-| Opus | `claude/claude-opus-5-5` | `bypassPermissions` | (기본) | Neon 이 직접 고친 것의 검수(`opus-review-<작업>`), 디자인, 운영 전용 Neon 한도 시 운영 조작(`opus-ops`) |
+| Opus | `claude/claude-opus-5-5` | `bypassPermissions` | (기본) | Neon 이 직접 고친 것의 검수(`opus-review-<작업>`), 디자인 |
 | Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 조사 담당은 Hydrogen 하나(2026-12-05 사용자 결정). 실제 한도 초과면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다 |
 | Fable | `claude/claude-fable-5-2` | `auto` | (기본) | 필요할 때만 자문. 검수·구현을 대신하지 않는다 |
 
@@ -76,7 +76,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 7. 하위 작업자를 archive 하고 그 작업 공간을 정리한 뒤 worktree 와 임시 파일을 지우고, 보고서를 마무리해 총괄에게 알린다.
 
 **운영 전용 Neon(`neon-ops`)**
-- 총괄이 띄운다. 설치·서비스 조작·재판독·운영 실행 확인은 이 세션만 한다. 받은 요청을 순서대로 하고 결과(로그·상태·통과 여부)를 요청한 쪽과 총괄에게 보고한다. 한도에 걸리면 총괄이 `opus-ops`(Opus)를 띄워 같은 일을 맡긴다.
+- 총괄이 띄운다. 설치·서비스 조작·재판독·운영 실행 확인은 이 세션만 한다. 받은 요청을 순서대로 하고 결과(로그·상태·통과 여부)를 요청한 쪽과 총괄에게 보고한다. 한도에 걸리면 다른 모델로 넘기지 않고 총괄에게 알리고 재충전까지 기다린다(2026-12-16 사용자 결정 — `opus-ops` 폐지).
 
 **대리(임시) 총괄 Neon(`neon-deputy`)**
 - Claude 총괄이 없을 때 띄운다. `.team/HANDOFF.md`·`ledger.md` 를 읽고 실제 상태와 대조한 뒤 위 「총괄」 순서를 그대로 한다. 자기가 검수한 묶음은 자기가 감사하지 않는다. Claude 총괄이 돌아오면 `HANDOFF.md` 로 인계한다.
@@ -93,7 +93,7 @@ Sonnet(`claude/claude-sonnet-5-5`)은 2026-11-28 사용자 결정으로 표에�
 - 기동 직후 꺼지거나 빈 결과면 `get_agent_activity`·agy 로그로 원인(인증·한도·모델 ID·신뢰 질문)을 확인하고, 고칠 수 있는 원인을 고친 뒤 같은 값으로 한 번만 다시 띄운다.
 - **Gemini 쿼터 확인(2026-11-29 사용자 지시, safetyreport·mytradingdesk 와 같음):** Neon·Hydrogen 세션이 「Individual quota reached … Resets in …」로 멈추면 그 문구만 믿고 며칠 못 쓴다고 판단하지 않는다. 먼저 `cd /tmp && agy -p "/usage"` 로 실제 남은 양을 본다(모델 호출 없음, 쿼터를 쓰지 않음). 출력의 `Gemini Models  Five Hour Limit Remaining  <%>  <재충전 UTC>` 와 `Gemini Models  Weekly Limit Remaining  <%>  <재충전 UTC>` 두 줄로 5시간 한도와 주간 한도를 나눠 원장에 적는다.
   - 둘 다 남았는데 세션만 쿼터 오류면 그 세션이 잘못된 쿼터 오류에 갇힌 것이다(11-29 실측: 5시간 77~88%·주간 19~21% 남았는데 Paseo 세션들이 「Resets in 102h」). 그 세션을 정리하고 **같은 모델로 새 세션**을 띄워 보고서·진행 상황을 인계한다. 다른 모델로 바꾸지 않는다.
-  - 실제로 0% 면 그 한도의 재충전 시각까지(5시간 한도면 몇 시간, 주간 한도면 그 날짜) 기다리고, 그동안은 「한도」 규칙대로 총괄이 Neon 몫을 하고 전용 세션은 Opus(`opus-ops`)가 맡는다. 조사는 Hydrogen 하나이며, 0% 면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다. Gemini 모델(Neon·Hydrogen)은 같은 계정 쿼터를 함께 쓴다.
+  - 실제로 0% 면 그 한도의 재충전 시각까지(5시간 한도면 몇 시간, 주간 한도면 그 날짜) 기다리고, 그동안은 「한도」 규칙대로 총괄이 Neon 몫을 하고, 운영 전용 세션은 다른 모델로 대신하지 않고 기다린다(2026-12-16 `opus-ops` 폐지). 조사는 Hydrogen 하나이며, 0% 면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다. Gemini 모델(Neon·Hydrogen)은 같은 계정 쿼터를 함께 쓴다.
   - Gemini 계정은 다른 프로젝트 총괄과 함께 쓴다. Neon 을 여러 개 띄우기 전에 주간 잔량을 확인한다.
 
 ## 1. 실행 유형과 worktree
