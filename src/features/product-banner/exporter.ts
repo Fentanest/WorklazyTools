@@ -21,9 +21,11 @@ export const exportHelp = {
 /** Reserve space at 320px for wrapped footer text, controls and the configured visible rows. */
 export function defaultFrameHeight(model: BannerDisplayModel): number {
   const s = model.settings;
-  const details = (s.showName ? 50 : 0) + (s.showPrice ? 50 : 0) + (s.showDiscount ? 25 : 0);
-  const card = s.imageHeight + details + (s.showButton ? 60 : 0) + 40;
-  const row = ["slim", "vertical"].includes(s.design) ? Math.max(s.imageHeight, details, s.showButton ? 60 : 0) + 24 : card;
+  const details = (s.showName ? (s.showButton ? 50 : 72) : 0) + (s.showPrice ? 50 : 0) + (s.showDiscount ? 25 : 0);
+  const cardPhoto = s.imageHeight + (s.showButton ? 0 : s.showName ? 32 : 52);
+  const card = cardPhoto + details + (s.showButton ? 60 : 0) + 40;
+  const rowPhoto = s.imageHeight + (s.showButton ? 0 : 20);
+  const row = ["slim", "vertical"].includes(s.design) ? Math.max(rowPhoto, details, s.showButton ? 60 : 0) + 24 : card;
   const rows = s.design === "vertical" ? Math.min(model.products.length, s.visibleCount) : s.design === "grid" ? Math.min(model.products.length, s.gridRows) : 1;
   const footer = 100 + Math.ceil(s.affiliateNotice.length / 24) * 18 + (model.fileBasedInformation ? 36 : 0);
   return Math.min(2400, Math.max(s.iframeHeight, Math.ceil(row * rows + footer + 90)));

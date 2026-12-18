@@ -18,7 +18,7 @@ const layoutDefaults = {
 } as const;
 export function createDefaultSettings(language: BannerLanguage, design: DesignId = "photo-strip"): BannerSettings {
   return validateSettings({ design, ...layoutDefaults[design], width: 1030, gridPreset: "2x2", gridColumns: 2, gridRows: 2,
-    showName: true, showPrice: true, showDiscount: true, showButton: true, colors: { background: "#ffffff", text: "#172033", accent: "#2563eb", border: "#d5dbe5" },
+    showName: true, showPrice: true, showDiscount: true, showButton: false, colors: { background: "#ffffff", text: "#172033", accent: "#2563eb", border: "#d5dbe5" },
     theme: "auto", intervalSeconds: 5, moveBy: "one", language, advertisingLabel: true,
     affiliateNotice: DEFAULT_AFFILIATE_NOTICES[language], autoHeight: true });
 }

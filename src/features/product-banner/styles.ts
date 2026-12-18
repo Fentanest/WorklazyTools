@@ -31,8 +31,15 @@ export const bannerCss = `
 .wlpb-v1-slim .wlpb-v1-footer{grid-column:1/-1}
 .wlpb-v1-slim .wlpb-v1-item,.wlpb-v1-vertical .wlpb-v1-item{display:flex;align-items:center;gap:12px}
 .wlpb-v1-slim .wlpb-v1-link,.wlpb-v1-vertical .wlpb-v1-link{flex:1;flex-direction:row;align-items:center;height:auto}
+.wlpb-v1-slim .wlpb-v1-details,.wlpb-v1-vertical .wlpb-v1-details{flex:1}
 .wlpb-v1-slim .wlpb-v1-photo,.wlpb-v1-vertical .wlpb-v1-photo{width:var(--wlpb-image-height);max-width:35%}
 .wlpb-v1-slim .wlpb-v1-link[data-wlpb-cta],.wlpb-v1-vertical .wlpb-v1-link[data-wlpb-cta]{flex:0 1 auto}
+.wlpb-v1-root[data-wlpb-button="false"] .wlpb-v1-name{-webkit-line-clamp:3;max-height:4.5em}
+.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-photo-strip .wlpb-v1-photo,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-product-card .wlpb-v1-photo,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-grid .wlpb-v1-photo{height:calc(var(--wlpb-image-height) + 32px)}
+.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-photo-strip .wlpb-v1-link:not(:has(.wlpb-v1-name)) .wlpb-v1-photo,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-product-card .wlpb-v1-link:not(:has(.wlpb-v1-name)) .wlpb-v1-photo,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-grid .wlpb-v1-link:not(:has(.wlpb-v1-name)) .wlpb-v1-photo{height:calc(var(--wlpb-image-height) + 52px)}
+.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-product-card .wlpb-v1-name,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-grid .wlpb-v1-name{height:4.5em}
+.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-slim .wlpb-v1-photo,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-vertical .wlpb-v1-photo{width:calc(var(--wlpb-image-height) + 20px);height:calc(var(--wlpb-image-height) + 20px);max-width:40%}
+.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-slim .wlpb-v1-link:has(.wlpb-v1-details:empty) .wlpb-v1-photo,.wlpb-v1-root[data-wlpb-button="false"].wlpb-v1-vertical .wlpb-v1-link:has(.wlpb-v1-details:empty) .wlpb-v1-photo{width:100%;max-width:100%}
 .wlpb-v1-vertical .wlpb-v1-list{display:flex;flex-direction:column;overflow:visible}
 .wlpb-v1-vertical{max-width:min(var(--wlpb-width),420px)}
 .wlpb-v1-vertical .wlpb-v1-item{flex:auto;border-bottom:1px solid var(--wlpb-line);padding-bottom:12px}

@@ -40,13 +40,19 @@ for (const design of DESIGN_IDS) test(`export ${design}: four outputs, exact lin
   for (const html of [output.html, frame.getAttribute("srcdoc")!, output.standalone]) {
     const dom = new JSDOM(html), d = dom.window.document;
     assert.equal(d.querySelector("[data-wlpb-root]")!.getAttribute("lang"), p.settings.language);
+    assert.equal(d.querySelector("[data-wlpb-root]")!.getAttribute("data-wlpb-button"), "false");
     assert.deepEqual([...d.querySelectorAll("li a:not([data-wlpb-cta])")].map((a) => a.getAttribute("href")), p.products.map((p) => p.promotionUrl));
-    assert.deepEqual([...d.querySelectorAll("li a[data-wlpb-cta]")].map((a) => a.getAttribute("href")), p.products.map((p) => p.promotionUrl));
+    assert.deepEqual([...d.querySelectorAll("li a[data-wlpb-cta]")].map((a) => a.getAttribute("href")), []);
     assert.equal(d.querySelectorAll("footer .wlpb-v1-source").length, 1);
     assert.equal(d.querySelector("footer a")!.getAttribute("rel"), "nofollow noopener");
     assert.doesNotMatch(html, /react|xlsx|gtag|googletagmanager|adsbygoogle|coupang|naver[\s._-]*wcs|<script\b[^>]*\bsrc\s*=|blob:/iu);
     dom.window.close();
   }
+  const withButton = exportBanner({ ...p, settings: { ...p.settings, showButton: true } }, runtime);
+  const withButtonDom = new JSDOM(withButton.standalone), wbd = withButtonDom.window.document;
+  assert.equal(wbd.querySelector("[data-wlpb-root]")!.getAttribute("data-wlpb-button"), "true");
+  assert.deepEqual([...wbd.querySelectorAll("li a[data-wlpb-cta]")].map((a) => a.getAttribute("href")), p.products.map((p) => p.promotionUrl));
+  withButtonDom.window.close();
   assert.equal(JSON.parse(output.json).products[0].promotionUrl, p.products[0].promotionUrl);
   for (const key of ["html", "iframe", "standalone", "json"] as const) assert.equal(output.bytes[key], Buffer.byteLength(output[key]));
   assert.equal(output.productCount, 7); assert.equal(output.largeOutput, false); outer.window.close();

@@ -122,10 +122,10 @@ test("undo is bounded, no-op changes do not fill it and large appends reject wit
 });
 for (const design of DESIGN_IDS) test(`settings: ${design} defaults, language, constrained layout and immutable patches`, () => {
   const defaults = createDefaultSettings("en", design); assert.equal(defaults.design, design); assert.equal(defaults.language, "en");
-  assert.equal(defaults.intervalSeconds, 5); assert.equal(defaults.showPrice, true); assert.equal(defaults.showDiscount, true); assert.equal(defaults.showName, true); assert.equal(defaults.showButton, true); assert.equal(defaults.autoHeight, true); assert.equal(defaults.advertisingLabel, true);
+  assert.equal(defaults.intervalSeconds, 5); assert.equal(defaults.showPrice, true); assert.equal(defaults.showDiscount, true); assert.equal(defaults.showName, true); assert.equal(defaults.showButton, false); assert.equal(defaults.autoHeight, true); assert.equal(defaults.advertisingLabel, true);
   assert.equal(defaults.autoPlay, true);
   assert.equal(defaults.affiliateNotice, DEFAULT_AFFILIATE_NOTICES.en);
-  if (design === "photo-strip") { assert.equal(defaults.visibleCount, 4); assert.equal(defaults.showName, true); assert.equal(defaults.showButton, true); }
+  if (design === "photo-strip") { assert.equal(defaults.visibleCount, 4); assert.equal(defaults.showName, true); assert.equal(defaults.showButton, false); }
   const updated = updateSettings(defaults, { visibleCount: 6, gridPreset: "3x2", gridColumns: 6, gridRows: 9, autoPlay: true });
   assert.equal(updated.visibleCount, design === "slim" ? 1 : 6); assert.equal(updated.gridColumns, 3); assert.equal(updated.gridRows, 2);
   assert.equal(defaults.visibleCount, createDefaultSettings("en", design).visibleCount);

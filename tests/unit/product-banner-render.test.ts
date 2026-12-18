@@ -44,6 +44,9 @@ for (const design of DESIGN_IDS) test(`${design}: all ordered products, distinct
   assert.deepEqual([...d.querySelectorAll("li")].map((p) => p.getAttribute("data-wlpb-index")), ["0", "1", "2", "3", "4", "5", "6"]);
   assert.ok(d.querySelector(`.wlpb-v1-${design}`));
   assert.equal(d.querySelector("[data-wlpb-root]")!.getAttribute("lang"), "ko");
+  assert.equal(d.querySelector("[data-wlpb-root]")!.getAttribute("data-wlpb-button"), "false");
+  assert.equal(d.querySelectorAll("[data-wlpb-cta]").length, 0);
+  assert.ok(css.includes('[data-wlpb-button="false"]'));
   for (const [i, item] of [...d.querySelectorAll("li")].entries()) {
     assert.equal(item.querySelector("img")!.getAttribute("src"), model.products[i].imageUrl);
     assert.equal(item.querySelector("a")!.getAttribute("href"), model.products[i].promotionUrl);

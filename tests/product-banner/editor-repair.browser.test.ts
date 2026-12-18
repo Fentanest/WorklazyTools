@@ -124,7 +124,8 @@ for (const language of ["ko", "en"] as const) test(`keyboard drafts, bounds, blu
 
 test("new defaults, saved false and mixed display choices survive design switches and JSON reload", async () => {
   const page = await open(); const text = uiMessages.en; await advanced(page, "en");
-  for (const key of ["showName", "showPrice", "showDiscount", "showButton"] as const) assert.equal(await page.getByLabel(text.controls[key], { exact: true }).isChecked(), true);
+  for (const key of ["showName", "showPrice", "showDiscount"] as const) assert.equal(await page.getByLabel(text.controls[key], { exact: true }).isChecked(), true);
+  assert.equal(await page.getByLabel(text.controls.showButton, { exact: true }).isChecked(), false);
   assert.equal(await page.getByLabel(text.autoHeight, { exact: true }).isChecked(), true); assert.equal(await page.getByLabel(text.play, { exact: true }).isChecked(), true);
   await load(page, "en", "photo-strip", true);
   for (const design of DESIGN_IDS) {
@@ -162,9 +163,9 @@ for (const language of ["ko", "en"] as const) for (const design of DESIGN_IDS) t
     assert.equal(await frame.locator('.wlpb-v1-source').getAttribute("target"), "_blank");
     assert.equal(await frame.locator('.wlpb-v1-ad').textContent(), language === "ko" ? "광고" : "Ad");
     assert.equal(await frame.locator('.wlpb-v1-name').count(), 3); assert.equal(await frame.locator('.wlpb-v1-prices').count(), 3);
-    assert.equal(await frame.locator('.wlpb-v1-discount').count(), 3); assert.equal(await frame.locator('[data-wlpb-cta]').count(), 3);
-    for (const selector of ['li a:not([data-wlpb-cta])', 'li a[data-wlpb-cta]'])
-      assert.deepEqual(await frame.locator(selector).evaluateAll((links) => links.map((a) => a.getAttribute("href"))), project.products.map((p) => p.promotionUrl));
+    assert.equal(await frame.locator('.wlpb-v1-discount').count(), 3); assert.equal(await frame.locator('[data-wlpb-cta]').count(), 0);
+    assert.equal(await frame.locator('[data-wlpb-root]').getAttribute('data-wlpb-button'), 'false');
+    assert.deepEqual(await frame.locator('li a:not([data-wlpb-cta])').evaluateAll((links) => links.map((a) => a.getAttribute("href"))), project.products.map((p) => p.promotionUrl));
   }
   const downloaded = await standalone(page, "en"), dom = new JSDOM(downloaded);
   assert.equal(dom.window.document.querySelector("[data-wlpb-root]")!.getAttribute("lang"), language);
