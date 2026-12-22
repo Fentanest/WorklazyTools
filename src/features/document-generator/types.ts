@@ -1,10 +1,11 @@
 import type { SpreadsheetBookData } from '../spreadsheet-core/inputAdapter.ts';
 import type { SafeFileName } from '../../utils/fileNameSafety.ts';
 
-export const GENERATOR_DATA_FORMATS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'spreadsheetml', 'csv'] as const;
+export const GENERATOR_DATA_FORMATS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'spreadsheetml', 'csv', 'ods'] as const;
+export type GeneratorTemplateFormat = 'docx' | 'hwpx';
 export type GeneratorLanguage = 'ko' | 'en';
 export type GeneratorErrorCode = 'CANCELED' | 'BUSY' | 'DISPOSED' | 'UNSUPPORTED_DATA' | 'DAMAGED_DATA'
-  | 'UNSUPPORTED_TEMPLATE' | 'DAMAGED_TEMPLATE' | 'UNSUPPORTED_TAG' | 'MISSING_MAPPING' | 'INVALID_ALIAS'
+  | 'ENCRYPTED_TEMPLATE' | 'UNSUPPORTED_TEMPLATE' | 'DAMAGED_TEMPLATE' | 'UNSUPPORTED_TAG' | 'MISSING_MAPPING' | 'INVALID_ALIAS'
   | 'INVALID_SELECTION' | 'CELL_ERROR' | 'MISSING_CACHE' | 'INVALID_VALUE' | 'INVALID_NAME' | 'NAME_COLLISION'
   | 'STORAGE_LIMIT' | 'STORAGE_WRITE' | 'STORAGE_READ' | 'GENERATION_FAILED' | 'EXPORT_FAILED' | 'NO_RESULTS';
 export interface GeneratorSource { id: string; fileName: string; book: SpreadsheetBookData }
@@ -25,7 +26,7 @@ export interface GeneratorRow extends RowOrigin {
   fileName?: SafeFileName;
   error?: GeneratorErrorCode;
 }
-export interface GeneratorTemplate { file: File; variables: readonly string[] }
+export interface GeneratorTemplate { file: File; format: GeneratorTemplateFormat; variables: readonly string[] }
 export interface GeneratorPlan { template: GeneratorTemplate; rows: readonly GeneratorRow[] }
 export interface GeneratorManifestRow extends RowOrigin {
   id: string; fileName: string; status: GeneratorRowStatus; bytes: number; error?: GeneratorErrorCode;

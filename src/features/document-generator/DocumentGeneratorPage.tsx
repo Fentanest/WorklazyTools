@@ -1,12 +1,16 @@
 import { ToolIntro } from "../../components/ToolIntro";
 import { acceptsFile } from "../../app/fileAccepts";
+import { openInIsolatedTool } from "../../app/openInIsolatedTool";
+import { withSiteBasePath } from "../../app/siteBasePath";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
-import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
+import { clearUnsavedWork, setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
 import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
-import { Download, FileText, Package, Play, RotateCcw, Sparkles, X } from 'lucide-react';
+import { localizedPath } from "../../i18n/languages";
+import { Download, FileOutput, FileText, Package, Play, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useMemoryHandoff } from "../../components/AppShell";
 import { OperationProgress } from '../../components/OperationProgress';
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { FileDropZone, PageHeader, PrimaryButton, formatBytes } from '../../components/ui';
@@ -16,11 +20,14 @@ import { useOperationProgress } from '../../hooks/useOperationProgress';
 import { createDocumentGeneratorClient } from './client';
 import { GeneratorError, generatorMessage } from './errors';
 import { buildLivePreview, previewVariables, type LivePreviewResult, type LivePreviewSelection } from './livePreview';
-import { createSampleGeneratorSet } from './sampleSet';
-import type { GeneratorDownload, GeneratorPlan, GeneratorSelection, GeneratorSnapshot, GeneratorSource } from './types';
+import { switchGeneratorNameExtension } from './names';
+import { createSampleGeneratorSet, createSampleHwpxGeneratorSet, createSampleHwpxTemplate } from './sampleSet';
+import type { GeneratorDownload, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplateFormat } from './types';
 
-const DATA_ACCEPT = '.xlsx,.xlsm,.xls,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,text/csv';
-const DOCX_ACCEPT = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const DATA_ACCEPT = '.xlsx,.xlsm,.xls,.xlsb,.csv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,text/csv,application/vnd.oasis.opendocument.spreadsheet';
+const TEMPLATE_ACCEPT = '.docx,.hwpx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/hwp+zip';
+const PDF_HANDOFF_MAX = 20;
+const PDF_HANDOFF_PATH = '/tools/pdf-converter/document-to-pdf/';
 type SelectionDraft = { sheetName: string; headerRow: number; variableColumns: Record<string, number>; explicitUnmapped: string[] };
 type LooseT = (key: string, options?: Record<string, unknown>) => string;
 
@@ -33,6 +40,7 @@ export function DocumentGeneratorPage() {
   const { t, i18n } = useTranslation(['features', 'common']);
   const tr = t as unknown as LooseT;
   const language = i18n.language.startsWith('en') ? 'en' : 'ko';
+  const handoffSender = useMemoryHandoff();
   const clientRef = useRef<ReturnType<typeof createDocumentGeneratorClient> | null>(null);
   if (!clientRef.current) clientRef.current = createDocumentGeneratorClient();
   const client = clientRef.current;
@@ -44,6 +52,7 @@ export function DocumentGeneratorPage() {
   const [snapshot, setSnapshot] = useState<GeneratorSnapshot>(() => client.snapshot());
   const [dataFiles, setDataFiles] = useState<File[]>([]);
   const [templateFile, setTemplateFile] = useState<File>();
+  const [templateFormat, setTemplateFormat] = useState<GeneratorTemplateFormat>('docx');
   const [templateVariables, setTemplateVariables] = useState<readonly string[]>([]);
   const [sources, setSources] = useState<GeneratorSource[]>([]);
   const [sourceFailures, setSourceFailures] = useState<Array<{ index: number; code: string }>>([]);
@@ -197,12 +206,15 @@ export function DocumentGeneratorPage() {
     try {
       await client.reset(); if (!currentIntake()) return false;
       const inspected = await client.inspectTemplate(file); if (!currentIntake()) return false;
-      setTemplateFile(file); setTemplateVariables(inspected.variables);
-      const variables = safePreviewVariables(previewVariables, inspected.variables, namePattern);
+      const otherFormat: GeneratorTemplateFormat = inspected.format === 'hwpx' ? 'docx' : 'hwpx';
+      const nextPattern = switchGeneratorNameExtension(namePattern, otherFormat, inspected.format);
+      setTemplateFile(file); setTemplateFormat(inspected.format); setTemplateVariables(inspected.variables);
+      if (nextPattern !== namePattern) setNamePattern(nextPattern);
+      const variables = safePreviewVariables(previewVariables, inspected.variables, nextPattern);
       setDrafts(current => remapDrafts(current, sources, variables));
       if (!context && handoff.notReceived) handoff.dismiss();
       return true;
-    } catch (error) { if (currentIntake()) { setTemplateFile(undefined); setTemplateVariables([]); setMessage(errorText(error)); } return false; }
+    } catch (error) { if (currentIntake()) { setTemplateFile(undefined); setTemplateFormat('docx'); setTemplateVariables([]); setMessage(errorText(error)); } return false; }
     finally { if (currentIntake()) setPending(false); }
   };
 
@@ -215,7 +227,7 @@ export function DocumentGeneratorPage() {
       const inspected = await client.inspectTemplate(sampleSet.template);
       const loaded = await client.loadSources([sampleSet.data]);
       const variables = safePreviewVariables(previewVariables, inspected.variables, sampleSet.pattern);
-      setTemplateFile(sampleSet.template); setTemplateVariables(inspected.variables);
+      setTemplateFile(sampleSet.template); setTemplateFormat('docx'); setTemplateVariables(inspected.variables);
       setDataFiles([sampleSet.data]); setSources(loaded); setSourceFailures([]);
       setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
       setNamePattern(sampleSet.pattern);
@@ -223,6 +235,37 @@ export function DocumentGeneratorPage() {
       setLiveMessage(tr('features:documentGenerator.sample.loaded'));
     } catch (error) { setMessage(errorText(error)); }
     finally { setPending(false); }
+  };
+
+  const loadSampleHwpxSet = async () => {
+    if (busy) return;
+    setPending(true); setMessage(''); setLiveMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
+    try {
+      const sampleSet = await createSampleHwpxGeneratorSet(language);
+      await client.reset();
+      const inspected = await client.inspectTemplate(sampleSet.template);
+      const loaded = await client.loadSources([sampleSet.data]);
+      const variables = safePreviewVariables(previewVariables, inspected.variables, sampleSet.pattern);
+      setTemplateFile(sampleSet.template); setTemplateFormat('hwpx'); setTemplateVariables(inspected.variables);
+      setDataFiles([sampleSet.data]); setSources(loaded); setSourceFailures([]);
+      setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
+      setNamePattern(sampleSet.pattern);
+      setMessage('');
+      setLiveMessage(tr('features:documentGenerator.sample.hwpxLoaded'));
+    } catch (error) { setMessage(errorText(error)); }
+    finally { setPending(false); }
+  };
+
+  const downloadSampleHwpx = async () => {
+    if (busy) return;
+    setMessage('');
+    try {
+      const file = await createSampleHwpxTemplate(language);
+      const url = URL.createObjectURL(file);
+      const anchor = document.createElement('a');
+      anchor.href = url; anchor.download = file.name; anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch (error) { setMessage(errorText(error)); }
   };
 
   const updateDraft = (source: GeneratorSource, next: Partial<SelectionDraft>) => {
@@ -257,7 +300,7 @@ export function DocumentGeneratorPage() {
     if (!templateFile || busy) return; setPending(true); setMessage(''); clearPrepared();
     try {
       const selections: GeneratorSelection[] = sources.map(source => ({source, sheetName: drafts[source.id].sheetName, headerRow: drafts[source.id].headerRow, variableColumns: drafts[source.id].variableColumns}));
-      const next = await client.prepare(templateFile, selections, namePattern); setPlan(next);
+      const next = await client.prepare(templateFile, selections, namePattern, templateFormat); setPlan(next);
       setSampleRow(next.rows.find(row => !row.error)?.id ?? next.rows[0]?.id ?? '');
     } catch (error) { setMessage(errorText(error)); }
     finally { setPending(false); }
@@ -271,9 +314,15 @@ export function DocumentGeneratorPage() {
     releaseDownload(sample); setSample(undefined); setSampleRow(rowId);
   };
   const generate = async () => {
-    if (!plan || busy) return; setMessage(''); operation.start(tr('features:documentGenerator.progress.start'));
-    try { const attempt = await client.generate(plan); const done = attempt.rows.filter(row => row.status !== 'not-started').length; operation.update(Math.max(1, Math.round(done / Math.max(1, attempt.rows.length) * 99)), tr('features:documentGenerator.progress.rows', {done, total:attempt.rows.length})); if (attempt.rows.some(row=>row.status==='canceled')) operation.fail(tr('features:documentGenerator.progress.canceled')); else operation.succeed(tr('features:documentGenerator.progress.done')); }
-    catch (error) { const text = errorText(error); setMessage(text); operation.fail(text); }
+    if (!plan || busy) return; setMessage('');
+    operation.start(tr('features:documentGenerator.progress.start'));
+    try {
+      const attempt = await client.generate(plan);
+      const done = attempt.rows.filter(row => row.status !== 'not-started').length;
+      operation.update(Math.max(1, Math.round(done / Math.max(1, attempt.rows.length) * 99)), tr('features:documentGenerator.progress.rows', {done, total: attempt.rows.length}));
+      if (attempt.rows.some(row => row.status === 'canceled')) operation.fail(tr('features:documentGenerator.progress.canceled'));
+      else operation.succeed(tr('features:documentGenerator.progress.done'));
+    } catch (error) { const text = errorText(error); setMessage(text); operation.fail(text); }
   };
   const downloadResult = async (id: string) => {
     if (busy) return; setPending(true); try { const value = await client.readResult(id); activateDownload(value, snapshot.results.find(result=>result.id===id)?.fileName); } catch(error) { setMessage(errorText(error)); } finally { setPending(false); }
@@ -285,7 +334,7 @@ export function DocumentGeneratorPage() {
   const exportManifest = async (which: 'attempt'|'results') => {
     if (busy) return; try { activateDownload(await client.exportManifest(language, which), which === 'attempt' ? 'document-generation-latest.xlsx' : 'document-generation-results.xlsx'); } catch(error) { setMessage(errorText(error)); }
   };
-  const resetAll = async () => { if (busy) return; setPending(true); try { await client.reset(); setDataFiles([]); setSources([]); setDrafts({}); setTemplateFile(undefined); setTemplateVariables([]); setSourceFailures([]); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined); setMessage(''); setLiveMessage(''); operation.reset(); } finally { setPending(false); } };
+  const resetAll = async () => { if (busy) return; setPending(true); try { await client.reset(); setDataFiles([]); setSources([]); setDrafts({}); setTemplateFile(undefined); setTemplateFormat('docx'); setTemplateVariables([]); setSourceFailures([]); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined); setMessage(''); setLiveMessage(''); operation.reset(); } finally { setPending(false); } };
 
   useUnsavedWorkGuard("document-generator", dataFiles.length > 0 || !!templateFile || snapshot.results.length > 0, { kind: "files", scopePath: "/tools/document-generator" });
   const handoff = useHandoffReceiver("document-generator", {
@@ -331,7 +380,7 @@ export function DocumentGeneratorPage() {
         clientRef.current = incoming; adopted = true;
         setSnapshot(incoming.snapshot());
         void client.dispose().catch(() => {});
-        setTemplateFile(template[0]); setTemplateVariables(inspected.variables);
+        setTemplateFile(template[0]); setTemplateFormat(inspected.format); setTemplateVariables(inspected.variables);
         setDataFiles(acceptedData); setSources(loaded); setSourceFailures(failures);
         const variables = safePreviewVariables(previewVariables, inspected.variables, namePattern);
         setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
@@ -348,6 +397,50 @@ export function DocumentGeneratorPage() {
       }
     },
   });
+  const openHwpEditor = async (result: GeneratorResult) => {
+    if (busy) return;
+    setPending(true); setMessage('');
+    try {
+      const owned = await client.readResult(result.id);
+      const file = new File([owned.blob], result.fileName, { type: 'application/hwp+zip' });
+      owned.release();
+      handoffSender.send({ receiverId: 'hwp-editor', entryPath: '/tools/hwp-editor', files: [file], origin: 'generated', source: 'document-generator' });
+    } catch (error) { setMessage(errorText(error)); }
+    finally { setPending(false); }
+  };
+  const pdfEligibleResults = useMemo(
+    () => snapshot.results.filter(result => /\.(?:docx|hwpx)$/i.test(result.fileName)),
+    [snapshot.results],
+  );
+  const pdfSendCount = Math.min(pdfEligibleResults.length, PDF_HANDOFF_MAX);
+  const exceedsPdfLimit = pdfEligibleResults.length > PDF_HANDOFF_MAX;
+  const sendToPdfConverter = async () => {
+    if (busy || !pdfEligibleResults.length) return;
+    setPending(true); setMessage('');
+    const targetResults = pdfEligibleResults.slice(0, PDF_HANDOFF_MAX);
+    const files: File[] = [];
+    try {
+      for (const result of targetResults) {
+        const owned = await client.readResult(result.id);
+        try {
+          const mime = result.fileName.toLowerCase().endsWith('.hwpx')
+            ? 'application/hwp+zip'
+            : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+          files.push(new File([owned.blob], result.fileName, { type: mime }));
+        } finally {
+          owned.release();
+        }
+      }
+      clearUnsavedWork('document-generator');
+      const destination = withSiteBasePath(localizedPath(language, PDF_HANDOFF_PATH), import.meta.env.BASE_URL);
+      await openInIsolatedTool('document-to-pdf', files, destination);
+    } catch (error) {
+      if (dataFiles.length > 0 || !!templateFile || snapshot.results.length > 0) {
+        setUnsavedWork('document-generator', { hasWork: true, kind: 'files', scopePath: '/tools/document-generator' });
+      }
+      setMessage(error instanceof GeneratorError ? errorText(error) : tr('features:documentGenerator.results.pdfHandoffFailed'));
+    } finally { setPending(false); }
+  };
   const templateOnlyHandoff = handoff.result?.status === "partial" && !!templateFile && !dataFiles.length;
   const successfulRows = snapshot.results.length;
   const attemptIsPublished = snapshot.attempt?.id === snapshot.resultAttemptId;
@@ -362,9 +455,9 @@ export function DocumentGeneratorPage() {
       if (!draft) return undefined;
       selections.push({ source, draft: { sheetName: draft.sheetName, headerRow: draft.headerRow, variableColumns: draft.variableColumns } });
     }
-    const result = buildLivePreview(selections, mappedVariables, namePattern);
+    const result = buildLivePreview(selections, mappedVariables, namePattern, 3, templateFormat);
     return result && typeof result === 'object' && Array.isArray(result.rows) ? result : undefined;
-  }, [drafts, mappedVariables, namePattern, sources, templateFile]);
+  }, [drafts, mappedVariables, namePattern, sources, templateFile, templateFormat]);
   const patternTokens = useMemo(() => {
     const tokens = ['{file}', '{row}', ...templateVariables.map(variable => `{${variable}}`), ...mappedVariables.map(variable => `{${variable}}`)];
     return [...new Set(tokens)];
@@ -389,11 +482,16 @@ export function DocumentGeneratorPage() {
 
     <PageHeader intro={<ToolIntro toolId="document-generator" guideSlug="documentGenerator" />} eyebrow={tr('features:documentGenerator.eyebrow')} title={tr('features:documentGenerator.title')} description={tr('features:documentGenerator.description')} />
     <UtilitySectionCard title={tr('features:documentGenerator.files.title')} description={tr('features:documentGenerator.files.description')}>
-      <div data-generator-input="template"><FileDropZone label={tr('features:documentGenerator.files.template')} hint={tr('features:documentGenerator.files.templateHint')} accept={DOCX_ACCEPT} files={templateFile?[templateFile]:[]} onFiles={async files => { await replaceTemplate(files); }} disabled={busy}/></div>
+      <div data-generator-input="template"><FileDropZone label={tr('features:documentGenerator.files.template')} hint={tr('features:documentGenerator.files.templateHint')} accept={TEMPLATE_ACCEPT} files={templateFile?[templateFile]:[]} onFiles={async files => { await replaceTemplate(files); }} disabled={busy}/></div>
       <div className="mt-4" data-generator-input="data"><FileDropZone label={tr('features:documentGenerator.files.data')} hint={tr('features:documentGenerator.files.dataHint')} accept={DATA_ACCEPT} multiple files={dataFiles} onFiles={async files => { await replaceData(files); }} disabled={busy}/></div>
-      <div className="mt-4 flex flex-col items-stretch gap-2.5 rounded-2xl border border-dashed border-border bg-muted/30 p-3 sm:flex-row sm:items-center sm:gap-3" data-testid="document-generator-sample-section">
-        <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample" disabled={busy} onClick={() => void loadSampleSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.button')}</Button>
-        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{tr('features:documentGenerator.sample.description')}</p>
+      <div className="mt-4 flex flex-col items-stretch gap-2.5 rounded-2xl border border-dashed border-border bg-muted/30 p-3" data-testid="document-generator-sample-section">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample" disabled={busy} onClick={() => void loadSampleSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.button')}</Button>
+          <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample-hwpx" disabled={busy} onClick={() => void loadSampleHwpxSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.hwpxButton')}</Button>
+          <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-download-sample-hwpx" disabled={busy} onClick={() => void downloadSampleHwpx()}><Download size={17} />{tr('features:documentGenerator.sample.downloadHwpx')}</Button>
+        </div>
+        <p className="min-w-0 text-sm text-muted-foreground">{tr('features:documentGenerator.sample.description')}</p>
+        <p className="min-w-0 text-sm text-muted-foreground">{tr('features:documentGenerator.sample.hwpxDescription')}</p>
       </div>
       <UtilityNotice className="mt-3">{tr('features:documentGenerator.files.limits')}</UtilityNotice>
       {sourceFailures.length>0&&<UtilityNotice className="mt-3" kind="error" role="alert"><ul>{sourceFailures.map(item=><li key={item.index}>{tr('features:documentGenerator.document', {number:item.index+1})}: {generatorMessage(item.code as never,language)}</li>)}</ul></UtilityNotice>}
@@ -464,7 +562,7 @@ export function DocumentGeneratorPage() {
       <div className="mt-3 flex flex-wrap gap-2"><PrimaryButton accent="blue" disabled={busy||!sources.length} loading={pending} onClick={()=>void prepare()}>{tr('features:documentGenerator.preview.prepare')}</PrimaryButton>{plan&&<><UtilitySelect className="max-w-sm" aria-label={tr('features:documentGenerator.preview.row')} disabled={busy} value={sampleRow} onChange={e=>selectSampleRow(e.target.value)}>{plan.rows.map(row=><option key={row.id} value={row.id}>{tr('features:documentGenerator.row',{file:row.sourceFile,row:row.row,name:row.fileName??'—'})}</option>)}</UtilitySelect><Button type="button" disabled={busy||!sampleRow} onClick={()=>void createSample()}>{tr('features:documentGenerator.preview.sample')}</Button></>}</div>
       {selectedRow&&<div className="mt-3 rounded-xl border p-3" data-testid="document-generator-selected-row"><p className="font-bold break-all">{selectedRow.fileName??generatorMessage(selectedRow.error??'INVALID_NAME',language)}</p><dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 max-[620px]:grid-cols-1">{Object.entries(selectedRow.values).map(([name,value])=><div className="min-w-0" key={name}><dt className="font-semibold">{name}</dt><dd className="break-all text-muted-foreground">{value||tr('features:documentGenerator.preview.empty')}</dd></div>)}</dl></div>}
       {plan&&<div className="mt-3" data-testid="document-generator-plan"><strong>{tr('features:documentGenerator.preview.rows',{count:plan.rows.length})}</strong><ul className="mt-2 max-h-48 overflow-auto rounded-xl border p-3" tabIndex={0}>{plan.rows.map(row=><li key={row.id}>{tr('features:documentGenerator.row',{file:row.sourceFile,row:row.row,name:row.fileName??generatorMessage(row.error??'INVALID_NAME',language)})}</li>)}</ul></div>}
-      {sample&&<a className="mt-3 inline-flex items-center gap-2 font-bold text-primary underline dark:text-primary" href={sample.url} download="document-sample.docx"><Download size={16}/>{tr('features:documentGenerator.preview.download')}</a>}
+      {sample&&<a className="mt-3 inline-flex items-center gap-2 font-bold text-primary underline dark:text-primary" href={sample.url} download={templateFormat === 'hwpx' ? 'document-sample.hwpx' : 'document-sample.docx'}><Download size={16}/>{tr(templateFormat === 'hwpx' ? 'features:documentGenerator.preview.downloadHwpx' : 'features:documentGenerator.preview.download')}</a>}
     </UtilitySectionCard>}
 
     {plan&&<UtilitySectionCard title={tr('features:documentGenerator.run.title')} description={tr('features:documentGenerator.run.description')}>
@@ -474,9 +572,10 @@ export function DocumentGeneratorPage() {
     </UtilitySectionCard>}
 
     {(successfulRows>0||progressRows.length>0)&&<UtilitySectionCard title={tr('features:documentGenerator.results.title')} description={attemptIsPublished?tr('features:documentGenerator.results.latest'):tr('features:documentGenerator.results.preserved')}>
-      {successfulRows>0&&<ul className="space-y-2" data-testid="document-generator-results">{snapshot.results.map(result=><li className="flex flex-wrap items-center gap-2 rounded-xl border p-3" key={result.id}><FileText size={17}/><span className="min-w-0 flex-1 break-all"><strong>{result.fileName}</strong><small className="ml-2 text-muted-foreground">{formatBytes(result.bytes)}</small></span><Button type="button" variant="secondary" disabled={busy} onClick={()=>void downloadResult(result.id)}><Download size={16}/>{tr('features:documentGenerator.results.download')}</Button></li>)}</ul>}
+      {successfulRows>0&&<ul className="space-y-2" data-testid="document-generator-results">{snapshot.results.map(result=><li className="flex flex-wrap items-center gap-2 rounded-xl border p-3" key={result.id}><FileText size={17}/><span className="min-w-0 flex-1 break-all"><strong>{result.fileName}</strong><small className="ml-2 text-muted-foreground">{formatBytes(result.bytes)}</small></span><Button type="button" variant="secondary" disabled={busy} onClick={()=>void downloadResult(result.id)}><Download size={16}/>{tr('features:documentGenerator.results.download')}</Button>{result.fileName.toLowerCase().endsWith('.hwpx')&&<Button type="button" variant="outline" disabled={busy} data-testid="document-generator-open-hwp-editor" onClick={()=>void openHwpEditor(result)}>{tr('features:documentGenerator.results.openHwpEditor')}</Button>}</li>)}</ul>}
       {progressRows.length>0&&<div className="mt-4"><strong>{tr('features:documentGenerator.results.attempt')}</strong><ul className="mt-2 max-h-56 overflow-auto rounded-xl border p-3" tabIndex={0}>{progressRows.map(row=><li key={row.id}>{tr('features:documentGenerator.statusRow',{row:row.row,status:tr(`features:documentGenerator.status.${row.status}`),reason:row.error?generatorMessage(row.error,language):''})}</li>)}</ul></div>}
-      <div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy||!snapshot.attempt} onClick={()=>void exportManifest('attempt')}><Download size={16}/>{tr('features:documentGenerator.results.latestManifest')}</Button><Button type="button" variant="secondary" disabled={busy||!successfulRows} onClick={()=>void exportManifest('results')}><Download size={16}/>{tr('features:documentGenerator.results.resultManifest')}</Button>{successfulRows>=2&&<Button type="button" disabled={busy} onClick={()=>void createZip()}><Package size={16}/>{tr('features:documentGenerator.results.zip')}</Button>}</div>
+      <div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy||!snapshot.attempt} onClick={()=>void exportManifest('attempt')}><Download size={16}/>{tr('features:documentGenerator.results.latestManifest')}</Button><Button type="button" variant="secondary" disabled={busy||!successfulRows} onClick={()=>void exportManifest('results')}><Download size={16}/>{tr('features:documentGenerator.results.resultManifest')}</Button>{successfulRows>=2&&<Button type="button" disabled={busy} onClick={()=>void createZip()}><Package size={16}/>{tr('features:documentGenerator.results.zip')}</Button>}{pdfSendCount>0&&<Button type="button" variant="outline" disabled={busy} data-testid="document-generator-send-pdf" onClick={()=>void sendToPdfConverter()}><FileOutput size={16}/>{exceedsPdfLimit?tr('features:documentGenerator.results.sendToPdfFirst',{limit:PDF_HANDOFF_MAX}):tr('features:documentGenerator.results.sendToPdf',{count:pdfSendCount})}</Button>}</div>
+      {exceedsPdfLimit&&<UtilityNotice className="mt-3" data-testid="document-generator-pdf-limit-notice">{tr('features:documentGenerator.results.pdfLimitNotice',{limit:PDF_HANDOFF_MAX,total:pdfEligibleResults.length})}</UtilityNotice>}
       {zip&&zipAttemptId===snapshot.resultAttemptId&&<a className="mt-3 inline-flex items-center gap-2 font-bold text-primary underline dark:text-primary" href={zip.url} download="generated-documents.zip"><Download size={16}/>{tr('features:documentGenerator.results.downloadZip')}</a>}
     </UtilitySectionCard>}
     {message&&<UtilityNotice kind="error" role="alert">{message}</UtilityNotice>}

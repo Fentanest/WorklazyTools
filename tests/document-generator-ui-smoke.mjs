@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import path from 'node:path';
 import PizZip from 'pizzip';
 import ExcelJS from 'exceljs';
@@ -7,6 +8,58 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium } from 'playwright';
 import { generatorTemplate, generatorWorkbook } from './helpers/document-generator-fixtures.mjs';
 import { createTempOutputDir } from './helpers/temp-output.mjs';
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.woff2': 'font/woff2',
+};
+
+/** Headerless static server matching GitHub Pages (no COOP/COEP headers on non-isolated routes). */
+async function startHeaderlessDistServer() {
+  const distRoot = path.resolve(import.meta.dirname, '..', 'dist');
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      let pathname = decodeURIComponent(url.pathname);
+      let filePath = path.join(distRoot, pathname);
+      let stat = await fs.stat(filePath).catch(() => null);
+      if (stat?.isDirectory()) {
+        if (!pathname.endsWith('/')) {
+          res.writeHead(301, { Location: `${pathname}/${url.search}` });
+          res.end();
+          return;
+        }
+        filePath = path.join(filePath, 'index.html');
+        stat = await fs.stat(filePath).catch(() => null);
+      }
+      if (!stat?.isFile()) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(filePath).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' });
+      res.end(await fs.readFile(filePath));
+    } catch (error) {
+      res.writeHead(500);
+      res.end(String(error));
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise(resolve => server.close(resolve)),
+  };
+}
 
 const base = process.env.TEST_BASE_URL ?? 'http://127.0.0.1:4389';
 const outputDir = createTempOutputDir({ envVar: 'GENERATOR_UI_EVIDENCE_DIR', prefix: 'worklazy-generator-ui-smoke-' });
@@ -297,6 +350,47 @@ try {
   await auditGeneratorThemes(samplePage, 'sample-set', true);
   await samplePage.close();
 
+  const hwpxPage = await open('ko', 1280, 900);
+  const blankHwpx = await saveDownload(hwpxPage, () => hwpxPage.getByTestId('document-generator-download-sample-hwpx').click(), 'blank-sample.hwpx');
+  assert.equal(new PizZip(await fs.readFile(blankHwpx)).file('mimetype')?.asText(), 'application/hwp+zip');
+  await hwpxPage.getByTestId('document-generator-sample-hwpx').click();
+  const hwpxLive = hwpxPage.getByTestId('document-generator-live');
+  await hwpxLive.waitFor();
+  assert.match(await hwpxLive.innerText(), /샘플 HWPX 수료증과 명단 5명을 불러왔습니다/);
+  assert.equal(await hwpxPage.getByRole('textbox', { name: '파일 이름 규칙' }).inputValue(), '{연번}_{성명}_수료증.hwpx');
+  await hwpxPage.waitForFunction(() => document.querySelectorAll('[data-testid="document-generator-live-row"]').length === 3);
+  assert.match(await hwpxPage.getByTestId('document-generator-live-preview').innerText(), /1_김민수_수료증\.hwpx/);
+  const hwpxMapping = hwpxPage.locator('section').filter({ has: hwpxPage.getByRole('heading', { name: '데이터 파일 1 열 연결' }) });
+  assert.match(await hwpxMapping.getByTestId('document-generator-mapping-badge').innerText(), /4개 중 4개 매핑 · 누락 0개/);
+  await hwpxPage.getByRole('button', { name: '전체 행 검사' }).click();
+  await hwpxPage.locator('[data-testid=document-generator-plan]').waitFor();
+  assert.equal(await hwpxPage.locator('[data-testid=document-generator-plan] li').count(), 5);
+  assert.equal(await hwpxPage.locator('[data-testid=document-generator-output-mode]').count(), 0, 'no in-page PDF output mode fieldset');
+  await hwpxPage.getByRole('button', { name: '문서 만들기' }).click();
+  await hwpxPage.locator('[data-testid=document-generator-results] li').nth(4).waitFor({ timeout: 60000 });
+  assert.equal(await hwpxPage.locator('[data-testid=document-generator-results] li').count(), 5);
+  assert.equal(await hwpxPage.getByTestId('document-generator-open-hwp-editor').count(), 5);
+  assert.equal(await hwpxPage.getByTestId('document-generator-open-hwp-editor').first().innerText(), '한글 편집기에서 열기 (PDF 인쇄)');
+  assert.equal(await hwpxPage.getByTestId('document-generator-send-pdf').innerText(), 'PDF 일괄 변환기로 보내기 (5건)');
+  const oneHwpx = await saveDownload(hwpxPage, () => hwpxPage.locator('[data-testid=document-generator-results] li').first().getByRole('button', { name: '다운로드' }).click(), 'hwpx-result-one.hwpx', '1_김민수_수료증.hwpx');
+  const oneHwpxZip = new PizZip(await fs.readFile(oneHwpx));
+  assert.equal(oneHwpxZip.file('mimetype')?.asText(), 'application/hwp+zip');
+  assert.match(oneHwpxZip.file('Contents/section0.xml')?.asText() ?? '', /김민수/);
+  await hwpxPage.getByRole('button', { name: '결과 ZIP 만들기' }).click();
+  const hwpxZipFile = await saveDownload(hwpxPage, () => hwpxPage.getByRole('link', { name: '완료된 ZIP 다운로드' }).click(), 'hwpx-results.zip');
+  const hwpxZip = new PizZip(await fs.readFile(hwpxZipFile));
+  const hwpxEntries = Object.values(hwpxZip.files).filter(item => !item.dir);
+  assert.equal(hwpxEntries.length, 5);
+  assert.ok(hwpxEntries.every(item => item.name.endsWith('.hwpx')));
+  const reopenedHwpx = new PizZip(hwpxZip.file(hwpxEntries[0].name).asUint8Array());
+  assert.equal(reopenedHwpx.file('mimetype')?.asText(), 'application/hwp+zip');
+  assert.match(reopenedHwpx.file('Contents/section0.xml')?.asText() ?? '', /김민수/);
+  await auditGeneratorThemes(hwpxPage, 'hwpx-results', false);
+  await hwpxPage.setViewportSize({ width: 320, height: 720 });
+  const hwpxOverflow = await hwpxPage.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  assert.ok(hwpxOverflow.scrollWidth <= hwpxOverflow.clientWidth, 'hwpx mobile 320px horizontal overflow');
+  await hwpxPage.close();
+
   const damagedPage = await open('ko', 390, 844);
   await upload(damagedPage, [dataA, damaged]);
   assert.equal(await damagedPage.getByText(/데이터 파일 2:/).count(), 1, 'numbered damaged input');
@@ -323,10 +417,114 @@ try {
     observations.push({ name: `${suffix}-keyboard`, focus });
     await candidate.close();
   }
+  // Headerless static server test (exact GitHub Pages condition: crossOriginIsolated === false on document-generator).
+  const staticServer = await startHeaderlessDistServer();
+  const staticContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  await staticContext.route('**/*', route => {
+    const url = route.request().url();
+    if (url.startsWith(staticServer.baseUrl + '/') || url.startsWith('blob:') || url.startsWith('data:')) return route.continue();
+    external.push(url);
+    return route.abort();
+  });
+  try {
+    const staticDocxPage = await staticContext.newPage();
+    staticDocxPage.setDefaultTimeout(60000);
+    staticDocxPage.on('pageerror', error => errors.push(error.message));
+    staticDocxPage.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    await staticDocxPage.goto(`${staticServer.baseUrl}/en/tools/document-generator/`, { waitUntil: 'networkidle' });
+    assert.equal(await staticDocxPage.evaluate(() => window.crossOriginIsolated), false, 'GitHub Pages simulation must be non-isolated on document-generator');
+    await upload(staticDocxPage, [dataA, dataB]);
+    const staticHeaders = staticDocxPage.locator('input[type=number]');
+    for (let index = 0; index < await staticHeaders.count(); index++) await staticHeaders.nth(index).fill('2');
+    await staticDocxPage.getByRole('button', { name: 'Check all rows' }).click();
+    await staticDocxPage.locator('[data-testid=document-generator-plan]').waitFor();
+    assert.equal(await staticDocxPage.locator('[data-testid=document-generator-output-mode]').count(), 0, 'no disabled PDF mode fieldset');
+    assert.equal(await staticDocxPage.locator('input[type=radio]:disabled').count(), 0, 'no disabled radio controls');
+    const planText = await staticDocxPage.locator('body').innerText();
+    assert.equal(/browser environment|cross-origin isolation|브라우저 환경|교차 출처 격리/i.test(planText), false, 'no misleading browser-environment warning');
+    await staticDocxPage.getByRole('button', { name: 'Generate documents' }).click();
+    await staticDocxPage.locator('[data-testid=document-generator-results] li').nth(5).waitFor({ timeout: 30000 });
+    const sendButton = staticDocxPage.getByTestId('document-generator-send-pdf');
+    assert.equal(await sendButton.innerText(), 'Send to PDF batch converter (6)');
+    assert.equal(await staticDocxPage.locator('[data-testid=document-generator-pdf-limit-notice]').count(), 0);
+    await sendButton.click();
+    await staticDocxPage.waitForURL(url => url.pathname.includes('/en/tools/pdf-converter/document-to-pdf'), { timeout: 30000 });
+    await staticDocxPage.waitForFunction(() => window.crossOriginIsolated === true, undefined, { timeout: 30000 });
+    await staticDocxPage.getByTestId('conversion-batch').waitFor({ timeout: 30000 });
+    assert.equal(await staticDocxPage.getByTestId('batch-row').count(), 6, 'all 6 generated DOCX files arrived in isolated document-to-pdf batch converter');
+    assert.equal(await staticDocxPage.locator('[data-handoff-recovery]').count(), 0, 'no handoff recovery errors');
+    const handoffCleanup = await staticDocxPage.evaluate(() => new Promise((resolve, reject) => {
+      const tokens = Object.keys(sessionStorage).filter(key => key.startsWith('worklazy-handoff-token:'));
+      const openReq = indexedDB.open('worklazy-office-handoff');
+      openReq.onerror = () => reject(openReq.error);
+      openReq.onsuccess = () => {
+        const db = openReq.result;
+        if (!db.objectStoreNames.contains('records')) { db.close(); resolve({ tokens, records: 0 }); return; }
+        const tx = db.transaction('records');
+        const all = tx.objectStore('records').getAll();
+        tx.oncomplete = () => { db.close(); resolve({ tokens, records: all.result.length }); };
+      };
+    }));
+    assert.deepEqual(handoffCleanup.tokens, [], 'handoff token consumed');
+    assert.equal(handoffCleanup.records, 0, 'IndexedDB handoff record consumed');
+    await staticDocxPage.close();
+
+    // Non-isolated HWPX batch + >20 files honest limit notice and first-20 handoff.
+    const staticHwpxPage = await staticContext.newPage();
+    staticHwpxPage.setDefaultTimeout(60000);
+    staticHwpxPage.on('pageerror', error => errors.push(error.message));
+    staticHwpxPage.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    await staticHwpxPage.goto(`${staticServer.baseUrl}/ko/tools/document-generator/`, { waitUntil: 'networkidle' });
+    assert.equal(await staticHwpxPage.evaluate(() => window.crossOriginIsolated), false, 'ko document-generator stays non-isolated');
+    await staticHwpxPage.getByTestId('document-generator-sample-hwpx').click();
+    await staticHwpxPage.getByTestId('document-generator-live').waitFor();
+    await staticHwpxPage.getByRole('button', { name: '전체 행 검사' }).click();
+    await staticHwpxPage.locator('[data-testid=document-generator-plan]').waitFor();
+    assert.equal(await staticHwpxPage.locator('input[type=radio]:disabled').count(), 0);
+    assert.equal(/브라우저 환경|교차 출처 격리/.test(await staticHwpxPage.locator('body').innerText()), false);
+    await staticHwpxPage.getByRole('button', { name: '문서 만들기' }).click();
+    await staticHwpxPage.locator('[data-testid=document-generator-results] li').nth(4).waitFor({ timeout: 30000 });
+    assert.equal(await staticHwpxPage.getByTestId('document-generator-open-hwp-editor').count(), 5);
+    assert.equal(await staticHwpxPage.getByTestId('document-generator-send-pdf').innerText(), 'PDF 일괄 변환기로 보내기 (5건)');
+    await staticHwpxPage.close();
+
+    // 22-row DOCX batch checks >20 honest limit notice and sends exactly first 20 to document-to-pdf.
+    const twentyTwoCsv = path.join(output, 'twenty-two.csv');
+    const csvLines = ['name,value,code,empty', ...Array.from({ length: 22 }, (_, i) => `User${i + 1},${i + 1},C${String(i + 1).padStart(3, '0')},`)];
+    await fs.writeFile(twentyTwoCsv, csvLines.join('\n') + '\n');
+    const limitPage = await staticContext.newPage();
+    limitPage.setDefaultTimeout(60000);
+    limitPage.on('pageerror', error => errors.push(error.message));
+    limitPage.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    await limitPage.goto(`${staticServer.baseUrl}/ko/tools/document-generator/`, { waitUntil: 'networkidle' });
+    assert.equal(await limitPage.evaluate(() => window.crossOriginIsolated), false);
+    await limitPage.locator('input[type=file]').nth(0).setInputFiles(template);
+    await limitPage.getByText(/양식 변수:/).waitFor();
+    await limitPage.locator('input[type=file]').nth(1).setInputFiles(twentyTwoCsv);
+    await limitPage.waitForFunction(() => document.querySelectorAll('input[type=number]').length > 0);
+    await limitPage.getByRole('button', { name: '전체 행 검사' }).click();
+    await limitPage.locator('[data-testid=document-generator-plan]').waitFor();
+    await limitPage.getByRole('button', { name: '문서 만들기' }).click();
+    await limitPage.locator('[data-testid=document-generator-results] li').nth(21).waitFor({ timeout: 60000 });
+    assert.equal(await limitPage.getByTestId('document-generator-send-pdf').innerText(), '처음 20건 PDF 변환기로 보내기');
+    assert.match(await limitPage.getByTestId('document-generator-pdf-limit-notice').innerText(), /한 번에 최대 20건 전송 가능/);
+    await limitPage.getByTestId('document-generator-send-pdf').click();
+    await limitPage.waitForURL(url => url.pathname.includes('/ko/tools/pdf-converter/document-to-pdf'), { timeout: 30000 });
+    await limitPage.waitForFunction(() => window.crossOriginIsolated === true, undefined, { timeout: 30000 });
+    await limitPage.getByTestId('conversion-batch').waitFor({ timeout: 30000 });
+    assert.equal(await limitPage.getByTestId('batch-row').count(), 20, 'first 20 of 22 generated DOCX files arrive in isolated document-to-pdf');
+    await limitPage.close();
+  } finally {
+    await staticContext.close();
+    await staticServer.close();
+  }
+
   assert.equal(external.length, 0, 'no external transport attempts');
   assert.equal(errors.length, 0, 'no page exceptions');
-  const cases = ['upload-order', 'two-input-mapping', 'variable-dropdown-auto-match', 'missing-variable-highlight', 'live-preview-first-three-and-warnings', 'filename-variable-chips', 'keyboard-header-and-prepare', 'preflight', 'selected-value-and-name-preview', 'selected-sample-reopen', 'name-collision', 'processing', 'six-results', 'individual-c2-name-reopen', 'zip-six', 'two-manifests-reopen', 'cancel-preserves', 'replacement-url-cleanup', 'sample-set-load-and-preview', 'sample-set-unused-headers', 'numbered-damaged', 'responsive-selected', 'axe', 'initial-cls'];
-  await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ cases, livePreview, external, errors, consoleErrors, screenshots, downloads, observations, browser: await browser.version() }, null, 2));
+  const appConsoleErrors = consoleErrors.filter(text => !/^(?:warn:|\[LOK C\+\+\])/.test(text));
+  assert.equal(appConsoleErrors.length, 0, 'no application console errors');
+  const cases = ['upload-order', 'two-input-mapping', 'variable-dropdown-auto-match', 'missing-variable-highlight', 'live-preview-first-three-and-warnings', 'filename-variable-chips', 'keyboard-header-and-prepare', 'preflight', 'selected-value-and-name-preview', 'selected-sample-reopen', 'name-collision', 'processing', 'six-results', 'individual-c2-name-reopen', 'zip-six', 'two-manifests-reopen', 'cancel-preserves', 'replacement-url-cleanup', 'sample-set-load-and-preview', 'sample-set-unused-headers', 'numbered-damaged', 'responsive-selected', 'axe', 'initial-cls', 'hwpx-sample-download', 'hwpx-sample-batch-and-editor-handoff', 'hwpx-zip-reopen', 'hwpx-mobile-320', 'non-isolated-docx-pdf-handoff', 'non-isolated-hwpx-batch', 'non-isolated-pdf-handoff-20-limit'];
+  await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ cases, livePreview, external, errors, consoleErrors, appConsoleErrors, libreOfficeDiagnostics: consoleErrors.length - appConsoleErrors.length, screenshots, downloads, observations, browser: await browser.version() }, null, 2));
   console.log(JSON.stringify({ cases: cases.length, screenshots: screenshots.length, downloads: downloads.length, external: external.length, errors: errors.length }));
 } finally {
   await context.close(); await browser.close();

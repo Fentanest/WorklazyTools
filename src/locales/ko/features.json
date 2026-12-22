@@ -4060,11 +4060,11 @@
     "statusRow": "{{row}}행 · {{status}} {{reason}}",
     "files": {
       "title": "양식과 데이터 선택",
-      "description": "일반 DOCX 양식 하나와 XLSX·XLSM·XLS·XLSB·CSV 데이터 파일을 선택하세요.",
-      "template": "DOCX 양식",
-      "templateHint": "반복·조건 없이 {이름} 형태의 단순 변수를 사용한 DOCX",
+      "description": "일반 DOCX 또는 HWPX 양식 하나와 XLSX·XLSM·XLS·XLSB·CSV·ODS 데이터 파일을 선택하세요.",
+      "template": "DOCX·HWPX 양식",
+      "templateHint": "반복·조건 없이 {이름} 또는 {{이름}} 형태의 단순 변수를 사용한 DOCX·HWPX",
       "data": "Excel·CSV 데이터",
-      "dataHint": "파일마다 시트와 머리글 행을 선택합니다. XLSX·XLSM·XLS·XLSB·CSV를 여러 개 추가할 수 있습니다.",
+      "dataHint": "파일마다 시트와 머리글 행을 선택합니다. XLSX, XLSM, XLS, XLSB, CSV, ODS 파일을 여러 개 추가할 수 있습니다.",
       "limits": "매크로·암호 문서, 반복·조건·이미지 태그는 지원하지 않습니다. 원본 파일은 변경하지 않습니다."
     },
     "mapping": {
@@ -4101,7 +4101,8 @@
       "fileNameColumn": "생성될 파일명",
       "fileNamePending": "파일명을 만들 수 없습니다.",
       "cellError": "오류 셀",
-      "chipsLabel": "파일명 변수 칩"
+      "chipsLabel": "파일명 변수 칩",
+      "downloadHwpx": "샘플 HWPX 다운로드"
     },
     "run": {
       "title": "문서 생성",
@@ -4127,7 +4128,12 @@
       "latestManifest": "최신 시도 보고서",
       "resultManifest": "공개 결과 보고서",
       "zip": "결과 ZIP 만들기",
-      "downloadZip": "완료된 ZIP 다운로드"
+      "downloadZip": "완료된 ZIP 다운로드",
+      "openHwpEditor": "한글 편집기에서 열기 (PDF 인쇄)",
+      "sendToPdf": "PDF 일괄 변환기로 보내기 ({{count}}건)",
+      "sendToPdfFirst": "처음 {{limit}}건 PDF 변환기로 보내기",
+      "pdfLimitNotice": "한 번에 최대 {{limit}}건 전송 가능 — 처음 {{limit}}건 보내기 또는 ZIP 저장 후 분할 변환해 주세요. (현재 {{total}}건)",
+      "pdfHandoffFailed": "PDF 일괄 변환기로 파일을 넘기지 못했습니다. ZIP으로 저장한 뒤 문서 → PDF 도구에서 직접 열어 주세요."
     },
     "status": {
       "not-started": "시작 전",
@@ -4138,7 +4144,11 @@
     "sample": {
       "button": "샘플 위촉장 + 명단 5명으로 체험하기",
       "description": "샘플 DOCX 위촉장과 명단 XLSX를 불러와 자동 매핑과 첫 3행 미리보기를 바로 보여줍니다. 명단에는 미사용 빈 헤더 열과 중복 메모 열이 포함됩니다.",
-      "loaded": "샘플 위촉장과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요."
+      "loaded": "샘플 위촉장과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요.",
+      "hwpxButton": "샘플 HWPX(수료증) + 명단 체험",
+      "hwpxDescription": "샘플 HWPX 수료증과 5명 수료자 명단을 불러와 자동 매핑과 첫 3행 미리보기를 바로 보여줍니다.",
+      "hwpxLoaded": "샘플 HWPX 수료증과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요.",
+      "downloadHwpx": "샘플 HWPX 다운로드"
     }
   },
   "marketCalendar": {

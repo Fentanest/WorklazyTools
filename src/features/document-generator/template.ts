@@ -1,7 +1,9 @@
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import {DOMParser, XMLSerializer} from '@xmldom/xmldom';
+import { detectHwpxFormat, hasOleCompoundSignature, inspectHwpxTemplateBytes, readHwpxZip, renderHwpxTemplateBytes } from '../../utils/hwpxTemplate.ts';
 import { GeneratorError } from './errors.ts';
+import type { GeneratorTemplateFormat } from './types.ts';
 const forbidden = new Set(['__proto__', 'constructor', 'prototype']);
 const control = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u;
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -91,12 +93,54 @@ function templateError(error: unknown): GeneratorError {
   if (error instanceof GeneratorError) return error;
   const message = error instanceof Error ? error.message : '';
   return new GeneratorError(message === 'UNSUPPORTED_TAG' ? 'UNSUPPORTED_TAG'
-    : message === 'UNSUPPORTED_CONTAINER' ? 'UNSUPPORTED_TEMPLATE' : 'DAMAGED_TEMPLATE');
+    : message === 'MISSING_MAPPING' ? 'MISSING_MAPPING'
+      : message === 'INVALID_VALUE' ? 'INVALID_VALUE'
+        : message === 'UNSUPPORTED_CONTAINER' ? 'UNSUPPORTED_TEMPLATE' : 'DAMAGED_TEMPLATE');
 }
+
+export async function detectTemplateFormat(bytes: Uint8Array): Promise<GeneratorTemplateFormat> {
+  const detected = await detectHwpxFormat(bytes);
+  if (detected === 'encrypted') throw new GeneratorError('ENCRYPTED_TEMPLATE');
+  if (detected === 'damaged') throw new GeneratorError('DAMAGED_TEMPLATE');
+  if (detected === 'unsupported') throw new GeneratorError('UNSUPPORTED_TEMPLATE');
+  return detected;
+}
+
+export async function inspectGeneratorTemplateWithFormat(bytes: Uint8Array): Promise<{ format: GeneratorTemplateFormat; variables: string[] }> {
+  const format = await detectTemplateFormat(bytes);
+  if (format === 'hwpx') {
+    try { return { format, variables: inspectHwpxTemplateBytes(await readHwpxZip(bytes)) }; }
+    catch (error) { throw templateError(error); }
+  }
+  try { return { format, variables: [...compileTemplate(bytes).keys] }; }
+  catch (error) { throw templateError(error); }
+}
+
+/** Backward-compatible synchronous DOCX/HWPX helper for existing callers and tests. */
 export function inspectGeneratorTemplate(bytes: Uint8Array): string[] {
+  if (hasOleCompoundSignature(bytes)) throw new GeneratorError('ENCRYPTED_TEMPLATE');
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {
+    try {
+      const zip = new PizZip(bytes);
+      const manifest = zip.file('META-INF/manifest.xml');
+      if (manifest && /encryption-data/i.test(manifest.asText())) throw new GeneratorError('ENCRYPTED_TEMPLATE');
+      const names = Object.keys(zip.files).filter(name => /^Contents\/section[^/]*\.xml$/.test(name));
+      if (names.length) return inspectHwpxTemplateBytes(names.map(name => ({ filename: name, bytes: zip.file(name)!.asUint8Array() })));
+    } catch (error) { throw templateError(error); }
+  }
   try { return [...compileTemplate(bytes).keys]; }
   catch (error) { throw templateError(error); }
 }
+
+export async function renderGeneratorDocumentWithFormat(bytes: Uint8Array, values: Readonly<Record<string, string>>): Promise<{ format: GeneratorTemplateFormat; bytes: Uint8Array }> {
+  const format = await detectTemplateFormat(bytes);
+  if (format === 'hwpx') {
+    try { return { format, bytes: await renderHwpxTemplateBytes(await readHwpxZip(bytes), values) }; }
+    catch (error) { throw templateError(error); }
+  }
+  return { format, bytes: renderGeneratorDocument(bytes, values) };
+}
+
 export function renderGeneratorDocument(bytes: Uint8Array, values: Readonly<Record<string, string>>): Uint8Array {
   try {
     const {doc, keys} = compileTemplate(bytes);

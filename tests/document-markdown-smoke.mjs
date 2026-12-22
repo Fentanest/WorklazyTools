@@ -25,7 +25,7 @@ before(async () => {
   page = await context.newPage();
   page.setDefaultTimeout(120000);
   page.on("pageerror", e => errors.push(e.message));
-  page.on("console", message => { if (message.type() === "error") console.error("[browser]", message.text()); });
+  page.on("console", message => { if (message.type() === "error") { console.error("[browser]", message.text()); errors.push("[console] " + message.text()); } });
   await page.goto(base + "/en/tools/document-markdown");
   await page.locator("[data-tool-page='document-markdown']").waitFor();
 });
@@ -172,6 +172,130 @@ test("Pyodide worker and converter bundle are reused across consecutive conversi
     assert.equal(await clean.locator("textarea").inputValue(), expected.xlsx);
     assert.equal(pyodideLoads, 1, "Pyodide runtime must be loaded once per pooled worker");
     assert.equal(converterZips, 1, "converters.zip must be fetched once per pooled worker");
+  } finally {
+    await clean.close();
+  }
+});
+
+async function openClean(language = "en") {
+  const clean = await page.context().newPage();
+  clean.setDefaultTimeout(120000);
+  clean.on("pageerror", error => errors.push(error.message));
+  clean.on("console", message => { if (message.type() === "error") errors.push("[console] " + message.text()); });
+  await clean.goto(base + `/${language}/tools/document-markdown`);
+  await clean.locator("[data-tool-page='document-markdown']").waitFor();
+  return clean;
+}
+
+test("HWPX fixture converts locally without loading Pyodide", async () => {
+  const clean = await openClean("en");
+  let pyodideLoads = 0;
+  clean.on("request", request => { if (request.url().endsWith("/pyodide.mjs")) pyodideLoads++; });
+  try {
+    await clean.locator("input[type=file]").setInputFiles(path.join(fixture, "sample.hwpx"));
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.getByTestId("markdown-download").waitFor();
+    const markdown = await clean.locator("textarea").inputValue();
+    assert.match(markdown, /한글 HWP PDF 검증 FIRST PAGE/);
+    assert.equal(pyodideLoads, 0, "HWPX must not boot the Pyodide worker");
+  } finally {
+    await clean.close();
+  }
+});
+
+test("binary HWP rich fixture extracts Korean text and GFM table without loading Pyodide", async () => {
+  const clean = await openClean("en");
+  let pyodideLoads = 0;
+  clean.on("request", request => { if (request.url().endsWith("/pyodide.mjs")) pyodideLoads++; });
+  try {
+    await clean.locator("input[type=file]").setInputFiles(path.join(fixture, "rich.hwp"));
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.getByTestId("markdown-download").waitFor();
+    const markdown = await clean.locator("textarea").inputValue();
+    for (const token of ["한글 HWP PDF 검증 FIRST PAGE", "한글 SECOND PAGE", "항목", "수량", "테스트", "42"]) {
+      assert.ok(markdown.includes(token), `missing ${token} in ${markdown}`);
+    }
+    assert.match(markdown, /\| 항목 \| 수량 \|\n\| --- \| --- \|\n\| 테스트 \| 42 \|/);
+    assert.equal(pyodideLoads, 0, "binary HWP must use the dedicated local worker");
+  } finally {
+    await clean.close();
+  }
+});
+
+test("Try sample HWPX converts immediately, previews and copies without Pyodide", async () => {
+  const clean = await openClean("en");
+  let pyodideLoads = 0;
+  clean.on("request", request => { if (request.url().endsWith("/pyodide.mjs")) pyodideLoads++; });
+  try {
+    await clean.getByTestId("markdown-sample-hwpx").click();
+    await clean.getByTestId("markdown-download").waitFor();
+    const markdown = await clean.locator("textarea").inputValue();
+    assert.match(markdown, /^# HWPX to Markdown/);
+    assert.match(markdown, /## Headings, lists and tables in one pass/);
+    assert.match(markdown, /- Local conversion/);
+    assert.match(markdown, /1\. Choose a file/);
+    assert.match(markdown, /\| Item \\\| Detail \| Value \|/);
+    assert.match(markdown, /\| First line<br>Second line \| 42 \|/);
+    assert.equal(pyodideLoads, 0);
+    const tabs = clean.getByTestId("markdown-view-tabs");
+    await tabs.getByRole("tab", { name: "Preview" }).click();
+    const panel = tabs.getByRole("tabpanel");
+    await panel.getByText("HWPX to Markdown", { exact: true }).waitFor();
+    assert.equal(await panel.locator("table").count(), 1);
+    assert.equal(await panel.locator("th", { hasText: "Item | Detail" }).count(), 1);
+    assert.equal(await panel.locator("script, iframe, img").count(), 0);
+    await clean.getByTestId("markdown-copy").click();
+    await clean.getByText("Copied Markdown to clipboard.").waitFor();
+    assert.equal(await clean.evaluate(() => navigator.clipboard.readText()), markdown);
+  } finally {
+    await clean.close();
+  }
+});
+
+test("mixed HWPX and DOCX batch conversion completes with two downloads", async () => {
+  const clean = await openClean("en");
+  try {
+    await clean.locator("input[type=file]").setInputFiles([path.join(fixture, "sample.hwpx"), path.join(fixture, "sample.docx")]);
+    await clean.getByTestId("conversion-batch").waitFor();
+    await clean.getByRole("button", { name: "Convert queued files", exact: true }).click();
+    await clean.waitForFunction(() => document.querySelectorAll("[data-testid=batch-row][data-state=running],[data-testid=batch-row][data-state=pending]").length === 0);
+    assert.deepEqual(await clean.getByTestId("batch-row").evaluateAll(rows => rows.map(row => row.dataset.state)), ["success", "success"]);
+    assert.equal(await clean.getByTestId("batch-download").count(), 2);
+    const contents = await clean.getByTestId("batch-download").evaluateAll(async links => Promise.all(links.map(async link => (await fetch(link.href)).text())));
+    assert.match(contents[0], /한글 HWP PDF 검증 FIRST PAGE/);
+    assert.equal(contents[1], expected.docx);
+  } finally {
+    await clean.close();
+  }
+});
+
+test("encrypted and damaged HWPX files show localized errors without downloads", async () => {
+  const clean = await openClean("en");
+  try {
+    await clean.locator("input[type=file]").setInputFiles({ name: "secret.hwpx", mimeType: "application/hwp+zip", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0]) });
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.getByRole("alert").filter({ hasText: "Password-protected" }).waitFor();
+    assert.equal(await clean.getByTestId("markdown-download").count(), 0);
+    await clean.locator("input[type=file]").setInputFiles({ name: "broken.hwpx", mimeType: "application/hwp+zip", buffer: Buffer.from("not a zip") });
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.getByRole("alert").filter({ hasText: "could not be converted" }).waitFor();
+    assert.equal(await clean.getByTestId("markdown-download").count(), 0);
+  } finally {
+    await clean.close();
+  }
+});
+
+test("sample HWPX result stays within 390px mobile width with zero external requests and runtime errors", async () => {
+  const clean = await openClean("ko");
+  try {
+    await clean.setViewportSize({ width: 390, height: 844 });
+    await clean.getByTestId("markdown-sample-hwpx").waitFor();
+    assert.equal(await clean.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await clean.getByTestId("markdown-sample-hwpx").click();
+    await clean.getByTestId("markdown-download").waitFor();
+    assert.equal(await clean.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    assert.deepEqual(external, []);
+    assert.deepEqual(errors, []);
   } finally {
     await clean.close();
   }

@@ -29,7 +29,17 @@ export function isSafeMarkdownHref(url: string): boolean {
 }
 
 function splitCells(line: string): string[] {
-  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+  const trimmed = line.trim().replace(/^\|/, "");
+  const cells: string[] = [];
+  let current = "";
+  for (let index = 0; index < trimmed.length; index += 1) {
+    const char = trimmed[index];
+    if (char === "\\" && trimmed[index + 1] === "|") { current += "|"; index += 1; continue; }
+    if (char === "|") { cells.push(current.trim()); current = ""; continue; }
+    current += char;
+  }
+  if (current.trim() || !trimmed.endsWith("|")) cells.push(current.trim());
+  return cells;
 }
 
 export function parseInlineMarkdown(source: string): InlineNode[] {
