@@ -332,7 +332,7 @@ export function TimezoneCalculatorPage() {
           {(["comfortable", "flexible", "night"] as const).map((classification) => <span className="inline-flex items-center gap-1.5" key={classification}><i className={cn("block size-3 rounded-[3px]", CLASS_SWATCH_COLORS[classification])} /> {t(STATUS_KEYS[classification])}</span>)}
         </div>
         <div className="overflow-x-auto rounded-xl border border-border" data-testid="timezone-timeline-scroll">
-          <div className="min-w-[1000px] p-3 max-[620px]:min-w-[1180px]" data-testid="timezone-timeline">
+          <div className="min-w-[780px] p-3 max-[620px]:min-w-[1180px]" data-testid="timezone-timeline">
             <div className="mb-3 flex items-center gap-3">
               <label className="w-[110px] shrink-0 text-xs font-bold text-muted-foreground" htmlFor="timezone-timeline-slider">{t("timezone.time")}</label>
               <input
@@ -353,14 +353,14 @@ export function TimezoneCalculatorPage() {
             </div>
             <div className="mb-2 flex items-center gap-2">
               <span className="w-[110px] shrink-0 truncate text-[11px] font-bold text-muted-foreground" title={t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}>{t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}</span>
-              <div className="grid flex-1 grid-cols-[repeat(24,minmax(36px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]" aria-hidden="true">
+              <div className="grid flex-1 grid-cols-[repeat(24,minmax(26px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]" aria-hidden="true">
                 {Array.from({ length: 24 }, (_, hour) => <span className={cn("text-center text-[11px] font-bold tabular-nums", hour === currentHour ? "text-sky-700 dark:text-sky-300" : "text-muted-foreground")} key={hour}>{String(hour).padStart(2, "0")}</span>)}
               </div>
             </div>
             {timelineRows.map(({ entry, hours }) => (
               <div className="mb-1.5 flex items-center gap-2 last:mb-0" key={entry.id}>
                 <span className="w-[110px] shrink-0 truncate text-xs font-bold text-foreground" title={cityName(entry, language)} aria-label={t("timezone.timelineRow", { city: cityName(entry, language) })}>{cityName(entry, language)}</span>
-                <div className="grid flex-1 grid-cols-[repeat(24,minmax(36px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]">
+                <div className="grid flex-1 grid-cols-[repeat(24,minmax(26px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]">
                   {hours.map(({ hour, localHour, localTime, classification }) => {
                     const isCurrent = hour === currentHour;
                     return <button
