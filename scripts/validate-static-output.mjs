@@ -531,8 +531,9 @@ if (COMPARISON_PORT_PUBLIC) {
   }
 }
 
-const [ads, robots, sitemap, notFound] = await Promise.all([
+const [ads, appAds, robots, sitemap, notFound] = await Promise.all([
   fs.readFile("dist/ads.txt", "utf8"),
+  fs.readFile("dist/app-ads.txt", "utf8"),
   fs.readFile("dist/robots.txt", "utf8"),
   fs.readFile("dist/sitemap.xml", "utf8"),
   fs.readFile("dist/404.html", "utf8"),
@@ -736,6 +737,7 @@ const applicationJavaScript = (await Promise.all(
 )).join("\n");
 
 if (!ads.includes("pub-8940087269746960")) throw new Error("ads.txt publisher ID is missing.");
+if (!appAds.includes("pub-8940087269746960")) throw new Error("app-ads.txt publisher ID is missing.");
 if (cname.trim() !== "worklazy.net") throw new Error("CNAME does not point to worklazy.net.");
 if (!worklazyLicense.includes("All rights reserved")) throw new Error("Worklazy proprietary license is missing.");
 if (!thirdPartyLicenses.includes("@ffmpeg/core-mt") || !thirdPartyLicenses.includes("coi-serviceworker")
