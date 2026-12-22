@@ -359,8 +359,57 @@ try {
   await page.screenshot({ path: path.join(out, "ko-dark-320.png"), fullPage: true });
   console.log("ok 11 - Korean copy and dark mode render without mobile overflow");
 
+  // B1 regression: checkbox range editing must not mark movePageIds or drag unchecked range siblings.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.evaluate(() => localStorage.removeItem("worklazy-theme"));
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await card("B1").locator('input[type="checkbox"]').click();
+  await card("B2").locator('input[type="checkbox"]').click();
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await card("B1").locator('input[type="checkbox"]').click();
+  await card("B2").locator('input[type="checkbox"]').click();
+  assert.equal(await page.locator('[data-move-selected="true"]').count(), 0, "range checkboxes must not populate move selection");
+  assert.equal(await rangeSections.nth(0).locator(".pdf-page-card").count(), 3);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 2);
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
+  await dragPage(card("B1").locator(".pdf-drag-handle"), card("A2"), true);
+  await page.waitForFunction(() => {
+    const sections = [...document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])')];
+    return sections.length === 2 && sections[0].querySelectorAll(".pdf-page-card").length === 4 && sections[1].querySelectorAll(".pdf-page-card").length === 1;
+  }, null, { timeout: 10000 });
+  assert.deepEqual(await pageOrder(), ["A1", "B1", "A2", "A3", "B2"]);
+  assert.equal(await rangeSections.nth(0).locator(".pdf-page-card").count(), 4);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").first().locator(".pdf-page-source small").innerText(), "Source page 2");
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
+  console.log("ok 12 - dragging one card across sections after checkbox editing moves only that card");
+
+  // N1 regression: temporarily clearing or duplicating an inline filename keeps pages in their section while blocking export.
+  const secondInlineName = rangeSections.nth(1).locator("input").first();
+  await secondInlineName.fill("");
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1, "clearing inline name must keep pages in the section");
+  assert.equal(await page.getByTestId("pdf-unassigned-section").count(), 0, "clearing inline name must not move pages to excluded section");
+  assert.equal(await page.getByTestId("pdf-unassigned-badge").count(), 0);
+  assert.equal(await rangeSections.nth(1).getAttribute("data-invalid"), "true");
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 1);
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
+  assert.equal(await rangeSections.nth(1).locator('[data-testid="pdf-range-save-single"]').isDisabled(), true);
+  await secondInlineName.fill("split-01");
+  assert.equal(await rangeSections.nth(0).locator(".pdf-page-card").count(), 4);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").count(), 0);
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 2);
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
+  await secondInlineName.fill("split-02");
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isEnabled(), true);
+  console.log("ok 13 - empty or duplicate inline filenames keep pages in their section while marking invalid and blocking export");
+
   assert.deepEqual(errors, []);
-  console.log(`1..11\n# tests 11\n# pass 11\n# fail 0\nEvidence: ${out}`);
+  console.log(`1..13\n# tests 13\n# pass 13\n# fail 0\nEvidence: ${out}`);
 } catch (error) {
   await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
   console.error("Errors:", errors, "Evidence:", out);

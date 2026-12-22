@@ -97,8 +97,8 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   }), [rangeRowState, pages]);
   const [activeRangeId, setActiveRangeId] = useState(() => rangeRowState[0].id);
   const sourceGroups = useMemo(() => groupPdfPagesBySource(pages), [pages]);
-  const dragStateRef = useRef({ movePageIds, sourceGroups });
-  dragStateRef.current = { movePageIds, sourceGroups };
+  const dragStateRef = useRef({ movePageIds, sourceGroups, outputMode });
+  dragStateRef.current = { movePageIds, sourceGroups, outputMode };
   const [quickSplitOpen, setQuickSplitOpen] = useState(false);
   const [splitAfterPageIds, setSplitAfterPageIds] = useState<Set<string>>(new Set());
   const [outputName, setOutputName] = useState(featureMessage(language, "pdf.messages.PdfOrganizePanel.worklazyPdfEdited"));
@@ -136,7 +136,6 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const groupMembership = useMemo(() => {
     const membership = new Map<string, number[]>();
     evaluatedRanges.forEach((row, groupIndex) => {
-      if (row.error) return;
       row.indexes.forEach((pageIndex) => {
         const pageId = pages[pageIndex]?.id;
         if (pageId) membership.set(pageId, [...(membership.get(pageId) ?? []), groupIndex + 1]);
@@ -147,7 +146,6 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const rangeHighlightsByPage = useMemo(() => {
     const membership = new Map<string, PdfRangeHighlight[]>();
     evaluatedRanges.forEach((row, groupIndex) => {
-      if (row.error) return;
       const tone = pdfRangeTone(groupIndex);
       const fileName = row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange");
       row.indexes.forEach((pageIndex) => {
@@ -231,6 +229,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     download.clearResult();
     setError("");
     setOutputMode(next?.outputMode ?? "merged");
+    if (next?.outputMode === "ranges") setMovePageIds(new Set());
     setQuickSplitOpen(next?.quickSplit ?? false);
     if (next?.purpose === "split" && pages.length) setRangeRows(current => current.some(row => row.range.trim()) ? current : [{ ...current[0], range: compactPdfPageRange(pages.map((_, index) => index)), pageIds: pages.map(page => page.id), orderIds: undefined }]);
     focusAfterLoad.current = next?.postLoadFocus;
@@ -329,7 +328,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
         const state = dragStateRef.current;
         const id = item.dataset.pageId ?? item.dataset.sourceId;
         if (!id) return;
-        const moving = options.fileGroups || !state.movePageIds.has(id) ? new Set([id]) : new Set(state.movePageIds);
+        const moving = options.fileGroups || state.outputMode === "ranges" || !state.movePageIds.has(id) ? new Set([id]) : new Set(state.movePageIds);
         dragIdsRef.current = moving;
         const count = options.fileGroups ? state.sourceGroups.find(group => group.id === id)?.pages.length ?? 0 : moving.size;
         setDragPageCount(count);
@@ -633,6 +632,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
       setRangeRows((current) => current.some((row) => row.range.trim())
         ? current
         : [{ ...(current[0] ?? createRangeRow(1, language)), range: selectedRange, pageIds: pages.filter(page => selectedPageIds.has(page.id)).map(page => page.id), orderIds: undefined }]);
+      setMovePageIds(new Set());
     }
     setQuickSplitOpen(false);
     setSplitAfterPageIds(new Set());
@@ -734,7 +734,6 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
       if (!selected && position >= 0) nextIndexes.splice(position, 1);
     }
     setRangeRows((current) => current.map((candidate) => candidate.id === row.id ? { ...candidate, range: compactPdfPageRange(nextIndexes), pageIds: nextIndexes.map(index => pages[index].id), orderIds: undefined } : candidate));
-    setMovePageIds((current) => setItemsSelected(current, affectedIds, selected));
     selectionAnchorsRef.current.set(row.id, id);
     setActiveRangeId(row.id);
     setError("");
@@ -745,7 +744,6 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     const row = rangeRows.find((candidate) => candidate.id === activeRangeId) ?? rangeRows[0];
     if (!row) return;
     setRangeRows((current) => current.map((candidate) => candidate.id === row.id ? { ...candidate, range: selected ? compactPdfPageRange(pages.map((_, index) => index)) : "", pageIds: selected ? pages.map(page => page.id) : [], orderIds: undefined } : candidate));
-    setMovePageIds(selected ? new Set(pages.map(page => page.id)) : new Set());
     selectionAnchorsRef.current.delete(row.id);
     invalidateResult();
   };
@@ -874,7 +872,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     const excluded = inRanges && !quickSplitOpen && highlights.length === 0;
     const editingTarget = inRanges && !quickSplitOpen && activeRangeIndexes.has(index);
     const rangeTone = inRanges && !quickSplitOpen ? toneOverride ?? highlights[0]?.tone ?? null : null;
-    return <PdfThumbnail key={page.id} item={page} file={source.file} outputIndex={index} totalItems={pages.length} selected={inRanges ? !quickSplitOpen && activeRangeIndexes.has(index) : selectedPageIds.has(page.id)} groupNumbers={[]} rangeTone={rangeTone} rangeHighlights={highlights} excluded={excluded} editingTarget={editingTarget} previewRange={previewRange} draggable={!pageEditingLocked && !groupByFile} moveSelected={!groupByFile && movePageIds.has(page.id)} onSelect={locked || quickSplitOpen ? undefined : inRanges ? (selected, extend) => toggleRangePage(page.id, selected, extend) : (selected, extend) => togglePageSelection(page.id, selected, extend)} onSplitAfter={inRanges && quickSplitOpen && index < pages.length - 1 ? () => toggleSplitAfter(page.id) : undefined} splitAfter={splitAfterPageIds.has(page.id)} onRotate={pageEditingLocked ? undefined : () => rotatePage(page.id)} onRemove={pageEditingLocked ? undefined : () => removePage(page.id)} onMove={pageEditingLocked || groupByFile ? undefined : (direction) => movePage(index, direction)} />;
+    return <PdfThumbnail key={page.id} item={page} file={source.file} outputIndex={index} totalItems={pages.length} selected={inRanges ? !quickSplitOpen && activeRangeIndexes.has(index) : selectedPageIds.has(page.id)} groupNumbers={[]} rangeTone={rangeTone} rangeHighlights={highlights} excluded={excluded} editingTarget={editingTarget} previewRange={previewRange} draggable={!pageEditingLocked && !groupByFile} moveSelected={!inRanges && !groupByFile && movePageIds.has(page.id)} onSelect={locked || quickSplitOpen ? undefined : inRanges ? (selected, extend) => toggleRangePage(page.id, selected, extend) : (selected, extend) => togglePageSelection(page.id, selected, extend)} onSplitAfter={inRanges && quickSplitOpen && index < pages.length - 1 ? () => toggleSplitAfter(page.id) : undefined} splitAfter={splitAfterPageIds.has(page.id)} onRotate={pageEditingLocked ? undefined : () => rotatePage(page.id)} onRemove={pageEditingLocked ? undefined : () => removePage(page.id)} onMove={pageEditingLocked || groupByFile ? undefined : (direction) => movePage(index, direction)} />;
   };
 
   return (
@@ -994,7 +992,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                   </label>
                 )}
                 {outputMode === "ranges" && overlappingRanges && <span className="text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.overlappingRangeGridNotice")}</span>}
-                {groupByFile ? <span className="text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.ungroupToMovePages")}</span> : movePageIds.size > 0 && <>
+                {groupByFile ? <span className="text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.ungroupToMovePages")}</span> : outputMode !== "ranges" && movePageIds.size > 0 && <>
                   <span className="font-semibold text-primary">{featureMessage(language, "pdf.messages.PdfOrganizePanel.moveSelectionCount", { p0: movePageIds.size })}</span>
                   <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setMovePageIds(new Set())}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.clearMoveSelection")}</Button>
                 </>}
@@ -1258,16 +1256,14 @@ function rangeRowWithPages(row: RangeRow, range: string, pages: PdfPageItem[], l
 }
 
 function evaluateRangeRows(rows: RangeRow[], pageCount: number, language: AppLanguage): EvaluatedRangeRow[] {
-    const normalizedNames = rows.map((row) => normalizeOutputName(row.name, "").replace(/\.pdf$/i, "").toLocaleLowerCase());
+  const normalizedNames = rows.map((row) => normalizeOutputName(row.name, "").replace(/\.pdf$/i, "").toLocaleLowerCase());
   return rows.map((row, index) => {
     let indexes: number[] = [];
     let error = "";
+    try { indexes = parsePageRange(row.range, pageCount, language); }
+    catch (reason) { error = reason instanceof Error ? reason.message : featureMessage(language, "pdf.messages.PdfOrganizePanel.checkThePageRange"); }
     if (rows.length > 1 && !row.name.trim()) error = featureMessage(language, "pdf.messages.PdfOrganizePanel.enterAnOutputFileName");
     else if (normalizedNames.filter((name) => name === normalizedNames[index]).length > 1) error = featureMessage(language, "pdf.messages.PdfOrganizePanel.thisFileNameDuplicatesAnotherRange");
-    else {
-      try { indexes = parsePageRange(row.range, pageCount, language); }
-      catch (reason) { error = reason instanceof Error ? reason.message : featureMessage(language, "pdf.messages.PdfOrganizePanel.checkThePageRange"); }
-    }
     return { ...row, indexes, error };
   });
 }
