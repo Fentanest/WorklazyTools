@@ -2,7 +2,9 @@ import { ToolIntro } from "../../components/ToolIntro";
 import { BatchConversionPanel } from "../conversion-batch/BatchConversionPanel";
 import { Check, Copy, Download, FileText, Send, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useUnsavedWorkGuard } from "../../app/toolState";
+import { useTranslation } from "react-i18next";
+import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { OperationProgress } from "../../components/OperationProgress";
@@ -13,7 +15,8 @@ import { Button } from "../../components/ui/button";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { useAppLanguage } from "../../i18n/routing";
 import { createSafeFileName } from "../../utils/fileNameSafety";
-import { buildMarkdownTextHandoffInput, getAvailableMarkdownTextTargets } from "./handoff";
+import { buildMarkdownTextHandoffInput, getAvailableMarkdownTextTargets, isSupportedMarkdownFile, selectMarkdownHandoffFiles } from "./handoff";
+import { createSampleHwpxFile } from "./hwpxSample";
 import { countMarkdownLines, estimateMarkdownTokens } from "./markdownMetrics";
 import { convertToMarkdown, disposeMarkdownWorker, MARKDOWN_ACCEPT, MARKDOWN_EXTENSIONS, MARKDOWN_MAX_BYTES } from "./markdownClient";
 import { MarkdownViewTabs } from "./MarkdownPreview";
@@ -21,6 +24,7 @@ import { MarkdownViewTabs } from "./MarkdownPreview";
 export function DocumentMarkdownPage() {
   const language = useAppLanguage();
   const L = (ko: string, en: string) => language === "en" ? en : ko;
+  const { t: ht } = useTranslation("common");
   const [batchFiles, setBatchFiles] = useState<File[]>();
   const [file, setFile] = useState<File>();
   const [markdown, setMarkdown] = useState("");
@@ -31,11 +35,35 @@ export function DocumentMarkdownPage() {
   const [handoffNotice, setHandoffNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const intakeRoot = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | undefined>(undefined);
   const operation = useOperationProgress();
-  const handoff = useMemoryHandoff();
+  const sender = useMemoryHandoff();
   const textTargets = useMemo(() => getAvailableMarkdownTextTargets(), []);
-  useUnsavedWorkGuard("document-markdown", Boolean(file) && !saved, { kind: "files", scopePath: "/tools/document-markdown" });
+  function resetIntake() {
+    active.current?.abort();
+    active.current = undefined;
+    setLoading(false); setMarkdown(""); setSaved(false); setError(""); setCopyStatus(""); setHandoffNotice("");
+    setBatchFiles(undefined);
+    operation.reset();
+  }
+  const handoff = useHandoffReceiver("document-markdown", { kind: "selection", receive: entry => {
+    const { accepted, rejected } = selectMarkdownHandoffFiles(entry.files);
+    if (accepted.length) {
+      resetIntake();
+      if (accepted.length === 1) {
+        setFile(accepted[0]);
+        setOutputName(accepted[0].name.replace(/\.[^.]+$/, ""));
+      } else {
+        setFile(undefined);
+        setOutputName("");
+        setBatchFiles(accepted);
+      }
+      setUnsavedWork("document-markdown", { hasWork: true, kind: "files", scopePath: "/tools/document-markdown" });
+    }
+    return { status: accepted.length === entry.files.length ? "accepted" : accepted.length ? "partial" : "rejected", accepted, rejected };
+  } });
+  useUnsavedWorkGuard("document-markdown", (!batchFiles && Boolean(file) && !saved) || handoff.recoveryFiles.length > 0, { kind: "files", scopePath: "/tools/document-markdown" });
   useEffect(() => () => {
     active.current?.abort();
     disposeMarkdownWorker();
@@ -67,15 +95,17 @@ export function DocumentMarkdownPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [markdown, copyMarkdown]);
   const choose = (files: File[]) => {
+    if (handoff.notReceived && files.some(isSupportedMarkdownFile)) handoff.dismiss();
     active.current?.abort();
     active.current = undefined;
     setLoading(false); setMarkdown(""); setSaved(false); setError(""); setCopyStatus(""); setHandoffNotice("");
     operation.reset();
-    if (files.length > 1) { setFile(undefined); setBatchFiles(files); return; }
+    if (files.length > 1) { setFile(undefined); setOutputName(""); setBatchFiles(files); return; }
+    setBatchFiles(undefined);
     const next = files.at(-1);
     if (next && !MARKDOWN_EXTENSIONS.has(next.name.split(".").at(-1)?.toLowerCase() ?? "")) {
       setFile(undefined);
-      setError(L("DOCX·XLSX·XLS·PPTX·PDF 파일을 선택해 주세요.", "Choose a DOCX, XLSX, XLS, PPTX, or PDF file."));
+      setError(L("DOCX·XLSX·XLS·PPTX·PDF·HWP·HWPX 파일을 선택해 주세요.", "Choose a DOCX, XLSX, XLS, PPTX, PDF, HWP, or HWPX file."));
       return;
     }
     if (next && next.size > MARKDOWN_MAX_BYTES) {
@@ -84,14 +114,13 @@ export function DocumentMarkdownPage() {
     setFile(next);
     setOutputName(next?.name.replace(/\.[^.]+$/, "") ?? "");
   };
-  const run = async () => {
-    if (!file) return;
+  const convertFile = async (target: File) => {
     active.current?.abort();
     const controller = new AbortController(); active.current = controller;
     setLoading(true); setError(""); setMarkdown(""); setSaved(false); setCopyStatus(""); setHandoffNotice("");
     operation.start(L("Markdown 변환 기능을 준비합니다.", "Preparing Markdown conversion."));
     try {
-      const result = await convertToMarkdown(file, controller.signal, ({ progress, phase }) => {
+      const result = await convertToMarkdown(target, controller.signal, ({ progress, phase }) => {
         if (active.current !== controller) return;
         operation.updateCurrent(progress, phase === "converting"
           ? L("문서의 텍스트와 구조를 읽고 있습니다.", "Reading document text and structure.")
@@ -104,7 +133,7 @@ export function DocumentMarkdownPage() {
       if (active.current !== controller || controller.signal.aborted) return;
       const code = (reason as Error & { code?: string }).code ?? (reason as Error).message;
       const message = code === "NO_TEXT"
-        ? L("추출할 텍스트가 없습니다. 스캔 PDF의 OCR은 이 도구에서 지원하지 않습니다.", "No text was extracted. This tool does not perform OCR on scanned PDFs.")
+        ? L("추출할 텍스트가 없습니다. 빈 문서이거나 스캔 PDF일 수 있으며, 스캔 PDF의 OCR은 이 도구에서 지원하지 않습니다.", "No text was extracted. The document may be empty or a scanned PDF; OCR is not supported for scanned PDFs.")
         : code === "ENCRYPTED"
           ? L("암호로 보호된 파일은 열 수 없습니다. 암호를 해제한 사본을 선택해 주세요.", "Password-protected files cannot be opened. Choose an unlocked copy.")
           : code === "RUNTIME_UNAVAILABLE"
@@ -115,6 +144,23 @@ export function DocumentMarkdownPage() {
       setError(message); operation.fail(message);
     } finally {
       if (active.current === controller) { active.current = undefined; setLoading(false); }
+    }
+  };
+  const run = async () => {
+    if (!file) return;
+    await convertFile(file);
+  };
+  const runSample = async () => {
+    resetIntake();
+    try {
+      const sample = await createSampleHwpxFile(language === "en" ? "en" : "ko");
+      if (handoff.notReceived) handoff.dismiss();
+      setFile(sample);
+      setOutputName("sample");
+      await convertFile(sample);
+    } catch {
+      const message = L("샘플 문서를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.", "Could not create the sample document. Please try again.");
+      setError(message); operation.fail(message);
     }
   };
   const cancel = () => {
@@ -130,7 +176,7 @@ export function DocumentMarkdownPage() {
       return;
     }
     setHandoffNotice("");
-    handoff.send(result.input);
+    sender.send(result.input);
   };
   const copyFeedback = copyStatus === "copied"
     ? L("Markdown을 클립보드에 복사했습니다.", "Copied Markdown to clipboard.")
@@ -138,21 +184,46 @@ export function DocumentMarkdownPage() {
       ? L("Markdown을 복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.", "Could not copy Markdown. Check clipboard permission in your browser.")
       : "";
   return <UtilityPage toolId="document-markdown" className="[--primary:var(--brand-strong)] [&_.bg-primary:hover]:bg-[var(--brand-strong)] [&_[data-ui-component=file-list]>li>span:first-child]:text-foreground [&_[data-testid=pdf-download]_small]:text-primary-foreground [&_.privacy-inline]:text-foreground [&_.ui-step-number]:bg-[var(--brand-strong)] [&_.ui-step-number]:text-primary-foreground [&_[data-slot=notice]]:text-foreground">
+    <div ref={intakeRoot} className="contents">
+    {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
+      <p>{ht(handoff.recoveryFiles.length ? "handoff.partial" : "handoff.notReceived", { count: handoff.recoveryFiles.length })}</p>
+      <ul className="max-w-full break-all">{handoff.recoveryFiles.map((item, index) => <li key={index}>{item.name}</li>)}</ul>
+      <div className="flex flex-wrap gap-2">
+        {!!handoff.recoveryFiles.length && <Button type="button" variant="outline" onClick={() => {
+          for (const item of handoff.recoveryFiles) {
+            const objectUrl = URL.createObjectURL(item);
+            const anchor = document.createElement("a");
+            anchor.href = objectUrl;
+            anchor.download = item.name;
+            anchor.click();
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+          }
+          setTimeout(() => handoff.dismiss(), 0);
+        }}>{ht("handoff.downloadReceived")}</Button>}
+        <Button type="button" variant="outline" disabled={loading} onClick={() => intakeRoot.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()}>{ht("handoff.selectAgain")}</Button>
+        <Button type="button" variant="ghost" onClick={() => handoff.dismiss()}>{ht("handoff.close")}</Button>
+      </div>
+    </UtilityNotice>}
     <PageHeader intro={<ToolIntro toolId="document-markdown" guideSlug="documentMarkdown" />} eyebrow="MARKDOWN" title={L("문서 → Markdown", "Document to Markdown")}
-      description={L("워드·엑셀·PPTX와 글자를 선택할 수 있는 PDF를 Markdown으로 저장하세요.", "Save text and tables from Word, Excel, PPTX and text PDFs as Markdown.")}>
+      description={L("워드·엑셀·PPTX·PDF와 한글(HWP·HWPX) 문서의 글자와 표를 Markdown으로 저장하세요.", "Save text and tables from Word, Excel, PPTX, PDF and Hangul (HWP·HWPX) documents as Markdown.")}>
       <PrivacyBanner compact />
     </PageHeader>
     {batchFiles ? <BatchConversionPanel mode="markdown" files={batchFiles} onClose={() => setBatchFiles(undefined)} /> : <>
-    <SectionCard step={1} title={L("문서 선택", "Choose a document")} description="DOCX · XLSX · XLS · PPTX · PDF">
+    <SectionCard step={1} title={L("문서 선택", "Choose a document")} description="DOCX · XLSX · XLS · PPTX · PDF · HWP · HWPX">
       {/* onNewFiles receives only the newly chosen files so replacing a single file does not merge into a batch. */}
       <FileDropZone disabled={loading} accept={MARKDOWN_ACCEPT} multiple files={file ? [file] : []} onFiles={choose} onNewFiles={choose} accent="blue"
         hint={L("여러 파일을 놓거나 선택하세요. 파일당 최대 50 MiB.", "Drop or choose files, up to 50 MiB each.")} />
       {file && <FileList files={[file]} accent="blue" onRemove={() => choose([])} />}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" data-testid="markdown-sample-hwpx" disabled={loading} onClick={() => void runSample()}>
+          <FileText size={16} /> {L("샘플 HWPX 체험", "Try sample HWPX")}
+        </Button>
+      </div>
     </SectionCard>
     <UtilityNotice className="my-4" kind="info">
       <FileText className="shrink-0" size={18} /><span>{L(
-        "문서의 글자와 표를 Markdown으로 옮깁니다. 원본의 화면 모양·수식은 남지 않습니다. 스캔 PDF의 글자를 읽으려면 PDF → 문서에서 OCR을 사용하세요.",
-        "Move text and tables into Markdown. The original layout and formulas are not kept. To read text in scanned PDFs, use OCR in PDF → Document.")}</span>
+        "문서의 글자와 표를 Markdown으로 옮깁니다. HWP·HWPX는 브라우저 안에서 바로 변환합니다. 원본의 화면 모양·수식은 남지 않습니다. 스캔 PDF의 글자를 읽으려면 PDF → 문서에서 OCR을 사용하세요.",
+        "Move text and tables into Markdown. HWP and HWPX convert locally inside your browser. The original layout and formulas are not kept. To read text in scanned PDFs, use OCR in PDF → Document.")}</span>
     </UtilityNotice>
     <div className="my-4 flex flex-wrap gap-2">
       <PrimaryButton accent="blue" disabled={!file || loading} loading={loading} onClick={() => void run()}>
@@ -192,6 +263,7 @@ export function DocumentMarkdownPage() {
       {url && <Button render={<a data-testid="markdown-download" href={url} download={createSafeFileName(outputName || "document") + ".md"} onClick={() => setSaved(true)} />}><Download size={16} />{L("Markdown 다운로드", "Download Markdown")}</Button>}
     </SectionCard>}
     </>}
+    </div>
     <ToolGuideWrapper slug="documentMarkdown" />
   </UtilityPage>;
 }

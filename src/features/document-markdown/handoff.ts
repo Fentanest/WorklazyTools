@@ -1,5 +1,29 @@
 import { fileAccepts, type ReceiverId } from "../../app/fileAccepts.ts";
 import { MAX_HANDOFF_TEXT_BYTES, validateHandoff, type HandoffInput } from "../../app/memoryHandoff.ts";
+import { MARKDOWN_EXTENSIONS, MARKDOWN_MAX_BYTES } from "./markdownClient.ts";
+
+export const MARKDOWN_HANDOFF_MAX = 20;
+
+export function isSupportedMarkdownFile(file: File): boolean {
+  const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
+  return MARKDOWN_EXTENSIONS.has(extension) && file.size <= MARKDOWN_MAX_BYTES;
+}
+
+export function selectMarkdownHandoffFiles(files: File[]): {
+  accepted: File[];
+  rejected: Array<{ file: File; reasonCode: string }>;
+} {
+  const accepted: File[] = [];
+  const rejected: Array<{ file: File; reasonCode: string }> = [];
+  for (const file of files) {
+    const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
+    if (!MARKDOWN_EXTENSIONS.has(extension)) { rejected.push({ file, reasonCode: "format" }); continue; }
+    if (file.size > MARKDOWN_MAX_BYTES) { rejected.push({ file, reasonCode: "size" }); continue; }
+    if (accepted.length >= MARKDOWN_HANDOFF_MAX) { rejected.push({ file, reasonCode: "count" }); continue; }
+    accepted.push(file);
+  }
+  return { accepted, rejected };
+}
 
 export interface MarkdownTextTarget {
   receiverId: ReceiverId;
