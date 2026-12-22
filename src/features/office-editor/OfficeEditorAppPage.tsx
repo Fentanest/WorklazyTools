@@ -1,7 +1,7 @@
 import { purgeExpired, PersistentHandoffError } from "../../app/persistentHandoff";
 import { FileInput } from "../../components/FileDropProvider";
 import { useFocusMode } from "../../components/AppShell";
-import { AlertCircle, Download, FileText, FileUp, Save } from "lucide-react";
+import { AlertCircle, Download, FileDown, FileText, FileUp, Save } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 
@@ -50,6 +50,7 @@ export function OfficeEditorAppPage() {
   const [error, setError] = useState<string>();
   const [elapsed, setElapsed] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const dragDepth = useRef(0);
 
   const resetDrag = useCallback(() => {
@@ -274,6 +275,41 @@ export function OfficeEditorAppPage() {
     }
   };
 
+  const exportPdf = async () => {
+    const runtime = runtimeRef.current;
+    if (!runtime || state !== "editing" || exportingPdf) return;
+    setError(undefined);
+    setExportingPdf(true);
+    setState("saving");
+    operation.start(
+      L(
+        "최신 변경 내용을 반영해 PDF를 만드는 중…",
+        "Creating a PDF with the latest changes…",
+      ),
+    );
+    try {
+      const saved = await runtime.save();
+      const savedFile = new File([saved.bytes], saved.fileName);
+      const pdf = await runtime.convertToPdf(savedFile);
+      const url = URL.createObjectURL(new Blob([pdf.bytes], { type: "application/pdf" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = pdf.fileName;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      operation.succeed(
+        L("PDF를 내려받았습니다.", "The PDF was downloaded."),
+      );
+    } catch (reason) {
+      const message = editorError(reason, language);
+      setError(message);
+      operation.fail(message);
+    } finally {
+      setState("editing");
+      setExportingPdf(false);
+    }
+  };
+
   const chooseFile = (nextFile: File) => {
     if (!isSupportedOfficeFile(nextFile)) {
       const message = L(
@@ -467,10 +503,20 @@ export function OfficeEditorAppPage() {
           className="min-h-10 rounded-xl bg-primary font-bold text-white hover:bg-primary"
           data-testid="office-save"
           type="button"
-          disabled={state !== "editing"}
+          disabled={state !== "editing" || exportingPdf}
           onClick={() => void save()}
         >
           <Save size={15} /> {L("저장 및 다운로드", "Save and download")}
+        </Button>
+        <Button
+          className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
+          variant="secondary"
+          data-testid="office-export-pdf"
+          type="button"
+          disabled={state !== "editing" || exportingPdf}
+          onClick={() => void exportPdf()}
+        >
+          <FileDown size={15} /> {L("PDF로 내보내기", "Export as PDF")}
         </Button>
         {state === "downloading" && (
           <Button
@@ -649,6 +695,10 @@ function editorError(reason: unknown, language: "ko" | "en") {
     return language === "en"
       ? "The saved file could not be verified. Keep the current page open and try saving again."
       : "저장한 파일을 확인하지 못했습니다. 현재 페이지를 닫지 말고 다시 저장해 주세요.";
+  if (["convert-failed", "unsupported-office-format", "office-convert-verification-failed"].includes(code))
+    return language === "en"
+      ? "Could not create the PDF. Save the file and try again."
+      : "PDF를 만들지 못했습니다. 파일을 저장한 뒤 다시 시도해 주세요.";
   return language === "en"
     ? "The document could not be opened. Check that the format is supported and the file is not damaged."
     : "문서를 열지 못했습니다. 지원 형식인지, 파일이 손상되지 않았는지 확인해 주세요.";

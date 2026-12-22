@@ -6,7 +6,7 @@ import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import type { IntakeContext } from "../../app/memoryHandoff";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
 import { FileInput } from "../../components/FileDropProvider";
-import { Download, FileCheck2, FileText, FolderOpen, RefreshCw, X } from "lucide-react";
+import { Download, FileCheck2, FilePlus2, FileText, FolderOpen, Printer, RefreshCw, X } from "lucide-react";
 import { createEditor, type HmlSaveState, type RhwpEditor } from "@rhwp/editor";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,10 +30,7 @@ interface HwpOpenRecovery {
   files: File[];
 }
 
-interface HwpWorkspaceHandoff {
-  file: File;
-  recovery?: HwpOpenRecovery;
-}
+type HwpWorkspaceHandoff = { file: File; recovery?: HwpOpenRecovery } | { blank: true };
 
 type ExportFormat = "hwp" | "hwpx" | "hml";
 type ProgressMessageKey = `hwpEditor.${keyof TranslationResources["features"]["hwpEditor"]}`;
@@ -55,6 +52,9 @@ export function HwpEditorPage() {
   const [pageCount, setPageCount] = useState(0);
   const [hmlSaveState, setHmlSaveState] = useState<HmlSaveState>();
   const [exporting, setExporting] = useState<ExportFormat>();
+  const [creatingBlank, setCreatingBlank] = useState(false);
+  const [printingPdf, setPrintingPdf] = useState(false);
+  const [printError, setPrintError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<RhwpEditor | undefined>(undefined);
   const editorPromiseRef = useRef<Promise<RhwpEditor> | undefined>(undefined);
@@ -264,6 +264,52 @@ export function HwpEditorPage() {
   };
   const openDocumentRef = useRef(openDocument);
   openDocumentRef.current = openDocument;
+
+  const createBlankDocument = async (restored = false) => {
+    if (!restored && (pendingOpen.current || creatingBlank)) return false;
+    const generation = ++openGeneration.current;
+    const currentBlank = () => generation === openGeneration.current;
+    pendingOpen.current = true;
+    setCreatingBlank(true);
+    progressCopyRef.current.clear();
+    progress.start(progressT("hwpEditor.creatingBlankDocument"));
+    try {
+      const editor = await getEditor();
+      if (generation !== openGeneration.current) return false;
+      await editor.commands.execute("file:new-doc", {}, { allowDialog: false }).catch(() => ({ ok: false }));
+      if (generation !== openGeneration.current) return false;
+      const [count, saveState] = await Promise.all([
+        editor.pageCount().catch(() => 1),
+        editor.getHmlSaveState().catch(() => undefined),
+      ]);
+      if (generation !== openGeneration.current) return false;
+      if (!restored && !documentOpen && hasAdScriptPresent()) {
+        const destination = window.location.href;
+        const staged = await stageDocumentHandoff<HwpWorkspaceHandoff>("hwp-editor", destination, { blank: true }, () =>
+          currentBlank() && window.location.href === destination);
+        if (!staged) {
+          if (currentBlank()) progress.fail(progressT("hwpEditor.operationError"));
+          return false;
+        }
+        navigateWithDocumentHandoff("hwp-editor", () => window.location.replace(destination));
+        return true;
+      }
+      setFiles([]); setPageCount(count); setHmlSaveState(saveState);
+      setDocumentOpen(true); setDocumentName(t("hwpEditor.newDocumentName"));
+      setUnsavedWork("hwp-editor", { hasWork: true, kind: "files", scopePath: "/tools/hwp-editor" });
+      progress.succeed(progressT("hwpEditor.opened", { count }));
+      return true;
+    } catch (error) {
+      if (currentBlank()) progress.fail(normalizeEditorError(error, progressT, i18n.resolvedLanguage === "en"));
+      return false;
+    } finally {
+      setCreatingBlank(false);
+      if (generation === openGeneration.current) pendingOpen.current = false;
+    }
+  };
+  const blankDocumentRef = useRef(createBlankDocument);
+  blankDocumentRef.current = createBlankDocument;
+
   useEffect(() => {
     if (!focusWorkspace) return;
     let active = true;
@@ -271,6 +317,10 @@ export function HwpEditorPage() {
     void restoreRequest.current.then(async transfer => {
       if (!active) return;
       if (!transfer) throw new Error("Missing editor transfer");
+      if ("blank" in transfer) {
+        await blankDocumentRef.current(true);
+        return;
+      }
       setRestoredRecovery(transfer.recovery);
       setFiles([transfer.file]);
       await openDocumentRef.current(transfer.file, undefined, true);
@@ -367,6 +417,24 @@ export function HwpEditorPage() {
     }
   };
 
+  const printPdf = async () => {
+    if (!documentOpen || printingPdf || exporting) return;
+    setPrintingPdf(true); setPrintError(false);
+    progressCopyRef.current.clear();
+    progress.start(progressT("hwpEditor.printingPdf"));
+    try {
+      const editor = await getEditor();
+      const result = await editor.commands.execute("file:print-to-pdf", {}, { allowDialog: true });
+      if (!result?.ok) throw new Error("print-unavailable");
+      progress.succeed(progressT("hwpEditor.pdfPrintStarted"));
+    } catch {
+      setPrintError(true);
+      progress.fail(progressT("hwpEditor.pdfPrintUnavailable"));
+    } finally {
+      setPrintingPdf(false);
+    }
+  };
+
   const progressToneClass = progress.status === "error"
     ? "text-destructive"
     : progress.status === "running" || progress.status === "waiting"
@@ -397,6 +465,11 @@ export function HwpEditorPage() {
         </PageHeader>
 
         <SectionCard step={1} title={t("hwpEditor.openTitle")} description={t("hwpEditor.openDescription")}>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button className="min-h-10 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white shadow-md shadow-orange-700/20 hover:bg-orange-800 focus-visible:ring-3 focus-visible:ring-ring/40" data-testid="hwp-new-doc" type="button" disabled={creatingBlank || progress.status === "running"} onClick={() => void createBlankDocument()}>
+              <FilePlus2 size={17} /> {creatingBlank ? t("hwpEditor.creatingBlankDocument") : t("hwpEditor.newDocument")}
+            </Button>
+          </div>
           <FileDropZone files={files} onFiles={selectFiles} accept=".hwp,.hwpx,.hml,application/x-hwp,application/xml,text/xml" hint={t("hwpEditor.dropHint")} accent="orange" />
           <FileList files={files} onRemove={() => { if (pendingOpen.current) cancelOpen(); else setFiles([]); }} accent="orange" />
           {file && editorReady && (
@@ -423,8 +496,10 @@ export function HwpEditorPage() {
             <Button className="h-9 rounded-xl bg-orange-700 px-[11px] text-[13px] font-bold text-white shadow-md shadow-orange-700/20 hover:bg-orange-800" data-testid="hwp-save" type="button" disabled={Boolean(exporting)} onClick={() => void exportDocument("hwp")}><Download size={16} /> {exporting === "hwp" ? t("hwpEditor.saving") : t("hwpEditor.saveHwp")}</Button>
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" disabled={Boolean(exporting)} onClick={() => void exportDocument("hwpx")}><Download size={16} /> HWPX</Button>
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" disabled={Boolean(exporting) || hmlSaveState?.hmlSavable === false} onClick={() => void exportDocument("hml")}><Download size={16} /> HML</Button>
+            <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" data-testid="hwp-save-pdf" disabled={Boolean(exporting) || printingPdf} onClick={() => void printPdf()}><Printer size={16} /> {printingPdf ? t("hwpEditor.printingPdf") : t("hwpEditor.printPdf")}</Button>
           </div>
         </div>}
+        {documentOpen && printError && <UtilityNotice className="mx-2.5 mb-2 shrink-0" kind="error" role="alert">{t("hwpEditor.pdfPrintUnavailable")}</UtilityNotice>}
         {!documentOpen && <div className="mb-[11px] flex items-start gap-[9px] rounded-xl bg-orange-500/10 px-3 py-2.5 text-orange-700 dark:text-orange-300">
           <FileCheck2 className="mt-px shrink-0" size={18} />
           <span className="flex flex-col gap-[3px]"><strong className="text-[13px] text-foreground">{t("hwpEditor.studioTitle")}</strong><small className="text-[13px] leading-5 text-muted-foreground">{t("hwpEditor.studioDescription")}</small></span>

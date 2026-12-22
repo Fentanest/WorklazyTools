@@ -15,6 +15,7 @@ const errors = [];
 before(async () => {
   browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   await context.addInitScript(() => localStorage.setItem("worklazy_privacy_consent_v2", "denied"));
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -108,4 +109,70 @@ test("Korean mobile page remains usable and document processing makes no externa
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(external, []);
   assert.deepEqual(errors, []);
+});
+test("copy button, shortcut, metrics and safe raw/preview tabs work on the result", async () => {
+  const clean = await page.context().newPage();
+  clean.setDefaultTimeout(120000);
+  clean.on("pageerror", error => errors.push(error.message));
+  try {
+    await clean.goto(base + "/en/tools/document-markdown");
+    await clean.locator("input[type=file]").setInputFiles(path.join(fixture, "rich.docx"));
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.getByTestId("markdown-download").waitFor();
+    const markdown = await clean.locator("textarea").inputValue();
+    const metrics = clean.getByTestId("markdown-metrics");
+    assert.match(await metrics.textContent(), /Characters/);
+    assert.match(await metrics.textContent(), /Lines/);
+    assert.match(await metrics.textContent(), /Est\. LLM tokens/);
+    assert.ok(await metrics.textContent().then(text => Number(text.match(/Characters:\s*([\d,]+)/)?.[1].replaceAll(",", "")) === markdown.length));
+    const copy = clean.getByTestId("markdown-copy");
+    assert.ok(await copy.evaluate(element => element.getBoundingClientRect().height) >= 36);
+    await copy.click();
+    await clean.getByText("Copied Markdown to clipboard.").waitFor();
+    assert.equal(await clean.evaluate(() => navigator.clipboard.readText()), markdown);
+    await clean.locator("body").click({ position: { x: 5, y: 5 } });
+    await clean.keyboard.press("Control+Shift+C");
+    await clean.waitForFunction(() => document.body.innerText.includes("Copied Markdown to clipboard."), undefined, { timeout: 10000 });
+    const tabs = clean.getByTestId("markdown-view-tabs");
+    assert.equal(await tabs.getByRole("tab").count(), 2);
+    assert.equal(await tabs.getByRole("tab", { name: "Raw Markdown" }).getAttribute("aria-selected"), "true");
+    await tabs.getByRole("tab", { name: "Preview" }).click();
+    assert.equal(await tabs.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected"), "true");
+    const panel = tabs.getByRole("tabpanel");
+    assert.match(await panel.textContent(), /한글/);
+    assert.equal(await panel.locator("script, iframe, img").count(), 0);
+    await tabs.getByRole("tab", { name: "Preview" }).press("ArrowLeft");
+    assert.equal(await tabs.getByRole("tab", { name: "Raw Markdown" }).getAttribute("aria-selected"), "true");
+    await tabs.getByRole("tab", { name: "Raw Markdown" }).press("End");
+    assert.equal(await tabs.getByRole("tab", { name: "Preview" }).getAttribute("aria-selected"), "true");
+    await tabs.getByRole("tab", { name: "Preview" }).press("Home");
+    assert.equal(await tabs.getByRole("tab", { name: "Raw Markdown" }).getAttribute("aria-selected"), "true");
+  } finally {
+    await clean.close();
+  }
+});
+test("Pyodide worker and converter bundle are reused across consecutive conversions", async () => {
+  const clean = await page.context().newPage();
+  clean.setDefaultTimeout(120000);
+  let pyodideLoads = 0;
+  let converterZips = 0;
+  clean.on("request", request => {
+    if (request.url().endsWith("/pyodide.mjs")) pyodideLoads++;
+    if (request.url().endsWith("/vendor/markitdown/0.1.8/converters.zip")) converterZips++;
+  });
+  try {
+    await clean.goto(base + "/en/tools/document-markdown");
+    await clean.locator("input[type=file]").setInputFiles(path.join(fixture, "sample.docx"));
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.getByTestId("markdown-download").waitFor();
+    assert.equal(await clean.locator("textarea").inputValue(), expected.docx);
+    await clean.locator("input[type=file]").setInputFiles(path.join(fixture, "sample.xlsx"));
+    await clean.getByRole("button", { name: "Create Markdown", exact: true }).click();
+    await clean.waitForFunction(previous => document.querySelector("textarea")?.value !== previous, expected.docx);
+    assert.equal(await clean.locator("textarea").inputValue(), expected.xlsx);
+    assert.equal(pyodideLoads, 1, "Pyodide runtime must be loaded once per pooled worker");
+    assert.equal(converterZips, 1, "converters.zip must be fetched once per pooled worker");
+  } finally {
+    await clean.close();
+  }
 });
