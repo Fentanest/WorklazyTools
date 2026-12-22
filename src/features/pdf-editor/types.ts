@@ -39,6 +39,13 @@ export interface PdfOutputOptions {
   imagesAlreadyNormalized?: boolean;
 }
 
+export interface ImagePdfLayoutOptions {
+  pageSize: "image" | "a4" | "letter";
+  orientation: "auto" | "portrait" | "landscape";
+  margin: "none" | "narrow" | "normal";
+  fitMode: "contain" | "cover";
+}
+
 export interface PdfTextCell {
   text: string;
   x: number;

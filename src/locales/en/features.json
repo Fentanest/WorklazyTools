@@ -2039,14 +2039,14 @@
         "paragraphsCreated": "[{{p0}}/{{p1}}] Paragraphs created"
       },
       "PdfImagePanel": {
-        "onlyJpgAndPngImagesAreSupported": "{{p0}}: only JPG and PNG images are supported.",
+        "onlyJpgAndPngImagesAreSupported": "{{p0}}: only JPG, PNG and WebP images are supported.",
         "preparingImagesAsPdfPages": "Preparing {{p0}} images as PDF pages…",
         "worklazyImagePdf": "Worklazy-image-PDF",
         "createdAPdfInTheSelectedImageOrder": "Created a PDF in the selected image order.",
         "unableToConvertTheImagesToPdf": "Unable to convert the images to PDF.",
         "addImages": "Add images",
-        "addJpgAndPngImagesAndArrangeThem": "Add JPG and PNG images and arrange them in any order.",
-        "chooseJpgPngImagesAtOnceOrAdd": "Choose JPG/PNG images at once or add more later.",
+        "addJpgAndPngImagesAndArrangeThem": "Add JPG, PNG and WebP images and arrange them in any order.",
+        "chooseJpgPngImagesAtOnceOrAdd": "Choose JPG/PNG/WebP images at once or add more later.",
         "pageOrder": "Page order",
         "dragImagesToChangeThePdfPageOrder": "Drag images to change the PDF page order.",
         "pdfSettings": "PDF settings",
@@ -2055,12 +2055,29 @@
         "fitA4": "Fit A4",
         "imageSize": "Image size",
         "images": "Images",
-        "orientation": "Orientation",
+        "orientation": "Page orientation",
+        "orientationOptions": {
+          "auto": "Auto",
+          "portrait": "Portrait",
+          "landscape": "Landscape"
+        },
+        "margin": "Margin",
+        "marginOptions": {
+          "none": "None",
+          "narrow": "Narrow",
+          "normal": "Normal"
+        },
+        "fitMode": "Fit mode",
+        "fitOptions": {
+          "contain": "Fit within page",
+          "cover": "Fill page"
+        },
         "automaticA4": "Automatic A4",
         "cropping": "Cropping",
         "none": "None",
         "outputFileName": "Output file name",
         "createPdf": "Create PDF",
+        "sendToPdfOrganize": "Send to PDF edit (merge, split, stamp)",
         "imageConversionLog": "Image conversion log",
         "checkingPagesIn": "Checking pages in {{p0}}…",
         "loadedPages": "Loaded {{p0}} pages.",
@@ -3778,7 +3795,19 @@
       "previewFailed": "The images could not be shown for alignment. You can still align with the number fields.",
       "inputInvalid": "A number field is out of range, so the view keeps the last valid alignment. Apply replaces it with these values.",
       "loading": "Preparing the alignment previews…"
-    }
+    },
+    "pasteHint": "Press Ctrl+V / Cmd+V to paste an image from the clipboard.",
+    "pasteTargetLabel": "Paste target",
+    "pasteTargetLeft": "Left (original)",
+    "pasteTargetRight": "Right (revised)",
+    "pasteButton": "Paste from clipboard",
+    "pasteStatusLeft": "Pasted the clipboard image into the original (left).",
+    "pasteStatusRight": "Pasted the clipboard image into the revised (right).",
+    "pasteStatusNeedRight": "Pasted into the original (left). Now paste the revised (right) image too.",
+    "pasteStatusNeedLeft": "Pasted into the revised (right). Now paste the original (left) image too.",
+    "pasteUnsupported": "Reading the clipboard directly is not supported here. Use Ctrl+V / Cmd+V.",
+    "pasteDenied": "Clipboard access was denied. Use Ctrl+V / Cmd+V.",
+    "pasteEmpty": "There is no image in the clipboard. Copy an image, then use Ctrl+V / Cmd+V."
   },
   "hwpEditor": {
     "title": "Edit HWP & HWPX documents",

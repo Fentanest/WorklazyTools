@@ -25,7 +25,7 @@ import { PdfThumbnail } from "./PdfThumbnail";
 import { inspectPdf, parsePageRange, pdfToImageArchive, releasePdf } from "./pdfPreview";
 import { PdfDownloadCard, PdfError, normalizeOutputName, useDownloadResult } from "./pdfUi";
 import { imagesToPdf } from "./pdfWorkerClient";
-import { type PdfPageItem } from "./types";
+import { type ImagePdfLayoutOptions, type PdfPageItem } from "./types";
 import { featureMessage } from "../../i18n/featureMessages";
 
 export function PdfHandoffRecovery({ handoff, onSelect }: { handoff: ReturnType<typeof useHandoffReceiver>; onSelect: () => void }) {
@@ -43,6 +43,8 @@ export function PdfImagePanel({ direction }: { direction: "image-to-pdf" | "pdf-
 
 function ImagesToPdf() {
   const language = useAppLanguage();
+  const { t } = useTranslation("common");
+  const sender = useMemoryHandoff();
   const intakeRoot = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   const active = useRef<AbortController | undefined>(undefined);
@@ -55,7 +57,13 @@ function ImagesToPdf() {
   const [canceling, setCanceling] = useState(false);
   const preparing = inputs.entries.some(e => e.status === 'reading' || e.status === 'preview');
   const canConvert = inputs.entries.length > 0 && inputs.entries.every(e => e.file && e.stage !== "decode") && !preparing && !acquiring;
-  const [pageMode, setPageMode] = useState<"a4" | "image">("a4");
+  const [pageMode, setPageMode] = useState<ImagePdfLayoutOptions["pageSize"]>("a4");
+  const [orientation, setOrientation] = useState<ImagePdfLayoutOptions["orientation"]>("auto");
+  const [margin, setMargin] = useState<ImagePdfLayoutOptions["margin"]>("normal");
+  const [fitMode, setFitMode] = useState<ImagePdfLayoutOptions["fitMode"]>("contain");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(false);
+  const layout: ImagePdfLayoutOptions = { pageSize: pageMode, orientation, margin, fitMode };
   const [outputName, setOutputName] = useState(featureMessage(language, "pdf.messages.PdfImagePanel.worklazyImagePdf"));
   const [error, setError] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -118,7 +126,7 @@ function ImagesToPdf() {
 
   const addFiles = async (next: File[]) => {
     if (active.current) return;
-    setError(""); download.clearResult();
+    setError(""); setSendError(false); download.clearResult();
     if (handoff.notReceived) handoff.dismiss();
     setCancelledAcquisition(false);
     await inputs.add(next);
@@ -129,11 +137,11 @@ function ImagesToPdf() {
     const controller = new AbortController(); active.current = controller;
     setBusy(true); setCanceling(false);
     inputs.entries.forEach(e => { if (e.stage === "embed" || e.stage === "orientation") inputs.patch(e.id, { status: e.url ? "ready" : "failed", stage: e.url ? undefined : "thumbnail" }); });
-    setError("");
+    setError(""); setSendError(false);
     download.clearResult();
     operation.start(featureMessage(language, "pdf.messages.PdfImagePanel.preparingImagesAsPdfPages", { p0: files.length }));
     try {
-      const output = await imagesToPdf(files, pageMode, normalizeOutputName(outputName, featureMessage(language, "pdf.messages.PdfImagePanel.worklazyImagePdf")), (value, message) => { if (!controller.signal.aborted) operation.update(value, message); }, language, {}, controller.signal, inputs.entries.map(e => e.id));
+      const output = await imagesToPdf(files, pageMode, normalizeOutputName(outputName, featureMessage(language, "pdf.messages.PdfImagePanel.worklazyImagePdf")), (value, message) => { if (!controller.signal.aborted) operation.update(value, message); }, language, {}, controller.signal, inputs.entries.map(e => e.id), layout);
       if (controller.signal.aborted) return;
       download.makeResult(output);
       operation.succeed(featureMessage(language, "pdf.messages.PdfImagePanel.createdAPdfInTheSelectedImageOrder"));
@@ -150,13 +158,25 @@ function ImagesToPdf() {
     }
   };
 
+  const sendGeneratedPdf = async () => {
+    if (!download.result || sending) return;
+    setSending(true);
+    try {
+      const blob = await (await fetch(download.result.url)).blob();
+      const pdfFile = new File([blob], download.result.fileName, { type: "application/pdf" });
+      sender.send({ receiverId: "pdf-organize", entryPath: "/tools/pdf-editor", files: [pdfFile], origin: "generated", source: "image-to-pdf" });
+    } catch {
+      setSendError(true);
+    } finally { setSending(false); }
+  };
+
   return (
     <>
       <PdfHandoffRecovery handoff={handoff} onSelect={() => intakeRoot.current?.querySelector<HTMLInputElement>('input[type="file"]')?.click()} />
       <div className="pdf-workflow-grid grid grid-cols-[minmax(0,1fr)_290px] items-start gap-4 max-[820px]:grid-cols-1">
         <div ref={intakeRoot}>
           <SectionCard step={1} title={featureMessage(language, "pdf.messages.PdfImagePanel.addImages")} description={featureMessage(language, "pdf.messages.PdfImagePanel.addJpgAndPngImagesAndArrangeThem")} className="">
-            <FileDropZone accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple files={files} onFiles={addFiles} onNewFiles={addFiles} disabled={busy || preparing || acquiring} accent="violet" hint={featureMessage(language, "pdf.messages.PdfImagePanel.chooseJpgPngImagesAtOnceOrAdd")} />
+            <FileDropZone accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple files={files} onFiles={addFiles} onNewFiles={addFiles} disabled={busy || preparing || acquiring} accent="violet" hint={featureMessage(language, "pdf.messages.PdfImagePanel.chooseJpgPngImagesAtOnceOrAdd")} />
           </SectionCard>
           {(preparing || acquiring) && <div role="status" className="my-3 text-sm">
             {!preparing ? featureMessage(language, "pdf.imageInput.canceling") : featureMessage(language, "pdf.imageInput.preparing", { done: inputs.entries.filter(e => e.status === 'ready' || e.status === 'failed').length, total: inputs.entries.length })}
@@ -175,11 +195,17 @@ function ImagesToPdf() {
         <aside className="sticky top-6 min-w-0 max-[820px]:static">
           <Card as="section" data-testid="pdf-output-card" className="gap-0 overflow-visible rounded-3xl border border-border p-5 py-5 shadow-sm ring-0 max-[620px]:p-[18px]">
             <div className="flex items-center gap-2 text-primary "><Images size={18} /><h2 className="font-heading text-[15px] font-medium text-foreground">{featureMessage(language, "pdf.messages.PdfImagePanel.pdfSettings")}</h2></div>
-            <fieldset disabled={busy} className="pdf-summary-control mt-4 mb-1.5"><span className="mx-0.5 mb-2 block text-[13px] font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfImagePanel.pageSize")}</span><SegmentedControl value={pageMode} onChange={value => { if (!active.current) { setPageMode(value); download.clearResult(); } }} label={featureMessage(language, "pdf.messages.PdfImagePanel.imagePdfPageSize")} options={[{ value: "a4", label: featureMessage(language, "pdf.messages.PdfImagePanel.fitA4") }, { value: "image", label: featureMessage(language, "pdf.messages.PdfImagePanel.imageSize") }]} /></fieldset>
+            <fieldset disabled={busy} className="pdf-summary-control mt-4 mb-1.5"><span className="mx-0.5 mb-2 block text-[13px] font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfImagePanel.pageSize")}</span><SegmentedControl value={pageMode} onChange={value => { if (!active.current) { setPageMode(value); download.clearResult(); } }} label={featureMessage(language, "pdf.messages.PdfImagePanel.imagePdfPageSize")} options={[{ value: "a4", label: featureMessage(language, "pdf.messages.PdfImagePanel.fitA4") }, { value: "letter", label: "Letter" }, { value: "image", label: featureMessage(language, "pdf.messages.PdfImagePanel.imageSize") }]} /></fieldset>
+            {pageMode !== "image" && <div className="mt-3 grid gap-2.5">
+              <UtilityField><span>{featureMessage(language, "pdf.messages.PdfImagePanel.orientation")}</span><UtilitySelect data-testid="image-pdf-orientation" aria-label={featureMessage(language, "pdf.messages.PdfImagePanel.orientation")} disabled={busy} value={orientation} onChange={(event) => { setOrientation(event.target.value as ImagePdfLayoutOptions["orientation"]); download.clearResult(); }}>{["auto", "portrait", "landscape"].map(value => <option key={value} value={value}>{featureMessage(language, `pdf.messages.PdfImagePanel.orientationOptions.${value}`)}</option>)}</UtilitySelect></UtilityField>
+              <UtilityField><span>{featureMessage(language, "pdf.messages.PdfImagePanel.margin")}</span><UtilitySelect data-testid="image-pdf-margin" aria-label={featureMessage(language, "pdf.messages.PdfImagePanel.margin")} disabled={busy} value={margin} onChange={(event) => { setMargin(event.target.value as ImagePdfLayoutOptions["margin"]); download.clearResult(); }}>{["none", "narrow", "normal"].map(value => <option key={value} value={value}>{featureMessage(language, `pdf.messages.PdfImagePanel.marginOptions.${value}`)}</option>)}</UtilitySelect></UtilityField>
+              <UtilityField><span>{featureMessage(language, "pdf.messages.PdfImagePanel.fitMode")}</span><UtilitySelect data-testid="image-pdf-fit" aria-label={featureMessage(language, "pdf.messages.PdfImagePanel.fitMode")} disabled={busy} value={fitMode} onChange={(event) => { setFitMode(event.target.value as ImagePdfLayoutOptions["fitMode"]); download.clearResult(); }}>{["contain", "cover"].map(value => <option key={value} value={value}>{featureMessage(language, `pdf.messages.PdfImagePanel.fitOptions.${value}`)}</option>)}</UtilitySelect></UtilityField>
+            </div>}
             <dl className="my-5">
               <SummaryRow label={featureMessage(language, "pdf.messages.PdfImagePanel.images")} value={inputs.entries.length} />
-              <SummaryRow label={featureMessage(language, "pdf.messages.PdfImagePanel.orientation")} value={featureMessage(language, "pdf.messages.PdfImagePanel.automaticA4")} />
-              <SummaryRow label={featureMessage(language, "pdf.messages.PdfImagePanel.cropping")} value={featureMessage(language, "pdf.messages.PdfImagePanel.none")} />
+              <SummaryRow label={featureMessage(language, "pdf.messages.PdfImagePanel.orientation")} value={pageMode === "image" ? featureMessage(language, "pdf.messages.PdfImagePanel.none") : featureMessage(language, `pdf.messages.PdfImagePanel.orientationOptions.${orientation}`)} />
+              <SummaryRow label={featureMessage(language, "pdf.messages.PdfImagePanel.margin")} value={pageMode === "image" ? featureMessage(language, "pdf.messages.PdfImagePanel.none") : featureMessage(language, `pdf.messages.PdfImagePanel.marginOptions.${margin}`)} />
+              <SummaryRow label={featureMessage(language, "pdf.messages.PdfImagePanel.cropping")} value={pageMode === "image" || fitMode === "contain" ? featureMessage(language, "pdf.messages.PdfImagePanel.none") : featureMessage(language, "pdf.messages.PdfImagePanel.fitOptions.cover")} />
             </dl>
             <label className="pdf-output-field mb-3 grid min-h-[43px] grid-cols-[minmax(0,1fr)_auto] items-center rounded-xl border border-border bg-muted px-2.5 py-1.5 text-primary "><span className="col-span-2 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfImagePanel.outputFileName")}</span><UtilityInput className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0" disabled={busy} value={outputName} onChange={(event) => { setOutputName(event.target.value); download.clearResult(); }} /><small className="text-xs text-muted-foreground">.pdf</small></label>
             <PrimaryButton accent="violet" disabled={!canConvert || busy} loading={busy} onClick={exportPdf}><FileImage size={18} /> {featureMessage(language, "pdf.messages.PdfImagePanel.createPdf")}</PrimaryButton>
@@ -191,6 +217,12 @@ function ImagesToPdf() {
       </div>
       <PdfError message={error} />
       {download.result && <PdfDownloadCard result={download.result} />}
+      {download.result && <div className="mt-3 flex flex-col items-start gap-2">
+        <Button type="button" variant="outline" className="min-h-11 whitespace-normal" data-testid="image-pdf-send-to-organize" disabled={sending} onClick={() => void sendGeneratedPdf()}>
+          {sender.reason || sendError ? `${t("sendTo.retry")} · ` : ""}{featureMessage(language, "pdf.messages.PdfImagePanel.sendToPdfOrganize")}
+        </Button>
+        {(sender.reason || sendError) && <p role="alert">{t("sendTo.failed")}</p>}
+      </div>}
     </>
   );
 }
