@@ -196,14 +196,20 @@ test("work-calculator: leave balance, promotion deadlines, presets, golden holid
     await page.getByTestId("work-used-add-full").click();
     assert.equal(await page.getByTestId("work-used-leave").inputValue(), "1.75");
     await page.getByTestId("work-leave-promotion").waitFor();
-    assert.match(await page.getByTestId("work-leave-promotion").innerText(), /2026-06-30/);
-    assert.match(await page.getByTestId("work-leave-promotion").innerText(), /2026-10-31/);
+    const generalPromoText = await page.getByTestId("work-leave-promotion").innerText();
+    assert.match(generalPromoText, /2026-07-01\s*~\s*2026-07-10/);
+    assert.match(generalPromoText, /2026-10-31/);
     await maybeShot(page, "work-ko-light-1280-leave");
 
     // First-year promotion特례
     await page.locator("#work-hire").fill("2026-01-01");
     await page.locator("#work-asOf").fill("2026-06-15");
     await page.getByTestId("work-promotion-firstYearNineFirst").waitFor();
+    const firstYearPromoText = await page.getByTestId("work-leave-promotion").innerText();
+    assert.match(firstYearPromoText, /2026-10-01\s*~\s*2026-10-10/);
+    assert.match(firstYearPromoText, /2026-11-30/);
+    assert.match(firstYearPromoText, /2026-12-01\s*~\s*2026-12-05/);
+    assert.match(firstYearPromoText, /2026-12-21/);
 
     // Navigate to payroll via link and confirm severance + annualLeavePay populated
     const expectedPayText = await page.getByTestId("work-unused-leave-pay").innerText();

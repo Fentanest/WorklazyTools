@@ -38,13 +38,16 @@ test("leave promotion deadlines cover general annual leave and the first-year ru
   assert.equal(general.periodStart, "2026-01-01");
   assert.equal(general.useEnd, "2026-12-31");
   assert.deepEqual(general.items.map(item => [item.id, item.windowStart, item.dueDate, item.status]), [
-    ["generalFirst", "2026-06-30", "2026-07-09", "upcoming"],
+    ["generalFirst", "2026-07-01", "2026-07-10", "upcoming"],
     ["generalSecond", "2026-10-31", "2026-10-31", "upcoming"],
   ]);
-  const during = calculateLeavePromotionDeadlines("2020-01-01", "2026-07-03", "fiscal");
+  assert.equal(calculateLeavePromotionDeadlines("2020-01-01", "2026-06-30", "fiscal").items[0].status, "upcoming");
+  const during = calculateLeavePromotionDeadlines("2020-01-01", "2026-07-01", "fiscal");
   assert.equal(during.periodStart, "2026-01-01");
   assert.equal(during.items[0].status, "active");
   assert.equal(during.items[1].status, "upcoming");
+  assert.equal(calculateLeavePromotionDeadlines("2020-01-01", "2026-07-10", "fiscal").items[0].status, "active");
+  assert.equal(calculateLeavePromotionDeadlines("2020-01-01", "2026-07-11", "fiscal").items[0].status, "passed");
   const after = calculateLeavePromotionDeadlines("2020-01-01", "2026-11-01", "hire");
   assert.deepEqual(after.items.map(item => item.status), ["passed", "passed"]);
 
@@ -52,14 +55,79 @@ test("leave promotion deadlines cover general annual leave and the first-year ru
   assert.equal(firstYear.type, "firstYear");
   assert.equal(firstYear.useEnd, "2026-12-31");
   assert.deepEqual(firstYear.items.map(item => [item.id, item.windowStart, item.dueDate, item.status]), [
-    ["firstYearNineFirst", "2026-09-30", "2026-10-09", "upcoming"],
+    ["firstYearNineFirst", "2026-10-01", "2026-10-10", "upcoming"],
     ["firstYearNineSecond", "2026-11-30", "2026-11-30", "upcoming"],
-    ["firstYearTwoFirst", "2026-11-30", "2026-12-04", "upcoming"],
+    ["firstYearTwoFirst", "2026-12-01", "2026-12-05", "upcoming"],
     ["firstYearTwoSecond", "2026-12-21", "2026-12-21", "upcoming"],
   ]);
-  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-10-09", "hire").items[0].status, "active");
-  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-10-10", "hire").items[0].status, "passed");
+  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-09-30", "hire").items[0].status, "upcoming");
+  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-10-10", "hire").items[0].status, "active");
+  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-10-11", "hire").items[0].status, "passed");
+  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-12-01", "hire").items[2].status, "active");
+  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-12-05", "hire").items[2].status, "active");
+  assert.equal(calculateLeavePromotionDeadlines("2026-01-01", "2026-12-06", "hire").items[2].status, "passed");
   assert.throws(() => calculateLeavePromotionDeadlines("2026-06-01", "2026-01-01", "hire"), WorkDateError);
+});
+
+test("leave promotion deadlines handle hire-date mid-month, leap-year and short-month boundaries", () => {
+  // Mid-month hire date (March 15): expiry boundary is next year's March 15
+  const marchGeneral = calculateLeavePromotionDeadlines("2020-03-15", "2026-06-01", "hire");
+  assert.equal(marchGeneral.periodStart, "2026-03-15");
+  assert.equal(marchGeneral.useEnd, "2027-03-14");
+  assert.deepEqual(marchGeneral.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["generalFirst", "2026-09-15", "2026-09-24"],
+    ["generalSecond", "2027-01-14", "2027-01-14"],
+  ]);
+
+  const marchFirstYear = calculateLeavePromotionDeadlines("2026-03-15", "2026-06-01", "hire");
+  assert.equal(marchFirstYear.useEnd, "2027-03-14");
+  assert.deepEqual(marchFirstYear.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["firstYearNineFirst", "2026-12-15", "2026-12-24"],
+    ["firstYearNineSecond", "2027-02-14", "2027-02-14"],
+    ["firstYearTwoFirst", "2027-02-15", "2027-02-19"],
+    ["firstYearTwoSecond", "2027-03-04", "2027-03-04"],
+  ]);
+
+  // Leap-day hire (2024-02-29): first year ends 2025-02-28 (boundary 2025-03-01), leap cycle ends 2028-02-29 (boundary 2028-03-01)
+  const leapFirstYear = calculateLeavePromotionDeadlines("2024-02-29", "2024-06-01", "hire");
+  assert.equal(leapFirstYear.useEnd, "2025-02-28");
+  assert.deepEqual(leapFirstYear.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["firstYearNineFirst", "2024-12-01", "2024-12-10"],
+    ["firstYearNineSecond", "2025-01-31", "2025-01-31"],
+    ["firstYearTwoFirst", "2025-02-01", "2025-02-05"],
+    ["firstYearTwoSecond", "2025-02-18", "2025-02-18"],
+  ]);
+
+  const leapGeneral = calculateLeavePromotionDeadlines("2024-02-29", "2027-06-01", "hire");
+  assert.equal(leapGeneral.periodStart, "2027-03-01");
+  assert.equal(leapGeneral.useEnd, "2028-02-29");
+  assert.deepEqual(leapGeneral.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["generalFirst", "2027-09-01", "2027-09-10"],
+    ["generalSecond", "2027-12-31", "2027-12-31"],
+  ]);
+
+  // Short-month clamping (August 31 boundary -> Feb 28 in non-leap year, Feb 29 in leap year; June 30 -> June 29)
+  const aug31NonLeap = calculateLeavePromotionDeadlines("2020-08-31", "2026-10-01", "hire");
+  assert.equal(aug31NonLeap.useEnd, "2027-08-30");
+  assert.deepEqual(aug31NonLeap.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["generalFirst", "2027-02-28", "2027-03-09"],
+    ["generalSecond", "2027-06-29", "2027-06-29"],
+  ]);
+
+  const aug31Leap = calculateLeavePromotionDeadlines("2020-08-31", "2027-10-01", "hire");
+  assert.equal(aug31Leap.useEnd, "2028-08-30");
+  assert.deepEqual(aug31Leap.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["generalFirst", "2028-02-29", "2028-03-09"],
+    ["generalSecond", "2028-06-29", "2028-06-29"],
+  ]);
+
+  // 30-day month expiry (Oct 1 hire -> useEnd Sep 30, boundary Oct 1 -> 2nd notice is July 31, not July 30)
+  const oct1General = calculateLeavePromotionDeadlines("2020-10-01", "2026-01-15", "hire");
+  assert.equal(oct1General.useEnd, "2026-09-30");
+  assert.deepEqual(oct1General.items.map(item => [item.id, item.windowStart, item.dueDate]), [
+    ["generalFirst", "2026-04-01", "2026-04-10"],
+    ["generalSecond", "2026-07-31", "2026-07-31"],
+  ]);
 });
 
 test("period presets calculate civil month ends and inclusive maternity leave days", () => {

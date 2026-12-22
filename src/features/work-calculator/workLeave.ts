@@ -1,7 +1,6 @@
-import { addMonths, format, parseISO } from "date-fns";
 import { amount } from "../payroll-calculator/payrollAmount.ts";
 import { workDayClassifier } from "./workCalculator.ts";
-import { addIsoDays, dateOrdinal, isoFromOrdinal, nextPeriodBoundary, validateWorkDate, WorkDateError } from "./workDate.ts";
+import { addIsoDays, DAY_MS, dateOrdinal, isoFromOrdinal, nextPeriodBoundary, validateWorkDate, WorkDateError } from "./workDate.ts";
 import type { WorkLanguage } from "./workCalculatorTypes.ts";
 
 export interface LeaveBalanceInput {
@@ -60,8 +59,14 @@ export interface LeavePromotionSchedule {
   items: PromotionDeadlineItem[];
 }
 
-function shiftMonths(iso: string, months: number): string {
-  return format(addMonths(parseISO(iso), months), "yyyy-MM-dd");
+/** Calendar date N months before a period-expiry boundary (day after useEnd), clamped to month end in UTC. */
+function monthsBeforeBoundary(boundaryIso: string, months: number): string {
+  const [year, month, day] = boundaryIso.split("-").map(Number);
+  const target = new Date(Date.UTC(year, month - 1 - months, 1));
+  const y = target.getUTCFullYear();
+  const m = target.getUTCMonth();
+  const monthEnd = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return isoFromOrdinal(Date.UTC(y, m, Math.min(day, monthEnd)) / DAY_MS);
 }
 
 function promotionStatus(asOf: string, windowStart: string, dueDate: string): PromotionStatus {
@@ -89,10 +94,10 @@ export function calculateLeavePromotionDeadlines(hireIso: string, asOfIso: strin
   if (completedYears === 0) {
     const firstYearBoundary = nextPeriodBoundary(hireIso, 12);
     const firstYearEnd = addIsoDays(firstYearBoundary, -1);
-    const nineStart = shiftMonths(firstYearEnd, -3);
+    const nineStart = monthsBeforeBoundary(firstYearBoundary, 3);
     const nineDue = addIsoDays(nineStart, 9);
-    const nineSecondDue = shiftMonths(firstYearEnd, -1);
-    const twoStart = shiftMonths(firstYearEnd, -1);
+    const twoStart = monthsBeforeBoundary(firstYearBoundary, 1);
+    const nineSecondDue = addIsoDays(twoStart, -1);
     const twoDue = addIsoDays(twoStart, 4);
     const twoSecondDue = addIsoDays(firstYearEnd, -10);
     return {
@@ -107,11 +112,13 @@ export function calculateLeavePromotionDeadlines(hireIso: string, asOfIso: strin
       ],
     };
   }
-  const periodStart = method === "hire" ? cycleStart : `${asOfIso.slice(0, 4)}-01-01`;
-  const useEnd = method === "hire" ? addIsoDays(nextPeriodBoundary(periodStart, 12), -1) : `${asOfIso.slice(0, 4)}-12-31`;
-  const firstStart = shiftMonths(useEnd, -6);
+  const fiscalYear = Number(asOfIso.slice(0, 4));
+  const periodStart = method === "hire" ? cycleStart : `${fiscalYear}-01-01`;
+  const useBoundary = method === "hire" ? nextBoundary : `${fiscalYear + 1}-01-01`;
+  const useEnd = addIsoDays(useBoundary, -1);
+  const firstStart = monthsBeforeBoundary(useBoundary, 6);
   const firstDue = addIsoDays(firstStart, 9);
-  const secondDue = shiftMonths(useEnd, -2);
+  const secondDue = addIsoDays(monthsBeforeBoundary(useBoundary, 2), -1);
   return {
     type: "general",
     periodStart,
