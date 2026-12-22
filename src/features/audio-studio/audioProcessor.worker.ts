@@ -3,6 +3,7 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 
 import { workerMessage } from "../../i18n/workerMessages";
+import { buildAtempoFilter, removeSilenceRegions } from "./audioPcm";
 import type { AudioClipboardData, AudioProcessorRequest, AudioProcessorResult, AudioVoiceEffectSettings } from "./types";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -40,8 +41,8 @@ async function processRequest(request: AudioProcessorRequest): Promise<AudioProc
     return { clipboard, length: document.length, duration: document.length / document.sampleRate };
   }
 
-  if (command === "EXPORT_WAV" || command === "EXPORT_MP3") {
-    progress(18, message(command === "EXPORT_WAV" ? "encodeWav" : "prepareMp3"));
+  if (command === "EXPORT_WAV" || command === "EXPORT_MP3" || command === "EXPORT_M4A" || command === "EXPORT_FLAC") {
+    progress(18, message(command === "EXPORT_WAV" ? "encodeWav" : command === "EXPORT_MP3" ? "prepareMp3" : command === "EXPORT_M4A" ? "prepareM4a" : "prepareFlac"));
     const exportChannels = request.exportSelection
       ? (() => { const [start, end] = selectionSamples(request); return document.channels.map((channel) => channel.slice(start, end)); })()
       : document.channels;
@@ -54,13 +55,60 @@ async function processRequest(request: AudioProcessorRequest): Promise<AudioProc
         output: { buffer: wav.buffer, fileName: request.fileName || "worklazy-audio.wav", mimeType: "audio/wav" },
       };
     }
-    return encodeMp3(wav, exportLength, document.sampleRate, request.fileName || "worklazy-audio.mp3", request.bitrate || 192, exportChannels.length);
+    return encodeCompressed(
+      wav,
+      exportLength,
+      document.sampleRate,
+      request.fileName || `worklazy-audio.${command === "EXPORT_MP3" ? "mp3" : command === "EXPORT_M4A" ? "m4a" : "flac"}`,
+      request.bitrate || 192,
+      exportChannels.length,
+      command,
+      request.stripMetadata !== false,
+    );
   }
 
   if (command === "PREVIEW") {
-    progress(35, message("previewWav"));
-    const previewBlob = new Blob([encodeWav(document.channels, document.sampleRate)], { type: "audio/wav" });
-    return { length: document.length, duration: document.length / document.sampleRate, previewBlob };
+    return { length: document.length, duration: document.length / document.sampleRate };
+  }
+
+  if (command === "APPLY_SPEED") {
+    const speed = Number(request.speed);
+    if (!Number.isFinite(speed) || speed < 0.5 || speed > 2.0) throw new Error(message("invalidSpeed"));
+    progress(24, message("speed"));
+    if (request.start !== undefined && request.end !== undefined) {
+      const start = clampSample(request.start, document.length, document.sampleRate);
+      const end = clampSample(request.end, document.length, document.sampleRate);
+      if (end <= start) throw new Error(message("selectRegion"));
+      const selectedChannels = document.channels.map((channel) => channel.slice(start, end));
+      const spedChannels = await changeSpeedWithFfmpeg(selectedChannels, document.sampleRate, speed);
+      const channels = document.channels.map((channel, channelIndex) => {
+        const middle = spedChannels[channelIndex] || spedChannels[0];
+        const output = new Float32Array(start + middle.length + (channel.length - end));
+        output.set(channel.subarray(0, start), 0);
+        output.set(middle, start);
+        output.set(channel.subarray(end), start + middle.length);
+        return output;
+      });
+      const length = channels[0]?.length || 0;
+      if (!length) throw new Error(message("emptySpeed"));
+      return { channels, length, duration: length / document.sampleRate };
+    }
+    const channels = await changeSpeedWithFfmpeg(document.channels, document.sampleRate, speed);
+    const length = channels[0]?.length || 0;
+    if (!length) throw new Error(message("emptySpeed"));
+    return { channels, length, duration: length / document.sampleRate };
+  }
+
+  if (command === "REMOVE_SILENCE") {
+    progress(30, message("silence"));
+    const result = removeSilenceRegions(
+      document.channels,
+      document.sampleRate,
+      request.silenceRegions || [],
+      request.crossfadeSamples ?? Math.round(document.sampleRate * 0.005),
+    );
+    if (!result.length) throw new Error(message("emptySilence"));
+    return { channels: result.channels, length: result.length, duration: result.duration };
   }
 
   if (command === "PREVIEW_VOICE_EFFECT" || command === "APPLY_VOICE_EFFECT") {
@@ -84,8 +132,7 @@ async function processRequest(request: AudioProcessorRequest): Promise<AudioProc
       end,
       document.sampleRate,
     ));
-    const previewBlob = new Blob([encodeWav(channels, document.sampleRate)], { type: "audio/wav" });
-    return { channels, length: document.length, duration: document.length / document.sampleRate, previewBlob };
+    return { channels, length: document.length, duration: document.length / document.sampleRate };
   }
 
   const [start, end] = command === "PASTE" ? [0, 0] : selectionSamples(request);
@@ -131,9 +178,7 @@ async function processRequest(request: AudioProcessorRequest): Promise<AudioProc
 
   const length = channels[0]?.length || 0;
   if (!length) throw new Error(message("deleteAll"));
-  progress(62, message("editPreview"));
-  const previewBlob = new Blob([encodeWav(channels, document.sampleRate)], { type: "audio/wav" });
-  return { channels, clipboard, length, duration: length / document.sampleRate, previewBlob };
+  return { channels, clipboard, length, duration: length / document.sampleRate };
 }
 
 async function createVoiceEffect(channels: Float32Array[], sampleRate: number, effect: AudioVoiceEffectSettings) {
@@ -176,9 +221,37 @@ async function pitchShiftWithFfmpeg(channels: Float32Array[], sampleRate: number
   }
 }
 
-function decodeInterleavedFloat32(bytes: Uint8Array, channelCount: number) {
+async function changeSpeedWithFfmpeg(channels: Float32Array[], sampleRate: number, speed: number) {
+  if (Math.abs(speed - 1) < 0.0001) return channels.map((channel) => channel.slice());
+  const ffmpeg = await getFfmpeg();
+  const inputName = "worklazy-speed-input.f32le";
+  const outputName = "worklazy-speed-output.f32le";
+  const filter = buildAtempoFilter(speed);
+  try {
+    await ffmpeg.writeFile(inputName, interleaveFloat32(channels));
+    progress(40, message("speedConverting", { speed: speed.toFixed(2) }));
+    const exitCode = await ffmpeg.exec([
+      "-f", "f32le", "-ar", String(sampleRate), "-ac", String(channels.length), "-i", inputName,
+      "-af", filter,
+      "-ac", String(channels.length),
+      "-ar", String(sampleRate),
+      "-c:a", "pcm_f32le",
+      "-f", "f32le",
+      outputName,
+    ]);
+    if (exitCode !== 0) throw new Error(message("speedFailed"));
+    const data = await ffmpeg.readFile(outputName);
+    if (typeof data === "string") throw new Error(message("speedBinary"));
+    return decodeInterleavedFloat32(data, channels.length, message("emptySpeed"));
+  } finally {
+    await ffmpeg.deleteFile(inputName).catch(() => undefined);
+    await ffmpeg.deleteFile(outputName).catch(() => undefined);
+  }
+}
+
+function decodeInterleavedFloat32(bytes: Uint8Array, channelCount: number, emptyMessage = message("emptyVoice")) {
   const frameCount = Math.floor(bytes.byteLength / 4 / channelCount);
-  if (!frameCount) throw new Error(message("emptyVoice"));
+  if (!frameCount) throw new Error(emptyMessage);
   const channels = Array.from({ length: channelCount }, () => new Float32Array(frameCount));
   const view = new DataView(bytes.buffer, bytes.byteOffset, frameCount * channelCount * 4);
   for (let frame = 0; frame < frameCount; frame += 1) {
@@ -230,22 +303,43 @@ function replaceWithCrossfade(source: Float32Array, effect: Float32Array, start:
   return output;
 }
 
-async function encodeMp3(wav: Uint8Array, length: number, sampleRate: number, fileName: string, bitrate: number, channelCount: number): Promise<AudioProcessorResult> {
+async function encodeCompressed(
+  wav: Uint8Array,
+  length: number,
+  sampleRate: number,
+  fileName: string,
+  bitrate: number,
+  channelCount: number,
+  command: "EXPORT_MP3" | "EXPORT_M4A" | "EXPORT_FLAC",
+  stripMetadata: boolean,
+): Promise<AudioProcessorResult> {
   const ffmpeg = await getFfmpeg();
   const inputName = "worklazy-audio-input.wav";
-  const outputName = "worklazy-audio-output.mp3";
+  const extension = command === "EXPORT_MP3" ? "mp3" : command === "EXPORT_M4A" ? "m4a" : "flac";
+  const outputName = `worklazy-audio-output.${extension}`;
+  const channelArgs = ["-vn", "-ac", String(Math.min(2, channelCount))];
+  const metadataArgs = stripMetadata ? ["-map_metadata", "-1"] : [];
+  const encodeArgs = command === "EXPORT_MP3"
+    ? [...channelArgs, "-c:a", "libmp3lame", "-b:a", `${bitrate}k`]
+    : command === "EXPORT_M4A"
+      ? [...channelArgs, "-c:a", "aac", "-b:a", `${bitrate}k`, "-movflags", "+faststart"]
+      : [...channelArgs, "-c:a", "flac"];
+  const mimeType = command === "EXPORT_MP3" ? "audio/mpeg" : command === "EXPORT_M4A" ? "audio/mp4" : "audio/flac";
+  const progressKey = command === "EXPORT_MP3" ? "encodeMp3" : command === "EXPORT_M4A" ? "encodeM4a" : "encodeFlac";
+  const failedKey = command === "EXPORT_MP3" ? "mp3Failed" : command === "EXPORT_M4A" ? "m4aFailed" : "flacFailed";
+  const binaryKey = command === "EXPORT_MP3" ? "mp3Binary" : command === "EXPORT_M4A" ? "m4aBinary" : "flacBinary";
   try {
     await ffmpeg.writeFile(inputName, wav);
-    progress(35, message("encodeMp3"));
-    const exitCode = await ffmpeg.exec(["-i", inputName, "-vn", "-ac", String(Math.min(2, channelCount)), "-c:a", "libmp3lame", "-b:a", `${bitrate}k`, outputName]);
-    if (exitCode !== 0) throw new Error(message("mp3Failed"));
+    progress(35, message(progressKey));
+    const exitCode = await ffmpeg.exec(["-i", inputName, ...metadataArgs, ...encodeArgs, outputName]);
+    if (exitCode !== 0) throw new Error(message(failedKey));
     const data = await ffmpeg.readFile(outputName);
-    if (typeof data === "string") throw new Error(message("mp3Binary"));
+    if (typeof data === "string") throw new Error(message(binaryKey));
     const output = data.slice();
     return {
       length,
       duration: length / sampleRate,
-      output: { buffer: exactBuffer(output), fileName, mimeType: "audio/mpeg" },
+      output: { buffer: exactBuffer(output), fileName, mimeType },
     };
   } finally {
     await ffmpeg.deleteFile(inputName).catch(() => undefined);
@@ -379,7 +473,8 @@ function validateDocument(request: AudioProcessorRequest) {
 function commandProgressKey(command: AudioProcessorRequest["command"]) {
   if (command === "PREVIEW_VOICE_EFFECT") return "audio.voice.status.previewing";
   if (command === "APPLY_VOICE_EFFECT") return "audio.voice.status.applying";
-  if (command === "EXPORT_WAV" || command === "EXPORT_MP3") return "audio.status.exportPrepare";
+  if (command === "EXPORT_WAV" || command === "EXPORT_MP3" || command === "EXPORT_M4A" || command === "EXPORT_FLAC") return "audio.status.exportPrepare";
+  if (command === "APPLY_SPEED" || command === "REMOVE_SILENCE") return `audio.edit.${command}`;
   if (["FADE_IN", "FADE_OUT", "GAIN", "NORMALIZE", "TRIM"].includes(command)) return `audio.progress.${command}`;
   return `audio.edit.${command}`;
 }

@@ -4,10 +4,10 @@ import { clampMask, clientDelta } from './uiState';
 
 interface Props {
   page: PageSize; masks: MaskRect[]; selected: number; labels: Record<string, string>;
-  disabled?: boolean; onSelect(index: number): void; onCommit(masks: MaskRect[]): void;
+  disabled?: boolean; highlight?: MaskRect | null; onSelect(index: number): void; onCommit(masks: MaskRect[]): void;
 }
 
-export function MaskEditor({ page, masks, selected, labels, disabled, onSelect, onCommit }: Props) {
+export function MaskEditor({ page, masks, selected, labels, disabled, highlight, onSelect, onCommit }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<MaskRect[] | null>(null);
   const draftRef = useRef<MaskRect[] | null>(null);
@@ -35,5 +35,7 @@ export function MaskEditor({ page, masks, selected, labels, disabled, onSelect, 
         const amount=event.shiftKey?.01:.001; const delta={ArrowLeft:[-amount,0],ArrowRight:[amount,0],ArrowUp:[0,-amount],ArrowDown:[0,amount]}[event.key];
         if(delta){event.preventDefault(); update(index,{...mask,x:mask.x+delta[0],y:mask.y+delta[1]});}
       }}><span data-resize="true" className="redactor-mask-handle" aria-hidden="true" /></div>)}
+    {highlight && <div className="redactor-pii-highlight" aria-hidden="true"
+      style={{ left:`${highlight.x*100}%`, top:`${highlight.y*100}%`, width:`${highlight.w*100}%`, height:`${highlight.h*100}%` }} />}
   </div>;
 }

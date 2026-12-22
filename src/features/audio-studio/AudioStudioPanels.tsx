@@ -8,8 +8,9 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
 import { formatAudioTime } from "./audioHelpers";
+import type { AudioExportFormat } from "./types";
 
-export type AudioExportFormat = "wav" | "mp3";
+export type { AudioExportFormat };
 export type VoicePreset = "low" | "high" | "child" | "robot" | "custom";
 
 export function VoiceEffectPanel({ busy, selectionAvailable, voicePreset, effectivePitch, onPreset, onPitch, onPreview, onApply, previewUrl, audioRef }: {
@@ -53,26 +54,30 @@ export function VoiceEffectPanel({ busy, selectionAvailable, voicePreset, effect
  );
 }
 
-export function AudioExportPanel({ format, bitrate, busy, selectionDuration, exportSelection, onFormat, onBitrate, onExportSelection, onExport }: {
+export function AudioExportPanel({ format, bitrate, busy, selectionDuration, exportSelection, stripMetadata, onFormat, onBitrate, onExportSelection, onStripMetadata, onExport }: {
  format: AudioExportFormat;
  bitrate: 128 | 192 | 256 | 320;
  busy: boolean;
  selectionDuration?: number;
  exportSelection: boolean;
+ stripMetadata: boolean;
  onFormat: (format: AudioExportFormat) => void;
  onBitrate: (bitrate: 128 | 192 | 256 | 320) => void;
  onExportSelection: (checked: boolean) => void;
+ onStripMetadata: (checked: boolean) => void;
  onExport: () => void;
 }) {
  const { t } = useTranslation("features");
+ const usesBitrate = format === "mp3" || format === "m4a";
  return (
   <UtilitySectionCard step={3} title={t("audio.exportTitle")} description={t("audio.exportHelp")} className=" ">
    <div className="audio-export-settings grid grid-cols-[minmax(260px,1fr)_minmax(220px,1fr)] items-end gap-3 max-[620px]:grid-cols-1">
-    <SegmentedControl value={format} options={[{ value: "wav", label: t("audio.wav") }, { value: "mp3", label: t("audio.mp3") }]} onChange={onFormat} label={t("audio.format")} />
-    {format === "mp3" && <UtilityField><span>{t("audio.bitrate")}</span><UtilitySelect className="h-[42px]" value={bitrate} onChange={(event) => onBitrate(Number(event.target.value) as 128 | 192 | 256 | 320)}><option value={128}>128 kbps</option><option value={192}>192 kbps · {t("audio.recommended")}</option><option value={256}>256 kbps</option><option value={320}>320 kbps</option></UtilitySelect></UtilityField>}
+    <SegmentedControl value={format} options={[{ value: "wav", label: t("audio.wav") }, { value: "mp3", label: t("audio.mp3") }, { value: "m4a", label: t("audio.m4a") }, { value: "flac", label: t("audio.flac") }]} onChange={onFormat} label={t("audio.format")} />
+    {usesBitrate && <UtilityField><span>{t("audio.bitrate")}</span><UtilitySelect className="h-[42px]" value={bitrate} onChange={(event) => onBitrate(Number(event.target.value) as 128 | 192 | 256 | 320)}><option value={128}>128 kbps</option><option value={192}>192 kbps · {t("audio.recommended")}</option><option value={256}>256 kbps</option><option value={320}>320 kbps</option></UtilitySelect></UtilityField>}
    </div>
    <ToggleRow label={t("audio.selectionOnly")} description={selectionDuration === undefined ? undefined : formatAudioTime(selectionDuration)} checked={exportSelection} onChange={onExportSelection} disabled={selectionDuration === undefined} />
-   {format === "mp3" && <UtilityNotice className="mt-3">{t("audio.offline")}</UtilityNotice>}
+   <ToggleRow label={t("audio.stripMetadata")} description={t("audio.stripMetadataHelp")} checked={stripMetadata} onChange={onStripMetadata} />
+   {format !== "wav" && <UtilityNotice className="mt-3">{t("audio.offline")}</UtilityNotice>}
    <div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full" data-testid="audio-export-actions"><PrimaryButton accent="violet" disabled={busy} loading={busy} onClick={onExport}><Download size={18} /> {t("audio.export", { format: format.toUpperCase() })}</PrimaryButton></div>
   </UtilitySectionCard>
  );
