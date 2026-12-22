@@ -3,6 +3,7 @@ import test from "node:test";
 import { deflateSync } from "node:zlib";
 
 import ExifReader from "exifreader";
+import JSZip from "jszip";
 import { PNG } from "pngjs";
 
 import {
@@ -421,4 +422,46 @@ test("HEIC file and ISO BMFF ftyp brand detection", () => {
   const mp4Box = Buffer.concat([u32be(20), ascii("ftyp"), ascii("isom"), Buffer.alloc(4), ascii("mp41")]);
   assert.equal(isHeicBuffer(mp4Box), false);
   assert.equal(isHeicBuffer(buildJpegFixture().bytes), false);
+});
+
+test("worker output names add the metadata suffix and deduplicate repeated names", async () => {
+  const simple = new PNG({ width: 2, height: 2 });
+  simple.data.fill(255);
+  const pngBytes = PNG.sync.write(simple);
+  const messages: any[] = [];
+  const previousSelf = (globalThis as any).self;
+  (globalThis as any).self = {
+    postMessage: (value: any) => messages.push(value),
+    onmessage: null,
+  };
+  try {
+    await import("../../src/features/image-privacy/image-privacy.worker.ts?output-name-test");
+    const workerSelf = (globalThis as any).self;
+    const input = (name: string) => ({
+      name,
+      type: "image/png",
+      buffer: pngBytes.buffer.slice(pngBytes.byteOffset, pngBytes.byteOffset + pngBytes.byteLength),
+    });
+
+    await workerSelf.onmessage({
+      data: { type: "clean", files: [input("same.png"), input("same.png")], language: "ko", anonymizeNames: false, orientationMode: "keep-orientation" },
+    });
+    const korean = messages.at(-1);
+    assert.equal(korean.type, "result");
+    assert.deepEqual(korean.cleanedFiles.map((file: any) => file.fileName), ["same-메타데이터제거.png", "same-2-메타데이터제거.png"]);
+    assert.deepEqual(korean.items.map((item: any) => item.outputName), ["same-메타데이터제거.png", "same-2-메타데이터제거.png"]);
+    const archive = await JSZip.loadAsync(korean.buffer);
+    assert.deepEqual(Object.keys(archive.files).sort(), ["same-2-메타데이터제거.png", "same-메타데이터제거.png"].sort());
+
+    await workerSelf.onmessage({
+      data: { type: "clean", files: [input("same.png"), input("same.png")], language: "en", anonymizeNames: true, orientationMode: "keep-orientation" },
+    });
+    const english = messages.at(-1);
+    assert.equal(english.type, "result");
+    assert.deepEqual(english.cleanedFiles.map((file: any) => file.fileName), ["photo-01.png", "photo-02.png"]);
+    assert.deepEqual(english.items.map((item: any) => item.outputName), ["photo-01.png", "photo-02.png"]);
+  } finally {
+    if (previousSelf === undefined) delete (globalThis as any).self;
+    else (globalThis as any).self = previousSelf;
+  }
 });

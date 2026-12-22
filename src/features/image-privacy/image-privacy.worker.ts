@@ -126,6 +126,7 @@ function inspectInput(input: PrivacyInput): DiagnosticItem {
 
 async function cleanFiles(inputs: PrivacyInput[], language: "ko" | "en", anonymizeNames: boolean, orientationMode: OrientationMode) {
   const cleaned: CleanedFile[] = [];
+  const usedNames = new Set<string>();
   for (let index = 0; index < inputs.length; index += 1) {
     const input = inputs[index];
     const diagnostic = inspectInput(input);
@@ -171,7 +172,7 @@ async function cleanFiles(inputs: PrivacyInput[], language: "ko" | "en", anonymi
       throw new Error("UNSUPPORTED_IMAGE_FORMAT");
     }
 
-    const fileName = buildOutputName(input.name, mimeType, index, anonymizeNames);
+    const fileName = buildOutputName(input.name, mimeType, index, anonymizeNames, language, usedNames);
     cleaned.push({
       sourceName: input.name,
       fileName,
@@ -291,15 +292,19 @@ function detectFormat(bytes: Uint8Array, isHeic: boolean): DiagnosticItem["forma
   return "unknown";
 }
 
-function buildOutputName(originalName: string, mimeType: string, index: number, anonymizeNames: boolean) {
+function buildOutputName(originalName: string, mimeType: string, index: number, anonymizeNames: boolean, language: "ko" | "en", usedNames: Set<string>) {
   const extension = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
   if (anonymizeNames) return `photo-${String(index + 1).padStart(2, "0")}.${extension}`;
-  const originalExtension = (originalName.match(/\.([^.]+)$/)?.[1] || "").toLowerCase();
-  const sameFormat = mimeType === "image/jpeg"
-    ? originalExtension === "jpg" || originalExtension === "jpeg"
-    : originalExtension === extension;
-  if (sameFormat) return sanitizeName(originalName) || `image.${extension}`;
-  return `${sanitizeName(originalName.replace(/\.[^.]+$/, "")) || "image"}.${extension}`;
+  const base = sanitizeName(originalName.replace(/\.[^.]+$/, "")) || "image";
+  const suffix = language === "en" ? "metadata-removed" : "메타데이터제거";
+  let fileName = `${base}-${suffix}.${extension}`;
+  let counter = 2;
+  while (usedNames.has(fileName.toLowerCase())) {
+    fileName = `${base}-${counter}-${suffix}.${extension}`;
+    counter += 1;
+  }
+  usedNames.add(fileName.toLowerCase());
+  return fileName;
 }
 
 function tagText(tags: Record<string, unknown>, name: string) {

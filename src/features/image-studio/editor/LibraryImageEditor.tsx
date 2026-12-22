@@ -76,7 +76,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const [nativeOutputSize, setNativeOutputSize] = useState<PixelSize>();
   const [ratioLocked, setRatioLocked] = useState(true);
   const documentRevision = useRef(0);
-  const pendingCommits = useRef<{ version: number; revision: number; destination: 'result' | 'batch' | 'download' | 'privacy' | 'pdf'; size?: PixelSize; outputFormat: ImageOutputFormat; sendRevision: number }[]>([]);
+  const pendingCommits = useRef<{ version: number; revision: number; destination: 'result' | 'batch' | 'download' | 'privacy' | 'pdf'; size?: PixelSize; outputFormat: ImageOutputFormat; sendRevision: number; stripMetadata: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [hasHistoryInput, setHasHistoryInput] = useState(false);
@@ -192,7 +192,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] }); return () => observer.disconnect();
   }, []);
 
-  useEffect(() => { invalidatePrepared(); clearFeedback(); }, [outputFormat, outputSize?.width, outputSize?.height, invalidatePrepared, clearFeedback]);
+  useEffect(() => { invalidatePrepared(); clearFeedback(); }, [outputFormat, outputSize?.width, outputSize?.height, stripMetadata, invalidatePrepared, clearFeedback]);
 
   const receive = async (file: File, context?: IntakeContext, preserveOutputFormat = false) => {
     if (!filterRasterImages([file]).length || context?.signal.aborted) return false;
@@ -276,7 +276,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     // Commit may apply a pending crop before this hook. Snapshot the resulting
     // revision and each request's destination/size before asynchronous encoding.
     if (path === 'commit') {
-      pendingCommits.current.push({ version: version.current, revision: documentRevision.current, destination: destination.current, size: outputSize, outputFormat, sendRevision: captureSendRevision() });
+      pendingCommits.current.push({ version: version.current, revision: documentRevision.current, destination: destination.current, size: outputSize, outputFormat, sendRevision: captureSendRevision(), stripMetadata });
       destination.current = 'result';
     }
     if (!hasConcealment || !['svg', 'json'].includes(format)) return 'proceed';
@@ -321,7 +321,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       if (intent.destination !== 'batch') encoded = await encodeSendImage(encoded, intent.outputFormat, hasTransparency => {
         if (activeRef.current && request === version.current && revision === documentRevision.current && intent.sendRevision === captureSendRevision()) setJpegTransparencyNotice(hasTransparency);
       });
-      encoded = await applyExportMetadataPolicy(encoded, intent.outputFormat, stripMetadata, sourceRef.current?.file);
+      encoded = await applyExportMetadataPolicy(encoded, intent.outputFormat, intent.stripMetadata, sourceRef.current?.file);
       if (!activeRef.current || request !== version.current) return;
       if (revision !== documentRevision.current) { setNotice(t('image.library.resultChanged')); return; }
       const outputChanged = intent.sendRevision !== captureSendRevision();
