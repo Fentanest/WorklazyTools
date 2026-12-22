@@ -1048,8 +1048,8 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                     })}
                     {unassignedPageIndexes.length > 0 && (
                       <section className="pdf-range-section min-w-0 rounded-xl border border-dashed border-border bg-muted/30 p-3" data-testid="pdf-unassigned-section" data-range-section-id={UNASSIGNED_SECTION_ID}>
-                        <div className="mb-3 flex flex-wrap items-center gap-2">
-                          <strong className="min-w-0 flex-1 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.unassignedSectionTitle", { p0: unassignedPageIndexes.length })}</strong>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <strong className="shrink-0 whitespace-nowrap text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.unassignedSectionTitle", { p0: unassignedPageIndexes.length })}</strong>
                           <Button type="button" size="xs" variant="outline" className="min-h-[30px]" onClick={addUnassignedRange} disabled={locked}><Plus size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.addUnassignedAsRange")}</span></Button>
                         </div>
                         <div className="pdf-range-section-grid grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">
@@ -1092,10 +1092,10 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                     </div>
 
                     {quickSplitOpen ? (
-                      <div className="pdf-range-selection-toolbar grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-primary/20 bg-card p-2 text-xs text-muted-foreground" data-mode="quick-split" role="region" aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.quickContinuousSplit")}>
-                        <div className="col-span-2 flex flex-col"><strong className="text-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.chooseWhereToSplit")}</strong><span className="mt-0.5 leading-snug">{featureMessage(language, "pdf.messages.PdfOrganizePanel.quickSplitReplacesCurrentRanges")}</span></div>
-                        <b className="text-primary ">{featureMessage(language, "pdf.messages.PdfOrganizePanel.outputCount", { p0: splitAfterPageIds.size + 1 })}</b>
-                        <div className="pdf-range-toolbar-actions flex justify-end gap-1"><Button type="button" size="xs" variant="ghost" onClick={cancelQuickSplit}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.cancel")}</Button><Button type="button" size="xs" className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={applyQuickSplit}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.applyContinuousSplit")}</Button></div>
+                      <div className="pdf-range-selection-toolbar flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-card p-2 text-xs text-muted-foreground" data-mode="quick-split" role="region" aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.quickContinuousSplit")}>
+                        <div className="flex w-full flex-col"><strong className="text-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.chooseWhereToSplit")}</strong><span className="mt-0.5 leading-snug">{featureMessage(language, "pdf.messages.PdfOrganizePanel.quickSplitReplacesCurrentRanges")}</span></div>
+                        <b className="whitespace-nowrap text-primary">{featureMessage(language, "pdf.messages.PdfOrganizePanel.outputCount", { p0: splitAfterPageIds.size + 1 })}</b>
+                        <div className="pdf-range-toolbar-actions ml-auto flex flex-wrap justify-end gap-1"><Button type="button" size="xs" variant="ghost" onClick={cancelQuickSplit}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.cancel")}</Button><Button type="button" size="xs" className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={applyQuickSplit}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.applyContinuousSplit")}</Button></div>
                       </div>
                     ) : (
                       <div className="pdf-range-selection-toolbar grid gap-1.5 rounded-xl border border-primary/20 bg-card p-2 text-xs text-muted-foreground" role="region" aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.visualRangeSelection")}>

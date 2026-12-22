@@ -120,6 +120,7 @@ try {
   assert.match(await page.getByTestId("pdf-unassigned-badge").innerText(), /3 excluded/);
   assert.equal(await rangeSections.count(), 1);
   assert.equal(await page.getByTestId("pdf-unassigned-section").count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").evaluate((node) => getComputedStyle(node.querySelector(":scope > div > strong")).whiteSpace), "nowrap");
   assert.equal(await card("A1").locator(".pdf-range-color-bar").count(), 1);
   assert.equal(await card("A1").getAttribute("data-editing-target"), "true");
   assert.equal(await card("A3").locator(".pdf-excluded-badge").count(), 1);
@@ -226,6 +227,7 @@ try {
   await page.locator(".pdf-multi-range-actions button").first().click();
   const quickBar = page.getByTestId("pdf-quick-split-bar");
   await quickBar.waitFor();
+  assert.equal(await page.locator('.pdf-range-selection-toolbar[data-mode="quick-split"] > b').evaluate((node) => getComputedStyle(node).whiteSpace), "nowrap");
   assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 0, "non-contiguous row order must not invent boundaries");
   const previewLabels = async () => cards.locator(".pdf-group-file-labels span").allTextContents();
   const previewNumbers = async () => cards.locator(".pdf-group-badges b").allTextContents();
