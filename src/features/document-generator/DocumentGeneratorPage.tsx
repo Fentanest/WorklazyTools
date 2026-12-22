@@ -446,12 +446,12 @@ export function DocumentGeneratorPage() {
         <p className="text-xs text-muted-foreground">{tr('features:documentGenerator.preview.liveDescription')}</p>
         {livePreview?.error && <UtilityNotice className="mt-2" kind="warning" role="status"><span>{generatorMessage(livePreview.error, language)}{livePreview.missing?.length ? ` ${tr('features:documentGenerator.preview.missingList',{names:livePreview.missing.join(', ')})}` : ''}</span></UtilityNotice>}
         {livePreview && livePreview.rows.length>0 && !livePreview.error && <div className="mt-2 overflow-x-auto rounded-xl border border-border">
-          <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left">
+          <table className="w-full min-w-max border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:whitespace-nowrap">
             <thead><tr><th>{tr('features:documentGenerator.preview.fileNameColumn')}</th>{mappedVariables.map(variable=><th key={variable}>{variable}</th>)}</tr></thead>
             <tbody>{livePreview.rows.map(row => <tr key={row.id} data-testid="document-generator-live-row">
-              <td className="min-w-44"><div className="font-bold break-all">{row.fileName ?? (row.error ? generatorMessage(row.error, language) : tr('features:documentGenerator.preview.fileNamePending'))}</div>{row.error&&<span className="mt-1 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/70 dark:text-red-300" data-cell-warning="error">{tr('features:documentGenerator.preview.cellError')}</span>}</td>
+              <td className="min-w-44"><div className="font-bold">{row.fileName ?? (row.error ? generatorMessage(row.error, language) : tr('features:documentGenerator.preview.fileNamePending'))}</div>{row.error&&<span className="mt-1 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/70 dark:text-red-300" data-cell-warning="error">{tr('features:documentGenerator.preview.cellError')}</span>}</td>
               {mappedVariables.map(variable => { const cell=row.cells[variable] ?? {value:''}; return <td key={variable} data-cell-warning={cell.warning}>
-                <span className="break-all">{cell.value}</span>
+                <span>{cell.value}</span>
                 {cell.warning==='empty'&&<span className="ml-1.5 inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-200" data-testid="document-generator-empty-badge">{tr('features:documentGenerator.preview.empty')}</span>}
                 {cell.warning==='error'&&<span className="ml-1.5 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/70 dark:text-red-300" data-testid="document-generator-error-badge">{tr('features:documentGenerator.preview.cellError')}</span>}
               </td>; })}

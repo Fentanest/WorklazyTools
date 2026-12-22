@@ -186,8 +186,8 @@ export function DocumentMarkdownPage() {
         {handoffNotice && <span role="alert" className="text-xs text-destructive">{handoffNotice}</span>}
       </div>}
       <label className="my-3 flex items-center gap-2 text-sm">
-        {L("파일명", "File name")}
-        <UtilityInput value={outputName} onChange={event => { setOutputName(event.target.value); setSaved(false); }} /><span>.md</span>
+        <span className="shrink-0 whitespace-nowrap font-medium">{L("파일명", "File name")}</span>
+        <UtilityInput value={outputName} onChange={event => { setOutputName(event.target.value); setSaved(false); }} /><span className="shrink-0 whitespace-nowrap">.md</span>
       </label>
       {url && <Button render={<a data-testid="markdown-download" href={url} download={createSafeFileName(outputName || "document") + ".md"} onClick={() => setSaved(true)} />}><Download size={16} />{L("Markdown 다운로드", "Download Markdown")}</Button>}
     </SectionCard>}

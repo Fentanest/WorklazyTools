@@ -530,7 +530,7 @@ export function ExcelCleanerPage() {
         </>}
       </Card>}
 
-      {(downloads.length || failures.length) && <Card as="section" className="mt-4 gap-0 overflow-visible rounded-3xl border border-border p-4 shadow-sm" data-testid="excel-cleaner-results"><div><p className="text-xs font-extrabold tracking-[.08em] text-primary uppercase dark:text-primary">RESULTS</p><h2 className="mt-1 font-heading text-xl font-medium">{t("features:excelCleaner.results.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("features:excelCleaner.results.description", { success: downloads.length, failed: failures.length })}</p></div>
+      {Boolean(downloads.length || failures.length) && <Card as="section" className="mt-4 gap-0 overflow-visible rounded-3xl border border-border p-4 shadow-sm" data-testid="excel-cleaner-results"><div><p className="text-xs font-extrabold tracking-[.08em] text-primary uppercase dark:text-primary">RESULTS</p><h2 className="mt-1 font-heading text-xl font-medium">{t("features:excelCleaner.results.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("features:excelCleaner.results.description", { success: downloads.length, failed: failures.length })}</p></div>
         {csvRiskCount > 0 && !csvSafeMode && <UtilityNotice className="mt-3" data-testid="csv-risk-warning"><span>{t("features:excelCleaner.results.csvRisk", { count: csvRiskCount })}</span></UtilityNotice>}
         <div className="mt-3 grid grid-cols-2 gap-2 max-[620px]:grid-cols-1">{downloads.map((item) => <Button render={<a href={item.url} download={item.fileName} data-testid="excel-cleaner-download" />} variant="secondary" className="h-auto min-h-12 justify-start rounded-xl px-3 py-2 text-left" key={`${item.fileId}-${item.fileName}`}><Download size={18} /><span className="min-w-0"><strong className="block">{item.kind.toUpperCase()}</strong><small className="block overflow-hidden text-ellipsis text-xs text-muted-foreground">{item.fileName} · {formatBytes(item.blob.size)}</small></span></Button>)}{zip && <Button render={<a href={zip.url} download={zip.fileName} data-testid="excel-cleaner-download" />} variant="secondary" className="h-auto min-h-12 justify-start rounded-xl px-3 py-2 text-left"><Download size={18} /><span className="min-w-0"><strong className="block">{t("features:excelCleaner.results.zip")}</strong><small className="block overflow-hidden text-ellipsis text-xs text-muted-foreground">{zip.fileName} · {formatBytes(zip.size)}</small></span></Button>}</div>
         {!!downloads.length && <div className="mt-4 grid gap-2 rounded-2xl border border-border p-3" data-testid="excel-cleaner-handoff">
@@ -554,7 +554,7 @@ export function ExcelCleanerPage() {
 
 function SampleTable({ rows, changed }: { rows: string[][]; changed?: Set<string> }) {
   return <div className="overflow-x-auto rounded-xl border border-border">
-    <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left">
+    <table className="w-full min-w-max border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:whitespace-nowrap [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:whitespace-nowrap">
       <tbody>
         {rows.map((row, rowIndex) => <tr key={rowIndex}>
           {row.map((value, columnIndex) => {
