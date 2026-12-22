@@ -163,6 +163,12 @@ export function contrastRatio(foreground: string, background: string) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+export const QR_VERIFY_MIN_CONTRAST = 3;
+
+export function qrVerificationStatus(matches: boolean, foreground: string, background: string): "verified" | "warning" {
+  return matches && contrastRatio(foreground, background) >= QR_VERIFY_MIN_CONTRAST ? "verified" : "warning";
+}
+
 export function qrDecodedMatches(payload: string, decoded: string) {
   return payload.length > 0 && decoded === payload;
 }

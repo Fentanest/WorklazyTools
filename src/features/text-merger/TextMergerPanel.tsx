@@ -41,10 +41,11 @@ const SEPARATORS: Record<Exclude<SeparatorPreset, "custom">, string> = {
   comma: ", ",
 };
 
-export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?: boolean; incomingMergeFiles?: File[] }) {
+export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?: boolean; incomingMergeFiles?: { id: number; files: File[] } }) {
   const { t, i18n } = useTranslation(["features", "common"]);
   const directSequence = useRef(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastIncomingMergeId = useRef(0);
   const [items, setItems] = useState<TextMergeItem[]>(() => [createDirectItem(1, t("features:textMerger.directName", { count: 1 }))]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(items.map((item) => item.id)));
   const [separatorPreset, setSeparatorPreset] = useState<SeparatorPreset>("newline");
@@ -120,7 +121,9 @@ export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?
   };
 
   useEffect(() => {
-    if (incomingMergeFiles?.length) void appendFiles(incomingMergeFiles);
+    if (!incomingMergeFiles?.files.length || incomingMergeFiles.id === lastIncomingMergeId.current) return;
+    lastIncomingMergeId.current = incomingMergeFiles.id;
+    void appendFiles(incomingMergeFiles.files);
   }, [incomingMergeFiles]);
 
   const loadFiles = async (event: ChangeEvent<HTMLInputElement>) => {

@@ -267,6 +267,7 @@
     "downloadResult": "Save TXT",
     "downloadName": "cleaned-text.txt",
     "applyToInput": "Use result as original",
+    "sendToCompare": "Send to Text Compare",
     "appliedToInput": "Moved the result into the original editor.",
     "undo": "Undo",
     "undoUnavailable": "Nothing to undo.",

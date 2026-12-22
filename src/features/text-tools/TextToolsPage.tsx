@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   Eraser,
+  FileSearch2,
   FileUp,
   LetterText,
   ListOrdered,
@@ -19,6 +20,10 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { useMemoryHandoff } from "../../components/AppShell";
+import { acceptsFile } from "../../app/fileAccepts";
+import { selectHandoffFiles } from "../../app/memoryHandoff";
+import { useHandoffReceiver, useTextHandoffReceiver } from "../../app/useHandoffReceiver";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { PageHeader, PrimaryButton, SegmentedControl, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -60,14 +65,76 @@ type LastRequest =
 const HISTORY_LIMIT = 30;
 const GOAL_PRESETS = [500, 700, 1000] as const;
 
-export function TextToolsPage({ incomingText, incomingFile, incomingMergeFiles }: {
-  incomingText?: string;
-  incomingFile?: File;
-  incomingMergeFiles?: File[];
+export interface IncomingTextToken { id: number; text: string }
+export interface IncomingFileToken { id: number; file: File }
+export interface IncomingMergeToken { id: number; files: File[] }
+
+export function TextToolsPage({ incomingText: initialIncomingText, incomingFile: initialIncomingFile, incomingMergeFiles: initialIncomingMergeFiles }: {
+  incomingText?: IncomingTextToken;
+  incomingFile?: IncomingFileToken;
+  incomingMergeFiles?: IncomingMergeToken;
 } = {}) {
   const { t } = useTranslation("features");
   const [parameters, setParameters] = useSearchParams();
   const tab: TextToolTab = parameters.get("tab") === "merge" ? "merge" : "clean";
+  const [incomingText, setIncomingText] = useState<IncomingTextToken | undefined>(initialIncomingText);
+  const [incomingFile, setIncomingFile] = useState<IncomingFileToken | undefined>(initialIncomingFile);
+  const [incomingMergeFiles, setIncomingMergeFiles] = useState<IncomingMergeToken | undefined>(initialIncomingMergeFiles);
+  const [handoffReset, setHandoffReset] = useState(0);
+  const handoffEpoch = useRef(0);
+  const incomingSequence = useRef(0);
+
+  const selectTab = (next: TextToolTab) => setParameters(next === "merge" ? { tab: "merge" } : {}, { replace: true });
+
+  useHandoffReceiver("text-tools", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffEpoch.current++;
+      setIncomingText(undefined);
+      setIncomingFile(undefined);
+      setHandoffReset((value) => value + 1);
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const file = entry.files[0];
+      if (entry.files.length !== 1 || !acceptsFile("text-tools", file)) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map((item) => ({ file: item, reasonCode: "inspection" })) };
+      }
+      try {
+        decodeTextBuffer(await file.arrayBuffer());
+      } catch {
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        return { status: "rejected", accepted: [], rejected: [{ file, reasonCode: "read" }] };
+      }
+      if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+      selectTab("clean");
+      setIncomingText(undefined);
+      setIncomingFile({ id: ++incomingSequence.current, file });
+      return { status: "accepted", accepted: [file], rejected: [] };
+    },
+  });
+
+  useTextHandoffReceiver("text-tools-text", {
+    kind: "selection",
+    receiveText: (text) => {
+      selectTab("clean");
+      setIncomingFile(undefined);
+      setIncomingText({ id: ++incomingSequence.current, text });
+      return true;
+    },
+  });
+
+  useHandoffReceiver("text-merger", {
+    kind: "selection",
+    receive: (entry) => {
+      const selected = selectHandoffFiles("text-merger", entry.files);
+      if (selected.accepted.length) {
+        selectTab("merge");
+        setIncomingMergeFiles({ id: ++incomingSequence.current, files: selected.accepted });
+      }
+      return selected;
+    },
+  });
 
   return (
     <UtilityPage toolId="text-tools">
@@ -85,22 +152,24 @@ export function TextToolsPage({ incomingText, incomingFile, incomingMergeFiles }
             { value: "clean", label: t("textTools.tabs.clean") },
             { value: "merge", label: t("textTools.tabs.merge") },
           ]}
-          onChange={(next) => setParameters(next === "merge" ? { tab: "merge" } : {}, { replace: true })}
+          onChange={(next) => selectTab(next as TextToolTab)}
         />
       </div>
-      <div hidden={tab !== "clean"}><TextCleanupPanel active={tab === "clean"} incomingText={incomingText} incomingFile={incomingFile} /></div>
+      <div hidden={tab !== "clean"}><TextCleanupPanel active={tab === "clean"} incomingText={incomingText} incomingFile={incomingFile} resetSignal={handoffReset} /></div>
       <div hidden={tab !== "merge"}><TextMergerPanel active={tab === "merge"} incomingMergeFiles={incomingMergeFiles} /></div>
       <ToolGuideWrapper slug="textTools" />
     </UtilityPage>
   );
 }
 
-function TextCleanupPanel({ active, incomingText, incomingFile }: {
+function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   active: boolean;
-  incomingText?: string;
-  incomingFile?: File;
+  incomingText?: IncomingTextToken;
+  incomingFile?: IncomingFileToken;
+  resetSignal?: number;
 }) {
   const { t, i18n } = useTranslation(["features", "common"]);
+  const sender = useMemoryHandoff();
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -128,6 +197,9 @@ function TextCleanupPanel({ active, incomingText, incomingFile }: {
   const editKindRef = useRef<"type" | "action">("action");
   const lastRequestRef = useRef<LastRequest>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastIncomingTextId = useRef(0);
+  const lastIncomingFileId = useRef(0);
+  const lastResetSignal = useRef(resetSignal ?? 0);
 
   useEffect(() => () => workerRef.current?.terminate(), []);
 
@@ -181,11 +253,31 @@ function TextCleanupPanel({ active, incomingText, incomingFile }: {
   };
 
   useEffect(() => {
-    if (incomingText !== undefined) commitInput(incomingText);
+    if (!incomingText || incomingText.id === lastIncomingTextId.current) return;
+    lastIncomingTextId.current = incomingText.id;
+    commitInput(incomingText.text);
   }, [incomingText]);
   useEffect(() => {
-    if (incomingFile) void loadFile(incomingFile);
+    if (!incomingFile || incomingFile.id === lastIncomingFileId.current) return;
+    lastIncomingFileId.current = incomingFile.id;
+    void loadFile(incomingFile.file);
   }, [incomingFile]);
+  useEffect(() => {
+    if (resetSignal === undefined || resetSignal === lastResetSignal.current) return;
+    lastResetSignal.current = resetSignal;
+    workerRef.current?.terminate();
+    workerRef.current = undefined;
+    historyRef.current = [];
+    setHistoryCount(0);
+    setInput("");
+    setOutput("");
+    setFindings([]);
+    setRuleCount(0);
+    setError("");
+    setFeedback("");
+    setBusy(false);
+    editKindRef.current = "action";
+  }, [resetSignal]);
 
   const run = (message: object, request?: LastRequest) => {
     setError("");
@@ -234,6 +326,19 @@ function TextCleanupPanel({ active, incomingText, incomingFile }: {
     commitInput(output);
     setOutput("");
     setFeedback(t("features:textTools.appliedToInput"));
+  };
+
+  const sendToCompare = () => {
+    const text = output || input;
+    if (!text) return;
+    sender.send({
+      receiverId: "text-compare-text",
+      entryPath: "/tools/text-compare",
+      files: [],
+      text,
+      origin: output ? "generated" : "user-input",
+      source: "text-tools",
+    });
   };
 
   const clearAll = () => {
@@ -372,6 +477,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile }: {
         <div className="mt-2 grid grid-cols-3 gap-2 max-[620px]:grid-cols-1" data-testid="text-line-actions">{LINE_TEXT_ACTIONS.map((action) => <Button variant="secondary" className="min-h-[46px] justify-start whitespace-normal rounded-xl p-2.5 text-left font-bold text-primary hover:-translate-y-px" type="button" key={action} disabled={!input || busy} onClick={() => { const request: LastRequest = { type: "transform", action }; run({ type: "transform", text: input, action }, request); }}>{action === "sort-asc" ? <ArrowDownAZ size={17} /> : action === "sort-desc" ? <ArrowDownZA size={17} /> : <ListOrdered size={17} />}<span>{t(`features:textTools.actions.${action}` as never)}</span></Button>)}</div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} data-testid="text-tools-apply-to-input" onClick={applyToInput}><CheckCheck size={16} /> {t("features:textTools.applyToInput")}</Button>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input && !output} data-testid="text-tools-send-compare" onClick={sendToCompare}><FileSearch2 size={16} /> {t("features:textTools.sendToCompare")}</Button>
         </div>
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-muted-foreground">{t("features:textTools.caseHelp")} {t("features:textTools.shortcutHint")} <ToolGuideLink className="inline-block text-sm font-medium text-[var(--brand,var(--brand))] hover:underline dark:text-[var(--brand,var(--brand))]" /></p>
       </UtilitySectionCard>

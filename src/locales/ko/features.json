@@ -262,6 +262,7 @@
     "downloadResult": "TXT 저장",
     "downloadName": "정돈한-텍스트.txt",
     "applyToInput": "결과를 원본으로 가져오기",
+    "sendToCompare": "텍스트 비교로 보내기",
     "appliedToInput": "결과를 원본으로 옮겼습니다.",
     "undo": "실행 취소",
     "undoUnavailable": "되돌릴 작업이 없습니다.",

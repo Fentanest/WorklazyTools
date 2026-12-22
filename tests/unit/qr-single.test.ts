@@ -11,6 +11,7 @@ import {
   qrCardSuggestion,
   qrDecodedMatches,
   qrSingleErrorKey,
+  qrVerificationStatus,
   QR_SINGLE_TYPES,
   verifyQrImageData,
   type QrCardCopy,
@@ -88,6 +89,13 @@ test("contrast helper computes WCAG relative luminance ratios", () => {
   assert.ok(Math.abs(contrastRatio("#000000", "#ffffff") - 21) < 0.001);
   assert.ok(Math.abs(contrastRatio("#ffffff", "#ffffff") - 1) < 0.001);
   assert.ok(Math.abs(contrastRatio("#111118", "#ffffff") - 18.7) < 0.5);
+});
+
+test("low contrast QR read-back is warned even when decoding succeeds", () => {
+  assert.ok(contrastRatio("#cccccc", "#ffffff") < 3);
+  assert.equal(qrVerificationStatus(true, "#cccccc", "#ffffff"), "warning");
+  assert.equal(qrVerificationStatus(false, "#111118", "#ffffff"), "warning");
+  assert.equal(qrVerificationStatus(true, "#111118", "#ffffff"), "verified");
 });
 
 test("verification helper rejects blank data and requires an exact payload match", () => {

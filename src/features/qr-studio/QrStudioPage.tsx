@@ -19,6 +19,7 @@ import {
   QR_SINGLE_TYPES,
   qrCardSuggestion,
   qrSingleErrorKey,
+  qrVerificationStatus,
   verifyQrImageData,
   type QrCardContent,
   type QrCardCopy,
@@ -165,9 +166,10 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
         if (generation !== qrGenerationRef.current) return;
         setError("");
         setQrReady(true);
+        const background = design.transparent ? "#ffffff" : design.light;
         setVerify({
-          status: verifyCanvasQr(canvas, payload).matches ? "verified" : "warning",
-          ratio: contrastRatio(design.dark, design.transparent ? "#ffffff" : design.light),
+          status: qrVerificationStatus(verifyCanvasQr(canvas, payload).matches, design.dark, background),
+          ratio: contrastRatio(design.dark, background),
         });
       } catch (reason) {
         if (generation !== qrGenerationRef.current) return;
