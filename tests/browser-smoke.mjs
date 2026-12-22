@@ -226,7 +226,7 @@ async function testPdfTools(page, fixtures, tempDir) {
   const firstGroups = await page.$$eval(".pdf-page-card:first-child .pdf-group-badges b", (badges) => badges.map((badge) => badge.textContent));
   const secondGroups = await page.$$eval(".pdf-page-card:nth-child(2) .pdf-group-badges b", (badges) => badges.map((badge) => badge.textContent));
   if (firstGroups.join(",") !== "1,2" || secondGroups.join(",") !== "2") throw new Error(`PDF range badges are incorrect: first=${firstGroups}, second=${secondGroups}`);
-  await replaceInputValue(page, groupInputs[3], "2, 1");
+  await replaceInputValue(page, groupInputs[1], "2, 1");
   await clickPrimaryAction(page);
   await waitForResult(page);
   const rangeZipPath = path.join(tempDir, "range-pdfs.zip");
@@ -243,9 +243,12 @@ async function testPdfTools(page, fixtures, tempDir) {
   await page.$eval(".pdf-page-card:first-child .pdf-split-after", (button) => button.click());
   await page.waitForFunction(() => document.querySelector(".pdf-range-selection-toolbar[data-mode='quick-split'] > b")?.textContent?.includes("2"));
   await page.$eval(".pdf-range-selection-toolbar[data-mode='quick-split'] .pdf-range-toolbar-actions button:last-child", (button) => button.click());
-  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group").length === 2 && Array.from(document.querySelectorAll(".pdf-range-group"), (row) => row.querySelectorAll("input")[1]?.value).join(",") === "1,2");
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group").length === 2 && document.querySelectorAll(".pdf-range-group")[0]?.querySelectorAll("input")[1]?.value === "1");
+  const rangeActivateButtons = await page.$$(".pdf-range-group .pdf-range-activate");
+  await rangeActivateButtons[1].click();
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group")[1]?.querySelectorAll("input")[1]?.value === "2");
   groupInputs = await page.$$(".pdf-range-group input");
-  await replaceInputValue(page, groupInputs[2], "분할-01");
+  await replaceInputValue(page, groupInputs[0], "분할-01");
   await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group[data-invalid='true']").length === 2);
   if (!await page.$eval(":is(.summary-card,[data-testid='excel-merge-summary'],[data-testid='pdf-output-card']) [data-ui-component=primary-button]", (button) => button.disabled)) throw new Error("Duplicate range PDF names did not block export.");
 

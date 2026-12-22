@@ -2299,7 +2299,27 @@
         "moveSelectionCount": "함께 이동 {{p0}}페이지",
         "clearMoveSelection": "이동 선택만 해제",
         "draggingPages": "{{p0}}페이지 함께 이동 · 점선 위치에 놓으세요",
-        "multiFileHandoffBlocked": "여러 파일 결과는 마무리로 넘길 수 없습니다. 출력 방식을 '하나로 합치기'로 바꾸거나 파일을 내려받아 마무리에 올리세요."
+        "multiFileHandoffBlocked": "여러 파일 결과는 마무리로 넘길 수 없습니다. 출력 방식을 '하나로 합치기'로 바꾸거나 파일을 내려받아 마무리에 올리세요.",
+        "groupByRange": "구간별로 묶어 보기",
+        "overlappingRangeGridNotice": "중복 포함된 페이지가 있어 일반 그리드로 표시합니다.",
+        "rangeEditingBanner": "{{p0}}번 구간 ({{p1}}) 편집 중",
+        "rangeSectionSummary": "{{p0}} · {{p1}}장",
+        "rangeEmpty": "빈 구간",
+        "mergeWithPrevious": "앞 구간과 합치기",
+        "saveThisRangeOnly": "이 구간만 저장",
+        "saveRangeAria": "{{p0}}번 구간만 PDF로 저장",
+        "splitEveryNPages": "N페이지마다 나누기",
+        "apply": "적용",
+        "splitIntoEqualFiles": "N개 파일로 균등 분할",
+        "splitBySourceFile": "원본 파일별로 나누기",
+        "resetBoundaries": "경계 초기화",
+        "unassignedBadge": "미포함 {{p0}}장",
+        "unassignedSectionTitle": "미포함 페이지 ({{p0}}장)",
+        "viewUnassigned": "미포함 보기",
+        "addUnassignedAsRange": "미포함 페이지를 새 구간으로 추가",
+        "creatingRangePdf": "{{p0}} 구간 PDF를 만드는 중",
+        "savedRangePdf": "{{p0}} 구간 PDF를 저장했습니다",
+        "deleteRangeShort": "구간 삭제"
       },
       "PdfThumbnail": {
         "previewFailed": "미리보기 실패",
@@ -2323,7 +2343,9 @@
         "deselect": "선택 해제",
         "splitAfterPage": "{{p0}}페이지 뒤에서 나누기",
         "removeSplitAfterPage": "{{p0}}페이지 뒤 나누기 취소",
-        "moveSelected": "함께 이동할 페이지"
+        "moveSelected": "함께 이동할 페이지",
+        "excluded": "제외됨",
+        "previewRange": "예상 구간 {{p0}} ({{p1}})"
       },
       "pdfUi": {
         "yourFileIsReady": "결과 파일이 준비됐어요.",

@@ -91,6 +91,68 @@ export function splitPdfPageRanges(pageCount: number, boundaryAfterIndexes: read
   return groups;
 }
 
+export function extractContinuousSplitBoundaries(pageCount: number, rangeIndexesList: readonly (readonly number[])[]): number[] | null {
+  if (pageCount <= 0 || rangeIndexesList.length < 2) return null;
+  const boundaries: number[] = [];
+  let expectedStart = 0;
+  for (let groupIndex = 0; groupIndex < rangeIndexesList.length; groupIndex += 1) {
+    const range = rangeIndexesList[groupIndex];
+    if (!range.length) return null;
+    for (let offset = 0; offset < range.length; offset += 1) {
+      if (range[offset] !== expectedStart + offset) return null;
+    }
+    const last = range[range.length - 1];
+    if (groupIndex < rangeIndexesList.length - 1) boundaries.push(last);
+    expectedStart = last + 1;
+  }
+  return expectedStart - 1 === pageCount - 1 ? boundaries : null;
+}
+
+export function splitBoundariesEveryNPages(pageCount: number, pagesPerFile: number): number[] {
+  const step = Math.max(1, Math.floor(pagesPerFile));
+  if (pageCount <= 1 || !Number.isFinite(step) || step >= pageCount) return [];
+  const boundaries: number[] = [];
+  for (let boundary = step - 1; boundary < pageCount - 1; boundary += step) boundaries.push(boundary);
+  return boundaries;
+}
+
+export function splitBoundariesIntoEqualParts(pageCount: number, partCount: number): number[] {
+  const parts = Math.min(pageCount, Math.max(1, Math.floor(partCount)));
+  if (pageCount <= 1 || parts <= 1) return [];
+  const base = Math.floor(pageCount / parts);
+  const remainder = pageCount % parts;
+  const boundaries: number[] = [];
+  let total = 0;
+  for (let partIndex = 0; partIndex < parts - 1; partIndex += 1) {
+    total += base + (partIndex < remainder ? 1 : 0);
+    boundaries.push(total - 1);
+  }
+  return boundaries;
+}
+
+export function splitBoundariesBySource(pages: readonly { sourceId: string }[]): number[] {
+  const boundaries: number[] = [];
+  for (let index = 0; index < pages.length - 1; index += 1) {
+    if (pages[index].sourceId !== pages[index + 1].sourceId) boundaries.push(index);
+  }
+  return boundaries;
+}
+
+export function hasOverlappingPdfRanges(rangeIndexesList: readonly (readonly number[])[]): boolean {
+  const seen = new Set<number>();
+  for (const range of rangeIndexesList) {
+    for (const pageIndex of range) {
+      if (seen.has(pageIndex)) return true;
+      seen.add(pageIndex);
+    }
+  }
+  return false;
+}
+
+export function mergePdfRangeIndexes(previousIndexes: readonly number[], currentIndexes: readonly number[]): number[] {
+  return [...new Set([...previousIndexes, ...currentIndexes])];
+}
+
 export async function mapWithConcurrency<T, R>(items: readonly T[], concurrency: number, mapper: (item: T, index: number) => Promise<R>) {
   const results = new Array<R>(items.length);
   let nextIndex = 0;

@@ -1,0 +1,419 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib";
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
+
+const base = process.env.PDF_SPLIT_BASE_URL || "http://127.0.0.1:5184";
+const outDir = createTempOutputDir({ envVar: "PDF_SPLIT_EVIDENCE", prefix: "worklazy-pdf-split-ux-" });
+const out = outDir.path;
+
+const fixtures = [];
+const fixtureTexts = {
+  A: ["Alpha", "Beta", "Gamma"],
+  B: ["Delta", "Epsilon"],
+};
+for (const [prefix, labels] of Object.entries(fixtureTexts)) {
+  const pdf = await PDFDocument.create();
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  for (const label of labels) pdf.addPage([300, 380]).drawText(label, { x: 40, y: 280, size: 36, font });
+  const file = path.join(out, `${prefix}.pdf`);
+  await fs.writeFile(file, await pdf.save());
+  fixtures.push(file);
+}
+
+async function outputText(bytes) {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const loading = pdfjs.getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: `${path.resolve("node_modules/pdfjs-dist/standard_fonts")}/` });
+  const doc = await loading.promise;
+  try {
+    const labels = [];
+    for (let index = 1; index <= doc.numPages; index += 1) {
+      labels.push((await (await doc.getPage(index)).getTextContent()).items.map((item) => item.str || "").join(" ").trim());
+    }
+    return labels;
+  } finally {
+    await loading.destroy();
+  }
+}
+
+function hasImageXObject(pdf, page) {
+  const resources = page.node.Resources();
+  const xObjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+  return Boolean(xObjects?.entries().some(([, reference]) => {
+    const object = pdf.context.lookup(reference);
+    return object instanceof PDFRawStream && object.dict.get(PDFName.of("Subtype")) === PDFName.of("Image");
+  }));
+}
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+page.setDefaultTimeout(60_000);
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+await page.route("**/*", (route) => {
+  const url = new URL(route.request().url());
+  if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(base).origin) return route.continue();
+  return route.abort("blockedbyclient");
+});
+
+const cards = page.locator(".pdf-page-card");
+const card = (name) => cards.filter({ has: page.locator(`.pdf-page-source[title="${name[0]}.pdf"]`) }).filter({ hasText: `Source page ${name.slice(1)}` });
+const rangeSections = page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+const activeGroup = page.locator('.pdf-range-group[data-active="true"]');
+const noHorizontalOverflow = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "page must not overflow horizontally");
+const waitCards = (count) => page.waitForFunction((expected) => document.querySelectorAll(".pdf-page-card").length === expected, count);
+async function uploadFixtures() {
+  await page.locator('input[type="file"]').first().setInputFiles(fixtures);
+  await waitCards(5);
+}
+async function downloadSingle(locator, name) {
+  const waiting = page.waitForEvent("download");
+  await locator.click();
+  const download = await waiting;
+  const file = path.join(out, name);
+  await download.saveAs(file);
+  return { file, suggested: download.suggestedFilename() };
+}
+async function dragPage(handleLocator, targetLocator, before = true) {
+  await handleLocator.scrollIntoViewIfNeeded();
+  await targetLocator.scrollIntoViewIfNeeded();
+  const initialFrom = await handleLocator.boundingBox();
+  const initialTo = await targetLocator.boundingBox();
+  await page.evaluate((top) => window.scrollBy(0, top - 130), Math.min(initialFrom.y, initialTo.y));
+  const from = await handleLocator.boundingBox();
+  const to = await targetLocator.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 5 });
+  await page.waitForTimeout(180);
+  await page.mouse.move(to.x + (before ? 8 : to.width - 8), to.y + to.height / 2, { steps: 20 });
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+}
+const pageOrder = () => cards.evaluateAll((nodes) => nodes.map((node) => `${node.querySelector(".pdf-page-source strong").textContent[0]}${node.querySelector(".pdf-page-source small").textContent.match(/\d+/)[0]}`));
+
+try {
+  // ④ direct /split entry stays a single unsplit range and starts quick split with no boundaries.
+  await page.goto(`${base}/en/tools/pdf-editor/split/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  assert.equal(await page.getByRole("radio", { name: /One PDF per range/ }).getAttribute("aria-checked"), "true");
+  assert.equal(await page.locator(".pdf-range-group").count(), 1);
+  assert.equal(await page.locator(".pdf-range-group input").last().inputValue(), "1-5");
+  await page.getByTestId("pdf-quick-split-bar").waitFor();
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 0, "direct split must not restore boundaries automatically");
+  assert.deepEqual(await page.locator(".pdf-page-card .pdf-group-file-labels span").allTextContents(), ["split-01", "split-01", "split-01", "split-01", "split-01"]);
+  console.log("ok 1 - direct split entry keeps one whole range and quick split starts without boundaries");
+
+  // ① colors / editing target / excluded labels, ② section view, sidebar accordion and overflow.
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await page.getByTestId("pdf-range-chip-bar").waitFor();
+  await page.getByLabel("Group by range", { exact: true }).waitFor();
+  const firstRangeInput = page.locator(".pdf-range-group input").last();
+  await firstRangeInput.fill("1-2");
+  await page.getByTestId("pdf-unassigned-badge").waitFor();
+  assert.match(await page.getByTestId("pdf-unassigned-badge").innerText(), /3 excluded/);
+  assert.equal(await rangeSections.count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").evaluate((node) => getComputedStyle(node.querySelector(":scope > div > strong")).whiteSpace), "nowrap");
+  assert.equal(await card("A1").locator(".pdf-range-color-bar").count(), 1);
+  assert.equal(await card("A1").getAttribute("data-editing-target"), "true");
+  assert.equal(await card("A3").locator(".pdf-excluded-badge").count(), 1);
+  assert.equal(await card("A3").locator(".pdf-thumbnail-frame .pdf-excluded-badge").count(), 1);
+  assert.equal(await card("A3").locator(".pdf-page-card-top .pdf-excluded-badge").count(), 0);
+  assert.equal(await card("A3").locator(".pdf-group-badges").count(), 0);
+  assert.ok(Number(await card("A3").evaluate((node) => getComputedStyle(node).opacity)) < 0.7, "excluded card must be dimmed");
+  assert.deepEqual(await card("A1").locator(".pdf-group-badges b").allTextContents(), ["1"]);
+  assert.deepEqual(await card("A1").locator(".pdf-group-file-labels span").allTextContents(), ["split-01"]);
+  const layout = await page.$eval(".pdf-range-selection-toolbar", (toolbar) => ({ insideWorkspace: Boolean(toolbar.closest(".pdf-output-workspace")), workspacePosition: getComputedStyle(toolbar.closest(".pdf-output-workspace")).position }));
+  assert.equal(layout.insideWorkspace, true);
+  assert.equal(layout.workspacePosition, "sticky");
+  assert.equal(await page.locator(".pdf-range-groups").evaluate((node) => ({ maxHeight: getComputedStyle(node).maxHeight, overflowY: getComputedStyle(node).overflowY })).then((style) => `${style.maxHeight}|${style.overflowY}`), "none|visible");
+
+  // Add a second and third range through the sidebar; only the active row exposes inputs.
+  await page.locator(".pdf-multi-range-actions button").last().click();
+  assert.equal(await page.locator(".pdf-range-group").count(), 2);
+  assert.equal(await page.locator(".pdf-range-group").nth(0).locator("input").count(), 0, "inactive row stays a one-line compact summary");
+  await activeGroup.locator("input").first().fill("middle");
+  await activeGroup.locator("input").last().fill("3-4");
+  await page.locator(".pdf-multi-range-actions button").last().click();
+  await activeGroup.locator("input").first().fill("last");
+  await activeGroup.locator("input").last().fill("5");
+  assert.equal(await page.getByTestId("pdf-unassigned-badge").count(), 0);
+  assert.equal(await rangeSections.count(), 3);
+  assert.equal(await page.getByTestId("pdf-range-chip").count(), 3);
+  assert.match(await page.getByTestId("pdf-range-chip").nth(0).innerText(), /1\.[\s\S]*split-01[\s\S]*1-2/);
+  assert.match(await activeGroup.innerText(), /last/);
+  assert.equal(await page.locator(".pdf-range-group").nth(1).locator("input").count(), 0);
+  assert.equal(await activeGroup.locator(".pdf-range-activate").getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator(".pdf-range-group").nth(0).locator(".pdf-range-activate").getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator(".pdf-range-activate .rounded-full").count(), 0);
+
+  // Editing target for range 2 keeps range 1 and 3 vividly colored and included.
+  await page.getByTestId("pdf-range-chip").nth(1).click();
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group[data-active='true']").length === 1 && document.querySelector(".pdf-range-group[data-active='true']")?.textContent?.includes("middle"));
+  assert.match(await page.getByTestId("pdf-editing-banner").innerText(), /Editing range 2 \(middle\)/);
+  assert.equal(await page.getByTestId("pdf-editing-banner").getByRole("button").count(), 2);
+  assert.equal(await card("A1").locator(".pdf-range-color-bar").count(), 1);
+  assert.equal(await card("B2").locator(".pdf-range-color-bar").count(), 1);
+  assert.equal(await card("A1").locator(".pdf-excluded-badge").count(), 0);
+  assert.equal(await card("B2").locator(".pdf-excluded-badge").count(), 0);
+  assert.ok(Number(await card("A1").evaluate((node) => getComputedStyle(node).opacity)) > 0.9);
+  assert.ok(Number(await card("B2").evaluate((node) => getComputedStyle(node).opacity)) > 0.9);
+  assert.equal(await card("A3").getAttribute("data-editing-target"), "true");
+  assert.equal(await card("B1").getAttribute("data-editing-target"), "true");
+  assert.equal((await card("A3").getAttribute("class")).split(/\s+/).includes("ring-2"), false, "range mode editing target must not stack the selected ring");
+  assert.notEqual(await card("A1").locator(".pdf-range-color-bar").evaluate((node) => getComputedStyle(node).backgroundColor), await card("B2").locator(".pdf-range-color-bar").evaluate((node) => getComputedStyle(node).backgroundColor));
+  console.log("ok 2 - included/edit-target/excluded visuals, range palette and compact sidebar accordion");
+
+  // ② overlap falls back to the grid with multi-color badges and explains why.
+  await page.locator(".pdf-range-group").nth(2).locator(".pdf-range-activate").click();
+  await activeGroup.locator("input").last().fill("4-5");
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
+  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  assert.equal(await page.getByLabel("Group by range", { exact: true }).isDisabled(), true);
+  assert.deepEqual(await card("B1").locator(".pdf-group-badges b").allTextContents(), ["2", "3"]);
+  assert.deepEqual(await card("B1").locator(".pdf-group-file-labels span").allTextContents(), ["middle", "last"]);
+  await activeGroup.locator("input").last().fill("5");
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 3);
+  console.log("ok 3 - overlapping ranges fall back to the multi-badge grid with a reason notice");
+
+  // ② merge range 2 into range 1.
+  await rangeSections.nth(1).getByRole("button", { name: "Merge with previous", exact: true }).click();
+  assert.equal(await page.locator(".pdf-range-group").count(), 2);
+  assert.equal(await activeGroup.locator("input").last().inputValue(), "1-4");
+  assert.equal(await rangeSections.count(), 2);
+  console.log("ok 4 - merge with previous combines pages and removes the current range");
+
+  // ⑥ unassigned badge + jump + add-all-as-new-range.
+  await activeGroup.locator("input").last().fill("1-2");
+  await page.getByTestId("pdf-unassigned-badge").waitFor();
+  assert.match(await page.getByTestId("pdf-unassigned-badge").innerText(), /2 excluded/);
+  assert.match(await page.getByTestId("pdf-unassigned-section").innerText(), /Excluded pages \(2\)/);
+  await page.getByRole("button", { name: "Show excluded", exact: true }).click();
+  assert.equal(await page.getByTestId("pdf-unassigned-section").isVisible(), true);
+  await page.getByRole("button", { name: "Add excluded pages as a new range", exact: true }).first().click();
+  assert.equal(await page.locator(".pdf-range-group").count(), 3);
+  assert.equal(await page.getByTestId("pdf-unassigned-badge").count(), 0);
+  assert.equal(await activeGroup.locator("input").last().inputValue(), "3-4");
+  assert.equal(await activeGroup.locator("input").first().inputValue(), "split-02");
+  console.log("ok 5 - unassigned pages show a badge and can be added as a new range in one click");
+
+  // ⑦ immediate single-range PDF download uses decorations and keeps whole-result ownership untouched.
+  await page.locator('.pdf-output-field input[maxlength="120"]').fill("CONFIDENTIAL");
+  const pageNumberSwitch = page.getByRole("switch", { name: "Add page numbers", exact: true });
+  if (await pageNumberSwitch.getAttribute("aria-checked") !== "true") await pageNumberSwitch.click();
+  const single = await downloadSingle(rangeSections.nth(0).locator('[data-testid="pdf-range-save-single"]'), "single-range-1.pdf");
+  assert.equal(single.suggested, "split-01.pdf");
+  assert.equal(await page.getByTestId("pdf-download").count(), 0, "single range save must not create the whole result slot");
+  const singleBytes = await fs.readFile(single.file);
+  const singlePdf = await PDFDocument.load(singleBytes);
+  assert.equal(singlePdf.getPageCount(), 2);
+  for (const singlePage of singlePdf.getPages()) assert.equal(hasImageXObject(singlePdf, singlePage), true, "watermark option applied to single range");
+  const singleTexts = await outputText(singleBytes);
+  assert.match(singleTexts[0], /Alpha/);
+  assert.match(singleTexts[1], /Beta/);
+  assert.match(singleTexts[0], /\b1\b/);
+  assert.match(singleTexts[1], /\b2\b/);
+  console.log("ok 6 - individual range saves a real decorated PDF without touching the whole-result slot");
+
+  // ④ quick split re-entry starts empty when current rows are not continuous,
+  // ⑤ presets update the live preview, then apply.
+  await page.locator(".pdf-multi-range-actions button").first().click();
+  const quickBar = page.getByTestId("pdf-quick-split-bar");
+  await quickBar.waitFor();
+  assert.equal(await page.locator('.pdf-range-selection-toolbar[data-mode="quick-split"] > b').evaluate((node) => getComputedStyle(node).whiteSpace), "nowrap");
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 0, "non-contiguous row order must not invent boundaries");
+  const previewLabels = async () => cards.locator(".pdf-group-file-labels span").allTextContents();
+  const previewNumbers = async () => cards.locator(".pdf-group-badges b").allTextContents();
+  const previewColors = async () => cards.locator(".pdf-range-color-bar").evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).backgroundColor))]);
+  assert.deepEqual(await previewLabels(), ["split-01", "split-01", "split-01", "split-01", "split-01"]);
+  assert.equal((await previewColors()).length, 1);
+
+  const numberInputs = quickBar.locator('input[type="number"]');
+  await numberInputs.first().fill("2");
+  await quickBar.locator("label").first().getByRole("button", { name: "Apply", exact: true }).click();
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 2);
+  assert.deepEqual(await previewLabels(), ["split-01", "split-01", "split-02", "split-02", "split-03"]);
+  assert.deepEqual(await previewNumbers(), ["1", "1", "2", "2", "3"]);
+  assert.equal((await previewColors()).length, 3);
+  assert.equal(await quickBar.getByRole("button", { name: "5", exact: true }).isDisabled(), true);
+  assert.equal(await quickBar.getByRole("button", { name: "2", exact: true }).isEnabled(), true);
+
+  await quickBar.getByRole("button", { name: "Reset boundaries", exact: true }).click();
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 0);
+  assert.deepEqual(await previewLabels(), ["split-01", "split-01", "split-01", "split-01", "split-01"]);
+
+  await numberInputs.nth(1).fill("3");
+  await quickBar.locator("label").nth(1).getByRole("button", { name: "Apply", exact: true }).click();
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 2);
+  await numberInputs.nth(1).fill("9");
+  await quickBar.locator("label").nth(1).getByRole("button", { name: "Apply", exact: true }).click();
+  assert.equal(await numberInputs.nth(1).inputValue(), "5");
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 4);
+
+  const splitBySource = quickBar.getByRole("button", { name: "Split by source file", exact: true });
+  assert.equal(await splitBySource.isEnabled(), true);
+  await splitBySource.click();
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 1);
+  assert.deepEqual(await previewLabels(), ["split-01", "split-01", "split-01", "split-02", "split-02"]);
+  assert.equal((await previewColors()).length, 2);
+  await quickBar.getByRole("button", { name: "Apply continuous ranges", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group").length === 2);
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-3");
+  await page.locator(".pdf-range-group").nth(1).locator(".pdf-range-activate").click();
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "4-5");
+  assert.equal(await rangeSections.count(), 2);
+  await page.locator(".pdf-multi-range-actions button").first().click();
+  await quickBar.waitFor();
+  assert.equal(await page.locator('.pdf-split-after[data-selected="true"]').count(), 1);
+  assert.deepEqual(await previewLabels(), ["split-01", "split-01", "split-01", "split-02", "split-02"]);
+  await quickBar.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await page.locator(".pdf-range-group").count(), 2);
+  console.log("ok 7 - quick split restores boundaries, presets preview live, and apply creates ranges");
+
+  // Whole ZIP result stays owned while an individual range downloads.
+  await page.getByRole("button", { name: "Create PDF ZIP", exact: true }).click();
+  const zipLink = page.getByTestId("pdf-download");
+  await zipLink.waitFor({ timeout: 120000 });
+  const zipHref = await zipLink.getAttribute("href");
+  assert.equal(await page.getByTestId("pdf-organize-send-to-finish").isDisabled(), true);
+  const secondSingle = await downloadSingle(rangeSections.nth(0).locator('[data-testid="pdf-range-save-single"]'), "single-range-with-result.pdf");
+  assert.equal(secondSingle.suggested, "split-01.pdf");
+  assert.equal(await page.getByTestId("pdf-download").count(), 1);
+  assert.equal(await page.getByTestId("pdf-download").getAttribute("href"), zipHref);
+  const secondBytes = await fs.readFile(secondSingle.file);
+  assert.equal((await PDFDocument.load(secondBytes)).getPageCount(), 3);
+  assert.match((await outputText(secondBytes))[2], /Gamma/);
+  console.log("ok 8 - individual range download preserves the whole-result download contract");
+
+  // ② cross-section drag moves the page and reassigns range membership.
+  assert.deepEqual(await pageOrder(), ["A1", "A2", "A3", "B1", "B2"]);
+  await dragPage(card("A1").locator(".pdf-drag-handle"), card("B1"), true);
+  await page.waitForFunction(() => {
+    const order = [...document.querySelectorAll(".pdf-page-card")].map((node) => `${node.querySelector(".pdf-page-source strong").textContent[0]}${node.querySelector(".pdf-page-source small").textContent.match(/\d+/)[0]}`);
+    return JSON.stringify(order) === JSON.stringify(["A2", "A3", "A1", "B1", "B2"]);
+  }, null, { timeout: 15000 });
+  assert.deepEqual(await pageOrder(), ["A2", "A3", "A1", "B1", "B2"]);
+  await page.locator(".pdf-range-group").nth(0).locator(".pdf-range-activate").click();
+  await page.waitForFunction(() => {
+    const inputs = [...document.querySelectorAll(".pdf-range-group[data-active='true'] input")];
+    return inputs[inputs.length - 1]?.value === "1-2";
+  }, null, { timeout: 5000 });
+  assert.equal(await activeGroup.locator("input").last().inputValue(), "1-2");
+  await page.locator(".pdf-range-group").nth(1).locator(".pdf-range-activate").click();
+  await page.waitForFunction(() => {
+    const inputs = [...document.querySelectorAll(".pdf-range-group[data-active='true'] input")];
+    return inputs[inputs.length - 1]?.value === "3-5";
+  }, null, { timeout: 5000 });
+  assert.equal(await activeGroup.locator("input").last().inputValue(), "3-5");
+  assert.equal(await rangeSections.count(), 2);
+  console.log("ok 9 - cross-section drag moves a page and updates both range memberships");
+
+  // Mobile 390/320 overflow checks for range UI and output workspace.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await noHorizontalOverflow();
+    const overflow = await page.evaluate(() => ({
+      chipBar: (() => { const node = document.querySelector('[data-testid="pdf-range-chip-bar"]'); return node ? node.scrollWidth - node.clientWidth : 0; })(),
+      sections: [...document.querySelectorAll(".pdf-range-section")].map((node) => node.scrollWidth - node.clientWidth),
+    }));
+    assert.ok(overflow.chipBar <= 1, `chip bar overflows at ${width}px: ${overflow.chipBar}`);
+    assert.ok(overflow.sections.every((delta) => delta <= 1), `range section overflows at ${width}px: ${overflow.sections}`);
+    await page.screenshot({ path: path.join(out, `mobile-${width}.png`), fullPage: true });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".pdf-mobile-output-summary").click();
+  await page.locator('.pdf-output-sidebar-shell[data-open="true"] .pdf-output-workspace').waitFor({ visible: true });
+  assert.ok(await page.locator(".pdf-output-workspace").evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "mobile output workspace must not overflow");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelector(".pdf-output-sidebar-shell")?.getAttribute("data-open") !== "true");
+  console.log("ok 10 - range sections, chip bar and output workspace fit at 390px and 320px");
+
+  // Korean copy + dark mode at mobile width.
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.evaluate(() => localStorage.setItem("worklazy-theme", "dark-coral"));
+  await page.goto(`${base}/ko/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark-coral");
+  await uploadFixtures();
+  await page.locator(".pdf-mobile-output-summary").click();
+  await page.locator('.pdf-output-sidebar-shell[data-open="true"] .pdf-output-workspace').waitFor({ visible: true });
+  await page.getByRole("radio", { name: /여러 범위별 PDF/ }).click();
+  await page.locator(".pdf-range-group input").last().fill("1-3");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.querySelector(".pdf-output-sidebar-shell")?.getAttribute("data-open") !== "true");
+  await page.getByTestId("pdf-range-chip-bar").waitFor();
+  await page.getByLabel("구간별로 묶어 보기", { exact: true }).waitFor();
+  assert.match(await page.getByTestId("pdf-unassigned-badge").innerText(), /미포함 2장/);
+  assert.match(await rangeSections.first().innerText(), /1-3 · 3장/);
+  assert.equal(await rangeSections.first().locator('[data-testid="pdf-range-save-single"]').count(), 1);
+  assert.equal(await page.getByRole("button", { name: "미포함 보기", exact: true }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "미포함 페이지를 새 구간으로 추가", exact: true }).count(), 2);
+  await noHorizontalOverflow();
+  assert.ok(await page.getByTestId("pdf-range-chip-bar").evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+  await page.screenshot({ path: path.join(out, "ko-dark-320.png"), fullPage: true });
+  console.log("ok 11 - Korean copy and dark mode render without mobile overflow");
+
+  // B1 regression: checkbox range editing must not mark movePageIds or drag unchecked range siblings.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.evaluate(() => localStorage.removeItem("worklazy-theme"));
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await card("B1").locator('input[type="checkbox"]').click();
+  await card("B2").locator('input[type="checkbox"]').click();
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await card("B1").locator('input[type="checkbox"]').click();
+  await card("B2").locator('input[type="checkbox"]').click();
+  assert.equal(await page.locator('[data-move-selected="true"]').count(), 0, "range checkboxes must not populate move selection");
+  assert.equal(await rangeSections.nth(0).locator(".pdf-page-card").count(), 3);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 2);
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
+  await dragPage(card("B1").locator(".pdf-drag-handle"), card("A2"), true);
+  await page.waitForFunction(() => {
+    const sections = [...document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])')];
+    return sections.length === 2 && sections[0].querySelectorAll(".pdf-page-card").length === 4 && sections[1].querySelectorAll(".pdf-page-card").length === 1;
+  }, null, { timeout: 10000 });
+  assert.deepEqual(await pageOrder(), ["A1", "B1", "A2", "A3", "B2"]);
+  assert.equal(await rangeSections.nth(0).locator(".pdf-page-card").count(), 4);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").first().locator(".pdf-page-source small").innerText(), "Source page 2");
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
+  console.log("ok 12 - dragging one card across sections after checkbox editing moves only that card");
+
+  // N1 regression: temporarily clearing or duplicating an inline filename keeps pages in their section while blocking export.
+  const secondInlineName = rangeSections.nth(1).locator("input").first();
+  await secondInlineName.fill("");
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1, "clearing inline name must keep pages in the section");
+  assert.equal(await page.getByTestId("pdf-unassigned-section").count(), 0, "clearing inline name must not move pages to excluded section");
+  assert.equal(await page.getByTestId("pdf-unassigned-badge").count(), 0);
+  assert.equal(await rangeSections.nth(1).getAttribute("data-invalid"), "true");
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 1);
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
+  assert.equal(await rangeSections.nth(1).locator('[data-testid="pdf-range-save-single"]').isDisabled(), true);
+  await secondInlineName.fill("split-01");
+  assert.equal(await rangeSections.nth(0).locator(".pdf-page-card").count(), 4);
+  assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").count(), 0);
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 2);
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
+  await secondInlineName.fill("split-02");
+  assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isEnabled(), true);
+  console.log("ok 13 - empty or duplicate inline filenames keep pages in their section while marking invalid and blocking export");
+
+  assert.deepEqual(errors, []);
+  console.log(`1..13\n# tests 13\n# pass 13\n# fail 0\nEvidence: ${out}`);
+} catch (error) {
+  await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
+  console.error("Errors:", errors, "Evidence:", out);
+  throw error;
+} finally {
+  await browser.close();
+}

@@ -159,10 +159,11 @@ try {
     if (mode === 'ranges' && multiple) {
       await page.locator('.pdf-multi-range-actions button').nth(1).click();
       const groups = page.locator('.pdf-range-group');
-      await groups.nth(0).locator('input').nth(0).fill('첫 파일');
-      await groups.nth(0).locator('input').nth(1).fill('1');
       await groups.nth(1).locator('input').nth(0).fill('둘째 파일');
       await groups.nth(1).locator('input').nth(1).fill('2');
+      await groups.nth(0).locator('.pdf-range-activate').click();
+      await groups.nth(0).locator('input').nth(0).fill('첫 파일');
+      await groups.nth(0).locator('input').nth(1).fill('1');
     }
     const output = page.getByTestId('pdf-output-card');
     await output.locator('.pdf-output-field input').first().fill('사용자 출력');
