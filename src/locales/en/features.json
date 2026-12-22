@@ -3995,6 +3995,13 @@
     "waitingUnsavedChanges": "Waiting for unsaved changes confirmation — choose an option in the editor below.",
     "waitingPdfImport": "Waiting for PDF import options — confirm in the editor below.",
     "waitingEditorInput": "Waiting for editor confirmation — respond in the editor below.",
-    "documentInputLabel": "Document editing input"
+    "documentInputLabel": "Document editing input",
+    "newDocument": "Create blank document",
+    "newDocumentName": "Untitled document",
+    "creatingBlankDocument": "Creating a blank document…",
+    "printPdf": "Print / Save as PDF",
+    "printingPdf": "Opening the PDF print dialog…",
+    "pdfPrintStarted": "Print dialog opened. Choose Save as PDF as the destination.",
+    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again."
   }
 }

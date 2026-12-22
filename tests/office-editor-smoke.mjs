@@ -20,6 +20,7 @@ await createKoreanSpreadsheet(spreadsheetPath);
 const browser = await puppeteer.launch({
   executablePath: "/usr/bin/google-chrome",
   headless: true,
+  protocolTimeout: 600_000,
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 
@@ -162,6 +163,43 @@ try {
     throw new Error(`Calc did not preserve Korean text and keyboard cell editing: ${JSON.stringify(savedValues)}`);
   }
   if (pageErrors.length) throw new Error(`Office browser errors:\n${pageErrors.join("\n")}`);
+
+  // Export PDF from the latest edited bytes.
+  await page.$eval("[data-testid='office-export-pdf']", (button) => button.click());
+  const exportedPdfPath = await waitForDownload(downloadDirectory, "korean-calc.pdf");
+  const exportedPdf = await fs.readFile(exportedPdfPath);
+  if (exportedPdf.length < 1000 || new TextDecoder().decode(exportedPdf.subarray(0, 5)) !== "%PDF-") {
+    throw new Error("Exported PDF did not pass the %PDF- check.");
+  }
+  console.log(`Office PDF export produced ${exportedPdf.length} PDF bytes.`);
+
+  // All three blank document buttons generate a real file and open it in LibreOffice.
+  for (const [format, fileName] of [["docx", "새 워드 문서.docx"], ["xlsx", "새 엑셀 시트.xlsx"], ["pptx", "새 프레젠테이션.pptx"]]) {
+    await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
+    const button = await page.$(`[data-testid='office-new-${format}']`);
+    if (!button) throw new Error(`Missing blank ${format} button on landing.`);
+    const height = await button.evaluate(element => element.getBoundingClientRect().height);
+    if (height < 36) throw new Error(`Blank ${format} button is too short: ${height}px`);
+    await button.click();
+    await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
+    try {
+      await page.waitForFunction(name => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']")
+        && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === name, { timeout: 90_000 }, fileName);
+    } catch (error) {
+      const state = await page.evaluate(() => ({
+        url: location.pathname,
+        name: document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent,
+        active: document.querySelector("[data-testid='office-canvas-shell']")?.getAttribute("data-active"),
+        progress: document.querySelector(".ui-operation-current-message")?.textContent,
+        alert: document.querySelector("[role=alert]")?.textContent,
+      }));
+      throw new Error(`Blank ${format} document did not open: ${JSON.stringify(state)} (${error.message})`);
+    }
+    const blankError = await page.$eval("[data-slot='notice'][role='alert']", (element) => element.textContent || "").catch(() => "");
+    if (blankError) throw new Error(`Blank ${format} document reported an error: ${blankError}`);
+    console.log(`Blank ${format} document opened in the editor.`);
+  }
+  if (pageErrors.length) throw new Error(`Office browser errors:\n${pageErrors.join("\n")}`);
   console.log(`Office editor smoke passed: ${progress.samples.length} download states, ${cachedMessages.length} cached states, Korean Calc keyboard edit and ${saved.length} saved DOCX bytes.`);
   }
 } finally {
@@ -248,10 +286,22 @@ async function createKoreanSpreadsheet(filePath) {
 // storage mock. Kept in the Office smoke so the existing runtime checks remain.
 async function checkLandingDrop(page) {
   await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
+  const sizeNotice = await page.$eval("[data-testid='office-size-notice']", (element) => element.textContent || "");
+  if (!sizeNotice.includes("264MB") || !sizeNotice.includes("데스크톱")) throw new Error(`Office landing size notice is incomplete: ${sizeNotice}`);
+  for (const format of ["docx", "xlsx", "pptx"]) {
+    if (!await page.$(`[data-testid='office-new-${format}']`)) throw new Error(`Missing blank ${format} button on landing.`);
+  }
   await page.waitForSelector("[data-testid='office-landing-drop'] [data-ui-part=drop-target]");
   await page.waitForSelector('[data-ui-component="tool-guide"]');
   assert.equal(new URL(page.url()).pathname, "/ko/tools/office-editor/");
   await page.waitForSelector('[data-tool-page="office-editor"][data-ad-content-ready="true"]');
+  await page.goto(`${baseUrl}/en/tools/office-editor/`, { waitUntil: "networkidle0" });
+  const englishSizeNotice = await page.$eval("[data-testid='office-size-notice']", (element) => element.textContent || "");
+  if (!englishSizeNotice.includes("264 MB") || !englishSizeNotice.toLowerCase().includes("desktop")) {
+    throw new Error(`English landing size notice is incomplete: ${englishSizeNotice}`);
+  }
+  await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
+  await page.waitForSelector("[data-testid='office-landing-drop'] [data-ui-part=drop-target]");
   await dropFile(page, "[data-testid='office-landing-drop'] [data-ui-part=drop-target]", documentPath);
   await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
   await page.waitForFunction(() => crossOriginIsolated && navigator.serviceWorker?.controller

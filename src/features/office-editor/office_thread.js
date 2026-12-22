@@ -64,7 +64,8 @@ function convertPdf(filename, output) {
   let sourceModel;
   try {
     const extension = filename.split('.').pop();
-    const filters = { doc: 'writer_pdf_Export', docx: 'writer_pdf_Export', xls: 'calc_pdf_Export', xlsx: 'calc_pdf_Export', ppt: 'impress_pdf_Export', pptx: 'impress_pdf_Export' };
+    const w = 'writer_pdf_Export', c = 'calc_pdf_Export', i = 'impress_pdf_Export';
+  const filters = { doc: w, docx: w, odt: w, xls: c, xlsx: c, ods: c, ppt: i, pptx: i, odp: i };
     if (!Object.hasOwn(filters, extension)) throw new Error('unsupported-office-format');
     sourceModel = desktop.loadComponentFromURL(conversionFileUrl(filename), '_blank', 0, [
       new css.beans.PropertyValue({ Name: 'MacroExecutionMode', Value: 0 }),

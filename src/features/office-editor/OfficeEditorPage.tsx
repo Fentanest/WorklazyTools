@@ -11,6 +11,7 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
+import { createBlankOfficeDocument, type BlankOfficeFormat } from "./blankOfficeDocument";
 import { openInOfficeEditor, OFFICE_EXTENSIONS } from "./openInOfficeEditor";
 import { PersistentHandoffError } from "../../app/persistentHandoff";
 import { OFFICE_DOWNLOAD_BYTES } from "./officeAssets";
@@ -29,6 +30,18 @@ export function OfficeEditorPage() {
  const downloadSize = formatBytes(OFFICE_DOWNLOAD_BYTES);
  const [handoffBusy, setHandoffBusy] = useState(false);
  const [handoffError, setHandoffError] = useState<string>();
+ const createBlank = async (format: BlankOfficeFormat) => {
+  if (handoffBusy) return;
+  setHandoffBusy(true);
+  setHandoffError(undefined);
+  try {
+   const blank = await createBlankOfficeDocument(format, language);
+   await openInOfficeEditor(blank, appDocumentPath);
+  } catch {
+   setHandoffBusy(false);
+   setHandoffError(L("새 빈 문서를 만들지 못했습니다. 다시 시도해 주세요.", "Could not create a blank document. Please try again."));
+  }
+ };
  const openDroppedFile = async (files: File[]) => {
   const file = files.at(-1);
   if (!file || handoffBusy) return;
@@ -53,6 +66,11 @@ export function OfficeEditorPage() {
   </PageHeader>
   <PrivacyBanner compact />
 
+  <UtilityNotice className="my-3" kind="info" data-testid="office-size-notice">
+   <MonitorUp className="shrink-0" size={18} />
+   <span>{L(`첫 실행 시 약 264MB(${downloadSize})의 편집 자산을 내려받습니다. 안정적인 인터넷과 충분한 저장 공간이 필요하며, 데스크톱(1280px 이상 권장) 브라우저 사용을 권장합니다.`, `Initial setup downloads about 264 MB (${downloadSize}) of editor assets. A stable connection and enough storage are required; desktop browsers (1280px or wider) are recommended.`)}</span>
+  </UtilityNotice>
+
   <UtilitySectionCard title={L("데스크톱형 오피스 화면", "Desktop-style office workspace")} description={L(`편집 화면에 진입하면 편집에 필요한 대용량 자산을 먼저 내려받습니다. 첫 준비에는 약 ${downloadSize}의 저장 공간과 안정적인 인터넷 연결이 필요합니다.`, `Large assets download automatically when you enter the workspace. Initial setup needs about ${downloadSize} of storage and a stable connection.`)}>
    <div className="mt-4 grid grid-cols-3 gap-2.5 max-[620px]:grid-cols-1" data-testid="office-format-grid">
     <FormatCard icon={<FileEdit size={23} />} name="Writer" extensions="DOCX · DOC · ODT" />
@@ -63,6 +81,11 @@ export function OfficeEditorPage() {
     <MonitorUp className="text-primary" size={25} />
     <div className="flex min-w-0 flex-col"><strong className="text-sm">{L("집중 편집용 별도 작업 화면에서 열립니다.", "The editor opens in a dedicated workspace for focused editing.")}</strong><small className="mt-[3px] text-[13px] leading-[1.45] text-muted-foreground">{L("아래 버튼으로 편집 화면을 열거나 파일을 놓으면 준비를 시작합니다.", "Open the workspace below or drop a file to start preparation.")}</small></div>
     <Button render={<Link to={appPath} />} size="lg" className="min-w-44 rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90 max-[820px]:col-span-full max-[820px]:w-full">{L("편집 화면 열기", "Open editor workspace")}</Button>
+   </div>
+   <div className="mt-4 flex flex-wrap gap-2" data-testid="office-new-doc-actions">
+    <Button className="min-h-10 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40" type="button" disabled={handoffBusy} data-testid="office-new-docx" onClick={() => void createBlank("docx")}><FileEdit size={16} /> {L("새 워드 문서 (DOCX)", "New Word document (DOCX)")}</Button>
+    <Button className="min-h-10 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40" type="button" disabled={handoffBusy} data-testid="office-new-xlsx" onClick={() => void createBlank("xlsx")}><FileSpreadsheet size={16} /> {L("새 엑셀 시트 (XLSX)", "New Excel sheet (XLSX)")}</Button>
+    <Button className="min-h-10 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40" type="button" disabled={handoffBusy} data-testid="office-new-pptx" onClick={() => void createBlank("pptx")}><Presentation size={16} /> {L("새 프레젠테이션 (PPTX)", "New presentation (PPTX)")}</Button>
    </div>
    <div className="mt-3.5 grid gap-2" data-testid="office-landing-drop">
     <FileDropZone files={[]} onFiles={openDroppedFile} accept={OFFICE_ACCEPT} hint={L("파일을 놓으면 준비부터 문서 열기까지 자동으로 진행합니다.", "Drop a file to prepare the editor and open it automatically.")} accent="coral" disabled={handoffBusy} />

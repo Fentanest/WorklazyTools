@@ -1,18 +1,22 @@
 import { ToolIntro } from "../../components/ToolIntro";
 import { BatchConversionPanel } from "../conversion-batch/BatchConversionPanel";
-import { Download, FileText, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Download, FileText, Send, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUnsavedWorkGuard } from "../../app/toolState";
+import { useMemoryHandoff } from "../../components/AppShell";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { OperationProgress } from "../../components/OperationProgress";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
-import { UtilityInput, UtilityNotice, UtilityPage, UtilityTextarea } from "../../components/UtilitySurface";
+import { UtilityInput, UtilityNotice, UtilityPage } from "../../components/UtilitySurface";
 import { FileDropZone, FileList, PageHeader, PrimaryButton, SectionCard } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { useAppLanguage } from "../../i18n/routing";
 import { createSafeFileName } from "../../utils/fileNameSafety";
-import { convertToMarkdown, MARKDOWN_ACCEPT, MARKDOWN_EXTENSIONS, MARKDOWN_MAX_BYTES } from "./markdownClient";
+import { buildMarkdownTextHandoffInput, getAvailableMarkdownTextTargets } from "./handoff";
+import { countMarkdownLines, estimateMarkdownTokens } from "./markdownMetrics";
+import { convertToMarkdown, disposeMarkdownWorker, MARKDOWN_ACCEPT, MARKDOWN_EXTENSIONS, MARKDOWN_MAX_BYTES } from "./markdownClient";
+import { MarkdownViewTabs } from "./MarkdownPreview";
 
 export function DocumentMarkdownPage() {
   const language = useAppLanguage();
@@ -23,22 +27,50 @@ export function DocumentMarkdownPage() {
   const [outputName, setOutputName] = useState("");
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
+  const [copyStatus, setCopyStatus] = useState<"" | "copied" | "failed">("");
+  const [handoffNotice, setHandoffNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const active = useRef<AbortController | undefined>(undefined);
   const operation = useOperationProgress();
+  const handoff = useMemoryHandoff();
+  const textTargets = useMemo(() => getAvailableMarkdownTextTargets(), []);
   useUnsavedWorkGuard("document-markdown", Boolean(file) && !saved, { kind: "files", scopePath: "/tools/document-markdown" });
-  useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => () => {
+    active.current?.abort();
+    disposeMarkdownWorker();
+  }, []);
   useEffect(() => {
     if (!markdown) { setUrl(""); return; }
     const next = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [markdown]);
+  const copyMarkdown = useCallback(async () => {
+    if (!markdown) return;
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
+  }, [markdown]);
+  useEffect(() => {
+    if (!markdown) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "c") return;
+      if (window.getSelection()?.toString()) return;
+      event.preventDefault();
+      void copyMarkdown();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [markdown, copyMarkdown]);
   const choose = (files: File[]) => {
     active.current?.abort();
     active.current = undefined;
-    setLoading(false); setMarkdown(""); setSaved(false); setError(""); operation.reset();
+    setLoading(false); setMarkdown(""); setSaved(false); setError(""); setCopyStatus(""); setHandoffNotice("");
+    operation.reset();
     if (files.length > 1) { setFile(undefined); setBatchFiles(files); return; }
     const next = files.at(-1);
     if (next && !MARKDOWN_EXTENSIONS.has(next.name.split(".").at(-1)?.toLowerCase() ?? "")) {
@@ -56,7 +88,7 @@ export function DocumentMarkdownPage() {
     if (!file) return;
     active.current?.abort();
     const controller = new AbortController(); active.current = controller;
-    setLoading(true); setError(""); setMarkdown(""); setSaved(false);
+    setLoading(true); setError(""); setMarkdown(""); setSaved(false); setCopyStatus(""); setHandoffNotice("");
     operation.start(L("Markdown 변환 기능을 준비합니다.", "Preparing Markdown conversion."));
     try {
       const result = await convertToMarkdown(file, controller.signal, ({ progress, phase }) => {
@@ -89,6 +121,22 @@ export function DocumentMarkdownPage() {
     active.current?.abort(); active.current = undefined; setLoading(false);
     operation.reset();
   };
+  const sendText = (target: ReturnType<typeof getAvailableMarkdownTextTargets>[number]) => {
+    const result = buildMarkdownTextHandoffInput(target, markdown);
+    if (!result.ok) {
+      setHandoffNotice(result.reason === "text-size"
+        ? L("텍스트 결과가 1 MiB를 넘어 보낼 수 없습니다.", "The text result exceeds 1 MiB and cannot be sent.")
+        : L("텍스트 수신 도구를 사용할 수 없습니다.", "The text receiver is not available."));
+      return;
+    }
+    setHandoffNotice("");
+    handoff.send(result.input);
+  };
+  const copyFeedback = copyStatus === "copied"
+    ? L("Markdown을 클립보드에 복사했습니다.", "Copied Markdown to clipboard.")
+    : copyStatus === "failed"
+      ? L("Markdown을 복사하지 못했습니다. 브라우저의 클립보드 권한을 확인해 주세요.", "Could not copy Markdown. Check clipboard permission in your browser.")
+      : "";
   return <UtilityPage toolId="document-markdown" className="[--primary:var(--brand-strong)] [&_.bg-primary:hover]:bg-[var(--brand-strong)] [&_[data-ui-component=file-list]>li>span:first-child]:text-foreground [&_[data-testid=pdf-download]_small]:text-primary-foreground [&_.privacy-inline]:text-foreground [&_.ui-step-number]:bg-[var(--brand-strong)] [&_.ui-step-number]:text-primary-foreground [&_[data-slot=notice]]:text-foreground">
     <PageHeader intro={<ToolIntro toolId="document-markdown" guideSlug="documentMarkdown" />} eyebrow="MARKDOWN" title={L("문서 → Markdown", "Document to Markdown")}
       description={L("워드·엑셀·PPTX와 글자를 선택할 수 있는 PDF를 Markdown으로 저장하세요.", "Save text and tables from Word, Excel, PPTX and text PDFs as Markdown.")}>
@@ -96,7 +144,8 @@ export function DocumentMarkdownPage() {
     </PageHeader>
     {batchFiles ? <BatchConversionPanel mode="markdown" files={batchFiles} onClose={() => setBatchFiles(undefined)} /> : <>
     <SectionCard step={1} title={L("문서 선택", "Choose a document")} description="DOCX · XLSX · XLS · PPTX · PDF">
-      <FileDropZone disabled={loading} accept={MARKDOWN_ACCEPT} multiple files={file ? [file] : []} onFiles={choose} accent="blue"
+      {/* onNewFiles receives only the newly chosen files so replacing a single file does not merge into a batch. */}
+      <FileDropZone disabled={loading} accept={MARKDOWN_ACCEPT} multiple files={file ? [file] : []} onFiles={choose} onNewFiles={choose} accent="blue"
         hint={L("여러 파일을 놓거나 선택하세요. 파일당 최대 50 MiB.", "Drop or choose files, up to 50 MiB each.")} />
       {file && <FileList files={[file]} accent="blue" onRemove={() => choose([])} />}
     </SectionCard>
@@ -114,7 +163,28 @@ export function DocumentMarkdownPage() {
     {error && <UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
     <OperationProgress status={operation.status} progress={operation.progress} message={operation.message} logs={operation.logs} accent="blue" />
     {markdown && <SectionCard step={2} title={L("Markdown 결과", "Markdown result")} description={L("내용을 확인하고 파일로 저장하세요.", "Review the content and save the file.")}>
-      <UtilityTextarea aria-label={L("Markdown 결과", "Markdown result")} value={markdown} readOnly rows={14} className="font-mono text-sm" />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button className="min-h-10 rounded-xl px-4 text-sm font-bold focus-visible:ring-3 focus-visible:ring-ring/40" data-testid="markdown-copy" type="button" onClick={() => void copyMarkdown()}>
+          {copyStatus === "copied" ? <Check size={16} /> : <Copy size={16} />}
+          {L("Markdown 복사", "Copy Markdown")}
+        </Button>
+        <kbd className="rounded-md border border-border bg-muted px-2 py-1 text-xs text-muted-foreground">Ctrl+Shift+C / Cmd+Shift+C</kbd>
+        <span aria-live="polite" className={`text-xs ${copyStatus === "failed" ? "text-destructive" : "text-muted-foreground"}`}>{copyFeedback}</span>
+      </div>
+      <div data-testid="markdown-metrics" className="mb-3 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <span>{L("글자수", "Characters")}: <strong className="tabular-nums text-foreground">{markdown.length.toLocaleString()}</strong></span>
+        <span>{L("줄수", "Lines")}: <strong className="tabular-nums text-foreground">{countMarkdownLines(markdown).toLocaleString()}</strong></span>
+        <span>{L("예상 LLM 토큰", "Est. LLM tokens")}: <strong className="tabular-nums text-foreground">~{estimateMarkdownTokens(markdown).toLocaleString()}</strong></span>
+      </div>
+      <MarkdownViewTabs markdown={markdown} rawLabel={L("원문", "Raw Markdown")} previewLabel={L("미리보기", "Preview")}
+        rawAriaLabel={L("Markdown 원문", "Raw Markdown")} previewAriaLabel={L("Markdown 미리보기", "Markdown preview")} />
+      {textTargets.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2">
+        {textTargets.map(target => <Button key={target.receiverId} className="min-h-10 rounded-xl px-4 text-sm font-bold" variant="outline" type="button"
+          data-testid={`markdown-handoff-${target.receiverId}`} onClick={() => sendText(target)}>
+          <Send size={16} /> {String(target.receiverId) === "text-compare" ? L("텍스트 비교로 보내기", "Send to text compare") : L("텍스트 도구로 보내기", "Send to text tools")}
+        </Button>)}
+        {handoffNotice && <span role="alert" className="text-xs text-destructive">{handoffNotice}</span>}
+      </div>}
       <label className="my-3 flex items-center gap-2 text-sm">
         {L("파일명", "File name")}
         <UtilityInput value={outputName} onChange={event => { setOutputName(event.target.value); setSaved(false); }} /><span>.md</span>
