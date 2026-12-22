@@ -1,6 +1,5 @@
 import { ToolIntro } from "../../components/ToolIntro";
 import {
-  AlertTriangle,
   ClipboardCopy,
   ClipboardPaste,
   Copy,
@@ -13,6 +12,7 @@ import {
   Scissors,
   SlidersHorizontal,
   SkipBack,
+  Sparkles,
   Trash2,
   Undo2,
   VolumeX,
@@ -36,12 +36,14 @@ import { FileDropZone, PageHeader, ToggleRow, formatBytes } from "../../componen
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
-import { audioHistoryLimit, createAudioFileName, formatAudioTime } from "./audioHelpers";
+import { audioBufferToDocument, audioHistoryLimit, createAudioFileName, formatAudioTime, sniffAudioSampleRate } from "./audioHelpers";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { AudioExportPanel, VoiceEffectPanel, type AudioExportFormat, type VoicePreset } from "./AudioStudioPanels";
+import { AudioClipPanel, AudioRecordPanel, AudioSilencePanel, AudioSpeedPanel, type AudioRecordMode } from "./AudioStudioW3Panels";
+import { computeWaveformPeaks, createSampleAudioDocument, detectSilenceRegions, isEntirelySilent, mergeAudioClips } from "./audioPcm";
 import { runAudioProcessor, terminateAudioProcessorSession } from "./audioProcessorClient";
-import type { AudioClipboardData, AudioDocumentData, AudioEditCommand, AudioProcessorResult, AudioVoiceEffectSettings } from "./types";
+import type { AudioClipItem, AudioClipboardData, AudioDocumentData, AudioEditCommand, AudioProcessorResult, AudioVoiceEffectSettings } from "./types";
 import { useAudioDocument } from "./useAudioDocument";
 
 interface AudioSelection {
@@ -61,20 +63,32 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
   const language = i18n.language === "en" ? "en" : "ko";
   const [decoding, setDecoding] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  const [clips, setClips] = useState<AudioClipItem[]>([]);
+  const [crossfadeSeconds, setCrossfadeSeconds] = useState(0.5);
   const { document, documentRef, replaceDocument, prepareDecode, decodeFile, isCurrentDecode, cancelDecode } = useAudioDocument();
   const [selection, setSelection] = useState<AudioSelection>();
   const [clipboard, setClipboard] = useState<AudioClipboardData>();
   const [undoHistory, setUndoHistory] = useState<AudioDocumentData[]>([]);
   const [redoHistory, setRedoHistory] = useState<AudioDocumentData[]>([]);
-  const [previewUrl, setPreviewUrl] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [loop, setLoop] = useState(false);
   const [zoomIndex, setZoomIndex] = useState(1);
   const [exportFormat, setExportFormat] = useState<AudioExportFormat>("wav");
   const [mp3Bitrate, setMp3Bitrate] = useState<128 | 192 | 256 | 320>(192);
+  const [stripMetadata, setStripMetadata] = useState(true);
   const [gain, setGain] = useState(1);
   const [exportSelection, setExportSelection] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [speedSelectionOnly, setSpeedSelectionOnly] = useState(false);
+  const [thresholdDb, setThresholdDb] = useState(-40);
+  const [minSilenceSeconds, setMinSilenceSeconds] = useState(0.5);
+  const [paddingSeconds, setPaddingSeconds] = useState(0.1);
+  const [silenceMessage, setSilenceMessage] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [recordMode, setRecordMode] = useState<AudioRecordMode>("new");
+  const recordModeRef = useRef<AudioRecordMode>("new");
   const [voicePreset, setVoicePreset] = useState<VoicePreset>("low");
   const [customPitch, setCustomPitch] = useState(0);
   const voicePresetRef = useRef<VoicePreset>("low");
@@ -92,20 +106,27 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
   const dragSelectionCleanupRef = useRef<(() => void) | undefined>(undefined);
   const selectionRef = useRef<AudioSelection | undefined>(undefined);
   const loopRef = useRef(false);
-  const previewUrlRef = useRef("");
   const effectPreviewUrlRef = useRef("");
   const effectPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeControllerRef = useRef<AbortController | undefined>(undefined);
   const pendingDecodeFile = useRef<File | undefined>(undefined);
   const inputTask = useRef<Promise<void>>(Promise.resolve());
   const resumeGeneration = useRef(0);
+  const waveLoadGenerationRef = useRef(0);
+  const clipIdRef = useRef(0);
+  const mediaRecorderRef = useRef<MediaRecorder | undefined>(undefined);
+  const mediaStreamRef = useRef<MediaStream | undefined>(undefined);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | undefined>(undefined);
+  const recordDiscardRef = useRef(false);
+  const unmountedRef = useRef(false);
   useEffect(() => () => { resumeGeneration.current += 1; }, []);
-  const direct = useAudioDirect(preset, audioDirectDirty({ document, undoHistory, redoHistory, busy: progress.status === "running", decoding, lastResult }), next => {
+  const direct = useAudioDirect(preset, audioDirectDirty({ document, undoHistory, redoHistory, busy: progress.status === "running", decoding, lastResult, clips }), next => {
     const resume = pendingDecodeFile.current;
     const generation = ++resumeGeneration.current;
     cancelDecode();
     activeControllerRef.current?.abort();
-    if (resume) void inputTask.current.then(() => { if (generation === resumeGeneration.current) void handleFilesRef.current?.([resume]); });
+    if (resume) void inputTask.current.then(() => { if (generation === resumeGeneration.current) void openSingleFileRef.current?.(resume); });
     terminateAudioProcessorSession();
     setDecoding(false);
     progress.reset();
@@ -113,6 +134,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     setExportSelection(next?.purpose === "trim" && Boolean(selectionRef.current));
   });
   const handleFilesRef = useRef<((files: File[]) => Promise<void>) | undefined>(undefined);
+  const openSingleFileRef = useRef<((file: File) => Promise<void>) | undefined>(undefined);
   const restoreHistoryRef = useRef<(direction: "undo" | "redo") => Promise<void>>(async () => undefined);
   const togglePlaybackRef = useRef<() => Promise<void>>(async () => undefined);
   const applyEditRef = useRef<(command: AudioEditCommand) => Promise<void>>(async () => undefined);
@@ -151,6 +173,189 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       });
     }
   }, [commitSelection]);
+
+  const releaseWaveformSource = useCallback(() => {
+    waveLoadGenerationRef.current += 1;
+    const wavesurfer = wavesurferRef.current;
+    if (!wavesurfer) return;
+    wavesurfer.pause();
+    const media = getWebAudioMedia(wavesurfer);
+    if (media) media.buffer = null;
+    wavesurfer.empty();
+  }, []);
+
+  const clearRecordTimer = useCallback(() => {
+    if (recordTimerRef.current !== undefined) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = undefined;
+    }
+  }, []);
+
+  const stopRecordingTracks = useCallback(() => {
+    const stream = mediaStreamRef.current;
+    mediaStreamRef.current = undefined;
+    stream?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  const resetRecordingState = useCallback(() => {
+    clearRecordTimer();
+    mediaRecorderRef.current = undefined;
+    recordChunksRef.current = [];
+    setRecording(false);
+    setRecordSeconds(0);
+  }, [clearRecordTimer]);
+
+  const decodeClipFile = useCallback(async (file: File): Promise<AudioClipItem> => {
+    const bytes = await file.arrayBuffer();
+    const sampleRate = sniffAudioSampleRate(bytes, file.name);
+    const context = new AudioContext(sampleRate ? { sampleRate } : undefined);
+    try {
+      const decoded = await context.decodeAudioData(bytes);
+      const decodedDocument = audioBufferToDocument(decoded, file.name);
+      return {
+        id: `clip-${++clipIdRef.current}`,
+        name: file.name,
+        channels: decodedDocument.channels,
+        sampleRate: decodedDocument.sampleRate,
+        length: decodedDocument.length,
+        duration: decodedDocument.duration,
+      };
+    } finally {
+      await context.close().catch(() => undefined);
+    }
+  }, []);
+
+  const applyRecordedDocument = useCallback((recorded: AudioDocumentData) => {
+    const current = documentRef.current;
+    if (recordModeRef.current === "append" && current) {
+      const merged = mergeAudioClips([
+        { name: current.sourceName, channels: current.channels, sampleRate: current.sampleRate },
+        { name: recorded.sourceName, channels: recorded.channels, sampleRate: recorded.sampleRate },
+      ], 0);
+      const limit = audioHistoryLimit(current);
+      setUndoHistory((history) => [...history, { ...current, selection: selectionRef.current }].slice(-limit));
+      setRedoHistory([]);
+      replaceDocument(merged);
+      commitSelection(clampSelection(selectionRef.current, merged.duration) || defaultSelection(merged.duration));
+      const message = t("audio.record.appended");
+      progress.succeed(message);
+      setLastResult(message);
+      return;
+    }
+    releaseWaveformSource();
+    setFiles([]);
+    setClipboard(undefined);
+    setUndoHistory([]);
+    setRedoHistory([]);
+    setLastResult("");
+    clearEffectPreview();
+    commitSelection(undefined);
+    regionsRef.current?.clearRegions();
+    replaceDocument(recorded);
+    commitSelection(defaultSelection(recorded.duration));
+    const message = t("audio.record.loaded");
+    progress.succeed(message);
+    setLastResult(message);
+  }, [clearEffectPreview, commitSelection, documentRef, progress, releaseWaveformSource, replaceDocument, t]);
+
+  const startRecording = useCallback(async () => {
+    setAudioFailure("");
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setAudioFailure(t("audio.record.unsupported"));
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (unmountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      mediaStreamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      recordChunksRef.current = [];
+      recordDiscardRef.current = false;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setAudioFailure(t("audio.record.failed"));
+        stopRecordingTracks();
+        resetRecordingState();
+      };
+      recorder.onstop = () => {
+        const chunks = recordChunksRef.current;
+        const mimeType = recorder.mimeType || chunks[0]?.type || "audio/webm";
+        const discard = recordDiscardRef.current;
+        stopRecordingTracks();
+        resetRecordingState();
+        if (discard) return;
+        const blob = new Blob(chunks, { type: mimeType });
+        if (!blob.size) {
+          setAudioFailure(t("audio.record.empty"));
+          return;
+        }
+        void (async () => {
+          progress.start(t("audio.record.decoding"));
+          try {
+            const recorded = await decodeAudioBlob(blob);
+            if (unmountedRef.current) return;
+            applyRecordedDocument(recorded);
+          } catch (error) {
+            progress.fail(toAudioError(error, t));
+          }
+        })();
+      };
+      recorder.start();
+      setRecording(true);
+      setRecordSeconds(0);
+      const startedAt = Date.now();
+      clearRecordTimer();
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((Date.now() - startedAt) / 1000);
+      }, 200);
+    } catch (error) {
+      stopRecordingTracks();
+      const name = error instanceof DOMException ? error.name : error instanceof Error ? error.name : "";
+      if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") setAudioFailure(t("audio.record.permissionDenied"));
+      else if (name === "NotFoundError" || name === "DevicesNotFoundError") setAudioFailure(t("audio.record.noDevice"));
+      else setAudioFailure(t("audio.record.failed"));
+    }
+  }, [applyRecordedDocument, clearRecordTimer, progress, resetRecordingState, stopRecordingTracks, t]);
+
+  const stopRecording = useCallback(() => {
+    const recorder = mediaRecorderRef.current;
+    recordDiscardRef.current = false;
+    clearRecordTimer();
+    setRecording(false);
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        stopRecordingTracks();
+        resetRecordingState();
+        setAudioFailure(t("audio.record.failed"));
+      }
+    } else {
+      stopRecordingTracks();
+      resetRecordingState();
+    }
+  }, [clearRecordTimer, resetRecordingState, stopRecordingTracks, t]);
+
+  const cancelRecording = useCallback(() => {
+    recordDiscardRef.current = true;
+    clearRecordTimer();
+    stopRecordingTracks();
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      try {
+        recorder.stop();
+      } catch {
+        // Tracks are already stopped; reset state below.
+      }
+    }
+    resetRecordingState();
+  }, [clearRecordTimer, resetRecordingState, stopRecordingTracks]);
 
 
   useEffect(() => {
@@ -191,6 +396,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       wavesurfer = WaveSurfer.create({
         container,
         height: 190,
+        backend: "WebAudio",
         waveColor: getSemanticColors().wave,
         progressColor: getSemanticColors().progress,
         cursorColor: getSemanticColors().cursor,
@@ -265,38 +471,67 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
 
   useEffect(() => {
     const wavesurfer = wavesurferRef.current;
-    if (!wavesurfer || !previewUrl) return;
-    void wavesurfer.load(previewUrl).catch((error) => {
-      if (isExpectedMediaAbort(error)) return;
-      setAudioFailure(t("audio.status.waveDisplay"));
-    });
-  }, [previewUrl, t]);
+    if (!wavesurfer || !document) return;
+    let cancelled = false;
+    const generation = ++waveLoadGenerationRef.current;
+    wavesurfer.pause();
+    const previousMedia = getWebAudioMedia(wavesurfer);
+    if (previousMedia) previousMedia.buffer = null;
+    const peaks = computeWaveformPeaks(document.channels);
+    void (async () => {
+      try {
+        await wavesurfer.load("", peaks, document.duration);
+        if (cancelled || generation !== waveLoadGenerationRef.current) return;
+        const media = getWebAudioMedia(wavesurfer);
+        const audioContext = media?.audioContext;
+        if (!media || !audioContext) return;
+        const audioBuffer = audioContext.createBuffer(document.channels.length, document.length, document.sampleRate);
+        document.channels.forEach((channel, index) => audioBuffer.getChannelData(index).set(channel));
+        media.buffer = audioBuffer;
+        wavesurfer.setTime(0);
+        setCurrentTime(0);
+      } catch (error) {
+        if (isExpectedMediaAbort(error)) return;
+        setAudioFailure(t("audio.status.waveDisplay"));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [document, t]);
 
   useEffect(() => () => {
     activeControllerRef.current?.abort();
     terminateAudioProcessorSession();
     cancelDecode();
-    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    effectPreviewAudioRef.current?.pause();
+    effectPreviewAudioRef.current = null;
     if (effectPreviewUrlRef.current) URL.revokeObjectURL(effectPreviewUrlRef.current);
     selectionRef.current = undefined;
   }, [cancelDecode]);
+
+  useEffect(() => () => {
+    unmountedRef.current = true;
+    recordDiscardRef.current = true;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") {
+      recorder.onstop = null;
+      try { recorder.stop(); } catch { /* ignore */ }
+    }
+    clearRecordTimer();
+    const stream = mediaStreamRef.current;
+    mediaStreamRef.current = undefined;
+    stream?.getTracks().forEach((track) => track.stop());
+  }, [clearRecordTimer]);
 
   useEffect(() => {
     clearEffectPreview();
   }, [clearEffectPreview, customPitch, selection?.end, selection?.start, voicePreset]);
 
-  const replacePreview = (blob: Blob) => {
-    const nextUrl = URL.createObjectURL(blob);
-    const previousUrl = previewUrlRef.current;
-    previewUrlRef.current = nextUrl;
-    setPreviewUrl(nextUrl);
-    if (previousUrl) window.setTimeout(() => URL.revokeObjectURL(previousUrl), 1_000);
-  };
+  useEffect(() => {
+    setSilenceMessage("");
+  }, [document, thresholdDb, minSilenceSeconds, paddingSeconds]);
 
-  const acquireAudio = async (nextFiles: File[]) => {
+  const openSingleFile = async (file: File) => {
     setAudioFailure("");
-    const file = nextFiles.at(-1);
-    if (!file) return;
     if (!isSupportedAudio(file)) {
       progress.start(t("audio.status.checking"));
       progress.fail(t("audio.status.unsupported"));
@@ -310,10 +545,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     setDecoding(true);
     const generation = await prepareDecode();
     if (controller.signal.aborted) return;
-    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
-    previewUrlRef.current = "";
-    setPreviewUrl("");
-    wavesurferRef.current?.empty();
+    releaseWaveformSource();
 
     setFiles([file]);
     setClipboard(undefined);
@@ -327,14 +559,11 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     try {
       const nextDocument = await decodeFile(file, generation, controller.signal, () => progress.update(22, t("audio.status.webAudio")));
       if (!nextDocument) return;
-      const preview = await runAudioProcessor({ command: "PREVIEW", document: nextDocument, language }, (value, message) => progress.update(30 + value * 0.65, message), controller.signal);
       if (controller.signal.aborted || !isCurrentDecode(generation)) return;
-      if (!preview.previewBlob) throw new Error(t("audio.status.previewRestore"));
       replaceDocument(nextDocument);
       const initialSelection = defaultSelection(nextDocument.duration);
       commitSelection(initialSelection);
       if (direct.acceptedPreset?.purpose === "trim") setExportSelection(Boolean(initialSelection));
-      replacePreview(preview.previewBlob);
       progress.succeed(t("audio.status.ready", { name: file.name }));
       setLastResult(`${formatAudioTime(nextDocument.duration)} · ${t("audio.channels", { count: nextDocument.channels.length })} · ${nextDocument.sampleRate.toLocaleString(i18n.language)}Hz`);
     } catch (error) {
@@ -343,7 +572,60 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       if (activeControllerRef.current === controller) { activeControllerRef.current = undefined; setDecoding(false); pendingDecodeFile.current = undefined; }
     }
   };
-  const handleFiles = (files: File[]) => { const task = acquireAudio(files); inputTask.current = task; return task; };
+
+  const addClipsFromFiles = async (incoming: File[]) => {
+    setAudioFailure("");
+    const supported = incoming.filter(isSupportedAudio);
+    if (!supported.length) {
+      progress.start(t("audio.status.checking"));
+      progress.fail(t("audio.status.unsupported"));
+      return;
+    }
+    const currentDocument = documentRef.current;
+    const seedClip: AudioClipItem | undefined = clips.length === 0 && currentDocument && supported.length === 1
+      ? {
+          id: `clip-${++clipIdRef.current}`,
+          name: currentDocument.sourceName,
+          channels: currentDocument.channels,
+          sampleRate: currentDocument.sampleRate,
+          length: currentDocument.length,
+          duration: currentDocument.duration,
+        }
+      : undefined;
+    setFiles((current) => [...current, ...supported]);
+    progress.start(t("audio.clips.decoding", { name: supported[0].name }));
+    try {
+      const decoded: AudioClipItem[] = [];
+      for (let index = 0; index < supported.length; index += 1) {
+        progress.update(10 + Math.round((index / supported.length) * 80), t("audio.clips.decoding", { name: supported[index].name }));
+        decoded.push(await decodeClipFile(supported[index]));
+      }
+      setClips((current) => [...(seedClip ? [seedClip] : []), ...current, ...decoded]);
+      const message = t("audio.clips.ready", { count: decoded.length + (seedClip ? 1 : 0) });
+      progress.succeed(message);
+      setLastResult(message);
+    } catch (error) {
+      progress.fail(toAudioError(error, t));
+    }
+  };
+
+  const handleFiles = (incoming: File[]): Promise<void> => {
+    const supported = incoming.filter(isSupportedAudio);
+    if (!supported.length) {
+      progress.start(t("audio.status.checking"));
+      progress.fail(t("audio.status.unsupported"));
+      return Promise.resolve();
+    }
+    if (supported.length === 1 && !documentRef.current && clips.length === 0) {
+      const task = openSingleFile(supported[0]);
+      inputTask.current = task;
+      return task;
+    }
+    const task = addClipsFromFiles(supported);
+    inputTask.current = task;
+    return task;
+  };
+  openSingleFileRef.current = openSingleFile;
   handleFilesRef.current = handleFiles;
 
   const handoffGeneration = useRef(0);
@@ -361,7 +643,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       if (entry.files.length !== 1 || !acceptsFile("audio-studio", file)) {
         return { status: "rejected", accepted: [], rejected: entry.files.map(item => ({ file: item, reasonCode: "inspection" })) };
       }
-      await acquireAudio([file]);
+      await openSingleFile(file);
       if (context.signal.aborted || epoch !== handoffGeneration.current) return { status: "cancelled", accepted: [], rejected: [] };
       return { status: "accepted", accepted: [file], rejected: [] };
     },
@@ -390,7 +672,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       const file = new File([event.data.blob], fileName, { type: mimeType, lastModified });
       window.clearInterval(readyInterval);
       try {
-        await handleFilesRef.current?.([file]);
+        await openSingleFileRef.current?.(file);
         channel.postMessage({ type: "received" });
       } catch { setAudioFailure(t("audio.status.handoffUnavailable")); }
       window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.hash}`);
@@ -405,6 +687,173 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       channel.close();
     };
   }, [t]);
+
+  const moveClip = (index: number, direction: -1 | 1) => {
+    setClips((current) => {
+      const target = index + direction;
+      if (index < 0 || index >= current.length || target < 0 || target >= current.length) return current;
+      const next = current.slice();
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  const removeClip = (index: number) => {
+    setClips((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const reorderClips = (from: number, to: number) => {
+    setClips((current) => {
+      if (from < 0 || from >= current.length || to < 0 || to >= current.length || from === to) return current;
+      const next = current.slice();
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  };
+
+  const mergeClips = () => {
+    if (clips.length < 2) {
+      setLastResult(t("audio.clips.mergeNeedTwo"));
+      return;
+    }
+    const currentDocument = documentRef.current;
+    const currentSelection = selectionRef.current;
+    progress.start(t("audio.clips.merging"));
+    try {
+      const merged = mergeAudioClips(clips.map((clip) => ({ name: clip.name, channels: clip.channels, sampleRate: clip.sampleRate })), crossfadeSeconds);
+      if (currentDocument) {
+        const limit = audioHistoryLimit(currentDocument);
+        setUndoHistory((history) => [...history, { ...currentDocument, selection: currentSelection }].slice(-limit));
+      } else {
+        setUndoHistory([]);
+      }
+      setRedoHistory([]);
+      setClipboard(undefined);
+      clearEffectPreview();
+      replaceDocument(merged);
+      commitSelection(defaultSelection(merged.duration));
+      const message = t("audio.clips.mergeDone", { count: clips.length });
+      progress.succeed(message);
+      setLastResult(message);
+    } catch (error) {
+      progress.fail(toAudioError(error, t));
+    }
+  };
+
+  const generateSample = () => {
+    setAudioFailure("");
+    cancelDecode();
+    activeControllerRef.current?.abort();
+    terminateAudioProcessorSession();
+    setDecoding(false);
+    pendingDecodeFile.current = undefined;
+    const sample = createSampleAudioDocument();
+    releaseWaveformSource();
+    setFiles([]);
+    setClips([]);
+    setClipboard(undefined);
+    setUndoHistory([]);
+    setRedoHistory([]);
+    setLastResult("");
+    clearEffectPreview();
+    commitSelection(undefined);
+    regionsRef.current?.clearRegions();
+    replaceDocument(sample);
+    commitSelection(defaultSelection(sample.duration));
+    progress.start(t("audio.sample.loading"));
+    progress.succeed(t("audio.sample.loaded"));
+    setLastResult(`${formatAudioTime(sample.duration)} · ${t("audio.channels", { count: sample.channels.length })} · ${sample.sampleRate.toLocaleString(i18n.language)}Hz`);
+  };
+
+  const applySpeed = async () => {
+    const currentDocument = documentRef.current;
+    if (!currentDocument) return;
+    if (!Number.isFinite(speed) || speed < 0.5 || speed > 2) {
+      setAudioFailure(t("audio.speed.invalid"));
+      return;
+    }
+    const currentSelection = selectionRef.current;
+    const useSelection = speedSelectionOnly && Boolean(currentSelection) && (currentSelection?.end || 0) - (currentSelection?.start || 0) >= MIN_SELECTION_SECONDS;
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    wavesurferRef.current?.pause();
+    progress.start(t("audio.edit.APPLY_SPEED"));
+    setLastResult("");
+    try {
+      const result = await runAudioProcessor({
+        command: "APPLY_SPEED",
+        document: currentDocument,
+        speed,
+        start: useSelection && currentSelection ? currentSelection.start : undefined,
+        end: useSelection && currentSelection ? currentSelection.end : undefined,
+        language,
+      }, progress.update, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result.channels) throw new Error(t("audio.status.missingResult"));
+      const nextDocument = resultDocument(currentDocument, result);
+      const limit = audioHistoryLimit(currentDocument);
+      setUndoHistory((history) => [...history, { ...currentDocument, selection: currentSelection }].slice(-limit));
+      setRedoHistory([]);
+      replaceDocument(nextDocument);
+      commitSelection(clampSelection(currentSelection, nextDocument.duration) || defaultSelection(nextDocument.duration));
+      const message = t("audio.speed.done", { speed: speed.toFixed(2) });
+      progress.succeed(message);
+      setLastResult(message);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      progress.fail(error instanceof DOMException && error.name === "AbortError" ? t("audio.status.cancelled") : toAudioError(error, t));
+    } finally {
+      if (activeControllerRef.current === controller) activeControllerRef.current = undefined;
+    }
+  };
+
+  const removeSilence = async () => {
+    const currentDocument = documentRef.current;
+    if (!currentDocument) return;
+    if (isEntirelySilent(currentDocument.channels, thresholdDb)) {
+      setSilenceMessage(t("audio.silence.allSilent"));
+      return;
+    }
+    const regions = detectSilenceRegions(currentDocument.channels, currentDocument.sampleRate, { thresholdDb, minSilenceSeconds, paddingSeconds });
+    if (!regions.length) {
+      setSilenceMessage(t("audio.silence.none"));
+      return;
+    }
+    setSilenceMessage("");
+    const currentSelection = selectionRef.current;
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    wavesurferRef.current?.pause();
+    progress.start(t("audio.edit.REMOVE_SILENCE"));
+    setLastResult("");
+    try {
+      const result = await runAudioProcessor({
+        command: "REMOVE_SILENCE",
+        document: currentDocument,
+        silenceRegions: regions,
+        crossfadeSamples: Math.max(1, Math.round(currentDocument.sampleRate * 0.005)),
+        language,
+      }, progress.update, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!result.channels) throw new Error(t("audio.status.missingResult"));
+      const nextDocument = resultDocument(currentDocument, result);
+      const limit = audioHistoryLimit(currentDocument);
+      setUndoHistory((history) => [...history, { ...currentDocument, selection: currentSelection }].slice(-limit));
+      setRedoHistory([]);
+      replaceDocument(nextDocument);
+      commitSelection(clampSelection(currentSelection, nextDocument.duration) || defaultSelection(nextDocument.duration));
+      const removed = Math.max(0, currentDocument.duration - nextDocument.duration);
+      const message = t("audio.silence.removed", { count: regions.length, duration: formatAudioTime(removed) });
+      progress.succeed(message);
+      setLastResult(message);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      progress.fail(error instanceof DOMException && error.name === "AbortError" ? t("audio.status.cancelled") : toAudioError(error, t));
+    } finally {
+      if (activeControllerRef.current === controller) activeControllerRef.current = undefined;
+    }
+  };
 
   const applyEdit = async (command: AudioEditCommand) => {
     const currentDocument = documentRef.current;
@@ -443,7 +892,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
         progress.succeed(t("audio.status.copied", { duration: formatAudioTime(result.clipboard?.duration || 0) }));
         return;
       }
-      if (!result.channels || !result.previewBlob) throw new Error(t("audio.status.missingResult"));
+      if (!result.channels) throw new Error(t("audio.status.missingResult"));
       const nextDocument = resultDocument(currentDocument, result);
       const limit = audioHistoryLimit(currentDocument);
       setUndoHistory((history) => [...history, { ...currentDocument, selection: currentSelection }].slice(-limit));
@@ -452,7 +901,6 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       replaceDocument(nextDocument);
       const nextSelection = selectionAfterEdit(command, currentSelection, clipboard, nextDocument.duration, editCursor);
       commitSelection(nextSelection);
-      replacePreview(result.previewBlob);
       progress.succeed(t("audio.status.done", { action: editLabel(command, t).replace("…", "") }));
       setLastResult(t("audio.status.edited", { duration: formatAudioTime(nextDocument.duration), count: Math.min(undoHistory.length + 1, limit) }));
     } catch (error) {
@@ -468,31 +916,19 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     const source = direction === "undo" ? undoHistory : redoHistory;
     const target = source.at(-1);
     if (!currentDocument || !target) return;
-    const controller = new AbortController();
-    activeControllerRef.current = controller;
+    activeControllerRef.current?.abort();
     progress.start(direction === "undo" ? t("audio.status.restoringUndo") : t("audio.status.restoringRedo"));
-    try {
-      const result = await runAudioProcessor({ command: "PREVIEW", document: target, language }, progress.update, controller.signal);
-      if (controller.signal.aborted) return;
-      if (!result.previewBlob) throw new Error(t("audio.status.previewRestore"));
-      if (direction === "undo") {
-        setUndoHistory((history) => history.slice(0, -1));
-        setRedoHistory((history) => [...history, currentDocument].slice(-audioHistoryLimit(currentDocument)));
-      } else {
-        setRedoHistory((history) => history.slice(0, -1));
-        setUndoHistory((history) => [...history, currentDocument].slice(-audioHistoryLimit(currentDocument)));
-      }
-      replaceDocument(target);
-      commitSelection(clampSelection(target.selection, target.duration) || defaultSelection(target.duration));
-      replacePreview(result.previewBlob);
-      progress.succeed(direction === "undo" ? t("audio.status.undoDone") : t("audio.status.redoDone"));
-      setLastResult(t("audio.status.state", { direction: direction === "undo" ? t("audio.status.previous") : t("audio.status.next"), duration: formatAudioTime(target.duration) }));
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      progress.fail(toAudioError(error, t));
-    } finally {
-      if (activeControllerRef.current === controller) activeControllerRef.current = undefined;
+    if (direction === "undo") {
+      setUndoHistory((history) => history.slice(0, -1));
+      setRedoHistory((history) => [...history, currentDocument].slice(-audioHistoryLimit(currentDocument)));
+    } else {
+      setRedoHistory((history) => history.slice(0, -1));
+      setUndoHistory((history) => [...history, currentDocument].slice(-audioHistoryLimit(currentDocument)));
     }
+    replaceDocument(target);
+    commitSelection(clampSelection(target.selection, target.duration) || defaultSelection(target.duration));
+    progress.succeed(direction === "undo" ? t("audio.status.undoDone") : t("audio.status.redoDone"));
+    setLastResult(t("audio.status.state", { direction: direction === "undo" ? t("audio.status.previous") : t("audio.status.next"), duration: formatAudioTime(target.duration) }));
   };
 
   const voiceEffectSettings = (): AudioVoiceEffectSettings => {
@@ -537,14 +973,13 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
         window.requestAnimationFrame(() => void effectPreviewAudioRef.current?.play().catch(() => undefined));
         return;
       }
-      if (!result.channels || !result.previewBlob) throw new Error(t("audio.status.missingResult"));
+      if (!result.channels) throw new Error(t("audio.status.missingResult"));
       const nextDocument = resultDocument(currentDocument, result);
       const limit = audioHistoryLimit(currentDocument);
       setUndoHistory((history) => [...history, currentDocument].slice(-limit));
       setRedoHistory([]);
       replaceDocument(nextDocument);
       commitSelection(clampSelection(currentSelection, nextDocument.duration));
-      replacePreview(result.previewBlob);
       progress.succeed(t("audio.voice.status.applied"));
       setLastResult(t("audio.voice.status.appliedResult", { duration: formatAudioTime(currentSelection.end - currentSelection.start), count: Math.min(undoHistory.length + 1, limit) }));
     } catch (error) {
@@ -565,17 +1000,19 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     activeControllerRef.current = controller;
     const extension = exportFormat;
     const fileName = createAudioFileName(currentDocument.sourceName, extension, t("audio.fileSuffix"));
+    const exportCommand = exportFormat === "wav" ? "EXPORT_WAV" : exportFormat === "mp3" ? "EXPORT_MP3" : exportFormat === "m4a" ? "EXPORT_M4A" : "EXPORT_FLAC";
     progress.start(t("audio.status.exportPrepare", { format: extension.toUpperCase() }));
     setLastResult("");
     try {
       const result = await runAudioProcessor({
-        command: exportFormat === "wav" ? "EXPORT_WAV" : "EXPORT_MP3",
+        command: exportCommand,
         document: currentDocument,
         fileName,
         bitrate: mp3Bitrate,
         start: currentSelection?.start,
         end: currentSelection?.end,
         exportSelection: shouldExportSelection,
+        stripMetadata,
         language,
       }, progress.update, controller.signal);
       if (controller.signal.aborted) return;
@@ -604,6 +1041,8 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       wavesurfer.pause();
       return;
     }
+    const media = getWebAudioMedia(wavesurfer);
+    if (media?.audioContext?.state === "suspended") await media.audioContext.resume();
     const selected = selectionRef.current;
     if (loop && selected) {
       const position = wavesurfer.getCurrentTime();
@@ -630,6 +1069,9 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
   const selectionDuration = selection ? Math.max(0, selection.end - selection.start) : 0;
   const effectivePitch = voicePreset === "custom" ? customPitch : voicePreset === "robot" ? 0 : VOICE_PRESET_PITCH[voicePreset];
   const pcmSize = useMemo(() => document?.channels.reduce((sum, channel) => sum + channel.byteLength, 0) || 0, [document]);
+  const silenceRegions = useMemo(() => document ? detectSilenceRegions(document.channels, document.sampleRate, { thresholdDb, minSilenceSeconds, paddingSeconds }) : [], [document, thresholdDb, minSilenceSeconds, paddingSeconds]);
+  const silenceAll = useMemo(() => document ? isEntirelySilent(document.channels, thresholdDb) : false, [document, thresholdDb]);
+  const silenceRemovedSeconds = useMemo(() => silenceRegions.reduce((sum, region) => sum + (region.end - region.start), 0) / (document?.sampleRate || 1), [document?.sampleRate, silenceRegions]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -638,6 +1080,23 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
         if (!documentRef.current || event.repeat) return;
         event.preventDefault();
         void togglePlaybackRef.current();
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key === "Home" || event.key === "End" || event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        const currentDocument = documentRef.current;
+        if (!currentDocument) return;
+        event.preventDefault();
+        const wavesurfer = wavesurferRef.current;
+        const current = wavesurfer?.getCurrentTime() || 0;
+        let next = current;
+        if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = currentDocument.duration;
+        else {
+          const step = event.shiftKey ? 5 : 1;
+          next = Math.max(0, Math.min(currentDocument.duration, current + (event.key === "ArrowRight" ? step : -step)));
+        }
+        wavesurfer?.setTime(next);
+        setCurrentTime(next);
         return;
       }
       if (event.key === "Delete" && !busy && selectionRef.current) {
@@ -672,7 +1131,22 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
 
       {audioFailure && <UtilityNotice kind="error" role="alert">{audioFailure}</UtilityNotice>}
       <UtilitySectionCard step={1} title={t("audio.select")} description={t("audio.selectHelp")} className="">
-        <FileDropZone disabled={busy || decoding} files={files} onFiles={handleFiles} accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg" hint={t("audio.hint")} accent="violet" />
+        <FileDropZone disabled={busy || decoding} files={files} onFiles={handleFiles} multiple accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hint={t("audio.hint")} accent="violet" />
+        <div className="audio-sample-row mt-3 flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[13px] text-muted-foreground">{t("audio.sample.description")}</span>
+          <Button type="button" data-testid="audio-generate-sample" variant="secondary" className="min-h-[42px] rounded-xl" disabled={busy || decoding} onClick={generateSample}><Sparkles size={17} /> {t("audio.sample.generate")}</Button>
+        </div>
+        <AudioRecordPanel
+          recording={recording}
+          seconds={recordSeconds}
+          mode={recordMode}
+          hasDocument={Boolean(document)}
+          busy={busy}
+          onStart={() => void startRecording()}
+          onStop={stopRecording}
+          onCancel={cancelRecording}
+          onMode={(next) => { recordModeRef.current = next; setRecordMode(next); }}
+        />
         <UtilityNotice className="mt-3" kind="info">{t("audio.compatibility")}</UtilityNotice>
         {document && (
           <Card className="audio-file-summary mt-3 min-w-0 flex-row items-center gap-2.5 overflow-visible rounded-2xl border border-primary/20 bg-primary/10 p-3 py-3 text-primary shadow-none ring-0  dark:bg-primary/10 dark:text-primary">
@@ -681,6 +1155,20 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
           </Card>
         )}
       </UtilitySectionCard>
+
+      {clips.length > 0 && (
+        <AudioClipPanel
+          clips={clips}
+          crossfadeSeconds={crossfadeSeconds}
+          busy={busy || decoding}
+          onCrossfade={setCrossfadeSeconds}
+          onMove={moveClip}
+          onRemove={removeClip}
+          onReorder={reorderClips}
+          onAddFiles={handleFiles}
+          onMerge={mergeClips}
+        />
+      )}
 
       {document && (
         <UtilitySectionCard step={2} title={t("audio.waveTitle")} description={t("audio.waveHelp")} className="">
@@ -723,6 +1211,30 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
           </div>
           <div className="audio-gain-control mt-3 flex items-center gap-3 rounded-xl bg-muted p-3 max-[620px]:flex-col max-[620px]:items-stretch"><label className="grid min-w-0 flex-1 grid-cols-[auto_minmax(100px,1fr)_46px] items-center gap-3 text-[13px] font-bold text-muted-foreground"><span>{t("audio.selectionGain")}</span><input className="w-full [accent-color:var(--brand)]" type="range" min={0} max={2} step={0.05} value={gain} onChange={(event) => setGain(Number(event.target.value))} /><b className="text-right text-primary tabular-nums dark:text-primary">{gain.toFixed(2)}×</b></label><Button type="button" className="rounded-xl" variant="secondary" disabled={busy || !selection} onClick={() => void applyEdit("GAIN")}>{t("audio.edit.GAIN")}</Button></div>
 
+          <AudioSpeedPanel
+            speed={speed}
+            selectionOnly={speedSelectionOnly}
+            selectionAvailable={Boolean(selection)}
+            busy={busy}
+            onSpeed={(value) => setSpeed(Math.max(0.5, Math.min(2, Math.round(value * 100) / 100)))}
+            onSelectionOnly={setSpeedSelectionOnly}
+            onApply={() => void applySpeed()}
+          />
+          <AudioSilencePanel
+            thresholdDb={thresholdDb}
+            minSilenceSeconds={minSilenceSeconds}
+            paddingSeconds={paddingSeconds}
+            regionCount={silenceRegions.length}
+            removedSeconds={silenceRemovedSeconds}
+            allSilent={silenceAll}
+            message={silenceMessage}
+            busy={busy}
+            onThreshold={setThresholdDb}
+            onMinLength={setMinSilenceSeconds}
+            onPadding={setPaddingSeconds}
+            onRemove={() => void removeSilence()}
+          />
+
           <VoiceEffectPanel
             busy={busy}
             selectionAvailable={Boolean(selection)}
@@ -739,7 +1251,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
         </UtilitySectionCard>
       )}
 
-      {document && <AudioExportPanel format={exportFormat} bitrate={mp3Bitrate} busy={busy} selectionDuration={selection ? selectionDuration : undefined} exportSelection={exportSelection} onFormat={setExportFormat} onBitrate={setMp3Bitrate} onExportSelection={setExportSelection} onExport={() => void exportAudio()} />}
+      {document && <AudioExportPanel format={exportFormat} bitrate={mp3Bitrate} busy={busy} selectionDuration={selection ? selectionDuration : undefined} exportSelection={exportSelection} stripMetadata={stripMetadata} onFormat={setExportFormat} onBitrate={setMp3Bitrate} onExportSelection={setExportSelection} onStripMetadata={setStripMetadata} onExport={() => void exportAudio()} />}
 
       <OperationProgress {...progress} accent="orange" title={t("audio.log")} />
       {busy && <div className="mt-2 flex justify-end"><Button type="button" className="rounded-xl" variant="secondary" onClick={() => { cancelDecode(); activeControllerRef.current?.abort(); progress.fail(t("audio.status.cancelled")); }}><LoaderCircle size={16} /> {t("audio.cancel")}</Button></div>}
@@ -806,12 +1318,33 @@ function editLabel(command: AudioEditCommand, t: TFunction<"features">) {
   const keys = {
     MUTE: "audio.edit.MUTE", CUT: "audio.edit.CUT", COPY: "audio.edit.COPY", PASTE: "audio.edit.PASTE", DELETE: "audio.edit.DELETE", PREVIEW: "audio.edit.PREVIEW",
     FADE_IN: "audio.edit.FADE_IN", FADE_OUT: "audio.edit.FADE_OUT", GAIN: "audio.edit.GAIN", NORMALIZE: "audio.edit.NORMALIZE", TRIM: "audio.edit.TRIM",
+    APPLY_SPEED: "audio.edit.APPLY_SPEED", REMOVE_SILENCE: "audio.edit.REMOVE_SILENCE",
   } as const satisfies Record<AudioEditCommand, string>;
   return t(keys[command]);
 }
 
 function isSupportedAudio(file: File) {
-  return file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg)$/i.test(file.name);
+  return file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name);
+}
+
+interface WebAudioMediaElement extends HTMLMediaElement {
+  buffer?: AudioBuffer | null;
+  audioContext?: AudioContext;
+}
+
+function getWebAudioMedia(wavesurfer: WaveSurfer) {
+  return (wavesurfer.getMediaElement() as unknown as WebAudioMediaElement | null | undefined) || undefined;
+}
+
+async function decodeAudioBlob(blob: Blob): Promise<AudioDocumentData> {
+  const bytes = await blob.arrayBuffer();
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(bytes);
+    return audioBufferToDocument(decoded, "microphone-recording.webm");
+  } finally {
+    await context.close().catch(() => undefined);
+  }
 }
 
 function isEditableKeyboardTarget(target: EventTarget | null) {
