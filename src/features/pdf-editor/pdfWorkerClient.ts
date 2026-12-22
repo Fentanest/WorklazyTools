@@ -2,6 +2,7 @@ import { inspectImage, ImageInputError } from "./imageInput.ts";
 import { rasterImage } from "./imageRaster.ts";
 import { imageConversionError } from "./imageMessages";
 import type {
+  ImagePdfLayoutOptions,
   PdfPagePlan,
   PdfOutputOptions,
   PdfTextDocument,
@@ -114,13 +115,14 @@ async function createWatermarkImage(text: string) {
 
 export async function imagesToPdf(
   files: File[],
-  pageMode: "a4" | "image",
+  pageMode: "a4" | "letter" | "image",
   fileName: string,
   onProgress?: WorkerProgress,
   language: AppLanguage = "ko",
   options: PdfOutputOptions = {},
   signal?: AbortSignal,
   imageIds: string[] = [],
+  layout?: ImagePdfLayoutOptions,
 ) {
   const inputs: PdfWorkerInput[] = [];
   for (let index = 0; index < files.length; index += 1) {
@@ -133,14 +135,16 @@ export async function imagesToPdf(
       throwIfPdfWorkerAborted(signal, language);
       const metadata = inspectImage(buffer);
       const direct = metadata.directJpeg || options.imagesAlreadyNormalized;
+      let mimeType = metadata.mime;
       if (!direct) {
         const normalized = await rasterImage(new File([buffer], file.name, { type: metadata.mime }), metadata, false, signal);
         buffer = await normalized.arrayBuffer();
+        mimeType = normalized.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
       }
       throwIfPdfWorkerAborted(signal, language);
       console.debug('image-pdf', { id, name: file.name, size: file.size, width: metadata.width, height: metadata.height,
         route: metadata.directJpeg ? 'jpeg-direct' : direct ? 'already-normalized' : 'normalize', index: index+1, total: files.length });
-      inputs.push({ id, name: file.name, mimeType: metadata.mime, buffer });
+      inputs.push({ id, name: file.name, mimeType, buffer });
     } catch (reason) {
       throwIfPdfWorkerAborted(signal, language);
       throw imageConversionError(reason, language, file, index, id);
@@ -149,7 +153,7 @@ export async function imagesToPdf(
   const workerOptions = await serializeOutputOptions(options, language, signal);
   const transfer = [...inputs.map((input) => input.buffer), ...(workerOptions.watermarkImage ? [workerOptions.watermarkImage] : [])];
   return runWorker<PdfWorkerResult>(
-    { type: "images-to-pdf", inputs, pageMode, fileName, options: workerOptions }, transfer,
+    { type: "images-to-pdf", inputs, pageMode, layout, fileName, options: workerOptions }, transfer,
     (value, message) => onProgress?.(30 + value * 0.7, message), language, signal,
   );
 }

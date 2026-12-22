@@ -31,12 +31,14 @@ export function rasterImage(file: File, metadata: ImageMetadata, thumbnail: bool
       const finalScale = thumbnail ? Math.min(1, 400 / Math.max(width,height)) : 1;
       canvas = document.createElement('canvas');
       canvas.width = Math.max(1,Math.round(width*finalScale)); canvas.height = Math.max(1,Math.round(height*finalScale));
-      const context = canvas.getContext('2d', { alpha: metadata.mime === 'image/png' });
+      const context = canvas.getContext('2d', { alpha: metadata.mime !== 'image/jpeg' });
       if (!context) throw new Error('Canvas unavailable');
       context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      // pdf-lib embedders accept PNG and JPEG only; WebP is losslessly re-encoded to PNG to keep alpha.
+      const outputMime = metadata.mime === 'image/webp' ? 'image/png' : metadata.mime;
       const blob = await new Promise<Blob>((resolve,reject) => canvas!.toBlob(
         value => value ? resolve(value) : reject(new Error('Image encoding failed')),
-        metadata.mime, thumbnail ? 0.82 : 0.96,
+        outputMime, thumbnail ? 0.82 : 0.96,
       ));
       checkImageAbort(signal);
       return blob;

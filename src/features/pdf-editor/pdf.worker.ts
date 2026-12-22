@@ -155,12 +155,19 @@ async function createPlannedPdf(
 
 async function buildImagePdf(data: {
   inputs: PdfWorkerInput[];
-  pageMode: "a4" | "image";
+  pageMode: "a4" | "letter" | "image";
+  layout?: import("./imagePdfLayout.ts").ImagePdfLayoutOptions;
   fileName: string;
   options?: PdfDecorationOptions;
 }): Promise<PdfWorkerResult> {
   if (!data.inputs.length) throw new PdfWorkerError(featureMessage(currentLanguage, "pdf.messages.pdf.thereAreNoImagesToConvert"), "NO_IMAGES");
+  // Keep the pinned legacy merge worker header untouched; image conversion owns its own imports.
+  const { computeImagePdfPlacement } = await import("./imagePdfLayout.ts");
+  const { clip, endPath, popGraphicsState, pushGraphicsState, rectangle } = await import("pdf-lib");
   const output = await PDFDocument.create();
+  const layout: import("./imagePdfLayout.ts").ImagePdfLayoutOptions = data.layout ?? {
+    pageSize: data.pageMode, orientation: "auto", margin: "normal", fitMode: "contain",
+  };
   for (let index = 0; index < data.inputs.length; index += 1) {
     const input = data.inputs[index];
     const imageType = detectImageType(input.buffer);
@@ -171,27 +178,14 @@ async function buildImagePdf(data: {
       throw Object.assign(new PdfWorkerError(featureMessage(currentLanguage, "pdf.imageInput.embedFailure", { index: index+1, name: input.name }), "INVALID_IMAGE"),
         { imageId: input.id, stage: "embed", errorName: cause instanceof Error ? cause.name : "Error" });
     }
-    const originalWidth = image.width * 0.75;
-    const originalHeight = image.height * 0.75;
-    let pageWidth = originalWidth;
-    let pageHeight = originalHeight;
-    let x = 0;
-    let y = 0;
-    let width = originalWidth;
-    let height = originalHeight;
-    if (data.pageMode === "a4") {
-      const portrait = image.height >= image.width;
-      pageWidth = portrait ? 595.28 : 841.89;
-      pageHeight = portrait ? 841.89 : 595.28;
-      const margin = 28;
-      const scale = Math.min((pageWidth - margin * 2) / originalWidth, (pageHeight - margin * 2) / originalHeight);
-      width = originalWidth * scale;
-      height = originalHeight * scale;
-      x = (pageWidth - width) / 2;
-      y = (pageHeight - height) / 2;
+    const placement = computeImagePdfPlacement(image.width * 0.75, image.height * 0.75, layout);
+    const page = output.addPage([placement.pageWidth, placement.pageHeight]);
+    if (placement.clipRect) {
+      const { x, y, width, height } = placement.clipRect;
+      page.pushOperators(pushGraphicsState(), rectangle(x, y, width, height), clip(), endPath());
     }
-    const page = output.addPage([pageWidth, pageHeight]);
-    page.drawImage(image, { x, y, width, height });
+    page.drawImage(image, { x: placement.drawX, y: placement.drawY, width: placement.drawWidth, height: placement.drawHeight });
+    if (placement.clipRect) page.pushOperators(popGraphicsState());
     progress(8 + ((index + 1) / data.inputs.length) * 82, featureMessage(currentLanguage, "pdf.messages.pdf.placed", { p0: index + 1, p1: data.inputs.length, p2: input.name }));
   }
   await decoratePdf(output, data.options);
