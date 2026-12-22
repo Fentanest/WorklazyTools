@@ -5,9 +5,10 @@ import {
   multiplyTransform, textItemGeometry,
   type Matrix6, type PdfPageText, type PdfTextItem, type PdfViewportLike,
 } from '../../src/features/document-redactor/piiDetector.ts';
-import { commitMasks, emptyMaskHistory, undoMasks } from '../../src/features/document-redactor/uiState.ts';
+import { commitMasks, emptyMaskHistory, maskExists, undoMasks } from '../../src/features/document-redactor/uiState.ts';
 
-const viewport = (width = 400, height = 200, transform: Matrix6 = [1, 0, 0, 1, 0, 0]): PdfViewportLike =>
+// PDF.js viewport transform for a 0-degree page: PDF Y-up -> canvas Y-down.
+const viewport = (width = 400, height = 200, transform: Matrix6 = [1, 0, 0, -1, 0, height]): PdfViewportLike =>
   ({ transform, width, height });
 const textItem = (str: string, x: number, baseline: number, size = 12, charWidth = 6): PdfTextItem => ({
   str,
@@ -46,8 +47,8 @@ test('phone, email and Luhn-checked card/account patterns are detected without p
     ['010-****-5678', '02-***-4567']);
   assert.deepEqual(result.suggestions.filter(item => item.category === 'email').map(item => item.maskedPreview),
     ['ab***@example.com']);
-  const financial = result.suggestions.filter(item => item.category === 'financial').map(item => item.maskedPreview);
-  assert.deepEqual(financial, ['4111-****-****-1111', '110-***-******']);
+  const financial = result.suggestions.filter(item => item.category === 'financial').map(item => item.maskedPreview).sort();
+  assert.deepEqual(financial, ['110-***-******', '4111-****-****-1111'].sort());
   const serialized = JSON.stringify(result);
   for (const raw of ['010-1234-5678', '02-123-4567', 'abcd@example.com', '4111-1111-1111-1111', '110-123-456789'])
     assert.equal(serialized.includes(raw), false, `raw plaintext ${raw} leaked into suggestions`);
@@ -67,20 +68,63 @@ test('split PDF text items on one line join and produce a union bounding box', (
 });
 
 test('PDF viewport rotation and CropBox offset map text items into normalized coordinates', () => {
-  const item = textItem('010-1234-5678', 50, 100);
-  const rotated = textItemGeometry(item, viewport(200, 400, [0, -1, 1, 0, 0, 400]));
+  // 90-degree clockwise page from a real 400x200 PDF (pdf-lib -> pdf.js transform).
+  const item = textItem('010-1234-5678', 50, 150);
+  const rotated = textItemGeometry(item, viewport(200, 400, [0, 1, 1, 0, 0, 0]));
   assert.ok(rotated);
-  near(rotated.rect.x, 88 / 200);
-  near(rotated.rect.w, 12 / 200);
-  near(rotated.rect.y, 272 / 400);
+  near(rotated.rect.x, 147.6 / 200);
+  near(rotated.rect.w, 14.4 / 200);
+  near(rotated.rect.y, 50 / 400);
   near(rotated.rect.h, 78 / 400);
 
-  const cropped = textItemGeometry(textItem('abcd@example.com', 50, 100), viewport(350, 180, [1, 0, 0, 1, -50, -20]));
+  const cropped = textItemGeometry(textItem('abcd@example.com', 50, 100), viewport(350, 180, [1, 0, 0, -1, -50, 180]));
   assert.ok(cropped);
   near(cropped.rect.x, 0);
   near(cropped.rect.y, 68 / 180);
+  near(cropped.rect.h, 14.4 / 180);
   near(cropped.rect.w, 96 / 350);
   assert.deepEqual(multiplyTransform([1, 0, 0, 1, 0, 0], [2, 0, 0, 2, 5, 6]), [2, 0, 0, 2, 5, 6]);
+});
+
+test('real PDF.js viewport and text content place the mask over the glyph body, not below the baseline', async () => {
+  const { PDFDocument, StandardFonts } = await import('pdf-lib');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const source = await PDFDocument.create();
+  const font = await source.embedFont(StandardFonts.Helvetica);
+  source.addPage([400, 200]).drawText('010-1234-5678', { x: 50, y: 150, size: 12, font });
+  const doc = await pdfjs.getDocument({
+    data: await source.save(),
+    useWorkerFetch: false,
+    isEvalSupported: false,
+    verbosity: 0,
+    standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+  }).promise;
+  try {
+    const realPage = await doc.getPage(1);
+    const vp = realPage.getViewport({ scale: 1 });
+    assert.deepEqual(Array.from(vp.transform), [1, 0, 0, -1, 0, 200]);
+    const content = await realPage.getTextContent();
+    const items = content.items.filter((entry): entry is Extract<typeof entry, { str: string }> => 'str' in entry)
+      .map(entry => ({
+        str: entry.str,
+        transform: entry.transform as Matrix6,
+        width: entry.width,
+        height: entry.height,
+      }));
+    const result = detectPiiFromPages([{ viewport: { transform: vp.transform as unknown as Matrix6, width: vp.width, height: vp.height }, items }]);
+    assert.equal(result.suggestions.length, 1);
+    assert.equal(result.suggestions[0].category, 'phone');
+    const rect = result.suggestions[0].rect;
+    const glyphTop = (200 - 150 - 12) / 200; // 0.19
+    const baseline = (200 - 150) / 200; // 0.25
+    assert.equal(rect.y < glyphTop, true, `top ${rect.y} must cover above glyph top ${glyphTop}`);
+    near(rect.y, glyphTop, 0.01);
+    assert.equal(rect.y + rect.h > baseline, true, `bottom ${rect.y + rect.h} must cover descenders past baseline ${baseline}`);
+    await realPage.cleanup();
+  }
+  finally {
+    await doc._transport.destroy();
+  }
 });
 
 test('maskPiiPreview shows masked forms for every category', () => {
@@ -110,4 +154,15 @@ test('selected suggestions merge into one commit and never double-apply', () => 
   // After undo or manual deletion, the same selection becomes applicable again.
   const afterUndo = undoMasks(history);
   assert.equal(mergePiiMasks(afterUndo.present, scan.suggestions, all).added, 2);
+});
+
+test('identical coordinates on different pages are tracked per page, not globally', () => {
+  const item = textItem('010-1234-5678', 20, 80);
+  const scan = detectPiiFromPages([page([item]), page([item])]);
+  assert.equal(scan.suggestions.length, 2);
+  const [first, second] = scan.suggestions;
+  assert.deepEqual(first.rect, second.rect);
+  const history = commitMasks(emptyMaskHistory(), mergePiiMasks({}, [first], new Set([first.id])).next);
+  assert.equal(maskExists(history.present[first.pageIndex] ?? [], first.rect), true);
+  assert.equal(maskExists(history.present[second.pageIndex] ?? [], second.rect), false);
 });

@@ -2,7 +2,6 @@ import { useState, type KeyboardEvent } from 'react';
 import { Button } from '../../components/ui/button';
 import { UtilityNotice } from '../../components/UtilitySurface';
 import type { PiiCategory, PiiScanResult, PiiSuggestion } from './piiDetector.ts';
-import type { MaskRect } from './types.ts';
 
 export interface PiiCopy {
   title: string;
@@ -40,7 +39,7 @@ interface Props {
   activeId: string;
   disabled?: boolean;
   labels: PiiCopy;
-  isApplied(rect: MaskRect): boolean;
+  isApplied(suggestion: PiiSuggestion): boolean;
   onScan(strict: boolean): void;
   onToggleStrict(next: boolean): void;
   onToggle(id: string): void;
@@ -67,7 +66,7 @@ export function PiiSuggestionPanel({
   const visible = filter === 'all' ? suggestions : suggestions.filter(item => item.category === filter);
   const visibleSelected = visible.filter(item => selected.has(item.id)).length;
   const allChecked = visible.length > 0 && visibleSelected === visible.length;
-  const applicable = suggestions.filter(item => selected.has(item.id) && !isApplied(item.rect)).length;
+  const applicable = suggestions.filter(item => selected.has(item.id) && !isApplied(item)).length;
   const categoryLabel = (category: PiiCategory) => labels[`category${category[0].toUpperCase()}${category.slice(1)}` as 'categoryRrn'];
   const rowFocus = Math.min(focusedIndex, Math.max(0, visible.length - 1));
 
@@ -138,7 +137,7 @@ export function PiiSuggestionPanel({
         aria-activedescendant={visible[rowFocus] ? `redactor-pii-option-${visible[rowFocus].id}` : undefined}
         className="redactor-pii-list" onKeyDown={handleKeyDown}>
         {visible.map((item, index) => {
-          const applied = isApplied(item.rect);
+          const applied = isApplied(item);
           return <li key={item.id} id={`redactor-pii-option-${item.id}`} role="option"
             aria-selected={selected.has(item.id)}
             className={`redactor-pii-item${activeId === item.id ? ' is-active' : ''}${index === rowFocus ? ' is-focused' : ''}`}>

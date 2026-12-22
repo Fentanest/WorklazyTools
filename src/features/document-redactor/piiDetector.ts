@@ -103,10 +103,14 @@ export function textItemGeometry(item: PdfTextItem, viewport: PdfViewportLike): 
   const ux = scaleX > 0 ? item.width / scaleX : 0;
   const uy = scaleY > 0 ? item.height / scaleY : 0;
   const vx = ux * combined[0], vy = ux * combined[1];
-  const hx = -uy * combined[2], hy = -uy * combined[3];
+  // PDF +Y is the glyph ascender direction; viewport.transform flips PDF Y-up
+  // into canvas Y-down, so +uy * combined[2..3] points toward the top of the glyph.
+  const hx = uy * combined[2], hy = uy * combined[3];
+  // Descenders (g/p/y) extend opposite the ascender from the baseline.
+  const dx = -0.2 * hx, dy = -0.2 * hy;
   const ox = combined[4], oy = combined[5];
-  const xs = [ox, ox + vx, ox + hx, ox + vx + hx];
-  const ys = [oy, oy + vy, oy + hy, oy + vy + hy];
+  const xs = [ox, ox + vx, ox + hx, ox + vx + hx, ox + dx, ox + vx + dx];
+  const ys = [oy, oy + vy, oy + hy, oy + vy + hy, oy + dy, oy + vy + dy];
   const x0 = Math.min(...xs) / viewport.width;
   const x1 = Math.max(...xs) / viewport.width;
   const y0 = Math.min(...ys) / viewport.height;

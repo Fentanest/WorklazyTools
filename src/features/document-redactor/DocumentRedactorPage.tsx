@@ -108,7 +108,9 @@ export function DocumentRedactorPage() {
   const recovery=<PersistentHandoffNotice handoff={handoff} disabled={busy||!ready} onSelectAgain={()=>document.querySelector<HTMLInputElement>('[data-tool-page="document-redactor"] input[type="file"]')?.click()}/>;
 
   const commit=useCallback((next:MasksByPage)=>{if(!input)return;setHistories(old=>({...old,[input.id]:commitMasks(old[input.id]??emptyMaskHistory(),next)}));setConfirmed(false);},[input]);
-  const scanPii=async(strict:boolean)=>{const value=client.current;if(!value||!input||input.kind!=='pdf'||busy)return;const target=input.id;const token=++piiToken.current;setPiiScanning(true);setNotice('');
+  const scanPii=async(strict:boolean)=>{const value=client.current;if(!value||!input||input.kind!=='pdf'||busy)return;const target=input.id;const token=++piiToken.current;
+    setPiiScanning(true);++previewToken.current;lease.current?.release();lease.current=undefined;canvasHost.current?.replaceChildren();value.cancel();await previewSettled.current.catch(()=>undefined);
+    if(token!==piiToken.current||!mounted.current)return;setNotice('');
     try{const next=await value.detectPii(target,{strictRrn:strict});if(token!==piiToken.current||!mounted.current)return;setPiiScan(next);setPiiSelected(new Set());setPiiActive('');}
     catch(error){if(token===piiToken.current&&mounted.current){const code=safeError(error).code;if(code!=='cancelled')setNotice(c.errors[code]);}}
     finally{if(token===piiToken.current&&mounted.current)setPiiScanning(false);}};
@@ -158,8 +160,9 @@ export function DocumentRedactorPage() {
       {!resultMode&&<><div className="redactor-toolbar"><Button type="button" onClick={()=>{const next=clampMask({x:.375,y:.45,w:.25,h:.1},currentPage);setPageMasks([...masks,next]);setSelectedMask(masks.length)}} disabled={busy}><Plus size={16}/>{c.editor.add}</Button><Button type="button" variant="secondary" disabled={!history.past.length||busy} onClick={()=>{setHistories(old=>({...old,[input.id]:undoMasks(history)}));setConfirmed(false)}}><Undo2 size={16}/>{c.editor.undo}</Button><Button type="button" variant="secondary" disabled={!history.future.length||busy} onClick={()=>{setHistories(old=>({...old,[input.id]:redoMasks(history)}));setConfirmed(false)}}><Redo2 size={16}/>{c.editor.redo}</Button><Button type="button" variant="secondary" disabled={selectedMask<0||busy} onClick={()=>setPageMasks(masks.filter((_,i)=>i!==selectedMask))}><Trash2 size={16}/>{c.remove}</Button></div>
       {selectedMask>=0&&masks[selectedMask]&&<div className="redactor-number-grid">{(['x','y','w','h'] as const).map(field=><UtilityField key={field}>{c.editor[field]} (%)<UtilityInput disabled={busy} type="number" min={(field==='w'||field==='h') ? .01 : 0} max="100" step="0.1" value={Number((masks[selectedMask][field]*100).toFixed(3))} onChange={e=>updateSelected(field,Number(e.target.value))}/></UtilityField>)}</div>}</>}
       <PiiSuggestionPanel kind={input.kind} scan={piiScan} scanning={piiScanning} strict={piiStrict} selected={piiSelected} activeId={piiActive} disabled={busy} labels={c.pii as PiiCopy}
-        isApplied={rect=>Object.values(history.present).some(pageMasks=>maskExists(pageMasks, rect))}
-        onScan={next=>{setPiiStrict(next);void scanPii(next);}} onToggleStrict={setPiiStrict}
+        isApplied={suggestion=>maskExists(history.present[suggestion.pageIndex] ?? [], suggestion.rect)}
+        onScan={next=>{setPiiStrict(next);void scanPii(next);}}
+        onToggleStrict={next=>{setPiiStrict(next);if(piiScan)void scanPii(next);}}
         onToggle={togglePii} onSelectAll={selectAllPii} onFocus={focusPii} onApply={applyPii}/>
     </UtilitySectionCard><UtilitySectionCard title={c.output.title} description={c.output.description}><UtilityField>{c.output.dpi}<UtilitySelect disabled={busy} value={dpi} onChange={e=>{setDpi(Number(e.target.value) as RedactorDpi);setConfirmed(false)}}><option value="150">150 DPI</option><option value="200">200 DPI</option><option value="300">300 DPI</option></UtilitySelect></UtilityField><UtilityNotice>{c.output.dpiNotice}</UtilityNotice>
       <div><strong>{c.summary.title}</strong>{totalUnmasked.length?<ul>{totalUnmasked.map(value=><li key={value}>{value}</li>)}</ul>:<p>{c.summary.allMasked}</p>}</div>
