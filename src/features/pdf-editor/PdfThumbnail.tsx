@@ -157,12 +157,10 @@ export function PdfThumbnail({
         "pdf-page-card min-w-0 gap-0 overflow-hidden rounded-2xl border border-border bg-white/40 py-0 shadow-sm ring-0 transition-[border-color,box-shadow,transform] dark:bg-white/[.025] [&.sortable-ghost]:opacity-35 [&.sortable-chosen]:border-primary [&.sortable-chosen]:shadow-lg [&.sortable-chosen]:shadow-primary/15",
         "[&.pdf-insertion-marker]:border-dashed [&.pdf-insertion-marker]:border-2 [&.pdf-insertion-marker]:border-primary [&.pdf-insertion-marker]:opacity-50 [&.pdf-moving-member]:opacity-60",
         moveSelected && "outline-2 outline-offset-2 outline-sky-500",
-        selected && (rangeMode
-          ? "relative border-primary bg-primary/10 shadow-md ring-2 ring-primary/25 dark:border-primary dark:bg-primary/15"
-          : "relative border-primary bg-primary/10 shadow-md shadow-primary/15 ring-2 ring-primary/20 before:pointer-events-none before:absolute before:inset-y-2 before:left-1 before:z-10 before:w-1 before:rounded-full before:bg-primary dark:border-primary dark:bg-primary/15 dark:before:bg-primary-foreground"),
+        selected && !rangeMode && "relative border-primary bg-primary/10 shadow-md shadow-primary/15 ring-2 ring-primary/20 before:pointer-events-none before:absolute before:inset-y-2 before:left-1 before:z-10 before:w-1 before:rounded-full before:bg-primary dark:border-primary dark:bg-primary/15 dark:before:bg-primary-foreground",
         cardTone && cn(cardTone.border, cardTone.surface),
         excluded && "opacity-55",
-        editingTarget && "outline-2 outline-dashed outline-offset-2 outline-primary",
+        editingTarget && "shadow-md outline-2 outline-dashed outline-offset-2 outline-primary",
         rangeMode && "relative",
       )}
       data-move-selected={moveSelected || undefined}
@@ -173,7 +171,6 @@ export function PdfThumbnail({
       data-rotation={item.rotation}
     >
       {cardTone && <span className={cn("pdf-range-color-bar pointer-events-none absolute inset-y-2 left-1 z-10 w-1 rounded-full", cardTone.bar)} aria-hidden="true" />}
-      {excluded && <span className="pdf-excluded-badge absolute top-1.5 right-1.5 z-10 rounded-full border border-border bg-card/90 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground shadow-sm">{featureMessage(language, "pdf.messages.PdfThumbnail.excluded")}</span>}
       <div className={cn("pdf-page-card-top grid min-h-[33px] items-center gap-1 border-b border-border px-2 text-muted-foreground", draggable ? "grid-cols-[27px_1fr_auto_auto] max-[620px]:min-h-11 max-[620px]:grid-cols-[44px_1fr_auto_auto]" : "grid-cols-[1fr_auto_auto]")}>
         {draggable && <Button type="button" className="pdf-drag-handle size-[27px] touch-none cursor-grab rounded-lg p-0 text-muted-foreground active:cursor-grabbing max-[620px]:size-11" variant="ghost" size="icon-xs" aria-label={featureMessage(language, "pdf.messages.PdfThumbnail.reorderPage", { p0: outputIndex + 1 })}><GripVertical size={16} /></Button>}
         <strong className="text-sm text-foreground">{outputIndex + 1}{moveSelected && <span className="ml-1 text-[10px] text-sky-700 dark:text-sky-300" title={featureMessage(language, "pdf.messages.PdfThumbnail.moveSelected")}>↔</span>}</strong>
@@ -193,6 +190,7 @@ export function PdfThumbnail({
             )}
           </div>
         )}
+        {excluded && <span className="pdf-excluded-badge absolute top-1.5 left-1.5 z-10 rounded-full border border-border bg-card/90 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground shadow-sm">{featureMessage(language, "pdf.messages.PdfThumbnail.excluded")}</span>}
         {(!visible || visible && !thumbnail && !error) && <span className="pdf-thumbnail-placeholder text-center text-xs font-bold text-muted-foreground">{visible ? featureMessage(language, "pdf.messages.PdfThumbnail.renderingPage") : featureMessage(language, "pdf.messages.PdfThumbnail.previewPending")}</span>}
         {error && <span className="pdf-thumbnail-error max-w-[120px] text-center text-xs font-bold leading-relaxed text-destructive">{error}</span>}
         {thumbnail && <img className="absolute top-1/2 left-1/2 origin-center shadow-sm transition-transform" src={thumbnail.url} alt={featureMessage(language, "pdf.messages.PdfThumbnail.pagePreview", { p0: item.sourceName, p1: item.sourcePageIndex + 1 })} style={{ width: `${dimensions.width}px`, height: `${dimensions.height}px`, transform: `translate(-50%, -50%) rotate(${item.rotation}deg) scale(${sideways ? dimensions.width / dimensions.height : 1})` }} />}

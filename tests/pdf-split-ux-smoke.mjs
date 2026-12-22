@@ -123,6 +123,8 @@ try {
   assert.equal(await card("A1").locator(".pdf-range-color-bar").count(), 1);
   assert.equal(await card("A1").getAttribute("data-editing-target"), "true");
   assert.equal(await card("A3").locator(".pdf-excluded-badge").count(), 1);
+  assert.equal(await card("A3").locator(".pdf-thumbnail-frame .pdf-excluded-badge").count(), 1);
+  assert.equal(await card("A3").locator(".pdf-page-card-top .pdf-excluded-badge").count(), 0);
   assert.equal(await card("A3").locator(".pdf-group-badges").count(), 0);
   assert.ok(Number(await card("A3").evaluate((node) => getComputedStyle(node).opacity)) < 0.7, "excluded card must be dimmed");
   assert.deepEqual(await card("A1").locator(".pdf-group-badges b").allTextContents(), ["1"]);
@@ -147,6 +149,9 @@ try {
   assert.match(await page.getByTestId("pdf-range-chip").nth(0).innerText(), /1\.[\s\S]*split-01[\s\S]*1-2/);
   assert.match(await activeGroup.innerText(), /last/);
   assert.equal(await page.locator(".pdf-range-group").nth(1).locator("input").count(), 0);
+  assert.equal(await activeGroup.locator(".pdf-range-activate").getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator(".pdf-range-group").nth(0).locator(".pdf-range-activate").getAttribute("aria-expanded"), "false");
+  assert.equal(await page.locator(".pdf-range-activate .rounded-full").count(), 0);
 
   // Editing target for range 2 keeps range 1 and 3 vividly colored and included.
   await page.getByTestId("pdf-range-chip").nth(1).click();
@@ -161,6 +166,7 @@ try {
   assert.ok(Number(await card("B2").evaluate((node) => getComputedStyle(node).opacity)) > 0.9);
   assert.equal(await card("A3").getAttribute("data-editing-target"), "true");
   assert.equal(await card("B1").getAttribute("data-editing-target"), "true");
+  assert.equal((await card("A3").getAttribute("class")).split(/\s+/).includes("ring-2"), false, "range mode editing target must not stack the selected ring");
   assert.notEqual(await card("A1").locator(".pdf-range-color-bar").evaluate((node) => getComputedStyle(node).backgroundColor), await card("B2").locator(".pdf-range-color-bar").evaluate((node) => getComputedStyle(node).backgroundColor));
   console.log("ok 2 - included/edit-target/excluded visuals, range palette and compact sidebar accordion");
 

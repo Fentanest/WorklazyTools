@@ -1039,13 +1039,11 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                           <Button type="button" size="xs" variant="secondary" className="min-h-[30px]" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(row)} disabled={locked || !!row.error || row.indexes.length === 0} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.saveThisRangeOnly")}</span></Button>
                           <Button type="button" size="xs" variant="destructive" className="min-h-[30px]" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRangeShort")}</span></Button>
                         </div>
-                        {row.indexes.length ? (
-                          <div className="pdf-range-section-grid grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">
-                            {row.indexes.map(pageIndex => renderPage(pages[pageIndex], pageIndex, tone))}
-                          </div>
-                        ) : (
-                          <p className="rounded-lg border border-dashed border-border bg-card/60 px-3 py-4 text-center text-xs text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.rangeEmpty")}</p>
-                        )}
+                        <div className="pdf-range-section-grid grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">
+                          {row.indexes.length
+                            ? row.indexes.map(pageIndex => renderPage(pages[pageIndex], pageIndex, tone))
+                            : <p className="col-span-full rounded-lg border border-dashed border-border bg-card/60 px-3 py-4 text-center text-xs text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.rangeEmpty")}</p>}
+                        </div>
                       </section>;
                     })}
                     {unassignedPageIndexes.length > 0 && (
@@ -1100,10 +1098,12 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                         <div className="pdf-range-toolbar-actions flex justify-end gap-1"><Button type="button" size="xs" variant="ghost" onClick={cancelQuickSplit}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.cancel")}</Button><Button type="button" size="xs" className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={applyQuickSplit}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.applyContinuousSplit")}</Button></div>
                       </div>
                     ) : (
-                      <div className="pdf-range-selection-toolbar grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-primary/20 bg-card p-2 text-xs text-muted-foreground" role="region" aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.visualRangeSelection")}>
-                        <strong className="text-primary ">{featureMessage(language, "pdf.messages.PdfOrganizePanel.pagesChecked", { p0: activeRangeIndexes.size, p1: pages.length })}</strong>
-                        <span className="col-span-2 leading-snug">{featureMessage(language, "pdf.messages.PdfOrganizePanel.shiftClickSelectsBetween")}</span>
-                        <div className="pdf-range-toolbar-actions col-start-2 row-start-2 flex justify-end gap-1"><Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(true)}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.selectAll")}</Button><Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(false)}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.clearSelection")}</Button></div>
+                      <div className="pdf-range-selection-toolbar grid gap-1.5 rounded-xl border border-primary/20 bg-card p-2 text-xs text-muted-foreground" role="region" aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.visualRangeSelection")}>
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <strong className="whitespace-nowrap text-primary">{featureMessage(language, "pdf.messages.PdfOrganizePanel.pagesChecked", { p0: activeRangeIndexes.size, p1: pages.length })}</strong>
+                          <div className="pdf-range-toolbar-actions flex flex-wrap justify-end gap-1"><Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(true)}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.selectAll")}</Button><Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(false)}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.clearSelection")}</Button></div>
+                        </div>
+                        <span className="leading-snug">{featureMessage(language, "pdf.messages.PdfOrganizePanel.shiftClickSelectsBetween")}</span>
                       </div>
                     )}
 
@@ -1115,14 +1115,13 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                         const expanded = active || Boolean(row.error);
                         return <div className={cn("pdf-range-group rounded-xl border border-transparent bg-card", active && "border-primary ring-2 ring-primary/20", row.error && "border-destructive/30")} data-active={active || undefined} data-invalid={row.error ? "true" : undefined} key={row.id}>
                           <div className="flex min-w-0 items-center gap-1 p-1.5">
-                            <Button type="button" className="pdf-range-activate min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-1 py-1 text-left text-xs font-bold text-muted-foreground" variant="ghost" size="sm" onClick={() => setActiveRangeId(row.id)} aria-pressed={active} disabled={locked || quickSplitOpen}>
-                              <span className={cn("size-2.5 shrink-0 rounded-full", tone.bar)} aria-hidden="true" />
-                              <b className={cn("grid size-6 shrink-0 place-items-center rounded-lg border text-xs", tone.badge)}>{index + 1}</b>
+                            <Button type="button" className="pdf-range-activate min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-1 py-1 text-left text-xs font-bold text-muted-foreground" variant="ghost" size="sm" onClick={() => setActiveRangeId(row.id)} aria-pressed={active} aria-expanded={expanded} disabled={locked || quickSplitOpen}>
+                              <b className={cn("grid size-5 shrink-0 place-items-center rounded-lg border text-xs", tone.badge)}>{index + 1}</b>
                               <span className="min-w-0 flex-1 truncate text-foreground" title={label}>{label}</span>
                               <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{rangeSummaryText(row, language)}</span>
                             </Button>
-                            <Button type="button" className="size-8 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20" variant="ghost" size="icon-sm" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(row)} disabled={locked || !!row.error || row.indexes.length === 0 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={15} /></Button>
-                            <Button type="button" className="size-8 shrink-0 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20" variant="ghost" size="icon-sm" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={15} /></Button>
+                            <Button type="button" className="size-7 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20" variant="ghost" size="icon-sm" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(row)} disabled={locked || !!row.error || row.indexes.length === 0 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={14} /></Button>
+                            <Button type="button" className="size-7 shrink-0 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20" variant="ghost" size="icon-sm" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={14} /></Button>
                           </div>
                           {expanded && (
                             <div className="grid gap-1.5 border-t border-border p-2">

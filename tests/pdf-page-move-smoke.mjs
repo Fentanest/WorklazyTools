@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import JSZip from "jszip";
 import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 const base = process.env.PDF_MOVE_BASE_URL || "http://127.0.0.1:5184";
@@ -119,11 +118,10 @@ try {
   await expectOrder(["A1", "B3", "B1", "A2", "A3"]);
   assert.equal(await range.inputValue(), "1-2");
   assert.equal(await page.locator('[data-testid="pdf-download"]').count(), 0);
-  await page.getByRole("button", { name: "Create PDF ZIP", exact: true }).click();
+  await page.getByRole("button", { name: "Create PDF", exact: true }).click();
   await page.locator('[data-testid="pdf-download"]').waitFor();
-  const zip = await JSZip.loadAsync(await downloadResult("ranges.zip"));
-  const pdf = Object.values(zip.files).find(entry => !entry.dir && entry.name.endsWith(".pdf"));
-  assert.deepEqual(await outputText(await pdf.async("uint8array")), ["A1", "B3"]);
+  const rangePdf = await downloadResult("range.pdf");
+  assert.deepEqual(await outputText(rangePdf), ["A1", "B3"]);
   console.log("ok 4 - ranges retain actual page IDs and export reordered content");
 
   await page.setViewportSize({ width: 390, height: 844 });
