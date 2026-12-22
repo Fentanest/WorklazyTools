@@ -1,7 +1,7 @@
 import type { SpreadsheetCellData } from '../spreadsheet-core/inputAdapter.ts';
 import { GeneratorError } from './errors.ts';
 import { cellDisplayValue, mapGeneratorRows } from './mapping.ts';
-import { assignGeneratorNames, nameVariables } from './names.ts';
+import { assignGeneratorNames, nameVariables, type GeneratorNameExtension } from './names.ts';
 import type { GeneratorErrorCode, GeneratorSelection, GeneratorSource } from './types.ts';
 
 export interface LivePreviewDraft {
@@ -59,7 +59,7 @@ function resolveColumn(selection: GeneratorSelection, sheet: GeneratorSource['bo
   return matches.length === 1 ? matches[0].column : undefined;
 }
 
-export function buildLivePreview(selections: readonly LivePreviewSelection[], templateVariables: readonly string[], pattern: string, limit = 3): LivePreviewResult {
+export function buildLivePreview(selections: readonly LivePreviewSelection[], templateVariables: readonly string[], pattern: string, limit = 3, extension: GeneratorNameExtension = 'docx'): LivePreviewResult {
   let patternVariables: string[];
   try { patternVariables = nameVariables(pattern); }
   catch (error) {
@@ -82,7 +82,7 @@ export function buildLivePreview(selections: readonly LivePreviewSelection[], te
   }
   let named;
   try {
-    named = assignGeneratorNames(mapped, pattern);
+    named = assignGeneratorNames(mapped, pattern, extension);
   } catch (error) {
     if (!(error instanceof GeneratorError)) throw error;
     return { variables, rows: [], totalRows: 0, error: error.code, missing: error.variables };

@@ -8,7 +8,7 @@ export type GeneratorWorkerRequest = { id: number } & (
 export type GeneratorWorkerResponse = { id: number } & (
   | { type: 'progress'; phase: 'rendering' }
   | { type: 'error'; code: GeneratorErrorCode }
-  | { type: 'inspect'; variables: string[] }
+  | { type: 'inspect'; variables: string[]; format?: 'docx' | 'hwpx' }
   | { type: 'parse'; book: SpreadsheetBookData }
   | { type: 'render'; buffer: ArrayBuffer }
 );

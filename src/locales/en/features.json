@@ -3627,11 +3627,11 @@
     "statusRow": "Row {{row}} · {{status}} {{reason}}",
     "files": {
       "title": "Choose a template and data",
-      "description": "Choose one standard DOCX template and one or more XLSX, XLSM, XLS, XLSB, or CSV data files.",
-      "template": "DOCX template",
-      "templateHint": "A DOCX with simple {name} variables and no loops or conditions",
+      "description": "Choose one standard DOCX or HWPX template and XLSX, XLSM, XLS, XLSB, CSV, or ODS data files.",
+      "template": "DOCX / HWPX template",
+      "templateHint": "DOCX or HWPX with simple {name} or {{name}} variables and no loops or conditions",
       "data": "Excel or CSV data",
-      "dataHint": "Choose a sheet and header row for each file. Add multiple XLSX, XLSM, XLS, XLSB, or CSV files.",
+      "dataHint": "Pick a sheet and header row per file. Add multiple XLSX, XLSM, XLS, XLSB, CSV, or ODS files.",
       "limits": "Macros, encrypted documents, loops, conditions and image tags are unsupported. Original files remain unchanged."
     },
     "mapping": {
@@ -3668,7 +3668,8 @@
       "fileNameColumn": "Generated filename",
       "fileNamePending": "Filename unavailable.",
       "cellError": "Cell error",
-      "chipsLabel": "Filename variable chips"
+      "chipsLabel": "Filename variable chips",
+      "downloadHwpx": "Download sample HWPX"
     },
     "run": {
       "title": "Generate documents",
@@ -3683,7 +3684,10 @@
       "rows": "Checked {{done}} of {{total}} rows.",
       "done": "Document generation finished.",
       "canceled": "Document generation was canceled. Completed results remain available.",
-      "memoryFallback": "Device storage was unavailable, so this run is keeping results in memory. It stops before 200 MiB; save completed files promptly."
+      "memoryFallback": "Device storage was unavailable, so this run is keeping results in memory. It stops before 200 MiB; save completed files promptly.",
+      "pdf": "Converting PDF · {{done}} of {{total}} rows ({{percent}}%)",
+      "phaseTemplate": "Generating template",
+      "phasePdf": "Converting PDF"
     },
     "results": {
       "title": "Results",
@@ -3694,7 +3698,8 @@
       "latestManifest": "Latest attempt report",
       "resultManifest": "Published results report",
       "zip": "Create results ZIP",
-      "downloadZip": "Download completed ZIP"
+      "downloadZip": "Download completed ZIP",
+      "openHwpEditor": "Open in HWP Editor (Print PDF)"
     },
     "status": {
       "not-started": "Not started",
@@ -3705,7 +3710,20 @@
     "sample": {
       "button": "Try with a sample appointment DOCX + 5-row roster",
       "description": "Loads a sample DOCX and roster XLSX with auto-mapping and the first 3-row live preview. The roster intentionally includes an unused blank header column and duplicate memo columns.",
-      "loaded": "Loaded the sample appointment letter and 5-row roster. Check the automatic mapping and first 3-row preview."
+      "loaded": "Loaded the sample appointment letter and 5-row roster. Check the automatic mapping and first 3-row preview.",
+      "hwpxButton": "Sample HWPX (certificate) + roster",
+      "hwpxDescription": "Load a sample HWPX certificate and five-person roster with automatic mapping and a first-three-row preview.",
+      "hwpxLoaded": "Loaded the sample HWPX certificate and five-person roster. Check the automatic mapping and first-three-row preview.",
+      "downloadHwpx": "Download sample HWPX"
+    },
+    "output": {
+      "title": "Output format",
+      "template": "Template format (DOCX)",
+      "pdf": "Distribution PDF batch (ZIP)",
+      "both": "Both DOCX + PDF (ZIP)",
+      "hwpx": "Template format (HWPX batch ZIP)",
+      "hwpxNotice": "Saving HWPX as PDF requires the browser print dialog, so an HWPX batch ZIP is created instead of a batch PDF ZIP. Use the [Open in HWP Editor (Print PDF)] button on each result row to print to PDF.",
+      "isolationNotice": "Local PDF conversion (cross-origin isolation) is unavailable in this browser environment, so only the template format can be produced."
     }
   },
   "marketCalendar": {

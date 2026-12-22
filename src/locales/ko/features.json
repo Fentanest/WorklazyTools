@@ -3620,11 +3620,11 @@
     "statusRow": "{{row}}행 · {{status}} {{reason}}",
     "files": {
       "title": "양식과 데이터 선택",
-      "description": "일반 DOCX 양식 하나와 XLSX·XLSM·XLS·XLSB·CSV 데이터 파일을 선택하세요.",
-      "template": "DOCX 양식",
-      "templateHint": "반복·조건 없이 {이름} 형태의 단순 변수를 사용한 DOCX",
+      "description": "일반 DOCX 또는 HWPX 양식 하나와 XLSX·XLSM·XLS·XLSB·CSV·ODS 데이터 파일을 선택하세요.",
+      "template": "DOCX·HWPX 양식",
+      "templateHint": "반복·조건 없이 {이름} 또는 {{이름}} 형태의 단순 변수를 사용한 DOCX·HWPX",
       "data": "Excel·CSV 데이터",
-      "dataHint": "파일마다 시트와 머리글 행을 선택합니다. XLSX·XLSM·XLS·XLSB·CSV를 여러 개 추가할 수 있습니다.",
+      "dataHint": "파일마다 시트와 머리글 행을 선택합니다. XLSX, XLSM, XLS, XLSB, CSV, ODS 파일을 여러 개 추가할 수 있습니다.",
       "limits": "매크로·암호 문서, 반복·조건·이미지 태그는 지원하지 않습니다. 원본 파일은 변경하지 않습니다."
     },
     "mapping": {
@@ -3661,7 +3661,8 @@
       "fileNameColumn": "생성될 파일명",
       "fileNamePending": "파일명을 만들 수 없습니다.",
       "cellError": "오류 셀",
-      "chipsLabel": "파일명 변수 칩"
+      "chipsLabel": "파일명 변수 칩",
+      "downloadHwpx": "샘플 HWPX 다운로드"
     },
     "run": {
       "title": "문서 생성",
@@ -3676,7 +3677,10 @@
       "rows": "{{total}}개 중 {{done}}개 행을 확인했습니다.",
       "done": "문서 생성이 끝났습니다.",
       "canceled": "문서 생성을 취소했습니다. 완료된 결과는 유지됩니다.",
-      "memoryFallback": "기기 저장소를 사용할 수 없어 이 실행의 결과를 메모리에 보관합니다. 200MiB를 넘기기 전에 중단되며, 완료된 파일을 먼저 저장하세요."
+      "memoryFallback": "기기 저장소를 사용할 수 없어 이 실행의 결과를 메모리에 보관합니다. 200MiB를 넘기기 전에 중단되며, 완료된 파일을 먼저 저장하세요.",
+      "pdf": "PDF 변환 중 · {{total}}개 중 {{done}}개 행 ({{percent}}%)",
+      "phaseTemplate": "양식 생성 중",
+      "phasePdf": "PDF 변환 중"
     },
     "results": {
       "title": "결과",
@@ -3687,7 +3691,8 @@
       "latestManifest": "최신 시도 보고서",
       "resultManifest": "공개 결과 보고서",
       "zip": "결과 ZIP 만들기",
-      "downloadZip": "완료된 ZIP 다운로드"
+      "downloadZip": "완료된 ZIP 다운로드",
+      "openHwpEditor": "한글 편집기에서 열기 (PDF 인쇄)"
     },
     "status": {
       "not-started": "시작 전",
@@ -3698,7 +3703,20 @@
     "sample": {
       "button": "샘플 위촉장 + 명단 5명으로 체험하기",
       "description": "샘플 DOCX 위촉장과 명단 XLSX를 불러와 자동 매핑과 첫 3행 미리보기를 바로 보여줍니다. 명단에는 미사용 빈 헤더 열과 중복 메모 열이 포함됩니다.",
-      "loaded": "샘플 위촉장과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요."
+      "loaded": "샘플 위촉장과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요.",
+      "hwpxButton": "샘플 HWPX(수료증) + 명단 체험",
+      "hwpxDescription": "샘플 HWPX 수료증과 5명 수료자 명단을 불러와 자동 매핑과 첫 3행 미리보기를 바로 보여줍니다.",
+      "hwpxLoaded": "샘플 HWPX 수료증과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요.",
+      "downloadHwpx": "샘플 HWPX 다운로드"
+    },
+    "output": {
+      "title": "출력 형식",
+      "template": "원본 양식 (DOCX)",
+      "pdf": "배포용 PDF 일괄 (ZIP)",
+      "both": "DOCX + PDF 함께 (ZIP)",
+      "hwpx": "원본 양식 (HWPX 일괄 ZIP)",
+      "hwpxNotice": "HWPX의 PDF 저장은 브라우저 인쇄 대화상자를 통해야 하므로 일괄 PDF ZIP 대신 HWPX 일괄 ZIP을 생성합니다. 각 결과 행의 [한글 편집기에서 열기 (PDF 인쇄)] 버튼으로 바로 PDF 인쇄할 수 있습니다.",
+      "isolationNotice": "이 브라우저 환경에서는 로컬 PDF 변환(교차 출처 격리)을 사용할 수 없어 원본 양식 출력만 가능합니다."
     }
   },
   "marketCalendar": {

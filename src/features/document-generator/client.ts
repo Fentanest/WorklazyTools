@@ -1,12 +1,23 @@
-import type { GeneratorAttempt, GeneratorDownload, GeneratorLanguage, GeneratorManifestRow, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplate } from './types.ts';
+import { reserveSafeFileName, SafeFileNameRegistry, type SafeFileName } from '../../utils/fileNameSafety.ts';
+import type { GeneratorAttempt, GeneratorDownload, GeneratorLanguage, GeneratorManifestRow, GeneratorOutputMode, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplate } from './types.ts';
 import { GeneratorError, checkAbort, generatorErrorCode } from './errors.ts';
 import { mapGeneratorRows } from './mapping.ts';
-import { assignGeneratorNames, defaultGeneratorName, nameVariables } from './names.ts';
+import { assignGeneratorNames, defaultGeneratorName, nameVariables, switchGeneratorNameExtension, type GeneratorNameExtension } from './names.ts';
 import { createGeneratorStorage, type GeneratorStorage } from './storage.ts';
 import { createGeneratorWorkerBridge, type GeneratorWorkerBridge } from './workerClient.ts';
 import type { createIncrementalZipArchiveWriter } from '../../utils/zipArchive.ts';
 import { createGeneratorManifest } from './manifest.ts';
 
+export interface GeneratorPdfConversion {
+  bytes: Uint8Array;
+  fileName: string;
+}
+export interface GeneratorGenerateOptions {
+  outputMode?: GeneratorOutputMode;
+  pdfConverter?: (file: File, signal: AbortSignal, progress: (value: number) => void) => Promise<GeneratorPdfConversion>;
+  releasePdfSession?: () => void;
+  onProgress?: (progress: { phase: 'template' | 'pdf'; done: number; total: number; percent?: number }) => void;
+}
 interface ResultSet {
   attemptId: number;
   version: number;
@@ -20,6 +31,14 @@ export interface GeneratorClientDependencies {
   storageFactory?: () => Promise<GeneratorStorage>;
   workerFactory?: () => GeneratorWorkerBridge;
   zipWriterFactory?: typeof createIncrementalZipArchiveWriter;
+}
+const PDF_SIGNATURE = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
+function isPdfBytes(bytes: Uint8Array): boolean {
+  return PDF_SIGNATURE.every((byte, index) => bytes[index] === byte);
+}
+function pdfFileName(input: string): SafeFileName {
+  try { return reserveSafeFileName(switchGeneratorNameExtension(input, 'docx', 'pdf'), new SafeFileNameRegistry()); }
+  catch { throw new GeneratorError('INVALID_NAME'); }
 }
 export function createDocumentGeneratorClient(dependencies: GeneratorClientDependencies = {}) {
   const storageFactory = dependencies.storageFactory ?? createGeneratorStorage;
@@ -87,7 +106,7 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
     const buffer = await file.arrayBuffer(); checkAbort(signal);
     const result = await bridge.request({type: 'inspect', buffer}, signal);
     if (result.type !== 'inspect') throw new GeneratorError('DAMAGED_TEMPLATE');
-    return {file, variables: Object.freeze([...result.variables])};
+    return {file, format: result.format ?? 'docx', variables: Object.freeze([...result.variables])};
   }
   async function render(plan: GeneratorPlan, rowId: string, signal: AbortSignal): Promise<Blob> {
     const row = plan.rows.find(candidate => candidate.id === rowId);
@@ -96,7 +115,10 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
     const result = await bridge.request({type: 'render', buffer, values: row.values}, signal);
     if (result.type !== 'render') throw new GeneratorError('GENERATION_FAILED');
     checkAbort(signal);
-    return new Blob([result.buffer], {type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    const type = plan.template.format === 'hwpx'
+      ? 'application/hwp+zip'
+      : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    return new Blob([result.buffer], {type});
   }
   function download(blob: Blob, urls = looseUrls): GeneratorDownload {
     const url = URL.createObjectURL(blob); urls.add(url);
@@ -122,11 +144,11 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
       });
     },
     inspectTemplate(file: File) { return operation('preparing', signal => inspect(file, signal)); },
-    async prepare(file: File, selections: readonly GeneratorSelection[], pattern = defaultGeneratorName): Promise<GeneratorPlan> {
+    async prepare(file: File, selections: readonly GeneratorSelection[], pattern = defaultGeneratorName, extension?: GeneratorNameExtension): Promise<GeneratorPlan> {
       return operation('preparing', async signal => {
         const template = await inspect(file, signal);
         const variables = [...new Set([...template.variables, ...nameVariables(pattern)])];
-        const rows = assignGeneratorNames(mapGeneratorRows(selections, variables), pattern);
+        const rows = assignGeneratorNames(mapGeneratorRows(selections, variables), pattern, extension ?? template.format);
         const plan: GeneratorPlan = Object.freeze({template: Object.freeze(template), rows: Object.freeze(rows.map(row => Object.freeze({...row, values: Object.freeze({...row.values})})))});
         plans.add(plan); return plan;
       });
@@ -135,8 +157,11 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
       validatePlan(plan);
       return operation('preparing', async signal => download(await render(plan, rowId, signal)));
     },
-    async generate(plan: GeneratorPlan): Promise<GeneratorAttempt> {
+    async generate(plan: GeneratorPlan, options: GeneratorGenerateOptions = {}): Promise<GeneratorAttempt> {
       validatePlan(plan);
+      const outputMode = options.outputMode ?? 'template';
+      if (plan.template.format === 'hwpx' && outputMode !== 'template') throw new GeneratorError('UNSUPPORTED_TEMPLATE');
+      if (outputMode !== 'template' && (!options.pdfConverter || plan.template.format !== 'docx')) throw new GeneratorError('GENERATION_FAILED');
       return operation('generating', async signal => {
         const id = ++sequence;
         const rows: GeneratorManifestRow[] = plan.rows.map(row => ({id: row.id, sourceId: row.sourceId, sourceFile: row.sourceFile, sheet: row.sheet, row: row.row,
@@ -153,26 +178,43 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
             const row = plan.rows[index]; const item = rows[index];
             checkAbort(signal);
             if (row.error) continue;
-            let written = false;
+            const writtenKeys: string[] = [];
             let writing = false;
             try {
-              const blob = await render(plan, row.id, signal);
+              const sourceBlob = await render(plan, row.id, signal);
               checkAbort(signal);
+              const outputs: Array<{ key: string; fileName: SafeFileName; blob: Blob }> = [];
+              if (outputMode === 'template' || outputMode === 'both') {
+                outputs.push({ key: outputMode === 'both' ? `${row.id}.docx` : row.id, fileName: row.fileName!, blob: sourceBlob });
+              }
+              if (outputMode === 'pdf' || outputMode === 'both') {
+                options.onProgress?.({phase: 'pdf', done: index, total: plan.rows.length});
+                const sourceFile = new File([sourceBlob], row.fileName!, {type: sourceBlob.type});
+                const converted = await options.pdfConverter!(sourceFile, signal, percent => options.onProgress?.({phase: 'pdf', done: index, total: plan.rows.length, percent}));
+                checkAbort(signal);
+                if (!isPdfBytes(converted.bytes)) throw new GeneratorError('GENERATION_FAILED');
+                outputs.push({ key: `${row.id}.pdf`, fileName: pdfFileName(row.fileName!), blob: new Blob([converted.bytes], {type: 'application/pdf'}) });
+              }
               writing = true;
-              await storage.write(row.id, blob);
-              written = true;
-              // Storage's noncancelable producer settled before any current-row ownership is released.
-              checkAbort(signal);
-              if (attempt.id !== id || disposed) throw new GeneratorError('CANCELED');
-              const result: GeneratorResult = {id: `${id}:${row.id}`, sourceId: row.sourceId, sourceFile: row.sourceFile, sheet: row.sheet, row: row.row, fileName: row.fileName!, bytes: blob.size};
+              for (const output of outputs) {
+                await next.storage.write(output.key, output.blob);
+                writtenKeys.push(output.key);
+                checkAbort(signal);
+                if (attempt.id !== id || disposed) throw new GeneratorError('CANCELED');
+              }
               if (!committed) {
                 if (current) retired.add(current);
                 current = next; version++; current.version = version; committed = true;
               }
-              next.results.push(result); item.status = 'success'; item.bytes = blob.size;
+              for (const output of outputs) {
+                const result: GeneratorResult = {id: `${id}:${output.key}`, sourceId: row.sourceId, sourceFile: row.sourceFile, sheet: row.sheet, row: row.row, fileName: output.fileName, bytes: output.blob.size};
+                next.results.push(result);
+              }
+              item.status = 'success'; item.bytes = outputs.reduce((total, output) => total + output.blob.size, 0);
               emit();
+              options.onProgress?.({phase: 'template', done: index + 1, total: plan.rows.length});
             } catch (error) {
-              if (written) await storage.remove(row.id);
+              for (const key of writtenKeys) await next.storage.remove(key);
               const code = signal.aborted ? 'CANCELED' : generatorErrorCode(error, writing ? 'STORAGE_WRITE' : 'GENERATION_FAILED');
               item.error = code; item.status = code === 'CANCELED' ? 'canceled' : 'failed';
               if (code === 'CANCELED') throw new GeneratorError(code);
@@ -183,6 +225,7 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
           const code = signal.aborted ? 'CANCELED' : generatorErrorCode(error, 'STORAGE_WRITE');
           for (const row of rows) if (row.status === 'not-started') { row.error = code; if (code === 'CANCELED') row.status = 'canceled'; }
         } finally {
+          if (outputMode !== 'template') options.releasePdfSession?.();
           if (next && !committed) await next.storage.clear();
           emit();
         }

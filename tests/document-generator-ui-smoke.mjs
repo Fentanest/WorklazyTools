@@ -297,6 +297,47 @@ try {
   await auditGeneratorThemes(samplePage, 'sample-set', true);
   await samplePage.close();
 
+  const hwpxPage = await open('ko', 1280, 900);
+  const blankHwpx = await saveDownload(hwpxPage, () => hwpxPage.getByTestId('document-generator-download-sample-hwpx').click(), 'blank-sample.hwpx');
+  assert.equal(new PizZip(await fs.readFile(blankHwpx)).file('mimetype')?.asText(), 'application/hwp+zip');
+  await hwpxPage.getByTestId('document-generator-sample-hwpx').click();
+  const hwpxLive = hwpxPage.getByTestId('document-generator-live');
+  await hwpxLive.waitFor();
+  assert.match(await hwpxLive.innerText(), /샘플 HWPX 수료증과 명단 5명을 불러왔습니다/);
+  assert.equal(await hwpxPage.getByRole('textbox', { name: '파일 이름 규칙' }).inputValue(), '{연번}_{성명}_수료증.hwpx');
+  await hwpxPage.waitForFunction(() => document.querySelectorAll('[data-testid="document-generator-live-row"]').length === 3);
+  assert.match(await hwpxPage.getByTestId('document-generator-live-preview').innerText(), /1_김민수_수료증\.hwpx/);
+  const hwpxMapping = hwpxPage.locator('section').filter({ has: hwpxPage.getByRole('heading', { name: '데이터 파일 1 열 연결' }) });
+  assert.match(await hwpxMapping.getByTestId('document-generator-mapping-badge').innerText(), /4개 중 4개 매핑 · 누락 0개/);
+  await hwpxPage.getByRole('button', { name: '전체 행 검사' }).click();
+  await hwpxPage.locator('[data-testid=document-generator-plan]').waitFor();
+  assert.equal(await hwpxPage.locator('[data-testid=document-generator-plan] li').count(), 5);
+  assert.match(await hwpxPage.getByTestId('document-generator-output-mode').innerText(), /원본 양식 \(HWPX 일괄 ZIP\)/);
+  assert.match(await hwpxPage.getByTestId('document-generator-output-mode').innerText(), /한글 편집기에서 열기 \(PDF 인쇄\)/);
+  await hwpxPage.getByRole('button', { name: '문서 만들기' }).click();
+  await hwpxPage.locator('[data-testid=document-generator-results] li').nth(4).waitFor({ timeout: 60000 });
+  assert.equal(await hwpxPage.locator('[data-testid=document-generator-results] li').count(), 5);
+  assert.equal(await hwpxPage.getByTestId('document-generator-open-hwp-editor').count(), 5);
+  assert.equal(await hwpxPage.getByTestId('document-generator-open-hwp-editor').first().innerText(), '한글 편집기에서 열기 (PDF 인쇄)');
+  const oneHwpx = await saveDownload(hwpxPage, () => hwpxPage.locator('[data-testid=document-generator-results] li').first().getByRole('button', { name: '다운로드' }).click(), 'hwpx-result-one.hwpx', '1_김민수_수료증.hwpx');
+  const oneHwpxZip = new PizZip(await fs.readFile(oneHwpx));
+  assert.equal(oneHwpxZip.file('mimetype')?.asText(), 'application/hwp+zip');
+  assert.match(oneHwpxZip.file('Contents/section0.xml')?.asText() ?? '', /김민수/);
+  await hwpxPage.getByRole('button', { name: '결과 ZIP 만들기' }).click();
+  const hwpxZipFile = await saveDownload(hwpxPage, () => hwpxPage.getByRole('link', { name: '완료된 ZIP 다운로드' }).click(), 'hwpx-results.zip');
+  const hwpxZip = new PizZip(await fs.readFile(hwpxZipFile));
+  const hwpxEntries = Object.values(hwpxZip.files).filter(item => !item.dir);
+  assert.equal(hwpxEntries.length, 5);
+  assert.ok(hwpxEntries.every(item => item.name.endsWith('.hwpx')));
+  const reopenedHwpx = new PizZip(hwpxZip.file(hwpxEntries[0].name).asUint8Array());
+  assert.equal(reopenedHwpx.file('mimetype')?.asText(), 'application/hwp+zip');
+  assert.match(reopenedHwpx.file('Contents/section0.xml')?.asText() ?? '', /김민수/);
+  await auditGeneratorThemes(hwpxPage, 'hwpx-results', false);
+  await hwpxPage.setViewportSize({ width: 320, height: 720 });
+  const hwpxOverflow = await hwpxPage.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }));
+  assert.ok(hwpxOverflow.scrollWidth <= hwpxOverflow.clientWidth, 'hwpx mobile 320px horizontal overflow');
+  await hwpxPage.close();
+
   const damagedPage = await open('ko', 390, 844);
   await upload(damagedPage, [dataA, damaged]);
   assert.equal(await damagedPage.getByText(/데이터 파일 2:/).count(), 1, 'numbered damaged input');
@@ -323,10 +364,37 @@ try {
     observations.push({ name: `${suffix}-keyboard`, focus });
     await candidate.close();
   }
+  const pdfPage = await open('en');
+  await upload(pdfPage, [dataA, dataB]);
+  const pdfHeaders = pdfPage.locator('input[type=number]');
+  for (let index = 0; index < await pdfHeaders.count(); index++) await pdfHeaders.nth(index).fill('2');
+  await pdfPage.getByRole('button', { name: 'Check all rows' }).click();
+  await pdfPage.locator('[data-testid=document-generator-plan]').waitFor();
+  await pdfPage.getByRole('radio', { name: 'Distribution PDF batch (ZIP)' }).check();
+  await pdfPage.getByRole('button', { name: 'Generate documents' }).click();
+  await pdfPage.locator('[data-testid=document-generator-results] li').nth(5).waitFor({ timeout: 240000 });
+  const pdfNames = await pdfPage.locator('[data-testid=document-generator-results] strong').allTextContents();
+  assert.equal(pdfNames.length, 6);
+  assert.ok(pdfNames.every(name => name.endsWith('.pdf')), 'PDF mode names use .pdf');
+  const firstPdf = await saveDownload(pdfPage, () => pdfPage.locator('[data-testid=document-generator-results] li').first().getByRole('button', { name: 'Download' }).click(), 'pdf-result-one.pdf', pdfNames[0]);
+  assert.equal(new TextDecoder().decode((await fs.readFile(firstPdf)).subarray(0, 5)), '%PDF-', 'genuine local PDF bytes');
+  await pdfPage.getByRole('button', { name: 'Create results ZIP' }).click();
+  const pdfZipFile = await saveDownload(pdfPage, () => pdfPage.getByRole('link', { name: 'Download completed ZIP' }).click(), 'pdf-results.zip');
+  const pdfZip = new PizZip(await fs.readFile(pdfZipFile));
+  const pdfEntries = Object.values(pdfZip.files).filter(item => !item.dir);
+  assert.equal(pdfEntries.length, 6);
+  for (const entry of pdfEntries) {
+    assert.equal(entry.name.toLowerCase().endsWith('.pdf'), true);
+    assert.equal(new TextDecoder().decode(entry.asUint8Array().slice(0, 5)), '%PDF-', `${entry.name} is a real PDF`);
+  }
+  await pdfPage.close();
+
   assert.equal(external.length, 0, 'no external transport attempts');
   assert.equal(errors.length, 0, 'no page exceptions');
-  const cases = ['upload-order', 'two-input-mapping', 'variable-dropdown-auto-match', 'missing-variable-highlight', 'live-preview-first-three-and-warnings', 'filename-variable-chips', 'keyboard-header-and-prepare', 'preflight', 'selected-value-and-name-preview', 'selected-sample-reopen', 'name-collision', 'processing', 'six-results', 'individual-c2-name-reopen', 'zip-six', 'two-manifests-reopen', 'cancel-preserves', 'replacement-url-cleanup', 'sample-set-load-and-preview', 'sample-set-unused-headers', 'numbered-damaged', 'responsive-selected', 'axe', 'initial-cls'];
-  await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ cases, livePreview, external, errors, consoleErrors, screenshots, downloads, observations, browser: await browser.version() }, null, 2));
+  const appConsoleErrors = consoleErrors.filter(text => !/^(?:warn:|\[LOK C\+\+\])/.test(text));
+  assert.equal(appConsoleErrors.length, 0, 'no application console errors');
+  const cases = ['upload-order', 'two-input-mapping', 'variable-dropdown-auto-match', 'missing-variable-highlight', 'live-preview-first-three-and-warnings', 'filename-variable-chips', 'keyboard-header-and-prepare', 'preflight', 'selected-value-and-name-preview', 'selected-sample-reopen', 'name-collision', 'processing', 'six-results', 'individual-c2-name-reopen', 'zip-six', 'two-manifests-reopen', 'cancel-preserves', 'replacement-url-cleanup', 'sample-set-load-and-preview', 'sample-set-unused-headers', 'numbered-damaged', 'responsive-selected', 'axe', 'initial-cls', 'hwpx-sample-download', 'hwpx-sample-batch-and-editor-handoff', 'hwpx-zip-reopen', 'hwpx-mobile-320', 'docx-real-pdf-batch-zip'];
+  await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ cases, livePreview, external, errors, consoleErrors, appConsoleErrors, libreOfficeDiagnostics: consoleErrors.length - appConsoleErrors.length, screenshots, downloads, observations, browser: await browser.version() }, null, 2));
   console.log(JSON.stringify({ cases: cases.length, screenshots: screenshots.length, downloads: downloads.length, external: external.length, errors: errors.length }));
 } finally {
   await context.close(); await browser.close();
