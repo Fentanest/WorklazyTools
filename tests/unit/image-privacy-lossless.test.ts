@@ -465,3 +465,102 @@ test("worker output names add the metadata suffix and deduplicate repeated names
     else (globalThis as any).self = previousSelf;
   }
 });
+
+test("JPEG stripping drops post-EOI trailing auxiliary JPEG carrying GPS EXIF completely", () => {
+  const primary = buildJpegFixture({ orientation: 1 });
+  const secondary = buildJpegFixture({ orientation: 1 });
+  const combined = Buffer.concat([primary.bytes, secondary.bytes]);
+
+  const cleanPrimary = Buffer.from(stripImageMetadata(primary.bytes, { keepOrientation: false }).bytes);
+  const result = stripImageMetadata(combined, { keepOrientation: false });
+  const output = Buffer.from(result.bytes);
+
+  assert.equal(output[output.length - 2], 0xff, "output must end with EOI marker (0xFF)");
+  assert.equal(output[output.length - 1], 0xd9, "output must end with EOI marker (0xD9)");
+  assert.ok(output.equals(cleanPrimary), "post-EOI auxiliary JPEG bytes must be completely discarded");
+  assert.equal(output.indexOf(Buffer.from("Exif\0\0", "latin1")), -1, "no Exif header may remain anywhere in output");
+  assert.equal(output.indexOf(Buffer.from("WorklazyCam", "latin1")), -1, "no device make may remain anywhere in output");
+  assert.equal(output.indexOf(Buffer.from([0xff, 0xd8]), 2), -1, "no second SOI marker may remain anywhere in output");
+  assert.equal(metadataCount(loadTags(output)), 0, "primary metadata must be empty");
+});
+
+test("JPEG allowlist keeps JFIF, ICC_PROFILE APP2, and Adobe APP14 while removing MPF APP2, JFXX APP0, and C2PA APP11", () => {
+  const base = buildJpegFixture({ orientation: 1 });
+  const app0Jfxx = jpegSegment(0xe0, Buffer.concat([ascii("JFXX\0"), Buffer.from([0x10, 0xaa, 0xbb, 0xcc])]));
+  const app2Mpf = jpegSegment(0xe2, Buffer.concat([ascii("MPF\0"), Buffer.from([0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08])]));
+  const app11C2pa = jpegSegment(0xeb, Buffer.concat([ascii("JP"), Buffer.from([0x00, 0x01]), ascii("jumbc2pa-manifest-secret")]));
+  const app14Adobe = jpegSegment(0xee, Buffer.concat([ascii("Adobe"), Buffer.from([0x00, 0x64, 0x00, 0x00, 0x00, 0x00, 0x01])]));
+  const dqtIndex = base.bytes.indexOf(Buffer.from([0xff, 0xdb]));
+  assert.ok(dqtIndex > 2, "fixture should contain DQT");
+  const withExtraApp = Buffer.concat([
+    base.bytes.subarray(0, dqtIndex),
+    app0Jfxx,
+    app2Mpf,
+    app11C2pa,
+    app14Adobe,
+    base.bytes.subarray(dqtIndex),
+  ]);
+
+  const result = stripImageMetadata(withExtraApp, { keepOrientation: false });
+  const output = Buffer.from(result.bytes);
+
+  assert.equal(result.keptIcc, true);
+  assert.ok(output.includes(base.app0), "JFIF APP0 must be preserved");
+  assert.ok(output.includes(base.app2Icc), "ICC_PROFILE APP2 must be preserved");
+  assert.ok(output.includes(app14Adobe), "Adobe APP14 must be preserved");
+  assert.equal(output.includes(ascii("JFXX\0")), false, "JFXX thumbnail APP0 must be removed");
+  assert.equal(output.includes(ascii("MPF\0")), false, "MPF APP2 must be removed");
+  assert.equal(output.includes(ascii("c2pa-manifest-secret")), false, "C2PA APP11 payload must be removed");
+  assert.equal(output.includes(app11C2pa), false, "APP11 segment must be removed");
+  assert.equal(metadataCount(loadTags(output)), 0);
+});
+
+test("PNG allowlist removes unknown private chunks and drops trailing bytes after IEND", () => {
+  const fixture = buildPngFixture();
+  const privateChunk = pngChunk("prIv", ascii("SecretPrivateChunkPayload"));
+  const idatOffset = fixture.bytes.indexOf(fixture.idat[0]);
+  assert.ok(idatOffset > 8);
+  const trailer = Buffer.from("TRAILING_GPS_37.55_126.97_DEVICE_SECRET", "utf8");
+  const input = Buffer.concat([
+    fixture.bytes.subarray(0, idatOffset),
+    privateChunk,
+    fixture.bytes.subarray(idatOffset),
+    trailer,
+  ]);
+
+  const result = stripImageMetadata(input);
+  const output = Buffer.from(result.bytes);
+
+  assert.equal(result.keptIcc, true);
+  assert.ok(output.subarray(output.length - fixture.iend.length).equals(fixture.iend), "output must end immediately at IEND");
+  assert.equal(output.includes(ascii("SecretPrivateChunkPayload")), false, "unknown private chunk must be removed");
+  assert.equal(output.includes(trailer), false, "trailing bytes after IEND must be completely discarded");
+  const decoded = PNG.sync.read(output);
+  assert.ok(Buffer.from(decoded.data).equals(fixture.pixels), "PNG pixels must remain lossless");
+});
+
+test("WebP allowlist removes unknown metadata chunks and trailing bytes past RIFF size while recalculating RIFF length", () => {
+  const fixture = buildWebpFixture();
+  const unknownChunk = riffChunk("C2PA", Buffer.from("SensitiveC2paPayload", "utf8"));
+  const bodyWithUnknown = Buffer.concat([fixture.bytes.subarray(12), unknownChunk]);
+  const riffWithUnknown = Buffer.concat([ascii("RIFF"), Buffer.alloc(4), ascii("WEBP"), bodyWithUnknown]);
+  writeU32LE(riffWithUnknown, 4, riffWithUnknown.length - 8);
+  const trailer = Buffer.from("WEBP_TRAILING_GPS_37.55_SECRET", "utf8");
+  const input = Buffer.concat([riffWithUnknown, trailer]);
+
+  const result = stripImageMetadata(input);
+  const output = Buffer.from(result.bytes);
+
+  assert.equal(result.keptIcc, true);
+  assert.equal(output.readUInt32LE(4), output.length - 8, "RIFF size header must match exact stripped output length");
+  assert.equal(output.includes(ascii("C2PA")), false, "unknown C2PA chunk must be removed");
+  assert.equal(output.includes(ascii("SensitiveC2paPayload")), false, "unknown chunk payload must be removed");
+  assert.equal(output.includes(trailer), false, "trailing bytes beyond RIFF size must be completely discarded");
+  assert.ok(output.includes(fixture.iccp), "ICCP chunk must be preserved");
+  assert.ok(output.includes(fixture.alph), "ALPH chunk must be preserved");
+  assert.ok(output.includes(fixture.vp8), "VP8 chunk must be preserved");
+  const vp8xOffset = output.indexOf(ascii("VP8X"));
+  assert.ok(vp8xOffset > 0);
+  assert.equal(output[vp8xOffset + 8], 0x30, "VP8X must keep ICC/ALPH bits and clear EXIF/XMP bits");
+  assert.equal(metadataCount(loadTags(output)), 0);
+});
