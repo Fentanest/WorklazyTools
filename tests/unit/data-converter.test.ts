@@ -7,6 +7,8 @@ import {
   detectTabDelimited,
   flattenObject,
   parseTable,
+  quoteColumnIdentifier,
+  quoteTableIdentifier,
   serializeSql,
   serializeTable,
   serializeXlsx,
@@ -75,6 +77,12 @@ test("YAML input and output roundtrip through the shared local YAML parser", asy
   const reparsed = await parseTable("yaml", serialized, { korean: false });
   assert.deepEqual(reparsed.headers, ["name", "count"]);
   assert.deepEqual(reparsed.rows, [["alpha", "2"], ["beta", "3"]]);
+
+  // Multi-document YAML must be rejected with line/column instead of silently merged.
+  await assert.rejects(
+    parseTable("yaml", "kind: Service\nmetadata:\n  name: a\n---\nkind: Deployment\n", { korean: false }),
+    /line 4, column 1/i,
+  );
 });
 
 test("column selection, sorting and serialization formats respect the grid state", async () => {
@@ -100,6 +108,37 @@ test("SQL INSERT dialects quote identifiers, strings, numbers, NULL and booleans
     "INSERT INTO `my table` (`a`) VALUES ('it\\'s');");
   assert.match(serializeSql(["a"], [["00123"]], { sqlTable: "t", sqlDialect: "sqlite" }), /'00123'/);
   assert.equal(serializeSql(["a"], [["true"]], { sqlTable: "t", sqlDialect: "sqlite" }), 'INSERT INTO "t" ("a") VALUES (1);');
+});
+
+test("SQL INSERT keeps dotted column names intact, validates schema.table, and preserves newlines in PG/SQLite", () => {
+  assert.equal(quoteColumnIdentifier("No.", "postgresql"), '"No."');
+  assert.equal(quoteColumnIdentifier("user.name", "postgresql"), '"user.name"');
+  assert.equal(quoteColumnIdentifier("No.", "mysql"), "`No.`");
+  assert.equal(quoteTableIdentifier("public.users", "postgresql"), '"public"."users"');
+  assert.equal(quoteTableIdentifier("app.users", "mysql"), "`app`.`users`");
+  for (const invalid of ["", "public.", ".users", "a..b"]) {
+    assert.throws(() => quoteTableIdentifier(invalid, "postgresql"), /SQL table name/i, invalid);
+  }
+
+  const pg = serializeSql(
+    ["No.", "user.name", "이름"],
+    [["1", "kim", "a'b\nc\r\nd"]],
+    { sqlTable: "public.orders", sqlDialect: "postgresql" },
+  );
+  assert.equal(
+    pg,
+    'INSERT INTO "public"."orders" ("No.", "user.name", "이름") VALUES (1, \'kim\', \'a\'\'b\nc\r\nd\');',
+  );
+
+  const sqlite = serializeSql(
+    ["No.", "user.name", "memo"],
+    [["2", "lee", "line1\nline2"]],
+    { sqlTable: "orders", sqlDialect: "sqlite" },
+  );
+  assert.equal(
+    sqlite,
+    'INSERT INTO "orders" ("No.", "user.name", "memo") VALUES (2, \'lee\', \'line1\nline2\');',
+  );
 });
 
 test("XLSX export produces a readable workbook via ExcelJS and spreadsheet-core input parser", async () => {

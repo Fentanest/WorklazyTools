@@ -39,7 +39,9 @@ self.onmessage = (event: MessageEvent<{ kind: FormatKind; mode: "pretty" | "mini
       result = formatXml(text, mode, indent, korean);
     }
     if (kind === "yaml") {
-      result = formatYamlText(text, mode, indent, korean);
+      const formatted = formatYamlText(text, mode, indent, korean);
+      result = formatted.result;
+      warning = formatted.warning;
     }
     self.postMessage({ type: "result", result, warning });
   } catch (error) {

@@ -9,7 +9,14 @@ import {
   sortJsonKeysDeep,
   unescapeJsonString,
 } from "../../src/features/text-formatter/formatterCore.ts";
-import { formatYaml, parseYaml, stringifyYaml, YamlError } from "../../src/features/text-formatter/yamlCore.ts";
+import {
+  containsYamlComments,
+  formatYaml,
+  parseYaml,
+  parseYamlDocuments,
+  stringifyYaml,
+  YamlError,
+} from "../../src/features/text-formatter/yamlCore.ts";
 
 test("YAML parses nested mappings, block/flow sequences, quoted and block scalars, comments", () => {
   const source = `# config
@@ -76,6 +83,92 @@ test("YAML reports 1-based line and column for tab indentation, bad indentation 
 test("YAML formatter error keeps line and column for the worker", () => {
   assert.throws(() => formatYamlText("name: ok\n\tvalue: 1\n", "pretty", 2, false), (error: unknown) =>
     error instanceof Error && /line 2, column 1/.test(error.message) && (error as { line?: number }).line === 2 && (error as { column?: number }).column === 1);
+});
+
+test("YAML multi-document manifests stay separate on format and fail clearly in single-doc parseYaml", () => {
+  const manifest = [
+    "apiVersion: v1",
+    "kind: Service",
+    "metadata:",
+    "  name: a",
+    "---",
+    "apiVersion: apps/v1",
+    "kind: Deployment",
+    "",
+  ].join("\n");
+
+  const docs = parseYamlDocuments(manifest) as Array<Record<string, unknown>>;
+  assert.equal(docs.length, 2);
+  assert.deepEqual(docs[0], { apiVersion: "v1", kind: "Service", metadata: { name: "a" } });
+  assert.deepEqual(docs[1], { apiVersion: "apps/v1", kind: "Deployment" });
+
+  assert.throws(
+    () => parseYaml(manifest),
+    (error: unknown) => error instanceof YamlError && error.line === 5 && error.column === 1,
+  );
+
+  const formatted = formatYaml(manifest, "pretty", 2);
+  assert.match(formatted, /kind: Service/);
+  assert.match(formatted, /\n---\n/);
+  assert.match(formatted, /kind: Deployment/);
+  assert.deepEqual(parseYamlDocuments(formatted), docs);
+});
+
+test("YAML rejects duplicate mapping keys with line/column and preserves __proto__ keys safely", () => {
+  assert.throws(
+    () => parseYaml("a: 1\nb: 2\na: 3\n"),
+    (error: unknown) => error instanceof YamlError && error.line === 3 && error.column === 1 && /Duplicate mapping key "a"/.test(error.message),
+  );
+  assert.throws(
+    () => parseYaml("flow: {x: 1, x: 2}\n"),
+    (error: unknown) => error instanceof YamlError && error.line === 1 && /Duplicate mapping key "x"/.test(error.message),
+  );
+  assert.throws(
+    () => parseYaml("items:\n  - id: 1\n    id: 2\n"),
+    (error: unknown) => error instanceof YamlError && error.line === 3 && /Duplicate mapping key "id"/.test(error.message),
+  );
+
+  const protoParsed = parseYaml("__proto__: custom\nname: ok\n") as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(protoParsed, "__proto__"), true);
+  assert.equal(protoParsed["__proto__"], "custom");
+  assert.match(formatYaml("__proto__: custom\nname: ok\n", "pretty", 2), /__proto__: custom/);
+
+  const sortedProto = sortJsonKeysDeep(JSON.parse('{"z":1,"__proto__":2}')) as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(sortedProto, "__proto__"), true);
+  assert.equal(sortedProto["__proto__"], 2);
+});
+
+test("YAML comment detection warns on dropped comments and safe scalar quoting avoids type coercion", () => {
+  assert.equal(containsYamlComments("# header\na: 1\n"), true);
+  assert.equal(containsYamlComments("a: 1 # inline\n"), true);
+  assert.equal(containsYamlComments('a: "not # a comment"\nb: |\n  # literal line\n'), false);
+
+  const withComments = formatYamlText("# top comment\na: 1 # inline\n", "pretty", 2, false);
+  assert.equal(withComments.result, "a: 1\n");
+  assert.match(withComments.warning, /comment/i);
+
+  const withCommentsKo = formatYamlText("# 상단 주석\na: 1\n", "pretty", 2, true);
+  assert.match(withCommentsKo.warning, /주석/);
+
+  const withoutComments = formatYamlText('a: "safe # text"\n', "pretty", 2, false);
+  assert.equal(withoutComments.warning, "");
+
+  const tricky = {
+    hex: "0x1F",
+    yes: "yes",
+    no: "no",
+    on: "on",
+    off: "off",
+    t: "true",
+    f: "false",
+    zip: "01234",
+  };
+  const serialized = stringifyYaml(tricky, 2);
+  for (const expected of ['"0x1F"', '"yes"', '"no"', '"on"', '"off"', '"true"', '"false"', '"01234"']) {
+    assert.ok(serialized.includes(expected), `expected ${expected} to be quoted in:\n${serialized}`);
+  }
+  assert.deepEqual(parseYaml(serialized), tricky);
+  assert.equal(formatYaml("zip: 01234\n", "pretty", 2), 'zip: "01234"\n');
 });
 
 test("JSON syntax errors report accurate 1-based line and column", () => {

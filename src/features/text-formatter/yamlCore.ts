@@ -19,6 +19,7 @@ interface RawLine {
   indent: number;
   content: string;
   blank: boolean;
+  hasComment: boolean;
 }
 
 function toLines(text: string): RawLine[] {
@@ -32,13 +33,27 @@ function toLines(text: string): RawLine[] {
       indent += 1;
     }
     const rest = raw.slice(indent);
-    const blank = rest.trim() === "" || rest.trimStart().startsWith("#");
-    const content = blank ? "" : stripComment(rest).trimEnd();
-    return { number: index + 1, raw, indent, content, blank: blank || content === "" };
+    const trimmedStart = rest.trimStart();
+    if (trimmedStart === "") {
+      return { number: index + 1, raw, indent, content: "", blank: true, hasComment: false };
+    }
+    if (trimmedStart.startsWith("#")) {
+      return { number: index + 1, raw, indent, content: "", blank: true, hasComment: true };
+    }
+    const stripped = stripComment(rest);
+    const content = stripped.content.trimEnd();
+    return {
+      number: index + 1,
+      raw,
+      indent,
+      content,
+      blank: content === "",
+      hasComment: stripped.hasComment,
+    };
   });
 }
 
-function stripComment(value: string): string {
+function stripComment(value: string): { content: string; hasComment: boolean } {
   let single = false;
   let double = false;
   let escaped = false;
@@ -57,9 +72,35 @@ function stripComment(value: string): string {
     }
     if (ch === '"') { double = true; continue; }
     if (ch === "'") { single = true; continue; }
-    if (ch === "#" && (i === 0 || /\s/.test(value[i - 1]))) return value.slice(0, i).trimEnd();
+    if (ch === "#" && (i === 0 || /\s/.test(value[i - 1]))) {
+      return { content: value.slice(0, i).trimEnd(), hasComment: true };
+    }
   }
-  return value;
+  return { content: value, hasComment: false };
+}
+
+function isDocStart(line: RawLine): boolean {
+  return line.indent === 0 && (line.content === "---" || line.content.startsWith("--- "));
+}
+
+function isDocEnd(line: RawLine): boolean {
+  return line.indent === 0 && line.content === "...";
+}
+
+function isDocMarker(line: RawLine): boolean {
+  return isDocStart(line) || isDocEnd(line);
+}
+
+function setMappingProperty(target: Record<string, unknown>, key: string, value: unknown, line: number, column: number) {
+  if (Object.prototype.hasOwnProperty.call(target, key)) {
+    throw new YamlError(`Duplicate mapping key "${key}".`, line, column);
+  }
+  Object.defineProperty(target, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 function findMappingColon(value: string): number {
@@ -149,6 +190,7 @@ class FlowParser {
     for (;;) {
       this.ws();
       if (this.peek() === "}") { this.ctx.pos += 1; return result; }
+      const keyPos = this.ctx.pos;
       const key = this.parseKey();
       this.ws();
       if (this.peek() !== ":") this.fail("Expected ':' in flow mapping.");
@@ -157,7 +199,7 @@ class FlowParser {
       let value: unknown;
       if (this.peek() === "," || this.peek() === "}") value = null;
       else value = this.parseValue();
-      result[key] = value;
+      setMappingProperty(result, key, value, this.ctx.line, this.ctx.baseColumn + keyPos);
       this.ws();
       const sep = this.peek();
       if (sep === ",") { this.ctx.pos += 1; continue; }
@@ -234,98 +276,150 @@ function parsePlainScalar(raw: string): string | number | boolean | null {
   if (value === "" || value === "~" || /^null$/i.test(value)) return null;
   if (/^(true|false)$/i.test(value)) return value.toLowerCase() === "true";
   if (/^[+-]?0x[0-9a-fA-F]+$/.test(value)) return Number.parseInt(value, 16);
-  if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return Number(value);
+  if (/^[+-]?(?:(?:0|[1-9]\d*)(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return Number(value);
   return value;
 }
 
 class Parser {
   private lines: RawLine[];
   private index = 0;
+  private hasComments = false;
   constructor(text: string) {
     this.lines = toLines(text);
   }
-  parseDocument(): unknown {
-    const first = this.peek();
-    if (!first) return null;
-    const value = this.parseBlock(first.indent);
-    const next = this.peek();
-    if (next && next.content !== "...") {
-      throw new YamlError("Unexpected content after document.", next.number, next.indent + 1);
+  parseDocumentsWithMeta(): { documents: Array<{ value: unknown; line: number; column: number }>; hasComments: boolean } {
+    const documents: Array<{ value: unknown; line: number; column: number }> = [];
+    let pendingStart: RawLine | null = null;
+    for (;;) {
+      const line = this.peek();
+      if (!line) {
+        if (pendingStart) {
+          documents.push({ value: null, line: pendingStart.number, column: 1 });
+        }
+        break;
+      }
+      if (isDocEnd(line)) {
+        if (pendingStart) {
+          documents.push({ value: null, line: pendingStart.number, column: 1 });
+          pendingStart = null;
+        }
+        this.consume(line);
+        continue;
+      }
+      if (isDocStart(line)) {
+        if (pendingStart) {
+          documents.push({ value: null, line: pendingStart.number, column: 1 });
+          pendingStart = null;
+        }
+        this.consume(line);
+        const rest = line.content.slice(3).trim();
+        if (rest) {
+          const value = this.parseInlineDocValue(rest, line, 5);
+          documents.push({ value, line: line.number, column: 1 });
+          continue;
+        }
+        pendingStart = line;
+        continue;
+      }
+      const docLine = pendingStart ? pendingStart.number : line.number;
+      const docCol = pendingStart ? 1 : line.indent + 1;
+      pendingStart = null;
+      const value = this.parseBlock(line.indent);
+      documents.push({ value: value === undefined ? null : value, line: docLine, column: docCol });
+      const after = this.peek();
+      if (after && !isDocMarker(after)) {
+        throw new YamlError("Unexpected content after document.", after.number, after.indent + 1);
+      }
     }
-    return value === undefined ? null : value;
+    return { documents, hasComments: this.hasComments };
+  }
+  private consume(line: RawLine) {
+    if (line.hasComment) this.hasComments = true;
+    this.index += 1;
+  }
+  private parseInlineDocValue(rest: string, line: RawLine, column: number): unknown {
+    if (rest.startsWith("{") || rest.startsWith("[")) {
+      const flowText = this.gatherFlow(rest, line);
+      return this.parseFlow(line, flowText, column);
+    }
+    if (isBlockScalarIndicator(rest)) {
+      return this.parseBlockScalar(0, rest);
+    }
+    return this.parseQuotedOrScalar(rest, line.number, column);
   }
   private peek(): RawLine | undefined {
     while (this.index < this.lines.length) {
       const line = this.lines[this.index];
-      if (line.content === "---" || line.content === "...") {
-        if (line.content === "---") { this.index += 1; continue; }
-        return line;
+      if (line.blank) {
+        if (line.hasComment) this.hasComments = true;
+        this.index += 1;
+        continue;
       }
-      if (!line.blank) return line;
-      this.index += 1;
+      return line;
     }
     return undefined;
   }
   private parseBlock(indent: number): unknown {
     const line = this.peek();
-    if (!line) return null;
+    if (!line || isDocMarker(line)) return null;
     if (line.indent < indent) return null;
     if (line.indent > indent) throw new YamlError("Unexpected indentation.", line.number, line.indent + 1);
     if (line.content === "-" || line.content.startsWith("- ")) return this.parseSequence(indent);
     if (findMappingColon(line.content) >= 0) return this.parseMapping(indent);
     if (line.content.startsWith("{") || line.content.startsWith("[")) {
-      this.index += 1;
-      return this.parseFlow(line, line.content, line.indent + 1);
+      this.consume(line);
+      const flowText = this.gatherFlow(line.content, line);
+      return this.parseFlow(line, flowText, line.indent + 1);
     }
     if (line.content.startsWith('"') || line.content.startsWith("'")) {
-      this.index += 1;
+      this.consume(line);
       return this.parseQuoted(line.content, line.number, line.indent + 1);
     }
     if (isBlockScalarIndicator(line.content)) {
-      this.index += 1;
+      this.consume(line);
       return this.parseBlockScalar(indent, line.content);
     }
-    this.index += 1;
+    this.consume(line);
     return parsePlainScalar(line.content);
   }
   private parseMapping(indent: number, initial?: { line: RawLine; rest: string; colon: number }, seed?: { key: string; value: unknown }): Record<string, unknown> {
     const result: Record<string, unknown> = {};
-    if (seed) result[seed.key] = seed.value;
+    if (seed) setMappingProperty(result, seed.key, seed.value, 1, 1);
     if (initial) {
       this.assignPair(result, initial.line, initial.rest, initial.colon, indent);
     }
     for (;;) {
       const line = this.peek();
-      if (!line || line.content === "..." || line.indent < indent) break;
+      if (!line || isDocMarker(line) || line.indent < indent) break;
       if (line.indent > indent) throw new YamlError("Unexpected indentation in mapping.", line.number, line.indent + 1);
       if (line.content === "-" || line.content.startsWith("- ")) break;
       const colon = findMappingColon(line.content);
       if (colon < 0) throw new YamlError("Expected a 'key: value' mapping entry.", line.number, line.indent + 1);
-      this.index += 1;
+      this.consume(line);
       this.assignPair(result, line, line.content, colon, indent);
     }
     return result;
   }
-  private assignPair(result: Record<string, unknown>, line: RawLine, content: string, colon: number, indent: number) {
+  private assignPair(result: Record<string, unknown>, line: RawLine, content: string, colon: number, indent: number, keyColumn = line.indent + 1) {
     const keyRaw = content.slice(0, colon).trim();
-    if (!keyRaw) throw new YamlError("Mapping key is empty.", line.number, line.indent + 1);
-    const key = this.keyText(keyRaw, line.number, line.indent + 1);
+    if (!keyRaw) throw new YamlError("Mapping key is empty.", line.number, keyColumn);
+    const key = this.keyText(keyRaw, line.number, keyColumn);
     const rest = content.slice(colon + 1).trim();
     let value: unknown;
     if (rest === "") {
       const next = this.peek();
-      if (next && next.content !== "..." && next.indent > indent) value = this.parseBlock(next.indent);
-      else if (next && next.content !== "..." && next.indent === indent && (next.content === "-" || next.content.startsWith("- "))) value = this.parseSequence(indent);
+      if (next && !isDocMarker(next) && next.indent > indent) value = this.parseBlock(next.indent);
+      else if (next && !isDocMarker(next) && next.indent === indent && (next.content === "-" || next.content.startsWith("- "))) value = this.parseSequence(indent);
       else value = null;
     } else if (isBlockScalarIndicator(rest)) {
       value = this.parseBlockScalar(indent, rest);
     } else if (rest.startsWith("{") || rest.startsWith("[")) {
       const flowText = this.gatherFlow(rest, line);
-      value = this.parseFlow(line, flowText, line.indent + colon + 2);
+      value = this.parseFlow(line, flowText, keyColumn + colon + 1);
     } else {
-      value = this.parseQuotedOrScalar(rest, line.number, line.indent + colon + 2);
+      value = this.parseQuotedOrScalar(rest, line.number, keyColumn + colon + 1);
     }
-    result[key] = value;
+    setMappingProperty(result, key, value, line.number, keyColumn);
   }
   private keyText(raw: string, line: number, column: number): string {
     if (raw.startsWith('"') || raw.startsWith("'")) return this.parseQuoted(raw, line, column);
@@ -335,15 +429,15 @@ class Parser {
     const result: unknown[] = [];
     for (;;) {
       const line = this.peek();
-      if (!line || line.content === "..." || line.indent < indent) break;
+      if (!line || isDocMarker(line) || line.indent < indent) break;
       if (line.indent > indent) throw new YamlError("Unexpected indentation in sequence.", line.number, line.indent + 1);
       if (!(line.content === "-" || line.content.startsWith("- "))) break;
-      this.index += 1;
+      this.consume(line);
       const afterDash = line.content === "-" ? "" : line.content.slice(1);
       const trimmed = afterDash.trim();
       if (trimmed === "") {
         const next = this.peek();
-        if (next && next.content !== "..." && next.indent > indent) result.push(this.parseBlock(next.indent));
+        if (next && !isDocMarker(next) && next.indent > indent) result.push(this.parseBlock(next.indent));
         else result.push(null);
         continue;
       }
@@ -361,15 +455,15 @@ class Parser {
       const colon = findMappingColon(trimmed);
       if (colon >= 0) {
         const item: Record<string, unknown> = {};
-        this.assignPair(item, line, trimmed, colon, itemIndent);
+        this.assignPair(item, line, trimmed, colon, itemIndent, itemIndent + 1);
         for (;;) {
           const next = this.peek();
-          if (!next || next.content === "..." || next.indent < itemIndent) break;
+          if (!next || isDocMarker(next) || next.indent < itemIndent) break;
           if (next.indent > itemIndent) throw new YamlError("Unexpected indentation in sequence mapping.", next.number, next.indent + 1);
           if (next.content === "-" || next.content.startsWith("- ")) break;
           const nextColon = findMappingColon(next.content);
           if (nextColon < 0) throw new YamlError("Expected a 'key: value' mapping entry.", next.number, next.indent + 1);
-          this.index += 1;
+          this.consume(next);
           this.assignPair(item, next, next.content, nextColon, itemIndent);
         }
         result.push(item);
@@ -386,7 +480,9 @@ class Parser {
       if (balance === 0) return text;
       if (balance < 0) throw new YamlError("Unexpected closing bracket in flow collection.", line.number, line.indent + 1);
       if (this.index >= this.lines.length) throw new YamlError("Unterminated flow collection.", line.number, line.indent + 1);
-      const next = this.lines[this.index++];
+      const next = this.lines[this.index];
+      if (isDocMarker(next)) throw new YamlError("Unterminated flow collection.", line.number, line.indent + 1);
+      this.consume(next);
       text += ` ${next.content}`;
     }
   }
@@ -476,17 +572,36 @@ function flowBalance(text: string): number {
   return depth;
 }
 
+export function parseYamlDocuments(text: string): unknown[] {
+  if (typeof text !== "string") throw new YamlError("YAML input must be text.", 1, 1);
+  const { documents } = new Parser(text).parseDocumentsWithMeta();
+  return documents.length ? documents.map((doc) => doc.value) : [null];
+}
+
 export function parseYaml(text: string): unknown {
   if (typeof text !== "string") throw new YamlError("YAML input must be text.", 1, 1);
-  return new Parser(text).parseDocument();
+  const { documents } = new Parser(text).parseDocumentsWithMeta();
+  if (documents.length === 0) return null;
+  if (documents.length > 1) {
+    throw new YamlError("Multiple YAML documents (---) are not supported as a single document.", documents[1].line, documents[1].column);
+  }
+  return documents[0].value;
+}
+
+export function containsYamlComments(text: string): boolean {
+  if (typeof text !== "string") return false;
+  return new Parser(text).parseDocumentsWithMeta().hasComments;
 }
 
 function needsYamlQuote(value: string): boolean {
   if (value === "") return true;
   if (/^\s|\s$/.test(value)) return true;
   if (/[\r\n\t]/.test(value)) return true;
-  if (/^(?:~|null|true|false)$/i.test(value)) return true;
+  if (/^(?:~|null|true|false|yes|no|on|off|y|n|[+-]?\.inf|\.nan)$/i.test(value)) return true;
+  if (/^[+-]?0[xXoObB][0-9a-fA-F_]+$/.test(value)) return true;
+  if (/^[+-]?0\d+$/.test(value)) return true;
   if (/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return true;
+  if (value === "---" || value === "...") return true;
   if (/^[!&*|>'%@`{}[\],#?:-]/.test(value)) return true;
   if (value.includes(": ") || value.includes(" #")) return true;
   if (value.endsWith(":")) return true;
@@ -549,7 +664,14 @@ export function stringifyFlowYaml(value: unknown): string {
   return `${emitFlow(value)}\n`;
 }
 
+export function formatYamlWithMeta(text: string, mode: "pretty" | "minify", indent = 2): { result: string; hasComments: boolean; documentCount: number } {
+  if (typeof text !== "string") throw new YamlError("YAML input must be text.", 1, 1);
+  const { documents, hasComments } = new Parser(text).parseDocumentsWithMeta();
+  const values = documents.length ? documents.map((doc) => doc.value) : [null];
+  const result = values.map((doc) => mode === "pretty" ? stringifyYaml(doc, indent) : stringifyFlowYaml(doc)).join("---\n");
+  return { result, hasComments, documentCount: values.length };
+}
+
 export function formatYaml(text: string, mode: "pretty" | "minify", indent = 2): string {
-  const value = parseYaml(text);
-  return mode === "pretty" ? stringifyYaml(value, indent) : stringifyFlowYaml(value);
+  return formatYamlWithMeta(text, mode, indent).result;
 }

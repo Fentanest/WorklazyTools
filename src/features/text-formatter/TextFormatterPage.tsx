@@ -35,8 +35,13 @@ const SAMPLES: Record<FormatKind, string> = {
   yaml: "name: Worklazy\nversion: 1\nitems:\n  - id: 1\n    label: local\n  - id: 2\n    label: private\n",
 };
 
-function utf8Bytes(text: string): number {
-  return new TextEncoder().encode(text).byteLength;
+const LARGE_JSON_TREE_CHARS = 250 * 1024;
+
+function fitsHandoffLimit(text: string): boolean {
+  if (!text) return false;
+  if (text.length > MAX_HANDOFF_TEXT_BYTES) return false;
+  if (text.length * 3 <= MAX_HANDOFF_TEXT_BYTES) return true;
+  return new TextEncoder().encode(text).byteLength <= MAX_HANDOFF_TEXT_BYTES;
 }
 
 function kindFromName(name: string): FormatKind {
@@ -57,6 +62,7 @@ export function TextFormatterPage() {
   const [warning, setWarning] = useState("");
   const [error, setError] = useState<SyntaxErrorInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [treeForcedOpen, setTreeForcedOpen] = useState(false);
   const [dropFiles, setDropFiles] = useState<File[]>([]);
   const [initializationError, setInitializationError] = useState<unknown>();
   const workerRef = useRef<Worker | undefined>(undefined);
@@ -91,6 +97,7 @@ export function TextFormatterPage() {
       const nextKind = kindFromName(file.name);
       setKind(nextKind);
       setInput(text);
+      setTreeForcedOpen(false);
       setDropFiles([file]);
       setOutput(""); setWarning(""); setError(null);
     } catch {
@@ -100,6 +107,7 @@ export function TextFormatterPage() {
 
   const loadSample = () => {
     setInput(SAMPLES[kind]);
+    setTreeForcedOpen(false);
     setDropFiles([]);
     setOutput(""); setWarning(""); setError(null);
   };
@@ -129,11 +137,13 @@ export function TextFormatterPage() {
     element.scrollTop = Math.max(0, (line - 3) * lineHeight);
   };
 
+  const treeDeferred = kind === "json" && input.length > LARGE_JSON_TREE_CHARS && !treeForcedOpen;
+
   const jsonTree = useMemo<{ valid: boolean; data?: unknown }>(() => {
-    if (kind !== "json" || !input.trim()) return { valid: false };
+    if (kind !== "json" || !input.trim() || treeDeferred) return { valid: false };
     try { return { valid: true, data: JSON.parse(input) }; }
     catch { return { valid: false }; }
-  }, [kind, input]);
+  }, [kind, input, treeDeferred]);
 
   const sortJsonKeys = () => {
     try {
@@ -154,7 +164,7 @@ export function TextFormatterPage() {
 
   const sendCompare = (side: "left" | "right") => {
     const text = output || input;
-    if (!text || utf8Bytes(text) > MAX_HANDOFF_TEXT_BYTES) return;
+    if (!fitsHandoffLimit(text)) return;
     sender.send({
       receiverId: "text-compare-text",
       entryPath: "/tools/text-compare",
@@ -166,8 +176,20 @@ export function TextFormatterPage() {
   };
 
   const sendToConverter = () => {
-    if (!jsonTree.valid || jsonTree.data === null || typeof jsonTree.data !== "object") return;
     const jsonText = output || input;
+    if (treeDeferred) {
+      try {
+        const parsed: unknown = JSON.parse(jsonText);
+        if (parsed === null || typeof parsed !== "object") return;
+      } catch (reason) {
+        const message = reason instanceof Error ? reason.message : String(reason);
+        const position = jsonErrorPosition(jsonText, reason);
+        setError({ message, line: position.line, column: position.column });
+        return;
+      }
+    } else if (!jsonTree.valid || jsonTree.data === null || typeof jsonTree.data !== "object") {
+      return;
+    }
     sender.send({
       receiverId: "data-converter",
       entryPath: "/tools/data-converter",
@@ -195,7 +217,7 @@ export function TextFormatterPage() {
         const text = await file.text();
         if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
         setKind(kindFromName(file.name));
-        setInput(text); setDropFiles([file]); setOutput(""); setWarning(""); setError(null);
+        setInput(text); setTreeForcedOpen(false); setDropFiles([file]); setOutput(""); setWarning(""); setError(null);
         return { status: "accepted", accepted: [file], rejected: [] };
       } catch {
         if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
@@ -207,8 +229,8 @@ export function TextFormatterPage() {
   if (initializationError !== undefined) throw initializationError;
 
   const placeholder = kind === "json" ? t("features:formatter.unescapePlaceholder") : kind === "sql" ? t("features:formatter.sqlPlaceholder") : kind === "xml" ? t("features:formatter.xmlPlaceholder") : t("features:formatter.yamlPlaceholder");
-  const canSendConverter = kind === "json" && jsonTree.valid && jsonTree.data !== null && typeof jsonTree.data === "object";
-  const hasText = Boolean(output || input) && utf8Bytes(output || input) <= MAX_HANDOFF_TEXT_BYTES;
+  const canSendConverter = kind === "json" && (treeDeferred ? /^\s*[\[{]/.test(output || input) : (jsonTree.valid && jsonTree.data !== null && typeof jsonTree.data === "object"));
+  const hasText = fitsHandoffLimit(output || input);
 
   return (
     <UtilityPage toolId="text-formatter">
@@ -216,7 +238,7 @@ export function TextFormatterPage() {
       <UtilitySectionCard title={t("features:formatter.settings")}>
         <div data-testid="formatter-settings">
         <div className="flex items-end justify-between gap-3 max-[620px]:flex-col max-[620px]:items-stretch">
-          <div className="w-full max-w-[500px] flex-1"><SegmentedControl value={kind} onChange={(value) => { setKind(value); setError(null); setWarning(""); setOutput(""); }} label={t("features:formatter.formatLabel")} options={[{ value: "json", label: "JSON" }, { value: "sql", label: "SQL" }, { value: "xml", label: "XML" }, { value: "yaml", label: "YAML" }]} /></div>
+          <div className="w-full max-w-[500px] flex-1"><SegmentedControl value={kind} onChange={(value) => { setKind(value); setTreeForcedOpen(false); setError(null); setWarning(""); setOutput(""); }} label={t("features:formatter.formatLabel")} options={[{ value: "json", label: "JSON" }, { value: "sql", label: "SQL" }, { value: "xml", label: "XML" }, { value: "yaml", label: "YAML" }]} /></div>
           {kind === "sql" && <UtilityField><span>{t("features:formatter.dialect")}</span><UtilitySelect value={dialect} onChange={(event) => setDialect(event.target.value as SqlLanguage)}><option value="sql">Standard SQL</option><option value="mysql">MySQL</option><option value="postgresql">PostgreSQL</option><option value="transactsql">SQL Server (T-SQL)</option><option value="sqlite">SQLite</option><option value="bigquery">BigQuery</option></UtilitySelect></UtilityField>}
           <UtilityField><span>{t("features:formatter.indent")}</span><UtilitySelect value={indent} onChange={(event) => setIndent(Number(event.target.value))}><option value={2}>{t("features:formatter.spaces", { count: 2 })}</option><option value={4}>{t("features:formatter.spaces", { count: 4 })}</option></UtilitySelect></UtilityField>
         </div>
@@ -226,11 +248,11 @@ export function TextFormatterPage() {
         </div>
         </div>
       </UtilitySectionCard>
-      {warning && <UtilityNotice className="mb-3.5"><span>{warning}</span></UtilityNotice>}
+      {warning && <UtilityNotice kind="warning" role="status" data-testid="formatter-warning" className="mb-3.5"><span>{warning}</span></UtilityNotice>}
       {error && <UtilityNotice kind="error" role="alert" className="mb-3.5"><div className="flex flex-wrap items-center gap-2"><span>{error.message}</span>{error.line !== undefined && <><span className="rounded-full bg-destructive/10 px-2 py-1 text-xs font-bold text-destructive">{t("features:formatter.errorLocation", { line: error.line, column: error.column ?? 1 })}</span><Button type="button" variant="secondary" size="sm" className="rounded-xl font-bold" onClick={jumpToError}>{t("features:formatter.jumpToError")}</Button></>}</div></UtilityNotice>}
       <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="formatter-editors">
         <UtilitySectionCard title={t("features:formatter.input")} description={t("common:format.characters", { count: input.length })} className="flex min-w-0 flex-col">
-          <UtilityTextarea data-testid="formatter-input" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.input")} spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} placeholder={placeholder} />
+          <UtilityTextarea data-testid="formatter-input" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.input")} spellCheck={false} value={input} onChange={(event) => { setInput(event.target.value); setTreeForcedOpen(false); }} placeholder={placeholder} />
           <div className="invisible mt-[11px] min-h-[38px]" aria-hidden="true" />
         </UtilitySectionCard>
         <UtilitySectionCard title={t("features:formatter.result")} description={error ? t("features:formatter.syntaxError") : t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col">
@@ -257,7 +279,16 @@ export function TextFormatterPage() {
           {canSendConverter && <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={sendToConverter}><Database size={16} /> {t("features:formatter.sendConverter")}</Button>}
         </div>
       </UtilitySectionCard>
-      {kind === "json" && <UtilitySectionCard title={t("features:formatter.jsonTreeTitle")}><JsonTreeView value={jsonTree} /></UtilitySectionCard>}
+      {kind === "json" && <UtilitySectionCard title={t("features:formatter.jsonTreeTitle")}>
+        {treeDeferred ? (
+          <UtilityNotice kind="warning" role="status" data-testid="json-tree-deferred">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>{t("features:formatter.jsonTreeLargeNotice", { size: Math.max(1, Math.round(input.length / 1024)).toLocaleString(i18n.language) })}</span>
+              <Button type="button" variant="secondary" size="sm" className="rounded-xl font-bold" data-testid="open-json-tree" onClick={() => setTreeForcedOpen(true)}>{t("features:formatter.openJsonTree")}</Button>
+            </div>
+          </UtilityNotice>
+        ) : <JsonTreeView value={jsonTree} />}
+      </UtilitySectionCard>}
       <div className="my-3.5 flex flex-wrap items-center gap-2" aria-label={t("features:formatter.settings")}><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-2 text-[13px] font-bold text-muted-foreground"><Braces size={17} /> {t("features:formatter.jsonCheck")}</span><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-2 text-[13px] font-bold text-muted-foreground"><Database size={17} /> {t("features:formatter.sqlSort")}</span><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-2 text-[13px] font-bold text-muted-foreground"><CodeXml size={17} /> {t("features:formatter.xmlCheck")}</span></div>
       <ToolGuideWrapper slug="formatter" />
     </UtilityPage>

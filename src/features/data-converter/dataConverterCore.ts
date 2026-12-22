@@ -1,6 +1,6 @@
 import Papa from "papaparse";
 
-import { parseYaml, stringifyYaml } from "../text-formatter/yamlCore.ts";
+import { parseYaml, stringifyYaml, YamlError } from "../text-formatter/yamlCore.ts";
 
 export type TableInputFormat = "csv" | "tsv" | "json" | "jsonl" | "html" | "markdown" | "yaml";
 export type TableOutputFormat = "csv" | "tsv" | "json" | "jsonl" | "html" | "markdown" | "yaml" | "sql" | "xlsx";
@@ -25,8 +25,15 @@ export interface SerializeTableOptions {
 }
 
 export function detectTabDelimited(text: string): boolean {
-  const line = text.split(/\r?\n/).find((item) => item.trim() !== "");
-  return line !== undefined && line.includes("\t");
+  let start = 0;
+  while (start < text.length) {
+    let end = text.indexOf("\n", start);
+    if (end < 0) end = text.length;
+    const line = text.slice(start, end);
+    if (line.trim() !== "") return line.includes("\t");
+    start = end + 1;
+  }
+  return false;
 }
 
 export function parseCsvStream(text: string, korean: boolean, delimiter = ",") {
@@ -74,7 +81,13 @@ export async function parseTable(format: TableInputFormat, text: string, options
   if (format === "yaml") {
     let value: unknown;
     try { value = parseYaml(text); }
-    catch (error) { throw new Error(error instanceof Error ? error.message : String(error)); }
+    catch (error) {
+      if (error instanceof YamlError) {
+        const prefix = korean ? `YAML ${error.line}행 ${error.column}열: ` : `YAML line ${error.line}, column ${error.column}: `;
+        throw new Error(`${prefix}${error.message}`);
+      }
+      throw new Error(error instanceof Error ? error.message : String(error));
+    }
     return tableFromValue(value, korean, Boolean(options.flatten));
   }
   throw new Error(korean ? "지원하지 않는 입력 형식입니다." : "Unsupported input format.");
@@ -407,9 +420,21 @@ function markdownCell(value: string): string {
   return value.replaceAll("|", "\\|").replace(/\r?\n/g, "<br>");
 }
 
-function quoteIdentifier(name: string, dialect: SqlDialect): string {
-  return name.split(".").map((part) => {
-    const clean = part.trim() || "table_name";
+export function quoteColumnIdentifier(name: string, dialect: SqlDialect): string {
+  const clean = name.trim() || "column";
+  if (dialect === "mysql") return `\`${clean.replaceAll("`", "``")}\``;
+  return `"${clean.replaceAll('"', '""')}"`;
+}
+
+export function quoteTableIdentifier(name: string, dialect: SqlDialect): string {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("SQL table name cannot be empty.");
+  const parts = trimmed.split(".");
+  if (parts.some((part) => part.trim() === "")) {
+    throw new Error(`Invalid SQL table name "${name}": empty identifier segment around '.'.`);
+  }
+  return parts.map((part) => {
+    const clean = part.trim();
     if (dialect === "mysql") return `\`${clean.replaceAll("`", "``")}\``;
     return `"${clean.replaceAll('"', '""')}"`;
   }).join(".");
@@ -423,14 +448,14 @@ function sqlValue(value: string, dialect: SqlDialect): string {
   if (dialect === "mysql") {
     return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'").replaceAll("\n", "\\n").replaceAll("\r", "\\r")}'`;
   }
-  return `'${value.replaceAll("'", "''").replaceAll("\n", " ").replaceAll("\r", " ")}'`;
+  return `'${value.replaceAll("'", "''")}'`;
 }
 
 export function serializeSql(headers: string[], rows: string[][], options: SerializeTableOptions = {}): string {
   const dialect = options.sqlDialect ?? "postgresql";
   const table = options.sqlTable?.trim() || "table_name";
-  const columns = headers.map((header) => quoteIdentifier(header, dialect)).join(", ");
-  const qualified = quoteIdentifier(table, dialect);
+  const columns = headers.map((header) => quoteColumnIdentifier(header, dialect)).join(", ");
+  const qualified = quoteTableIdentifier(table, dialect);
   return rows.map((row) => `INSERT INTO ${qualified} (${columns}) VALUES (${headers.map((_, index) => sqlValue(row[index] ?? "", dialect)).join(", ")});`).join("\n");
 }
 

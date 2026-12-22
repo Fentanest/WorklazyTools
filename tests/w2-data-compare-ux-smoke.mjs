@@ -148,6 +148,21 @@ try {
     await page.getByRole("button", { name: "Summary", exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[data-testid="data-converter-input"]')?.value.includes("total"));
 
+    // Large CSV preview & conversion must run via worker without rendering >100 preview rows.
+    const largeCsv = ["id,name,city,score,note"].concat(
+      Array.from({ length: 20_000 }, (_, i) => `${i + 1},User${i},Seoul,${i % 100},row-${i}`),
+    ).join("\n");
+    await page.locator('[data-ui-component="file-drop-zone"] input[type="file"]').setInputFiles({
+      name: "large-20k.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(largeCsv, "utf8"),
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("100행 표시 / 전체 20,000행"));
+    const previewRowCount = await page.locator('[data-tool-page="data-converter"] tbody tr').count();
+    assert.equal(previewRowCount, 100);
+    await page.getByRole("button", { name: "표 데이터 변환", exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="data-converter-output"]')?.value.includes('"User19999"'));
+
     // HTML colspan/rowspan + XSS script stripping.
     await page.locator('[data-testid="converter-route"] select').first().selectOption("html");
     await targetSelect.selectOption("json");
@@ -210,8 +225,43 @@ try {
     await page.getByRole("button", { name: "오류 위치로 이동" }).click();
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")), "formatter-input");
 
-    // YAML mode via button/keyboard + sample + format + .yaml save.
+    // Large 362KB (5,000 objects) JSON must keep initial treeitem count < 300 and allow lazy open + load more.
+    const largeJson = JSON.stringify(
+      Array.from({ length: 5_000 }, (_, i) => ({
+        id: i,
+        name: `item-${i}`,
+        status: i % 2 === 0 ? "active" : "idle",
+        amount: i * 10,
+        note: "alpha-beta-gamma",
+      })),
+    );
+    assert.ok(largeJson.length > 350_000, `expected >350KB JSON, got ${largeJson.length}`);
+    await page.evaluate((text) => {
+      const el = document.querySelector('[data-testid="formatter-input"]');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+      setter.call(el, text);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, largeJson);
+    await page.locator('[data-testid="json-tree-deferred"]').waitFor();
+    const deferredTreeItems = await page.locator('[role="tree"] [role="treeitem"]').count();
+    assert.ok(deferredTreeItems < 300, `expected <300 initial treeitems on 362KB JSON, got ${deferredTreeItems}`);
+    await page.locator('[data-testid="open-json-tree"]').click();
+    await page.locator('[role="tree"] [role="treeitem"]').first().waitFor();
+    const openedTreeItems = await page.locator('[role="tree"] [role="treeitem"]').count();
+    assert.ok(openedTreeItems > 0 && openedTreeItems < 300, `expected 1..299 treeitems after opening tree, got ${openedTreeItems}`);
+    await page.locator('[data-testid="json-tree-load-more"]').click();
+    const afterLoadMoreItems = await page.locator('[role="tree"] [role="treeitem"]').count();
+    assert.equal(afterLoadMoreItems, openedTreeItems + 100);
+
+    // YAML mode via button/keyboard + multi-doc + comment warning + sample + format + .yaml save.
     await page.getByRole("button", { name: "YAML", exact: true }).click();
+    await fmtInput.fill("# k8s manifest\napiVersion: v1\nkind: Service\n---\napiVersion: apps/v1\nkind: Deployment\n");
+    await page.getByRole("button", { name: "들여쓰기 정돈", exact: true }).click();
+    await page.locator('[data-testid="formatter-warning"]').waitFor();
+    const multiDocOut = await page.locator('[data-testid="formatter-output"]').inputValue();
+    assert.match(multiDocOut, /kind: Service/);
+    assert.match(multiDocOut, /\n---\n/);
+    assert.match(multiDocOut, /kind: Deployment/);
     await page.getByRole("button", { name: "샘플 불러오기" }).click();
     await page.getByRole("button", { name: "들여쓰기 정돈", exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[data-testid="formatter-output"]')?.value.includes("name: Worklazy"));
@@ -241,16 +291,23 @@ try {
     await page.keyboard.press("Control+z");
     assert.equal(await leftArea.inputValue(), "첫 줄 ");
 
-    // CP949 file upload via direct drop on left panel!
-    const cp949Bytes = [0xc7, 0xd1, 0xb1, 0xdb, 0x20, 0xc5, 0xd7, 0xbd, 0xba, 0xc6, 0xae]; // "한글 테스트"
+    // CP949 file upload via direct drop on left panel + actual CP949 save + unrepresentable emoji rejection!
+    const cp949Bytes = [0xc7, 0xd1, 0xb1, 0xdb, 0x20, 0x94, 0xee]; // "한글 뷁"
     await page.evaluate((bytes) => {
       const dt = new DataTransfer();
       dt.items.add(new File([new Uint8Array(bytes)], "legacy-cp949.txt", { type: "text/plain" }));
       const zone = document.querySelector('[data-testid="text-compare-left"]').closest('[data-drag-over]');
       zone.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
     }, cp949Bytes);
-    await page.waitForFunction(() => document.querySelector('[data-testid="text-compare-left"]')?.value === "한글 테스트");
+    await page.waitForFunction(() => document.querySelector('[data-testid="text-compare-left"]')?.value === "한글 뷁");
     await page.locator('[data-drag-over] strong', { hasText: "CP949 / EUC-KR" }).waitFor();
+    const savedCp949 = await saveDownload(page, () => page.getByRole("button", { name: "TXT 저장" }).first().click(), "comparison-left.txt");
+    assert.deepEqual([...savedCp949], cp949Bytes);
+
+    // Adding an emoji and saving in CP949 must show an alert advising UTF-8 instead of silently saving UTF-8.
+    await leftArea.fill("한글 뷁 😀");
+    await page.getByRole("button", { name: "TXT 저장" }).first().click();
+    await page.locator('[role="alert"]', { hasText: "UTF-8" }).waitFor();
 
     // Reset -> Sample compare -> Presets (timestamps + UUID/hash) turn timestamp/UUID-only diffs into ignored!
     await page.locator('[data-testid="text-compare-reset"]').click();

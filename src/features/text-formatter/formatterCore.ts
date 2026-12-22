@@ -1,6 +1,6 @@
 import { XMLBuilder, XMLParser, XMLValidator } from "fast-xml-parser";
 
-import { formatYaml, YamlError } from "./yamlCore.ts";
+import { formatYamlWithMeta, YamlError } from "./yamlCore.ts";
 
 export class FormatterError extends Error {
   readonly line?: number;
@@ -135,9 +135,15 @@ export function formatJsonText(text: string, mode: "pretty" | "minify", indent: 
   return { result: JSON.stringify(value, null, mode === "pretty" ? indent : 0), warning };
 }
 
-export function formatYamlText(text: string, mode: "pretty" | "minify", indent: number, korean: boolean): string {
+export function formatYamlText(text: string, mode: "pretty" | "minify", indent: number, korean: boolean): { result: string; warning: string } {
   try {
-    return formatYaml(text, mode, indent);
+    const formatted = formatYamlWithMeta(text, mode, indent);
+    const warning = formatted.hasComments
+      ? korean
+        ? "입력 YAML의 주석(#)은 포맷 과정에서 보존되지 않습니다. 주석이 필요하면 원본을 따로 보관하세요."
+        : "Comments (#) in the input YAML are not preserved during formatting. Keep the original if you need the comments."
+      : "";
+    return { result: formatted.result, warning };
   } catch (error) {
     if (error instanceof YamlError) {
       const message = korean
@@ -162,7 +168,12 @@ export function sortJsonKeysDeep(value: unknown): unknown {
     const record = value as Record<string, unknown>;
     const sorted: Record<string, unknown> = {};
     for (const key of Object.keys(record).sort((a, b) => a.localeCompare(b, "en"))) {
-      sorted[key] = sortJsonKeysDeep(record[key]);
+      Object.defineProperty(sorted, key, {
+        value: sortJsonKeysDeep(record[key]),
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
     }
     return sorted;
   }
