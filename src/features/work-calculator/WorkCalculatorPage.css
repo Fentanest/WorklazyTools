@@ -182,3 +182,53 @@
 }
 
 .work-date-error { min-height: 18px; }
+
+.work-hr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+.work-leave-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 12px; }
+.work-leave-stats > div { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--background); }
+.work-leave-stats dt { font-size: 12px; color: var(--muted-foreground); }
+.work-leave-stats dd { margin: 4px 0 0; font-size: 20px; font-weight: 700; }
+.work-leave-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: start; }
+.work-leave-fields .work-date-field:first-child { grid-column: 1; }
+.work-leave-quick { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.work-quick-button, .work-preset-button, .work-export-button, .work-link-button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: center; }
+.work-quick-button, .work-preset-button { background: var(--muted); color: var(--foreground); }
+.work-export-button, .work-link-button { background: var(--primary); color: var(--primary-foreground); text-decoration: none; }
+.work-link-button { margin-top: 12px; min-height: 40px; }
+.work-export-button:disabled { opacity: .45; cursor: not-allowed; }
+.work-link-button:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.work-leave-result-values { margin-top: 12px; }
+.work-leave-result-values dd strong { font-size: 16px; }
+.work-offset-presets { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.work-offset-presets h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+.work-preset-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.work-preset-result { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--brand-soft, var(--muted)); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.work-preset-result p { margin-top: 3px; }
+.work-promotion-basis { margin: 10px 0 4px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.work-promotion-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.work-promotion-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); font-size: 12px; }
+.work-promotion-copy { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.work-promotion-copy span { color: var(--muted-foreground); }
+.work-status-badge { flex-shrink: 0; display: inline-flex; align-items: center; min-height: 24px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.work-status-upcoming { background: var(--muted); color: var(--foreground); outline: 1px solid var(--border); }
+.work-status-active { background: var(--brand-soft, var(--muted)); color: var(--foreground); outline: 1px solid var(--primary); }
+.work-status-passed { background: var(--card); color: var(--foreground); outline: 1px solid var(--muted-foreground); }
+.work-vacation-tools { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: grid; gap: 14px; }
+.work-ics-export { display: grid; gap: 6px; justify-items: start; }
+.work-golden h3 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.work-golden-year { max-width: 140px; margin-top: 8px; }
+.work-golden-list { display: grid; gap: 6px; margin-top: 10px; }
+.work-golden-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12px; min-width: 0; }
+.work-golden-copy { display: grid; gap: 2px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.work-golden-copy span { color: var(--muted-foreground); }
+.work-golden-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.work-golden-actions .work-add-button { min-height: 36px; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+@media (max-width: 1100px) {
+ .work-hr-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+ .work-hr-grid { gap: 12px; }
+ .work-leave-fields { grid-template-columns: minmax(0, 1fr); }
+ .work-quick-button, .work-preset-button, .work-export-button, .work-link-button, .work-golden-actions .work-add-button { min-height: 44px; }
+ .work-promotion-list li { flex-direction: column; align-items: flex-start; }
+}
