@@ -1,4 +1,4 @@
-import type { AudioDocumentData } from "./types";
+import type { AudioDocumentData, AudioExportFormat } from "./types";
 
 export function audioBufferToDocument(buffer: AudioBuffer, sourceName: string): AudioDocumentData {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index).slice());
@@ -20,7 +20,7 @@ export function formatAudioTime(seconds: number) {
   return `${pad(hours, 2)}:${pad(minutes, 2)}:${pad(wholeSeconds, 2)}.${pad(milliseconds, 3)}`;
 }
 
-export function createAudioFileName(sourceName: string, extension: "wav" | "mp3", suffix: string) {
+export function createAudioFileName(sourceName: string, extension: AudioExportFormat, suffix: string) {
   const base = sourceName.replace(/\.[^.]+$/, "").trim().replace(/[\\/:*?"<>|]+/g, "-") || "worklazy-audio";
   return `${base}-${suffix}.${extension}`;
 }
