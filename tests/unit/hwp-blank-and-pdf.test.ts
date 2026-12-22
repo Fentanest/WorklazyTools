@@ -101,7 +101,7 @@ for (const language of ["ko", "en"] as const) {
       assert.match(pdf.textContent ?? "", new RegExp(harness.locale.printPdf));
       await React.act(async () => { pdf.click(); await harness.tick(); });
       assert.deepEqual(JSON.parse(JSON.stringify(harness.commands[1])), { id: "file:print-to-pdf", options: { allowDialog: true } });
-      assert.equal(harness.dom.window.document.querySelector("[role=alert]"), null);
+      assert.equal(harness.dom.window.document.querySelector("[role=alert]") === null, true);
     } finally {
       await harness.restore();
     }
@@ -133,7 +133,7 @@ test("HWP blank document creation fails and stays on landing when file:new-doc r
     const newDoc = harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement;
     harness.progressEvents.length = 0;
     await React.act(async () => { newDoc.click(); await harness.tick(); });
-    assert.equal(harness.dom.window.document.querySelector("[data-testid=hwp-focus-actions]"), null, "must not enter focus editor on command failure");
+    assert.equal(harness.dom.window.document.querySelector("[data-testid=hwp-focus-actions]") === null, true, "must not enter focus editor on command failure");
     assert.ok(harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]"), "landing entry must remain visible");
     assert.equal((harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement).disabled, false);
     assert.equal(harness.progressEvents.some(event => event.kind === "succeed"), false, "must not report success on { ok: false }");
@@ -152,7 +152,7 @@ test("HWP blank document creation fails and stays on landing when file:new-doc r
     const newDoc = harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement;
     harness.progressEvents.length = 0;
     await React.act(async () => { newDoc.click(); await harness.tick(); });
-    assert.equal(harness.dom.window.document.querySelector("[data-testid=hwp-focus-actions]"), null, "must not enter focus editor on command rejection");
+    assert.equal(harness.dom.window.document.querySelector("[data-testid=hwp-focus-actions]") === null, true, "must not enter focus editor on command rejection");
     assert.ok(harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]"), "landing entry must remain visible");
     assert.equal((harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement).disabled, false);
     assert.equal(harness.progressEvents.some(event => event.kind === "succeed"), false, "must not report success on rejection");
