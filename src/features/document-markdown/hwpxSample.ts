@@ -73,11 +73,13 @@ function paragraph(paraPrId: number, styleId: number, text: string, charPrId = 0
 
 function tableCell(row: number, col: number, contentXml: string) {
   return '<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0">'
+    + '<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">'
+    + `<hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0">${contentXml}</hp:run></hp:p>`
+    + '</hp:subList>'
     + '<hp:cellAddr colAddr="' + col + '" rowAddr="' + row + '"/>'
     + '<hp:cellSpan colSpan="1" rowSpan="1"/>'
     + '<hp:cellSz width="21260" height="1200"/>'
     + '<hp:cellMargin left="510" right="510" top="141" bottom="141"/>'
-    + `<hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0">${contentXml}</hp:run></hp:p>`
     + '</hp:tc>';
 }
 
@@ -115,7 +117,7 @@ function sectionXml(language: "ko" | "en") {
     + '</hp:secPr></hp:run>'
     + `<hp:run charPrIDRef="1"><hp:t>${escapeXml(copy.title)}</hp:t></hp:run></hp:p>`;
   const table = '<hp:p paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
-    + '<hp:run charPrIDRef="0"><hp:ctrl><hp:tbl rowCnt="2" colCnt="2" repeatHeader="0">'
+    + '<hp:run charPrIDRef="0"><hp:tbl id="1" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="NONE" repeatHeader="0" rowCnt="2" colCnt="2" cellSpacing="0" borderFillIDRef="1" noAdjust="0">'
     + '<hp:tr>'
     + tableCell(0, 0, `<hp:t>${escapeXml(copy.headerCell)}</hp:t>`)
     + tableCell(0, 1, `<hp:t>${escapeXml(copy.valueCell)}</hp:t>`)
@@ -124,7 +126,7 @@ function sectionXml(language: "ko" | "en") {
     + tableCell(1, 0, `<hp:t>${escapeXml(copy.firstLine)}</hp:t><hp:lineBreak/><hp:t>${escapeXml(copy.secondLine)}</hp:t>`)
     + tableCell(1, 1, '<hp:t>42</hp:t>')
     + '</hp:tr>'
-    + '</hp:tbl></hp:ctrl></hp:run></hp:p>';
+    + '</hp:tbl></hp:run></hp:p>';
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + `<hs:sec ${HWPML_NS}>`
     + firstParagraph

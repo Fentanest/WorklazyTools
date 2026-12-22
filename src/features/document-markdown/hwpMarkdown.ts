@@ -166,29 +166,95 @@ function readDefinitions(headerXml: string | undefined): HwpxDefinitions {
   return definitions;
 }
 
-function readCellText(cell: XmlElement): string {
-  const paragraphs = childElements(cell, "p");
-  const texts = paragraphs.map(paragraph => {
-    let text = "";
-    const visit = (node: XmlNode) => {
-      for (let child = node.firstChild; child; child = child.nextSibling) {
-        if (child.nodeType === 3 || child.nodeType === 4) {
-          text += (child as unknown as { data?: string }).data ?? child.nodeValue ?? "";
-          continue;
-        }
-        if (child.nodeType !== 1) continue;
-        const name = localNameOf(child);
-        if (name === "tbl") continue;
-        if (name === "tab") { text += " "; continue; }
-        if (name === "linebreak") { text += "\n"; continue; }
-        if (name === "nbspace" || name === "nbsp") { text += " "; continue; }
-        if (name.startsWith("markpen")) continue;
-        visit(child);
+const BLOCKED_PARAGRAPH_ELEMENTS = new Set([
+  "shapecomment",
+  "header",
+  "footer",
+  "masterpage",
+  "secpr",
+  "linesegarray",
+  "footnote",
+  "endnote",
+]);
+
+type ParagraphPiece =
+  | { kind: "text"; text: string; firstCharPrId?: string }
+  | { kind: "table"; element: XmlElement };
+
+function appendTextWithinElement(element: XmlElement, append: (value: string) => void) {
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3 || child.nodeType === 4) {
+        append((child as unknown as { data?: string }).data ?? child.nodeValue ?? "");
+        continue;
       }
-    };
-    visit(paragraph);
-    return normalizeInlineText(text);
-  }).filter(Boolean);
+      if (child.nodeType !== 1) continue;
+      const name = localNameOf(child);
+      if (name === "tab") { append(" "); continue; }
+      if (name === "linebreak") { append("\n"); continue; }
+      if (name === "nbspace" || name === "nbsp") { append(" "); continue; }
+      if (name === "tbl" || BLOCKED_PARAGRAPH_ELEMENTS.has(name) || name.startsWith("markpen")) continue;
+      visit(child);
+    }
+  };
+  visit(element);
+}
+
+/** Collects body text only from hp:t (plus tab/lineBreak/nbSpace) and separates hp:tbl controls. */
+function readParagraphPieces(paragraph: XmlElement): ParagraphPiece[] {
+  const pieces: ParagraphPiece[] = [];
+  let buffer = "";
+  let firstCharPrId: string | undefined;
+  const append = (value: string) => { buffer += value; };
+  const flush = () => {
+    const text = normalizeInlineText(buffer);
+    buffer = "";
+    if (text) pieces.push({ kind: "text", text, firstCharPrId });
+  };
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      // Indentation/whitespace text nodes between OWPML elements are not body text.
+      if (child.nodeType !== 1) continue;
+      const element = child as XmlElement;
+      const name = localNameOf(element);
+      if (name === "t") { appendTextWithinElement(element, append); continue; }
+      if (name === "tbl") { flush(); pieces.push({ kind: "table", element }); continue; }
+      if (BLOCKED_PARAGRAPH_ELEMENTS.has(name)) continue;
+      if (name === "tab") { append(" "); continue; }
+      if (name === "linebreak") { append("\n"); continue; }
+      if (name === "nbspace" || name === "nbsp") { append(" "); continue; }
+      if (name.startsWith("markpen")) continue;
+      if (name === "run" && !firstCharPrId) firstCharPrId = attribute(element, "charPrIDRef", "charPrIdRef", "charPrID");
+      visit(element);
+    }
+  };
+  visit(paragraph);
+  flush();
+  return pieces;
+}
+
+function cellParagraphs(cell: XmlElement): XmlElement[] {
+  const paragraphs: XmlElement[] = [];
+  for (const child of childElements(cell)) {
+    const name = localNameOf(child);
+    if (name === "p") {
+      paragraphs.push(child);
+      continue;
+    }
+    if (name === "sublist") {
+      for (const subChild of childElements(child)) {
+        if (localNameOf(subChild) === "p") paragraphs.push(subChild);
+      }
+    }
+  }
+  return paragraphs;
+}
+
+function readCellText(cell: XmlElement): string {
+  const texts = cellParagraphs(cell).map(paragraph => readParagraphPieces(paragraph)
+    .flatMap(piece => piece.kind === "text" ? [piece.text] : [])
+    .join("\n"))
+    .filter(Boolean);
   return texts.join("\n");
 }
 
@@ -226,38 +292,14 @@ function readTable(table: XmlElement): string[][] | undefined {
 }
 
 function collectParagraphContent(paragraph: XmlElement, definitions: HwpxDefinitions, blocks: MarkdownBlock[]) {
-  const textItems: string[] = [];
-  let firstCharPrId: string | undefined;
-  const flushText = () => {
-    const combined = normalizeInlineText(textItems.join(""));
-    textItems.length = 0;
-    if (!combined) return;
-    blocks.push(resolveTextBlock(paragraph, combined, firstCharPrId, definitions));
-  };
-  const visit = (node: XmlNode) => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 3 || child.nodeType === 4) {
-        textItems.push((child as unknown as { data?: string }).data ?? child.nodeValue ?? "");
-        continue;
-      }
-      if (child.nodeType !== 1) continue;
-      const name = localNameOf(child);
-      if (name === "tbl") {
-        flushText();
-        const rows = readTable(child as XmlElement);
-        if (rows) blocks.push({ type: "table", rows });
-        continue;
-      }
-      if (name === "tab") { textItems.push(" "); continue; }
-      if (name === "linebreak") { textItems.push("\n"); continue; }
-      if (name === "nbspace" || name === "nbsp") { textItems.push(" "); continue; }
-      if (name.startsWith("markpen")) continue;
-      if (name === "run" && !firstCharPrId) firstCharPrId = attribute(child as XmlElement, "charPrIDRef", "charPrIdRef", "charPrID");
-      visit(child);
+  for (const piece of readParagraphPieces(paragraph)) {
+    if (piece.kind === "table") {
+      const rows = readTable(piece.element);
+      if (rows) blocks.push({ type: "table", rows });
+      continue;
     }
-  };
-  visit(paragraph);
-  flushText();
+    blocks.push(resolveTextBlock(paragraph, piece.text, piece.firstCharPrId, definitions));
+  }
 }
 
 function resolveTextBlock(paragraph: XmlElement, text: string, firstCharPrId: string | undefined, definitions: HwpxDefinitions): MarkdownBlock {

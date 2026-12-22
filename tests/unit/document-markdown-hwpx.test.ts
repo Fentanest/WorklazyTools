@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from "@zip.js/zip.js";
 import { parseHwpxToMarkdown } from "../../src/features/document-markdown/hwpMarkdown.ts";
@@ -48,10 +49,11 @@ function paragraph(paraPrId: string, styleId: string, contentOrText: string, cha
 
 function tableFixture() {
   const cell = (row: number, col: number, spans: { rowSpan?: number; colSpan?: number }, content: string) =>
-    `<hp:tc><hp:cellAddr colAddr="${col}" rowAddr="${row}"/>`
-    + `<hp:cellSpan colSpan="${spans.colSpan ?? 1}" rowSpan="${spans.rowSpan ?? 1}"/>`
-    + `<hp:p><hp:run charPrIDRef="0">${content}</hp:run></hp:p></hp:tc>`;
-  return `<hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:ctrl><hp:tbl rowCnt="3" colCnt="3">`
+    `<hp:tc><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">`
+    + `<hp:p><hp:run charPrIDRef="0">${content}</hp:run></hp:p></hp:subList>`
+    + `<hp:cellAddr colAddr="${col}" rowAddr="${row}"/>`
+    + `<hp:cellSpan colSpan="${spans.colSpan ?? 1}" rowSpan="${spans.rowSpan ?? 1}"/></hp:tc>`;
+  return `<hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:tbl rowCnt="3" colCnt="3">`
     + "<hp:tr>"
     + cell(0, 0, { colSpan: 2 }, "<hp:t>항목 | 구분</hp:t>")
     + cell(0, 2, {}, "<hp:t>값</hp:t>")
@@ -61,7 +63,7 @@ function tableFixture() {
     + cell(1, 2, {}, "<hp:t>42</hp:t>")
     + "</hp:tr><hp:tr>"
     + cell(2, 2, {}, "<hp:t>끝</hp:t>")
-    + "</hp:tr></hp:tbl></hp:ctrl></hp:run></hp:p>";
+    + "</hp:tr></hp:tbl></hp:run></hp:p>";
 }
 
 test("HWPX parser converts headings, paragraphs, lists and rectangular GFM tables in document order", async () => {
@@ -102,6 +104,71 @@ test("HWPX parser converts headings, paragraphs, lists and rectangular GFM table
     assert.equal(/[\r\n]/.test(line.slice(1, -1).replace(/<br>/g, "")), false);
   }
   assert.ok(markdown.indexOf("둘째 섹션 문단") > markdown.indexOf("끝"));
+});
+
+test("HWPX parser ignores OWPML metadata and indentation whitespace outside hp:t", async () => {
+  const section = `<?xml version="1.0" encoding="UTF-8"?>
+<hs:sec ${NS}>
+  <hp:p paraPrIDRef="0" styleIDRef="0">
+    <hp:run charPrIDRef="0"><hp:t>본문 텍스트</hp:t></hp:run>
+    <hp:linesegarray><hp:lineseg textpos="0" vertpos="0"/></hp:linesegarray>
+    <hp:shapeComment>그림 설명 SHAPE_COMMENT_LEAK</hp:shapeComment>
+    <hp:secPr><hp:pagePr><hp:margin header="4252"/></hp:pagePr></hp:secPr>
+    <hp:header><hp:p><hp:run><hp:t>HEADER_LEAK</hp:t></hp:run></hp:p></hp:header>
+    <hp:footer><hp:p><hp:run><hp:t>FOOTER_LEAK</hp:t></hp:run></hp:p></hp:footer>
+    <hp:masterPage><hp:p><hp:run><hp:t>MASTER_LEAK</hp:t></hp:run></hp:p></hp:masterPage>
+    <hp:footNote><hp:p><hp:run><hp:t>FOOTNOTE_LEAK</hp:t></hp:run></hp:p></hp:footNote>
+    <hp:endNote><hp:p><hp:run><hp:t>ENDNOTE_LEAK</hp:t></hp:run></hp:p></hp:endNote>
+  </hp:p>
+  <hp:p paraPrIDRef="0" styleIDRef="0">
+    <hp:run charPrIDRef="0"><hp:t>탭</hp:t><hp:tab/><hp:t>구분</hp:t><hp:lineBreak/><hp:t>둘째 줄</hp:t></hp:run>
+  </hp:p>
+</hs:sec>`;
+  const bytes = await makeHwpx({ "Contents/header.xml": testHeader, "Contents/section0.xml": section });
+  const markdown = await parseHwpxToMarkdown(bytes);
+  assert.equal(markdown, "본문 텍스트\n\n탭 구분\n둘째 줄");
+  for (const leaked of ["SHAPE_COMMENT_LEAK", "HEADER_LEAK", "FOOTER_LEAK", "MASTER_LEAK", "FOOTNOTE_LEAK", "ENDNOTE_LEAK"]) {
+    assert.equal(markdown.includes(leaked), false, leaked);
+  }
+});
+
+test("HWPX parser reads both tc/subList and direct tc paragraphs without cell metadata leakage", async () => {
+  const section = `<?xml version="1.0" encoding="UTF-8"?><hs:sec ${NS}>`
+    + '<hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:tbl rowCnt="1" colCnt="2"><hp:tr>'
+    + '<hp:tc><hp:p><hp:run><hp:t>직계</hp:t></hp:run><hp:shapeComment>CELL_COMMENT_LEAK</hp:shapeComment></hp:p></hp:tc>'
+    + '<hp:tc><hp:subList><hp:p><hp:run><hp:t>하위목록</hp:t></hp:run></hp:p></hp:subList><hp:cellAddr colAddr="1" rowAddr="0"/></hp:tc>'
+    + '</hp:tr></hp:tbl></hp:run></hp:p></hs:sec>';
+  const markdown = await parseHwpxToMarkdown(await makeHwpx({
+    "Contents/header.xml": testHeader,
+    "Contents/section0.xml": section,
+  }));
+  assert.equal(markdown, "| 직계 | 하위목록 |\n| --- | --- |");
+});
+
+test("rhwp-exported HWPX table (subList cells) converts without data loss", async () => {
+  const [{ default: initRhwp, HwpDocument }, wasm] = await Promise.all([
+    import("@rhwp/core"),
+    readFile(new URL("../../node_modules/@rhwp/core/rhwp_bg.wasm", import.meta.url)),
+  ]);
+  await initRhwp({ module_or_path: wasm });
+  const doc = HwpDocument.createEmpty();
+  try {
+    doc.insertText(0, 0, 0, "표 문서");
+    doc.applyCharFormat(0, 0, 0, doc.getParagraphLength(0, 0), JSON.stringify({ fontSize: 1100 }));
+    doc.applyParaFormat(0, 0, JSON.stringify({ alignment: "left", lineSpacing: 160, lineSpacingType: "Percent" }));
+    const next = doc.getParagraphCount(0);
+    JSON.parse(doc.insertParagraph(0, next));
+    const table = JSON.parse(doc.createTable(0, next, 0, 2, 2));
+    const cells = ["항목 | 값", "수량", "테스트", "42"];
+    cells.forEach((text, index) => doc.insertTextInCell(0, table.paraIdx, table.controlIdx, index, 0, 0, text));
+    const bytes = doc.exportHwpx();
+    const markdown = await parseHwpxToMarkdown(bytes);
+    assert.match(markdown, /표 문서/);
+    assert.match(markdown, /\| 항목 \\\| 값 \| 수량 \|/);
+    assert.match(markdown, /\| 테스트 \| 42 \|/);
+  } finally {
+    doc.free();
+  }
 });
 
 test("HWPX parser rejects encrypted manifests and OLE containers as ENCRYPTED", async () => {
