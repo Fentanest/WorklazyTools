@@ -60,7 +60,7 @@ export async function createGeneratorStorage(platform: GeneratorStoragePlatform 
     availableBytes: estimate?.quota === undefined ? undefined : Math.max(0, estimate.quota - (estimate.usage ?? 0)),
     write(key, blob) {
       return own((async () => {
-        if (cleared || keys.has(key) || !/^row-\d+$/.test(key)) throw new GeneratorError('STORAGE_WRITE');
+        if (cleared || keys.has(key) || !/^row-\d+(?:\.(?:docx|pdf))?$/.test(key)) throw new GeneratorError('STORAGE_WRITE');
         let writable: FileSystemWritableFileStream | undefined;
         try {
           const file = await run.getFileHandle(key, {create: true});
