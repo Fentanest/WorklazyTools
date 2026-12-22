@@ -276,7 +276,10 @@ export function HwpEditorPage() {
     try {
       const editor = await getEditor();
       if (generation !== openGeneration.current) return false;
-      await editor.commands.execute("file:new-doc", {}, { allowDialog: false }).catch(() => ({ ok: false }));
+      const result = await editor.commands.execute("file:new-doc", {}, { allowDialog: false });
+      if (!result || !result.ok) {
+        throw new Error(result?.message || result?.reason || progressT("hwpEditor.operationError"));
+      }
       if (generation !== openGeneration.current) return false;
       const [count, saveState] = await Promise.all([
         editor.pageCount().catch(() => 1),

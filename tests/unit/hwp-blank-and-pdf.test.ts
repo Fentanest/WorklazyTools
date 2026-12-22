@@ -8,7 +8,13 @@ import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
 
-function loadHwpPage(language: "ko" | "en", printResult: { ok: boolean }) {
+type CommandMockResult = { ok: true } | { ok: false; reason: string; message?: string } | Error;
+
+function loadHwpPage(
+  language: "ko" | "en",
+  printResult: CommandMockResult,
+  newDocResult: CommandMockResult = { ok: true },
+) {
   const dom = new JSDOM("<div id='root'></div>", { url: `https://example.test/${language}/tools/hwp-editor` });
   const saved = new Map(["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries({ window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })) {
@@ -17,7 +23,16 @@ function loadHwpPage(language: "ko" | "en", printResult: { ok: boolean }) {
   const locale = JSON.parse(readFileSync(`src/locales/${language}/features.json`, "utf8")).hwpEditor;
   const t = (key: string) => locale[key.replace(/^hwpEditor\./, "")] ?? key;
   const i18n = { t, resolvedLanguage: language };
-  const progress = { status: "idle", message: "", logs: [], start() {}, succeed() {}, fail() {}, reset() {} };
+  const progressEvents: Array<{ kind: "start" | "succeed" | "fail"; message: string }> = [];
+  const progress = {
+    status: "idle",
+    message: "",
+    logs: [],
+    start(message: string) { this.status = "running"; this.message = message; progressEvents.push({ kind: "start", message }); },
+    succeed(message: string) { this.status = "success"; this.message = message; progressEvents.push({ kind: "succeed", message }); },
+    fail(message: string) { this.status = "error"; this.message = message; progressEvents.push({ kind: "fail", message }); },
+    reset() { this.status = "idle"; this.message = ""; },
+  };
   const commands: Array<{ id: string; options?: Record<string, unknown> }> = [];
   const forwarded = new Set(["role", "aria-live", "className", "id", "tabIndex"]);
   const box = ({ children, ...props }: any) => React.createElement("div", Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith("data-") || forwarded.has(key))), children);
@@ -40,7 +55,9 @@ function loadHwpPage(language: "ko" | "en", printResult: { ok: boolean }) {
       element: dom.window.document.createElement("iframe"),
       commands: { execute: async (cmd: string, _params: unknown, options?: Record<string, unknown>) => {
         commands.push({ id: cmd, options });
-        return cmd === "file:print-to-pdf" ? printResult : { ok: true };
+        const outcome = cmd === "file:print-to-pdf" ? printResult : cmd === "file:new-doc" ? newDocResult : { ok: true as const };
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
       } },
       async pageCount() { return 1; },
       async getHmlSaveState() { return { hmlSavable: true, blockers: [] }; },
@@ -63,7 +80,7 @@ function loadHwpPage(language: "ko" | "en", printResult: { ok: boolean }) {
       else Reflect.deleteProperty(globalThis, key);
     }
   };
-  return { dom, commands, tick, root, restore, Component: context.exports.HwpEditorPage as React.ComponentType, locale, progress };
+  return { dom, commands, tick, root, restore, Component: context.exports.HwpEditorPage as React.ComponentType, locale, progress, progressEvents };
 }
 
 for (const language of ["ko", "en"] as const) {
@@ -92,7 +109,7 @@ for (const language of ["ko", "en"] as const) {
 }
 
 test("HWP PDF print failure reports an alert without swallowing the error", async () => {
-  const harness = loadHwpPage("ko", { ok: false });
+  const harness = loadHwpPage("ko", { ok: false, reason: "print-unavailable" });
   try {
     await React.act(async () => { harness.root.render(React.createElement(harness.Component)); await harness.tick(); });
     await React.act(async () => {
@@ -105,6 +122,44 @@ test("HWP PDF print failure reports an alert without swallowing the error", asyn
     });
     assert.match(harness.dom.window.document.querySelector("[role=alert]")?.textContent ?? "", /PDF 인쇄를 시작하지 못했습니다/);
   } finally {
-    harness.restore();
+    await harness.restore();
+  }
+});
+
+test("HWP blank document creation fails and stays on landing when file:new-doc returns { ok: false }", async () => {
+  const harness = loadHwpPage("ko", { ok: true }, { ok: false, reason: "unsaved-changes" });
+  try {
+    await React.act(async () => { harness.root.render(React.createElement(harness.Component)); await harness.tick(); });
+    const newDoc = harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement;
+    harness.progressEvents.length = 0;
+    await React.act(async () => { newDoc.click(); await harness.tick(); });
+    assert.equal(harness.dom.window.document.querySelector("[data-testid=hwp-focus-actions]"), null, "must not enter focus editor on command failure");
+    assert.ok(harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]"), "landing entry must remain visible");
+    assert.equal((harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement).disabled, false);
+    assert.equal(harness.progressEvents.some(event => event.kind === "succeed"), false, "must not report success on { ok: false }");
+    const failure = harness.progressEvents.find(event => event.kind === "fail");
+    assert.ok(failure, "must call progress.fail when file:new-doc returns { ok: false }");
+    assert.equal(failure.message, harness.locale.unsavedError);
+  } finally {
+    await harness.restore();
+  }
+});
+
+test("HWP blank document creation fails and stays on landing when file:new-doc rejects", async () => {
+  const harness = loadHwpPage("en", { ok: true }, new Error("studio connection timeout"));
+  try {
+    await React.act(async () => { harness.root.render(React.createElement(harness.Component)); await harness.tick(); });
+    const newDoc = harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement;
+    harness.progressEvents.length = 0;
+    await React.act(async () => { newDoc.click(); await harness.tick(); });
+    assert.equal(harness.dom.window.document.querySelector("[data-testid=hwp-focus-actions]"), null, "must not enter focus editor on command rejection");
+    assert.ok(harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]"), "landing entry must remain visible");
+    assert.equal((harness.dom.window.document.querySelector("[data-testid=hwp-new-doc]") as HTMLButtonElement).disabled, false);
+    assert.equal(harness.progressEvents.some(event => event.kind === "succeed"), false, "must not report success on rejection");
+    const failure = harness.progressEvents.find(event => event.kind === "fail");
+    assert.ok(failure, "must call progress.fail when file:new-doc rejects");
+    assert.equal(failure.message, harness.locale.connectionError);
+  } finally {
+    await harness.restore();
   }
 });
