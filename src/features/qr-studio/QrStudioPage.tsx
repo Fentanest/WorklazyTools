@@ -618,8 +618,8 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
               </div>
             </UtilitySectionCard>
             <UtilitySectionCard title={t("qr.preview")}>
-              <div className="grid aspect-square w-full place-items-center rounded-2xl border border-border bg-muted/45 p-4" data-testid="qr-preview" data-ready={qrReady} style={transparent ? CHECKERBOARD_STYLE : undefined}>
-                <canvas className={`block h-full w-full max-w-full rounded-xl object-contain shadow-sm ${transparent ? "" : "bg-white"}`} ref={canvasRef} />
+              <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border border-border bg-muted/45 p-4" data-testid="qr-preview" data-ready={qrReady} style={transparent ? CHECKERBOARD_STYLE : undefined}>
+                <canvas className={`block aspect-square h-auto w-full max-w-full rounded-xl object-contain shadow-sm ${transparent ? "" : "bg-white"}`} ref={canvasRef} />
               </div>
               <div className="mt-3" data-testid="qr-verify-badge" aria-live="polite" data-status={qrReady ? verify.status : "idle"} role="status">
                 {qrReady && verify.status === "verified" && (
