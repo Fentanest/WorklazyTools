@@ -1,13 +1,14 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { Braces, CodeXml, Copy, Database, Minimize2, WandSparkles } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Braces, CodeXml, Copy, Database, Download, FileCode2, Minimize2, RefreshCw, Send, WandSparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SqlLanguage } from "sql-formatter";
 
 import { PrivacyBanner } from "../../components/PrivacyBanner";
-import { PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui";
+import { FileDropZone, PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
+import { useMemoryHandoff } from "../../components/AppShell";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
@@ -19,8 +20,28 @@ import {
   UtilitySelect,
   UtilityTextarea,
 } from "../../components/UtilitySurface";
+import { escapeJsonString, jsonErrorPosition, sortJsonKeysDeep, unescapeJsonString } from "./formatterCore";
+import { JsonTreeView } from "./JsonTreeView";
 
-type FormatKind = "json" | "sql" | "xml";
+type FormatKind = "json" | "sql" | "xml" | "yaml";
+type Mode = "pretty" | "minify";
+interface SyntaxErrorInfo { message: string; line?: number; column?: number; }
+
+const SAMPLES: Record<FormatKind, string> = {
+  json: '{"name":"Worklazy","items":[{"id":1,"tags":["fast","local"]}],"active":true}',
+  sql: "select id, name from tools where enabled = true order by name;",
+  xml: '<tools><tool id="1"><name>Worklazy</name></tool></tools>',
+  yaml: "name: Worklazy\nversion: 1\nitems:\n  - id: 1\n    label: local\n  - id: 2\n    label: private\n",
+};
+const SAVE_EXTENSIONS = ["json", "sql", "xml", "yaml"] as const;
+
+function kindFromName(name: string): FormatKind {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  if (extension === "sql") return "sql";
+  if (extension === "xml") return "xml";
+  if (extension === "yaml" || extension === "yml") return "yaml";
+  return "json";
+}
 
 export function TextFormatterPage() {
   const { t, i18n } = useTranslation(["features", "common"]);
@@ -30,14 +51,16 @@ export function TextFormatterPage() {
   const [indent, setIndent] = useState(2);
   const [dialect, setDialect] = useState<SqlLanguage>("sql");
   const [warning, setWarning] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<SyntaxErrorInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dropFiles, setDropFiles] = useState<File[]>([]);
   const [initializationError, setInitializationError] = useState<unknown>();
   const workerRef = useRef<Worker | undefined>(undefined);
+  const sender = useMemoryHandoff();
   useEffect(() => () => workerRef.current?.terminate(), []);
 
-  const execute = (mode: "pretty" | "minify") => {
-    workerRef.current?.terminate(); setBusy(true); setError(""); setWarning("");
+  const execute = (mode: Mode, source = input, nextKind = kind) => {
+    workerRef.current?.terminate(); setBusy(true); setError(null); setWarning("");
     let worker: Worker;
     try {
       worker = new Worker(new URL("./text-formatter.worker.ts", import.meta.url), { type: "module" });
@@ -49,13 +72,105 @@ export function TextFormatterPage() {
     workerRef.current = worker;
     worker.onmessage = (event) => {
       if (event.data.type === "result") { setOutput(event.data.result); setWarning(event.data.warning || ""); }
-      else setError(event.data.message);
+      else setError({ message: event.data.message, line: event.data.line, column: event.data.column });
       setBusy(false); worker.terminate(); if (workerRef.current === worker) workerRef.current = undefined;
     };
-    worker.onerror = worker.onmessageerror = () => { setBusy(false); setError(t("common:recovery.operationFailed")); worker.terminate(); if (workerRef.current === worker) workerRef.current = undefined; };
-    try { worker.postMessage({ kind, mode, text: input, indent, dialect, language: i18n.language }); } catch (reason) {
+    worker.onerror = worker.onmessageerror = () => { setBusy(false); setError({ message: t("common:recovery.operationFailed") }); worker.terminate(); if (workerRef.current === worker) workerRef.current = undefined; };
+    try { worker.postMessage({ kind: nextKind, mode, text: source, indent, dialect, language: i18n.language }); } catch (reason) {
       worker.terminate(); workerRef.current = undefined; setBusy(false); setInitializationError(reason);
     }
+  };
+
+  const loadTextFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const nextKind = kindFromName(file.name);
+      setKind(nextKind);
+      setInput(text);
+      setDropFiles([file]);
+      setOutput(""); setWarning(""); setError(null);
+    } catch {
+      setError({ message: t("features:formatter.workerError") });
+    }
+  };
+
+  const loadSample = () => {
+    setInput(SAMPLES[kind]);
+    setDropFiles([]);
+    setOutput(""); setWarning(""); setError(null);
+  };
+
+  const download = (extension: string) => {
+    const mime = extension === "json" ? "application/json" : extension === "xml" ? "application/xml" : extension === "yaml" ? "text/yaml" : "text/plain";
+    const url = URL.createObjectURL(new Blob([output], { type: `${mime};charset=utf-8` }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `worklazy.${extension}`;
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
+  const jumpToError = () => {
+    const element = document.querySelector('[data-testid="formatter-input"]') as HTMLTextAreaElement | null;
+    if (!element || error?.line === undefined) return;
+    const line = Math.max(1, error.line);
+    const column = Math.max(1, error.column ?? 1);
+    const lines = input.split("\n");
+    let offset = 0;
+    for (let index = 0; index < Math.min(line - 1, lines.length); index += 1) offset += lines[index].length + 1;
+    offset += Math.min(column - 1, lines[line - 1]?.length ?? 0);
+    element.focus();
+    element.setSelectionRange(offset, offset);
+    const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 24;
+    element.scrollTop = Math.max(0, (line - 3) * lineHeight);
+  };
+
+  const jsonTree = useMemo<{ valid: boolean; data?: unknown }>(() => {
+    if (kind !== "json" || !input.trim()) return { valid: false };
+    try { return { valid: true, data: JSON.parse(input) }; }
+    catch { return { valid: false }; }
+  }, [kind, input]);
+
+  const sortJsonKeys = () => {
+    try {
+      const sorted = sortJsonKeysDeep(JSON.parse(input));
+      const formatted = JSON.stringify(sorted, null, indent);
+      setInput(formatted); setOutput(formatted); setWarning(""); setError(null);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : String(reason);
+      const position = jsonErrorPosition(input, reason);
+      setError({ message, line: position.line, column: position.column });
+    }
+  };
+
+  const applyJsonText = (transform: (text: string) => string) => {
+    setInput((previous) => transform(previous));
+    setOutput(""); setWarning(""); setError(null);
+  };
+
+  const sendCompare = (side: "left" | "right") => {
+    const text = output || input;
+    if (!text) return;
+    sender.send({
+      receiverId: "text-compare-text",
+      entryPath: "/tools/text-compare",
+      files: [],
+      text,
+      origin: output ? "generated" : "user-input",
+      source: `text-formatter:${side}`,
+    });
+  };
+
+  const sendToConverter = () => {
+    if (!jsonTree.valid || jsonTree.data === null || typeof jsonTree.data !== "object") return;
+    const jsonText = output || input;
+    sender.send({
+      receiverId: "data-converter",
+      entryPath: "/tools/data-converter",
+      files: [new File([jsonText], "formatted.json", { type: "application/json" })],
+      origin: "generated",
+      source: "text-formatter",
+    });
   };
 
   const handoffEpoch = useRef(0);
@@ -64,7 +179,7 @@ export function TextFormatterPage() {
     invalidate: () => {
       handoffEpoch.current++;
       workerRef.current?.terminate(); workerRef.current = undefined;
-      setBusy(false); setOutput(""); setWarning(""); setError(""); setInput("");
+      setBusy(false); setOutput(""); setWarning(""); setError(null); setInput("");
     },
     receive: async (entry, context) => {
       const epoch = ++handoffEpoch.current;
@@ -75,9 +190,8 @@ export function TextFormatterPage() {
       try {
         const text = await file.text();
         if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
-        const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-        setKind(extension === "sql" ? "sql" : extension === "xml" ? "xml" : "json");
-        setInput(text); setOutput(""); setWarning(""); setError("");
+        setKind(kindFromName(file.name));
+        setInput(text); setDropFiles([file]); setOutput(""); setWarning(""); setError(null);
         return { status: "accepted", accepted: [file], rejected: [] };
       } catch {
         if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
@@ -88,28 +202,58 @@ export function TextFormatterPage() {
 
   if (initializationError !== undefined) throw initializationError;
 
+  const placeholder = kind === "json" ? t("features:formatter.unescapePlaceholder") : kind === "sql" ? t("features:formatter.sqlPlaceholder") : kind === "xml" ? t("features:formatter.xmlPlaceholder") : t("features:formatter.yamlPlaceholder");
+  const canSendConverter = kind === "json" && jsonTree.valid && jsonTree.data !== null && typeof jsonTree.data === "object";
+  const hasText = Boolean(output || input);
+
   return (
     <UtilityPage toolId="text-formatter">
       <PageHeader intro={<ToolIntro toolId="text-formatter" guideSlug="formatter" />} eyebrow="FORMATTER" title={t("features:formatter.title")} description={t("features:formatter.description")}><PrivacyBanner compact /></PageHeader>
       <UtilitySectionCard title={t("features:formatter.settings")}>
-        <div className="flex items-end justify-between gap-3 max-[620px]:flex-col max-[620px]:items-stretch" data-testid="formatter-settings">
-          <div className="w-full max-w-[500px] flex-1"><SegmentedControl value={kind} onChange={(value) => { setKind(value); setError(""); setWarning(""); }} label={t("features:formatter.formatLabel")} options={[{ value: "json", label: "JSON" }, { value: "sql", label: "SQL" }, { value: "xml", label: "XML" }]} /></div>
+        <div data-testid="formatter-settings">
+        <div className="flex items-end justify-between gap-3 max-[620px]:flex-col max-[620px]:items-stretch">
+          <div className="w-full max-w-[500px] flex-1"><SegmentedControl value={kind} onChange={(value) => { setKind(value); setError(null); setWarning(""); setOutput(""); }} label={t("features:formatter.formatLabel")} options={[{ value: "json", label: "JSON" }, { value: "sql", label: "SQL" }, { value: "xml", label: "XML" }, { value: "yaml", label: "YAML" }]} /></div>
           {kind === "sql" && <UtilityField><span>{t("features:formatter.dialect")}</span><UtilitySelect value={dialect} onChange={(event) => setDialect(event.target.value as SqlLanguage)}><option value="sql">Standard SQL</option><option value="mysql">MySQL</option><option value="postgresql">PostgreSQL</option><option value="transactsql">SQL Server (T-SQL)</option><option value="sqlite">SQLite</option><option value="bigquery">BigQuery</option></UtilitySelect></UtilityField>}
           <UtilityField><span>{t("features:formatter.indent")}</span><UtilitySelect value={indent} onChange={(event) => setIndent(Number(event.target.value))}><option value={2}>{t("features:formatter.spaces", { count: 2 })}</option><option value={4}>{t("features:formatter.spaces", { count: 4 })}</option></UtilitySelect></UtilityField>
         </div>
+        <div className="mt-3 flex items-end gap-3 max-[620px]:flex-col max-[620px]:items-stretch">
+          <div className="min-w-0 flex-1"><FileDropZone label={t("features:formatter.loadFile")} hint={t("features:formatter.dropHint")} accept=".json,.sql,.xml,.yaml,.yml" files={dropFiles} onFiles={(files) => { const file = files[0]; if (file) void loadTextFile(file); }} accent="violet" /></div>
+          <Button type="button" variant="secondary" size="lg" className="h-10 shrink-0 rounded-2xl font-bold max-[620px]:w-full" onClick={loadSample}><RefreshCw size={16} /> {t("features:formatter.sample")}</Button>
+        </div>
+        </div>
       </UtilitySectionCard>
       {warning && <UtilityNotice className="mb-3.5"><span>{warning}</span></UtilityNotice>}
+      {error && <UtilityNotice kind="error" role="alert" className="mb-3.5"><div className="flex flex-wrap items-center gap-2"><span>{error.message}</span>{error.line !== undefined && <span className="rounded-full bg-destructive/10 px-2 py-1 text-xs font-bold text-destructive">{t("features:formatter.errorLocation", { line: error.line, column: error.column ?? 1 })}</span>}<Button type="button" variant="secondary" size="sm" className="rounded-xl font-bold" onClick={jumpToError}>{t("features:formatter.jumpToError")}</Button></div></UtilityNotice>}
       <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="formatter-editors">
         <UtilitySectionCard title={t("features:formatter.input")} description={t("common:format.characters", { count: input.length })} className="flex min-w-0 flex-col">
-          <UtilityTextarea data-testid="formatter-input" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.input")} spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} placeholder={kind === "json" ? '{"name":"Worklazy"}' : kind === "sql" ? "select * from tools where enabled = true" : '<tools><tool id="1" /></tools>'} />
+          <UtilityTextarea data-testid="formatter-input" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.input")} spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} placeholder={placeholder} />
           <div className="invisible mt-[11px] min-h-[38px]" aria-hidden="true" />
         </UtilitySectionCard>
         <UtilitySectionCard title={t("features:formatter.result")} description={error ? t("features:formatter.syntaxError") : t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col">
-          <UtilityTextarea data-testid="formatter-output" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.result")} aria-invalid={Boolean(error)} readOnly value={error || output} placeholder={t("features:formatter.resultPlaceholder")} />
-          <div className="mt-[11px] flex min-h-[38px] flex-wrap items-center gap-2"><Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold" disabled={!output || Boolean(error)} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /> {t("common:actions.copy")}</Button></div>
+          <UtilityTextarea data-testid="formatter-output" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.result")} aria-invalid={Boolean(error)} readOnly value={error?.message || output} placeholder={t("features:formatter.resultPlaceholder")} />
+          <div className="mt-[11px] flex min-h-[38px] flex-wrap items-center gap-1.5">
+            <Button type="button" variant="secondary" size="lg" className="rounded-xl px-2.5 font-bold" aria-label={t("common:actions.copy")} title={t("common:actions.copy")} disabled={!output || Boolean(error)} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /></Button>
+            {SAVE_EXTENSIONS.map((extension) => <Button key={extension} type="button" variant="secondary" size="lg" className="rounded-xl px-2.5 font-bold" title={t("features:formatter.saveExt", { ext: `.${extension}` })} disabled={!output || Boolean(error)} onClick={() => download(extension)}><Download size={15} aria-hidden="true" /> .{extension}</Button>)}
+          </div>
         </UtilitySectionCard>
       </div>
-      <div className="mt-[11px] flex flex-wrap items-center gap-2" data-testid="formatter-actions"><PrimaryButton accent="violet" loading={busy} disabled={!input} onClick={() => execute("pretty")}><WandSparkles size={18} /> {t("features:formatter.pretty")}</PrimaryButton><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input || busy} onClick={() => execute("minify")}><Minimize2 size={17} /> {t("features:formatter.minify")}</Button></div>
+      <div className="mt-[11px] flex flex-wrap items-center gap-2" data-testid="formatter-actions">
+        <PrimaryButton accent="violet" loading={busy} disabled={!input} onClick={() => execute("pretty")}><WandSparkles size={18} /> {t("features:formatter.pretty")}</PrimaryButton>
+        <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input || busy} onClick={() => execute("minify")}><Minimize2 size={17} /> {t("features:formatter.minify")}</Button>
+        {kind === "json" && <>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input} onClick={sortJsonKeys}><Braces size={16} /> {t("features:formatter.sortKeys")}</Button>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input} onClick={() => applyJsonText(unescapeJsonString)}><FileCode2 size={16} /> {t("features:formatter.unescape")}</Button>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input} onClick={() => applyJsonText(escapeJsonString)}><Braces size={16} /> {t("features:formatter.escape")}</Button>
+        </>}
+      </div>
+      <UtilitySectionCard className="mt-[15px]" title={t("features:formatter.handoffTitle")}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!hasText} onClick={() => sendCompare("left")}><Send size={16} /> {t("features:formatter.sendCompareLeft")}</Button>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!hasText} onClick={() => sendCompare("right")}><Send size={16} /> {t("features:formatter.sendCompareRight")}</Button>
+          {canSendConverter && <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={sendToConverter}><Database size={16} /> {t("features:formatter.sendConverter")}</Button>}
+        </div>
+      </UtilitySectionCard>
+      {kind === "json" && <UtilitySectionCard title={t("features:formatter.jsonTreeTitle")}><JsonTreeView value={jsonTree} /></UtilitySectionCard>}
       <div className="my-3.5 flex flex-wrap items-center gap-2" aria-label={t("features:formatter.settings")}><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-2 text-[13px] font-bold text-muted-foreground"><Braces size={17} /> {t("features:formatter.jsonCheck")}</span><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-2 text-[13px] font-bold text-muted-foreground"><Database size={17} /> {t("features:formatter.sqlSort")}</span><span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-2 text-[13px] font-bold text-muted-foreground"><CodeXml size={17} /> {t("features:formatter.xmlCheck")}</span></div>
       <ToolGuideWrapper slug="formatter" />
     </UtilityPage>

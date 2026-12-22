@@ -462,13 +462,17 @@ try {
     assert.equal(await page.locator('[data-intake-kind="audio"] [data-receiver="audio-studio"]').isDisabled(), false);
     await page.close();
   }
-  // B4 regression: .yaml/.yml single drop must NOT route to JSON-only text-formatter; 2 YAML files route to text-compare.
+  // YAML single drop routes to text-formatter (YAML mode); 2 YAML files route to text-compare.
   {
     for (const fileName of ["config.yaml", "config.yml"]) {
       const page = await homeWithFiles([{ name: fileName, mimeType: "text/yaml", buffer: Buffer.from("name: worklazy\nversion: 1\n", "utf8") }]);
-      await page.waitForSelector('[data-intake-kind="code"]');
-      assert.equal(await page.locator('[data-receiver="text-formatter"]').count(), 0, `${fileName} must not offer text-formatter`);
-      assert.equal(await page.locator('[data-intake-kind="code"] .home-drop-actions a').count(), 1, `${fileName} should fall back to all tools link`);
+      await page.waitForSelector('[data-intake-kind="code"] [data-receiver="text-formatter"]');
+      await page.click('[data-intake-kind="code"] [data-receiver="text-formatter"]');
+      await waitForPath(page, "/ko/tools/text-formatter");
+      await page.waitForFunction(() => document.querySelector('[data-testid="formatter-input"]')?.value === "name: worklazy\nversion: 1\n");
+      assert.equal(await page.getByRole("button", { name: "YAML", exact: true }).getAttribute("aria-pressed"), "true");
+      await page.click("[data-testid='formatter-actions'] [data-ui-component='primary-button']");
+      await page.waitForFunction(() => document.querySelector('[data-testid="formatter-output"]')?.value.includes("name: worklazy"));
       await page.close();
     }
     const compareYamlPage = await homeWithFiles([
