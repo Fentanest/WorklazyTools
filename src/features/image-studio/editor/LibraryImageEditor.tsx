@@ -12,10 +12,10 @@ import type { ImageDirectPreset } from '../imageDirect';
 import { ClipboardHint, filterRasterImages, RASTER_IMAGE_ACCEPT } from '../imageStudioShared';
 import { BackgroundRemovalController, BgRemovalError, messages, productRiskMessages, productRecoveryMarker, productRecoveryMessages, productDeviceRestriction, type BgMode, type ConsentInfo } from '../bgRemoval';
 import { actualShrinkNotice, classifyD6, draftD6Props } from './d6Policy';
-import { prepareImage, type PreparedImage } from './prepareImage';
+import { isHeicUnsupportedError, prepareImage, type PreparedImage } from './prepareImage';
 import { resizeResult } from './resizeResult';
 import { useImageSend } from './useImageSend';
-import { encodeSendImage } from './encodeSendImage';
+import { applyExportMetadataPolicy, encodeSendImage } from './encodeSendImage';
 import type { ImageOutputFormat } from '../types';
 import type { PixelSize } from './d6Policy';
 import './libraryImageEditor.css';
@@ -55,11 +55,12 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const lastStableSource = useRef<PreparedImage | undefined>(undefined);
   const [selectedPreset, setSelectedPreset] = useState(preset);
   const [loaded, setLoaded] = useState(false);
+  const [stripMetadata, setStripMetadata] = useState(true);
   const [outputSize, setOutputSize] = useState<PixelSize>();
   const [nativeOutputSize, setNativeOutputSize] = useState<PixelSize>();
   const [ratioLocked, setRatioLocked] = useState(true);
   const documentRevision = useRef(0);
-  const pendingCommits = useRef<{ version: number; revision: number; destination: 'result' | 'batch' | 'download' | 'privacy' | 'pdf'; size?: PixelSize; outputFormat: ImageOutputFormat; sendRevision: number }[]>([]);
+  const pendingCommits = useRef<{ version: number; revision: number; destination: 'result' | 'batch' | 'download' | 'privacy' | 'pdf'; size?: PixelSize; outputFormat: ImageOutputFormat; sendRevision: number; stripMetadata: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [hasHistoryInput, setHasHistoryInput] = useState(false);
@@ -175,7 +176,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] }); return () => observer.disconnect();
   }, []);
 
-  useEffect(() => { invalidatePrepared(); clearFeedback(); }, [outputFormat, outputSize?.width, outputSize?.height, invalidatePrepared, clearFeedback]);
+  useEffect(() => { invalidatePrepared(); clearFeedback(); }, [outputFormat, outputSize?.width, outputSize?.height, stripMetadata, invalidatePrepared, clearFeedback]);
 
   const receive = async (file: File, context?: IntakeContext, preserveOutputFormat = false) => {
     if (!filterRasterImages([file]).length || context?.signal.aborted) return false;
@@ -187,11 +188,13 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       const prepared = await prepareImage(file, policy.resolutionLimits.inputMaxDimension);
       if (request !== version.current || context?.signal.aborted) return false;
       setUnsavedWork('image-studio', { hasWork: true, kind: 'files', scopePath: '/tools/image-studio' });
-      if (preserveOutputFormat && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) setOutputFormat(file.type.slice(6) as ImageOutputFormat);
+      if (preserveOutputFormat && ['image/png', 'image/jpeg', 'image/webp'].includes(prepared.file.type)) setOutputFormat(prepared.file.type.slice(6) as ImageOutputFormat);
       setLoaded(false); setHasTemplateInput(false); setSource(prepared); setGeneration(value => value + 1);
       return await new Promise<boolean>(resolve => { loadedAck.current = { resolve, version: request }; });
-    } catch {
-      if (request === version.current) setError(t('image.library.loadFailed'));
+    } catch (cause) {
+      if (request === version.current) {
+        setError(t(isHeicUnsupportedError(cause) ? 'image.library.heicUnsupported' : 'image.library.loadFailed'));
+      }
       return false;
     } finally {
       context?.signal.removeEventListener('abort', abort);
@@ -256,7 +259,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     // Commit may apply a pending crop before this hook. Snapshot the resulting
     // revision and each request's destination/size before asynchronous encoding.
     if (path === 'commit') {
-      pendingCommits.current.push({ version: version.current, revision: documentRevision.current, destination: destination.current, size: outputSize, outputFormat, sendRevision: captureSendRevision() });
+      pendingCommits.current.push({ version: version.current, revision: documentRevision.current, destination: destination.current, size: outputSize, outputFormat, sendRevision: captureSendRevision(), stripMetadata });
       destination.current = 'result';
     }
     if (!hasConcealment || !['svg', 'json'].includes(format)) return 'proceed';
@@ -301,6 +304,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       if (intent.destination !== 'batch') encoded = await encodeSendImage(encoded, intent.outputFormat, hasTransparency => {
         if (activeRef.current && request === version.current && revision === documentRevision.current && intent.sendRevision === captureSendRevision()) setJpegTransparencyNotice(hasTransparency);
       });
+      encoded = await applyExportMetadataPolicy(encoded, intent.outputFormat, intent.stripMetadata, sourceRef.current?.file);
       if (!activeRef.current || request !== version.current) return;
       if (revision !== documentRevision.current) { setNotice(t('image.library.resultChanged')); return; }
       const outputChanged = intent.sendRevision !== captureSendRevision();
@@ -438,6 +442,12 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
         <p className="w-full text-sm text-muted-foreground">{t('image.library.outputFormatHelp')}</p>
         <div role="group" aria-label={t('image.editor.format')} className="flex gap-1">
           {(['png','jpeg','webp'] as const).map(format => <Button key={format} type="button" variant={outputFormat === format ? 'secondary' : 'outline'} aria-pressed={outputFormat === format} onClick={() => { clearFeedback(); setOutputFormat(format); }}>{format === 'jpeg' ? 'JPG' : format === 'webp' ? 'WebP' : 'PNG'}</Button>)}
+        </div>
+        <div className="w-full rounded-xl border border-border bg-muted/30 p-3">
+          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-background" data-testid="image-export-strip-metadata" checked={stripMetadata} onChange={event => { clearFeedback(); setStripMetadata(event.target.checked); }} />
+            <span><strong className="block">{t('image.library.exportStripMetadata')}</strong><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t(stripMetadata ? 'image.library.exportStripMetadataHelp' : 'image.library.exportStripMetadataOff')}</span></span>
+          </label>
         </div>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={!loaded || loading || bgBusy} onClick={() => commit('privacy')}>{sendT('sendTo.privacy')}</Button>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={outputFormat === 'webp' || !loaded || loading || bgBusy} aria-describedby={outputFormat === 'webp' ? 'image-send-webp-reason' : undefined} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>

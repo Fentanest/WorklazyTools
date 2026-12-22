@@ -25,10 +25,12 @@ import { compareImages, scanRegions, proposeAlignment } from "./client.ts";
 import { ImageViews, type ImageT } from "./ImageViews.tsx";
 import { applyMatrix, inverseMatrix } from "./geometry.ts";
 import { DEFAULT_PIXEL_OPTIONS, DEFAULT_REGION_OPTIONS, IDENTITY_TRANSFORM, type ImageCompareResult, type RegionPass, type Transform } from "./types.ts";
+import { extractClipboardImage, readClipboardImageFromNavigator, resolvePasteTarget, type PasteSide } from "./clipboard.ts";
 export function ImageComparePage() {
   const ht = useTranslation("common").t;
   const { t: translate,i18n } = useTranslation(); const i18nT = translate as unknown as ImageT; const t: ImageT = (key, values) => i18nT(`features:imageCompare.${key === "working" ? "processing" : key}`, values);
   const [left, setLeft] = useState<File>(), [right, setRight] = useState<File>();
+  const [pasteTarget, setPasteTarget] = useState<PasteSide>("left"), [pasteStatus, setPasteStatus] = useState("");
   const [options, setOptions] = useState({ ...DEFAULT_PIXEL_OPTIONS }), [transform, setTransform] = useState({ ...IDENTITY_TRANSFORM });
   const catalog=useRef(new ImageFileCatalog()),history=useRef(new ImageWorkingHistory({options:{...DEFAULT_PIXEL_OPTIONS},transform:{...IDENTITY_TRANSFORM},regionOptions:{...DEFAULT_REGION_OPTIONS},alignmentMode:"affine"}));
   const [,refreshHistory]=useState(0);const ko=i18n.resolvedLanguage?.startsWith("ko");
@@ -63,6 +65,29 @@ export function ImageComparePage() {
   const restore=(state:Readonly<ImageWorkingState>)=>{pendingViewBytes.current=Math.max(pendingViewBytes.current,(resultRef.current?resultRef.current.width*resultRef.current.height*16:0)+(previewRef.current?previewRef.current.width*previewRef.current.height*16:0));invalidate();setLeft(catalog.current.get(state.left));setRight(catalog.current.get(state.right));setOptions({...state.options});setTransform({...state.transform});setAutoMatrix(state.matrix?.slice() as Matrix3|undefined);setFeatureRois(state.featureRois?structuredClone(state.featureRois):undefined);setRegionOptions({...state.regionOptions??DEFAULT_REGION_OPTIONS});setAlignmentMode(state.alignmentMode??"affine");setRevertState(undefined);refreshHistory(v=>v+1);};
   const transact=(patch:Partial<ImageWorkingState>,gesture?:string)=>{handoffGeneration.current++;const state=history.current.commit({...history.current.current,...patch},gesture);restore(state);return state;};
   const selectFile=(side:'left'|'right',file?:File)=>{if(!file)return;handoffGeneration.current++;const id=catalog.current.add(file),state=history.current.reset({...history.current.current,[side]:id,transform:{...IDENTITY_TRANSFORM},matrix:undefined,featureRois:undefined});catalog.current.retain([state.left,state.right]);restore(state);};
+  useEffect(()=>{
+    const onPaste=(event:ClipboardEvent)=>{
+      const focused=document.activeElement;
+      if(focused?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))return;
+      if(busy||ocrBusy||exportBusy||alignLoading)return;
+      const target=resolvePasteTarget({hasLeft:Boolean(left),hasRight:Boolean(right),activeTarget:pasteTarget});
+      const file=extractClipboardImage(event.clipboardData,target,"compare");
+      if(!file)return;
+      event.preventDefault();
+      selectFile(target,file);setPasteTarget(target);
+      const missingOther=target==='left'?!right:!left;
+      setPasteStatus(t(missingOther?(target==='left'?'pasteStatusNeedRight':'pasteStatusNeedLeft'):(target==='left'?'pasteStatusLeft':'pasteStatusRight')));
+    };
+    document.addEventListener('paste',onPaste);
+    return ()=>document.removeEventListener('paste',onPaste);
+  },[busy,ocrBusy,exportBusy,alignLoading,left,right,pasteTarget,selectFile,t]);
+  const pasteFromNavigator=async(side:PasteSide)=>{
+    if(busy||ocrBusy||exportBusy||alignLoading)return;
+    const outcome=await readClipboardImageFromNavigator(side,"compare");
+    if(!outcome.ok){setPasteStatus(t(outcome.reason==='unsupported'?'pasteUnsupported':outcome.reason==='denied'?'pasteDenied':'pasteEmpty'));return;}
+    selectFile(side,outcome.file);setPasteTarget(side);
+    setPasteStatus(t(side==='left'?'pasteStatusLeft':'pasteStatusRight'));
+  };
 
   const handoffGeneration = useRef(0), pendingHandoff = useRef<number | undefined>(undefined);
   const handoff = useHandoffReceiver("image-compare", {
@@ -177,7 +202,14 @@ export function ImageComparePage() {
       <p className="max-w-full break-all">{ht("u5CompareHandoff.before")}: {left?.name ?? "—"} · {ht("u5CompareHandoff.after")}: {right?.name ?? "—"}</p>
     </UtilityNotice>}
     <PageHeader intro={<ToolIntro toolId="image-compare" guideSlug="imageCompare" />} eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
-    <UtilitySectionCard title={t("files")} description={t("filesDescription")} step={1}><div className="grid grid-cols-2 gap-4 max-[720px]:grid-cols-1">{(["left", "right"] as const).map((side) => <FileDropZone key={side} label={t(side)} hint={t("formats")} accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" files={(side === "left" ? left : right) ? [side === "left" ? left! : right!] : []} onFiles={(files) => selectFile(side,files[0])} disabled={busy||ocrBusy||exportBusy||alignLoading} />)}</div></UtilitySectionCard>
+    <UtilitySectionCard title={t("files")} description={t("filesDescription")} step={1}>
+      <div className="mb-3 flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">{t("pasteHint")}</span><span role="group" aria-label={t("pasteTargetLabel")} className="flex items-center gap-2">{(["left", "right"] as const).map((side) => <Button key={side} type="button" variant={pasteTarget === side ? "secondary" : "outline"} className="min-h-10 whitespace-normal focus-visible:ring-2 focus-visible:ring-ring" aria-pressed={pasteTarget === side} onClick={() => setPasteTarget(side)}>{t(side === "left" ? "pasteTargetLeft" : "pasteTargetRight")}</Button>)}</span></div>
+      <p role="status" aria-live="polite" data-testid="image-compare-paste-status" className="mb-3 min-h-5 text-sm text-muted-foreground">{pasteStatus}</p>
+      <div className="grid grid-cols-2 gap-4 max-[720px]:grid-cols-1">{(["left", "right"] as const).map((side) => <div key={side} onFocusCapture={() => setPasteTarget(side)} onClickCapture={() => setPasteTarget(side)} className="flex min-w-0 flex-col">
+        <div className="mb-2 flex items-center justify-end gap-2"><Button type="button" variant="outline" className="min-h-10 focus-visible:ring-2 focus-visible:ring-ring" data-testid={`image-compare-paste-${side}`} disabled={busy||ocrBusy||exportBusy||alignLoading} onClick={() => void pasteFromNavigator(side)}>{t("pasteButton")}</Button></div>
+        <FileDropZone label={t(side)} hint={t("formats")} accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" files={(side === "left" ? left : right) ? [side === "left" ? left! : right!] : []} onFiles={(files) => selectFile(side,files[0])} disabled={busy||ocrBusy||exportBusy||alignLoading} />
+      </div>)}</div>
+    </UtilitySectionCard>
     <div className="my-3 flex flex-wrap gap-2" data-testid="image-history"><Button variant="secondary" data-testid="image-undo" disabled={!history.current.canUndo||ocrBusy||exportBusy||alignLoading} onClick={()=>moveHistory('undo')}>{ko?'실행 취소':'Undo'}</Button><Button variant="secondary" data-testid="image-redo" disabled={!history.current.canRedo||ocrBusy||exportBusy||alignLoading} onClick={()=>moveHistory('redo')}>{ko?'다시 실행':'Redo'}</Button><Button variant="secondary" data-testid="image-swap" disabled={!left||!right||busy||ocrBusy||exportBusy||alignLoading} onClick={()=>transact({left:history.current.current.right,right:history.current.current.left,transform:{...IDENTITY_TRANSFORM},matrix:undefined,featureRois:undefined})}>{ko?'원본·비교 바꾸기':'Swap images'}</Button><Button variant="secondary" data-testid="image-settings-reset" disabled={ocrBusy||exportBusy} onClick={()=>transact({options:{...DEFAULT_PIXEL_OPTIONS},transform:{...IDENTITY_TRANSFORM},matrix:undefined,featureRois:undefined,regionOptions:{...DEFAULT_REGION_OPTIONS},alignmentMode:"affine"})}>{ko?'설정 초기화':'Reset settings'}</Button><p className="text-xs text-muted-foreground">{ko?'최근 20단계까지 되돌립니다. 파일을 새로 선택하면 기록을 새로 시작합니다.':'Undo up to 20 recent steps. Choosing a new file starts a new history.'}</p></div>
     <UtilitySectionCard title={t("settings")} description={t("settingsDescription")} step={2}><div className="grid grid-cols-3 gap-3 max-[620px]:grid-cols-1">
       <UtilityField><span>{t("threshold")}</span><UtilityInput type="number" min={0} max={1} step={0.01} value={options.threshold} onBlur={()=>history.current.endGesture()} onChange={(event) => changeOption("threshold",Number(event.target.value),"threshold")} /></UtilityField>

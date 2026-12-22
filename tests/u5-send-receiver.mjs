@@ -13,8 +13,8 @@ const pdfDoc=await PDFDocument.create();pdfDoc.addPage([64,64]);const pdf=Buffer
 async function fixture(id,files,{delayed=false}={}){
  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1280,height:940}});await context.route('**/*',r=>new URL(r.request().url()).origin===new URL(base).origin?r.continue():r.abort());const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(45000);await page.goto(`${base}/en/`,{waitUntil:'networkidle'});await page.locator('[data-testid="home-dropzone"]').waitFor();
  const token=await page.evaluate(async({id,files,delayed})=>{
-  const {stageHandoff}=await import('/src/app/memoryHandoff.ts');window.__incomingReads=0;window.__workers=0;
-  const WorkerClass=window.Worker;window.Worker=new Proxy(WorkerClass,{construct(target,args){window.__workers++;return Reflect.construct(target,args);}});
+  const {stageHandoff}=await import('/src/app/memoryHandoff.ts');window.__incomingReads=0;window.__workers=0;window.__workerMessages=[];
+  const WorkerClass=window.Worker;window.Worker=new Proxy(WorkerClass,{construct(target,args){window.__workers++;const worker=Reflect.construct(target,args);const post=worker.postMessage.bind(worker);worker.postMessage=(message,...rest)=>{window.__workerMessages.push(message?.type??'unknown');return post(message,...rest);};return worker;}});
   const values=files.map(({name,type,bytes},index)=>{const file=new File([new Uint8Array(bytes)],name,{type});const read=file.arrayBuffer.bind(file);file.arrayBuffer=()=>{window.__incomingReads++;return delayed&&index===0?new Promise(resolve=>{window.__releaseInput=()=>resolve(read());}):read();};return file;});
   const path=id==='image-privacy'?'/tools/image-privacy':`/tools/pdf-converter/${id}`;
   const token=stageHandoff({receiverId:id,entryPath:path,files:values,origin:'generated',source:'fixture'});
@@ -48,10 +48,25 @@ try{
    }finally{await context.close();}
   });
  }
- await test('image privacy partial recovery survives a newer manual selection; no processing on receive',async()=>{
+ await test('image privacy partial recovery survives a newer manual selection; runs pre-diagnostic inspect once without auto-clean',async()=>{
   const {context,page,errors}=await fixture('image-privacy',[{name:'valid.png',type:'image/png',bytes:png},{name:'rejected.txt',type:'text/plain',bytes:Buffer.from('private synthetic')}]);try{
-   const recovery=page.locator('[data-handoff-recovery]');await recovery.waitFor();assert.ok((await recovery.innerText()).includes('rejected.txt'));assert.equal(await page.evaluate(()=>window.__workers),0);
-   await page.locator('input[type="file"]').setInputFiles({name:'manual.png',mimeType:'image/png',buffer:png});assert.ok(await recovery.isVisible());assert.ok((await recovery.innerText()).includes('rejected.txt'));assert.equal(await page.evaluate(()=>window.__workers),0);assert.deepEqual(errors,[]);
+   const recovery=page.locator('[data-handoff-recovery]');await recovery.waitFor();assert.ok((await recovery.innerText()).includes('rejected.txt'));
+   await page.waitForFunction(()=>window.__workerMessages.length===1);
+   const diagnostic=page.locator('[data-testid="image-privacy-diagnostic"][aria-busy="false"]');await diagnostic.waitFor();
+   assert.ok((await diagnostic.innerText()).includes('valid.png'));
+   assert.equal(await page.evaluate(()=>window.__workers),1);
+   assert.deepEqual(await page.evaluate(()=>window.__workerMessages),['inspect']);
+   assert.equal(await page.locator('[data-testid="image-privacy-result"]').count(),0);
+   assert.equal(await page.locator('a[download]').count(),0);
+   await page.locator('input[type="file"]').setInputFiles({name:'manual.png',mimeType:'image/png',buffer:png});
+   await page.waitForFunction(()=>window.__workerMessages.length===2);
+   await diagnostic.filter({hasText:'manual.png'}).waitFor();
+   assert.ok(await recovery.isVisible());assert.ok((await recovery.innerText()).includes('rejected.txt'));
+   assert.equal(await page.evaluate(()=>window.__workers),2);
+   assert.deepEqual(await page.evaluate(()=>window.__workerMessages),['inspect','inspect']);
+   assert.equal(await page.locator('[data-testid="image-privacy-result"]').count(),0);
+   assert.equal(await page.locator('a[download]').count(),0);
+   assert.deepEqual(errors,[]);
   }finally{await context.close();}
  });
  for(const id of ['image-to-pdf','pdf-to-image','pdf-to-document'])await test(`${id} preserves existing input through a real incoming timeout`,async()=>{
