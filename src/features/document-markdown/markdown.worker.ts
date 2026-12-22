@@ -14,16 +14,16 @@ globalThis.fetch = (input, init) => {
   if (url.origin !== self.location.origin) return Promise.reject(new Error("EXTERNAL_REQUEST_BLOCKED"));
   return originalFetch(input, init);
 };
-function progress(value: number, phase: string) {
-  scope.postMessage({ type: "progress", progress: value, phase });
+function progress(id: number, value: number, phase: string) {
+  scope.postMessage({ id, type: "progress", progress: value, phase } satisfies MarkdownWorkerMessage);
 }
 
 type PyodideSession = Awaited<ReturnType<(typeof import("pyodide"))["loadPyodide"]>>;
 let session: PyodideSession | undefined;
 
-async function ensureSession(): Promise<PyodideSession> {
+async function ensureSession(id: number): Promise<PyodideSession> {
   if (session) return session;
-  progress(5, "runtime");
+  progress(id, 5, "runtime");
   const response = await fetch(converterBase + "manifest.json");
   if (!response.ok) throw new Error("RUNTIME_UNAVAILABLE");
   const manifest = await response.json() as {
@@ -35,12 +35,12 @@ async function ensureSession(): Promise<PyodideSession> {
   }
   const module = await import(/* @vite-ignore */ runtimeBase + "pyodide.mjs");
   const pyodide = await module.loadPyodide({ indexURL: runtimeBase });
-  progress(20, "packages");
+  progress(id, 20, "packages");
   await pyodide.loadPackage(manifest.pyodidePackages, {
-    messageCallback: () => progress(35, "packages"),
+    messageCallback: () => progress(id, 35, "packages"),
     errorCallback: () => { /* Failure is handled by loadPackage/import below. */ },
   });
-  progress(60, "packages");
+  progress(id, 60, "packages");
   const archive = await fetch(converterBase + manifest.bundle.file);
   if (!archive.ok) throw new Error("RUNTIME_UNAVAILABLE");
   const bytes = await archive.arrayBuffer();
@@ -56,10 +56,10 @@ scope.onmessage = async (event: MessageEvent<MarkdownWorkerMessage>) => {
   const { id, buffer, extension } = event.data;
   let convert: { (extension: string): string; destroy(): void } | undefined;
   try {
-    if (!buffer || !extension) throw new Error("CONVERSION_FAILED");
-    const pyodide = await ensureSession();
+    if (typeof id !== "number" || !buffer || !extension) throw new Error("CONVERSION_FAILED");
+    const pyodide = await ensureSession(id);
     pyodide.FS.writeFile("/tmp/input", new Uint8Array(buffer));
-    progress(80, "converting");
+    progress(id, 80, "converting");
     convert = pyodide.globals.get("convert_document") as typeof convert;
     const markdown = convert!(extension);
     scope.postMessage({ id, type: "result", result: markdown } satisfies MarkdownWorkerMessage);

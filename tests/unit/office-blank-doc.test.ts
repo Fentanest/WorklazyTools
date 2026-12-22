@@ -13,7 +13,7 @@ const EXPECTED_PARTS: Record<BlankOfficeFormat, string[]> = {
 
 for (const format of ["docx", "xlsx", "pptx"] as const) {
   test(`blank ${format} is a valid OOXML ZIP File`, async () => {
-    const file = await createBlankOfficeDocument(format);
+    const file = await createBlankOfficeDocument(format, "ko");
     assert.ok(file instanceof File);
     assert.match(file.name, new RegExp(`\\.${format}$`));
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -37,6 +37,22 @@ for (const format of ["docx", "xlsx", "pptx"] as const) {
     assert.equal(mainRoot.localName, expected.root);
   });
 }
+
+test("blank office document names follow the KO/EN page language", async () => {
+  const expected: Record<"ko" | "en", Record<BlankOfficeFormat, string>> = {
+    ko: { docx: "새 워드 문서.docx", xlsx: "새 엑셀 시트.xlsx", pptx: "새 프레젠테이션.pptx" },
+    en: { docx: "New Word document.docx", xlsx: "New Excel sheet.xlsx", pptx: "New presentation.pptx" },
+  };
+  for (const language of ["ko", "en"] as const) {
+    for (const format of ["docx", "xlsx", "pptx"] as const) {
+      const file = await createBlankOfficeDocument(format, language);
+      assert.equal(file.name, expected[language][format]);
+      assert.ok(new Uint8Array(await file.arrayBuffer()).byteLength > 256);
+    }
+  }
+  assert.match(readFileSync("src/features/office-editor/OfficeEditorPage.tsx", "utf8"),
+    /createBlankOfficeDocument\(format, language\)/);
+});
 
 test("PDF export covers all nine supported office formats including ODF", () => {
   const runtime = readFileSync("src/features/office-editor/officeRuntime.ts", "utf8");

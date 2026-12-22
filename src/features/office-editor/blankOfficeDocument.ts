@@ -4,10 +4,17 @@ import PptxGenJS from "pptxgenjs";
 
 export type BlankOfficeFormat = "docx" | "xlsx" | "pptx";
 
-const BLANK_FILE_NAMES: Record<BlankOfficeFormat, string> = {
-  docx: "새 워드 문서.docx",
-  xlsx: "새 엑셀 시트.xlsx",
-  pptx: "새 프레젠테이션.pptx",
+const BLANK_FILE_NAMES: Record<"ko" | "en", Record<BlankOfficeFormat, string>> = {
+  ko: {
+    docx: "새 워드 문서.docx",
+    xlsx: "새 엑셀 시트.xlsx",
+    pptx: "새 프레젠테이션.pptx",
+  },
+  en: {
+    docx: "New Word document.docx",
+    xlsx: "New Excel sheet.xlsx",
+    pptx: "New presentation.pptx",
+  },
 };
 
 const BLANK_MIME_TYPES: Record<BlankOfficeFormat, string> = {
@@ -26,7 +33,7 @@ export function createBlankDocxBytes(): Uint8Array {
   return zip.generate({ type: "uint8array", compression: "DEFLATE" });
 }
 
-export async function createBlankOfficeDocument(format: BlankOfficeFormat): Promise<File> {
+export async function createBlankOfficeDocument(format: BlankOfficeFormat, language: "ko" | "en" = "ko"): Promise<File> {
   let bytes: Uint8Array;
   if (format === "docx") bytes = createBlankDocxBytes();
   else if (format === "xlsx") {
@@ -38,5 +45,5 @@ export async function createBlankOfficeDocument(format: BlankOfficeFormat): Prom
     presentation.addSlide();
     bytes = new Uint8Array(await presentation.write({ outputType: "uint8array" }) as Uint8Array);
   }
-  return new File([bytes], BLANK_FILE_NAMES[format], { type: BLANK_MIME_TYPES[format] });
+  return new File([bytes], BLANK_FILE_NAMES[language][format], { type: BLANK_MIME_TYPES[format] });
 }

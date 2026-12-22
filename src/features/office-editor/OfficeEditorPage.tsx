@@ -35,7 +35,7 @@ export function OfficeEditorPage() {
   setHandoffBusy(true);
   setHandoffError(undefined);
   try {
-   const blank = await createBlankOfficeDocument(format);
+   const blank = await createBlankOfficeDocument(format, language);
    await openInOfficeEditor(blank, appDocumentPath);
   } catch {
    setHandoffBusy(false);

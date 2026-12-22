@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { MarkdownWorkerMessage } from "../../src/features/document-markdown/markdownWorkerPool.ts";
 import { MarkdownWorkerPool } from "../../src/features/document-markdown/markdownWorkerPool.ts";
@@ -59,6 +60,29 @@ test("a conversion error response terminates the worker and the next call create
   assert.equal(created.length, 2);
   created[1].emit({ id: created[1].messages[0].id, type: "result", result: "ok" });
   assert.equal(await second, "ok");
+});
+
+test("progress messages with the active id are delivered and stale ids are ignored", async () => {
+  const { pool, created } = harness();
+  const progress: Array<{ progress: number; phase?: string }> = [];
+  const current = pool.run(new ArrayBuffer(4), "docx", { onProgress: entry => progress.push(entry) });
+  const id = created[0].messages[0].id!;
+  created[0].emit({ id: id + 1, type: "progress", progress: 99, phase: "stale" });
+  created[0].emit({ id, type: "progress", progress: 5, phase: "runtime" });
+  created[0].emit({ id, type: "progress", progress: 80, phase: "converting" });
+  created[0].emit({ id, type: "result", result: "done" });
+  assert.equal(await current, "done");
+  assert.deepEqual(progress, [
+    { progress: 5, phase: "runtime" },
+    { progress: 80, phase: "converting" },
+  ]);
+});
+
+test("markdown worker tags every progress message with the request id", () => {
+  const source = readFileSync("src/features/document-markdown/markdown.worker.ts", "utf8");
+  assert.match(source, /scope\.postMessage\(\{ id, type: "progress", progress: value, phase \}/);
+  assert.match(source, /async function ensureSession\(id: number\)/);
+  assert.equal(/progress\(\d+,\s*"/.test(source), false, "no progress call may omit the request id");
 });
 
 test("abort and worker runtime errors terminate the pooled worker", async () => {

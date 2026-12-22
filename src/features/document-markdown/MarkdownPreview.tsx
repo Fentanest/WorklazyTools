@@ -26,7 +26,7 @@ function renderBlock(block: BlockNode, index: number): ReactNode {
       return <p key={key} className="my-2 leading-relaxed first:mt-0">{renderInline(block.children, key)}</p>;
     case "list": {
       const ListTag = block.ordered ? "ol" : "ul";
-      return <ListTag key={key} className="my-2 list-inside list-disc space-y-1 pl-4">{block.items.map((item, itemIndex) =>
+      return <ListTag key={key} className={`my-2 list-inside space-y-1 pl-4 ${block.ordered ? "list-decimal" : "list-disc"}`}>{block.items.map((item, itemIndex) =>
         <li key={`${key}-${itemIndex}`}>{renderInline(item, `${key}-${itemIndex}`)}</li>)}</ListTag>;
     }
     case "blockquote":

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileAccepts } from "../../src/app/fileAccepts.ts";
 import { MAX_HANDOFF_TEXT_BYTES } from "../../src/app/memoryHandoff.ts";
@@ -67,6 +68,13 @@ test("local Markdown renderer parses headings, tables, lists, quotes, code and i
   assert.deepEqual(inline.map(node => node.type), ["strong", "text", "em", "text", "code"]);
   const table = blocks.find(block => block.type === "table");
   assert.equal(table?.type === "table" && table.rows.length, 1);
+});
+
+test("ordered lists render with decimal markers and unordered lists with disc markers", () => {
+  const source = readFileSync("src/features/document-markdown/MarkdownPreview.tsx", "utf8");
+  assert.match(source, /block\.ordered \? "list-decimal" : "list-disc"/);
+  assert.equal(parseSafeMarkdown("1. first\n2. second")[0].type === "list" &&
+    (parseSafeMarkdown("1. first\n2. second")[0] as { ordered: boolean }).ordered, true);
 });
 
 test("LLM context metrics count CJK characters and Latin word runs", () => {
