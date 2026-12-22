@@ -411,7 +411,8 @@
     "icsFailed": ".ics 파일을 만들지 못했습니다.",
     "icsSummaryFull": "연차 휴가 (종일)",
     "icsSummaryHalf": "연차 휴가 (반일)",
-    "icsDescription": "WorklazyTools에서 로컬로 생성한 휴가 일정"
+    "icsDescription": "WorklazyTools에서 로컬로 생성한 휴가 일정",
+    "goldenMore": "더 많은 황금연휴 보기 ({{count}}건)"
   },
   "payroll": {
     "title": "급여·주휴수당·퇴직금 계산기",
@@ -470,8 +471,8 @@
     "payBasisLabel": "급여 기준",
     "monthlyBasis": "월급",
     "annualBasis": "연봉",
-    "severanceSeparate": "퇴직금 별도 (÷12)",
-    "severanceIncluded": "퇴직금 포함 (÷13)",
+    "severanceSeparate": "별도 (÷12)",
+    "severanceIncluded": "포함 (÷13)",
     "salaryMonthly": "월급 (세전)",
     "salaryAnnual": "연봉 (세전)",
     "annualPresetsLabel": "연봉 빠른 선택",
@@ -509,8 +510,8 @@
     "monthlyEstimatedPay": "월 환산 예상 급여",
     "monthlyFormulaNote": "주 40시간(주휴 8시간 포함)은 월 209시간 기준이며, 그 외에는 (주 소정근로시간 + 주휴시간) × 365 ÷ 12 ÷ 7로 환산합니다.",
     "workplaceSize": "사업장 규모",
-    "over5": "5인 이상 (가산수당 1.5배 적용)",
-    "under5": "5인 미만 (가산 미적용, 1.0배)",
+    "over5": "5인 이상 (1.5배)",
+    "under5": "5인 미만 (1.0배)",
     "overtimeHours": "주 연장·야간·휴일 근로시간",
     "overtimePay": "가산·추가 수당",
     "overtimeMultiplier": "적용 배율 {{multiplier}}배",
@@ -555,7 +556,8 @@
     "amountHintThousand": "{{value}}K KRW",
     "amountHintWon": "{{value}}원",
     "yearsUnit": "{{years}}년",
-    "severanceOptionLabel": "퇴직금 별도·포함 선택"
+    "severanceOptionLabel": "퇴직금 기준",
+    "workplaceSizeHelp": "5인 이상 사업장은 연장·야간·휴일 근로에 1.5배 가산수당을 적용하고, 5인 미만은 가산의무가 없어 1.0배로 계산합니다."
   },
   "imagePrivacy": {
     "title": "사진 메타데이터 제거",

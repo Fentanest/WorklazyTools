@@ -418,7 +418,8 @@
     "icsFailed": "Could not create the .ics file.",
     "icsSummaryFull": "Annual leave (full day)",
     "icsSummaryHalf": "Annual leave (half day)",
-    "icsDescription": "Vacation schedule generated locally by WorklazyTools"
+    "icsDescription": "Vacation schedule generated locally by WorklazyTools",
+    "goldenMore": "Show more golden holidays ({{count}})"
   },
   "payroll": {
     "title": "Korean Payroll, Weekly Holiday Pay & Severance Calculator",
@@ -477,8 +478,8 @@
     "payBasisLabel": "Pay basis",
     "monthlyBasis": "Monthly",
     "annualBasis": "Annual",
-    "severanceSeparate": "Severance separate (÷12)",
-    "severanceIncluded": "Severance included (÷13)",
+    "severanceSeparate": "Separate (÷12)",
+    "severanceIncluded": "Included (÷13)",
     "salaryMonthly": "Monthly salary (gross)",
     "salaryAnnual": "Annual salary (gross)",
     "annualPresetsLabel": "Quick annual salary presets",
@@ -516,8 +517,8 @@
     "monthlyEstimatedPay": "Estimated monthly pay",
     "monthlyFormulaNote": "40 hours/week (including 8 paid holiday hours) uses 209 hours per month; otherwise (weekly contracted hours + weekly holiday hours) × 365 ÷ 12 ÷ 7.",
     "workplaceSize": "Workplace size",
-    "over5": "5 or more employees (1.5× premium pay)",
-    "under5": "Fewer than 5 employees (no premium, 1.0×)",
+    "over5": "5+ staff (1.5×)",
+    "under5": "Under 5 (1.0×)",
     "overtimeHours": "Weekly overtime, night or holiday hours",
     "overtimePay": "Overtime / premium pay",
     "overtimeMultiplier": "Applied rate {{multiplier}}×",
@@ -562,7 +563,8 @@
     "amountHintThousand": "{{value}}K KRW",
     "amountHintWon": "{{value}} KRW",
     "yearsUnit": "{{years}} yr",
-    "severanceOptionLabel": "Severance separate or included option"
+    "severanceOptionLabel": "Severance pay",
+    "workplaceSizeHelp": "Workplaces with 5 or more employees apply a 1.5× premium for overtime, night and holiday work; workplaces under 5 have no premium duty and use 1.0×."
   },
   "imagePrivacy": {
     "title": "Photo Metadata Remover",

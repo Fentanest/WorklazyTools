@@ -376,6 +376,7 @@ export function PayrollCalculatorPage() {
             { value: "over5", label: t("payroll.over5") },
             { value: "under5", label: t("payroll.under5") },
           ]} />
+          <small className="mt-1 block text-xs text-muted-foreground" data-testid="payroll-workplace-size-help">{t("payroll.workplaceSizeHelp")}</small>
         </div>
       </UtilitySectionCard>
       <PayrollHero icon={<Banknote />} value={won.format(weekly.allowance)} label={weekly.eligible ? t("payroll.weeklyEligible", { hours: weekly.paidHours.toFixed(1) }) : t("payroll.weeklyIneligible")} />
@@ -406,6 +407,7 @@ export function PayrollCalculatorPage() {
           ]} />
         </div>
         <div className="mb-3" data-testid="payroll-severance-included">
+          <p className="mb-1 text-xs font-bold text-muted-foreground">{t("payroll.severanceOptionLabel")}</p>
           <SegmentedControl value={severanceIncluded ? "included" : "separate"} onChange={(value) => handleSeveranceIncludedChange(value === "included")} label={t("payroll.severanceOptionLabel")} options={[
             { value: "separate", label: t("payroll.severanceSeparate") },
             { value: "included", label: t("payroll.severanceIncluded") },
