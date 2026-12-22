@@ -107,7 +107,7 @@ export async function launchOfficeRuntime(
     },
     async convertToPdf(file) {
       const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
-      if (!["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(extension)) throw new Error("unsupported-office-format");
+      if (!["doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp"].includes(extension)) throw new Error("unsupported-office-format");
       spreadsheetConversionSequence += 1;
       const inputName = `pdf-input-${spreadsheetConversionSequence}.${extension}`;
       const outputName = `pdf-output-${spreadsheetConversionSequence}.pdf`;

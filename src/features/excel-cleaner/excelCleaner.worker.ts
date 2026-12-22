@@ -69,7 +69,7 @@ async function handle(request: Request) {
     engine.warnings.push(...preflight.warnings);
     const outputs = request.type === "run" ? await buildExcelCleanerOutputs(engine, { fileName: request.fileName, language: request.language, pipeline, csvSafeMode: request.options.csvSafeMode, confirmFormulaDowngrade: request.options.confirmFormulaDowngrade }, request.options.output) : [];
     progress(request.type === "run" ? 96 : 90, request.type === "run" ? "WRITING_OUTPUT" : "PREVIEW_READY");
-    const result: ExcelCleanerResult = { fileName: request.fileName, format, warnings: engine.warnings, summary: engine.summary, stages: engine.stages, outputs };
+    const result: ExcelCleanerResult = { fileName: request.fileName, format, warnings: engine.warnings, summary: engine.summary, stages: engine.stages, outputs, initialSample: engine.initialSample };
     engine.sheets = [];
     engine.errors = [];
     engine.excluded = [];

@@ -1,6 +1,7 @@
 import type { SpreadsheetBookData } from '../spreadsheet-core/inputAdapter.ts';
 import type { SafeFileName } from '../../utils/fileNameSafety.ts';
 
+export const GENERATOR_DATA_FORMATS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'spreadsheetml', 'csv'] as const;
 export type GeneratorLanguage = 'ko' | 'en';
 export type GeneratorErrorCode = 'CANCELED' | 'BUSY' | 'DISPOSED' | 'UNSUPPORTED_DATA' | 'DAMAGED_DATA'
   | 'UNSUPPORTED_TEMPLATE' | 'DAMAGED_TEMPLATE' | 'UNSUPPORTED_TAG' | 'MISSING_MAPPING' | 'INVALID_ALIAS'
@@ -13,6 +14,8 @@ export interface GeneratorSelection {
   headerRow: number;
   /** Physical 1-based column -> exact variable alias. Blank/duplicate headers require explicit aliases. */
   aliases?: Readonly<Record<number, string>>;
+  /** Template/filename variable -> physical 1-based column. Takes precedence over header/alias auto mapping. */
+  variableColumns?: Readonly<Record<string, number>>;
 }
 export interface RowOrigin { sourceId: string; sourceFile: string; sheet: string; row: number }
 export type GeneratorRowStatus = 'not-started' | 'success' | 'failed' | 'canceled';

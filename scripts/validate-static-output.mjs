@@ -673,12 +673,17 @@ const [sourceStickerManifest, outputStickerManifest] = await Promise.all([
   fs.readFile(path.join(stickerOutputRoot, "manifest.json")),
 ]);
 if (!sourceStickerManifest.equals(outputStickerManifest)) throw new Error("The emitted Image Studio sticker manifest does not match its source.");
-const [officeThread, officeThreadSource] = await Promise.all([
+const [officeThread, officeThreadSource, officeAssetsSource] = await Promise.all([
   fs.readFile(path.join("dist", "vendor", "zetaoffice", "2026-10-07", "office_thread.js")),
   fs.readFile(path.join("src", "features", "office-editor", "office_thread.js")),
+  fs.readFile(path.join("src", "features", "office-editor", "officeAssets.ts"), "utf8"),
 ]);
-if (officeThread.length !== 4397 || !officeThread.equals(officeThreadSource)) {
-  throw new Error("The pinned office command bridge is missing or does not match the current source.");
+const officeThreadSizeMatch = officeAssetsSource.match(/\{\s*name:\s*["']office_thread\.js["'],\s*size:\s*(\d+)\s*\}/);
+const expectedOfficeThreadSize = officeThreadSizeMatch ? Number(officeThreadSizeMatch[1]) : NaN;
+if (!Number.isSafeInteger(expectedOfficeThreadSize) || expectedOfficeThreadSize <= 0
+  || officeThread.length !== expectedOfficeThreadSize
+  || !officeThread.equals(officeThreadSource)) {
+  throw new Error("The pinned office command bridge is missing or does not match officeAssets.ts and the current source.");
 }
 const isolatedWorkerRoutes = [
   ["tools", "office-editor", "app"],

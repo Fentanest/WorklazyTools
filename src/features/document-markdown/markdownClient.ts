@@ -1,8 +1,12 @@
-import { runModuleWorker, type ModuleWorkerProgress } from "../../utils/workerLifecycle";
+import type { ModuleWorkerProgress } from "../../utils/workerLifecycle";
+import { MarkdownWorkerPool } from "./markdownWorkerPool";
 
 export const MARKDOWN_EXTENSIONS = new Set(["docx", "xlsx", "xls", "pptx", "pdf"]);
 export const MARKDOWN_MAX_BYTES = 50 * 1024 * 1024;
 export const MARKDOWN_ACCEPT = ".docx,.xlsx,.xls,.pptx,.pdf";
+
+const pool = new MarkdownWorkerPool(() => new Worker(new URL("./markdown.worker.ts", import.meta.url), { type: "module" }));
+export const disposeMarkdownWorker = () => pool.dispose();
 
 export async function convertToMarkdown(
   file: File,
@@ -16,14 +20,5 @@ export async function convertToMarkdown(
   const header = new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 4));
   if (["docx", "xlsx", "pptx"].includes(extension) && header[0] === 0xd0 && header[1] === 0xcf && header[2] === 0x11 && header[3] === 0xe0) throw new Error("ENCRYPTED");
   if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
-  return runModuleWorker<{ buffer: ArrayBuffer; extension: string }, string>(
-    () => {
-      const worker = new Worker(new URL("./markdown.worker.ts", import.meta.url), { type: "module" });
-      return worker;
-    },
-    { buffer, extension },
-    { transfer: [buffer], signal, onProgress, canceledMessage: "Cancelled",
-      startErrorMessage: "RUNTIME_UNAVAILABLE", resultErrorMessage: "CONVERSION_FAILED",
-      inactivityTimeoutMs: 180_000, timeoutMessage: "CONVERSION_TIMEOUT" },
-  );
+  return pool.run(buffer, extension, { signal, onProgress });
 }

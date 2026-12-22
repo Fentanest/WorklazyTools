@@ -47,9 +47,6 @@ try {
   const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: true, protocolTimeout: 300_000, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   try {
     const page = await browser.newPage();
-    // Each openCleaner call intentionally replaces the previous fixture.
-    // H1 now registers file/result protection, so acknowledge only its native
-    // document-exit prompt when this test explicitly navigates to the next case.
     const navigationDialogs = [];
     page.on("dialog", (dialog) => {
       navigationDialogs.push(dialog.type());
@@ -85,17 +82,23 @@ try {
     const initial = await page.evaluate(() => ({
       title: document.querySelector("h1")?.textContent || "",
       rules: document.querySelectorAll("[data-testid='excel-cleaner-add-rule'] option").length,
+      presets: document.querySelectorAll("[data-testid^='excel-cleaner-preset-']").length,
+      sampleButton: document.querySelector("[data-testid='excel-cleaner-sample']")?.textContent || "",
+      jsonLabel: document.querySelector("[data-testid='excel-cleaner-json'] summary")?.textContent || "",
       fileInputs: document.querySelectorAll('[data-tool-page="excel-cleaner"] input[type="file"]').length,
       ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
       isolated: Boolean(document.querySelector('meta[name="worklazy-video-isolation"], meta[name="worklazy-office-isolation"], meta[name="worklazy-excel-preserve-isolation"]')),
     }));
-    if (initial.title !== "Excel 데이터 정리" || initial.rules !== 28 || initial.fileInputs !== 1 || !initial.ads || initial.isolated) throw new Error(`Initial UI or ad boundary failed: ${JSON.stringify(initial)}`);
+    if (initial.title !== "Excel 데이터 정리" || initial.rules !== 28 || initial.presets !== 4 || !initial.sampleButton.includes("샘플") || !initial.jsonLabel.includes("고급") || initial.fileInputs !== 1 || !initial.ads || initial.isolated) throw new Error(`Initial UI or ad boundary failed: ${JSON.stringify(initial)}`);
 
     const recipeChecks = await verifyRecipes(page);
     const errorToggleChecks = await verifyErrorToggle(page, client);
+    const sampleChecks = await verifySampleExperience(page);
 
     await upload(page, path.join(temporaryDirectory, "formula.xlsx"), 1);
     await page.click("[data-testid='excel-cleaner-add-rule'] button");
+    await page.waitForSelector("[data-testid='excel-cleaner-rule'] [data-testid='excel-cleaner-rule-columns']");
+    const chipChecks = await verifyColumnChips(page);
     await page.select("[data-testid='excel-cleaner-add-rule'] select", "collapse-spaces");
     await page.click("[data-testid='excel-cleaner-add-rule'] button");
     await page.click('[data-testid="excel-cleaner-rule"]:nth-child(2) button[aria-label="규칙 위로 이동"]');
@@ -108,7 +111,7 @@ try {
       cards[1].dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer }));
       cards[1].dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
     });
-    await page.waitForFunction(() => JSON.parse(document.querySelector("[data-testid='excel-cleaner-rule'] textarea")?.value || "{}").type === "trim-whitespace");
+    await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-rule']")?.getAttribute("data-rule-type") === "trim-whitespace");
     order = await ruleOrder(page);
     const actionGeometry = await page.$eval("[data-testid='excel-cleaner-actions']", (actions) => {
       const parent = actions.getBoundingClientRect();
@@ -140,14 +143,19 @@ try {
       }));
       throw new Error(`Cleaner preview did not render: ${JSON.stringify({ previewAction, state })}\n${error.message || error}`);
     }
-    await page.type("[data-testid='excel-cleaner-rule'] textarea", " ");
+    const firstToggle = "[data-testid='excel-cleaner-rule'] [data-testid='excel-cleaner-rule-toggle']";
+    await page.click(firstToggle);
     await page.waitForSelector("[data-testid='excel-cleaner-preview-stale']");
+    await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-rule']")?.getAttribute("data-rule-enabled") === "false");
+    await page.click(firstToggle);
+    await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-rule']")?.getAttribute("data-rule-enabled") === "true");
     await page.click("[data-testid='excel-cleaner-actions'] [data-ui-component='primary-button']");
     await page.waitForSelector(".ui-operation-progress.ui-status-success");
     const exactDownloads = await downloadLinks(page, client, downloads, "exact");
     if (exactDownloads.length !== 1 || !exactDownloads[0].name.endsWith(".xlsx")) throw new Error(`Single input output topology failed: ${JSON.stringify(exactDownloads.map((item) => item.name))}`);
     const exact = await inspectCleanerWorkbook(exactDownloads[0].bytes, "Data");
     if (exact.sheetCount !== 5 || exact.formula !== "A2+B2" || exact.reportSheets !== 4) throw new Error(`Formula save/reopen or four-report topology failed: ${JSON.stringify(exact)}`);
+    const handoffCompare = await verifyCompareHandoff(page);
 
     const styleBoundaries = [];
     for (const { codePoint, filePath } of styleBoundaryInputs) {
@@ -183,6 +191,7 @@ try {
     const archive = await JSZip.loadAsync(zip.bytes);
     const archiveNames = Object.values(archive.files).filter((entry) => !entry.dir).map((entry) => entry.name);
     if (archiveNames.length !== 2 || new Set(archiveNames).size !== 2 || archiveNames.some((name) => name.includes("/") || name.includes("\\"))) throw new Error(`ZIP names failed the safe collision contract: ${JSON.stringify(archiveNames)}`);
+    const handoffMerger = await verifyMergerHandoff(page);
 
     await openCleaner(page);
     await upload(page, path.join(temporaryDirectory, "dangerous.csv"), 1);
@@ -219,15 +228,14 @@ try {
     await upload(page, redosCsv, 1);
     await page.select("[data-testid='excel-cleaner-add-rule'] select", "regex-replace");
     await page.click("[data-testid='excel-cleaner-add-rule'] button");
-    const redosRule = JSON.parse(await page.$eval("[data-testid='excel-cleaner-rule'] textarea", (element) => element.value));
-    redosRule.pattern = "(a+)+$";
-    await replaceTextarea(page, "[data-testid='excel-cleaner-rule'] textarea", JSON.stringify(redosRule, null, 2));
+    await page.waitForSelector("[data-testid='excel-cleaner-field-pattern']");
+    const initialRule = (await exportedPipeline(page)).rules.find((rule) => rule.type === "regex-replace");
+    await replaceInput(page, "[data-testid='excel-cleaner-field-pattern']", "(a+)+$");
     await page.click("[data-testid='excel-cleaner-actions'] [data-ui-component='primary-button']");
     await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-results'] [data-slot='notice'][role='alert']")?.textContent?.includes("30초"), { timeout: 60_000 });
     const watchdogFailure = await page.$eval("[data-testid='excel-cleaner-results'] [data-slot='notice'][role='alert']", (element) => element.textContent || "");
-    if (!watchdogFailure.includes(redosRule.id) || watchdogFailure.includes("WORKER_TIMEOUT")) throw new Error(`Regex watchdog did not identify the rule safely: ${watchdogFailure}`);
-    redosRule.pattern = "a+";
-    await replaceTextarea(page, "[data-testid='excel-cleaner-rule'] textarea", JSON.stringify(redosRule, null, 2));
+    if (!watchdogFailure.includes(initialRule.id) || watchdogFailure.includes("WORKER_TIMEOUT")) throw new Error(`Regex watchdog did not identify the rule safely: ${watchdogFailure}`);
+    await replaceInput(page, "[data-testid='excel-cleaner-field-pattern']", "a+");
     await page.click("[data-testid='excel-cleaner-actions'] [data-ui-component='primary-button']");
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="excel-cleaner-download"][download$=".xlsx"]').length === 1);
 
@@ -245,9 +253,11 @@ try {
     const mobile = await page.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       addButtonHeight: document.querySelector("[data-testid='excel-cleaner-add-rule'] button")?.getBoundingClientRect().height || 0,
+      sampleButtonHeight: document.querySelector("[data-testid='excel-cleaner-sample']")?.getBoundingClientRect().height || 0,
+      presetButtonHeight: document.querySelector("[data-testid='excel-cleaner-preset-shop-orders']")?.getBoundingClientRect().height || 0,
       fileButtonHeight: document.querySelector("[data-ui-part=drop-target] [data-slot=button]")?.getBoundingClientRect().height || 0,
     }));
-    if (mobile.overflow > 1 || mobile.addButtonHeight < 40 || mobile.fileButtonHeight < 40) throw new Error(`Mobile overflow or button alternative failed: ${JSON.stringify(mobile)}`);
+    if (mobile.overflow > 1 || mobile.addButtonHeight < 40 || mobile.sampleButtonHeight < 40 || mobile.presetButtonHeight < 40 || mobile.fileButtonHeight < 40) throw new Error(`Mobile overflow or button alternative failed: ${JSON.stringify(mobile)}`);
 
     if (!(await fs.readFile(path.join(temporaryDirectory, "formula.xlsx"))).equals(originalFormula)) throw new Error("Input file bytes changed during browser processing.");
     if (await page.evaluate(() => localStorage.getItem("worklazy:excel-cleaner-recipes")) !== null) throw new Error("File processing implicitly saved a recipe");
@@ -260,15 +270,19 @@ try {
       navigationDialogs,
       externalHttpRequestsBlockedBeforeExecution: interceptedExternalRequests.length,
       ruleOrderAfterDrag: order,
+      chipChecks,
       actionGeometry,
       exact,
+      handoffCompare,
       styleBoundaries,
       multiDownloads: multiDownloads.map(({ name, size }) => ({ name, size })),
       archiveNames,
+      handoffMerger,
       damagedMessage,
       csv: { rawRiskWarning: true, safePrefix: true },
       formulaFailure,
       errorToggleChecks,
+      sampleChecks,
       regexWatchdog: watchdogFailure,
       cancellationAndRerun: "passed",
       inputUnchanged: true,
@@ -278,6 +292,97 @@ try {
   } finally { await browser.close(); }
 } finally {
   await fs.rm(temporaryDirectory, { recursive: true, force: true });
+}
+
+async function verifyColumnChips(page) {
+  const state = await page.$eval("[data-testid='excel-cleaner-rule'] [data-testid='excel-cleaner-rule-columns']", (group) => {
+    const chips = [...group.querySelectorAll("button[data-column-id]")];
+    return {
+      count: chips.length,
+      firstLabel: chips[0]?.textContent || "",
+      minHeight: Math.min(...chips.map(chip => chip.getBoundingClientRect().height)),
+      pressed: chips.map(chip => chip.getAttribute("aria-pressed")),
+      allPressed: document.querySelector("[data-testid='excel-cleaner-rule-columns-all']")?.getAttribute("aria-pressed"),
+      firstColumn: chips[0]?.getAttribute("data-column-id"),
+    };
+  });
+  if (state.count !== 7 || !state.firstLabel.includes("A열: A") || state.minHeight < 36 || state.pressed.some(value => value !== "true") || state.allPressed !== "true") throw new Error(`Column chip layout failed: ${JSON.stringify(state)}`);
+  await page.evaluate(() => document.querySelector("[data-testid='excel-cleaner-rule-columns'] button[data-column-id]")?.focus());
+  await page.keyboard.press("ArrowRight");
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-column-id"));
+  if (focused !== "column:2") throw new Error(`Column chip arrow navigation failed: ${focused}`);
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-rule-columns'] button[data-column-id='column:2']")?.getAttribute("aria-pressed") === "false");
+  const afterToggle = await page.evaluate(() => ({
+    allPressed: document.querySelector("[data-testid='excel-cleaner-rule-columns-all']")?.getAttribute("aria-pressed"),
+    secondPressed: document.querySelector("[data-testid='excel-cleaner-rule-columns'] button[data-column-id='column:2']")?.getAttribute("aria-pressed"),
+  }));
+  if (afterToggle.allPressed !== "false") throw new Error(`Column chip specific mode failed: ${JSON.stringify(afterToggle)}`);
+  await page.click("[data-testid='excel-cleaner-rule-columns-all']");
+  await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-rule-columns-all']")?.getAttribute("aria-pressed") === "true");
+  return state;
+}
+
+async function verifySampleExperience(page) {
+  await openCleaner(page);
+  await page.click("[data-testid='excel-cleaner-sample']");
+  await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-file'] strong")?.textContent === "worklazy-sample-orders.xlsx");
+  await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-preview'] [data-changed='true']"), { timeout: 60_000 });
+  const resultView = await page.evaluate(() => ({
+    types: [...document.querySelectorAll("[data-testid='excel-cleaner-rule']")].map(item => item.getAttribute("data-rule-type")),
+    live: document.querySelector("[data-testid='excel-cleaner-live']")?.textContent || "",
+    summary: document.querySelector("[data-testid='excel-cleaner-preview-summary']")?.textContent || "",
+    changed: document.querySelectorAll("[data-testid='excel-cleaner-preview-result'] [data-changed='true']").length,
+    fileInputs: document.querySelectorAll('[data-tool-page="excel-cleaner"] input[type="file"]').length,
+  }));
+  if (JSON.stringify(resultView.types) !== JSON.stringify(["trim-whitespace", "collapse-spaces", "format-phone-number", "dedupe-by-columns"]) || !resultView.live.includes("미리보기") || !resultView.summary.includes("5 → 4") || !resultView.summary.includes("1") || resultView.changed < 1 || resultView.fileInputs !== 1) {
+    throw new Error(`Sample experience failed: ${JSON.stringify(resultView)}`);
+  }
+  await page.click("[data-testid='excel-cleaner-preview'] .ui-segmented-control button:nth-child(2)");
+  await page.waitForSelector("[data-testid='excel-cleaner-preview-compare']");
+  const compare = await page.evaluate(() => {
+    const root = document.querySelector("[data-testid='excel-cleaner-preview-compare']");
+    const tables = [...root.querySelectorAll(".overflow-x-auto")];
+    return {
+      text: root.textContent || "",
+      verticalScroll: tables.some(table => table.scrollHeight > table.clientHeight + 1),
+    };
+  });
+  if (!compare.text.includes("01012345678") || !compare.text.includes("010-1234-5678") || compare.verticalScroll) throw new Error(`Before/after preview failed: ${JSON.stringify(compare)}`);
+  await page.click("[data-testid='excel-cleaner-preset-csv-safe']");
+  await page.waitForFunction(() => document.querySelector("[data-testid='excel-cleaner-live']")?.textContent?.includes("CSV 안전 변환"));
+  const csvPreset = await page.evaluate(() => ({
+    types: [...document.querySelectorAll("[data-testid='excel-cleaner-rule']")].map(item => item.getAttribute("data-rule-type")),
+    safeToggle: [...document.querySelectorAll('[data-ui-component="toggle-row"]')].find(row => row.textContent?.includes("CSV 안전 모드"))?.querySelector('button[role="switch"]')?.getAttribute("aria-checked"),
+  }));
+  if (JSON.stringify(csvPreset.types) !== JSON.stringify(["trim-whitespace", "remove-invisible-chars"]) || csvPreset.safeToggle !== "true") throw new Error(`CSV safe preset failed: ${JSON.stringify(csvPreset)}`);
+  await openCleaner(page);
+  return { ...resultView, compare: { beforeAfter: true, verticalScroll: false }, csvPreset };
+}
+
+async function verifyCompareHandoff(page) {
+  await page.waitForSelector("[data-testid='excel-cleaner-handoff']");
+  const buttons = await page.evaluate(() => ({
+    merger: Boolean(document.querySelector("[data-testid='excel-cleaner-send-merger']")),
+    compare: Boolean(document.querySelector("[data-testid='excel-cleaner-send-compare']")),
+  }));
+  if (!buttons.merger || !buttons.compare) throw new Error(`Cleaner handoff buttons missing: ${JSON.stringify(buttons)}`);
+  await page.click("[data-testid='excel-cleaner-send-compare']");
+  await page.waitForFunction(() => window.location.pathname.includes("/tools/excel-compare"), { timeout: 30_000 });
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid='excel-selected-file'] strong").length === 2, { timeout: 30_000 });
+  const files = await page.$$eval("[data-testid='excel-selected-file'] strong", (items) => items.map(item => item.textContent || ""));
+  if (!files.includes("formula.xlsx") || !files.some(name => name.endsWith("-cleaned.xlsx"))) throw new Error(`Compare handoff files failed: ${JSON.stringify(files)}`);
+  return { navigated: "/tools/excel-compare", files };
+}
+
+async function verifyMergerHandoff(page) {
+  await page.waitForSelector("[data-testid='excel-cleaner-handoff']");
+  await page.click("[data-testid='excel-cleaner-send-merger']");
+  await page.waitForFunction(() => window.location.pathname.includes("/tools/excel-merger"), { timeout: 30_000 });
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid='excel-file-item']").length >= 2, { timeout: 30_000 });
+  const files = await page.$$eval("[data-testid='excel-file-item'] [data-testid='excel-file-meta'] strong", (items) => items.map(item => item.textContent || ""));
+  if (!files.includes("same-cleaned.xlsx") || !files.includes("same-cleaned-2.xlsx")) throw new Error(`Merger handoff files failed: ${JSON.stringify(files)}`);
+  return { navigated: "/tools/excel-merger", files };
 }
 
 async function verifyErrorToggle(page, client) {
@@ -297,7 +402,21 @@ async function verifyErrorToggle(page, client) {
     await upload(page, inputPath, 1);
     await page.select("[data-testid='excel-cleaner-add-rule'] select", "reorder-columns");
     await page.click("[data-testid='excel-cleaner-add-rule'] button");
-    await replaceTextarea(page, "[data-testid='excel-cleaner-rule'] textarea", JSON.stringify({ type: "reorder-columns", id: "00000000-0000-4000-8000-000000000097", order: ["column:1", "column:3", "column:2", "column:4", "column:5", "column:6", "column:7", "column:8", "column:9"] }));
+    const reorderSelector = "[data-testid='excel-cleaner-rule'][data-rule-type='reorder-columns']";
+    await page.waitForSelector(reorderSelector);
+    await page.evaluate((selector) => {
+      const card = document.querySelector(selector);
+      const button = [...card.querySelectorAll("button")].find(item => (item.getAttribute("aria-label") || "").startsWith("B ") && (item.getAttribute("aria-label") || "").includes("오른쪽"));
+      if (!button) throw new Error("Reorder column move button missing");
+      button.click();
+    }, reorderSelector);
+    await page.waitForFunction(() => {
+      const cards = [...document.querySelectorAll("[data-testid='excel-cleaner-rule'][data-rule-type='reorder-columns']")];
+      const list = cards[0]?.querySelector("ol");
+      return list && [...list.children].slice(0, 3).map(item => item.textContent?.trim()).join(",").startsWith("A,C,B");
+    });
+    const reordered = (await exportedPipeline(page)).rules.find((rule) => rule.type === "reorder-columns");
+    if (reordered.order.join(",") !== "column:1,column:3,column:2,column:4,column:5,column:6,column:7,column:8,column:9") throw new Error(`Visual reorder rule mismatch: ${JSON.stringify(reordered)}`);
     await page.click("[data-testid='excel-cleaner-actions'] [data-ui-component='primary-button']");
     await page.waitForSelector(".ui-operation-progress.ui-status-success");
     const [download] = await downloadLinks(page, client, downloads, `error-toggle-${consent}`);
@@ -338,16 +457,20 @@ async function upload(page, ...paths) {
 }
 
 async function ruleOrder(page) {
-  return page.$$eval("[data-testid='excel-cleaner-rule'] textarea", (items) => items.map((item) => JSON.parse(item.value).type));
+  return page.$$eval("[data-testid='excel-cleaner-rule']", (items) => items.map((item) => item.getAttribute("data-rule-type")));
 }
 
-async function replaceTextarea(page, selector, value) {
+async function exportedPipeline(page) {
+  return page.evaluate(() => JSON.parse(document.querySelector("[data-testid='excel-cleaner-json'] textarea[readonly]")?.value || "{}"));
+}
+
+async function replaceInput(page, selector, value) {
   await page.click(selector);
   await page.keyboard.down("Control");
   await page.keyboard.press("A");
   await page.keyboard.up("Control");
   await page.keyboard.type(value);
-  await page.waitForFunction((expected) => document.querySelector("[data-testid='excel-cleaner-rule'] textarea")?.value === expected, {}, value);
+  await page.waitForFunction((targetSelector, expected) => document.querySelector(targetSelector)?.value === expected, {}, selector, value);
 }
 
 async function downloadLinks(page, client, root, phase) {
@@ -399,12 +522,14 @@ async function verifyRecipes(page) {
   const records = JSON.parse(saved);
   if (records.length !== 1 || records[0].name !== "Daily cleaning" || records[0].pipeline.rules[0].type !== "remove-empty-rows" || Object.keys(records[0]).sort().join(",") !== "name,pipeline,savedAt") throw new Error("Explicit recipe save contract failed");
   console.log("ok 1 - W4 explicit save; no file/result state stored");
-  await replaceTextarea(page, "[data-testid='excel-cleaner-rule'] textarea", "{invalid");
+  await page.select("[data-testid='excel-cleaner-add-rule'] select", "collapse-spaces");
+  await page.click("[data-testid='excel-cleaner-add-rule'] button");
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid='excel-cleaner-rule']").length === 2);
   await page.click('[data-testid="recipe-load"]');
-  await page.waitForFunction(() => JSON.parse(document.querySelector("[data-testid='excel-cleaner-rule'] textarea").value).type === "remove-empty-rows");
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid='excel-cleaner-rule']").length === 1 && document.querySelector("[data-testid='excel-cleaner-rule']")?.getAttribute("data-rule-type") === "remove-empty-rows");
   await openCleaner(page);
   await page.click('[data-testid="recipe-load"]');
-  await page.waitForSelector('[data-testid="excel-cleaner-rule"]');
+  await page.waitForSelector('[data-testid="excel-cleaner-rule"][data-rule-type="remove-empty-rows"]');
   console.log("ok 2 - W4 load validated saved rules after reload");
   await page.evaluate(key => {
     const original = Storage.prototype.setItem;
