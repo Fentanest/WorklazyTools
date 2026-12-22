@@ -27,3 +27,10 @@ test("direct text and TXT items move through one immutable list", () => {
   assert.deepEqual(items.map((item) => item.id), ["direct", "empty", "file"]);
   assert.equal(moveTextItem(items, -1, 1), items);
 });
+
+test("filename headers can be inserted above each merged item", () => {
+  assert.equal(
+    mergeTextItems(items, { separator: "\n\n", trimItems: true, excludeEmpty: true, includeHeaders: true }),
+    "=== Pasted text ===\nalpha\n\n=== notes.txt ===\nbeta\nline",
+  );
+});
