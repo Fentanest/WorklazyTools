@@ -2306,7 +2306,27 @@
         "moveSelectionCount": "Move {{p0}} pages together",
         "clearMoveSelection": "Clear move selection",
         "draggingPages": "Moving {{p0}} pages · Drop at the dashed position",
-        "multiFileHandoffBlocked": "Multi-file results cannot be sent to finish. Switch the output to “Merge into one PDF” or download the files and add them to finish."
+        "multiFileHandoffBlocked": "Multi-file results cannot be sent to finish. Switch the output to “Merge into one PDF” or download the files and add them to finish.",
+        "groupByRange": "Group by range",
+        "overlappingRangeGridNotice": "Pages included in more than one range are shown in the standard grid.",
+        "rangeEditingBanner": "Editing range {{p0}} ({{p1}})",
+        "rangeSectionSummary": "{{p0}} · {{p1}} pages",
+        "rangeEmpty": "Empty range",
+        "mergeWithPrevious": "Merge with previous",
+        "saveThisRangeOnly": "Save this range",
+        "saveRangeAria": "Save range {{p0}} as PDF",
+        "splitEveryNPages": "Split every N pages",
+        "apply": "Apply",
+        "splitIntoEqualFiles": "Split into N equal files",
+        "splitBySourceFile": "Split by source file",
+        "resetBoundaries": "Reset boundaries",
+        "unassignedBadge": "{{p0}} excluded",
+        "unassignedSectionTitle": "Excluded pages ({{p0}})",
+        "viewUnassigned": "Show excluded",
+        "addUnassignedAsRange": "Add excluded pages as a new range",
+        "creatingRangePdf": "Creating PDF for range {{p0}}",
+        "savedRangePdf": "Saved PDF for range {{p0}}",
+        "deleteRangeShort": "Delete range"
       },
       "PdfThumbnail": {
         "previewFailed": "Preview failed",
@@ -2330,7 +2350,9 @@
         "deselect": "Deselect",
         "splitAfterPage": "Split after page {{p0}}",
         "removeSplitAfterPage": "Remove split after page {{p0}}",
-        "moveSelected": "Selected to move together"
+        "moveSelected": "Selected to move together",
+        "excluded": "Excluded",
+        "previewRange": "Preview range {{p0}} ({{p1}})"
       },
       "pdfUi": {
         "yourFileIsReady": "Your file is ready.",

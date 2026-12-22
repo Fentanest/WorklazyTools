@@ -3,24 +3,25 @@ import { useTranslation } from "react-i18next";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { acceptsFile } from "../../app/fileAccepts";
 import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
-import { Download, FileArchive, FileCheck2, GripVertical, Info, Layers3, Plus, Scissors, Settings2, Trash2, X } from "lucide-react";
+import { Download, FileArchive, FileCheck2, GripVertical, Info, Layers3, Plus, Save, Scissors, Settings2, Trash2, X } from "lucide-react";
 import Sortable from "sortablejs";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { OperationProgress } from "../../components/OperationProgress";
-import { UtilityInput, UtilityNotice, UtilitySelect } from "../../components/UtilitySurface";
+import { UtilityInput, UtilityNotice } from "../../components/UtilitySurface";
 import { FileDropZone, FileList, PrimaryButton, SectionCard, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { useAppLanguage } from "../../i18n/routing";
 import type { AppLanguage } from "../../i18n/languages";
-import { PdfThumbnail } from "./PdfThumbnail";
+import { PdfThumbnail, pdfRangeTone, type PdfRangeHighlight, type PdfRangeTone } from "./PdfThumbnail";
 import { inspectPdf, parsePageRange, releasePdf, renderPdfPageAsJpeg } from "./pdfPreview";
 import { PdfDownloadCard, PdfError, normalizeOutputName, useDownloadResult } from "./pdfUi";
 import { exportPdfGroups, imagesToPdf, mergePdfPages } from "./pdfWorkerClient";
+import { downloadRetainedPdf } from "./retainedPdfDownload";
 import { createLocalId, type PdfPageItem, type PdfSourceFile } from "./types";
-import { compactPdfPageRange, groupPdfPagesBySource, mapWithConcurrency, movePdfItemsById, pdfPageIndexesById, normalizePdfRotation as normalizeRotation, splitPdfPageRanges } from "./pdfShared";
+import { compactPdfPageRange, extractContinuousSplitBoundaries, groupPdfPagesBySource, hasOverlappingPdfRanges, mapWithConcurrency, mergePdfRangeIndexes, movePdfItemsById, pdfPageIndexesById, normalizePdfRotation as normalizeRotation, splitBoundariesBySource, splitBoundariesEveryNPages, splitBoundariesIntoEqualParts, splitPdfPageRanges } from "./pdfShared";
 import { featureMessage } from "../../i18n/featureMessages";
 import { cn } from "../../lib/utils";
 
@@ -81,6 +82,9 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const [selectedPageIds, setSelectedPageIds] = useState<Set<string>>(new Set());
   const [movePageIds, setMovePageIds] = useState<Set<string>>(new Set());
   const [groupByFile, setGroupByFile] = useState(false);
+  const [groupByRange, setGroupByRange] = useState(true);
+  const [quickEveryN, setQuickEveryN] = useState("2");
+  const [quickEqualParts, setQuickEqualParts] = useState("2");
   const [dragPageCount, setDragPageCount] = useState(0);
   const dragIdsRef = useRef<Set<string>>(new Set());
   const [selectionRange, setSelectionRange] = useState("");
@@ -140,8 +144,50 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     });
     return membership;
   }, [evaluatedRanges, pages]);
+  const rangeHighlightsByPage = useMemo(() => {
+    const membership = new Map<string, PdfRangeHighlight[]>();
+    evaluatedRanges.forEach((row, groupIndex) => {
+      if (row.error) return;
+      const tone = pdfRangeTone(groupIndex);
+      const fileName = row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange");
+      row.indexes.forEach((pageIndex) => {
+        const pageId = pages[pageIndex]?.id;
+        if (!pageId) return;
+        membership.set(pageId, [...(membership.get(pageId) ?? []), { number: groupIndex + 1, fileName, tone }]);
+      });
+    });
+    return membership;
+  }, [evaluatedRanges, pages, language]);
+  const overlappingRanges = useMemo(() => hasOverlappingPdfRanges(evaluatedRanges.map((row) => row.indexes)), [evaluatedRanges]);
+  const unassignedPageIndexes = useMemo(() => pages.flatMap((page, index) => groupMembership.has(page.id) ? [] : [index]), [pages, groupMembership]);
+  const rangeSectionsEnabled = outputMode === "ranges" && groupByRange && !groupByFile && !quickSplitOpen && !overlappingRanges;
+  const rangeSectionKey = rangeSectionsEnabled ? `${evaluatedRanges.map((row) => row.id).join("|")}${unassignedPageIndexes.length ? "|u" : ""}` : "";
+  const quickSplitBoundaryIndexes = useMemo(() => pages.flatMap((page, index) => quickSplitOpen && splitAfterPageIds.has(page.id) ? [index] : []), [pages, quickSplitOpen, splitAfterPageIds]);
+  const quickSplitPreviewByPage = useMemo(() => {
+    const previews = new Map<string, { number: number; fileName: string; tone: PdfRangeTone }>();
+    if (!quickSplitOpen) return previews;
+    const trim = featureMessage(language, "pdf.messages.PdfOrganizePanel.split");
+    splitPdfPageRanges(pages.length, quickSplitBoundaryIndexes).forEach((group, groupIndex) => {
+      const number = groupIndex + 1;
+      const fileName = `${trim}-${String(number).padStart(2, "0")}`;
+      const tone = pdfRangeTone(groupIndex);
+      group.forEach((pageIndex) => {
+        const pageId = pages[pageIndex]?.id;
+        if (pageId) previews.set(pageId, { number, fileName, tone });
+      });
+    });
+    return previews;
+  }, [quickSplitOpen, pages, quickSplitBoundaryIndexes, language]);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+  const evaluatedRangesRef = useRef(evaluatedRanges);
+  evaluatedRangesRef.current = evaluatedRanges;
+  const rangeRowsRef = useRef(rangeRows);
+  rangeRowsRef.current = rangeRows;
   const selectedPages = pages.filter((page) => selectedPageIds.has(page.id));
   const activeRange = evaluatedRanges.find((row) => row.id === activeRangeId) ?? evaluatedRanges[0];
+  const activeRangeIndex = Math.max(0, evaluatedRanges.findIndex((row) => row.id === activeRange?.id));
+  const activeRangeTone = pdfRangeTone(activeRangeIndex);
   let activeIndexes: number[] = [];
   try { if (activeRange) activeIndexes = parsePageRange(activeRange.range, pages.length, language); } catch { /* 입력 중인 범위는 아직 선택으로 표시하지 않습니다. */ }
   const activeRangeIndexes = new Set(activeIndexes);
@@ -269,10 +315,12 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   useEffect(() => {
     const grid = gridRef.current;
     if (!grid || locked || quickSplitOpen) return;
-    const sortable = Sortable.create(grid, {
+    const instances: Sortable[] = [];
+    const createPageSortable = (container: HTMLElement, options: { group?: string; fileGroups?: boolean }) => Sortable.create(container, {
+      ...(options.group ? { group: options.group } : {}),
       animation: 170,
-      handle: groupByFile ? ".pdf-file-drag-handle" : ".pdf-drag-handle",
-      draggable: groupByFile ? ".pdf-file-group" : ".pdf-page-card",
+      handle: options.fileGroups ? ".pdf-file-drag-handle" : ".pdf-drag-handle",
+      draggable: options.fileGroups ? ".pdf-file-group" : ".pdf-page-card",
       ghostClass: "pdf-insertion-marker",
       delay: 120,
       delayOnTouchOnly: true,
@@ -281,33 +329,67 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
         const state = dragStateRef.current;
         const id = item.dataset.pageId ?? item.dataset.sourceId;
         if (!id) return;
-        const moving = groupByFile || !state.movePageIds.has(id) ? new Set([id]) : new Set(state.movePageIds);
+        const moving = options.fileGroups || !state.movePageIds.has(id) ? new Set([id]) : new Set(state.movePageIds);
         dragIdsRef.current = moving;
-        const count = groupByFile ? state.sourceGroups.find(group => group.id === id)?.pages.length ?? 0 : moving.size;
+        const count = options.fileGroups ? state.sourceGroups.find(group => group.id === id)?.pages.length ?? 0 : moving.size;
         setDragPageCount(count);
         // The browser drag image may be a single card; mark all members and the insertion placeholder.
-        for (const child of grid.children) {
-          const element = child as HTMLElement;
+        grid.querySelectorAll<HTMLElement>(".pdf-page-card, .pdf-file-group").forEach((element) => {
           if (moving.has(element.dataset.pageId ?? element.dataset.sourceId ?? "")) element.classList.add("pdf-moving-member");
-        }
+        });
       },
-      onEnd: ({ item, oldIndex, newIndex }) => {
+      onEnd: ({ item, from, to, oldIndex, newIndex }) => {
         setDragPageCount(0);
-        for (const child of grid.children) child.classList.remove("pdf-moving-member");
-        if (oldIndex === undefined || newIndex === undefined || oldIndex === newIndex) return;
+        grid.querySelectorAll(".pdf-moving-member").forEach((element) => element.classList.remove("pdf-moving-member"));
+        if (oldIndex === undefined || newIndex === undefined || (from === to && oldIndex === newIndex)) return;
         const moving = dragIdsRef.current;
+        const targetContainer = to as HTMLElement;
         let next = item.nextElementSibling as HTMLElement | null;
         while (next && moving.has(next.dataset.pageId ?? next.dataset.sourceId ?? "")) next = next.nextElementSibling as HTMLElement | null;
-        const beforeId = next?.dataset.pageId ?? next?.dataset.sourceId;
-        restoreSortableDom(grid, oldIndex, newIndex);
-        setPages(current => groupByFile
-          ? movePdfItemsById(groupPdfPagesBySource(current), moving, beforeId).flatMap(group => group.pages)
-          : movePdfItemsById(current, moving, beforeId));
+        let beforeId = next?.dataset.pageId ?? next?.dataset.sourceId;
+        if (!beforeId) {
+          let previous: Element | null = item.previousElementSibling;
+          while (previous && moving.has((previous as HTMLElement).dataset.pageId ?? (previous as HTMLElement).dataset.sourceId ?? "")) previous = previous.previousElementSibling;
+          const previousId = previous ? (previous as HTMLElement).dataset.pageId ?? (previous as HTMLElement).dataset.sourceId : undefined;
+          if (previousId) {
+            const currentPages = pagesRef.current;
+            const remainingIndex = currentPages.findIndex(page => page.id === previousId);
+            if (remainingIndex >= 0) {
+              let nextAfter = remainingIndex + 1;
+              while (nextAfter < currentPages.length && moving.has(currentPages[nextAfter].id)) nextAfter += 1;
+              beforeId = currentPages[nextAfter]?.id;
+            }
+          }
+        }
+        const fromSection = (from as HTMLElement).closest<HTMLElement>("[data-range-section-id]")?.dataset.rangeSectionId;
+        const toSection = targetContainer.closest<HTMLElement>("[data-range-section-id]")?.dataset.rangeSectionId;
+        restoreSortableDom(item as HTMLElement, from as HTMLElement, oldIndex);
+        const currentPages = pagesRef.current;
+        const nextPages = options.fileGroups || groupByFile
+          ? movePdfItemsById(groupPdfPagesBySource(currentPages), moving, beforeId).flatMap(group => group.pages)
+          : movePdfItemsById(currentPages, moving, beforeId);
+        setPages(nextPages);
+        if (rangeSectionsEnabled && fromSection !== toSection && toSection) {
+          const rows = rangeRowsRef.current;
+          const evaluated = evaluatedRangesRef.current;
+          const targetRowExists = rows.some(row => row.id === toSection);
+          setRangeRows(current => reassignRowsAfterCrossSectionDrag(current, evaluated, currentPages, nextPages, moving, toSection));
+          if (targetRowExists) setActiveRangeId(toSection);
+        }
         invalidateResult();
       },
     });
-    return () => sortable.destroy();
-  }, [invalidateResult, locked, pages.length, quickSplitOpen, groupByFile]);
+    if (groupByFile) {
+      instances.push(createPageSortable(grid, { fileGroups: true }));
+    } else if (rangeSectionsEnabled) {
+      grid.querySelectorAll<HTMLElement>(".pdf-range-section-grid").forEach((sectionGrid) => {
+        instances.push(createPageSortable(sectionGrid, { group: "pdf-range-sections" }));
+      });
+    } else {
+      instances.push(createPageSortable(grid, {}));
+    }
+    return () => instances.forEach((instance) => instance.destroy());
+  }, [invalidateResult, locked, pages.length, quickSplitOpen, groupByFile, rangeSectionsEnabled, rangeSectionKey]);
 
   const acquireInput = async (nextFiles: File[], context?: IntakeContext): Promise<DeliveryResult | undefined> => {
     const incoming = nextFiles.filter((file) => !sources.some((source) => source.file === file));
@@ -585,8 +667,44 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
 
   const addRange = () => {
     const row = createRangeRow(rangeRows.length + 1, language);
+    row.name = uniqueRangeName(rangeRowsRef.current, language);
     setRangeRows((current) => [...current, row]);
     setActiveRangeId(row.id);
+    invalidateResult();
+  };
+
+  const addUnassignedRange = () => {
+    if (locked) return;
+    const indexes = unassignedPageIndexes;
+    if (!indexes.length) return;
+    const row = createRangeRow(rangeRows.length + 1, language);
+    row.name = uniqueRangeName(rangeRowsRef.current, language);
+    row.range = compactPdfPageRange(indexes);
+    row.pageIds = indexes.map((index) => pagesRef.current[index]?.id).filter((id): id is string => Boolean(id));
+    row.orderIds = undefined;
+    setRangeRows((current) => [...current, row]);
+    setActiveRangeId(row.id);
+    invalidateResult();
+  };
+
+  const mergeRangeWithPrevious = (id: string) => {
+    if (locked) return;
+    const rows = rangeRowsRef.current;
+    const index = rows.findIndex((row) => row.id === id);
+    if (index <= 0) return;
+    const previous = rows[index - 1];
+    const current = rows[index];
+    const evaluated = evaluatedRangesRef.current;
+    const mergedIndexes = mergePdfRangeIndexes(collectRangeRowPageIndexes(previous, evaluated[index - 1], pagesRef.current), collectRangeRowPageIndexes(current, evaluated[index], pagesRef.current));
+    const mergedRow: RangeRow = {
+      ...previous,
+      range: compactPdfPageRange(mergedIndexes),
+      pageIds: mergedIndexes.map((pageIndex) => pagesRef.current[pageIndex]?.id).filter((pageId): pageId is string => Boolean(pageId)),
+      orderIds: pagesRef.current.map((page) => page.id),
+    };
+    setRangeRows(rows.filter((row) => row.id !== id).map((row) => row.id === previous.id ? mergedRow : row));
+    setActiveRangeId(previous.id);
+    setError("");
     invalidateResult();
   };
 
@@ -636,9 +754,14 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     setSplitAfterPageIds((current) => toggleSetItem(current, id));
   };
 
+  const applyQuickBoundaries = (boundaryIndexes: readonly number[]) => {
+    setSplitAfterPageIds(new Set(boundaryIndexes.map((index) => pagesRef.current[index]?.id).filter((id): id is string => Boolean(id))));
+  };
+
   const startQuickSplit = () => {
+    const boundaries = extractContinuousSplitBoundaries(pagesRef.current.length, evaluatedRangesRef.current.map((row) => row.error ? [] : row.indexes));
+    applyQuickBoundaries(boundaries ?? []);
     setQuickSplitOpen(true);
-    setSplitAfterPageIds(new Set());
   };
 
   const cancelQuickSplit = () => {
@@ -660,6 +783,55 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     cancelQuickSplit();
     setError("");
     invalidateResult();
+  };
+
+  const focusRange = (row: EvaluatedRangeRow | undefined, rowId: string) => {
+    if (locked) return;
+    setActiveRangeId(rowId);
+    requestAnimationFrame(() => {
+      const section = gridRef.current?.querySelector<HTMLElement>(`[data-range-section-id="${rowId}"]`);
+      if (section) { section.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const firstIndex = row?.indexes[0];
+      const firstId = firstIndex !== undefined ? pagesRef.current[firstIndex]?.id : undefined;
+      const card = firstId ? gridRef.current?.querySelector<HTMLElement>(`[data-page-id="${firstId}"]`) : null;
+      card?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+
+  const focusUnassigned = () => {
+    requestAnimationFrame(() => {
+      const section = gridRef.current?.querySelector<HTMLElement>('[data-testid="pdf-unassigned-section"]');
+      if (section) { section.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      const firstIndex = unassignedPageIndexes[0];
+      const firstId = pagesRef.current[firstIndex]?.id;
+      const card = firstId ? gridRef.current?.querySelector<HTMLElement>(`[data-page-id="${firstId}"]`) : null;
+      card?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+
+  const saveSingleRange = async (row: EvaluatedRangeRow) => {
+    if (locked || row.error || !row.indexes.length || quickSplitOpen) return;
+    activeController.current?.abort();
+    const controller = new AbortController();
+    activeController.current = controller;
+    const update = (...args: Parameters<typeof operation.update>) => { if (!controller.signal.aborted) operation.update(...args); };
+    setError("");
+    const rangeLabel = row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange");
+    const rawName = rangeRowsRef.current.length === 1 ? outputName : row.name;
+    const fileName = normalizeOutputName(rawName, featureMessage(language, "pdf.messages.PdfOrganizePanel.worklazyPdfEdited"));
+    operation.start(featureMessage(language, "pdf.messages.PdfOrganizePanel.creatingRangePdf", { p0: rangeLabel }));
+    try {
+      const sourceFiles = sources.map((source) => ({ id: source.id, file: source.file }));
+      const output = await mergePdfPages(sourceFiles, row.indexes.map((index) => toPagePlan(pages[index])), fileName, update, language, { watermarkText, pageNumbers }, controller.signal);
+      if (controller.signal.aborted) return;
+      downloadRetainedPdf(new Blob([output.buffer], { type: output.mimeType }), output.fileName);
+      operation.succeed(featureMessage(language, "pdf.messages.PdfOrganizePanel.savedRangePdf", { p0: output.fileName }));
+    } catch (reason) {
+      if (controller.signal.aborted) return;
+      const message = reason instanceof Error ? reason.message : featureMessage(language, "pdf.messages.PdfOrganizePanel.unableToCreateThePdfOutput");
+      setError(message);
+      operation.fail(message);
+    }
   };
 
   function openMobileOutputWorkspace() {
@@ -692,11 +864,17 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     ? "pdf.messages.PdfOrganizePanel.creatingPdf"
     : "pdf.messages.PdfOrganizePanel.creatingPdfZip", { p0: operation.progress });
 
-  const renderPage = (page: PdfPageItem, index: number) => {
+  const renderPage = (page: PdfPageItem, index: number, toneOverride: PdfRangeTone | null = null) => {
     const source = sources.find((candidate) => candidate.id === page.sourceId);
     if (!source) return null;
     const pageEditingLocked = locked || quickSplitOpen;
-    return <PdfThumbnail key={page.id} item={page} file={source.file} outputIndex={index} totalItems={pages.length} selected={outputMode === "ranges" ? !quickSplitOpen && activeRangeIndexes.has(index) : selectedPageIds.has(page.id)} groupNumbers={outputMode === "ranges" ? groupMembership.get(page.id) : []} draggable={!pageEditingLocked && !groupByFile} moveSelected={!groupByFile && movePageIds.has(page.id)} onSelect={locked || quickSplitOpen ? undefined : outputMode === "ranges" ? (selected, extend) => toggleRangePage(page.id, selected, extend) : (selected, extend) => togglePageSelection(page.id, selected, extend)} onSplitAfter={outputMode === "ranges" && quickSplitOpen && index < pages.length - 1 ? () => toggleSplitAfter(page.id) : undefined} splitAfter={splitAfterPageIds.has(page.id)} onRotate={pageEditingLocked ? undefined : () => rotatePage(page.id)} onRemove={pageEditingLocked ? undefined : () => removePage(page.id)} onMove={pageEditingLocked || groupByFile ? undefined : (direction) => movePage(index, direction)} />;
+    const inRanges = outputMode === "ranges";
+    const highlights = inRanges && !quickSplitOpen ? rangeHighlightsByPage.get(page.id) ?? [] : [];
+    const previewRange = inRanges && quickSplitOpen ? quickSplitPreviewByPage.get(page.id) ?? null : null;
+    const excluded = inRanges && !quickSplitOpen && highlights.length === 0;
+    const editingTarget = inRanges && !quickSplitOpen && activeRangeIndexes.has(index);
+    const rangeTone = inRanges && !quickSplitOpen ? toneOverride ?? highlights[0]?.tone ?? null : null;
+    return <PdfThumbnail key={page.id} item={page} file={source.file} outputIndex={index} totalItems={pages.length} selected={inRanges ? !quickSplitOpen && activeRangeIndexes.has(index) : selectedPageIds.has(page.id)} groupNumbers={[]} rangeTone={rangeTone} rangeHighlights={highlights} excluded={excluded} editingTarget={editingTarget} previewRange={previewRange} draggable={!pageEditingLocked && !groupByFile} moveSelected={!groupByFile && movePageIds.has(page.id)} onSelect={locked || quickSplitOpen ? undefined : inRanges ? (selected, extend) => toggleRangePage(page.id, selected, extend) : (selected, extend) => togglePageSelection(page.id, selected, extend)} onSplitAfter={inRanges && quickSplitOpen && index < pages.length - 1 ? () => toggleSplitAfter(page.id) : undefined} splitAfter={splitAfterPageIds.has(page.id)} onRotate={pageEditingLocked ? undefined : () => rotatePage(page.id)} onRemove={pageEditingLocked ? undefined : () => removePage(page.id)} onMove={pageEditingLocked || groupByFile ? undefined : (direction) => movePage(index, direction)} />;
   };
 
   return (
@@ -737,6 +915,71 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                   </form>
                 </div>
               )}
+              {outputMode === "ranges" && !quickSplitOpen && (
+                <div data-testid="pdf-range-chip-bar" className="pdf-range-chip-bar mb-3 grid gap-2 rounded-xl border border-border bg-muted/50 p-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {evaluatedRanges.map((row, index) => {
+                      const active = row.id === activeRange?.id;
+                      const tone = pdfRangeTone(index);
+                      const label = row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange");
+                      return <button key={row.id} type="button" data-testid="pdf-range-chip" className={cn("inline-flex min-h-[30px] max-w-full min-w-0 items-center gap-1 rounded-full border px-2 py-1 text-xs font-semibold transition-colors", tone.soft, active && tone.active)} onClick={() => focusRange(row, row.id)} aria-pressed={active} disabled={locked}>
+                        <span className={cn("size-2.5 shrink-0 rounded-full", tone.bar)} aria-hidden="true" />
+                        <span className="shrink-0">{index + 1}.</span>
+                        <span className="max-w-[9.5rem] truncate" title={label}>{label}</span>
+                        <span className="shrink-0 text-[11px] font-medium text-muted-foreground">({rangeSummaryText(row, language)})</span>
+                      </button>;
+                    })}
+                    <Button type="button" size="xs" variant="outline" className="min-h-[30px] rounded-full" onClick={addRange} disabled={quickSplitOpen || locked}><Plus size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.addRange")}</span></Button>
+                    <Button type="button" size="xs" variant="secondary" className="min-h-[30px] rounded-full" data-testid="pdf-range-save-single" data-range-id={activeRange?.id} onClick={() => { if (activeRange) void saveSingleRange(activeRange); }} disabled={!activeRange || locked || !!activeRange.error || activeRange.indexes.length === 0} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: activeRangeIndex + 1 })}><Save size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.saveThisRangeOnly")}</span></Button>
+                  </div>
+                  {unassignedPageIndexes.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span data-testid="pdf-unassigned-badge" className="inline-flex items-center gap-1 rounded-full border border-amber-500/50 bg-amber-400/15 px-2 py-1 text-xs font-bold text-amber-900 dark:border-amber-400/50 dark:bg-amber-400/15 dark:text-amber-100"><Info size={13} aria-hidden="true" />{featureMessage(language, "pdf.messages.PdfOrganizePanel.unassignedBadge", { p0: unassignedPageIndexes.length })}</span>
+                      <Button type="button" size="xs" variant="ghost" onClick={focusUnassigned}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.viewUnassigned")}</Button>
+                      <Button type="button" size="xs" variant="outline" onClick={addUnassignedRange} disabled={locked}><Plus size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.addUnassignedAsRange")}</span></Button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {outputMode === "ranges" && quickSplitOpen && (
+                <div data-testid="pdf-quick-split-bar" className="pdf-quick-split-bar mb-3 grid gap-2 rounded-xl border border-primary/25 bg-card p-2.5 text-xs">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.splitEveryNPages")}</span>
+                      <UtilityInput className="h-7 w-16 rounded-lg px-2 text-xs" type="number" min={1} value={quickEveryN} disabled={locked} onChange={(event) => setQuickEveryN(event.target.value)} />
+                      <Button type="button" size="xs" variant="secondary" disabled={locked || pages.length <= 1} onClick={() => { const value = Math.max(1, Math.floor(Number(quickEveryN) || 1)); setQuickEveryN(String(value)); applyQuickBoundaries(splitBoundariesEveryNPages(pages.length, value)); }}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.apply")}</Button>
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {[2, 5].map((step) => <Button key={step} type="button" size="xs" variant="outline" disabled={locked || splitBoundariesEveryNPages(pages.length, step).length === 0} onClick={() => { setQuickEveryN(String(step)); applyQuickBoundaries(splitBoundariesEveryNPages(pages.length, step)); }}>{step}</Button>)}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.splitIntoEqualFiles")}</span>
+                      <UtilityInput className="h-7 w-16 rounded-lg px-2 text-xs" type="number" min={2} max={Math.max(2, pages.length)} value={quickEqualParts} disabled={locked} onChange={(event) => setQuickEqualParts(event.target.value)} />
+                      <Button type="button" size="xs" variant="secondary" disabled={locked || pages.length <= 1} onClick={() => { const requested = Math.min(pages.length, Math.max(2, Math.floor(Number(quickEqualParts) || 2))); setQuickEqualParts(String(requested)); applyQuickBoundaries(splitBoundariesIntoEqualParts(pages.length, requested)); }}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.apply")}</Button>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button type="button" size="xs" variant="outline" disabled={locked || sources.length < 2 || splitBoundariesBySource(pages).length === 0} onClick={() => applyQuickBoundaries(splitBoundariesBySource(pages))}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.splitBySourceFile")}</Button>
+                    <Button type="button" size="xs" variant="ghost" disabled={locked || splitAfterPageIds.size === 0} onClick={() => setSplitAfterPageIds(new Set())}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.resetBoundaries")}</Button>
+                    <div className="ml-auto flex flex-wrap items-center gap-1">
+                      <Button type="button" size="xs" variant="ghost" onClick={cancelQuickSplit} disabled={locked}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.cancel")}</Button>
+                      <Button type="button" size="xs" className="bg-primary text-primary-foreground hover:bg-primary/90" onClick={applyQuickSplit} disabled={locked}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.applyContinuousSplit")}</Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {outputMode === "ranges" && !quickSplitOpen && activeRange && (
+                <div data-testid="pdf-editing-banner" className="pdf-editing-banner mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-primary/45 bg-primary/5 px-2.5 py-2 text-xs">
+                  <span className={cn("size-2.5 shrink-0 rounded-full", activeRangeTone.bar)} aria-hidden="true" />
+                  <strong className="min-w-0 flex-1 truncate text-foreground" title={activeRange.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange")}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.rangeEditingBanner", { p0: activeRangeIndex + 1, p1: activeRange.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange") })}</strong>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(true)} disabled={locked}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.selectAll")}</Button>
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(false)} disabled={locked}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.clearSelection")}</Button>
+                  </div>
+                </div>
+              )}
               <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                 <label className="flex cursor-pointer items-center gap-2 font-semibold">
                   <input type="checkbox" checked={groupByFile} disabled={locked || quickSplitOpen} onChange={event => {
@@ -745,13 +988,19 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                     if (enabled) { setPages(current => groupPdfPagesBySource(current).flatMap(group => group.pages)); invalidateResult(); }
                   }} />{featureMessage(language, "pdf.messages.PdfOrganizePanel.groupByFile")}
                 </label>
+                {outputMode === "ranges" && (
+                  <label className="flex cursor-pointer items-center gap-2 font-semibold">
+                    <input type="checkbox" checked={groupByRange} disabled={locked || quickSplitOpen || groupByFile || overlappingRanges} onChange={event => setGroupByRange(event.target.checked)} />{featureMessage(language, "pdf.messages.PdfOrganizePanel.groupByRange")}
+                  </label>
+                )}
+                {outputMode === "ranges" && overlappingRanges && <span className="text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.overlappingRangeGridNotice")}</span>}
                 {groupByFile ? <span className="text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.ungroupToMovePages")}</span> : movePageIds.size > 0 && <>
                   <span className="font-semibold text-primary">{featureMessage(language, "pdf.messages.PdfOrganizePanel.moveSelectionCount", { p0: movePageIds.size })}</span>
                   <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setMovePageIds(new Set())}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.clearMoveSelection")}</Button>
                 </>}
               </div>
               {dragPageCount > 0 && <div className="pointer-events-none fixed bottom-24 left-1/2 z-90 -translate-x-1/2 rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-lg" role="status">{featureMessage(language, "pdf.messages.PdfOrganizePanel.draggingPages", { p0: dragPageCount })}</div>}
-              <div ref={gridRef} className={cn("pdf-page-grid grid gap-3", !groupByFile && "grid-cols-[repeat(auto-fill,minmax(166px,1fr))] max-[620px]:grid-cols-2")}>
+              <div ref={gridRef} className={cn("pdf-page-grid grid gap-3", rangeSectionsEnabled ? "grid-cols-1" : !groupByFile && "grid-cols-[repeat(auto-fill,minmax(166px,1fr))] max-[620px]:grid-cols-2")}>
                 {groupByFile ? sourceGroups.map(group => (
                   <section key={group.id} data-source-id={group.id} className="pdf-file-group min-w-0 rounded-xl border border-border bg-muted/30 p-3 [&.pdf-insertion-marker]:border-dashed [&.pdf-insertion-marker]:border-primary [&.pdf-insertion-marker]:bg-primary/10 [&.pdf-moving-member]:ring-2 [&.pdf-moving-member]:ring-primary/50">
                     <div className="mb-3 flex min-w-0 items-center gap-2">
@@ -762,7 +1011,56 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                     </div>
                     <div className="grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">{group.pages.map(page => renderPage(page, pages.indexOf(page)))}</div>
                   </section>
-                )) : pages.map(renderPage)}
+                )) : rangeSectionsEnabled ? (
+                  <>
+                    {evaluatedRanges.map((row, index) => {
+                      const tone = pdfRangeTone(index);
+                      const active = row.id === activeRange?.id;
+                      const label = row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange");
+                      return <section key={row.id} className={cn("pdf-range-section min-w-0 rounded-xl border p-3", tone.border, tone.surface, active && tone.active)} data-range-section-id={row.id} data-active={active || undefined} data-invalid={row.error ? "true" : undefined}>
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                          <button type="button" className="pdf-range-section-activate flex min-w-0 items-center gap-1.5 rounded-lg px-1 py-0.5 text-left text-xs font-bold text-foreground" onClick={() => focusRange(row, row.id)} aria-pressed={active} disabled={locked}>
+                            <b className={cn("grid size-6 shrink-0 place-items-center rounded-lg border text-xs", tone.badge)}>{index + 1}</b>
+                          </button>
+                          {rangeRows.length > 1 ? (
+                            <label className="flex min-w-0 flex-1 basis-40 items-center gap-1 rounded-lg border border-border bg-card px-2 py-1">
+                              <span className="sr-only">{featureMessage(language, "pdf.messages.PdfOrganizePanel.outputFileName")}</span>
+                              <UtilityInput className="h-6 min-w-0 flex-1 border-0 bg-transparent px-0 text-xs font-semibold focus-visible:ring-0" value={row.name} disabled={locked || quickSplitOpen} onFocus={() => setActiveRangeId(row.id)} onChange={(event) => updateRangeRow(row.id, "name", event.target.value)} placeholder={`${featureMessage(language, "pdf.messages.PdfOrganizePanel.split")}-${String(index + 1).padStart(2, "0")}`} />
+                              <small className="shrink-0 text-[10px] text-muted-foreground">.pdf</small>
+                            </label>
+                          ) : (
+                            <span className="min-w-0 flex-1 basis-40 truncate text-xs font-bold text-foreground" title={outputName}>{outputName}</span>
+                          )}
+                          <span className="text-[11px] font-semibold text-muted-foreground">{rangeSummaryText(row, language)}</span>
+                          {row.error && <em className="basis-full text-xs text-destructive not-italic">{row.error}</em>}
+                        </div>
+                        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+                          {index > 0 && <Button type="button" size="xs" variant="outline" className="min-h-[30px]" onClick={() => mergeRangeWithPrevious(row.id)} disabled={locked}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.mergeWithPrevious")}</Button>}
+                          <Button type="button" size="xs" variant="secondary" className="min-h-[30px]" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(row)} disabled={locked || !!row.error || row.indexes.length === 0} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.saveThisRangeOnly")}</span></Button>
+                          <Button type="button" size="xs" variant="destructive" className="min-h-[30px]" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRangeShort")}</span></Button>
+                        </div>
+                        {row.indexes.length ? (
+                          <div className="pdf-range-section-grid grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">
+                            {row.indexes.map(pageIndex => renderPage(pages[pageIndex], pageIndex, tone))}
+                          </div>
+                        ) : (
+                          <p className="rounded-lg border border-dashed border-border bg-card/60 px-3 py-4 text-center text-xs text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.rangeEmpty")}</p>
+                        )}
+                      </section>;
+                    })}
+                    {unassignedPageIndexes.length > 0 && (
+                      <section className="pdf-range-section min-w-0 rounded-xl border border-dashed border-border bg-muted/30 p-3" data-testid="pdf-unassigned-section" data-range-section-id={UNASSIGNED_SECTION_ID}>
+                        <div className="mb-3 flex flex-wrap items-center gap-2">
+                          <strong className="min-w-0 flex-1 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.unassignedSectionTitle", { p0: unassignedPageIndexes.length })}</strong>
+                          <Button type="button" size="xs" variant="outline" className="min-h-[30px]" onClick={addUnassignedRange} disabled={locked}><Plus size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.addUnassignedAsRange")}</span></Button>
+                        </div>
+                        <div className="pdf-range-section-grid grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">
+                          {unassignedPageIndexes.map(pageIndex => renderPage(pages[pageIndex], pageIndex))}
+                        </div>
+                      </section>
+                    )}
+                  </>
+                ) : pages.map(page => renderPage(page, pages.indexOf(page)))}
               </div>
             </SectionCard>
           )}
@@ -803,21 +1101,38 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                       </div>
                     ) : (
                       <div className="pdf-range-selection-toolbar grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-primary/20 bg-card p-2 text-xs text-muted-foreground" role="region" aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.visualRangeSelection")}>
-                        <label className="col-span-2 grid gap-1"><span className="font-bold">{featureMessage(language, "pdf.messages.PdfOrganizePanel.editingRange")}</span><UtilitySelect className="h-8 text-xs" value={activeRange?.id ?? ""} onChange={(event) => setActiveRangeId(event.target.value)}>{evaluatedRanges.map((row, index) => <option value={row.id} key={row.id}>{index + 1}. {row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange")}</option>)}</UtilitySelect></label>
                         <strong className="text-primary ">{featureMessage(language, "pdf.messages.PdfOrganizePanel.pagesChecked", { p0: activeRangeIndexes.size, p1: pages.length })}</strong>
                         <span className="col-span-2 leading-snug">{featureMessage(language, "pdf.messages.PdfOrganizePanel.shiftClickSelectsBetween")}</span>
                         <div className="pdf-range-toolbar-actions col-start-2 row-start-2 flex justify-end gap-1"><Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(true)}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.selectAll")}</Button><Button type="button" size="xs" variant="ghost" onClick={() => setActiveRangePages(false)}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.clearSelection")}</Button></div>
                       </div>
                     )}
 
-                    <div className="pdf-range-groups grid max-h-[min(36dvh,330px)] gap-2 overflow-y-auto pr-1 [overscroll-behavior:contain] [scrollbar-gutter:stable]">
-                      {evaluatedRanges.map((row, index) => { const active = row.id === activeRange?.id; return <div className={cn("pdf-range-group grid grid-cols-[minmax(0,1fr)_32px] items-center gap-2 rounded-xl border border-transparent bg-card p-2", active && "border-primary ring-2 ring-primary/20", row.error && "border-destructive/30")} data-active={active || undefined} data-invalid={row.error ? "true" : undefined} key={row.id}>
-                        <Button type="button" className="pdf-range-activate col-start-1 row-start-1 w-fit justify-self-start rounded-lg p-1 text-[10px] font-bold text-muted-foreground" variant="ghost" size="sm" onClick={() => setActiveRangeId(row.id)} aria-pressed={active} disabled={locked || quickSplitOpen}><b className="grid size-[25px] place-items-center rounded-lg bg-primary text-[13px] text-primary-foreground">{index + 1}</b><span>{featureMessage(language, active ? "pdf.messages.PdfOrganizePanel.editing" : "pdf.messages.PdfOrganizePanel.editWithChecks")}</span></Button>
-                        {rangeRows.length > 1 && <label className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-xl border border-border bg-card px-2 py-1.5"><span className="col-span-2 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.outputFileName")}</span><UtilityInput className="h-7 border-0 bg-transparent px-0 text-[13px] focus-visible:ring-0" value={row.name} disabled={locked || quickSplitOpen} onFocus={() => setActiveRangeId(row.id)} onChange={(event) => updateRangeRow(row.id, "name", event.target.value)} placeholder={`${featureMessage(language, "pdf.messages.PdfOrganizePanel.split")}-${String(index + 1).padStart(2, "0")}`} /><small className="text-xs text-muted-foreground">.pdf</small></label>}
-                        <label className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-xl border border-border bg-card px-2 py-1.5"><span className="col-span-2 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.pageRangeInCurrentOrder")}</span><UtilityInput className="h-7 border-0 bg-transparent px-0 text-[13px] focus-visible:ring-0" value={row.range} disabled={locked || quickSplitOpen} onFocus={() => setActiveRangeId(row.id)} onChange={(event) => updateRangeRow(row.id, "range", event.target.value)} placeholder={featureMessage(language, "pdf.messages.PdfOrganizePanel.eG135")} /></label>
-                        <Button type="button" className="col-start-2 row-start-1 size-8 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20" variant="ghost" size="icon-sm" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={16} /></Button>
-                        {row.error && <em className="col-span-2 text-xs text-destructive not-italic">{row.error}</em>}
-                      </div>; })}
+                    <div className="pdf-range-groups grid gap-2">
+                      {evaluatedRanges.map((row, index) => {
+                        const active = row.id === activeRange?.id;
+                        const tone = pdfRangeTone(index);
+                        const label = row.name || featureMessage(language, "pdf.messages.PdfOrganizePanel.unnamedRange");
+                        const expanded = active || Boolean(row.error);
+                        return <div className={cn("pdf-range-group rounded-xl border border-transparent bg-card", active && "border-primary ring-2 ring-primary/20", row.error && "border-destructive/30")} data-active={active || undefined} data-invalid={row.error ? "true" : undefined} key={row.id}>
+                          <div className="flex min-w-0 items-center gap-1 p-1.5">
+                            <Button type="button" className="pdf-range-activate min-w-0 flex-1 justify-start gap-1.5 rounded-lg px-1 py-1 text-left text-xs font-bold text-muted-foreground" variant="ghost" size="sm" onClick={() => setActiveRangeId(row.id)} aria-pressed={active} disabled={locked || quickSplitOpen}>
+                              <span className={cn("size-2.5 shrink-0 rounded-full", tone.bar)} aria-hidden="true" />
+                              <b className={cn("grid size-6 shrink-0 place-items-center rounded-lg border text-xs", tone.badge)}>{index + 1}</b>
+                              <span className="min-w-0 flex-1 truncate text-foreground" title={label}>{label}</span>
+                              <span className="shrink-0 text-[10px] font-medium text-muted-foreground">{rangeSummaryText(row, language)}</span>
+                            </Button>
+                            <Button type="button" className="size-8 shrink-0 rounded-lg bg-primary/10 text-primary hover:bg-primary/20" variant="ghost" size="icon-sm" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(row)} disabled={locked || !!row.error || row.indexes.length === 0 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={15} /></Button>
+                            <Button type="button" className="size-8 shrink-0 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20" variant="ghost" size="icon-sm" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1 || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={15} /></Button>
+                          </div>
+                          {expanded && (
+                            <div className="grid gap-1.5 border-t border-border p-2">
+                              {rangeRows.length > 1 && <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-xl border border-border bg-card px-2 py-1.5"><span className="col-span-2 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.outputFileName")}</span><UtilityInput className="h-7 border-0 bg-transparent px-0 text-[13px] focus-visible:ring-0" value={row.name} disabled={locked || quickSplitOpen} onFocus={() => setActiveRangeId(row.id)} onChange={(event) => updateRangeRow(row.id, "name", event.target.value)} placeholder={`${featureMessage(language, "pdf.messages.PdfOrganizePanel.split")}-${String(index + 1).padStart(2, "0")}`} /><small className="text-xs text-muted-foreground">.pdf</small></label>}
+                              <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center rounded-xl border border-border bg-card px-2 py-1.5"><span className="col-span-2 text-xs font-bold text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.pageRangeInCurrentOrder")}</span><UtilityInput className="h-7 border-0 bg-transparent px-0 text-[13px] focus-visible:ring-0" value={row.range} disabled={locked || quickSplitOpen} onFocus={() => setActiveRangeId(row.id)} onChange={(event) => updateRangeRow(row.id, "range", event.target.value)} placeholder={featureMessage(language, "pdf.messages.PdfOrganizePanel.eG135")} /></label>
+                              {row.error && <em className="text-xs text-destructive not-italic">{row.error}</em>}
+                            </div>
+                          )}
+                        </div>;
+                      })}
                     </div>
                     <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">{featureMessage(language, "pdf.messages.PdfOrganizePanel.pageNumbersFollowTheCurrentEditorOrderFor")} <code className="rounded bg-primary/10 px-1 py-0.5 text-primary ">5, 1-3</code>{featureMessage(language, "pdf.messages.PdfOrganizePanel.createsAPdfOrdered5123")}</p>
                   </section>
@@ -882,6 +1197,58 @@ function SummaryRow({ label, value }: { label: string; value: string | number })
   return <div className="flex items-center justify-between border-b border-border py-2.5 text-sm"><dt className="text-muted-foreground">{label}</dt><dd className="m-0 font-bold text-foreground">{value}</dd></div>;
 }
 
+const UNASSIGNED_SECTION_ID = "__unassigned__";
+
+function rangeSummaryText(row: EvaluatedRangeRow, language: AppLanguage) {
+  if (!row.indexes.length) return featureMessage(language, "pdf.messages.PdfOrganizePanel.rangeEmpty");
+  const rangeLabel = row.range.trim() || compactPdfPageRange(row.indexes, true);
+  return featureMessage(language, "pdf.messages.PdfOrganizePanel.rangeSectionSummary", { p0: rangeLabel, p1: row.indexes.length });
+}
+
+function uniqueRangeName(rows: readonly RangeRow[], language: AppLanguage) {
+  const used = new Set(rows.map((row) => normalizeOutputName(row.name, "").replace(/\.pdf$/i, "").toLocaleLowerCase()));
+  const prefix = featureMessage(language, "pdf.messages.PdfOrganizePanel.split");
+  for (let index = 1; index <= rows.length + 2; index += 1) {
+    const name = `${prefix}-${String(index).padStart(2, "0")}`;
+    if (!used.has(name.toLocaleLowerCase())) return name;
+  }
+  return `${prefix}-${rows.length + 1}`;
+}
+
+function collectRangeRowPageIds(row: RangeRow, evaluated: EvaluatedRangeRow | undefined, currentPages: readonly PdfPageItem[]) {
+  if (row.pageIds !== undefined) {
+    const known = new Set(currentPages.map((page) => page.id));
+    return row.pageIds.filter((id) => known.has(id));
+  }
+  return (evaluated?.indexes ?? []).map((index) => currentPages[index]?.id).filter((id): id is string => Boolean(id));
+}
+
+function collectRangeRowPageIndexes(row: RangeRow, evaluated: EvaluatedRangeRow | undefined, currentPages: readonly PdfPageItem[]) {
+  if (row.pageIds !== undefined) {
+    const positions = new Map(currentPages.map((page, index) => [page.id, index]));
+    return row.pageIds.map((id) => positions.get(id)).filter((index): index is number => index !== undefined);
+  }
+  return evaluated?.indexes ?? [];
+}
+
+function reassignRowsAfterCrossSectionDrag(
+  rows: RangeRow[],
+  evaluated: EvaluatedRangeRow[],
+  currentPages: readonly PdfPageItem[],
+  nextPages: readonly PdfPageItem[],
+  moving: ReadonlySet<string>,
+  toSectionId: string,
+) {
+  const targetIndex = rows.findIndex((row) => row.id === toSectionId);
+  const movingInOrder = nextPages.filter((page) => moving.has(page.id)).map((page) => page.id);
+  const nextOrderIds = nextPages.map((page) => page.id);
+  return rows.map((row, index) => {
+    let pageIds = collectRangeRowPageIds(row, evaluated[index], currentPages).filter((id) => !moving.has(id));
+    if (index === targetIndex) pageIds = [...pageIds, ...movingInOrder];
+    return { ...row, range: compactPdfPageRange(pdfPageIndexesById(nextPages, pageIds)), pageIds, orderIds: nextOrderIds };
+  });
+}
+
 function createRangeRow(index: number, language: AppLanguage): RangeRow {
   return { id: createLocalId("pdf-range"), name: `${featureMessage(language, "pdf.messages.PdfOrganizePanel.split")}-${String(index).padStart(2, "0")}`, range: "", pageIds: [] };
 }
@@ -932,9 +1299,9 @@ function pageIdsBetweenAnchor(pages: readonly PdfPageItem[], anchorId: string | 
   return pages.slice(start, end + 1).map((page) => page.id);
 }
 
-function restoreSortableDom(container: HTMLElement, oldIndex: number, newIndex: number) {
-  const moved = container.children.item(newIndex);
-  if (!moved) return;
-  container.removeChild(moved);
-  container.insertBefore(moved, container.children.item(oldIndex));
+function restoreSortableDom(item: HTMLElement, container: HTMLElement, oldIndex: number) {
+  item.remove();
+  const reference = container.children.item(oldIndex);
+  if (reference) container.insertBefore(item, reference);
+  else container.appendChild(item);
 }
