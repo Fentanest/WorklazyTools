@@ -9,6 +9,7 @@ import { calculateAnnualLeave, calculateBusinessDays, parseCustomHolidays, seoul
 import type { AnnualLeaveResult, BusinessResult, LeaveEvent, WorkDateErrorCode, WorkDateField } from "./workCalculatorTypes";
 import "./WorkCalculatorPage.css";
 import { WorkMonthCalendar, WorkPlanningPanels } from "./WorkPlanningPanels";
+import { WorkLeaveBalance, WorkLeavePromotion } from "./WorkLeavePanels";
 
 type CalculationState = {
   business?: BusinessResult;
@@ -186,6 +187,10 @@ export function WorkCalculatorPage() {
         </section>
       </div>
     </section>
+    {mode === "leave" && leave && <div className="work-hr-grid" data-testid="work-hr-grid">
+      <WorkLeaveBalance grantedDays={leave.annual ? leave.annual.days : (leave.monthly.total ?? 0)} hire={hire} language={language} />
+      <WorkLeavePromotion hire={hire} asOf={asOf} method={method} />
+    </div>}
     <div className="work-evidence-grid" data-testid="work-evidence-grid">
     <div className="work-evidence-history">
     {business && <WorkMonthCalendar key={start.slice(0,7)} start={start} end={end} custom={custom} language={language} />}
