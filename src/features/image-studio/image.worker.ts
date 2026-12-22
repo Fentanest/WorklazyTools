@@ -3,6 +3,7 @@
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
 import { calculateCollageLayout, CollageLayoutError } from "./collageLayout";
 import { createResultDownload } from "../../utils/resultDownload.ts";
+import { extractJpegExifSegment, injectJpegExifSegment } from "../image-privacy/metadataStripper.ts";
 
 import type {
   BatchImageOptions,
@@ -52,8 +53,15 @@ async function processBatch(inputs: ImageWorkerInput[], options: BatchImageOptio
         fillOutputBackground(context, size.width, size.height, options.background, options.format);
         context.drawImage(bitmap, size.sourceX, size.sourceY, size.sourceWidth, size.sourceHeight, size.destX, size.destY, size.destWidth, size.destHeight);
         drawWatermark(context, size.width, size.height, options, watermark);
-        const blob = await canvas.convertToBlob({ type: formatMime(options.format), quality: options.quality });
+        let blob = await canvas.convertToBlob({ type: formatMime(options.format), quality: options.quality });
         const actualFormat = formatFromMime(blob.type, options.format);
+        if (options.stripMetadata === false && actualFormat === "jpeg" && isJpegInput(input)) {
+          const exif = extractJpegExifSegment(input.buffer);
+          if (exif) {
+            const merged = injectJpegExifSegment(new Uint8Array(await blob.arrayBuffer()), exif, true);
+            blob = new Blob([merged], { type: "image/jpeg" });
+          }
+        }
         archiveFiles.push({
           fileName: `${String(index + 1).padStart(2, "0")}-${sanitizeName(stripExtension(input.name))}.${formatExtension(actualFormat)}`,
           blob,
@@ -289,6 +297,10 @@ function formatFromMime(mimeType: string, requested: ImageOutputFormat): ImageOu
 function hasTransparentPixel(pixels: Uint8ClampedArray) {
   for (let index = 3; index < pixels.length; index += 4) if (pixels[index] < 255) return true;
   return false;
+}
+
+function isJpegInput(input: ImageWorkerInput) {
+  return input.mimeType === "image/jpeg" || /\.jpe?g$/i.test(input.name);
 }
 
 function stripExtension(name: string) {

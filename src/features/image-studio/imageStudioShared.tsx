@@ -9,7 +9,7 @@ import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { CollageLayoutError } from "./collageLayout";
 import type { ImageOutputFormat, ImageWorkerResult } from "./types";
 
-export const RASTER_IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+export const RASTER_IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif";
 
 export interface ProcessPanelProps { progress: ReturnType<typeof useOperationProgress>; controllerRef: React.MutableRefObject<AbortController | undefined>; active?: boolean; onDirty?: (tab: string, dirty: boolean) => void; resetResults?: number; }
 
@@ -80,7 +80,7 @@ export function drawCoveredPreview(context: CanvasRenderingContext2D, bitmap: Im
   context.drawImage(bitmap, (bitmap.width - sourceWidth) / 2, (bitmap.height - sourceHeight) / 2, sourceWidth, sourceHeight, x, y, width, height);
 }
 
-export function filterRasterImages(files: File[]) { return files.filter((file) => /^(image\/(?:jpeg|png|webp))$/i.test(file.type) || /\.(?:jpe?g|png|webp)$/i.test(file.name)); }
+export function filterRasterImages(files: File[]) { return files.filter((file) => /^(image\/(?:jpeg|png|webp|heic|heif))$/i.test(file.type) || /\.(?:jpe?g|png|webp|heic|heif)$/i.test(file.name)); }
 export function normalizePanelError(error: unknown, t: TFunction<"features">) {
   if (error instanceof DOMException && error.name === "AbortError") return t("image.common.cancelled");
   const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";

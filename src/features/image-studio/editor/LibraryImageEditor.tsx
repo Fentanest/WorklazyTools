@@ -18,6 +18,8 @@ import { useImageSend } from './useImageSend';
 import { encodeSendImage } from './encodeSendImage';
 import type { ImageOutputFormat } from '../types';
 import type { PixelSize } from './d6Policy';
+import { HeicUnsupportedError } from '../../../utils/heicDecode.ts';
+import { extractJpegExifSegment, injectJpegExifSegment, stripImageMetadata } from '../../image-privacy/metadataStripper.ts';
 import './libraryImageEditor.css';
 import { useMobileImageRail } from './useMobileImageRail';
 
@@ -41,6 +43,20 @@ const subscribePrimaryPointer = (notify: () => void) => {
 };
 const serverPrimaryPointer = () => false;
 
+async function applyExportMetadataPolicy(encoded: Blob, outputFormat: ImageOutputFormat, stripMetadata: boolean, sourceFile?: File) {
+  const bytes = new Uint8Array(await encoded.arrayBuffer());
+  if (stripMetadata) {
+    const result = stripImageMetadata(bytes, { keepOrientation: false });
+    return new Blob([result.bytes], { type: result.mimeType });
+  }
+  const sourceIsJpeg = !!sourceFile && (sourceFile.type === 'image/jpeg' || /\.jpe?g$/i.test(sourceFile.name));
+  if (sourceIsJpeg && encoded.type === 'image/jpeg' && outputFormat === 'jpeg') {
+    const exif = extractJpegExifSegment(new Uint8Array(await sourceFile!.arrayBuffer()));
+    if (exif) return new Blob([injectJpegExifSegment(bytes, exif, true)], { type: 'image/jpeg' });
+  }
+  return encoded;
+}
+
 export default function LibraryImageEditor({ active, preset, handleRef, onDirty, onEditedResult, batchCount, batchNotice }: Props) {
   const { t, i18n } = useTranslation('features');
   const { t: sendT } = useTranslation('common');
@@ -55,6 +71,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const lastStableSource = useRef<PreparedImage | undefined>(undefined);
   const [selectedPreset, setSelectedPreset] = useState(preset);
   const [loaded, setLoaded] = useState(false);
+  const [stripMetadata, setStripMetadata] = useState(true);
   const [outputSize, setOutputSize] = useState<PixelSize>();
   const [nativeOutputSize, setNativeOutputSize] = useState<PixelSize>();
   const [ratioLocked, setRatioLocked] = useState(true);
@@ -187,11 +204,14 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       const prepared = await prepareImage(file, policy.resolutionLimits.inputMaxDimension);
       if (request !== version.current || context?.signal.aborted) return false;
       setUnsavedWork('image-studio', { hasWork: true, kind: 'files', scopePath: '/tools/image-studio' });
-      if (preserveOutputFormat && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) setOutputFormat(file.type.slice(6) as ImageOutputFormat);
+      if (preserveOutputFormat && ['image/png', 'image/jpeg', 'image/webp'].includes(prepared.file.type)) setOutputFormat(prepared.file.type.slice(6) as ImageOutputFormat);
       setLoaded(false); setHasTemplateInput(false); setSource(prepared); setGeneration(value => value + 1);
       return await new Promise<boolean>(resolve => { loadedAck.current = { resolve, version: request }; });
-    } catch {
-      if (request === version.current) setError(t('image.library.loadFailed'));
+    } catch (cause) {
+      if (request === version.current) {
+        const unsupportedHeic = cause instanceof HeicUnsupportedError || (typeof cause === 'object' && cause && 'code' in cause && (cause as { code?: string }).code === 'HEIC_UNSUPPORTED');
+        setError(t(unsupportedHeic ? 'image.library.heicUnsupported' : 'image.library.loadFailed'));
+      }
       return false;
     } finally {
       context?.signal.removeEventListener('abort', abort);
@@ -301,6 +321,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       if (intent.destination !== 'batch') encoded = await encodeSendImage(encoded, intent.outputFormat, hasTransparency => {
         if (activeRef.current && request === version.current && revision === documentRevision.current && intent.sendRevision === captureSendRevision()) setJpegTransparencyNotice(hasTransparency);
       });
+      encoded = await applyExportMetadataPolicy(encoded, intent.outputFormat, stripMetadata, sourceRef.current?.file);
       if (!activeRef.current || request !== version.current) return;
       if (revision !== documentRevision.current) { setNotice(t('image.library.resultChanged')); return; }
       const outputChanged = intent.sendRevision !== captureSendRevision();
@@ -438,6 +459,12 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
         <p className="w-full text-sm text-muted-foreground">{t('image.library.outputFormatHelp')}</p>
         <div role="group" aria-label={t('image.editor.format')} className="flex gap-1">
           {(['png','jpeg','webp'] as const).map(format => <Button key={format} type="button" variant={outputFormat === format ? 'secondary' : 'outline'} aria-pressed={outputFormat === format} onClick={() => { clearFeedback(); setOutputFormat(format); }}>{format === 'jpeg' ? 'JPG' : format === 'webp' ? 'WebP' : 'PNG'}</Button>)}
+        </div>
+        <div className="w-full rounded-xl border border-border bg-muted/30 p-3">
+          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-background" data-testid="image-export-strip-metadata" checked={stripMetadata} onChange={event => { clearFeedback(); setStripMetadata(event.target.checked); }} />
+            <span><strong className="block">{t('image.library.exportStripMetadata')}</strong><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t(stripMetadata ? 'image.library.exportStripMetadataHelp' : 'image.library.exportStripMetadataOff')}</span></span>
+          </label>
         </div>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={!loaded || loading || bgBusy} onClick={() => commit('privacy')}>{sendT('sendTo.privacy')}</Button>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={outputFormat === 'webp' || !loaded || loading || bgBusy} aria-describedby={outputFormat === 'webp' ? 'image-send-webp-reason' : undefined} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>

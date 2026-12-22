@@ -1,12 +1,14 @@
+import { decodeHeicToFile, isHeicFile } from '../../../utils/heicDecode.ts';
 import type { PixelSize } from './d6Policy';
 export interface PreparedImage { file: File; original: PixelSize; decoded: PixelSize }
 /** Normalize orientation and measure the actual import, including the bounded resample. */
 export async function prepareImage(file: File, maxEdge: number): Promise<PreparedImage> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const preparedFile = isHeicFile(file) ? await decodeHeicToFile(file) : file;
+  const bitmap = await createImageBitmap(preparedFile, { imageOrientation: 'from-image' });
   try {
     const original = { width: bitmap.width, height: bitmap.height };
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-    if (scale === 1) return { file, original, decoded: original };
+    if (scale === 1) return { file: preparedFile, original, decoded: original };
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
