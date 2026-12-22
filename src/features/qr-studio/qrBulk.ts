@@ -41,6 +41,7 @@ export interface QrPayloadFields {
   givenName?: string;
   formattedName?: string;
   organization?: string;
+  title?: string;
   phone?: string;
   email?: string;
   url?: string;
@@ -153,6 +154,7 @@ export function buildQrPayload(type: QrPayloadType, fields: QrPayloadFields) {
   const formattedName = escapeVCard(requireValue(fields.formattedName));
   const lines = ["BEGIN:VCARD", "VERSION:3.0", `N:${familyName};${givenName};;;`, `FN:${formattedName}`];
   if (fields.organization) lines.push(`ORG:${escapeVCard(fields.organization)}`);
+  if (fields.title) lines.push(`TITLE:${escapeVCard(fields.title)}`);
   if (fields.phone) lines.push(`TEL:${escapeVCard(fields.phone)}`);
   if (fields.email) lines.push(`EMAIL:${escapeVCard(fields.email)}`);
   if (fields.url) lines.push(`URL:${escapeVCard(fields.url)}`);

@@ -6,6 +6,8 @@ import { ToolGuideWrapper } from '../../components/ToolGuideWrapper';
 import { PageHeader } from '../../components/ui';
 import { Button } from '../../components/ui/button';
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySelect } from '../../components/UtilitySurface';
+import { acceptsFile } from '../../app/fileAccepts';
+import { useHandoffReceiver } from '../../app/useHandoffReceiver';
 import { RenameGroups } from './RenameGroups.tsx';
 import { DeepSession } from './deep.ts';
 import { DEEP_COPY } from './deepCopy.ts';
@@ -51,6 +53,30 @@ export function FolderComparePage() {
   const select = (side: 'left' | 'right', source: SourceInput, label: string) => {
     selections.current[side]++; invalidate(); setSources(previous => ({ ...previous, [side]: source })); setLabels(previous => ({ ...previous, [side]: label }));
   };
+  const handoffGeneration = useRef(0);
+  useHandoffReceiver("folder-compare", {
+    kind: "inspection",
+    invalidate: () => { handoffGeneration.current++; invalidate(); },
+    receive: async (entry, context) => {
+      const epoch = ++handoffGeneration.current;
+      const current = () => !context.signal.aborted && epoch === handoffGeneration.current;
+      const validRoles = entry.files.length === 2 && entry.roles?.length === 2 && entry.roles.includes("before") && entry.roles.includes("after");
+      if (!validRoles) return { status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "roles" })) };
+      const before = entry.files[entry.roles!.indexOf("before")];
+      const after = entry.files[entry.roles!.indexOf("after")];
+      if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
+      const acceptedBefore = acceptsFile("folder-compare", before);
+      const acceptedAfter = acceptsFile("folder-compare", after);
+      const accepted = [before, after].filter((file, index) => index === 0 ? acceptedBefore : acceptedAfter);
+      if (accepted.length) {
+        invalidate(); setSources({}); setLabels({});
+        if (acceptedBefore) select("left", { kind: "zip", file: before }, before.name);
+        if (acceptedAfter) select("right", { kind: "zip", file: after }, after.name);
+      }
+      return { status: accepted.length === 2 ? "accepted" : accepted.length ? "partial" : "rejected", accepted,
+        rejected: entry.files.filter(file => !accepted.includes(file)).map(file => ({ file, reasonCode: "inspection" })) };
+    },
+  });
   const openDirectory = async (side: 'left' | 'right') => {
     const token = ++selections.current[side];
     try {

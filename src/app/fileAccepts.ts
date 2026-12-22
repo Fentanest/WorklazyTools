@@ -24,6 +24,16 @@ export const fileAccepts = {
   "image-to-pdf": { paths: ["/tools/pdf-converter/image-to-pdf"], extensions: ["jpg", "jpeg", "png"], max: 50, kind: "inspection" },
   "pdf-to-image": { paths: ["/tools/pdf-converter/pdf-to-image"], extensions: ["pdf"], max: 1, kind: "inspection" },
   "pdf-to-document": { paths: ["/tools/pdf-converter/pdf-to-document"], extensions: ["pdf"], max: 1, kind: "inspection" },
+  "text-tools": { paths: ["/tools/text-tools"], extensions: ["txt", "md", "log"], max: 1, kind: "inspection" },
+  "text-merger": { paths: ["/tools/text-tools"], extensions: ["txt", "md", "log", "csv", "json", "sql"], max: 50, kind: "selection" },
+  "text-compare": { paths: ["/tools/text-compare"], extensions: ["txt", "md", "log", "json", "sql", "xml", "yaml", "yml"], max: 2, kind: "inspection" },
+  "text-formatter": { paths: ["/tools/text-formatter"], extensions: ["json", "sql", "xml"], max: 1, kind: "inspection" },
+  "data-converter": { paths: ["/tools/data-converter"], extensions: ["json", "csv", "html", "htm"], max: 1, kind: "inspection" },
+  "audio-studio": { paths: ["/tools/audio-studio"], extensions: ["mp3", "wav", "m4a", "flac", "ogg", "aac"], max: 1, kind: "inspection" },
+  "folder-compare": { paths: ["/tools/folder-compare"], extensions: ["zip"], max: 2, kind: "inspection" },
+  "document-markdown": { paths: ["/tools/document-markdown"], extensions: ["pdf", "docx", "xlsx", "xls", "pptx"], max: 20, kind: "selection" },
+  "text-tools-text": { paths: ["/tools/text-tools"], extensions: [], max: 1, kind: "selection", payload: "text" },
+  "text-compare-text": { paths: ["/tools/text-compare"], extensions: [], max: 1, kind: "selection", payload: "text" },
 } as const satisfies Record<string, HandoffReceiverDefinition>;
 export type ReceiverId = keyof typeof fileAccepts;
 export function acceptsFile(receiverId: ReceiverId, file: File): boolean {

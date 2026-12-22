@@ -143,6 +143,10 @@
         "pdf": "PDF",
         "image": "Images",
         "office": "Documents · Slides",
+        "text": "Text files",
+        "code": "JSON · Code",
+        "audio": "Audio",
+        "archive": "ZIP archives",
         "video": "Video",
         "other": "Other files",
         "mailmerge": "Template + data"
@@ -167,7 +171,17 @@
         "xls-preserve": "Preserve XLS formulas · formatting",
         "image-to-pdf": "Images to PDF",
         "pdf-to-image": "PDF to images",
-        "pdf-to-document": "PDF to documents"
+        "pdf-to-document": "PDF to documents",
+        "text-tools": "Clean up text",
+        "text-tools-text": "Clean pasted text",
+        "text-merger": "Merge text files",
+        "text-compare": "Compare text",
+        "text-compare-text": "Compare pasted text",
+        "text-formatter": "Code formatter",
+        "data-converter": "Convert table data",
+        "audio-studio": "Edit audio",
+        "folder-compare": "Compare folders · ZIPs",
+        "document-markdown": "Document to Markdown"
       },
       "hints": {
         "excel": "Add another spreadsheet to merge files.",

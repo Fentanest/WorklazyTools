@@ -143,6 +143,10 @@
         "pdf": "PDF",
         "image": "이미지",
         "office": "문서·슬라이드",
+        "text": "텍스트 파일",
+        "code": "JSON·코드",
+        "audio": "오디오",
+        "archive": "ZIP 압축",
         "video": "영상",
         "other": "기타 파일",
         "mailmerge": "양식 + 데이터"
@@ -167,7 +171,17 @@
         "xls-preserve": "XLS 수식·서식 보존",
         "image-to-pdf": "이미지를 PDF로",
         "pdf-to-image": "PDF를 이미지로",
-        "pdf-to-document": "PDF를 문서로"
+        "pdf-to-document": "PDF를 문서로",
+        "text-tools": "텍스트 정돈",
+        "text-tools-text": "붙여넣은 텍스트 정돈",
+        "text-merger": "텍스트 병합",
+        "text-compare": "텍스트 비교",
+        "text-compare-text": "붙여넣은 텍스트 비교",
+        "text-formatter": "코드 포맷터",
+        "data-converter": "표 데이터 변환",
+        "audio-studio": "오디오 편집",
+        "folder-compare": "폴더·ZIP 비교",
+        "document-markdown": "문서 → Markdown"
       },
       "hints": {
         "excel": "엑셀 파일을 하나 더 넣으면 병합할 수 있어요.",

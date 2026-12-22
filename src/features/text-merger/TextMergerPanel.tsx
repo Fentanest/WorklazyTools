@@ -13,7 +13,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type DragEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useUnsavedWorkGuard } from "../../app/toolState";
@@ -29,7 +29,8 @@ import {
   UtilityTextarea,
 } from "../../components/UtilitySurface";
 import { cn } from "../../lib/utils";
-import { mergeTextItems, moveTextItem, type TextMergeItem } from "./textMerger";
+import { decodeTextBuffer, hasAllowedExtension, MERGE_FILE_ACCEPT } from "../text-tools/textDecode.ts";
+import { mergeTextItems, moveTextItem, type TextMergeItem } from "./textMerger.ts";
 
 type SeparatorPreset = "newline" | "blank-line" | "space" | "comma" | "custom";
 
@@ -40,16 +41,18 @@ const SEPARATORS: Record<Exclude<SeparatorPreset, "custom">, string> = {
   comma: ", ",
 };
 
-export function TextMergerPanel() {
+export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?: boolean; incomingMergeFiles?: { id: number; files: File[] } }) {
   const { t, i18n } = useTranslation(["features", "common"]);
   const directSequence = useRef(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastIncomingMergeId = useRef(0);
   const [items, setItems] = useState<TextMergeItem[]>(() => [createDirectItem(1, t("features:textMerger.directName", { count: 1 }))]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set(items.map((item) => item.id)));
   const [separatorPreset, setSeparatorPreset] = useState<SeparatorPreset>("newline");
   const [customSeparator, setCustomSeparator] = useState("");
   const [trimItems, setTrimItems] = useState(false);
   const [excludeEmpty, setExcludeEmpty] = useState(true);
+  const [includeHeaders, setIncludeHeaders] = useState(false);
   const [output, setOutput] = useState("");
   const [readingFiles, setReadingFiles] = useState(false);
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -83,17 +86,17 @@ export function TextMergerPanel() {
     setMessage("");
   };
 
-  const loadFiles = async (event: ChangeEvent<HTMLInputElement>) => {
-    const input = event.currentTarget;
-    const files = Array.from(input.files ?? []);
-    input.value = "";
-    if (!files.length) return;
+  const appendFiles = async (files: File[]) => {
+    const selected = files.filter((file) => hasAllowedExtension(file.name, MERGE_FILE_ACCEPT));
+    if (!selected.length) {
+      setMessage(t("features:textMerger.filesSkipped", { added: 0, skipped: files.length }));
+      return;
+    }
     setReadingFiles(true);
     setMessage("");
-    const results = await Promise.all(files.map(async (file): Promise<TextMergeItem | null> => {
-      if (!file.name.toLowerCase().endsWith(".txt")) return null;
+    const results = await Promise.all(selected.map(async (file): Promise<TextMergeItem | null> => {
       try {
-        const content = (await file.text()).replace(/^\uFEFF/, "");
+        const content = decodeTextBuffer(await file.arrayBuffer());
         return {
           id: createId(),
           source: "file" as const,
@@ -110,10 +113,25 @@ export function TextMergerPanel() {
       setItems((current) => [...current, ...added]);
       setOutput("");
     }
-    setMessage(added.length === files.length
+    const skipped = selected.length - added.length + (files.length - selected.length);
+    setMessage(skipped === 0
       ? t("features:textMerger.filesAdded", { count: added.length })
-      : t("features:textMerger.filesSkipped", { added: added.length, skipped: files.length - added.length }));
+      : t("features:textMerger.filesSkipped", { added: added.length, skipped }));
     setReadingFiles(false);
+  };
+
+  useEffect(() => {
+    if (!incomingMergeFiles?.files.length || incomingMergeFiles.id === lastIncomingMergeId.current) return;
+    lastIncomingMergeId.current = incomingMergeFiles.id;
+    void appendFiles(incomingMergeFiles.files);
+  }, [incomingMergeFiles]);
+
+  const loadFiles = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (!files.length) return;
+    await appendFiles(files);
   };
 
   const updateItem = (id: string, patch: Partial<Pick<TextMergeItem, "name" | "content">>) => {
@@ -131,9 +149,10 @@ export function TextMergerPanel() {
     });
   };
 
-  const moveItem = (index: number, target: number) => {
+  const moveItem = (index: number, target: number, name?: string) => {
     setItems((current) => moveTextItem(current, index, target));
     setOutput("");
+    if (name) setMessage(t("features:textMerger.moved", { name, position: target + 1 }));
   };
 
   const toggleExpanded = (id: string) => setExpandedIds((current) => {
@@ -150,6 +169,15 @@ export function TextMergerPanel() {
     if (!sourceId || sourceId === targetId) return;
     setItems((current) => moveTextItem(current, current.findIndex((item) => item.id === sourceId), current.findIndex((item) => item.id === targetId)));
     setOutput("");
+  };
+
+  const onHandleKeyDown = (event: KeyboardEvent<HTMLElement>, index: number, name: string) => {
+    if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    const target = event.key === "ArrowUp" ? index - 1 : index + 1;
+    if (target < 0 || target >= items.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    moveItem(index, target, name);
   };
 
   const copyOutput = async () => {
@@ -183,6 +211,7 @@ export function TextMergerPanel() {
     setCustomSeparator("");
     setTrimItems(false);
     setExcludeEmpty(true);
+    setIncludeHeaders(false);
     setOutput("");
     setMessage("");
   };
@@ -190,7 +219,7 @@ export function TextMergerPanel() {
   return (
     <>
       <UtilitySectionCard title={t("features:textMerger.sourcesTitle")} description={t("features:textMerger.sourcesDescription")}>
-        <FileInput disabled={readingFiles} aria-label={t("features:textMerger.loadTxt")} ref={fileInputRef} className="sr-only" type="file" accept=".txt,text/plain" multiple onChange={(event) => void loadFiles(event)} />
+        {active && <FileInput disabled={readingFiles} aria-label={t("features:textMerger.loadTxt")} ref={fileInputRef} className="sr-only" type="file" accept={MERGE_FILE_ACCEPT} multiple onChange={(event) => void loadFiles(event)} />}
         <div className="flex flex-wrap items-center gap-2" data-testid="text-merger-add-actions">
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={addDirect}><Plus size={17} /> {t("features:textMerger.addDirect")}</Button>
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={readingFiles} onClick={() => fileInputRef.current?.click()}><Upload size={17} /> {readingFiles ? t("features:textMerger.readingFiles") : t("features:textMerger.loadTxt")}</Button>
@@ -219,7 +248,8 @@ export function TextMergerPanel() {
                       size="icon-xs"
                       type="button"
                       draggable
-                      aria-label={t("features:textMerger.drag", { name: item.name })}
+                      aria-label={`${t("features:textMerger.drag", { name: item.name })} · ${t("features:textMerger.orderKeyboard", { name: item.name })}`}
+                      onKeyDown={(event) => onHandleKeyDown(event, index, item.name)}
                       onDragStart={(event) => { setDraggedId(item.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); }}
                       onDragEnd={() => setDraggedId(null)}
                     ><GripVertical size={18} /></Button>
@@ -230,8 +260,8 @@ export function TextMergerPanel() {
                     </label>
                     <span className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground max-[620px]:col-span-3 max-[620px]:row-start-3" data-testid="text-merger-meta">{edited && <b className="rounded-full bg-amber-500/10 px-1.5 py-[3px] text-[11px] text-amber-700 dark:text-amber-300">{t("features:textMerger.edited")}</b>}{t("features:textMerger.characters", { count: formatNumber(item.content.length) })}</span>
                     <div className="flex overflow-hidden rounded-lg border border-border max-[620px]:col-start-4 max-[620px]:row-span-3 max-[620px]:row-start-1 max-[620px]:flex-col max-[620px]:self-stretch" data-testid="text-merger-order-actions">
-                      <Button className="size-[31px] rounded-none border-0 text-muted-foreground max-[620px]:h-9 max-[620px]:w-11" size="icon-xs" variant="ghost" type="button" disabled={index === 0} onClick={() => moveItem(index, index - 1)} aria-label={t("features:textMerger.moveUp", { name: item.name })}><ChevronUp size={17} /></Button>
-                      <Button className="size-[31px] rounded-none border-l border-border text-muted-foreground max-[620px]:h-9 max-[620px]:w-11 max-[620px]:border-t max-[620px]:border-l-0" size="icon-xs" variant="ghost" type="button" disabled={index === items.length - 1} onClick={() => moveItem(index, index + 1)} aria-label={t("features:textMerger.moveDown", { name: item.name })}><ChevronDown size={17} /></Button>
+                      <Button className="size-[31px] rounded-none border-0 text-muted-foreground max-[620px]:h-9 max-[620px]:w-11" size="icon-xs" variant="ghost" type="button" disabled={index === 0} onClick={() => moveItem(index, index - 1, item.name)} aria-label={t("features:textMerger.moveUp", { name: item.name })}><ChevronUp size={17} /></Button>
+                      <Button className="size-[31px] rounded-none border-l border-border text-muted-foreground max-[620px]:h-9 max-[620px]:w-11 max-[620px]:border-t max-[620px]:border-l-0" size="icon-xs" variant="ghost" type="button" disabled={index === items.length - 1} onClick={() => moveItem(index, index + 1, item.name)} aria-label={t("features:textMerger.moveDown", { name: item.name })}><ChevronDown size={17} /></Button>
                       <Button className="size-[31px] rounded-none border-l border-border text-muted-foreground hover:bg-destructive/10 hover:text-destructive max-[620px]:h-9 max-[620px]:w-11 max-[620px]:border-t max-[620px]:border-l-0" size="icon-xs" variant="ghost" type="button" onClick={() => removeItem(item.id)} aria-label={t("features:textMerger.remove", { name: item.name })}><Trash2 size={16} /></Button>
                     </div>
                   </header>
@@ -250,7 +280,7 @@ export function TextMergerPanel() {
             })}
           </div>
         ) : <div className="mt-[15px] grid min-h-40 place-items-center content-center gap-[7px] rounded-2xl bg-muted text-center text-muted-foreground"><FileText size={24} /><strong className="text-[15px]">{t("features:textMerger.emptyTitle")}</strong><span className="text-[13px]">{t("features:textMerger.emptyDescription")}</span></div>}
-        {message && <p className="mx-0.5 mt-[11px] flex items-center gap-1.5 text-[13px] font-bold text-green-700 dark:text-green-300" role="status"><Check size={16} /> {message}</p>}
+        {message && <p className="mx-0.5 mt-[11px] flex items-center gap-1.5 text-[13px] font-bold text-green-700 dark:text-green-300" role="status" aria-live="polite"><Check size={16} /> {message}</p>}
       </UtilitySectionCard>
 
       <UtilitySectionCard title={t("features:textMerger.settingsTitle")} description={t("features:textMerger.settingsDescription")}>
@@ -260,9 +290,10 @@ export function TextMergerPanel() {
           <div className="col-span-full overflow-hidden rounded-xl border border-border bg-background max-[620px]:col-span-1">
             <ToggleRow label={t("features:textMerger.trimItems")} description={t("features:textMerger.trimItemsDescription")} checked={trimItems} onChange={(checked) => { setTrimItems(checked); setOutput(""); }} />
             <ToggleRow label={t("features:textMerger.excludeEmpty")} description={t("features:textMerger.excludeEmptyDescription")} checked={excludeEmpty} onChange={(checked) => { setExcludeEmpty(checked); setOutput(""); }} />
+            <ToggleRow label={t("features:textMerger.includeHeaders")} description={t("features:textMerger.includeHeadersDescription")} checked={includeHeaders} onChange={(checked) => { setIncludeHeaders(checked); setOutput(""); }} />
           </div>
         </div>
-        <div className="w-full max-w-80"><PrimaryButton accent="blue" disabled={!canMerge} onClick={() => setOutput(mergeTextItems(items, { separator, trimItems, excludeEmpty }))}><Combine size={18} /> {t("features:textMerger.merge")}</PrimaryButton></div>
+        <div className="w-full max-w-80"><PrimaryButton accent="blue" disabled={!canMerge} onClick={() => setOutput(mergeTextItems(items, { separator, trimItems, excludeEmpty, includeHeaders }))}><Combine size={18} /> {t("features:textMerger.merge")}</PrimaryButton></div>
       </UtilitySectionCard>
 
       <UtilitySectionCard title={t("features:textMerger.resultTitle")} description={t("features:textMerger.resultDescription", { count: formatNumber(output.length) })}>

@@ -1,11 +1,16 @@
 import { fileAccepts, isolatedFileAccepts, type IsolatedReceiverId, type ReceiverId } from "./fileAccepts.ts";
 
-export type FileKind = "spreadsheet" | "pdf" | "image" | "office" | "video" | "other";
+export type FileKind = "spreadsheet" | "pdf" | "image" | "office" | "video" | "text" | "code" | "audio" | "archive" | "other";
 export interface IntakeCandidate { receiverId: ReceiverId | IsolatedReceiverId | "office"; entryPath: string; files: File[]; roles?: ("template" | "data" | "before" | "after")[]; tab?: "edit" | "batch" }
 export interface IntakeGroup { kind: FileKind | "mailmerge"; files: File[]; candidates: IntakeCandidate[]; hint?: "excel" | "data" | "pdf" | "image" | "template" }
 export interface FileIntake { groups: IntakeGroup[]; count: number; tooMany: boolean; mixed: boolean }
 const sheets = fileAccepts["excel-cleaner"].extensions as readonly string[];
 const images = fileAccepts["image-batch"].extensions as readonly string[];
+const textFiles = fileAccepts["text-tools"].extensions as readonly string[];
+const formattedCodeFiles = fileAccepts["text-formatter"].extensions as readonly string[];
+const codeFiles = (fileAccepts["text-compare"].extensions as readonly string[]).filter(ext => !textFiles.includes(ext));
+const audioFiles = fileAccepts["audio-studio"].extensions as readonly string[];
+const zipFiles = fileAccepts["folder-compare"].extensions as readonly string[];
 const office = ["docx", "doc", "odt", "pptx", "ppt", "odp", "ods", "xlsx", "xls"];
 const extension = (file: File) => file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
 
@@ -23,7 +28,9 @@ export async function classifyFile(file: File): Promise<{ file: File; kind: File
     if (ext) file = new File([file], `${file.name}.${ext}`, { type: file.type, lastModified: file.lastModified });
   }
   const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : images.includes(ext) ? "image"
-    : [...office, ...fileAccepts["document-compare"].extensions, ...fileAccepts["hwp-editor"].extensions].includes(ext) ? "office" : /^(mp4|webm|mov|avi|mkv|m4v|mpeg|mpg|ogv)$/.test(ext) ? "video" : "other";
+    : [...office, ...fileAccepts["document-compare"].extensions, ...fileAccepts["hwp-editor"].extensions].includes(ext) ? "office"
+    : textFiles.includes(ext) ? "text" : codeFiles.includes(ext) ? "code" : audioFiles.includes(ext) ? "audio" : zipFiles.includes(ext) ? "archive"
+    : /^(mp4|webm|mov|avi|mkv|m4v|mpeg|mpg|ogv)$/.test(ext) ? "video" : "other";
   return { file, kind };
 }
 function candidate(receiverId: ReceiverId, files: File[], extra: Partial<IntakeCandidate> = {}): IntakeCandidate {
@@ -40,7 +47,24 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     hint = files.every(file => ["xlsx", "csv"].includes(extension(file))) ? "data" : "excel";
   } else if (kind === "pdf") {
     candidates.push(candidate("pdf-organize", files, { entryPath: files.length === 1 ? "/tools/pdf-editor" : "/tools/pdf-editor/merge" }), candidate("pdf-finish", files));
-    if (files.length === 1) hint = "pdf";
+    if (files.length === 1) {
+      candidates.push(candidate("pdf-to-image", files, { entryPath: "/tools/pdf-converter/pdf-to-image" }), candidate("pdf-to-document", files, { entryPath: "/tools/pdf-converter/pdf-to-document" }));
+      hint = "pdf";
+    }
+  } else if (kind === "text") {
+    if (files.length === 1) candidates.push(candidate("text-tools", files));
+    else if (files.length === 2) {
+      candidates.push(candidate("text-compare", files, { roles: ["before", "after"] }), candidate("text-merger", files));
+    } else if (files.length <= fileAccepts["text-merger"].max) candidates.push(candidate("text-merger", files));
+  } else if (kind === "code") {
+    if (files.length === 1) {
+      if (formattedCodeFiles.includes(extension(first))) candidates.push(candidate("text-formatter", files));
+      if (extension(first) === "json") candidates.push(candidate("data-converter", files));
+    } else if (files.length === 2) candidates.push(candidate("text-compare", files, { roles: ["before", "after"] }));
+  } else if (kind === "audio") {
+    if (files.length === 1) candidates.push(candidate("audio-studio", files));
+  } else if (kind === "archive") {
+    if (files.length === 2) candidates.push(candidate("folder-compare", files, { roles: ["before", "after"] }));
   } else if (kind === "image") {
     candidates.push(candidate(files.length === 1 ? "image-edit" : "image-batch", files, { tab: files.length === 1 ? "edit" : "batch" }), candidate("image-privacy", files));
     if (files.length === 1) { candidates.push(candidate("image-batch", files, { tab: "batch" })); hint = "image"; }
