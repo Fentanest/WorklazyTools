@@ -2089,6 +2089,7 @@
         "paragraphsCreated": "[{{p0}}/{{p1}}] Paragraphs created"
       },
       "PdfImagePanel": {
+        "heicUnsupported": "{{p0}}: This browser could not convert the HEIC/HEIF image. Convert it to JPG, PNG or WebP and add it again.",
         "onlyJpgAndPngImagesAreSupported": "{{p0}}: only JPG, PNG and WebP images are supported.",
         "preparingImagesAsPdfPages": "Preparing {{p0}} images as PDF pages…",
         "worklazyImagePdf": "Worklazy-image-PDF",

@@ -1,6 +1,9 @@
-import { decodeHeicToFile, isHeicFile } from '../../../utils/heicDecode.ts';
+import { decodeHeicToFile, HeicUnsupportedError, isHeicFile } from '../../../utils/heicDecode.ts';
 import type { PixelSize } from './d6Policy';
 export interface PreparedImage { file: File; original: PixelSize; decoded: PixelSize }
+export function isHeicUnsupportedError(cause: unknown): boolean {
+  return cause instanceof HeicUnsupportedError || (typeof cause === 'object' && cause !== null && 'code' in cause && (cause as { code?: unknown }).code === 'HEIC_UNSUPPORTED');
+}
 /** Normalize orientation and measure the actual import, including the bounded resample. */
 export async function prepareImage(file: File, maxEdge: number): Promise<PreparedImage> {
   const preparedFile = isHeicFile(file) ? await decodeHeicToFile(file) : file;

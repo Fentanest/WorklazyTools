@@ -12,14 +12,12 @@ import type { ImageDirectPreset } from '../imageDirect';
 import { ClipboardHint, filterRasterImages, RASTER_IMAGE_ACCEPT } from '../imageStudioShared';
 import { BackgroundRemovalController, BgRemovalError, messages, productRiskMessages, productRecoveryMarker, productRecoveryMessages, productDeviceRestriction, type BgMode, type ConsentInfo } from '../bgRemoval';
 import { actualShrinkNotice, classifyD6, draftD6Props } from './d6Policy';
-import { prepareImage, type PreparedImage } from './prepareImage';
+import { isHeicUnsupportedError, prepareImage, type PreparedImage } from './prepareImage';
 import { resizeResult } from './resizeResult';
 import { useImageSend } from './useImageSend';
-import { encodeSendImage } from './encodeSendImage';
+import { applyExportMetadataPolicy, encodeSendImage } from './encodeSendImage';
 import type { ImageOutputFormat } from '../types';
 import type { PixelSize } from './d6Policy';
-import { HeicUnsupportedError } from '../../../utils/heicDecode.ts';
-import { extractJpegExifSegment, injectJpegExifSegment, stripImageMetadata } from '../../image-privacy/metadataStripper.ts';
 import './libraryImageEditor.css';
 import { useMobileImageRail } from './useMobileImageRail';
 
@@ -42,20 +40,6 @@ const subscribePrimaryPointer = (notify: () => void) => {
   return () => query.removeEventListener('change', notify);
 };
 const serverPrimaryPointer = () => false;
-
-async function applyExportMetadataPolicy(encoded: Blob, outputFormat: ImageOutputFormat, stripMetadata: boolean, sourceFile?: File) {
-  const bytes = new Uint8Array(await encoded.arrayBuffer());
-  if (stripMetadata) {
-    const result = stripImageMetadata(bytes, { keepOrientation: false });
-    return new Blob([result.bytes], { type: result.mimeType });
-  }
-  const sourceIsJpeg = !!sourceFile && (sourceFile.type === 'image/jpeg' || /\.jpe?g$/i.test(sourceFile.name));
-  if (sourceIsJpeg && encoded.type === 'image/jpeg' && outputFormat === 'jpeg') {
-    const exif = extractJpegExifSegment(new Uint8Array(await sourceFile!.arrayBuffer()));
-    if (exif) return new Blob([injectJpegExifSegment(bytes, exif, true)], { type: 'image/jpeg' });
-  }
-  return encoded;
-}
 
 export default function LibraryImageEditor({ active, preset, handleRef, onDirty, onEditedResult, batchCount, batchNotice }: Props) {
   const { t, i18n } = useTranslation('features');
@@ -209,8 +193,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       return await new Promise<boolean>(resolve => { loadedAck.current = { resolve, version: request }; });
     } catch (cause) {
       if (request === version.current) {
-        const unsupportedHeic = cause instanceof HeicUnsupportedError || (typeof cause === 'object' && cause && 'code' in cause && (cause as { code?: string }).code === 'HEIC_UNSUPPORTED');
-        setError(t(unsupportedHeic ? 'image.library.heicUnsupported' : 'image.library.loadFailed'));
+        setError(t(isHeicUnsupportedError(cause) ? 'image.library.heicUnsupported' : 'image.library.loadFailed'));
       }
       return false;
     } finally {
