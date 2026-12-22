@@ -108,13 +108,8 @@ function AmountInput({ id, label, value, onChange, suffix, help, testId, allowDe
   const language = i18n.resolvedLanguage?.startsWith("en") ? "en" : "ko";
   const generatedId = useId();
   const inputId = id ?? `payroll-amount-${generatedId.replaceAll(":", "")}`;
-  const [text, setText] = useState(() => formatInputValue(value, allowDecimal));
-  useEffect(() => {
-    const parsed = text === "" || text === "." ? 0 : Number(text.replaceAll(",", ""));
-    if (parsed === value) return;
-    if (text === "" && value === 0) return;
-    setText(formatInputValue(value, allowDecimal));
-  }, [value, allowDecimal]);
+  const [draft, setDraft] = useState<{ base: number; text: string } | null>(null);
+  const displayText = draft && draft.base === value ? draft.text : formatInputValue(value, allowDecimal);
   const handleChange = (raw: string) => {
     let cleaned = raw.replace(allowDecimal ? /[^\d.]/g : /[^\d]/g, "");
     if (allowDecimal) {
@@ -122,7 +117,7 @@ function AmountInput({ id, label, value, onChange, suffix, help, testId, allowDe
       if (first !== -1) cleaned = `${cleaned.slice(0, first + 1)}${cleaned.slice(first + 1).replaceAll(".", "")}`;
     }
     if (cleaned === "") {
-      setText("");
+      setDraft({ base: 0, text: "" });
       onChange(0);
       return;
     }
@@ -130,14 +125,16 @@ function AmountInput({ id, label, value, onChange, suffix, help, testId, allowDe
     if (!Number.isFinite(parsed)) return;
     const [integerPart, decimalPart] = cleaned.split(".");
     const formattedInteger = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(Number(integerPart || "0"));
-    setText(decimalPart !== undefined ? `${formattedInteger}.${decimalPart}` : formattedInteger);
-    onChange(Math.max(0, parsed));
+    const text = decimalPart !== undefined ? `${formattedInteger}.${decimalPart}` : formattedInteger;
+    const next = Math.max(0, parsed);
+    setDraft({ base: next, text });
+    onChange(next);
   };
   const hint = amountWords(value, language, t as unknown as (key: string, options?: Record<string, unknown>) => string);
   return <UtilityField htmlFor={inputId}>
     <span>{label}</span>
     <div className="flex min-w-0 items-center overflow-hidden rounded-xl border border-input bg-background">
-      <UtilityInput id={inputId} data-testid={testId} className="border-0 bg-transparent ring-0 focus-visible:ring-0" type="text" inputMode={allowDecimal ? "decimal" : "numeric"} value={text} onChange={(event) => handleChange(event.target.value)} />
+      <UtilityInput id={inputId} data-testid={testId} className="border-0 bg-transparent ring-0 focus-visible:ring-0" type="text" inputMode={allowDecimal ? "decimal" : "numeric"} value={displayText} onChange={(event) => handleChange(event.target.value)} />
       <b className="shrink-0 pr-3 text-xs text-muted-foreground">{suffix}</b>
     </div>
     {help && <small className="text-xs font-medium text-muted-foreground">{help}</small>}
