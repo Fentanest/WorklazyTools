@@ -17,7 +17,9 @@ import { useOperationProgress } from '../../hooks/useOperationProgress';
 import { prepareRedactorClient, type RedactorClient } from './redactorClient';
 import { safeError, type ErrorCode, type InputInfo, type MaskRect, type PreviewLease, type RedactorDpi, type ResultInfo } from './types';
 import { MaskEditor } from './MaskEditor';
-import { clampMask, commitMasks, countMasks, emptyMaskHistory, redoMasks, undoMasks, unmaskedPages, type MaskHistory, type MasksByPage } from './uiState';
+import { clampMask, commitMasks, countMasks, emptyMaskHistory, maskExists, redoMasks, undoMasks, unmaskedPages, type MaskHistory, type MasksByPage } from './uiState';
+import { mergePiiMasks, type PiiScanResult, type PiiSuggestion } from './piiDetector.ts';
+import { PiiSuggestionPanel, type PiiCopy } from './PiiSuggestionPanel.tsx';
 import './documentRedactor.css';
 
 type Copy = typeof resources.ko.features.documentRedactor;
@@ -34,13 +36,18 @@ export function DocumentRedactorPage() {
   const [histories,setHistories]=useState<Record<string,MaskHistory>>({}); const [fileId,setFileId]=useState(''); const [pageIndex,setPageIndex]=useState(0);
   const [selectedMask,setSelectedMask]=useState(-1); const [dpi,setDpi]=useState<RedactorDpi>(150); const [zoom,setZoom]=useState(100);
   const [results,setResults]=useState<Record<string,UiResult>>({}); const resultsRef=useRef(results); useEffect(()=>{resultsRef.current=results},[results]);
-  const [resultMode,setResultMode]=useState(false); const [confirmed,setConfirmed]=useState(false); const [running,setRunning]=useState(false); const [selecting,setSelecting]=useState(false); const busy=running||selecting;
+  const [resultMode,setResultMode]=useState(false); const [confirmed,setConfirmed]=useState(false); const [running,setRunning]=useState(false); const [selecting,setSelecting]=useState(false);
   const operation=useOperationProgress(); const [jobFailures,setJobFailures]=useState<Failure[]>([]); const [zipUrl,setZipUrl]=useState('');
   const [notice,setNotice]=useState(''); const canvasHost=useRef<HTMLDivElement>(null); const abort=useRef<AbortController|undefined>(undefined);
+  const [piiScan,setPiiScan]=useState<PiiScanResult|null>(null); const [piiSelected,setPiiSelected]=useState<Set<string>>(()=>new Set());
+  const [piiActive,setPiiActive]=useState(''); const [piiStrict,setPiiStrict]=useState(false); const [piiScanning,setPiiScanning]=useState(false);
+  const piiToken=useRef(0);
+  const busy=running||selecting||piiScanning;
   const input=inputs.find(value=>value.id===fileId); const history=input ? histories[input.id] ?? emptyMaskHistory() : emptyMaskHistory();
   const masks=history.present[pageIndex] ?? []; const currentPage=input?.pages[pageIndex]; const currentResult=input ? results[input.id] : undefined;
   const revoke=useCallback((url:string)=>{if(url){URL.revokeObjectURL(url);urls.current.delete(url)}},[]);
   const revokeZip=useCallback(()=>{setZipUrl(old=>{revoke(old);return ''})},[revoke]);
+  useEffect(()=>{piiToken.current++;setPiiScan(null);setPiiSelected(new Set());setPiiActive('');setPiiStrict(false);setPiiScanning(false);},[inputs,fileId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -101,6 +108,16 @@ export function DocumentRedactorPage() {
   const recovery=<PersistentHandoffNotice handoff={handoff} disabled={busy||!ready} onSelectAgain={()=>document.querySelector<HTMLInputElement>('[data-tool-page="document-redactor"] input[type="file"]')?.click()}/>;
 
   const commit=useCallback((next:MasksByPage)=>{if(!input)return;setHistories(old=>({...old,[input.id]:commitMasks(old[input.id]??emptyMaskHistory(),next)}));setConfirmed(false);},[input]);
+  const scanPii=async(strict:boolean)=>{const value=client.current;if(!value||!input||input.kind!=='pdf'||busy)return;const target=input.id;const token=++piiToken.current;setPiiScanning(true);setNotice('');
+    try{const next=await value.detectPii(target,{strictRrn:strict});if(token!==piiToken.current||!mounted.current)return;setPiiScan(next);setPiiSelected(new Set());setPiiActive('');}
+    catch(error){if(token===piiToken.current&&mounted.current){const code=safeError(error).code;if(code!=='cancelled')setNotice(c.errors[code]);}}
+    finally{if(token===piiToken.current&&mounted.current)setPiiScanning(false);}};
+  const togglePii=(id:string)=>setPiiSelected(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next;});
+  const selectAllPii=(ids:readonly string[],checked:boolean)=>setPiiSelected(old=>{const next=new Set(old);for(const id of ids){if(checked)next.add(id);else next.delete(id);}return next;});
+  const focusPii=(suggestion:PiiSuggestion)=>{setPiiActive(suggestion.id);setPageIndex(suggestion.pageIndex);setResultMode(false);setSelectedMask(-1);};
+  const applyPii=()=>{if(!input||!piiScan)return;const result=mergePiiMasks(history.present,piiScan.suggestions,piiSelected);if(result.added>0)commit(result.next);};
+  const activeSuggestion=piiScan?.suggestions.find(suggestion=>suggestion.id===piiActive);
+  const piiHighlight=activeSuggestion&&activeSuggestion.pageIndex===pageIndex&&!resultMode?activeSuggestion.rect:null;
   const setPageMasks=(next:MaskRect[])=>commit({...history.present,[pageIndex]:next});
   const updateSelected=(field:keyof MaskRect,value:number)=>{if(!currentPage||selectedMask<0)return;setPageMasks(masks.map((m,i)=>i===selectedMask?clampMask({...m,[field]:value/100},currentPage):m));};
 
@@ -137,9 +154,13 @@ export function DocumentRedactorPage() {
       <div className="redactor-toolbar"><Button type="button" variant="secondary" disabled={pageIndex===0||busy} onClick={()=>setPageIndex(p=>p-1)}>{c.editor.previous}</Button><span data-testid="redactor-page-counter">{pageIndex+1} / {input.pages.length}</span><Button type="button" variant="secondary" disabled={pageIndex+1===input.pages.length||busy} onClick={()=>setPageIndex(p=>p+1)}>{c.editor.next}</Button>
         <UtilitySelect disabled={busy} aria-label={c.editor.zoom} value={zoom} onChange={e=>setZoom(Number(e.target.value))}><option value="50">50%</option><option value="100">100%</option><option value="150">150%</option><option value="200">200%</option></UtilitySelect>
         {currentResult&&<Button disabled={busy} type="button" variant="secondary" onClick={()=>setResultMode(v=>!v)}><Eye size={16}/>{resultMode?c.editor.source:c.editor.result}</Button>}</div>
-      <div className="redactor-preview-scroll" role="region" aria-label={c.editor.canvas} tabIndex={0}><div className="redactor-preview" style={{width:`${zoom}%`,aspectRatio:`${currentPage.width}/${currentPage.height}`}}><div ref={canvasHost}/>{!resultMode&&<MaskEditor page={currentPage} masks={masks} selected={selectedMask} onSelect={setSelectedMask} onCommit={setPageMasks} disabled={busy} labels={c.editor}/>}</div></div>
+      <div className="redactor-preview-scroll" role="region" aria-label={c.editor.canvas} tabIndex={0}><div className="redactor-preview" style={{width:`${zoom}%`,aspectRatio:`${currentPage.width}/${currentPage.height}`}}><div ref={canvasHost}/>{!resultMode&&<MaskEditor page={currentPage} masks={masks} selected={selectedMask} onSelect={setSelectedMask} onCommit={setPageMasks} disabled={busy} highlight={piiHighlight} labels={c.editor}/>}</div></div>
       {!resultMode&&<><div className="redactor-toolbar"><Button type="button" onClick={()=>{const next=clampMask({x:.375,y:.45,w:.25,h:.1},currentPage);setPageMasks([...masks,next]);setSelectedMask(masks.length)}} disabled={busy}><Plus size={16}/>{c.editor.add}</Button><Button type="button" variant="secondary" disabled={!history.past.length||busy} onClick={()=>{setHistories(old=>({...old,[input.id]:undoMasks(history)}));setConfirmed(false)}}><Undo2 size={16}/>{c.editor.undo}</Button><Button type="button" variant="secondary" disabled={!history.future.length||busy} onClick={()=>{setHistories(old=>({...old,[input.id]:redoMasks(history)}));setConfirmed(false)}}><Redo2 size={16}/>{c.editor.redo}</Button><Button type="button" variant="secondary" disabled={selectedMask<0||busy} onClick={()=>setPageMasks(masks.filter((_,i)=>i!==selectedMask))}><Trash2 size={16}/>{c.remove}</Button></div>
       {selectedMask>=0&&masks[selectedMask]&&<div className="redactor-number-grid">{(['x','y','w','h'] as const).map(field=><UtilityField key={field}>{c.editor[field]} (%)<UtilityInput disabled={busy} type="number" min={(field==='w'||field==='h') ? .01 : 0} max="100" step="0.1" value={Number((masks[selectedMask][field]*100).toFixed(3))} onChange={e=>updateSelected(field,Number(e.target.value))}/></UtilityField>)}</div>}</>}
+      <PiiSuggestionPanel kind={input.kind} scan={piiScan} scanning={piiScanning} strict={piiStrict} selected={piiSelected} activeId={piiActive} disabled={busy} labels={c.pii as PiiCopy}
+        isApplied={rect=>Object.values(history.present).some(pageMasks=>maskExists(pageMasks, rect))}
+        onScan={next=>{setPiiStrict(next);void scanPii(next);}} onToggleStrict={setPiiStrict}
+        onToggle={togglePii} onSelectAll={selectAllPii} onFocus={focusPii} onApply={applyPii}/>
     </UtilitySectionCard><UtilitySectionCard title={c.output.title} description={c.output.description}><UtilityField>{c.output.dpi}<UtilitySelect disabled={busy} value={dpi} onChange={e=>{setDpi(Number(e.target.value) as RedactorDpi);setConfirmed(false)}}><option value="150">150 DPI</option><option value="200">200 DPI</option><option value="300">300 DPI</option></UtilitySelect></UtilityField><UtilityNotice>{c.output.dpiNotice}</UtilityNotice>
       <div><strong>{c.summary.title}</strong>{totalUnmasked.length?<ul>{totalUnmasked.map(value=><li key={value}>{value}</li>)}</ul>:<p>{c.summary.allMasked}</p>}</div>
       

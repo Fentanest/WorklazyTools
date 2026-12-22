@@ -7,6 +7,7 @@ import { RedactorRuntime } from './runtime.ts';
 import { checkFiles, imageSize, inspectPdfStructure, isPdf, LIMITS, withParsedPdf } from './input.ts';
 import { checkpoint, executeFile, renderSource, type EngineContext } from './engine.ts';
 import { RedactorError, safeError, type InputInfo, type JobCallbacks, type PreviewLease, type ProcessOptions, type ResultInfo, type InputSelection } from './types.ts';
+import { detectPiiFromPages, type DetectPiiOptions, type PdfPageText, type PiiScanResult } from './piiDetector.ts';
 interface StoredInput {
     file: File;
     info: InputInfo;
@@ -144,6 +145,44 @@ export class RedactorClient {
             this.inputs = next;
             return { inputs: Array.from(next.values(), value => structuredClone(value.info)), failures };
         });
+    }
+    detectPii(fileId: string, options: DetectPiiOptions = {}, callbacks?: JobCallbacks): Promise<PiiScanResult> {
+        const selected = this.inputs.get(fileId);
+        if (!selected)
+            return Promise.reject(new RedactorError('unsupported'));
+        if (selected.info.kind === 'image')
+            return Promise.resolve({ hasTextLayer: false, suggestions: [] });
+        return this.run(async (context) => {
+            const input = await this.ledger.allocate(context.owner, 'pii-input-arraybuffer', 'binary', selected.file.size, async () => new Uint8Array(await selected.file.arrayBuffer()));
+            try {
+                const opened = await this.runtime.open(input.value, this.ledger, context.owner, context.signal);
+                const pages: PdfPageText[] = [];
+                try {
+                    for (let pageIndex = 0; pageIndex < opened.document.numPages; pageIndex++) {
+                        await checkpoint(context);
+                        const page = await opened.document.getPage(pageIndex + 1);
+                        const viewport = page.getViewport({ scale: 1 });
+                        const content = await page.getTextContent();
+                        pages.push({
+                            viewport: { transform: viewport.transform as unknown as PdfPageText['viewport']['transform'], width: viewport.width, height: viewport.height },
+                            items: content.items.filter((item): item is Extract<typeof item, { str: string }> => 'str' in item).map(item => ({
+                                str: item.str,
+                                transform: item.transform as unknown as PdfPageText['items'][number]['transform'],
+                                width: item.width,
+                                height: item.height,
+                            })),
+                        });
+                    }
+                }
+                finally {
+                    await opened.close();
+                }
+                return detectPiiFromPages(pages, options);
+            }
+            finally {
+                this.ledger.release(input);
+            }
+        }, callbacks);
     }
     async processFile(fileId: string, options: ProcessOptions, callbacks?: JobCallbacks): Promise<ResultInfo> {
         options = structuredClone(options);
