@@ -8,6 +8,8 @@ import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
   pairedEditorClassName,
   UtilityField,
@@ -55,6 +57,34 @@ export function TextFormatterPage() {
       worker.terminate(); workerRef.current = undefined; setBusy(false); setInitializationError(reason);
     }
   };
+
+  const handoffEpoch = useRef(0);
+  useHandoffReceiver("text-formatter", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffEpoch.current++;
+      workerRef.current?.terminate(); workerRef.current = undefined;
+      setBusy(false); setOutput(""); setWarning(""); setError(""); setInput("");
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const file = entry.files[0];
+      if (entry.files.length !== 1 || !acceptsFile("text-formatter", file)) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map(item => ({ file: item, reasonCode: "inspection" })) };
+      }
+      try {
+        const text = await file.text();
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+        setKind(extension === "sql" ? "sql" : extension === "xml" ? "xml" : "json");
+        setInput(text); setOutput(""); setWarning(""); setError("");
+        return { status: "accepted", accepted: [file], rejected: [] };
+      } catch {
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        return { status: "rejected", accepted: [], rejected: entry.files.map(item => ({ file: item, reasonCode: "read" })) };
+      }
+    },
+  });
 
   if (initializationError !== undefined) throw initializationError;
 

@@ -454,10 +454,94 @@ test("U5a rejected text hook retains raw text locally until dismiss; route clean
   });
 });
 
+const legacyFileReceivers = [
+  "hwp-editor", "excel-compare", "pdf-compare", "image-compare", "document-compare", "excel-cleaner",
+  "excel-merger", "document-generator", "image-privacy", "pdf-organize", "pdf-finish", "image-edit",
+  "image-batch", "image-to-pdf", "pdf-to-image", "pdf-to-document",
+];
+const newFileReceivers = [
+  "text-tools", "text-merger", "text-compare", "text-formatter", "data-converter", "audio-studio",
+  "folder-compare", "document-markdown",
+];
+const registeredTextReceivers = ["text-tools-text", "text-compare-text"] as const;
+
+test("new file receivers enforce count limits and deliver text-compare pairs in role order", async () => {
+  const before = new File(["before"], "before.txt");
+  const after = new File(["after"], "after.txt");
+  const pair = input({ receiverId: "text-compare", entryPath: "/tools/text-compare", files: [before, after], roles: ["before", "after"], origin: "user-input" });
+  assert.equal(validateHandoff(pair), null);
+  assert.equal(validateHandoff({ ...pair, files: [before, after, new File(["x"], "third.txt")], roles: undefined }), "count");
+  assert.equal(validateHandoff({ ...pair, roles: ["before"] }), "roles");
+  for (const [id, entryPath, file] of [
+    ["text-formatter", "/tools/text-formatter", new File(["{}"], "data.json")],
+    ["data-converter", "/tools/data-converter", new File(["a,b"], "data.csv")],
+    ["audio-studio", "/tools/audio-studio", new File(["x"], "clip.mp3")],
+    ["folder-compare", "/tools/folder-compare", new File(["x"], "a.zip")],
+  ] as const) {
+    const single = input({ receiverId: id, entryPath, files: [file], origin: "user-input" });
+    assert.equal(validateHandoff(single), null, id);
+    const tooMany = id === "folder-compare" ? [file, file, file] : [file, file];
+    assert.equal(validateHandoff({ ...single, files: tooMany }), "count", id);
+  }
+  assert.equal(validateHandoff(input({ receiverId: "text-merger", entryPath: "/tools/text-tools", files: Array(50).fill(before), origin: "user-input" })), null);
+  assert.equal(validateHandoff(input({ receiverId: "text-merger", entryPath: "/tools/text-tools", files: Array(51).fill(before), origin: "user-input" })), "count");
+  assert.equal(validateHandoff(input({ receiverId: "document-markdown", entryPath: "/tools/document-markdown", files: Array(20).fill(new File(["x"], "a.pdf")), origin: "user-input" })), null);
+  assert.equal(validateHandoff(input({ receiverId: "document-markdown", entryPath: "/tools/document-markdown", files: Array(21).fill(new File(["x"], "a.pdf")), origin: "user-input" })), "count");
+  const token = stageHandoff(pair);
+  const entry = claimHandoff(token, "text-compare", "/tools/text-compare")!;
+  const record = deliverHandoff(entry, "/ko/tools/text-compare", "text-compare-pair", { kind: "selection", receive: request => accepted(request.files) });
+  assert.equal((await record.promise).status, "accepted");
+  closeDelivery(record);
+});
+
+test("registered text receivers validate, enforce size limits, deliver accepted text and recover generated text", async () => {
+  for (const receiverId of registeredTextReceivers) {
+    const entryPath = receiverId === "text-tools-text" ? "/tools/text-tools" : "/tools/text-compare";
+    const definition = fileAccepts[receiverId];
+    assert.equal(definition.payload, "text");
+    assert.deepEqual(definition.paths, [entryPath]);
+    assert.equal(validateHandoff({ receiverId, entryPath, files: [], text: "registered text", origin: "user-input", source: "unit" }), null);
+    assert.notEqual(validateHandoff({ receiverId, entryPath, files: [new File([], "input.txt")], text: "x", origin: "user-input", source: "unit" }), null);
+    assert.notEqual(validateHandoff({ receiverId, entryPath, files: [], text: "", origin: "user-input", source: "unit" }), null);
+    assert.notEqual(validateHandoff({ receiverId, entryPath, files: [], text: "x".repeat(MAX_HANDOFF_TEXT_BYTES + 1), origin: "user-input", source: "unit" }), null);
+    assert.equal(validateHandoff({ receiverId, entryPath, files: [], text: "가".repeat(Math.floor(MAX_HANDOFF_TEXT_BYTES / 3)) + "a", origin: "user-input", source: "unit" }), null);
+    let delivered = "";
+    const token = stageHandoff({ receiverId, entryPath, files: [], text: "registered private", origin: "user-input", source: "unit" });
+    const entry = claimHandoff(token, receiverId, entryPath)!;
+    const record = deliverHandoff(entry, `/ko${entryPath}`, "registered-key", {
+      payload: "text", kind: "selection",
+      receive: request => { delivered = request.text ?? ""; return { status: "accepted", accepted: [], rejected: [], textAccepted: true }; },
+    });
+    const acceptedResult = await record.promise;
+    assert.equal(acceptedResult.status, "accepted");
+    assert.equal(acceptedResult.textAccepted, true);
+    assert.equal(delivered, "registered private");
+    assert.equal(entry.text, undefined);
+    assert.equal(record.text, undefined);
+    closeDelivery(record);
+    const generatedToken = stageHandoff({ receiverId, entryPath, files: [], text: "registered recovery", origin: "generated", source: "unit" });
+    const generatedEntry = claimHandoff(generatedToken, receiverId, entryPath)!;
+    const rejectedRecord = deliverHandoff(generatedEntry, `/ko${entryPath}`, "registered-recovery", {
+      payload: "text", kind: "selection",
+      receive: () => ({ status: "rejected", accepted: [], rejected: [], textAccepted: false }),
+    });
+    assert.equal((await rejectedRecord.promise).status, "rejected");
+    transferToRecovery();
+    assert.equal(getRecovery()?.files.length, 1);
+    assert.equal(await getRecovery()!.files[0].text(), "registered recovery");
+    clearRecovery();
+    closeDelivery(rejectedRecord);
+    assert.equal(isAutoReloadHeld(), false);
+  }
+});
+
 test("registered file receiver definitions remain file-only and their file paths/tabs validate", () => {
-  assert.equal(Object.keys(fileAccepts).length, 16);
-  for (const [id, definition] of Object.entries(fileAccepts)) {
-    assert.equal((definition as HandoffReceiverDefinition).payload, undefined);
+  assert.equal(legacyFileReceivers.length, 16);
+  assert.equal(newFileReceivers.length, 8);
+  assert.deepEqual(Object.keys(fileAccepts).sort(), [...legacyFileReceivers, ...newFileReceivers, ...registeredTextReceivers].sort());
+  for (const id of [...legacyFileReceivers, ...newFileReceivers]) {
+    const definition = fileAccepts[id as keyof typeof fileAccepts] as HandoffReceiverDefinition;
+    assert.equal(definition.payload, undefined, id);
     const files = id === "document-generator" ? [new File([], "template.docx"), new File([], "data.csv")] : [new File([], `input.${definition.extensions[0]}`)];
     const value = input({ receiverId: id as HandoffInput["receiverId"], entryPath: definition.paths[0], files, roles: id === "document-generator" ? ["template", "data"] : undefined, tab: id === "image-edit" ? "edit" : id === "image-batch" ? "batch" : undefined });
     assert.equal(validateHandoff(value), null, id);

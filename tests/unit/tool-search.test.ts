@@ -49,6 +49,45 @@ test("synonyms have matching locale keys and English never consumes Korean copy"
   ]) assert.ok(ids(query, lang).includes(id), `${lang}: ${query}`);
 });
 
+test("expanded Korean and English synonyms cover leave, payroll, text, formatter, timezone and filings", () => {
+  for (const [query, id, lang] of [
+    ["연차", "work-calculator", "ko"], ["연차수당", "work-calculator", "ko"], ["공휴일", "work-calculator", "ko"],
+    ["대체공휴일", "work-calculator", "ko"], ["황금연휴", "work-calculator", "ko"], ["근무일수", "work-calculator", "ko"],
+    ["수습기간", "work-calculator", "ko"], ["휴가", "work-calculator", "ko"], ["연차 계산기", "work-calculator", "ko"],
+    ["annual leave", "work-calculator", "en"], ["pto", "work-calculator", "en"], ["public holiday", "work-calculator", "en"],
+    ["business days", "work-calculator", "en"], ["working days", "work-calculator", "en"], ["probation", "work-calculator", "en"],
+    ["연봉", "payroll-calculator", "ko"], ["시급", "payroll-calculator", "ko"], ["최저임금", "payroll-calculator", "ko"],
+    ["월급", "payroll-calculator", "ko"], ["비과세", "payroll-calculator", "ko"], ["주휴", "payroll-calculator", "ko"],
+    ["주휴수당", "payroll-calculator", "ko"], ["퇴직금", "payroll-calculator", "ko"],
+    ["실수령액 계산기", "payroll-calculator", "ko"], ["연봉 계산기", "payroll-calculator", "ko"],
+    ["annual salary", "payroll-calculator", "en"], ["hourly wage", "payroll-calculator", "en"],
+    ["minimum wage", "payroll-calculator", "en"], ["monthly pay", "payroll-calculator", "en"],
+    ["tax-free", "payroll-calculator", "en"], ["severance", "payroll-calculator", "en"], ["take-home pay", "payroll-calculator", "en"],
+    ["글자수", "text-tools", "ko"], ["글자수 세기", "text-tools", "ko"], ["바이트", "text-tools", "ko"],
+    ["자소서", "text-tools", "ko"], ["원고지", "text-tools", "ko"], ["줄바꿈 제거", "text-tools", "ko"],
+    ["줄 정렬", "text-tools", "ko"], ["찾아 바꾸기", "text-tools", "ko"], ["공백 제거", "text-tools", "ko"],
+    ["character count", "text-tools", "en"], ["word count", "text-tools", "en"], ["byte counter", "text-tools", "en"],
+    ["sort lines", "text-tools", "en"], ["find and replace", "text-tools", "en"], ["text cleanup", "text-tools", "en"],
+    ["제이슨", "text-formatter", "ko"], ["쿼리 정렬", "text-formatter", "ko"], ["코드 정렬", "text-formatter", "ko"],
+    ["YAML", "text-formatter", "ko"], ["JSON 정렬", "text-formatter", "ko"], ["SQL 포맷터", "text-formatter", "ko"],
+    ["XML 포맷터", "text-formatter", "ko"], ["json formatter", "text-formatter", "en"], ["json beautifier", "text-formatter", "en"],
+    ["sql formatter", "text-formatter", "en"], ["xml formatter", "text-formatter", "en"], ["yaml", "text-formatter", "en"],
+    ["pretty print", "text-formatter", "en"],
+    ["서머타임", "timezone-calculator", "ko"], ["세계시간", "timezone-calculator", "ko"], ["국제회의", "timezone-calculator", "ko"],
+    ["UTC", "timezone-calculator", "ko"], ["시차", "timezone-calculator", "ko"], ["현지 시각", "timezone-calculator", "ko"],
+    ["미국 시간", "timezone-calculator", "ko"], ["daylight saving", "timezone-calculator", "en"], ["dst", "timezone-calculator", "en"],
+    ["world clock", "timezone-calculator", "en"], ["meeting planner", "timezone-calculator", "en"], ["utc", "timezone-calculator", "en"],
+    ["time converter", "timezone-calculator", "en"],
+    ["국민연금", "foliotrace", "ko"], ["주식", "foliotrace", "ko"], ["포트폴리오", "foliotrace", "ko"],
+    ["DART", "foliotrace", "ko"], ["공시", "foliotrace", "ko"], ["국내주식", "foliotrace", "ko"], ["보유종목", "foliotrace", "ko"],
+    ["nps", "foliotrace", "en"], ["national pension", "foliotrace", "en"], ["korea stock", "foliotrace", "en"],
+    ["portfolio", "foliotrace", "en"], ["dart", "foliotrace", "en"], ["filings", "foliotrace", "en"], ["holdings", "foliotrace", "en"],
+    ["와이파이 QR", "qr-studio", "ko"], ["명함 QR", "qr-studio", "ko"], ["vCard", "qr-studio", "ko"], ["SVG QR", "qr-studio", "ko"],
+    ["wifi qr", "qr-studio", "en"], ["vcard qr", "qr-studio", "en"], ["svg qr", "qr-studio", "en"],
+    ["패스프레이즈", "security-tools", "ko"], ["다건 비밀번호", "security-tools", "ko"], ["passphrase", "security-tools", "en"], ["bulk password", "security-tools", "en"],
+  ]) assert.ok(ids(query, lang).includes(id), `${lang}: ${query}`);
+});
+
 test("choseong and AND terms match; mixed choseong stays literal; unknown gives zero", () => {
   assert.ok(ids("ㅇㅅ").includes("excel-merger"));
   assert.ok(ids("ㅁㅅ ㅂㄱ").includes("document-compare"));

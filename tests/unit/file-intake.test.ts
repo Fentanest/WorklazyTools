@@ -15,7 +15,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     [[file("xls")], ["excel-cleaner", "office"]], [[file("csv")], ["excel-cleaner", "excel-merger"]],
     [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner"]],
     [[file("docx"),file("csv")], ["document-generator"]],
-    [[file("pdf")], ["pdf-organize", "pdf-finish"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
+    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "image-privacy", "image-batch"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
     ...["docx","doc","odt","pptx","ppt","odp","ods"].map(ext => [[file(ext)], ["office"]] as [File[], string[]]),
   ];
@@ -65,11 +65,50 @@ test("(c) case, WebP, extensionless magic: WAV/ZIP/CFB stay other; only no-exten
   raw.slice=(...args)=>{sliceArgs=args; return original(...args)}; await classifyFile(raw); assert.deepEqual(sliceArgs,[0,12]);
 });
 test("mixed groups forward only their own files, unsupported/video have no receiver", async () => {
-  const files=[file("csv"),file("pdf"),file("png"),file("mp4"),file("txt")]; const result=await intakeFiles(files);
+  const files=[file("csv"),file("pdf"),file("png"),file("mp4"),file("bin")]; const result=await intakeFiles(files);
   assert.equal(result.mixed,true); assert.equal(result.groups.length,5);
   for (const group of result.groups) for (const candidate of group.candidates) assert.deepEqual(candidate.files,group.files);
   assert.equal(result.groups.find(group=>group.kind==="video")!.candidates.length,0);
   assert.equal(result.groups.find(group=>group.kind==="other")!.candidates.length,0);
+});
+test("text, code, audio, archive and PDF single intake rules route to the registered receivers", async () => {
+  for (const ext of ["txt", "md", "log"]) {
+    const single = await intakeFiles([file(ext)]);
+    assert.equal(single.groups[0].kind, "text");
+    assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["text-tools"]);
+    const pair = await intakeFiles([file(ext), file(ext)]);
+    assert.deepEqual(pair.groups[0].candidates.map(item => item.receiverId), ["text-compare", "text-merger"]);
+    assert.deepEqual(pair.groups[0].candidates[0].roles, ["before", "after"]);
+    for (const count of [3, 50]) {
+      const batch = await intakeFiles(Array.from({ length: count }, () => file(ext)));
+      assert.deepEqual(batch.groups[0].candidates.map(item => item.receiverId), ["text-merger"]);
+      assert.equal(batch.groups[0].candidates[0].files.length, count);
+    }
+  }
+  for (const ext of ["json", "sql", "xml", "yaml", "yml"]) {
+    const single = await intakeFiles([file(ext)]);
+    assert.equal(single.groups[0].kind, "code");
+    assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ext === "json" ? ["text-formatter", "data-converter"] : ["text-formatter"]);
+    const pair = await intakeFiles([file(ext), file(ext)]);
+    assert.deepEqual(pair.groups[0].candidates.map(item => item.receiverId), ["text-compare"]);
+    assert.deepEqual(pair.groups[0].candidates[0].roles, ["before", "after"]);
+  }
+  for (const ext of ["mp3", "wav", "m4a", "flac", "ogg", "aac"]) {
+    const single = await intakeFiles([file(ext)]);
+    assert.equal(single.groups[0].kind, "audio");
+    assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["audio-studio"]);
+  }
+  const zipPair = await intakeFiles([file("zip"), file("zip")]);
+  assert.equal(zipPair.groups[0].kind, "archive");
+  assert.deepEqual(zipPair.groups[0].candidates.map(item => item.receiverId), ["folder-compare"]);
+  assert.deepEqual(zipPair.groups[0].candidates[0].roles, ["before", "after"]);
+  assert.deepEqual((await intakeFiles([file("zip")])).groups[0].candidates, []);
+  const pdf = await intakeFiles([file("pdf")]);
+  assert.deepEqual(pdf.groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
+    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]);
+  assert.ok(pdf.groups[0].candidates.some(item => item.receiverId === "document-redactor"));
+  assert.deepEqual((await intakeFiles([file("pdf"), file("pdf")])).groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
+    ["pdf-organize", "pdf-finish", "pdf-compare"]);
 });
 test("(d) intake imports only fileAccepts, never a feature page or network/parser module", () => {
   const source=readFileSync(new URL("../../src/app/fileIntake.ts",import.meta.url),"utf8");

@@ -37,6 +37,8 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { audioHistoryLimit, createAudioFileName, formatAudioTime } from "./audioHelpers";
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { AudioExportPanel, VoiceEffectPanel, type AudioExportFormat, type VoicePreset } from "./AudioStudioPanels";
 import { runAudioProcessor, terminateAudioProcessorSession } from "./audioProcessorClient";
 import type { AudioClipboardData, AudioDocumentData, AudioEditCommand, AudioProcessorResult, AudioVoiceEffectSettings } from "./types";
@@ -343,6 +345,27 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
   };
   const handleFiles = (files: File[]) => { const task = acquireAudio(files); inputTask.current = task; return task; };
   handleFilesRef.current = handleFiles;
+
+  const handoffGeneration = useRef(0);
+  useHandoffReceiver("audio-studio", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffGeneration.current++;
+      activeControllerRef.current?.abort();
+      pendingDecodeFile.current = undefined;
+      setDecoding(false);
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffGeneration.current;
+      const file = entry.files[0];
+      if (entry.files.length !== 1 || !acceptsFile("audio-studio", file)) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map(item => ({ file: item, reasonCode: "inspection" })) };
+      }
+      await acquireAudio([file]);
+      if (context.signal.aborted || epoch !== handoffGeneration.current) return { status: "cancelled", accepted: [], rejected: [] };
+      return { status: "accepted", accepted: [file], rejected: [] };
+    },
+  });
 
   useEffect(() => {
     const handoffId = new URLSearchParams(window.location.search).get("handoff");

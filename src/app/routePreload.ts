@@ -15,5 +15,15 @@ export async function preloadReceiver(receiverId: ReceiverId): Promise<void> {
     case "pdf-to-document": await import("../features/pdf-converter/PdfConverterPage"); break;
     case "image-edit":
     case "image-batch": await import("../features/image-studio/ImageStudioPage"); break;
+    case "text-tools":
+    case "text-tools-text":
+    case "text-merger": await import("../features/text-tools/TextToolsPage"); break;
+    case "text-compare":
+    case "text-compare-text": await import("../features/text-compare/TextComparePage"); break;
+    case "text-formatter": await import("../features/text-formatter/TextFormatterPage"); break;
+    case "data-converter": await import("../features/data-converter/DataConverterPage"); break;
+    case "audio-studio": await import("../features/audio-studio/AudioStudioPage"); break;
+    case "folder-compare": await import("../features/folder-compare/FolderComparePage"); break;
+    case "document-markdown": await import("../features/document-markdown/DocumentMarkdownPage"); break;
   }
 }

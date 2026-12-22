@@ -67,7 +67,7 @@
         "Excel·CSV 입력",
         "HTML·iframe 코드"
       ],
-      "synonyms": ["알리익스프레스", "알리", "광고 배너", "배너 만들기", "배너 생성기", "제휴 마케팅", "제휴 링크", "엑셀", "aliexpress", "affiliate", "ad", "banner", "builder", "excel", "csv", "html", "iframe"]
+      "synonyms": ["알리익스프레스", "알리", "광고 배너", "배너 만들기", "배너 생성기", "제휴 마케팅", "제휴 링크", "엑셀", "aliexpress", "affiliate", "ad", "banner", "builder", "excel", "csv", "html", "iframe", "광고", "제휴"]
     },
     "document-markdown": {
       "tagline": "문서 내용을 Markdown으로 저장",
@@ -107,7 +107,7 @@
         "추적 종목",
         "접수일 구분"
       ],
-      "synonyms": ["foliotrace"]
+      "synonyms": ["foliotrace", "국민연금", "주식", "포트폴리오", "DART", "공시", "국내주식", "보유종목", "연금", "공시 조회", "nps", "national pension", "korea stock", "portfolio", "dart", "filings", "holdings"]
     },
     "document-redactor": {
       "tagline": "문서·사진의 민감한 영역 가리기",
@@ -299,7 +299,23 @@
         "텍스트 병합",
         "텍스트 파일 합치기",
         "TXT 합치기",
-        "텍스트 정리"
+        "텍스트 정리",
+        "글자수",
+        "글자수 세기",
+        "바이트",
+        "자소서",
+        "원고지",
+        "줄바꿈 제거",
+        "줄 정렬",
+        "찾아 바꾸기",
+        "공백 제거",
+        "문자수",
+        "character count",
+        "word count",
+        "byte counter",
+        "sort lines",
+        "find and replace",
+        "text cleanup"
       ]
     },
     "text-formatter": {
@@ -314,7 +330,7 @@
         "XML",
         "오류 탐지"
       ],
-      "synonyms": ["text formatter"]
+      "synonyms": ["text formatter", "제이슨", "쿼리 정렬", "코드 정렬", "YAML", "JSON 정렬", "SQL 포맷터", "XML 포맷터", "json formatter", "json beautifier", "sql formatter", "xml formatter", "yaml", "pretty print", "beautifier"]
     },
     "work-calculator": {
       "tagline": "공휴일을 반영해 영업일·연차 계산",
@@ -328,7 +344,7 @@
         "입사일 기준",
         "회계연도 기준"
       ],
-      "synonyms": ["work calculator"]
+      "synonyms": ["work calculator", "연차", "연차수당", "공휴일", "대체공휴일", "황금연휴", "근무일수", "수습기간", "휴가", "연차 계산기", "영업일 계산기", "annual leave", "pto", "public holiday", "business days", "working days", "probation"]
     },
     "timezone-calculator": {
       "tagline": "도시별 시각과 회의 가능 시간 비교",
@@ -342,7 +358,7 @@
         "근무시간 중첩",
         "44개 주요 도시"
       ],
-      "synonyms": ["timezone calculator"]
+      "synonyms": ["timezone calculator", "서머타임", "세계시간", "국제회의", "UTC", "시차", "현지 시각", "미국 시간", "시차 계산기", "세계 시각", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
     },
     "payroll-calculator": {
       "tagline": "실수령액·주휴수당·퇴직금 계산",
@@ -356,7 +372,7 @@
         "4대 보험",
         "퇴직금"
       ],
-      "synonyms": ["4대보험", "급여", "실수령액", "퇴직금", "payroll", "salary", "social insurance"]
+      "synonyms": ["4대보험", "급여", "실수령액", "퇴직금", "payroll", "salary", "social insurance", "연봉", "시급", "최저임금", "월급", "비과세", "주휴", "주휴수당", "실수령액 계산기", "연봉 계산기", "급여 계산기", "annual salary", "hourly wage", "minimum wage", "monthly pay", "tax-free", "severance", "take-home pay"]
     },
     "image-privacy": {
       "tagline": "사진의 GPS·촬영 정보 지우기",
@@ -384,7 +400,7 @@
         "해독 시간 추정",
         "최대 64자"
       ],
-      "synonyms": ["랜덤 비밀번호", "비밀번호", "password", "random", "random password"]
+      "synonyms": ["랜덤 비밀번호", "비밀번호", "password", "random", "random password", "패스프레이즈", "다건 비밀번호", "비밀번호 생성", "패스워드", "passphrase", "bulk password", "password generator", "secure password"]
     },
     "qr-studio": {
       "tagline": "QR 생성·일괄 제작·사진 스캔",
@@ -398,7 +414,7 @@
         "카메라·사진 스캔",
         "PNG·ZIP·라벨 PDF"
       ],
-      "synonyms": ["QR 스튜디오", "QR 만들기", "QR 스캔", "QR코드", "qr", "qrcode", "qr code"]
+      "synonyms": ["QR 스튜디오", "QR 만들기", "QR 스캔", "QR코드", "qr", "qrcode", "qr code", "와이파이 QR", "명함 QR", "vCard", "SVG QR", "명함", "와이파이", "wifi qr", "vcard qr", "svg qr", "business card qr"]
     },
     "data-converter": {
       "tagline": "CSV·JSON·HTML 표를 서로 변환",

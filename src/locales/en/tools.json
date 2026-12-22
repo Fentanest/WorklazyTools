@@ -67,7 +67,7 @@
         "Excel & CSV input",
         "HTML & iframe code"
       ],
-      "synonyms": ["aliexpress", "affiliate", "ad", "banner", "builder", "excel", "csv", "html", "iframe"]
+      "synonyms": ["aliexpress", "affiliate", "ad", "banner", "builder", "excel", "csv", "html", "iframe", "promotion"]
     },
     "document-markdown": {
       "tagline": "Save document content as Markdown",
@@ -107,7 +107,7 @@
         "Tracked securities",
         "Receipt dates"
       ],
-      "synonyms": ["foliotrace"]
+      "synonyms": ["foliotrace", "nps", "national pension", "korea stock", "portfolio", "dart", "filings", "holdings"]
     },
     "document-redactor": {
       "tagline": "Cover sensitive areas in documents and photos",
@@ -299,7 +299,13 @@
         "merge text files",
         "combine TXT",
         "text cleaner",
-        "remove line breaks"
+        "remove line breaks",
+        "character count",
+        "word count",
+        "byte counter",
+        "sort lines",
+        "find and replace",
+        "text cleanup"
       ]
     },
     "text-formatter": {
@@ -314,7 +320,7 @@
         "XML",
         "Syntax errors"
       ],
-      "synonyms": ["text formatter"]
+      "synonyms": ["text formatter", "json formatter", "json beautifier", "sql formatter", "xml formatter", "yaml", "pretty print", "beautifier"]
     },
     "work-calculator": {
       "tagline": "Calculate workdays and annual leave",
@@ -328,7 +334,7 @@
         "Hire-date basis",
         "Fiscal-year basis"
       ],
-      "synonyms": ["work calculator"]
+      "synonyms": ["work calculator", "annual leave", "pto", "public holiday", "business days", "working days", "probation", "vacation"]
     },
     "timezone-calculator": {
       "tagline": "Compare city times and plan meetings",
@@ -342,7 +348,7 @@
         "Working-hour overlap",
         "44 major cities"
       ],
-      "synonyms": ["timezone calculator"]
+      "synonyms": ["timezone calculator", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
     },
     "payroll-calculator": {
       "tagline": "Estimate take-home pay and severance",
@@ -356,7 +362,7 @@
         "Four social insurances",
         "Severance pay"
       ],
-      "synonyms": ["payroll", "salary", "social insurance"]
+      "synonyms": ["payroll", "salary", "social insurance", "annual salary", "hourly wage", "minimum wage", "monthly pay", "tax-free", "severance", "take-home pay"]
     },
     "image-privacy": {
       "tagline": "Remove GPS and camera metadata from photos",
@@ -384,7 +390,7 @@
         "Crack-time estimate",
         "Up to 64 characters"
       ],
-      "synonyms": ["password", "random", "random password"]
+      "synonyms": ["password", "random", "random password", "passphrase", "bulk password", "password generator", "secure password"]
     },
     "qr-studio": {
       "tagline": "Create QR codes in batches or scan photos",
@@ -398,7 +404,7 @@
         "Camera & image scan",
         "PNG, ZIP & label PDF"
       ],
-      "synonyms": ["qr", "qrcode", "qr code"]
+      "synonyms": ["qr", "qrcode", "qr code", "wifi qr", "vcard qr", "svg qr", "wifi qr code", "vcard", "business card"]
     },
     "data-converter": {
       "tagline": "Convert CSV, JSON and HTML tables",

@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { PageHeader, PrimaryButton } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
   pairedEditorClassName,
   UtilityField,
@@ -63,9 +65,16 @@ export function DataConverterPage() {
     }
   };
 
-  const loadFile = async (file: File) => {
-    try { setInput(decodeText(await file.arrayBuffer(), encoding)); setError(""); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : t("features:converter.readError")); }
+  const loadFile = async (file: File, current: () => boolean = () => true) => {
+    try {
+      const decoded = decodeText(await file.arrayBuffer(), encoding);
+      if (!current()) return false;
+      setInput(decoded); setError(""); return true;
+    }
+    catch (reason) {
+      if (current()) setError(reason instanceof Error ? reason.message : t("features:converter.readError"));
+      return false;
+    }
   };
 
   const download = () => {
@@ -77,6 +86,34 @@ export function DataConverterPage() {
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
   };
+
+  const handoffEpoch = useRef(0);
+  useHandoffReceiver("data-converter", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffEpoch.current++;
+      workerRef.current?.terminate(); workerRef.current = undefined;
+      setBusy(false); setInput(""); setOutput(""); setSummary(""); setError("");
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const file = entry.files[0];
+      if (entry.files.length !== 1 || !acceptsFile("data-converter", file)) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map(item => ({ file: item, reasonCode: "inspection" })) };
+      }
+      const current = () => !context.signal.aborted && epoch === handoffEpoch.current;
+      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+      const nextSource: Kind = extension === "json" ? "json" : extension === "csv" ? "csv" : "html";
+      setSource(nextSource);
+      setTarget(previous => previous === nextSource ? (nextSource === "csv" ? "json" : "csv") : previous);
+      setOutput(""); setSummary(""); setError("");
+      const loaded = await loadFile(file, current);
+      if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
+      return loaded
+        ? { status: "accepted", accepted: [file], rejected: [] }
+        : { status: "rejected", accepted: [], rejected: [{ file, reasonCode: "read" }] };
+    },
+  });
 
   if (initializationError !== undefined) throw initializationError;
 

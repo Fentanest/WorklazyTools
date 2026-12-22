@@ -17,6 +17,8 @@ import { TextDiffView } from "./TextDiffView";
 import { editorText, applyEditorChange, preferredLineEnding, rawEditorOffset, type EditorIntent } from "./editor.ts";
 import type { TextDisplayStyle } from "./viewProjection.ts";
 import { loadHighlighter, SYNTAX_LANGUAGES } from "./syntaxHighlight.ts";
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver, useTextHandoffReceiver } from "../../app/useHandoffReceiver";
 
 export function TextComparePage() {
   const {t,i18n}=useTranslation(["features","common"]);const tr=useCallback((key:string,values?:Record<string,unknown>)=>t(`features:textCompare.${key}` as never,values??{}),[t]);
@@ -46,10 +48,10 @@ export function TextComparePage() {
     finally{if(run===generation.current){compareActive.current=false;setBusy(false);}}
   },[tr]);
   useEffect(()=>{if(!live||composing)return;const timer=setTimeout(()=>void compare(),250);return()=>clearTimeout(timer);},[state.revision,live,composing,compare]);
-  const load=async(side:"left"|"right",file?:File)=>{if(!file)return;const version=++reads.current[side];try{const decoded=await readText(file,inputEncoding==="auto"?undefined:inputEncoding);if(version!==reads.current[side])return;
+  const load=async(side:"left"|"right",file?:File)=>{if(!file)return false;const version=++reads.current[side];try{const decoded=await readText(file,inputEncoding==="auto"?undefined:inputEncoding);if(version!==reads.current[side])return false;
       const source={...decoded,sourceRevision:createLocalId(),bytes:file.size,mime:file.type},nextSources={...current.current.sources,[side]:source};
       originalFiles.current.set(source.sourceRevision,file);const activeIds=new Set(Object.values(nextSources).map(value=>value?.sourceRevision));for(const id of originalFiles.current.keys())if(!activeIds.has(id))originalFiles.current.delete(id);
-      history.current.clear();change({[side]:source.text,sources:nextSources},false);setError("");}catch(reason){if(version===reads.current[side])setError(tr(reason instanceof Error&&reason.message==="TEXT_TOO_LARGE"?"tooLarge":"encodingError"));}};
+      history.current.clear();change({[side]:source.text,sources:nextSources},false);setError("");return true;}catch(reason){if(version===reads.current[side])setError(tr(reason instanceof Error&&reason.message==="TEXT_TOO_LARGE"?"tooLarge":"encodingError"));return false;}};
   const download=(side:"left"|"right")=>{const bytes=encodeText(state[side],encoding==="original"?(sources[side]?.encoding??"utf-8"):encoding,encoding==="original"?(sources[side]?.bom??false):bom);const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download=`comparison-${side}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   const navigate=(direction:number)=>{if(!result)return;const changes=result.rows.filter(row=>!["equal","ignored"].includes(row.kind));if(!changes.length)return;const index=changes.findIndex(row=>row.id===focusId);setSearch("");setFocusId(changes[index<0?(direction>0?0:changes.length-1):(index+direction+changes.length)%changes.length].id);setFocusRequest(value=>value+1);};
   const setOption=(key:keyof TextOptions,value:unknown)=>change({options:{...state.options,[key]:value}});
@@ -60,6 +62,44 @@ export function TextComparePage() {
     setLive(false);setComposing(false);setRules("");setSearch("");setFocusId(undefined);setInputEncoding("auto");setEncoding("original");setBom(false);setAction("trim");setTarget("both");setUnified(false);setWrap(true);setFold(true);setDisplay({palette:"standard",bold:false,underline:true,syntax:"plain"});setError("");
     change({left:"",right:"",sources:{},options:structuredClone(DEFAULT_TEXT_OPTIONS)},false);
   };
+  const handoffEpoch=useRef(0);
+  useHandoffReceiver("text-compare", {
+    kind: "inspection",
+    invalidate: () => { handoffEpoch.current++; reads.current.left++; reads.current.right++; reset(); },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const currentHandoff = () => !context.signal.aborted && epoch === handoffEpoch.current;
+      const validRoles = entry.files.length === 2 && entry.roles?.length === 2 && entry.roles.includes("before") && entry.roles.includes("after");
+      if (!validRoles) return { status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "roles" })) };
+      const before = entry.files[entry.roles!.indexOf("before")];
+      const after = entry.files[entry.roles!.indexOf("after")];
+      reset();
+      const accepted: File[] = [];
+      if (currentHandoff() && acceptsFile("text-compare", before) && await load("left", before)) {
+        if (!currentHandoff()) return { status: "cancelled", accepted: [], rejected: [] };
+        accepted.push(before);
+      }
+      if (currentHandoff() && acceptsFile("text-compare", after) && await load("right", after)) {
+        if (!currentHandoff()) return { status: "cancelled", accepted: [], rejected: [] };
+        accepted.push(after);
+      }
+      if (!currentHandoff()) return { status: "cancelled", accepted: [], rejected: [] };
+      return { status: accepted.length === 2 ? "accepted" : accepted.length ? "partial" : "rejected", accepted,
+        rejected: entry.files.filter(file => !accepted.includes(file)).map(file => ({ file, reasonCode: "inspection" })) };
+    },
+  });
+  useTextHandoffReceiver("text-compare-text", {
+    kind: "selection",
+    receiveText: (text) => {
+      handoffEpoch.current++;
+      resultRef.current = undefined; displayedRef.current = undefined;
+      const sources = { ...current.current.sources }; delete sources.left;
+      history.current.clear();
+      change({ left: text, sources }, false);
+      setError(""); setResult(undefined);
+      return true;
+    },
+  });
   return <UtilityPage toolId="text-compare">
     <PageHeader intro={<ToolIntro toolId="text-compare" guideSlug="textCompare" />} eyebrow={tr("eyebrow")} title={tr("title")} description={tr("description")}><PrivacyBanner compact/></PageHeader>
     {error&&<UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
