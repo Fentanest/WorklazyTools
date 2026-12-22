@@ -391,8 +391,8 @@ export function DocumentGeneratorPage() {
     <UtilitySectionCard title={tr('features:documentGenerator.files.title')} description={tr('features:documentGenerator.files.description')}>
       <div data-generator-input="template"><FileDropZone label={tr('features:documentGenerator.files.template')} hint={tr('features:documentGenerator.files.templateHint')} accept={DOCX_ACCEPT} files={templateFile?[templateFile]:[]} onFiles={async files => { await replaceTemplate(files); }} disabled={busy}/></div>
       <div className="mt-4" data-generator-input="data"><FileDropZone label={tr('features:documentGenerator.files.data')} hint={tr('features:documentGenerator.files.dataHint')} accept={DATA_ACCEPT} multiple files={dataFiles} onFiles={async files => { await replaceData(files); }} disabled={busy}/></div>
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-3" data-testid="document-generator-sample-section">
-        <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample" disabled={busy} onClick={() => void loadSampleSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.button')}</Button>
+      <div className="mt-4 flex flex-col items-stretch gap-2.5 rounded-2xl border border-dashed border-border bg-muted/30 p-3 sm:flex-row sm:items-center sm:gap-3" data-testid="document-generator-sample-section">
+        <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample" disabled={busy} onClick={() => void loadSampleSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.button')}</Button>
         <p className="min-w-0 flex-1 text-sm text-muted-foreground">{tr('features:documentGenerator.sample.description')}</p>
       </div>
       <UtilityNotice className="mt-3">{tr('features:documentGenerator.files.limits')}</UtilityNotice>

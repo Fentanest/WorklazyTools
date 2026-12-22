@@ -67,7 +67,6 @@ export function OfficeEditorPage() {
   <PrivacyBanner compact />
 
   <UtilityNotice className="my-3" kind="info" data-testid="office-size-notice">
-   <MonitorUp className="shrink-0" size={18} />
    <span>{L(`첫 실행 시 약 264MB(${downloadSize})의 편집 자산을 내려받습니다. 안정적인 인터넷과 충분한 저장 공간이 필요하며, 데스크톱(1280px 이상 권장) 브라우저 사용을 권장합니다.`, `Initial setup downloads about 264 MB (${downloadSize}) of editor assets. A stable connection and enough storage are required; desktop browsers (1280px or wider) are recommended.`)}</span>
   </UtilityNotice>
 

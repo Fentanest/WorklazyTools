@@ -410,8 +410,8 @@ export function ExcelCleanerPage() {
 
       <UtilitySectionCard step={1} title={t("features:excelCleaner.files.title")} description={t("features:excelCleaner.files.description")}>
         <FileDropZone hint={t("features:excelCleaner.files.hint")} accept={ACCEPT} multiple files={items.map((item) => item.file)} onFiles={async files => { await replaceFiles(files); }} accent="green" disabled={busy} />
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-3" data-testid="excel-cleaner-sample-section">
-          <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="excel-cleaner-sample" disabled={busy} onClick={() => void loadSample()}><Sparkles size={17} />{t("features:excelCleaner.sample.button")}</Button>
+        <div className="mt-3 flex flex-col items-stretch gap-2.5 rounded-2xl border border-dashed border-border bg-muted/30 p-3 sm:flex-row sm:items-center sm:gap-3" data-testid="excel-cleaner-sample-section">
+          <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="excel-cleaner-sample" disabled={busy} onClick={() => void loadSample()}><Sparkles size={17} />{t("features:excelCleaner.sample.button")}</Button>
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t("features:excelCleaner.sample.description")}</p>
         </div>
         <div className="mt-3 grid gap-2.5" data-testid="excel-cleaner-files">
