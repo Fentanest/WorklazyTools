@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-import { generateEntries, type GeneratorConfig } from "../../src/features/security-tools/securityConfig.ts";
+import {
+  generateEntries,
+  PASSPHRASE_SEPARATOR_LOCALE_KEYS,
+  PASSPHRASE_SEPARATORS,
+  type GeneratorConfig,
+} from "../../src/features/security-tools/securityConfig.ts";
 import {
   AMBIGUOUS_CHARS,
   FULL_CHARSETS,
@@ -55,6 +61,21 @@ test("passphrase mode uses a safe built-in word list with option-aware output", 
 
   const spaced = generatePassphrase({ wordCount: 8, separator: " ", capitalize: false, includeNumber: false });
   assert.equal(spaced.split(" ").length, 8);
+});
+
+test("every passphrase separator maps to explicit ko/en locale keys", async () => {
+  const resources = await Promise.all(["ko", "en"].map(async (language) =>
+    JSON.parse(await readFile(new URL(`../../src/locales/${language}/features.json`, import.meta.url), "utf8")),
+  ));
+  for (const separator of PASSPHRASE_SEPARATORS) {
+    const key = PASSPHRASE_SEPARATOR_LOCALE_KEYS[separator];
+    assert.ok(key, `separator ${JSON.stringify(separator)} has no locale key`);
+    for (const resource of resources) {
+      assert.equal(typeof resource.security.separators[key], "string");
+      assert.ok(resource.security.separators[key].trim().length > 0);
+    }
+  }
+  assert.deepEqual(Object.keys(PASSPHRASE_SEPARATOR_LOCALE_KEYS).sort(), [...PASSPHRASE_SEPARATORS].sort());
 });
 
 test("bulk generation returns the requested 10/20/50 entries", () => {

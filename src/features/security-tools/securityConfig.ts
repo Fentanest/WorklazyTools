@@ -5,6 +5,15 @@ import {
   type PassphraseSeparator,
 } from "./securityPassword.ts";
 
+export const PASSPHRASE_SEPARATORS: readonly PassphraseSeparator[] = ["-", "_", ".", " "];
+
+export const PASSPHRASE_SEPARATOR_LOCALE_KEYS: Record<PassphraseSeparator, string> = {
+  "-": "dash",
+  "_": "underscore",
+  ".": "dot",
+  " ": "space",
+};
+
 export interface GeneratorConfig {
   mode: "random" | "passphrase";
   length: number;

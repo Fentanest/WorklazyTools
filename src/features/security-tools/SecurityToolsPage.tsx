@@ -7,7 +7,12 @@ import { PageHeader, PrimaryButton, SegmentedControl, ToggleRow } from "../../co
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityField, UtilityInput, UtilityPage, UtilitySectionCard, UtilitySelect } from "../../components/UtilitySurface";
-import { generateEntries, type GeneratorConfig } from "./securityConfig.ts";
+import {
+  generateEntries,
+  PASSPHRASE_SEPARATOR_LOCALE_KEYS,
+  PASSPHRASE_SEPARATORS,
+  type GeneratorConfig,
+} from "./securityConfig.ts";
 import { getCharsets, type PassphraseSeparator } from "./securityPassword.ts";
 import { strengthChecker } from "./securityStrength.ts";
 
@@ -30,7 +35,6 @@ const DEFAULT_CONFIG: GeneratorConfig = {
 };
 
 const BULK_COUNTS: BulkCount[] = [1, 10, 20, 50];
-const SEPARATORS: PassphraseSeparator[] = ["-", "_", ".", " "];
 
 export function SecurityToolsPage() {
   const { t } = useTranslation("features");
@@ -75,15 +79,23 @@ export function SecurityToolsPage() {
   };
 
   const copyPassword = async () => {
-    await navigator.clipboard.writeText(password);
-    setCopied(true);
-    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1_500);
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1_500);
+    } catch {
+      setFeedback(t("security.copyFailed"));
+    }
   };
 
   const copyAll = async () => {
-    await navigator.clipboard.writeText(passwords.join("\n"));
-    setFeedback(t("security.bulkCopied", { count: passwords.length }));
+    try {
+      await navigator.clipboard.writeText(passwords.join("\n"));
+      setFeedback(t("security.bulkCopied", { count: passwords.length }));
+    } catch {
+      setFeedback(t("security.copyFailed"));
+    }
   };
 
   const saveTxt = () => {
@@ -134,7 +146,7 @@ export function SecurityToolsPage() {
           <p className="mt-3.5 text-[13px] leading-relaxed text-muted-foreground">{t("security.wordListNote")}</p>
           <div className="my-[15px] grid grid-cols-2 gap-2.5 max-[620px]:grid-cols-1" data-testid="passphrase-options">
             <UtilityField><span>{t("security.wordCount", { count: config.wordCount })}</span><UtilitySelect value={config.wordCount} onChange={(event) => update({ wordCount: Number(event.target.value) })}>{[3, 4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{t("security.bulkCount", { count })}</option>)}</UtilitySelect></UtilityField>
-            <UtilityField><span>{t("security.separator")}</span><UtilitySelect value={config.separator} onChange={(event) => update({ separator: event.target.value as PassphraseSeparator })}>{SEPARATORS.map((separator) => <option key={separator} value={separator}>{separator === " " ? t("security.separators.space") : t(`security.separators.${separator}` as never)}</option>)}</UtilitySelect></UtilityField>
+            <UtilityField><span>{t("security.separator")}</span><UtilitySelect value={config.separator} onChange={(event) => update({ separator: event.target.value as PassphraseSeparator })}>{PASSPHRASE_SEPARATORS.map((separator) => <option key={separator} value={separator}>{t(`security.separators.${PASSPHRASE_SEPARATOR_LOCALE_KEYS[separator]}` as never)}</option>)}</UtilitySelect></UtilityField>
             <div className="col-span-2 overflow-hidden rounded-xl border border-border bg-background max-[620px]:col-span-1">
               <ToggleRow label={t("security.capitalize")} checked={config.capitalize} onChange={(capitalize) => update({ capitalize })} />
               <ToggleRow label={t("security.trailingNumber")} checked={config.includeNumber} onChange={(includeNumber) => update({ includeNumber })} />

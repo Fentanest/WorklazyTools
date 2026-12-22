@@ -97,7 +97,8 @@
       "hours": "약 {{count}}시간",
       "days": "약 {{count}}일",
       "years": "약 {{count}}년"
-    }
+    },
+    "copyFailed": "비밀번호를 복사하지 못했습니다. 내용을 직접 선택해 복사해 주세요."
   },
   "formatter": {
     "title": "JSON·SQL·XML 포맷터",
@@ -293,7 +294,8 @@
       "label": "텍스트 작업",
       "clean": "정돈·검사",
       "merge": "파일·메모 병합"
-    }
+    },
+    "copyFailed": "결과를 복사하지 못했습니다. 내용을 직접 선택해 복사해 주세요."
   },
   "work": {
     "title": "영업일·연차 계산기",

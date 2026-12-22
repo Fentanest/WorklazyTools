@@ -168,7 +168,7 @@ export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?
     setOutput("");
   };
 
-  const onHeaderKeyDown = (event: KeyboardEvent<HTMLElement>, index: number, name: string) => {
+  const onHandleKeyDown = (event: KeyboardEvent<HTMLElement>, index: number, name: string) => {
     if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
     const target = event.key === "ArrowUp" ? index - 1 : index + 1;
     if (target < 0 || target >= items.length) return;
@@ -237,12 +237,7 @@ export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?
                   onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }}
                   onDrop={(event) => dropOnItem(event, item.id)}
                 >
-                  <header
-                    className="grid min-h-[58px] grid-cols-[auto_auto_auto_minmax(120px,1fr)_auto_auto] items-center gap-2 px-2.5 py-2 max-[620px]:grid-cols-[auto_auto_minmax(0,1fr)_auto] max-[620px]:gap-[7px]"
-                    tabIndex={0}
-                    aria-label={t("features:textMerger.orderKeyboard", { name: item.name })}
-                    onKeyDown={(event) => onHeaderKeyDown(event, index, item.name)}
-                  >
+                  <header className="grid min-h-[58px] grid-cols-[auto_auto_auto_minmax(120px,1fr)_auto_auto] items-center gap-2 px-2.5 py-2 max-[620px]:grid-cols-[auto_auto_minmax(0,1fr)_auto] max-[620px]:gap-[7px]">
                     <span className="grid size-7 place-items-center rounded-lg bg-primary/10 text-[13px] font-extrabold text-primary ">{index + 1}</span>
                     <Button
                       className="h-8 w-7 cursor-grab rounded-lg p-0 text-muted-foreground active:cursor-grabbing"
@@ -250,7 +245,8 @@ export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?
                       size="icon-xs"
                       type="button"
                       draggable
-                      aria-label={t("features:textMerger.drag", { name: item.name })}
+                      aria-label={`${t("features:textMerger.drag", { name: item.name })} · ${t("features:textMerger.orderKeyboard", { name: item.name })}`}
+                      onKeyDown={(event) => onHandleKeyDown(event, index, item.name)}
                       onDragStart={(event) => { setDraggedId(item.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", item.id); }}
                       onDragEnd={() => setDraggedId(null)}
                     ><GripVertical size={18} /></Button>

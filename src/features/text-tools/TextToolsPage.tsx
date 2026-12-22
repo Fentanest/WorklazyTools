@@ -243,8 +243,12 @@ function TextCleanupPanel({ active, incomingText, incomingFile }: {
   };
 
   const copyOutput = async () => {
-    await navigator.clipboard.writeText(output);
-    setFeedback(t("features:textTools.copied"));
+    try {
+      await navigator.clipboard.writeText(output);
+      setFeedback(t("features:textTools.copied"));
+    } catch {
+      setFeedback(t("features:textTools.copyFailed"));
+    }
   };
 
   const downloadOutput = () => {
