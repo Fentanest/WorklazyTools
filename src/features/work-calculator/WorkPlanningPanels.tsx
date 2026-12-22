@@ -103,6 +103,17 @@ export function WorkPlanningPanels({ custom, language }: { custom: string[]; lan
     setEntryError('');
     setVacationFeedback(t('work.goldenAdded'));
   };
+  const renderGoldenHoliday = (candidate: GoldenHolidayCandidate) => <div className="work-golden-item" role="listitem" key={candidate.id} data-testid={`work-golden-${candidate.id}`}>
+    <div className="work-golden-copy">
+      <strong>{candidate.start} – {candidate.end}</strong>
+      <span>{t('work.goldenRestDays', { days: candidate.days })}</span>
+      <span>{t('work.goldenLeaveDays', { days: candidate.leaveDays, dates: candidate.leaveDates.join(', ') })}</span>
+    </div>
+    <div className="work-golden-actions">
+      <button type="button" className="work-add-button" onClick={() => addGoldenHoliday(candidate)}>{t('work.goldenAddToPlan')}</button>
+      <button type="button" className="work-preset-button" onClick={() => downloadIcs(candidate.leaveDates.map(leaveDate => ({ date: leaveDate, units: 1 })), t('work.icsDownloaded'))}>{t('work.goldenDownloadIcs')}</button>
+    </div>
+  </div>;
   return <div className="work-planning-grid">
     <section className="work-panel" data-testid="work-offset"><h2>{t('work.offsetTitle')}</h2><p className="work-help">{t('work.offsetHelp')}</p>
       <div className="work-planner-fields"><div className="work-date-field"><label htmlFor="work-anchor">{t('work.anchor')}</label><UtilityInput id="work-anchor" type="date" min="2000-01-01" max="2050-12-31" value={anchor} onChange={event => setAnchor(event.target.value)} /></div>
@@ -146,19 +157,17 @@ export function WorkPlanningPanels({ custom, language }: { custom: string[]; lan
             <label htmlFor="work-golden-year">{t('work.goldenYear')}</label>
             <UtilityInput id="work-golden-year" data-testid="work-golden-year" type="number" min="2000" max="2050" step="1" value={goldenYearInput} onChange={event => setGoldenYearInput(event.target.value)} />
           </div>
-          {golden.length === 0 ? <p className="work-help">{t('work.goldenNone')}</p> : <div className="work-golden-list" role="list">
-            {golden.map(candidate => <div className="work-golden-item" role="listitem" key={candidate.id} data-testid={`work-golden-${candidate.id}`}>
-              <div className="work-golden-copy">
-                <strong>{candidate.start} – {candidate.end}</strong>
-                <span>{t('work.goldenRestDays', { days: candidate.days })}</span>
-                <span>{t('work.goldenLeaveDays', { days: candidate.leaveDays, dates: candidate.leaveDates.join(', ') })}</span>
+          {golden.length === 0 ? <p className="work-help">{t('work.goldenNone')}</p> : <>
+            <div className="work-golden-list" role="list">
+              {golden.slice(0, 5).map(candidate => renderGoldenHoliday(candidate))}
+            </div>
+            {golden.length > 5 && <details className="work-golden-more" data-testid="work-golden-more">
+              <summary>{t('work.goldenMore', { count: golden.length - 5 })}</summary>
+              <div className="work-golden-list" role="list">
+                {golden.slice(5).map(candidate => renderGoldenHoliday(candidate))}
               </div>
-              <div className="work-golden-actions">
-                <button type="button" className="work-add-button" onClick={() => addGoldenHoliday(candidate)}>{t('work.goldenAddToPlan')}</button>
-                <button type="button" className="work-add-button" onClick={() => downloadIcs(candidate.leaveDates.map(leaveDate => ({ date: leaveDate, units: 1 })), t('work.icsDownloaded'))}>{t('work.goldenDownloadIcs')}</button>
-              </div>
-            </div>)}
-          </div>}
+            </details>}
+          </>}
         </div>
       </div>
     </section>

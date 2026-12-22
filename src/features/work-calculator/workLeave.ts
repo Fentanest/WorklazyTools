@@ -18,11 +18,12 @@ export function calculateLeaveBalance(input: LeaveBalanceInput) {
   const remainingDays = granted.subtract(used).max(0).toNumber();
   const excessDays = used.subtract(granted).max(0).toNumber();
   const validHours = input.monthlyHours > 0 && input.dailyHours > 0 && Number.isFinite(input.monthlyOrdinaryWage);
-  const dailyOrdinaryWage = validHours
-    ? amount(Math.max(0, input.monthlyOrdinaryWage)).multiply(input.dailyHours, input.monthlyHours).toNumber()
-    : 0;
+  const dailyOrdinaryWageAmount = validHours
+    ? amount(Math.max(0, input.monthlyOrdinaryWage)).multiply(input.dailyHours, input.monthlyHours)
+    : amount(0);
+  const dailyOrdinaryWage = dailyOrdinaryWageAmount.toNumber();
   const unusedLeavePay = validHours
-    ? amount(dailyOrdinaryWage).multiply(remainingDays).round()
+    ? dailyOrdinaryWageAmount.multiply(remainingDays).round()
     : 0;
   return {
     grantedDays: granted.toNumber(),
