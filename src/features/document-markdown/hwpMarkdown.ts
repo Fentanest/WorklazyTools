@@ -3,6 +3,7 @@ import { TextWriter, Uint8ArrayReader, ZipReader } from "@zip.js/zip.js";
 import {
   escapeTableCell,
   formatBlocksToMarkdown,
+  formatNestedTableText,
   hwpMarkdownError,
   isHwpMarkdownError,
   isOleCompoundFile,
@@ -252,7 +253,12 @@ function cellParagraphs(cell: XmlElement): XmlElement[] {
 
 function readCellText(cell: XmlElement): string {
   const texts = cellParagraphs(cell).map(paragraph => readParagraphPieces(paragraph)
-    .flatMap(piece => piece.kind === "text" ? [piece.text] : [])
+    .flatMap(piece => {
+      if (piece.kind === "text") return [piece.text];
+      const nested = readTable(piece.element);
+      const nestedText = nested ? formatNestedTableText(nested) : "";
+      return nestedText ? [nestedText] : [];
+    })
     .join("\n"))
     .filter(Boolean);
   return texts.join("\n");
@@ -268,8 +274,10 @@ function readTable(table: XmlElement): string[][] | undefined {
     const cells = childElements(rows[rowIndex], "tc");
     let nextColumn = 0;
     for (const cell of cells) {
-      const address = firstDescendant(cell, "celladdr");
-      const spanElement = firstDescendant(cell, "cellspan");
+      // OWPML places <hp:subList> before <hp:cellAddr>/<hp:cellSpan>; reading direct
+      // children avoids grabbing an inner nested table cell's address (0,0).
+      const address = childElements(cell, "celladdr")[0];
+      const spanElement = childElements(cell, "cellspan")[0];
       const row = parseInteger(attribute(cell, "rowAddr") ?? (address ? attribute(address, "rowAddr") : undefined), rowIndex);
       const col = parseInteger(attribute(cell, "colAddr") ?? (address ? attribute(address, "colAddr") : undefined), nextColumn);
       const rowSpan = Math.max(1, parseInteger(attribute(cell, "rowSpan") ?? (spanElement ? attribute(spanElement, "rowSpan") : undefined), 1));

@@ -3684,10 +3684,7 @@
       "rows": "Checked {{done}} of {{total}} rows.",
       "done": "Document generation finished.",
       "canceled": "Document generation was canceled. Completed results remain available.",
-      "memoryFallback": "Device storage was unavailable, so this run is keeping results in memory. It stops before 200 MiB; save completed files promptly.",
-      "pdf": "Converting PDF · {{done}} of {{total}} rows ({{percent}}%)",
-      "phaseTemplate": "Generating template",
-      "phasePdf": "Converting PDF"
+      "memoryFallback": "Device storage was unavailable, so this run is keeping results in memory. It stops before 200 MiB; save completed files promptly."
     },
     "results": {
       "title": "Results",
@@ -3699,7 +3696,11 @@
       "resultManifest": "Published results report",
       "zip": "Create results ZIP",
       "downloadZip": "Download completed ZIP",
-      "openHwpEditor": "Open in HWP Editor (Print PDF)"
+      "openHwpEditor": "Open in HWP Editor (Print PDF)",
+      "sendToPdf": "Send to PDF batch converter ({{count}})",
+      "sendToPdfFirst": "Send first {{limit}} to PDF converter",
+      "pdfLimitNotice": "Up to {{limit}} files can be sent at once — send the first {{limit}} files, or save the ZIP and convert in batches. ({{total}} generated)",
+      "pdfHandoffFailed": "Could not transfer files to the PDF batch converter. Save the ZIP and open them directly in the Document to PDF tool."
     },
     "status": {
       "not-started": "Not started",
@@ -3715,15 +3716,6 @@
       "hwpxDescription": "Load a sample HWPX certificate and five-person roster with automatic mapping and a first-three-row preview.",
       "hwpxLoaded": "Loaded the sample HWPX certificate and five-person roster. Check the automatic mapping and first-three-row preview.",
       "downloadHwpx": "Download sample HWPX"
-    },
-    "output": {
-      "title": "Output format",
-      "template": "Template format (DOCX)",
-      "pdf": "Distribution PDF batch (ZIP)",
-      "both": "Both DOCX + PDF (ZIP)",
-      "hwpx": "Template format (HWPX batch ZIP)",
-      "hwpxNotice": "Saving HWPX as PDF requires the browser print dialog, so an HWPX batch ZIP is created instead of a batch PDF ZIP. Use the [Open in HWP Editor (Print PDF)] button on each result row to print to PDF.",
-      "isolationNotice": "Local PDF conversion (cross-origin isolation) is unavailable in this browser environment, so only the template format can be produced."
     }
   },
   "marketCalendar": {

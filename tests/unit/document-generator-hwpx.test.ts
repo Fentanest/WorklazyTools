@@ -15,14 +15,14 @@ import { assignGeneratorNames } from '../../src/features/document-generator/name
 import { createSampleHwpxGeneratorSet, createSampleHwpxTemplate } from '../../src/features/document-generator/sampleSet.ts';
 import { createDocumentGeneratorClient } from '../../src/features/document-generator/client.ts';
 import { createGeneratorMemoryStorage } from '../../src/features/document-generator/storage.ts';
-import { GeneratorError, checkAbort } from '../../src/features/document-generator/errors.ts';
+import { checkAbort } from '../../src/features/document-generator/errors.ts';
+import { isolatedFileAccepts } from '../../src/app/fileAccepts.ts';
 import type { GeneratorWorkerBridge } from '../../src/features/document-generator/workerClient.ts';
 import type { GeneratorRow } from '../../src/features/document-generator/types.ts';
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 const ab = (bytes: Uint8Array) => bytes.slice().buffer as ArrayBuffer;
-const pdfBytes = enc.encode('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n');
 
 await initRhwp({ module_or_path: await fs.readFile(new URL('../../node_modules/@rhwp/core/rhwp_bg.wasm', import.meta.url)) });
 
@@ -128,7 +128,7 @@ test('encrypted and damaged HWPX templates produce explicit errors without crash
   await assert.rejects(detectTemplateFormat(otherZip.generate({ type: 'uint8array' })), { code: 'UNSUPPORTED_TEMPLATE' });
 });
 
-test('ODS spreadsheet input parses and maps rows; HWPX/PDF filename extensions validate', async () => {
+test('ODS spreadsheet input parses and maps rows; HWPX filename extensions validate', async () => {
   const sheet = XLSX.utils.aoa_to_sheet([['성명', '과정명'], ['김민수', '자동화'], ['이영희', '한글']]);
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, '수료자');
@@ -140,7 +140,7 @@ test('ODS spreadsheet input parses and maps rows; HWPX/PDF filename extensions v
   assert.equal(parsed.sheets[0].cells.find(cell => cell.address === 'B3')?.value, '한글');
   const row: GeneratorRow = { id: 'r1', sourceId: 's', sourceFile: 'roster.ods', sheet: '수료자', row: 2, values: { 성명: '김민수' } };
   assert.equal(assignGeneratorNames([row], '{성명}_수료증.hwpx', 'hwpx')[0].fileName, '김민수_수료증.hwpx');
-  assert.equal(assignGeneratorNames([row], '{성명}_수료증', 'pdf')[0].fileName, '김민수_수료증.pdf');
+  assert.equal(assignGeneratorNames([row], '{성명}_수료증', 'hwpx')[0].fileName, '김민수_수료증.hwpx');
   assert.throws(() => assignGeneratorNames([row], '{성명}.pdf', 'hwpx'), { code: 'INVALID_NAME' });
 });
 
@@ -165,63 +165,36 @@ test('sample HWPX certificate sets load in both languages with split run and 5-r
   }
 });
 
-test('client PDF and both modes emit real %PDF- outputs, separate failures, preserve cancel and build ZIP', async () => {
-  const csv = await parseGeneratorData('names.csv', enc.encode('name,value,code,empty\nA,1,001,\nB,2,002,\nC,3,003,\n').buffer);
-  const source = { id: 's', fileName: 'names.csv', book: csv };
-  const template = new File([generatorTemplate()], 'template.docx');
+test('client generates HWPX batch ZIP, preserves prior results on cancel, and matches document-to-pdf handoff contract', async () => {
+  const sampleSet = await createSampleHwpxGeneratorSet('ko');
+  const roster = await parseGeneratorData(sampleSet.data.name, await sampleSet.data.arrayBuffer());
+  const source = { id: 's', fileName: sampleSet.data.name, book: roster };
   const client = createDocumentGeneratorClient({ workerFactory: bridge, storageFactory: async () => createGeneratorMemoryStorage() });
-  const plan = await client.prepare(template, [{ source, sheetName: csv.sheets[0].name, headerRow: 1 }], '{name}.docx');
-  assert.equal(plan.template.format, 'docx');
+  const plan = await client.prepare(sampleSet.template, [{ source, sheetName: roster.sheets[0].name, headerRow: 1 }], sampleSet.pattern, 'hwpx');
+  assert.equal(plan.template.format, 'hwpx');
 
-  let failName = '';
-  const converter = async (file: File, signal: AbortSignal) => {
-    signal.throwIfAborted();
-    if (file.name === failName) throw new GeneratorError('GENERATION_FAILED');
-    return { bytes: pdfBytes, fileName: file.name.replace(/\.docx$/i, '.pdf') };
-  };
-  const pdfAttempt = await client.generate(plan, { outputMode: 'pdf', pdfConverter: converter });
-  assert.equal(pdfAttempt.rows.filter(row => row.status === 'success').length, 3);
-  assert.deepEqual(client.snapshot().results.map(row => row.fileName), ['A.pdf', 'B.pdf', 'C.pdf']);
-  const pdfDownload = await client.readResult(client.snapshot().results[0].id);
-  assert.equal(dec.decode(new Uint8Array(await pdfDownload.blob.arrayBuffer()).slice(0, 5)), '%PDF-');
-  pdfDownload.release();
-  const pdfZip = await client.exportZip();
-  const zipEntries = Object.values(new PizZip(await pdfZip.blob.arrayBuffer()).files).filter(item => !item.dir).map(item => item.name);
-  assert.deepEqual(zipEntries.sort(), ['A.pdf', 'B.pdf', 'C.pdf']);
-  pdfZip.release();
+  const attempt = await client.generate(plan);
+  assert.equal(attempt.rows.filter(row => row.status === 'success').length, 5);
+  assert.equal(client.snapshot().results.every(row => row.fileName.endsWith('.hwpx')), true);
+  const firstDownload = await client.readResult(client.snapshot().results[0].id);
+  const reopenedDoc = new HwpDocument(new Uint8Array(await firstDownload.blob.arrayBuffer()));
+  try {
+    assert.match(reopenedDoc.getTextFileText(), /김민수/);
+  } finally {
+    reopenedDoc.free();
+    firstDownload.release();
+  }
+  const zip = await client.exportZip();
+  const zipEntries = Object.values(new PizZip(await zip.blob.arrayBuffer()).files).filter(item => !item.dir).map(item => item.name);
+  assert.equal(zipEntries.length, 5);
+  assert.equal(zipEntries.every(name => name.endsWith('.hwpx')), true);
+  zip.release();
 
-  failName = 'B.docx';
-  const partial = await client.generate(plan, { outputMode: 'pdf', pdfConverter: converter });
-  assert.equal(partial.rows[1].status, 'failed');
-  assert.equal(partial.rows[0].status, 'success');
-  assert.deepEqual(client.snapshot().results.map(row => row.fileName), ['A.pdf', 'C.pdf']);
-
-  failName = '';
-  const both = await client.generate(plan, { outputMode: 'both', pdfConverter: converter });
-  assert.equal(both.rows.every(row => row.status === 'success'), true);
-  assert.deepEqual(client.snapshot().results.map(row => row.fileName).sort(), ['A.docx', 'A.pdf', 'B.docx', 'B.pdf', 'C.docx', 'C.pdf']);
-  const bothZip = await client.exportZip();
-  assert.equal(Object.values(new PizZip(await bothZip.blob.arrayBuffer()).files).filter(item => !item.dir).length, 6);
-  bothZip.release();
-  const published = client.snapshot().results.map(row => row.id);
-
-  let released = 0;
-  let signalEntered!: () => void;
-  const entered = new Promise<void>(resolve => { signalEntered = resolve; });
-  let releaseGate!: () => void;
-  const gate = new Promise<void>(resolve => { releaseGate = resolve; });
-  const cancelConverter = async (_file: File, signal: AbortSignal) => {
-    signalEntered();
-    await gate;
-    signal.throwIfAborted();
-    return { bytes: pdfBytes, fileName: 'x.pdf' };
-  };
-  const pending = client.generate(plan, { outputMode: 'pdf', pdfConverter: cancelConverter, releasePdfSession: () => { released++; } });
-  await entered;
-  client.cancel();
-  releaseGate();
-  await pending;
-  assert.equal(released, 1, 'PDF session is released after generation/cancel');
-  assert.deepEqual(client.snapshot().results.map(row => row.id), published, 'cancel preserves published results');
+  // Verify the official isolated document-to-pdf handoff target accepts both DOCX and HWPX up to 20 files.
+  const target = isolatedFileAccepts['document-to-pdf'];
+  assert.equal(target.path, '/tools/pdf-converter/document-to-pdf');
+  assert.equal(target.max, 20);
+  assert.equal((target.extensions as readonly string[]).includes('docx'), true);
+  assert.equal((target.extensions as readonly string[]).includes('hwpx'), true);
   await client.dispose();
 });

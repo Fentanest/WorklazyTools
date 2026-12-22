@@ -51,6 +51,19 @@ export function escapeTableCell(value: string): string {
   return lines.join("<br>").replace(/\|/g, "\\|");
 }
 
+/** Flattens a nested table into plain cell lines so the outer GFM formatter escapes pipes and joins lines with <br>. */
+export function formatNestedTableText(rows: string[][]): string {
+  const lines: string[] = [];
+  for (const row of rows) {
+    if (!Array.isArray(row)) continue;
+    const cells = row.map(cell => normalizeInlineText(cell)).filter(Boolean);
+    if (!cells.length) continue;
+    if (cells.length === 1) lines.push(cells[0]);
+    else lines.push(cells.map(cell => cell.replace(/\s*\n+\s*/g, " ").trim()).join(" | "));
+  }
+  return lines.join("\n");
+}
+
 export function normalizeTableRows(rows: string[][]): string[][] {
   const kept = rows.filter(row => Array.isArray(row) && row.some(cell => escapeTableCell(cell).length > 0));
   if (!kept.length) return [];

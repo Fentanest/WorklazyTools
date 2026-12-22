@@ -3,7 +3,7 @@ import { GeneratorError } from './errors.ts';
 import type { GeneratorRow, RowOrigin } from './types.ts';
 
 export const defaultGeneratorName = 'document-{file}-{row}.docx';
-export type GeneratorNameExtension = 'docx' | 'hwpx' | 'pdf';
+export type GeneratorNameExtension = 'docx' | 'hwpx';
 export function sourceBaseName(name: string) { return name.split(/[\\/]/).pop()!.replace(/\.[^.]*$/, '').normalize('NFC'); }
 export function nameVariables(pattern: string): string[] {
   const keys: string[] = [];

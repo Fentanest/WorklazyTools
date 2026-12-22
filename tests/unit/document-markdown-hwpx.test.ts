@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { TextReader, TextWriter, Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from "@zip.js/zip.js";
 import { parseHwpxToMarkdown } from "../../src/features/document-markdown/hwpMarkdown.ts";
+import { extractHwpBlocks } from "../../src/features/document-markdown/hwpBinaryExtract.ts";
+import { formatBlocksToMarkdown } from "../../src/features/document-markdown/hwpMarkdownFormat.ts";
 import { createSampleHwpxFile } from "../../src/features/document-markdown/hwpxSample.ts";
 
 const NS = 'xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section"';
@@ -239,3 +241,97 @@ for (const language of ["ko", "en"] as const) {
     }
   });
 }
+
+test("HWPX parser preserves outer cell address and nested table text in synthetic nested tables", async () => {
+  const innerCell = (row: number, col: number, content: string) =>
+    `<hp:tc><hp:subList><hp:p><hp:run charPrIDRef="0">${content}</hp:run></hp:p></hp:subList>`
+    + `<hp:cellAddr colAddr="${col}" rowAddr="${row}"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>`;
+  const innerTable = `<hp:tbl rowCnt="2" colCnt="2">`
+    + `<hp:tr>${innerCell(0, 0, "<hp:t>세부 | 항목</hp:t>")}${innerCell(0, 1, "<hp:t>목표치</hp:t>")}</hp:tr>`
+    + `<hp:tr>${innerCell(1, 0, "<hp:t>안쪽 첫줄</hp:t><hp:lineBreak/><hp:t>안쪽 둘째줄</hp:t>")}${innerCell(1, 1, "<hp:t>99%</hp:t>")}</hp:tr>`
+    + `</hp:tbl>`;
+  // Put <hp:subList> before <hp:cellAddr> just like real OWPML so depth-first lookup would grab (0,0).
+  const section = `<?xml version="1.0" encoding="UTF-8"?><hs:sec ${NS}>`
+    + `<hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:tbl rowCnt="2" colCnt="2">`
+    + `<hp:tr>`
+    + innerCell(0, 0, "<hp:t>품목번호</hp:t>")
+    + innerCell(0, 1, "<hp:t>품목명</hp:t>")
+    + `</hp:tr><hp:tr>`
+    + `<hp:tc><hp:subList>`
+    + `<hp:p><hp:run charPrIDRef="0"><hp:t>□ 개념</hp:t></hp:run></hp:p>`
+    + `<hp:p><hp:run charPrIDRef="0">${innerTable}</hp:run></hp:p>`
+    + `<hp:p><hp:run charPrIDRef="0"><hp:t>□ 개발내용</hp:t></hp:run></hp:p>`
+    + `</hp:subList><hp:cellAddr colAddr="0" rowAddr="1"/><hp:cellSpan colSpan="2" rowSpan="1"/></hp:tc>`
+    + `</hp:tr></hp:tbl></hp:run></hp:p></hs:sec>`;
+  const markdown = await parseHwpxToMarkdown(await makeHwpx({
+    "Contents/header.xml": testHeader,
+    "Contents/section0.xml": section,
+  }));
+  assert.match(markdown, /\| 품목번호 \| 품목명 \|/);
+  assert.ok(markdown.includes("□ 개념"), "outer cell text before nested table is preserved");
+  assert.ok(markdown.includes("□ 개발내용"), "outer cell text after nested table is preserved");
+  assert.ok(markdown.includes("세부 \\| 항목 \\| 목표치"), "nested table header row preserves text and escapes pipes");
+  assert.ok(markdown.includes("안쪽 첫줄 안쪽 둘째줄 \\| 99%"), "nested table body row collapses inner line breaks cleanly");
+  const tableLines = markdown.split("\n").filter(line => line.startsWith("|"));
+  assert.equal(tableLines.length, 3, "outer 2-row table renders header, separator, and 1 body row");
+  for (const line of tableLines) {
+    assert.equal(line.split(/(?<!\\)\|/).length - 2, 2, `strictly rectangular 2-column row: ${line}`);
+  }
+});
+
+test("HWPX parser preserves all nested-table body text in real public form sample (form-002.hwpx)", async () => {
+  const bytes = await readFile(new URL("../../public/vendor/rhwp-studio/0.9.2/samples/form-002.hwpx", import.meta.url));
+  const markdown = await parseHwpxToMarkdown(bytes);
+  for (const required of ["품목번호", "□ 개념", "□ 개발내용", "※ 핵심 목표", "DCS 무균 제조공정 및 품질 확보 기술 개발 (2, 3세부 연계)"]) {
+    assert.ok(markdown.includes(required), `missing required body text: ${required}`);
+  }
+  const reader = new ZipReader(new Uint8ArrayReader(bytes), { useWebWorkers: false });
+  let sectionXml = "";
+  try {
+    const entries = await reader.getEntries();
+    sectionXml = await entries.find(entry => entry.filename === "Contents/section0.xml")!.getData!(new TextWriter());
+  } finally {
+    await reader.close();
+  }
+  const { DOMParser } = await import("@xmldom/xmldom");
+  const dom = new DOMParser().parseFromString(sectionXml, "application/xml");
+  const normalizedOutput = markdown.replace(/\\\|/g, "|").replace(/\s+/g, " ");
+  const textNodes = Array.from(dom.getElementsByTagName("*")).filter(node => (node.localName || "").toLowerCase() === "t");
+  const missing: string[] = [];
+  for (const node of textNodes) {
+    const raw = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (raw.length < 4) continue;
+    const compactRaw = raw.replace(/\s+/g, "");
+    const compactOut = normalizedOutput.replace(/\s+/g, "");
+    if (!compactOut.includes(compactRaw)) missing.push(raw);
+  }
+  assert.deepEqual(missing, [], "no body <hp:t> text chunk may be silently dropped from form-002.hwpx");
+  const tableLines = markdown.split("\n").filter(line => line.startsWith("|"));
+  assert.ok(tableLines.length > 5);
+});
+
+test("binary HWP extractor preserves nested table text at depth 1 and depth 2 without header leakage", async () => {
+  const [{ default: initRhwp, HwpDocument }, wasm] = await Promise.all([
+    import("@rhwp/core"),
+    readFile(new URL("../../node_modules/@rhwp/core/rhwp_bg.wasm", import.meta.url)),
+  ]);
+  await initRhwp({ module_or_path: wasm });
+
+  const nested1 = new HwpDocument(await readFile(new URL("../../public/vendor/rhwp-studio/0.9.2/samples/issue1949_giant_cell_nested_tables_perf.hwp", import.meta.url)));
+  try {
+    const md1 = formatBlocksToMarkdown(extractHwpBlocks(nested1));
+    assert.ok(md1.includes("2종류가 합쳐진 재료"), "depth-1 nested table cell text is preserved");
+    assert.ok(md1.includes("낮거나 높은 등받이"), "depth-1 nested table list item is preserved");
+  } finally {
+    nested1.free();
+  }
+
+  const nested2 = new HwpDocument(await readFile(new URL("../../public/vendor/rhwp-studio/0.9.2/samples/kps-ai.hwp", import.meta.url)));
+  try {
+    const md2 = formatBlocksToMarkdown(extractHwpBlocks(nested2));
+    assert.ok(md2.includes("1G 4port"), "depth-2 nested table cell text is preserved");
+    assert.ok(md2.includes("필요성"), "nested cell header text is preserved");
+  } finally {
+    nested2.free();
+  }
+});

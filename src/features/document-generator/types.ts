@@ -3,7 +3,6 @@ import type { SafeFileName } from '../../utils/fileNameSafety.ts';
 
 export const GENERATOR_DATA_FORMATS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'spreadsheetml', 'csv', 'ods'] as const;
 export type GeneratorTemplateFormat = 'docx' | 'hwpx';
-export type GeneratorOutputMode = 'template' | 'pdf' | 'both';
 export type GeneratorLanguage = 'ko' | 'en';
 export type GeneratorErrorCode = 'CANCELED' | 'BUSY' | 'DISPOSED' | 'UNSUPPORTED_DATA' | 'DAMAGED_DATA'
   | 'ENCRYPTED_TEMPLATE' | 'UNSUPPORTED_TEMPLATE' | 'DAMAGED_TEMPLATE' | 'UNSUPPORTED_TAG' | 'MISSING_MAPPING' | 'INVALID_ALIAS'
