@@ -44,7 +44,7 @@ export default defineConfig({
   // Pre-bundle module-worker dependencies up front in dev so cold-cache runs do
   // not discover them mid-conversion and trigger an HMR full reload.
   optimizeDeps: {
-    include: ["pptxgenjs", "@rhwp/core", "pdfjs-dist", "tesseract.js"],
+    include: ["pptxgenjs", "@rhwp/core", "pdfjs-dist", "tesseract.js", "exifreader"],
   },
   worker: {
     plugins: () => [browserNodePolyfills(), verifiedRuntimeWasmPlugin()],
