@@ -10,6 +10,7 @@ import { Card } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
 import { calculateCollageLayout } from "./collageLayout";
 import { batchProcessImages, buildAnimatedGif, buildCollage, serializeWatermark } from "./imageWorkerClient";
+import { decodeHeicToFile, isHeicFile } from "../../utils/heicDecode.ts";
 import {
   ClipboardHint,
   FormatField,
@@ -45,30 +46,69 @@ export function BatchImagePanel({ progress, controllerRef, active = true, onDirt
   const [watermarkPosition, setWatermarkPosition] = useState<WatermarkPosition>("bottom-right");
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.7);
   const [results, setResults] = useState<BatchImageResult[]>([]);
+  const [stripMetadata, setStripMetadata] = useState(true);
+  const [fileError, setFileError] = useState("");
   // Keep Blobs only. Result rows create no persistent object URLs, even for 50 files.
   useEffect(() => setResults([]), [resetResults]);
   useLayoutEffect(() => onDirty?.("batch", files.length > 0 || Boolean(watermarkFile) || results.length > 0), [files.length, watermarkFile, results.length, onDirty]);
 
-  useClipboardImages(onFiles, active);
+  const prepareIncomingFiles = useCallback(async (incoming: File[]) => {
+    const prepared: File[] = [];
+    const errors: string[] = [];
+    for (const file of incoming) {
+      if (!isHeicFile(file)) {
+        prepared.push(file);
+        continue;
+      }
+      try {
+        prepared.push(await decodeHeicToFile(file));
+      } catch {
+        errors.push(t("image.batch.heicUnsupported", { name: file.name }));
+      }
+    }
+    setFileError(errors.join(" "));
+    if (prepared.length) onFiles(prepared);
+  }, [onFiles, t]);
+
+  useClipboardImages(prepareIncomingFiles, active);
 
   const execute = async () => {
     if (!files.length) return;
     const controller = new AbortController(); controllerRef.current = controller;
     setResults([]);
+    const preparedFiles: File[] = [];
+    const errors: string[] = [];
+    for (const file of files) {
+      if (!isHeicFile(file)) {
+        preparedFiles.push(file);
+        continue;
+      }
+      try {
+        preparedFiles.push(await decodeHeicToFile(file));
+      } catch {
+        errors.push(t("image.batch.heicUnsupported", { name: file.name }));
+      }
+    }
+    setFileError(errors.join(" "));
+    if (!preparedFiles.length) {
+      if (controllerRef.current === controller) controllerRef.current = undefined;
+      return;
+    }
     progress.start(t("image.batch.prepare"));
     try {
       const watermarkImage = await serializeWatermark(watermarkFile);
-      const result = await batchProcessImages(files, { mode, width, height, format, quality, background: transparentBackground ? "transparent" : "#ffffff", watermarkText, watermarkPosition, watermarkOpacity, watermarkImage }, t("image.batch.archive"), progress.update, controller.signal, i18n.language === "en" ? "en" : "ko");
+      const result = await batchProcessImages(preparedFiles, { mode, width, height, format, quality, background: transparentBackground ? "transparent" : "#ffffff", watermarkText, watermarkPosition, watermarkOpacity, watermarkImage, stripMetadata }, t("image.batch.archive"), progress.update, controller.signal, i18n.language === "en" ? "en" : "ko");
       if (controller.signal.aborted) return;
       setResults(result.images ?? []);
       downloadWorkerResult(result);
-      progress.succeed(t("image.batch.done", { count: files.length }));
+      progress.succeed(t("image.batch.done", { count: preparedFiles.length }));
     } catch (error) { if (controller.signal.aborted) return; progress.fail(normalizePanelError(error, t)); }
     finally { if (controllerRef.current === controller) controllerRef.current = undefined; }
   };
 
   return <UtilitySectionCard title={t("image.batch.title")} description={t("image.batch.description")}>
-    <FileDropZone disabled={progress.status === "running"} files={files} onFiles={onFiles} onNewFiles={onFiles} accept={RASTER_IMAGE_ACCEPT} multiple hint={t("image.batch.hint")} accent="sky" /><ClipboardHint mode="append" />
+    <FileDropZone disabled={progress.status === "running"} files={files} onFiles={prepareIncomingFiles} onNewFiles={prepareIncomingFiles} accept={RASTER_IMAGE_ACCEPT} multiple hint={t("image.batch.hint")} accent="sky" /><ClipboardHint mode="append" />
+    {fileError && <UtilityNotice kind="error" role="alert" className="mt-2">{fileError}</UtilityNotice>}
     {limitReached && <UtilityNotice role="status">{t("image.handoff.limit", { max: 50 })}</UtilityNotice>}
     <div data-testid="image-batch-list" data-count={files.length}>
       <FileList files={inputFiles} onRemove={onRemove} accent="sky" />
@@ -79,6 +119,12 @@ export function BatchImagePanel({ progress, controllerRef, active = true, onDirt
     </div>
     <div className="image-settings-grid mt-3 grid grid-cols-3 gap-2.5 max-[620px]:grid-cols-1"><UtilityField><span>{t("image.batch.resize")}</span><UtilitySelect value={mode} onChange={(event) => setMode(event.target.value as typeof mode)}><option value="fit-width">{t("image.batch.fitWidth")}</option><option value="contain">{t("image.batch.contain")}</option><option value="cover">{t("image.batch.cover")}</option><option value="original">{t("image.batch.original")}</option></UtilitySelect></UtilityField><NumberField label={t("image.batch.width")} value={width} onChange={setWidth} /><NumberField label={t("image.batch.height")} value={height} onChange={setHeight} disabled={mode === "fit-width" || mode === "original"} /><FormatField value={format} onChange={setFormat} /><RangeField label={t("image.batch.quality")} value={quality} min={0.4} max={1} step={0.05} onChange={setQuality} /></div>
     <TransparencyControl checked={transparentBackground} onChange={setTransparentBackground} format={format} />
+    <div className="mt-3 rounded-xl border border-border bg-muted/30 p-3">
+      <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm">
+        <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-background" data-testid="image-batch-strip-metadata" checked={stripMetadata} disabled={progress.status === "running"} onChange={event => setStripMetadata(event.target.checked)} />
+        <span><strong className="block">{t("image.batch.stripMetadata")}</strong><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t("image.batch.stripMetadataHelp")}</span></span>
+      </label>
+    </div>
     <Card className="watermark-settings mt-3 grid grid-cols-2 gap-2.5 rounded-2xl border border-sky-200 bg-sky-50/70 p-3 py-3 shadow-none ring-0 max-[620px]:grid-cols-1 dark:border-sky-900 dark:bg-sky-950/35"><UtilityField><span>{t("image.batch.watermarkText")}</span><UtilityInput value={watermarkText} onChange={(event) => setWatermarkText(event.target.value)} placeholder={t("image.batch.watermarkPlaceholder")} /></UtilityField><UtilityField><span>{t("image.batch.watermarkImage")}</span><UtilityInput className="cursor-pointer px-2 py-1.5 file:mr-2 file:rounded-lg file:border-0 file:bg-muted file:px-2 file:py-1 file:text-xs file:font-bold" type="file" disabled={progress.status === "running"} accept={RASTER_IMAGE_ACCEPT} onChange={(event) => setWatermarkFile(filterRasterImages(Array.from(event.target.files || []))[0])} /></UtilityField><UtilityField><span>{t("image.batch.position")}</span><UtilitySelect value={watermarkPosition} onChange={(event) => setWatermarkPosition(event.target.value as WatermarkPosition)}><option value="top-left">{t("image.batch.topLeft")}</option><option value="top-right">{t("image.batch.topRight")}</option><option value="center">{t("image.batch.center")}</option><option value="bottom-left">{t("image.batch.bottomLeft")}</option><option value="bottom-right">{t("image.batch.bottomRight")}</option></UtilitySelect></UtilityField><RangeField label={t("image.batch.opacity")} value={watermarkOpacity} min={0.1} max={1} step={0.05} onChange={setWatermarkOpacity} /></Card>
     <div className="mt-4 flex justify-end max-[620px]:block" data-testid="image-batch-action"><div className="w-full max-w-[310px] max-[620px]:max-w-none"><PrimaryButton accent="sky" disabled={!files.length} loading={progress.status === "running"} onClick={() => void execute()}><Download size={18} /> {t("image.batch.download")}</PrimaryButton></div></div>
     {results.length > 0 && <section className="mt-4" aria-label={t("image.batch.results")} data-testid="image-batch-results">

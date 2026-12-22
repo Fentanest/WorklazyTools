@@ -34,6 +34,7 @@ export interface BatchImageOptions {
   watermarkPosition: WatermarkPosition;
   watermarkOpacity: number;
   watermarkImage?: ImageWorkerInput;
+  stripMetadata?: boolean;
 }
 
 export interface CollageOptions {
