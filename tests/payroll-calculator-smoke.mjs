@@ -41,7 +41,7 @@ for (const language of ['ko', 'en']) for (const width of [1440, 390]) {
       await breakdown.waitFor();
       const valueFor = label => breakdown.locator('div').filter({ has: page.locator('dt', { hasText: label }) }).locator('dd');
       const check = async (salary, employment, care) => {
-        await page.locator('input[type="number"]').nth(0).fill(String(salary));
+        await page.getByTestId('payroll-salary').fill(String(salary));
         assert.equal(await valueFor(translations.employment).innerText(), won(employment));
         assert.equal(await valueFor(translations.care).innerText(), won(care));
       };
@@ -53,16 +53,22 @@ for (const language of ['ko', 'en']) for (const width of [1440, 390]) {
       await check(1_390_821, 12_510, 6_570);
       await check(1_301_910, 11_710, 6_140);
       await modes.nth(0).click();
-      await page.locator('input[type="number"]').nth(0).fill('15.01');
-      await page.locator('input[type="number"]').nth(1).fill('1250');
+      await page.getByTestId('payroll-weekly-hours').fill('15.01');
+      await page.getByTestId('payroll-weekly-wage').fill('1250');
       assert.equal(await result.innerText(), won(3_753));
       await page.screenshot({ path: path.join(output, `${language}-${width}-weekly.png`), fullPage: true });
       await modes.nth(2).click();
-      await page.locator('input[type="date"]').nth(0).fill('2025-01-01');
-      await page.locator('input[type="date"]').nth(1).fill('2025-12-31');
-      const inputs = page.locator('input[type="number"]');
-      for (const [index, value] of ['15', '9000001', '1', '1', '90'].entries()) await inputs.nth(index).fill(value);
-      assert.equal(await result.innerText(), won(3_000_000.5));
+      await page.getByTestId('payroll-hire-date').fill('2025-01-01');
+      await page.getByTestId('payroll-retirement-date').fill('2025-12-31');
+      await page.getByTestId('payroll-severance-weekly-hours').fill('15');
+      await page.getByTestId('payroll-wages-three-months').fill('9000001');
+      await page.getByTestId('payroll-annual-bonus').fill('1');
+      await page.getByTestId('payroll-annual-leave-pay').fill('1');
+      await page.getByTestId('payroll-period-days').fill('90');
+      const sevDetail = page.getByTestId('payroll-severance-detail');
+      const sevRow = label => sevDetail.locator('div').filter({ has: page.locator('dt', { hasText: label }) }).locator('dd');
+      assert.equal(await sevRow(translations.grossSeverance).innerText(), won(3_000_000.5));
+      assert.equal(await result.innerText(), won(2_964_801));
       await page.screenshot({ path: path.join(output, `${language}-${width}-severance.png`), fullPage: true });
       assert.deepEqual(errors, []);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
