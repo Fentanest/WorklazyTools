@@ -310,6 +310,7 @@ async function launchLocaleBrowser(locale) {
     args: [
       "--no-sandbox",
       "--disable-dev-shm-usage",
+      "--enable-unsafe-swiftshader",
       "--hide-scrollbars",
       "--force-device-scale-factor=1",
       "--font-render-hinting=none",
