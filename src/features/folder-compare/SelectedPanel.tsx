@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { UtilityField, UtilityInput, UtilityNotice, UtilitySectionCard, UtilitySelect } from '../../components/UtilitySurface';
 import { DEFAULT_EXCEL_COMPARE_OPTIONS, type ExcelCompareInspection, type ExcelComparePairOptions } from '../excel-compare/types.ts';
-import { DeepSession, compareSelected, deepLimit, type DeepKind, type DeepResult } from './deep.ts';
+import { DeepSession, compareSelected, deepLimit, detectDeepKind, type DeepKind, type DeepResult } from './deep.ts';
 import { DeepView } from './DeepView.tsx';
+export { detectDeepKind };
 export interface SelectedPair { leftId: string; rightId: string; name: string }
 export function SelectedPanel({ pair, session, request, language, label }: { pair: SelectedPair; session: DeepSession; request: (leftId: string, rightId: string, limit: number, signal: AbortSignal) => Promise<readonly [File, File]>; language: 'ko' | 'en'; label: (key: string) => string }) {
-  const [kind, setKind] = useState<DeepKind>('text'), [result, setResult] = useState<DeepResult>(), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [kind, setKind] = useState<DeepKind>(() => detectDeepKind(pair.name)), [result, setResult] = useState<DeepResult>(), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [sheets, setSheets] = useState<ExcelCompareInspection[]>();
   const [excel, setExcel] = useState<ExcelComparePairOptions>({ mode: 'position', left: { sheetName: '', headerRow: 1 }, right: { sheetName: '', headerRow: 1 }, normalization: { ...DEFAULT_EXCEL_COMPARE_OPTIONS } });
   const generation = useRef(0), taskId = useRef<number | undefined>(undefined);
