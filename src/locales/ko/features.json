@@ -3030,11 +3030,11 @@
     },
     "pipeline": {
       "title": "정리 규칙 파이프라인",
-      "description": "규칙은 위에서 아래 순서로 실행됩니다. 카드를 끌거나 위·아래 버튼으로 순서를 바꾸고 JSON 설정을 편집하세요.",
+      "description": "규칙은 위에서 아래 순서로 실행됩니다. 카드를 끌거나 위·아래 버튼으로 순서를 바꾸고, 각 카드의 시각적 폼으로 규칙을 설정하세요. 비활성 규칙은 실행과 미리보기에서 제외됩니다.",
       "ruleType": "추가할 규칙",
       "add": "규칙 추가",
       "rule": "규칙 {{number}}",
-      "settings": "규칙 {{number}} JSON 설정",
+      "settings": "규칙 {{number}} 설정",
       "moveUp": "규칙 위로 이동",
       "moveDown": "규칙 아래로 이동",
       "remove": "규칙 삭제",
@@ -3043,11 +3043,15 @@
       "invalidRule": "이 규칙의 필수 키·값 범위 또는 JSON 문법을 확인해 주세요.",
       "invalid": "파이프라인 JSON이 올바르지 않습니다. 알 수 없는 키와 중복 ID도 허용되지 않습니다.",
       "columnsRequired": "이 규칙을 추가하려면 먼저 열이 있는 파일과 시트를 선택해 주세요.",
-      "json": "파이프라인 JSON 가져오기·내보내기",
+      "json": "고급: 레시피 JSON",
       "export": "현재 version 1 JSON",
       "import": "가져올 version 1 JSON",
       "apply": "JSON 적용",
-      "imported": "파이프라인 JSON을 적용했습니다. 미리보기를 다시 계산해 주세요."
+      "imported": "파이프라인 JSON을 적용했습니다. 미리보기를 다시 계산해 주세요.",
+      "toggle": "규칙 {{number}} 활성화",
+      "toggledOn": "규칙 {{number}}을(를) 활성화했습니다.",
+      "toggledOff": "규칙 {{number}}을(를) 비활성화했습니다.",
+      "added": "규칙을 추가했습니다: {{type}}"
     },
     "rules": {
       "trim-edge-empty": "가장자리 빈 행·열 정리",
@@ -3112,13 +3116,28 @@
     "preview": {
       "title": "첫 파일 미리보기",
       "stale": "다시 계산 필요",
-      "summary": "출력 {{rows}}행 · 변경 셀 {{changed}}개. 각 규칙은 전체 집계와 제한된 행 샘플만 보관합니다."
+      "summary": "출력 {{rows}}행 · 변경 셀 {{changed}}개. 각 규칙은 전체 집계와 제한된 행 샘플만 보관합니다.",
+      "rows": "입력 → 출력 행",
+      "changed": "변경 셀",
+      "deletedRows": "삭제 행",
+      "duplicates": "중복 건수",
+      "viewLabel": "미리보기 보기 방식",
+      "resultView": "결과 표",
+      "compareView": "변경 전/후 비교",
+      "before": "변경 전",
+      "after": "변경 후",
+      "unavailable": "표시할 샘플이 없습니다."
     },
     "results": {
       "title": "정리 결과",
       "description": "결과 {{success}}개 · 실패 {{failed}}개. 결과가 2개 이상이면 ZIP도 제공합니다.",
       "zip": "전체 결과 ZIP",
-      "csvRisk": "원문 CSV에 위험 선행 문자가 있는 셀 {{count}}개가 있습니다. 스프레드시트에서 열기 전에 내용을 확인하거나 안전 모드로 다시 실행하세요."
+      "csvRisk": "원문 CSV에 위험 선행 문자가 있는 셀 {{count}}개가 있습니다. 스프레드시트에서 열기 전에 내용을 확인하거나 안전 모드로 다시 실행하세요.",
+      "handoffTitle": "정리 결과 보내기",
+      "sendMerger": "Excel 합치기로 보내기 ({{count}}개)",
+      "sendCompare": "원본과 비교하기",
+      "handoffDescription": "정리된 파일을 Excel 합치기 또는 원본과 비교하기 도구로 바로 전달합니다.",
+      "handoffFailed": "보내지 못했습니다. 현재 페이지에서 다시 시도해 주세요."
     },
     "error": {
       "UNSUPPORTED_FORMAT": "지원하지 않는 파일 형식입니다.",
@@ -3162,6 +3181,135 @@
         "limit": "최대 20개까지 저장할 수 있습니다. 기존 규칙을 삭제한 뒤 다시 시도해 주세요.",
         "size": "저장한 규칙의 전체 크기가 256KB를 넘습니다. 규칙을 줄이거나 삭제해 주세요.",
         "invalid": "규칙 형식을 확인해 주세요. 저장하지 못했습니다."
+      }
+    },
+    "defaults": {
+      "combined": "결합 열",
+      "newColumn": "새 열",
+      "rowNumber": "행 번호",
+      "part": "조각 {{number}}"
+    },
+    "presets": {
+      "title": "한국 실무 스타터 프리셋",
+      "description": "자주 쓰는 정리 규칙을 한 번에 적용합니다. 헤더 이름으로 열을 자동 매칭하고 없으면 첫 열을 사용합니다.",
+      "applied": "{{name}} 프리셋을 적용했습니다. 미리보기를 다시 계산해 주세요.",
+      "shop-orders": "쇼핑몰 주문서 정리",
+      "client-directory": "거래처 명부 정리",
+      "report-table": "보고서 표 데이터화",
+      "csv-safe": "CSV 안전 변환"
+    },
+    "sample": {
+      "button": "샘플 주문서로 3초 체험",
+      "description": "공백·중복 주문·불일치 전화번호와 날짜가 든 샘플 주문서에 쇼핑몰 주문서 정리 프리셋을 적용하고 미리보기까지 바로 계산합니다.",
+      "loading": "샘플 주문서를 불러오고 있습니다.",
+      "loaded": "샘플 주문서에 쇼핑몰 주문서 정리 프리셋을 적용하고 미리보기를 계산했습니다.",
+      "failed": "샘플 주문서를 준비하지 못했습니다."
+    },
+    "picker": {
+      "column": "{{letter}}열: {{name}}",
+      "blank": "(빈 헤더)",
+      "derived": "파생 열",
+      "allColumns": "전체 열 적용",
+      "noColumns": "적용할 열이 없습니다. 먼저 파일과 시트를 선택해 주세요.",
+      "selected": "선택됨",
+      "unselected": "선택 안 됨",
+      "targetLabel": "대상 열 선택",
+      "selectPlaceholder": "열 선택"
+    },
+    "fields": {
+      "fullSheetNotice": "이 규칙은 선택한 시트 전체에 적용됩니다.",
+      "replaceWith": "줄바꿈 대체 문자",
+      "find": "찾을 문자열",
+      "replace": "바꿀 문자열",
+      "caseSensitive": "대소문자 구분",
+      "pattern": "패턴",
+      "flags": "플래그",
+      "source": "채움 방식",
+      "value": "값",
+      "axis": "축",
+      "minRun": "최소 연속 개수",
+      "column": "대상 열",
+      "newName": "새 열 이름",
+      "reorderHint": "열 순서를 좌우 버튼으로 바꾸세요.",
+      "reorderSyncNeeded": "현재 열 구성과 순서 목록이 일치하지 않습니다.",
+      "reorderSync": "현재 열로 맞추기",
+      "missingColumn": "없는 열 ({{id}})",
+      "moveColumnLeft": "{{name}} 열을 왼쪽으로 이동",
+      "moveColumnRight": "{{name}} 열을 오른쪽으로 이동",
+      "columnsToDelete": "삭제할 열",
+      "columnsToCombine": "결합할 열",
+      "combineMinHint": "두 개 이상의 열을 선택하세요.",
+      "separator": "구분자",
+      "outputName": "출력 열 이름",
+      "removeSources": "원본 열 제거",
+      "mode": "분리 방식",
+      "maxParts": "분리 개수",
+      "outputNames": "출력 열 이름",
+      "outputNameNumber": "출력 열 {{number}}",
+      "removeSource": "원본 열 제거",
+      "position": "위치",
+      "startAt": "시작 번호",
+      "duplicateKeys": "중복 판정 열",
+      "keep": "유지할 행",
+      "dateColumn": "최신 날짜 열",
+      "filterMode": "필터 모드",
+      "operator": "조건",
+      "columns": "대상 열",
+      "outputFormat": "출력 날짜 형식",
+      "inputHint": "입력 해석",
+      "style": "서식"
+    },
+    "options": {
+      "replaceWith": {
+        "space": "공백",
+        "lf": "줄바꿈",
+        "remove": "제거"
+      },
+      "fillSource": {
+        "above": "위 셀 값",
+        "constant": "고정값"
+      },
+      "axis": {
+        "rows": "행",
+        "columns": "열",
+        "both": "행과 열"
+      },
+      "splitMode": {
+        "delimiter": "구분자",
+        "regex": "정규식"
+      },
+      "position": {
+        "start": "맨 앞",
+        "end": "맨 뒤"
+      },
+      "keep": {
+        "first": "첫 행",
+        "last": "마지막 행",
+        "latest": "최신 날짜"
+      },
+      "filterMode": {
+        "keep": "조건에 맞는 행 유지",
+        "delete": "조건에 맞는 행 삭제"
+      },
+      "operator": {
+        "equals": "같음",
+        "contains": "포함",
+        "regex": "정규식",
+        "empty": "빈 셀",
+        "number-gt": "숫자 초과",
+        "number-gte": "숫자 이상",
+        "number-lt": "숫자 미만",
+        "number-lte": "숫자 이하",
+        "number-eq": "숫자 같음"
+      },
+      "inputHint": {
+        "auto": "자동",
+        "serial": "숫자 일련번호",
+        "text": "텍스트"
+      },
+      "style": {
+        "dash": "하이픈 포함",
+        "none": "하이픈 없음"
       }
     }
   },
@@ -3262,21 +3410,28 @@
     "statusRow": "{{row}}행 · {{status}} {{reason}}",
     "files": {
       "title": "양식과 데이터 선택",
-      "description": "일반 DOCX 양식 하나와 XLSX 또는 CSV 데이터 파일을 선택하세요.",
+      "description": "일반 DOCX 양식 하나와 XLSX·XLSM·XLS·XLSB·CSV 데이터 파일을 선택하세요.",
       "template": "DOCX 양식",
       "templateHint": "반복·조건 없이 {이름} 형태의 단순 변수를 사용한 DOCX",
       "data": "Excel·CSV 데이터",
-      "dataHint": "파일마다 시트와 머리글 행을 선택합니다. 여러 파일을 추가할 수 있습니다.",
+      "dataHint": "파일마다 시트와 머리글 행을 선택합니다. XLSX·XLSM·XLS·XLSB·CSV를 여러 개 추가할 수 있습니다.",
       "limits": "매크로·암호 문서, 반복·조건·이미지 태그는 지원하지 않습니다. 원본 파일은 변경하지 않습니다."
     },
     "mapping": {
       "title": "데이터 파일 {{number}} 열 연결",
-      "description": "물리 열마다 양식 변수와 일치하는 별칭을 지정하세요. 빈 이름과 중복 이름은 직접 지정해야 합니다.",
+      "description": "양식 변수마다 데이터 열을 선택하세요. 머리글 이름이 변수와 같으면 자동으로 연결됩니다.",
       "sheet": "시트",
       "header": "머리글 행",
       "column": "{{column}}열 · {{header}}",
-      "blank": "빈 머리글",
-      "alias": "변수 별칭"
+      "blank": "(빈 헤더)",
+      "alias": "변수 별칭",
+      "variableLabel": "변수 {{variable}}",
+      "variableSelect": "{{variable}} 열 선택",
+      "notSelected": "— 선택 안 함 —",
+      "columnOption": "{{letter}}열: {{header}}",
+      "badge": "{{total}}개 중 {{mapped}}개 매핑 · 누락 {{missing}}개",
+      "missingNames": "누락 변수: {{names}}",
+      "missing": "매핑 필요"
     },
     "preview": {
       "title": "이름과 샘플 확인",
@@ -3287,7 +3442,16 @@
       "sample": "샘플 만들기",
       "rows": "검사한 행 {{count}}개",
       "download": "샘플 DOCX 다운로드",
-      "empty": "빈 값"
+      "empty": "빈 값",
+      "liveTitle": "첫 3행 실시간 치환 미리보기",
+      "liveDescription": "전체 행 검사 전에도 생성될 파일명과 변수 값, 빈 셀·오류 셀 경고를 바로 확인합니다.",
+      "liveNoRows": "미리보기로 표시할 데이터 행이 없습니다.",
+      "liveFirstRows": "전체 {{total}}행 중 첫 {{shown}}행을 표시합니다.",
+      "missingList": "누락 변수: {{names}}",
+      "fileNameColumn": "생성될 파일명",
+      "fileNamePending": "파일명을 만들 수 없습니다.",
+      "cellError": "오류 셀",
+      "chipsLabel": "파일명 변수 칩"
     },
     "run": {
       "title": "문서 생성",
@@ -3320,6 +3484,11 @@
       "success": "완료",
       "failed": "실패",
       "canceled": "취소"
+    },
+    "sample": {
+      "button": "샘플 위촉장 + 명단 5명으로 체험하기",
+      "description": "샘플 DOCX 위촉장과 명단 XLSX를 불러와 자동 매핑과 첫 3행 미리보기를 바로 보여줍니다. 명단에는 미사용 빈 헤더 열과 중복 메모 열이 포함됩니다.",
+      "loaded": "샘플 위촉장과 명단 5명을 불러왔습니다. 자동 매핑과 첫 3행 미리보기를 확인하세요."
     }
   },
   "marketCalendar": {

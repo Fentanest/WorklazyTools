@@ -163,6 +163,7 @@ export interface ExcelCleanerResult {
   summary: ExcelCleanerSummary;
   stages: ExcelCleanerPreviewStage[];
   outputs: ExcelCleanerOutput[];
+  initialSample?: string[][];
 }
 
 export interface ExcelCleanerEngineResult {
@@ -173,6 +174,7 @@ export interface ExcelCleanerEngineResult {
   ruleStats: ExcelCleanerRuleStats[];
   errors: ExcelCleanerIssueRow[];
   excluded: ExcelCleanerIssueRow[];
+  initialSample?: string[][];
 }
 
 export const EXCEL_CLEANER_SOFT_CELL_LIMIT = 2_000_000;

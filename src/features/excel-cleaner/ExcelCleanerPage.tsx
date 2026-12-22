@@ -1,11 +1,12 @@
 import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
-import { acceptsFile } from "../../app/fileAccepts";
+import { useMemoryHandoff } from "../../components/AppShell";
+import { acceptsFile, fileAccepts } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
-import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
+import { grantOneShotSafeTarget, setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
 import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
 import { BlobWriter } from "@zip.js/zip.js";
-import { AlertCircle, ArrowDown, ArrowUp, Download, FileSpreadsheet, GripVertical, LoaderCircle, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, Download, FileSpreadsheet, GripVertical, LoaderCircle, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,16 +16,22 @@ import { FileDropZone, PageHeader, SegmentedControl, ToggleRow, formatBytes } fr
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySelect, UtilityTextarea } from "../../components/UtilitySurface";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { Switch } from "../../components/ui/switch";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { createUniqueSafeFileName, SafeFileNameRegistry, type SafeFileName } from "../../utils/fileNameSafety.ts";
 import { writeZipArchive } from "../../utils/zipArchive.ts";
+import { ExcelCleanerRuleFields } from "./ExcelCleanerRuleFields.tsx";
 import { inspectExcelCleanerFile, runExcelCleanerFile } from "./excelCleanerClient.ts";
 import { validatePipelineColumnLineage } from "./model.ts";
+import { buildPresetPipeline, type ExcelCleanerPresetId } from "./presets.ts";
 import { deleteRecipe, readRecipes, saveRecipe, type RecipeStatus } from "./recipeStore.ts";
+import { activeColumnsFor, columnsBeforeRule, defaultRule, type ColumnOption, type RuleFieldLabels } from "./ruleForm.ts";
+import { createSampleOrderWorkbookFile } from "./sampleWorkbook.ts";
 import { validateExcelCleanerPipeline } from "./schema.ts";
 import { EXCEL_CLEANER_RULE_TYPES, type ExcelCleanerInspection, type ExcelCleanerOutput, type ExcelCleanerPipeline, type ExcelCleanerResult, type ExcelCleanerRule, type ExcelCleanerRuleType } from "./types.ts";
 
 const ACCEPT = ".xlsx,.xlsm,.xls,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv";
+const PRESET_IDS: ExcelCleanerPresetId[] = ["shop-orders", "client-directory", "report-table", "csv-safe"];
 type LooseT = (key: string, options?: Record<string, unknown>) => string;
 
 interface FileItem {
@@ -37,7 +44,7 @@ interface FileItem {
   headerRows: Record<string, number>;
 }
 
-interface RuleDraft { key: string; text: string; }
+interface RuleDraft { key: string; rule: ExcelCleanerRule; enabled: boolean; }
 interface DownloadItem { fileId: string; fileName: SafeFileName; blob: Blob; url: string; kind: "xlsx" | "csv"; csvRiskCount: number; }
 interface FailedItem { fileName: string; message: string; }
 
@@ -51,11 +58,13 @@ export function ExcelCleanerPage() {
   const translate = t as unknown as LooseT;
   const language = i18n.language.startsWith("en") ? "en" : "ko";
   const operation = useOperationProgress();
+  const sender = useMemoryHandoff();
   const controllerRef = useRef<AbortController | undefined>(undefined);
   const previewControllerRef = useRef<AbortController | undefined>(undefined);
   const previewGeneration = useRef(0);
   const dragRuleIndex = useRef<number | undefined>(undefined);
   const urls = useRef<Set<string>>(new Set());
+  const lastInspections = useRef<WeakMap<File, ExcelCleanerInspection>>(new WeakMap());
   const [items, setItems] = useState<FileItem[]>([]);
   const handoffRollback = useRef<{ generation: number; signal: AbortSignal; items: FileItem[] } | null>(null);
   const [drafts, setDrafts] = useState<RuleDraft[]>([]);
@@ -66,11 +75,13 @@ export function ExcelCleanerPage() {
   const [preview, setPreview] = useState<ExcelCleanerResult>();
   const [previewStale, setPreviewStale] = useState(false);
   const [previewError, setPreviewError] = useState<string>();
+  const [previewView, setPreviewView] = useState<"result" | "compare">("result");
   const [downloads, setDownloads] = useState<DownloadItem[]>([]);
   const [failures, setFailures] = useState<FailedItem[]>([]);
   const [zip, setZip] = useState<{ fileName: SafeFileName; url: string; size: number }>();
   const [importText, setImportText] = useState("");
   const [pipelineMessage, setPipelineMessage] = useState<string>();
+  const [liveMessage, setLiveMessage] = useState<string>();
   const [recipeState, setRecipeState] = useState(() => readRecipes());
   const [recipeName, setRecipeName] = useState("");
   const [recipeMessage, setRecipeMessage] = useState<RecipeStatus | "saved" | "loaded" | "deleted">();
@@ -96,8 +107,13 @@ export function ExcelCleanerPage() {
     try {
       const ids = validatePipelineColumnLineage(columns, parsedPipeline.pipeline);
       return ids.map((id) => ({ id, name: columnLabel(id, columns, parsedPipeline.pipeline!) }));
-    } catch { return columns; }
-  }, [columns, parsedPipeline.pipeline]);
+    } catch {
+      try {
+        const computed = activeColumnsFor(columns, drafts);
+        return Array.isArray(computed) ? computed : columns;
+      } catch { return columns; }
+    }
+  }, [columns, drafts, parsedPipeline.pipeline]);
   const readyItems = items.filter((item) => item.inspection && !item.error && item.selectedSheets.length && !item.inspection.hardLimitExceeded);
   const busy = operation.status === "running";
 
@@ -126,6 +142,7 @@ export function ExcelCleanerPage() {
     try {
       const inspection = await inspectExcelCleanerFile(item.file, language, undefined, headerRows);
       if (!currentIntake()) return false;
+      lastInspections.current.set(item.file, inspection);
       setItems((current) => current.map((candidate) => {
         if (candidate.id !== item.id) return candidate;
         const first = candidate.selectedSheets[0] ?? inspection.sheets[0]?.name;
@@ -157,17 +174,34 @@ export function ExcelCleanerPage() {
     await inspectItem(item, [1, item.headerRows[sheet] ?? 1]);
   };
 
+  const fieldLabels = (): RuleFieldLabels => ({
+    combined: t("features:excelCleaner.defaults.combined"),
+    newColumn: t("features:excelCleaner.defaults.newColumn"),
+    rowNumber: t("features:excelCleaner.defaults.rowNumber"),
+    part: (number) => t("features:excelCleaner.defaults.part", { number }),
+  });
+
   const addRule = () => {
     try {
-      const rule = defaultRule(addType, activeColumns);
-      setDrafts((current) => [...current, { key: rule.id, text: JSON.stringify(rule, null, 2) }]);
+      const rule = defaultRule(addType, activeColumns, fieldLabels());
+      setDrafts((current) => [...current, { key: rule.id, rule, enabled: true }]);
       markPreviewStale();
       setPipelineMessage(undefined);
+      setLiveMessage(t("features:excelCleaner.pipeline.added", { type: t(`features:excelCleaner.rules.${addType}` as never) }));
     } catch {
       setPipelineMessage(t("features:excelCleaner.pipeline.columnsRequired"));
     }
   };
-  const updateDraft = (index: number, text: string) => { setDrafts((current) => current.map((draft, position) => position === index ? { ...draft, text } : draft)); markPreviewStale(); };
+  const updateRule = (index: number, rule: ExcelCleanerRule) => {
+    setDrafts((current) => current.map((draft, position) => position === index ? { ...draft, rule } : draft));
+    markPreviewStale();
+    setPipelineMessage(undefined);
+  };
+  const setRuleEnabled = (index: number, enabled: boolean) => {
+    setDrafts((current) => current.map((draft, position) => position === index ? { ...draft, enabled } : draft));
+    markPreviewStale();
+    setLiveMessage(t(enabled ? "features:excelCleaner.pipeline.toggledOn" : "features:excelCleaner.pipeline.toggledOff", { number: index + 1 }));
+  };
   const moveRule = (from: number, to: number) => {
     if (to < 0 || to >= drafts.length || from === to) return;
     setDrafts((current) => { const next = [...current]; const [rule] = next.splice(from, 1); next.splice(to, 0, rule); return next; });
@@ -175,10 +209,70 @@ export function ExcelCleanerPage() {
   };
   const removeRule = (index: number) => { setDrafts((current) => current.filter((_draft, position) => position !== index)); markPreviewStale(); };
 
+  const applyPreset = (preset: ExcelCleanerPresetId) => {
+    if (!activeColumns.length) {
+      setPipelineMessage(t("features:excelCleaner.pipeline.columnsRequired"));
+      return;
+    }
+    try {
+      const result = buildPresetPipeline(preset, activeColumns);
+      setDrafts(result.pipeline.rules.map((rule) => ({ key: rule.id, rule, enabled: true })));
+      if (result.output) setOutput(result.output);
+      if (result.csvSafeMode !== undefined) setCsvSafeMode(result.csvSafeMode);
+      setPipelineMessage(undefined);
+      markPreviewStale();
+      setLiveMessage(t("features:excelCleaner.presets.applied", { name: t(`features:excelCleaner.presets.${preset}` as never) }));
+    } catch {
+      setPipelineMessage(t("features:excelCleaner.pipeline.columnsRequired"));
+    }
+  };
+
+  const loadSample = async () => {
+    if (busy) return;
+    setPipelineMessage(undefined);
+    setLiveMessage(t("features:excelCleaner.sample.loading"));
+    try {
+      const file = await createSampleOrderWorkbookFile();
+      const ready = await replaceFiles([file]);
+      if (!ready.length) return;
+      const inspection = lastInspections.current.get(file);
+      const sheet = inspection?.sheets[0];
+      if (!inspection || !sheet) return;
+      const headerValues = sheet.headerRows.find((row) => row.row === 1)?.values ?? [];
+      const sampleColumns: ColumnOption[] = headerValues.map((name, index) => ({ id: `column:${index + 1}`, name }));
+      const preset = buildPresetPipeline("shop-orders", sampleColumns);
+      setDrafts(preset.pipeline.rules.map((rule) => ({ key: rule.id, rule, enabled: true })));
+      setOutput("xlsx");
+      setCsvSafeMode(false);
+      markPreviewStale();
+      const controller = new AbortController();
+      previewControllerRef.current = controller;
+      const generation = previewGeneration.current;
+      setPreviewError(undefined);
+      const options = {
+        selections: [{ sheetName: sheet.name, headerRow: 1 }],
+        pipeline: preset.pipeline,
+        output: "xlsx" as const,
+        csvSafeMode: false,
+        confirmFormulaDowngrade: false,
+        previewRows: 20,
+      };
+      const result = await runExcelCleanerFile(file, options, language, "preview", controller.signal);
+      if (generation !== previewGeneration.current) return;
+      setPreview(result);
+      setPreviewStale(false);
+      setLiveMessage(t("features:excelCleaner.sample.loaded"));
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setPreviewError(safeError(error, translate));
+      setLiveMessage(t("features:excelCleaner.sample.failed"));
+    }
+  };
+
   const applyImport = () => {
     try {
       const pipeline = validateExcelCleanerPipeline(importText);
-      setDrafts(pipeline.rules.map((rule) => ({ key: rule.id, text: JSON.stringify(rule, null, 2) })));
+      setDrafts(pipeline.rules.map((rule) => ({ key: rule.id, rule, enabled: true })));
       setPipelineMessage(t("features:excelCleaner.pipeline.imported"));
       markPreviewStale();
     } catch {
@@ -250,7 +344,7 @@ export function ExcelCleanerPage() {
     controllerRef.current = undefined;
   };
 
-  useUnsavedWorkGuard("excel-cleaner", items.length > 0 || downloads.length > 0, { kind: "files", scopePath: "/tools/excel-cleaner" });
+  useUnsavedWorkGuard("excel-cleaner", items.length > 0 || downloads.length > 0, { kind: "files", scopePath: "/tools/excel-cleaner", safePaths: ["/tools/excel-cleaner"] });
   const handoff = useHandoffReceiver("excel-cleaner", {
     kind: "inspection",
     invalidate: () => {
@@ -265,12 +359,38 @@ export function ExcelCleanerPage() {
       const eligible = entry.files.filter(file => acceptsFile("excel-cleaner", file)).slice(0, 50);
       const accepted = await replaceFiles(eligible, context);
       if (context.signal.aborted) return { status: "cancelled", accepted: [], rejected: [] };
-      if (accepted.length) setUnsavedWork("excel-cleaner", { hasWork: true, kind: "files", scopePath: "/tools/excel-cleaner" });
+      if (accepted.length) setUnsavedWork("excel-cleaner", { hasWork: true, kind: "files", scopePath: "/tools/excel-cleaner", safePaths: ["/tools/excel-cleaner"] });
       return { status: accepted.length === entry.files.length ? "accepted" : accepted.length ? "partial" : "rejected", accepted, rejected: entry.files.filter(file => !accepted.includes(file)).map(file => ({ file, reasonCode: "inspection" })) };
     },
   });
   const exported = parsedPipeline.pipeline ? JSON.stringify(parsedPipeline.pipeline, null, 2) : "";
   const csvRiskCount = downloads.reduce((sum, item) => sum + item.csvRiskCount, 0);
+  const finalSample = preview?.stages.at(-1)?.sample ?? preview?.initialSample;
+  const changed = changedCellSet(preview?.initialSample, finalSample);
+  const cleanedList = downloads.map((item) => ({
+    item,
+    file: new File([item.blob], item.fileName, { type: item.blob.type || (item.kind === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv;charset=utf-8") }),
+  }));
+  const mergerFiles = cleanedList.filter(({ file }) => acceptsFile("excel-merger", file)).map(({ file }) => file);
+  const mergerReady = mergerFiles.length > 0 && mergerFiles.length === cleanedList.length && mergerFiles.length <= fileAccepts["excel-merger"].max;
+  const comparePair = (() => {
+    if (cleanedList.length !== 1) return undefined;
+    const candidate = cleanedList[0];
+    const original = items.find((item) => item.id === candidate.item.fileId && item.inspection && !item.error);
+    if (!original || !acceptsFile("excel-compare", original.file) || !acceptsFile("excel-compare", candidate.file)) return undefined;
+    return { original: original.file, cleaned: candidate.file };
+  })();
+  const sendToMerger = () => {
+    if (!mergerFiles.length) return;
+    grantOneShotSafeTarget("excel-cleaner", "/tools/excel-merger");
+    sender.send({ receiverId: "excel-merger", entryPath: "/tools/excel-merger", files: mergerFiles, origin: "generated", source: "excel-cleaner" });
+  };
+  const sendToCompare = () => {
+    if (!comparePair) return;
+    grantOneShotSafeTarget("excel-cleaner", "/tools/excel-compare");
+    sender.send({ receiverId: "excel-compare", entryPath: "/tools/excel-compare", files: [comparePair.original, comparePair.cleaned], roles: ["before", "after"], origin: "generated", source: "excel-cleaner" });
+  };
+
   return <UtilityPage toolId="excel-cleaner">
     <div className="contents" data-testid="excel-cleaner-page" ref={intakeRoot}>
       {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
@@ -290,6 +410,10 @@ export function ExcelCleanerPage() {
 
       <UtilitySectionCard step={1} title={t("features:excelCleaner.files.title")} description={t("features:excelCleaner.files.description")}>
         <FileDropZone hint={t("features:excelCleaner.files.hint")} accept={ACCEPT} multiple files={items.map((item) => item.file)} onFiles={async files => { await replaceFiles(files); }} accent="green" disabled={busy} />
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-3" data-testid="excel-cleaner-sample-section">
+          <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="excel-cleaner-sample" disabled={busy} onClick={() => void loadSample()}><Sparkles size={17} />{t("features:excelCleaner.sample.button")}</Button>
+          <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t("features:excelCleaner.sample.description")}</p>
+        </div>
         <div className="mt-3 grid gap-2.5" data-testid="excel-cleaner-files">
           {items.map((item, index) => <Card as="article" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" key={item.id} data-testid="excel-cleaner-file" data-inspecting={item.inspecting || undefined}>
             <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5"><FileSpreadsheet className="text-primary dark:text-primary" size={18} /><span className="min-w-0"><strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-sm">{item.file.name}</strong><small className="mt-0.5 block text-xs text-muted-foreground">{formatBytes(item.file.size)}{item.inspection ? ` · ${item.inspection.format.toUpperCase()}` : ""}</small></span><Button type="button" variant="ghost" size="icon-sm" className="rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive" data-testid="excel-cleaner-remove" aria-label={t("common:files.remove", { name: item.file.name })} onClick={() => void replaceFiles(items.filter((_candidate, position) => position !== index).map((candidate) => candidate.file))}><X size={16} /></Button></header>
@@ -304,13 +428,37 @@ export function ExcelCleanerPage() {
       </UtilitySectionCard>
 
       <UtilitySectionCard step={2} title={t("features:excelCleaner.pipeline.title")} description={t("features:excelCleaner.pipeline.description")}>
+        <div className="mb-3 grid gap-2 rounded-2xl border border-border bg-muted/30 p-3" data-testid="excel-cleaner-presets">
+          <div>
+            <h3 className="text-sm font-bold">{t("features:excelCleaner.presets.title")}</h3>
+            <p className="text-sm text-muted-foreground">{t("features:excelCleaner.presets.description")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {PRESET_IDS.map((preset) => <Button key={preset} type="button" variant="outline" className="h-auto min-h-10 max-w-full shrink whitespace-normal rounded-xl py-2 text-left" data-testid={`excel-cleaner-preset-${preset}`} disabled={busy} onClick={() => applyPreset(preset)}>{t(`features:excelCleaner.presets.${preset}` as never)}</Button>)}
+          </div>
+        </div>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[620px]:grid-cols-1" data-testid="excel-cleaner-add-rule"><UtilityField><span>{t("features:excelCleaner.pipeline.ruleType")}</span><UtilitySelect value={addType} onChange={(event) => setAddType(event.target.value as ExcelCleanerRuleType)}>{EXCEL_CLEANER_RULE_TYPES.map((type) => <option value={type} key={type}>{t(`features:excelCleaner.rules.${type}` as never)}</option>)}</UtilitySelect></UtilityField><Button type="button" variant="secondary" className="h-10 rounded-xl font-bold" onClick={addRule}><Plus size={16} />{t("features:excelCleaner.pipeline.add")}</Button></div>
+        {liveMessage && <UtilityNotice className="mt-3" kind="success" role="status" announce="polite" data-testid="excel-cleaner-live"><span>{liveMessage}</span></UtilityNotice>}
         <div className="mt-3 grid gap-2.5" data-testid="excel-cleaner-rules" aria-label={t("features:excelCleaner.pipeline.orderLabel")}>
-          {drafts.map((draft, index) => <Card as="article" key={draft.key} className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-cleaner-rule" draggable onDragStart={() => { dragRuleIndex.current = index; }} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (dragRuleIndex.current !== undefined) moveRule(dragRuleIndex.current, index); dragRuleIndex.current = undefined; }}>
-            <header className="mb-2 grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto] items-center gap-1.5 max-[620px]:grid-cols-[auto_auto_minmax(0,1fr)]"><GripVertical className="text-muted-foreground" size={17} /><strong className="text-sm">{t("features:excelCleaner.pipeline.rule", { number: index + 1 })}</strong><span className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{draftTypeLabel(draft.text, translate)}</span><Button variant="ghost" size="icon-xs" type="button" onClick={() => moveRule(index, index - 1)} disabled={index === 0} aria-label={t("features:excelCleaner.pipeline.moveUp")}><ArrowUp size={15} /></Button><Button variant="ghost" size="icon-xs" type="button" onClick={() => moveRule(index, index + 1)} disabled={index === drafts.length - 1} aria-label={t("features:excelCleaner.pipeline.moveDown")}><ArrowDown size={15} /></Button><Button variant="ghost" size="icon-xs" className="text-destructive hover:bg-destructive/10 hover:text-destructive" type="button" onClick={() => removeRule(index)} aria-label={t("features:excelCleaner.pipeline.remove")}><Trash2 size={15} /></Button></header>
-            <UtilityTextarea className="min-h-48 resize-y rounded-xl font-mono text-xs" data-testid="excel-cleaner-rule-settings" value={draft.text} onChange={(event) => updateDraft(index, event.target.value)} spellCheck={false} aria-label={t("features:excelCleaner.pipeline.settings", { number: index + 1 })} />
-            {parsedPipeline.errors[index] && <p className="mt-1.5 text-sm font-bold text-destructive">{t("features:excelCleaner.pipeline.invalidRule")}</p>}
-          </Card>)}
+          {drafts.map((draft, index) => {
+            const computedColumns = columnsBeforeRule(columns, drafts, index);
+            const ruleColumns = Array.isArray(computedColumns) ? computedColumns : columns;
+            return <Card as="article" key={draft.key} className={`gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm ${draft.enabled ? "" : "opacity-60"}`} data-testid="excel-cleaner-rule" data-rule-type={draft.rule.type} data-rule-enabled={draft.enabled ? "true" : "false"} draggable onDragStart={() => { dragRuleIndex.current = index; }} onDragOver={(event) => event.preventDefault()} onDrop={() => { if (dragRuleIndex.current !== undefined) moveRule(dragRuleIndex.current, index); dragRuleIndex.current = undefined; }}>
+              <header className="mb-2 flex flex-wrap items-center gap-1.5">
+                <GripVertical className="shrink-0 text-muted-foreground" size={17} />
+                <strong className="text-sm">{t("features:excelCleaner.pipeline.rule", { number: index + 1 })}</strong>
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{t(`features:excelCleaner.rules.${draft.rule.type}` as never)}</span>
+                <Switch className="mx-1" aria-label={t("features:excelCleaner.pipeline.toggle", { number: index + 1 })} checked={draft.enabled} onCheckedChange={(next) => setRuleEnabled(index, next)} data-testid="excel-cleaner-rule-toggle" render={<button type="button" />} />
+                <Button variant="ghost" size="icon-sm" className="size-9" type="button" onClick={() => moveRule(index, index - 1)} disabled={index === 0} aria-label={t("features:excelCleaner.pipeline.moveUp")}><ArrowUp size={15} /></Button>
+                <Button variant="ghost" size="icon-sm" className="size-9" type="button" onClick={() => moveRule(index, index + 1)} disabled={index === drafts.length - 1} aria-label={t("features:excelCleaner.pipeline.moveDown")}><ArrowDown size={15} /></Button>
+                <Button variant="ghost" size="icon-sm" className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive" type="button" onClick={() => removeRule(index)} aria-label={t("features:excelCleaner.pipeline.remove")}><Trash2 size={15} /></Button>
+              </header>
+              <div aria-label={t("features:excelCleaner.pipeline.settings", { number: index + 1 })}>
+                <ExcelCleanerRuleFields rule={draft.rule} columns={ruleColumns} disabled={!draft.enabled} onChange={(rule) => updateRule(index, rule)} />
+              </div>
+              {parsedPipeline.errors[index] && <p className="mt-1.5 text-sm font-bold text-destructive">{t("features:excelCleaner.pipeline.invalidRule")}</p>}
+            </Card>;
+          })}
           {!drafts.length && <p className="rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{t("features:excelCleaner.pipeline.empty")}</p>}
         </div>
         <div className="mt-3 grid gap-3 rounded-2xl border border-border p-3" data-testid="excel-cleaner-recipes">
@@ -329,7 +477,7 @@ export function ExcelCleanerPage() {
             <Button type="button" variant="secondary" disabled={busy} data-testid="recipe-load" onClick={() => {
               try {
                 const pipeline = validateExcelCleanerPipeline(recipe.pipeline);
-                setDrafts(pipeline.rules.map(rule => ({ key: rule.id, text: JSON.stringify(rule, null, 2) })));
+                setDrafts(pipeline.rules.map(rule => ({ key: rule.id, rule, enabled: true })));
                 markPreviewStale(); setPipelineMessage(undefined); setRecipeMessage("loaded");
               } catch { setRecipeMessage("invalid"); }
             }}>{t("features:excelCleaner.recipes.load")}</Button>
@@ -358,11 +506,42 @@ export function ExcelCleanerPage() {
       {busy && <div className="mt-2 flex justify-end"><Button className="rounded-xl" variant="destructive" type="button" data-testid="excel-cleaner-cancel" onClick={() => controllerRef.current?.abort()}><X size={16} />{t("features:excelCleaner.actions.cancel")}</Button></div>}
       <OperationProgress {...operation} accent="green" title={t("features:excelCleaner.progress.title")} />
 
-      {(preview || previewError) && <Card as="section" className="mt-4 gap-0 rounded-3xl border border-border p-4 shadow-sm" data-testid="excel-cleaner-preview"><div><p className="text-xs font-extrabold tracking-[.08em] text-primary uppercase dark:text-primary">PREVIEW</p><h2 className="mt-1 font-heading text-xl font-medium">{t("features:excelCleaner.preview.title")}{previewStale && <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-1 align-middle text-xs font-bold text-amber-800 dark:text-amber-300" data-testid="excel-cleaner-preview-stale">{t("features:excelCleaner.preview.stale")}</span>}</h2><p className="mt-2 text-sm text-muted-foreground">{preview ? t("features:excelCleaner.preview.summary", { rows: preview.summary.outputRows, changed: preview.summary.changedCells }) : previewError}</p></div>{preview?.stages.at(-1)?.sample.length ? <div className="mt-3 overflow-x-auto rounded-xl border border-border"><table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left"><tbody>{preview.stages.at(-1)!.sample.map((row, rowIndex) => <tr key={rowIndex}>{row.map((value, columnIndex) => rowIndex === 0 ? <th key={columnIndex}>{value}</th> : <td key={columnIndex}>{value}</td>)}</tr>)}</tbody></table></div> : null}</Card>}
+      {(preview || previewError) && <Card as="section" className="mt-4 gap-0 rounded-3xl border border-border p-4 shadow-sm" data-testid="excel-cleaner-preview">
+        <div>
+          <p className="text-xs font-extrabold tracking-[.08em] text-primary uppercase dark:text-primary">PREVIEW</p>
+          <h2 className="mt-1 font-heading text-xl font-medium">{t("features:excelCleaner.preview.title")}{previewStale && <span className="ml-2 rounded-full bg-amber-500/10 px-2 py-1 align-middle text-xs font-bold text-amber-800 dark:text-amber-300" data-testid="excel-cleaner-preview-stale">{t("features:excelCleaner.preview.stale")}</span>}</h2>
+          {previewError && <p className="mt-2 text-sm text-muted-foreground">{previewError}</p>}
+        </div>
+        {preview && <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="excel-cleaner-preview-summary">
+          <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.rows")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.inputRows.toLocaleString()} → {preview.summary.outputRows.toLocaleString()}</dd></div>
+          <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.changed")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.changedCells.toLocaleString()}</dd></div>
+          <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.deletedRows")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.deletedRows.toLocaleString()}</dd></div>
+          <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.duplicates")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.duplicates.toLocaleString()}</dd></div>
+        </dl>}
+        {preview && (finalSample?.length || preview.initialSample?.length) && <>
+          <div className="mt-3 max-w-sm">
+            <SegmentedControl label={t("features:excelCleaner.preview.viewLabel")} value={previewView} options={[{ value: "result", label: t("features:excelCleaner.preview.resultView") }, { value: "compare", label: t("features:excelCleaner.preview.compareView") }]} onChange={setPreviewView} />
+          </div>
+          {previewView === "result" && finalSample?.length ? <div className="mt-3" data-testid="excel-cleaner-preview-result"><SampleTable rows={finalSample} changed={changed} /></div> : null}
+          {previewView === "compare" && <div className="mt-3 grid gap-3 lg:grid-cols-2" data-testid="excel-cleaner-preview-compare">
+            <div><p className="mb-1.5 text-sm font-bold">{t("features:excelCleaner.preview.before")}</p>{preview.initialSample?.length ? <SampleTable rows={preview.initialSample} /> : <p className="text-sm text-muted-foreground">{t("features:excelCleaner.preview.unavailable")}</p>}</div>
+            <div><p className="mb-1.5 text-sm font-bold">{t("features:excelCleaner.preview.after")}</p>{finalSample?.length ? <SampleTable rows={finalSample} changed={changed} /> : <p className="text-sm text-muted-foreground">{t("features:excelCleaner.preview.unavailable")}</p>}</div>
+          </div>}
+        </>}
+      </Card>}
 
       {(downloads.length || failures.length) && <Card as="section" className="mt-4 gap-0 overflow-visible rounded-3xl border border-border p-4 shadow-sm" data-testid="excel-cleaner-results"><div><p className="text-xs font-extrabold tracking-[.08em] text-primary uppercase dark:text-primary">RESULTS</p><h2 className="mt-1 font-heading text-xl font-medium">{t("features:excelCleaner.results.title")}</h2><p className="mt-2 text-sm text-muted-foreground">{t("features:excelCleaner.results.description", { success: downloads.length, failed: failures.length })}</p></div>
         {csvRiskCount > 0 && !csvSafeMode && <UtilityNotice className="mt-3" data-testid="csv-risk-warning"><span>{t("features:excelCleaner.results.csvRisk", { count: csvRiskCount })}</span></UtilityNotice>}
         <div className="mt-3 grid grid-cols-2 gap-2 max-[620px]:grid-cols-1">{downloads.map((item) => <Button render={<a href={item.url} download={item.fileName} data-testid="excel-cleaner-download" />} variant="secondary" className="h-auto min-h-12 justify-start rounded-xl px-3 py-2 text-left" key={`${item.fileId}-${item.fileName}`}><Download size={18} /><span className="min-w-0"><strong className="block">{item.kind.toUpperCase()}</strong><small className="block overflow-hidden text-ellipsis text-xs text-muted-foreground">{item.fileName} · {formatBytes(item.blob.size)}</small></span></Button>)}{zip && <Button render={<a href={zip.url} download={zip.fileName} data-testid="excel-cleaner-download" />} variant="secondary" className="h-auto min-h-12 justify-start rounded-xl px-3 py-2 text-left"><Download size={18} /><span className="min-w-0"><strong className="block">{t("features:excelCleaner.results.zip")}</strong><small className="block overflow-hidden text-ellipsis text-xs text-muted-foreground">{zip.fileName} · {formatBytes(zip.size)}</small></span></Button>}</div>
+        {!!downloads.length && <div className="mt-4 grid gap-2 rounded-2xl border border-border p-3" data-testid="excel-cleaner-handoff">
+          <h3 className="text-sm font-bold">{t("features:excelCleaner.results.handoffTitle")}</h3>
+          <div className="flex flex-wrap gap-2">
+            {mergerReady && <Button type="button" variant="outline" className="min-h-10 rounded-xl" data-testid="excel-cleaner-send-merger" disabled={busy} onClick={sendToMerger}>{t("features:excelCleaner.results.sendMerger", { count: mergerFiles.length })}</Button>}
+            {comparePair && <Button type="button" variant="outline" className="min-h-10 rounded-xl" data-testid="excel-cleaner-send-compare" disabled={busy} onClick={sendToCompare}>{t("features:excelCleaner.results.sendCompare")}</Button>}
+          </div>
+          <p className="text-sm text-muted-foreground">{t("features:excelCleaner.results.handoffDescription")}</p>
+          {sender.reason && <p role="alert" className="text-sm font-bold text-destructive">{t("features:excelCleaner.results.handoffFailed")}</p>}
+        </div>}
         {failures.map((item) => <UtilityNotice className="mt-2" kind="error" role="alert" key={`${item.fileName}-${item.message}`}><span className="flex flex-col"><strong>{item.fileName}</strong>{item.message}</span></UtilityNotice>)}
       </Card>}
 
@@ -373,38 +552,59 @@ export function ExcelCleanerPage() {
   function markPreviewStale() { previewControllerRef.current?.abort(); previewGeneration.current += 1; if (preview) setPreviewStale(true); }
 }
 
+function SampleTable({ rows, changed }: { rows: string[][]; changed?: Set<string> }) {
+  return <div className="overflow-x-auto rounded-xl border border-border">
+    <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left">
+      <tbody>
+        {rows.map((row, rowIndex) => <tr key={rowIndex}>
+          {row.map((value, columnIndex) => {
+            const isChanged = changed?.has(`${rowIndex}:${columnIndex}`) ?? false;
+            const className = isChanged ? "bg-amber-200/60 font-bold dark:bg-amber-500/20" : undefined;
+            return rowIndex === 0
+              ? <th key={columnIndex} className={className} data-changed={isChanged ? "true" : undefined}>{value}</th>
+              : <td key={columnIndex} className={className} data-changed={isChanged ? "true" : undefined}>{value}</td>;
+          })}
+        </tr>)}
+      </tbody>
+    </table>
+  </div>;
+}
+
+function changedCellSet(initial: string[][] | undefined, final: string[][] | undefined) {
+  const result = new Set<string>();
+  if (!initial || !final) return result;
+  const initialBySource = new Map<string, string[]>();
+  initial.forEach((row, index) => { if (index > 0 && row[0] !== undefined) initialBySource.set(row[0], row); });
+  final.forEach((row, rowIndex) => {
+    const initialRow = rowIndex === 0 ? initial[0] : (initialBySource.get(row[0]) ?? initial[rowIndex]);
+    if (!initialRow) { row.forEach((_value, columnIndex) => result.add(`${rowIndex}:${columnIndex}`)); return; }
+    const width = Math.max(row.length, initialRow.length);
+    for (let columnIndex = 0; columnIndex < width; columnIndex += 1) {
+      if ((row[columnIndex] ?? "") !== (initialRow[columnIndex] ?? "")) result.add(`${rowIndex}:${columnIndex}`);
+    }
+  });
+  return result;
+}
+
 function parseDrafts(drafts: RuleDraft[]) {
   const errors: Record<number, true> = {};
   const rules: unknown[] = [];
-  drafts.forEach((draft, index) => { try { rules.push(JSON.parse(draft.text)); } catch { errors[index] = true; rules.push({}); } });
-  if (Object.keys(errors).length) return { errors, rootError: true as const, pipeline: undefined };
-  try { return { errors, rootError: false as const, pipeline: validateExcelCleanerPipeline({ version: 1, rules }) }; }
-  catch (error) {
+  const draftIndexes: number[] = [];
+  drafts.forEach((draft, index) => {
+    if (!draft.enabled) return;
+    rules.push(draft.rule);
+    draftIndexes.push(index);
+  });
+  try {
+    return { errors, rootError: false as const, pipeline: validateExcelCleanerPipeline({ version: 1, rules }) };
+  } catch (error) {
     const path = error && typeof error === "object" && "path" in error ? String(error.path) : "";
-    const match = path.match(/\$\.rules\[(\d+)\]/u); if (match) errors[Number(match[1])] = true;
+    const match = path.match(/\$\.rules\[(\d+)\]/u);
+    if (match) {
+      const index = Number(match[1]);
+      if (draftIndexes[index] !== undefined) errors[draftIndexes[index]] = true;
+    }
     return { errors, rootError: true as const, pipeline: undefined };
-  }
-}
-
-function defaultRule(type: ExcelCleanerRuleType, columns: Array<{ id: string; name: string }>): ExcelCleanerRule {
-  const id = crypto.randomUUID(); const one = columns[0]?.id; const two = columns[1]?.id;
-  const requireOne = () => { if (!one) throw new Error("COLUMN_REQUIRED"); return one; };
-  const requireTwo = () => { if (!one || !two) throw new Error("COLUMNS_REQUIRED"); return [one, two]; };
-  const outputId = () => `derived:${crypto.randomUUID()}`;
-  switch (type) {
-    case "trim-edge-empty": return { type, id, axis: "both" }; case "remove-empty-rows": case "remove-empty-columns": case "unmerge-cells": case "unmerge-fill-down": case "dedupe-rows": return { type, id };
-    case "collapse-consecutive-empty": return { type, id, axis: "rows", minRun: 2 }; case "rename-column": return { type, id, columnId: requireOne(), newName: columns[0]?.name || "Column" };
-    case "reorder-columns": return { type, id, order: columns.map((column) => column.id) }; case "delete-columns": return { type, id, columnIds: [requireOne()] };
-    case "combine-columns": return { type, id, columnIds: requireTwo(), separator: " ", outputColumnId: outputId(), outputName: "Combined", removeSources: true };
-    case "split-column": { const first = outputId(); return { type, id, columnId: requireOne(), mode: "delimiter", pattern: ",", maxParts: 2, outputColumnIds: [first, outputId()], outputNames: ["Part 1", "Part 2"], removeSource: true }; }
-    case "add-constant-column": return { type, id, value: "", outputColumnId: outputId(), outputName: "New column", position: "end" };
-    case "add-row-number-column": return { type, id, startAt: 1, outputColumnId: outputId(), outputName: "Row number", position: "start" };
-    case "trim-whitespace": case "collapse-spaces": case "remove-invisible-chars": case "normalize-unicode": case "convert-numeric-strings": return { type, id, columnIds: columns.map((column) => column.id) } as ExcelCleanerRule;
-    case "normalize-newlines": return { type, id, columnIds: columns.map((column) => column.id), replaceWith: "space" }; case "find-replace": return { type, id, columnIds: columns.map((column) => column.id), find: "find", replace: "", caseSensitive: true };
-    case "regex-replace": return { type, id, columnIds: columns.map((column) => column.id), pattern: "\\s+", flags: "g", replace: " " };
-    case "dedupe-by-columns": return { type, id, columnIds: [requireOne()], keep: "first" }; case "filter-rows": return { type, id, mode: "keep", columnId: requireOne(), operator: "empty", caseSensitive: true };
-    case "fill-empty-cells": return { type, id, columnIds: columns.map((column) => column.id), source: "above" }; case "unify-date-format": return { type, id, columnIds: [requireOne()], outputFormat: "yyyy-mm-dd", inputHint: "auto" };
-    case "format-phone-number": case "format-business-number": return { type, id, columnIds: [requireOne()], style: "dash" } as ExcelCleanerRule;
   }
 }
 
@@ -427,7 +627,6 @@ function safeError(error: unknown, t: LooseT) {
   return `${base}${detail}${rule}`;
 }
 function progressText(phase: string | undefined, ruleId: string | undefined, index: number, total: number, t: LooseT) { return t(`features:excelCleaner.progress.${phase ?? "PROCESSING"}`, { defaultValue: t("features:excelCleaner.progress.PROCESSING"), current: index + 1, total, rule: ruleId ?? "" }); }
-function draftTypeLabel(text: string, t: LooseT) { try { const type = JSON.parse(text).type; return typeof type === "string" ? t(`features:excelCleaner.rules.${type}`, { defaultValue: type }) : ""; } catch { return ""; } }
 function columnLabel(id: string, initial: Array<{ id: string; name: string }>, pipeline: ExcelCleanerPipeline) {
   const source = initial.find((column) => column.id === id);
   if (source) {

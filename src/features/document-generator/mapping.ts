@@ -1,6 +1,6 @@
 import type { SpreadsheetCellData } from '../spreadsheet-core/inputAdapter.ts';
 import { GeneratorError } from './errors.ts';
-import type { GeneratorRow, GeneratorSelection } from './types.ts';
+import { GENERATOR_DATA_FORMATS, type GeneratorRow, type GeneratorSelection } from './types.ts';
 
 export const forbiddenVariables = new Set(['__proto__', 'constructor', 'prototype']);
 export function validateAlias(alias: string) {
@@ -19,28 +19,74 @@ export function mapGeneratorRows(selections: readonly GeneratorSelection[], vari
   const rows: GeneratorRow[] = [];
   const sources = new Set<string>();
   for (const selection of selections) {
-    const { source, sheetName, headerRow, aliases = {} } = selection;
+    const { source, sheetName, headerRow, aliases = {}, variableColumns = {} } = selection;
     if (sources.has(source.id)) throw new GeneratorError('INVALID_SELECTION');
     sources.add(source.id);
-    if (!['xlsx', 'csv'].includes(source.book.format)) throw new GeneratorError('UNSUPPORTED_DATA');
+    if (!(GENERATOR_DATA_FORMATS as readonly string[]).includes(source.book.format)) throw new GeneratorError('UNSUPPORTED_DATA');
     const sheet = source.book.sheets.find(item => item.name === sheetName);
     if (!sheet || !Number.isInteger(headerRow) || headerRow < 1 || headerRow > sheet.rowCount) throw new GeneratorError('INVALID_SELECTION');
-    const dataRows = new Set(sheet.cells.filter(cell => cell.formula !== undefined || cell.type === 'error' || (cell.displayValue ?? (cell.value == null ? '' : String(cell.value))) !== '').map(cell => cell.row));
     const cells = new Map(sheet.cells.map(cell => [`${cell.row}:${cell.column}`, cell]));
     const headers = Array.from({ length: sheet.columnCount }, (_, i) => cellDisplayValue(cells.get(`${headerRow}:${i + 1}`)));
+    const headerCounts = new Map<string, number>();
+    headers.forEach(header => headerCounts.set(header, (headerCounts.get(header) ?? 0) + 1));
     const names = new Map<string, number>();
+    const explicitVariables = new Set<string>();
+    for (const variable of variables) {
+      const descriptor = Object.getOwnPropertyDescriptor(variableColumns, variable);
+      if (!descriptor) continue;
+      if (!('value' in descriptor)) throw new GeneratorError('INVALID_SELECTION');
+      const column = descriptor.value;
+      if (!Number.isInteger(column) || column < 1 || column > sheet.columnCount) throw new GeneratorError('INVALID_SELECTION');
+      names.set(variable, column);
+      explicitVariables.add(variable);
+    }
+    const explicitAliases = new Map<number, string>();
+    const disabledColumns = new Set<number>();
+    const seenAliases = new Set<string>();
+    for (let column = 1; column <= headers.length; column++) {
+      const descriptor = Object.getOwnPropertyDescriptor(aliases, String(column));
+      if (!descriptor) continue;
+      if (!('value' in descriptor)) throw new GeneratorError('INVALID_ALIAS');
+      const rawAlias = descriptor.value;
+      if (rawAlias === '') { disabledColumns.add(column); continue; }
+      const alias = validateAlias(rawAlias as string);
+      if (seenAliases.has(alias)) throw new GeneratorError('INVALID_ALIAS');
+      seenAliases.add(alias);
+      explicitAliases.set(column, alias);
+    }
+    for (const [column, alias] of explicitAliases) {
+      if (names.has(alias)) {
+        if (explicitVariables.has(alias)) continue;
+        throw new GeneratorError('INVALID_ALIAS');
+      }
+      names.set(alias, column);
+    }
     for (let index = 0; index < headers.length; index++) {
       const column = index + 1;
-      const explicit = Object.getOwnPropertyDescriptor(aliases, String(column));
-      if (explicit && !('value' in explicit)) throw new GeneratorError('INVALID_ALIAS');
+      if (disabledColumns.has(column) || explicitAliases.has(column)) continue;
       const raw = headers[index];
-      if ((!raw || headers.filter(value => value === raw).length > 1) && !explicit) throw new GeneratorError('INVALID_ALIAS');
-      const alias = validateAlias(explicit ? explicit.value : raw);
-      if (typeof alias !== 'string' || names.has(alias)) throw new GeneratorError('INVALID_ALIAS');
+      if (raw === '') continue;
+      if ((headerCounts.get(raw) ?? 0) > 1) {
+        if (variables.includes(raw) && !names.has(raw)) throw new GeneratorError('INVALID_ALIAS');
+        continue;
+      }
+      let alias: string;
+      try { alias = validateAlias(raw); }
+      catch {
+        if (variables.includes(raw) && !names.has(raw)) throw new GeneratorError('INVALID_ALIAS');
+        continue;
+      }
+      if (names.has(alias)) {
+        if (names.get(alias) === column) continue;
+        if (variables.includes(alias) && !explicitVariables.has(alias)) throw new GeneratorError('INVALID_ALIAS');
+        continue;
+      }
       names.set(alias, column);
     }
     const missing = variables.filter(name => !names.has(name));
-    if (missing.length) throw new GeneratorError('MISSING_MAPPING', { variables: missing });
+    if (missing.length) throw new GeneratorError('MISSING_MAPPING', { variables: [...missing] });
+    const mappedColumns = new Set(names.values());
+    const dataRows = new Set(sheet.cells.filter(cell => mappedColumns.has(cell.column) && (cell.formula !== undefined || cell.type === 'error' || (cell.displayValue ?? (cell.value == null ? '' : String(cell.value))) !== '')).map(cell => cell.row));
     for (let row = headerRow + 1; row <= sheet.rowCount; row++) {
       if (!dataRows.has(row)) continue;
       const values: Record<string, string> = Object.create(null);

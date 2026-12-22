@@ -37,6 +37,7 @@ export function runExcelCleanerPipeline(sheets: CleanerSheetModel[], pipeline: E
   const previewRows = Math.min(100, Math.max(1, options.previewRows ?? 20));
   const issues: IssueBuffers = { errors: [], excluded: [], errorTruncated: 0, excludedTruncated: 0 };
   const initial = dimensions(sheets);
+  const initialSample = sampleSheets(sheets, previewRows);
   const ruleStats: ExcelCleanerRuleStats[] = [];
   const stages: ExcelCleanerPreviewStage[] = [];
 
@@ -65,7 +66,7 @@ export function runExcelCleanerPipeline(sheets: CleanerSheetModel[], pipeline: E
     errorRowsTruncated: issues.errorTruncated,
     excludedRowsTruncated: issues.excludedTruncated,
   };
-  return { sheets, warnings: [], summary, stages, ruleStats, errors: issues.errors, excluded: issues.excluded };
+  return { sheets, warnings: [], summary, stages, ruleStats, errors: issues.errors, excluded: issues.excluded, initialSample };
 }
 
 function applyRule(sheet: CleanerSheetModel, rule: ExcelCleanerRule, issues: IssueBuffers, date1904: boolean): ExcelCleanerRuleStats {

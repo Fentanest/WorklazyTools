@@ -3037,11 +3037,11 @@
     },
     "pipeline": {
       "title": "Cleanup rule pipeline",
-      "description": "Rules run from top to bottom. Drag cards or use the up and down buttons, then edit each JSON setting.",
+      "description": "Rules run from top to bottom. Drag cards or use the up and down buttons, then edit each rule with the visual form. Disabled rules are excluded from preview and run.",
       "ruleType": "Rule to add",
       "add": "Add rule",
       "rule": "Rule {{number}}",
-      "settings": "Rule {{number}} JSON settings",
+      "settings": "Rule {{number}} settings",
       "moveUp": "Move rule up",
       "moveDown": "Move rule down",
       "remove": "Remove rule",
@@ -3050,11 +3050,15 @@
       "invalidRule": "Check this rule's required keys, value limits, and JSON syntax.",
       "invalid": "The pipeline JSON is invalid. Unknown keys and duplicate IDs are not allowed.",
       "columnsRequired": "Choose a file and sheet with the required columns before adding this rule.",
-      "json": "Import or export pipeline JSON",
+      "json": "Advanced: Recipe JSON",
       "export": "Current version 1 JSON",
       "import": "Version 1 JSON to import",
       "apply": "Apply JSON",
-      "imported": "Pipeline JSON applied. Recalculate the preview."
+      "imported": "Pipeline JSON applied. Recalculate the preview.",
+      "toggle": "Enable rule {{number}}",
+      "toggledOn": "Rule {{number}} enabled.",
+      "toggledOff": "Rule {{number}} disabled.",
+      "added": "Rule added: {{type}}"
     },
     "rules": {
       "trim-edge-empty": "Trim empty edges",
@@ -3119,13 +3123,28 @@
     "preview": {
       "title": "First-file preview",
       "stale": "Recalculation needed",
-      "summary": "{{rows}} output rows · {{changed}} changed cells. Each stage keeps only full totals and a limited row sample."
+      "summary": "{{rows}} output rows · {{changed}} changed cells. Each stage keeps only full totals and a limited row sample.",
+      "rows": "Input → output rows",
+      "changed": "Changed cells",
+      "deletedRows": "Deleted rows",
+      "duplicates": "Duplicates",
+      "viewLabel": "Preview view",
+      "resultView": "Result table",
+      "compareView": "Before / after comparison",
+      "before": "Before",
+      "after": "After",
+      "unavailable": "No sample to show."
     },
     "results": {
       "title": "Cleaned results",
       "description": "{{success}} results · {{failed}} failed. A ZIP is also provided for two or more results.",
       "zip": "All results ZIP",
-      "csvRisk": "{{count}} cell(s) in the original-text CSV begin with risky characters. Inspect them before opening in a spreadsheet, or run again in safe mode."
+      "csvRisk": "{{count}} cell(s) in the original-text CSV begin with risky characters. Inspect them before opening in a spreadsheet, or run again in safe mode.",
+      "handoffTitle": "Send cleaned results",
+      "sendMerger": "Send to Excel Merger ({{count}} files)",
+      "sendCompare": "Compare with original",
+      "handoffDescription": "Send the cleaned files directly to Excel Merger or Compare with original.",
+      "handoffFailed": "Could not send. Try again on this page."
     },
     "error": {
       "UNSUPPORTED_FORMAT": "This file format is not supported.",
@@ -3169,6 +3188,135 @@
         "limit": "You can save up to 20 recipes. Delete an existing recipe and try again.",
         "size": "Saved rules exceed the total limit of 256KB. Reduce or delete rules.",
         "invalid": "Check the rule format. Rules could not be saved."
+      }
+    },
+    "defaults": {
+      "combined": "Combined column",
+      "newColumn": "New column",
+      "rowNumber": "Row number",
+      "part": "Part {{number}}"
+    },
+    "presets": {
+      "title": "Korean office starter presets",
+      "description": "Apply common cleanup rules in one click. Columns are matched by header name, falling back to the first column.",
+      "applied": "{{name}} preset applied. Recalculate the preview.",
+      "shop-orders": "Shop order cleanup",
+      "client-directory": "Client directory cleanup",
+      "report-table": "Report table cleanup",
+      "csv-safe": "Safe CSV conversion"
+    },
+    "sample": {
+      "button": "Try in 3 seconds with a sample order sheet",
+      "description": "Applies the shop order cleanup preset to a sample sheet with spaces, duplicate orders, inconsistent phone numbers and dates, and calculates the preview immediately.",
+      "loading": "Loading the sample order sheet.",
+      "loaded": "Applied the shop order cleanup preset to the sample sheet and calculated the preview.",
+      "failed": "Could not prepare the sample order sheet."
+    },
+    "picker": {
+      "column": "Col {{letter}}: {{name}}",
+      "blank": "(blank header)",
+      "derived": "derived column",
+      "allColumns": "Apply to all columns",
+      "noColumns": "No columns available. Choose a file and sheet first.",
+      "selected": "selected",
+      "unselected": "not selected",
+      "targetLabel": "Choose target columns",
+      "selectPlaceholder": "Select a column"
+    },
+    "fields": {
+      "fullSheetNotice": "This rule applies to the entire selected sheet.",
+      "replaceWith": "Replace newlines with",
+      "find": "Find",
+      "replace": "Replace with",
+      "caseSensitive": "Case sensitive",
+      "pattern": "Pattern",
+      "flags": "Flags",
+      "source": "Fill source",
+      "value": "Value",
+      "axis": "Axis",
+      "minRun": "Minimum run length",
+      "column": "Target column",
+      "newName": "New column name",
+      "reorderHint": "Reorder columns with the left and right buttons.",
+      "reorderSyncNeeded": "The order list does not match the current columns.",
+      "reorderSync": "Sync with current columns",
+      "missingColumn": "Missing column ({{id}})",
+      "moveColumnLeft": "Move {{name}} column left",
+      "moveColumnRight": "Move {{name}} column right",
+      "columnsToDelete": "Columns to delete",
+      "columnsToCombine": "Columns to combine",
+      "combineMinHint": "Select at least two columns.",
+      "separator": "Separator",
+      "outputName": "Output column name",
+      "removeSources": "Remove source columns",
+      "mode": "Split mode",
+      "maxParts": "Number of parts",
+      "outputNames": "Output column names",
+      "outputNameNumber": "Output column {{number}}",
+      "removeSource": "Remove source column",
+      "position": "Position",
+      "startAt": "Start number",
+      "duplicateKeys": "Duplicate key columns",
+      "keep": "Row to keep",
+      "dateColumn": "Latest date column",
+      "filterMode": "Filter mode",
+      "operator": "Condition",
+      "columns": "Target columns",
+      "outputFormat": "Output date format",
+      "inputHint": "Input parsing",
+      "style": "Style"
+    },
+    "options": {
+      "replaceWith": {
+        "space": "Space",
+        "lf": "Line break",
+        "remove": "Remove"
+      },
+      "fillSource": {
+        "above": "Value from above",
+        "constant": "Constant value"
+      },
+      "axis": {
+        "rows": "Rows",
+        "columns": "Columns",
+        "both": "Rows and columns"
+      },
+      "splitMode": {
+        "delimiter": "Delimiter",
+        "regex": "Regular expression"
+      },
+      "position": {
+        "start": "Start",
+        "end": "End"
+      },
+      "keep": {
+        "first": "First row",
+        "last": "Last row",
+        "latest": "Latest date"
+      },
+      "filterMode": {
+        "keep": "Keep matching rows",
+        "delete": "Delete matching rows"
+      },
+      "operator": {
+        "equals": "Equals",
+        "contains": "Contains",
+        "regex": "Regex",
+        "empty": "Empty cell",
+        "number-gt": "Number greater than",
+        "number-gte": "Number greater or equal",
+        "number-lt": "Number less than",
+        "number-lte": "Number less or equal",
+        "number-eq": "Number equals"
+      },
+      "inputHint": {
+        "auto": "Auto",
+        "serial": "Numeric serial",
+        "text": "Text"
+      },
+      "style": {
+        "dash": "With dashes",
+        "none": "No dashes"
       }
     }
   },
@@ -3269,21 +3417,28 @@
     "statusRow": "Row {{row}} · {{status}} {{reason}}",
     "files": {
       "title": "Choose a template and data",
-      "description": "Choose one standard DOCX template and one or more XLSX or CSV data files.",
+      "description": "Choose one standard DOCX template and one or more XLSX, XLSM, XLS, XLSB, or CSV data files.",
       "template": "DOCX template",
       "templateHint": "A DOCX with simple {name} variables and no loops or conditions",
       "data": "Excel or CSV data",
-      "dataHint": "Choose a sheet and header row for each file. You can add multiple files.",
+      "dataHint": "Choose a sheet and header row for each file. Add multiple XLSX, XLSM, XLS, XLSB, or CSV files.",
       "limits": "Macros, encrypted documents, loops, conditions and image tags are unsupported. Original files remain unchanged."
     },
     "mapping": {
       "title": "Map columns for data file {{number}}",
-      "description": "Assign each physical column an alias matching a template variable. Blank and duplicate headers require an explicit alias.",
+      "description": "Choose a data column for each template variable. Headers that match a variable name are mapped automatically.",
       "sheet": "Sheet",
       "header": "Header row",
       "column": "Column {{column}} · {{header}}",
-      "blank": "Blank header",
-      "alias": "Variable alias"
+      "blank": "(blank header)",
+      "alias": "Variable alias",
+      "variableLabel": "Variable {{variable}}",
+      "variableSelect": "Column for {{variable}}",
+      "notSelected": "— Not selected —",
+      "columnOption": "Col {{letter}}: {{header}}",
+      "badge": "{{mapped}} of {{total}} mapped · {{missing}} missing",
+      "missingNames": "Missing variables: {{names}}",
+      "missing": "Needs mapping"
     },
     "preview": {
       "title": "Review names and a sample",
@@ -3294,7 +3449,16 @@
       "sample": "Create sample",
       "rows": "{{count}} rows checked",
       "download": "Download sample DOCX",
-      "empty": "Empty value"
+      "empty": "Empty value",
+      "liveTitle": "Live preview of the first 3 rows",
+      "liveDescription": "See generated filenames, variable values, and empty/error cell warnings before checking all rows.",
+      "liveNoRows": "There are no data rows to preview.",
+      "liveFirstRows": "Showing the first {{shown}} of {{total}} rows.",
+      "missingList": "Missing variables: {{names}}",
+      "fileNameColumn": "Generated filename",
+      "fileNamePending": "Filename unavailable.",
+      "cellError": "Cell error",
+      "chipsLabel": "Filename variable chips"
     },
     "run": {
       "title": "Generate documents",
@@ -3327,6 +3491,11 @@
       "success": "Complete",
       "failed": "Failed",
       "canceled": "Canceled"
+    },
+    "sample": {
+      "button": "Try with a sample appointment DOCX + 5-row roster",
+      "description": "Loads a sample DOCX and roster XLSX with auto-mapping and the first 3-row live preview. The roster intentionally includes an unused blank header column and duplicate memo columns.",
+      "loaded": "Loaded the sample appointment letter and 5-row roster. Check the automatic mapping and first 3-row preview."
     }
   },
   "marketCalendar": {

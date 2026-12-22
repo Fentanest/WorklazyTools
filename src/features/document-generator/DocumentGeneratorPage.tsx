@@ -3,7 +3,7 @@ import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
 import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
-import { Download, FileText, Package, Play, RotateCcw, X } from 'lucide-react';
+import { Download, FileText, Package, Play, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,11 +15,13 @@ import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionC
 import { useOperationProgress } from '../../hooks/useOperationProgress';
 import { createDocumentGeneratorClient } from './client';
 import { GeneratorError, generatorMessage } from './errors';
+import { buildLivePreview, previewVariables, type LivePreviewResult, type LivePreviewSelection } from './livePreview';
+import { createSampleGeneratorSet } from './sampleSet';
 import type { GeneratorDownload, GeneratorPlan, GeneratorSelection, GeneratorSnapshot, GeneratorSource } from './types';
 
-const DATA_ACCEPT = '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+const DATA_ACCEPT = '.xlsx,.xlsm,.xls,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,text/csv';
 const DOCX_ACCEPT = '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-type SelectionDraft = { sheetName: string; headerRow: number; aliases: Record<number, string> };
+type SelectionDraft = { sheetName: string; headerRow: number; variableColumns: Record<string, number>; explicitUnmapped: string[] };
 type LooseT = (key: string, options?: Record<string, unknown>) => string;
 
 export function DocumentGeneratorPage() {
@@ -36,6 +38,9 @@ export function DocumentGeneratorPage() {
   const client = clientRef.current;
   const pendingHandoff = useRef<{ client: typeof client; signal: AbortSignal } | null>(null);
   const clientMount = useRef(0);
+  const patternInputRef = useRef<HTMLInputElement>(null);
+  const patternSelection = useRef<{ start: number; end: number } | null>(null);
+  const pendingCaret = useRef<number | undefined>(undefined);
   const [snapshot, setSnapshot] = useState<GeneratorSnapshot>(() => client.snapshot());
   const [dataFiles, setDataFiles] = useState<File[]>([]);
   const [templateFile, setTemplateFile] = useState<File>();
@@ -50,8 +55,11 @@ export function DocumentGeneratorPage() {
   const [zip, setZip] = useState<GeneratorDownload>();
   const [zipAttemptId, setZipAttemptId] = useState<number>();
   const [message, setMessage] = useState('');
+  const [liveMessage, setLiveMessage] = useState('');
   const [pending, setPending] = useState(false);
   const operation = useOperationProgress();
+
+  const mappedVariables = useMemo(() => safePreviewVariables(previewVariables, templateVariables, namePattern), [namePattern, templateVariables]);
 
   const releaseDownload = useCallback((value?: GeneratorDownload) => value?.release(), []);
   useEffect(() => client.subscribe(value => {
@@ -73,12 +81,22 @@ export function DocumentGeneratorPage() {
     const done = snapshot.attempt.rows.filter(row => row.status !== 'not-started').length;
     operation.update(Math.max(1, Math.round(done / snapshot.attempt.rows.length * 99)), tr('features:documentGenerator.progress.rows', {done, total:snapshot.attempt.rows.length}));
   }, [operation.status, operation.update, snapshot.attempt, tr]);
+  useEffect(() => {
+    if (pendingCaret.current === undefined) return;
+    const input = patternInputRef.current;
+    if (input) {
+      input.focus();
+      input.setSelectionRange(pendingCaret.current, pendingCaret.current);
+      patternSelection.current = { start: pendingCaret.current, end: pendingCaret.current };
+    }
+    pendingCaret.current = undefined;
+  }, [namePattern]);
 
   const busy = pending || snapshot.state !== 'idle';
   const errorText = (error: unknown) => generatorMessage(error instanceof GeneratorError ? error.code : 'GENERATION_FAILED', language);
   const clearPrepared = () => { setPlan(undefined); setSampleRow(''); releaseDownload(sample); setSample(undefined); };
 
-  const columnsFor = useCallback((source: GeneratorSource, draft: SelectionDraft) => {
+  const columnsFor = useCallback((source: GeneratorSource, draft: Pick<SelectionDraft, 'sheetName' | 'headerRow'>) => {
     const sheet = source.book.sheets.find(item => item.name === draft.sheetName);
     if (!sheet) return [];
     const cells = new Map(sheet.cells.filter(cell => cell.row === draft.headerRow).map(cell => [cell.column, cell]));
@@ -89,17 +107,68 @@ export function DocumentGeneratorPage() {
     });
   }, []);
 
-  const makeDraft = useCallback((source: GeneratorSource, sheetName = source.book.sheets[0]?.name ?? '', headerRow = 1): SelectionDraft => {
-    const base = {sheetName, headerRow, aliases: {}};
+  const makeDraft = useCallback((source: GeneratorSource, sheetName = source.book.sheets[0]?.name ?? '', headerRow = 1, variables: readonly string[] = mappedVariables): SelectionDraft => {
+    const base = {sheetName, headerRow, variableColumns: {} as Record<string, number>, explicitUnmapped: [] as string[]};
     const columns = columnsFor(source, base);
-    const counts = new Map<string, number>(); columns.forEach(({display}) => counts.set(display, (counts.get(display) ?? 0) + 1));
-    return {...base, aliases: Object.fromEntries(columns.map(({column, display}) => [column, display && counts.get(display) === 1 ? display : '']))};
+    return {...base, variableColumns: autoColumns(columns, variables, base.explicitUnmapped)};
+  }, [columnsFor, mappedVariables]);
+
+  const remapDrafts = useCallback((current: Record<string, SelectionDraft>, sourceList: readonly GeneratorSource[], variables: readonly string[]) => {
+    let changed = false;
+    const next = {...current};
+    for (const source of sourceList) {
+      const draft = current[source.id];
+      if (!draft) continue;
+      const columns = columnsFor(source, draft);
+      const validColumn = (column: number | undefined) => Number.isInteger(column) && (column as number) >= 1 && (column as number) <= columns.length;
+      const explicitUnmapped = draft.explicitUnmapped.filter(variable => variables.includes(variable));
+      const variableColumns: Record<string, number> = {};
+      const auto = autoColumns(columns, variables, explicitUnmapped);
+      for (const variable of variables) {
+        const existing = draft.variableColumns[variable];
+        if (validColumn(existing)) variableColumns[variable] = existing;
+        else if (Object.prototype.hasOwnProperty.call(auto, variable)) variableColumns[variable] = auto[variable];
+      }
+      const previousKeys = Object.keys(draft.variableColumns);
+      const nextKeys = Object.keys(variableColumns);
+      const mappingChanged = previousKeys.length !== nextKeys.length || nextKeys.some(key => variableColumns[key] !== draft.variableColumns[key]);
+      const unmappedChanged = explicitUnmapped.length !== draft.explicitUnmapped.length || explicitUnmapped.some((value, index) => value !== draft.explicitUnmapped[index]);
+      if (mappingChanged || unmappedChanged) {
+        next[source.id] = {...draft, variableColumns, explicitUnmapped};
+        changed = true;
+      }
+    }
+    return changed ? next : current;
   }, [columnsFor]);
+
+  const updateNamePattern = (next: string) => {
+    setNamePattern(next);
+    clearPrepared();
+    const variables = safePreviewVariables(previewVariables, templateVariables, next);
+    setDrafts(current => remapDrafts(current, sources, variables));
+  };
+
+  const rememberPatternSelection = () => {
+    const input = patternInputRef.current;
+    if (input) patternSelection.current = { start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length };
+  };
+
+  const insertPatternToken = (token: string) => {
+    const current = namePattern;
+    const selection = patternSelection.current ?? { start: current.length, end: current.length };
+    const start = Math.max(0, Math.min(selection.start, current.length));
+    const end = Math.max(start, Math.min(selection.end, current.length));
+    const next = current.slice(0, start) + token + current.slice(end);
+    const caret = start + token.length;
+    pendingCaret.current = caret;
+    patternSelection.current = { start: caret, end: caret };
+    updateNamePattern(next);
+  };
 
   const replaceData = async (files: File[], context?: IntakeContext): Promise<File[]> => {
     const generation = ++intakeGeneration.current;
     const currentIntake = () => generation === intakeGeneration.current && !context?.signal.aborted;
-    if (busy) return []; setPending(true); setMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
+    if (busy) return []; setPending(true); setMessage(''); setLiveMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
     try {
       await client.reset();
       if (!currentIntake()) return [];
@@ -112,7 +181,8 @@ export function DocumentGeneratorPage() {
       }
       if (!currentIntake()) return [];
       setDataFiles(accepted); setSources(loaded); setSourceFailures(failures);
-      setDrafts(old => Object.fromEntries(loaded.map(source => [source.id, old[source.id] ?? makeDraft(source)])));
+      const variables = safePreviewVariables(previewVariables, templateVariables, namePattern);
+      setDrafts(old => Object.fromEntries(loaded.map(source => [source.id, old[source.id] ?? makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
       if (accepted.length && !context && handoff.notReceived) handoff.dismiss();
       return accepted;
     } catch (error) { if (currentIntake()) setMessage(errorText(error)); return []; }
@@ -123,29 +193,70 @@ export function DocumentGeneratorPage() {
     const file = files.at(-1); if (!file || busy) return false;
     const generation = ++intakeGeneration.current;
     const currentIntake = () => generation === intakeGeneration.current && !context?.signal.aborted;
-    setPending(true); setMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
+    setPending(true); setMessage(''); setLiveMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
     try {
       await client.reset(); if (!currentIntake()) return false;
       const inspected = await client.inspectTemplate(file); if (!currentIntake()) return false;
       setTemplateFile(file); setTemplateVariables(inspected.variables);
+      const variables = safePreviewVariables(previewVariables, inspected.variables, namePattern);
+      setDrafts(current => remapDrafts(current, sources, variables));
       if (!context && handoff.notReceived) handoff.dismiss();
       return true;
     } catch (error) { if (currentIntake()) { setTemplateFile(undefined); setTemplateVariables([]); setMessage(errorText(error)); } return false; }
     finally { if (currentIntake()) setPending(false); }
   };
 
+  const loadSampleSet = async () => {
+    if (busy) return;
+    setPending(true); setMessage(''); setLiveMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
+    try {
+      const sampleSet = await createSampleGeneratorSet(language);
+      await client.reset();
+      const inspected = await client.inspectTemplate(sampleSet.template);
+      const loaded = await client.loadSources([sampleSet.data]);
+      const variables = safePreviewVariables(previewVariables, inspected.variables, sampleSet.pattern);
+      setTemplateFile(sampleSet.template); setTemplateVariables(inspected.variables);
+      setDataFiles([sampleSet.data]); setSources(loaded); setSourceFailures([]);
+      setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
+      setNamePattern(sampleSet.pattern);
+      setMessage('');
+      setLiveMessage(tr('features:documentGenerator.sample.loaded'));
+    } catch (error) { setMessage(errorText(error)); }
+    finally { setPending(false); }
+  };
+
   const updateDraft = (source: GeneratorSource, next: Partial<SelectionDraft>) => {
     setDrafts(current => {
       const previous = current[source.id] ?? makeDraft(source); const merged = {...previous, ...next};
-      if (next.sheetName !== undefined || next.headerRow !== undefined) return {...current, [source.id]: makeDraft(source, merged.sheetName, merged.headerRow)};
+      if (next.sheetName !== undefined || next.headerRow !== undefined) return {...current, [source.id]: makeDraft(source, merged.sheetName, merged.headerRow, mappedVariables)};
       return {...current, [source.id]: merged};
     }); clearPrepared();
+  };
+
+  const updateVariableColumn = (source: GeneratorSource, variable: string, value: string) => {
+    setDrafts(current => {
+      const previous = current[source.id] ?? makeDraft(source);
+      const variableColumns = {...previous.variableColumns};
+      let explicitUnmapped = previous.explicitUnmapped;
+      if (value === '') {
+        delete variableColumns[variable];
+        if (!explicitUnmapped.includes(variable)) explicitUnmapped = [...explicitUnmapped, variable];
+      } else {
+        const column = Number(value);
+        if (Number.isInteger(column) && column >= 1) {
+          variableColumns[variable] = column;
+          explicitUnmapped = explicitUnmapped.filter(item => item !== variable);
+        }
+      }
+      return {...current, [source.id]: {...previous, variableColumns, explicitUnmapped}};
+    });
+    clearPrepared();
   };
 
   const prepare = async () => {
     if (!templateFile || busy) return; setPending(true); setMessage(''); clearPrepared();
     try {
-      const selections: GeneratorSelection[] = sources.map(source => ({source, sheetName: drafts[source.id].sheetName, headerRow: drafts[source.id].headerRow, aliases: drafts[source.id].aliases}));
+      const selections: GeneratorSelection[] = sources.map(source => ({source, sheetName: drafts[source.id].sheetName, headerRow: drafts[source.id].headerRow, variableColumns: drafts[source.id].variableColumns}));
       const next = await client.prepare(templateFile, selections, namePattern); setPlan(next);
       setSampleRow(next.rows.find(row => !row.error)?.id ?? next.rows[0]?.id ?? '');
     } catch (error) { setMessage(errorText(error)); }
@@ -174,7 +285,7 @@ export function DocumentGeneratorPage() {
   const exportManifest = async (which: 'attempt'|'results') => {
     if (busy) return; try { activateDownload(await client.exportManifest(language, which), which === 'attempt' ? 'document-generation-latest.xlsx' : 'document-generation-results.xlsx'); } catch(error) { setMessage(errorText(error)); }
   };
-  const resetAll = async () => { if (busy) return; setPending(true); try { await client.reset(); setDataFiles([]); setSources([]); setDrafts({}); setTemplateFile(undefined); setTemplateVariables([]); setSourceFailures([]); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined); setMessage(''); operation.reset(); } finally { setPending(false); } };
+  const resetAll = async () => { if (busy) return; setPending(true); try { await client.reset(); setDataFiles([]); setSources([]); setDrafts({}); setTemplateFile(undefined); setTemplateVariables([]); setSourceFailures([]); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined); setMessage(''); setLiveMessage(''); operation.reset(); } finally { setPending(false); } };
 
   useUnsavedWorkGuard("document-generator", dataFiles.length > 0 || !!templateFile || snapshot.results.length > 0, { kind: "files", scopePath: "/tools/document-generator" });
   const handoff = useHandoffReceiver("document-generator", {
@@ -194,8 +305,6 @@ export function DocumentGeneratorPage() {
       const rejected = (): DeliveryResult => ({ status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "inspection" })) });
       if (entry.roles?.length !== entry.files.length || template.length !== 1 || !data.length || data.length > 49 || data.length + 1 !== entry.files.length || !entry.files.every(file => acceptsFile("document-generator", file))) return rejected();
       if (busy || context.signal.aborted) return rejected();
-      // Inspect in an isolated client. Until commit, the existing input,
-      // prepared plan and downloadable results retain their original owner.
       const incoming = createDocumentGeneratorClient();
       const intake = { client: incoming, signal: context.signal };
       pendingHandoff.current = intake;
@@ -224,8 +333,9 @@ export function DocumentGeneratorPage() {
         void client.dispose().catch(() => {});
         setTemplateFile(template[0]); setTemplateVariables(inspected.variables);
         setDataFiles(acceptedData); setSources(loaded); setSourceFailures(failures);
-        setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source)])));
-        setMessage("");
+        const variables = safePreviewVariables(previewVariables, inspected.variables, namePattern);
+        setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
+        setMessage(""); setLiveMessage("");
         const accepted = [template[0], ...acceptedData];
         setUnsavedWork("document-generator", { hasWork: true, kind: "files", scopePath: "/tools/document-generator" });
         return { status: accepted.length === entry.files.length ? "accepted" : "partial", accepted, rejected: entry.files.filter(file => !accepted.includes(file)).map(file => ({ file, reasonCode: "inspection" })) };
@@ -244,6 +354,21 @@ export function DocumentGeneratorPage() {
   const progressRows = snapshot.attempt?.rows ?? [];
   const selectedRow = plan?.rows.find(row=>row.id===sampleRow);
   const guide = tr('features:documentGenerator.guide', {returnObjects:true}) as any;
+  const livePreview = useMemo<LivePreviewResult | undefined>(() => {
+    if (!templateFile || !sources.length) return undefined;
+    const selections: LivePreviewSelection[] = [];
+    for (const source of sources) {
+      const draft = drafts[source.id];
+      if (!draft) return undefined;
+      selections.push({ source, draft: { sheetName: draft.sheetName, headerRow: draft.headerRow, variableColumns: draft.variableColumns } });
+    }
+    const result = buildLivePreview(selections, mappedVariables, namePattern);
+    return result && typeof result === 'object' && Array.isArray(result.rows) ? result : undefined;
+  }, [drafts, mappedVariables, namePattern, sources, templateFile]);
+  const patternTokens = useMemo(() => {
+    const tokens = ['{file}', '{row}', ...templateVariables.map(variable => `{${variable}}`), ...mappedVariables.map(variable => `{${variable}}`)];
+    return [...new Set(tokens)];
+  }, [mappedVariables, templateVariables]);
 
   return <UtilityPage toolId="document-generator"><div ref={intakeRoot} className="contents [--generator-action:color-mix(in_srgb,var(--brand-strong)_85%,black)] dark:[--generator-action:var(--brand-strong)] [&_button.bg-primary]:[--primary:var(--generator-action)] [&_a[download]]:[--primary:var(--generator-action)] [&_button.bg-primary:hover]:bg-[color-mix(in_srgb,var(--primary)_92%,var(--primary-foreground))]" data-testid="document-generator-page">
       {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
@@ -260,23 +385,82 @@ export function DocumentGeneratorPage() {
           <Button type="button" variant="ghost" onClick={() => handoff.dismiss()}>{ht("handoff.close")}</Button>
         </div>
       </UtilityNotice>}
+      {liveMessage && <UtilityNotice kind="success" role="status" announce="polite" className="mb-4" data-testid="document-generator-live"><span>{liveMessage}</span></UtilityNotice>}
 
     <PageHeader intro={<ToolIntro toolId="document-generator" guideSlug="documentGenerator" />} eyebrow={tr('features:documentGenerator.eyebrow')} title={tr('features:documentGenerator.title')} description={tr('features:documentGenerator.description')} />
     <UtilitySectionCard title={tr('features:documentGenerator.files.title')} description={tr('features:documentGenerator.files.description')}>
       <div data-generator-input="template"><FileDropZone label={tr('features:documentGenerator.files.template')} hint={tr('features:documentGenerator.files.templateHint')} accept={DOCX_ACCEPT} files={templateFile?[templateFile]:[]} onFiles={async files => { await replaceTemplate(files); }} disabled={busy}/></div>
       <div className="mt-4" data-generator-input="data"><FileDropZone label={tr('features:documentGenerator.files.data')} hint={tr('features:documentGenerator.files.dataHint')} accept={DATA_ACCEPT} multiple files={dataFiles} onFiles={async files => { await replaceData(files); }} disabled={busy}/></div>
+      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/30 p-3" data-testid="document-generator-sample-section">
+        <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample" disabled={busy} onClick={() => void loadSampleSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.button')}</Button>
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">{tr('features:documentGenerator.sample.description')}</p>
+      </div>
       <UtilityNotice className="mt-3">{tr('features:documentGenerator.files.limits')}</UtilityNotice>
       {sourceFailures.length>0&&<UtilityNotice className="mt-3" kind="error" role="alert"><ul>{sourceFailures.map(item=><li key={item.index}>{tr('features:documentGenerator.document', {number:item.index+1})}: {generatorMessage(item.code as never,language)}</li>)}</ul></UtilityNotice>}
       {templateVariables.length>0&&<p className="mt-3 text-sm"><strong>{tr('features:documentGenerator.variables')}:</strong> {templateVariables.join(', ')}</p>}
     </UtilitySectionCard>
 
-    {sources.map((source, index) => { const draft=drafts[source.id]; if(!draft)return null; const sheet=source.book.sheets.find(item=>item.name===draft.sheetName); const columns=columnsFor(source,draft); return <UtilitySectionCard key={source.id} title={tr('features:documentGenerator.mapping.title',{number:index+1})} description={tr('features:documentGenerator.mapping.description')}>
-      <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1"><UtilityField>{tr('features:documentGenerator.mapping.sheet')}<UtilitySelect disabled={busy} value={draft.sheetName} onChange={e=>updateDraft(source,{sheetName:e.target.value})}>{source.book.sheets.map(item=><option key={item.name}>{item.name}</option>)}</UtilitySelect></UtilityField><UtilityField>{tr('features:documentGenerator.mapping.header')}<UtilityInput disabled={busy} type="number" min="1" max={Math.max(1,sheet?.rowCount??1)} value={draft.headerRow} onChange={e=>updateDraft(source,{headerRow:Math.max(1,Number(e.target.value)||1)})}/></UtilityField></div>
-      <div className="mt-3 grid grid-cols-2 gap-2 max-[620px]:grid-cols-1">{columns.map(({column,display})=><UtilityField key={column}>{tr('features:documentGenerator.mapping.column',{column,header:display||tr('features:documentGenerator.mapping.blank')})}<UtilityInput disabled={busy} value={draft.aliases[column]??''} placeholder={tr('features:documentGenerator.mapping.alias')} onChange={e=>updateDraft(source,{aliases:{...draft.aliases,[column]:e.target.value}})}/></UtilityField>)}</div>
-    </UtilitySectionCard>; })}
+    {sources.map((source, index) => {
+      const draft=drafts[source.id]; if(!draft)return null;
+      const sheet=source.book.sheets.find(item=>item.name===draft.sheetName);
+      const columns=columnsFor(source,draft);
+      const missing = mappedVariables.filter(variable => {
+        const column = draft.variableColumns[variable];
+        return !Number.isInteger(column) || column < 1 || column > columns.length;
+      });
+      const mappedCount = mappedVariables.length - missing.length;
+      return <UtilitySectionCard key={source.id} title={tr('features:documentGenerator.mapping.title',{number:index+1})} description={tr('features:documentGenerator.mapping.description')}>
+        <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
+          <UtilityField>{tr('features:documentGenerator.mapping.sheet')}<UtilitySelect disabled={busy} value={draft.sheetName} onChange={e=>updateDraft(source,{sheetName:e.target.value})}>{source.book.sheets.map(item=><option key={item.name}>{item.name}</option>)}</UtilitySelect></UtilityField>
+          <UtilityField>{tr('features:documentGenerator.mapping.header')}<UtilityInput disabled={busy} type="number" min="1" max={Math.max(1,sheet?.rowCount??1)} value={draft.headerRow} onChange={e=>updateDraft(source,{headerRow:Math.max(1,Number(e.target.value)||1)})}/></UtilityField>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="document-generator-mapping-badge" data-missing-count={missing.length}>
+          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${missing.length ? 'bg-red-50 text-red-700 dark:bg-red-950/70 dark:text-red-300' : 'bg-muted text-foreground'}`}>{tr('features:documentGenerator.mapping.badge',{mapped:mappedCount,total:mappedVariables.length,missing:missing.length})}</span>
+          {missing.length>0&&<span className="text-xs font-bold text-red-700 dark:text-red-300">{tr('features:documentGenerator.mapping.missingNames',{names:missing.join(', ')})}</span>}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 max-[620px]:grid-cols-1">
+          {mappedVariables.map(variable => {
+            const isMissing = missing.includes(variable);
+            const column = draft.variableColumns[variable];
+            return <div key={variable} data-variable={variable} data-missing={isMissing ? 'true' : undefined} className={`min-w-0 rounded-xl ${isMissing ? 'border border-red-300 bg-red-50/60 p-2 dark:border-red-900 dark:bg-red-950/30' : ''}`}>
+              <UtilityField>
+                <span className="flex flex-wrap items-center gap-1.5"><span>{tr('features:documentGenerator.mapping.variableLabel',{variable})}</span>{isMissing&&<span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/70 dark:text-red-300" data-testid="document-generator-missing-badge">{tr('features:documentGenerator.mapping.missing')}</span>}</span>
+                <UtilitySelect disabled={busy} aria-label={tr('features:documentGenerator.mapping.variableSelect',{variable})} value={column ? String(column) : ''} onChange={e=>updateVariableColumn(source,variable,e.target.value)}>
+                  <option value="">{tr('features:documentGenerator.mapping.notSelected')}</option>
+                  {columns.map(({column: columnNumber, display}) => <option key={columnNumber} value={String(columnNumber)}>{tr('features:documentGenerator.mapping.columnOption',{letter:columnLetterName(columnNumber),header:display||tr('features:documentGenerator.mapping.blank')})}</option>)}
+                </UtilitySelect>
+              </UtilityField>
+            </div>;
+          })}
+        </div>
+      </UtilitySectionCard>; })}
 
     {sources.length>0&&templateFile&&<UtilitySectionCard title={tr('features:documentGenerator.preview.title')} description={tr('features:documentGenerator.preview.description')}>
-      <UtilityField>{tr('features:documentGenerator.preview.pattern')}<UtilityInput disabled={busy} value={namePattern} onChange={e=>{setNamePattern(e.target.value);clearPrepared();}}/></UtilityField>
+      <UtilityField>{tr('features:documentGenerator.preview.pattern')}<input ref={patternInputRef} disabled={busy} className="h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50 max-[620px]:text-base" value={namePattern} onChange={e=>updateNamePattern(e.target.value)} onSelect={rememberPatternSelection} onKeyUp={rememberPatternSelection} onClick={rememberPatternSelection} onBlur={rememberPatternSelection} /></UtilityField>
+      <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="document-generator-pattern-chips" role="group" aria-label={tr('features:documentGenerator.preview.chipsLabel')}>
+        <span className="text-xs font-bold text-muted-foreground">{tr('features:documentGenerator.preview.chipsLabel')}</span>
+        {patternTokens.map(token => <button key={token} type="button" disabled={busy} onMouseDown={event => event.preventDefault()} onClick={() => insertPatternToken(token)} data-testid={`document-generator-chip-${token.replace(/[{}]/g,'')}`} className="inline-flex min-h-9 items-center rounded-full border border-border bg-background px-3 font-mono text-sm font-bold transition-colors outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50">{token}</button>)}
+      </div>
+      <div className="mt-4" data-testid="document-generator-live-preview">
+        <h3 className="text-sm font-bold">{tr('features:documentGenerator.preview.liveTitle')}</h3>
+        <p className="text-xs text-muted-foreground">{tr('features:documentGenerator.preview.liveDescription')}</p>
+        {livePreview?.error && <UtilityNotice className="mt-2" kind="warning" role="status"><span>{generatorMessage(livePreview.error, language)}{livePreview.missing?.length ? ` ${tr('features:documentGenerator.preview.missingList',{names:livePreview.missing.join(', ')})}` : ''}</span></UtilityNotice>}
+        {livePreview && livePreview.rows.length>0 && !livePreview.error && <div className="mt-2 overflow-x-auto rounded-xl border border-border">
+          <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted [&_th]:px-3 [&_th]:py-2 [&_th]:text-left">
+            <thead><tr><th>{tr('features:documentGenerator.preview.fileNameColumn')}</th>{mappedVariables.map(variable=><th key={variable}>{variable}</th>)}</tr></thead>
+            <tbody>{livePreview.rows.map(row => <tr key={row.id} data-testid="document-generator-live-row">
+              <td className="min-w-44"><div className="font-bold break-all">{row.fileName ?? (row.error ? generatorMessage(row.error, language) : tr('features:documentGenerator.preview.fileNamePending'))}</div>{row.error&&<span className="mt-1 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/70 dark:text-red-300" data-cell-warning="error">{tr('features:documentGenerator.preview.cellError')}</span>}</td>
+              {mappedVariables.map(variable => { const cell=row.cells[variable] ?? {value:''}; return <td key={variable} data-cell-warning={cell.warning}>
+                <span className="break-all">{cell.value}</span>
+                {cell.warning==='empty'&&<span className="ml-1.5 inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-900 dark:text-amber-200" data-testid="document-generator-empty-badge">{tr('features:documentGenerator.preview.empty')}</span>}
+                {cell.warning==='error'&&<span className="ml-1.5 inline-flex rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-950/70 dark:text-red-300" data-testid="document-generator-error-badge">{tr('features:documentGenerator.preview.cellError')}</span>}
+              </td>; })}
+            </tr>)}</tbody>
+          </table>
+        </div>}
+        {livePreview && livePreview.rows.length===0 && !livePreview.error && <p className="mt-2 text-sm text-muted-foreground">{tr('features:documentGenerator.preview.liveNoRows')}</p>}
+        {livePreview && livePreview.totalRows>livePreview.rows.length && livePreview.rows.length>0 && <p className="mt-1 text-xs text-muted-foreground">{tr('features:documentGenerator.preview.liveFirstRows',{shown:livePreview.rows.length,total:livePreview.totalRows})}</p>}
+      </div>
       <div className="mt-3 flex flex-wrap gap-2"><PrimaryButton accent="blue" disabled={busy||!sources.length} loading={pending} onClick={()=>void prepare()}>{tr('features:documentGenerator.preview.prepare')}</PrimaryButton>{plan&&<><UtilitySelect className="max-w-sm" aria-label={tr('features:documentGenerator.preview.row')} disabled={busy} value={sampleRow} onChange={e=>selectSampleRow(e.target.value)}>{plan.rows.map(row=><option key={row.id} value={row.id}>{tr('features:documentGenerator.row',{file:row.sourceFile,row:row.row,name:row.fileName??'—'})}</option>)}</UtilitySelect><Button type="button" disabled={busy||!sampleRow} onClick={()=>void createSample()}>{tr('features:documentGenerator.preview.sample')}</Button></>}</div>
       {selectedRow&&<div className="mt-3 rounded-xl border p-3" data-testid="document-generator-selected-row"><p className="font-bold break-all">{selectedRow.fileName??generatorMessage(selectedRow.error??'INVALID_NAME',language)}</p><dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 max-[620px]:grid-cols-1">{Object.entries(selectedRow.values).map(([name,value])=><div className="min-w-0" key={name}><dt className="font-semibold">{name}</dt><dd className="break-all text-muted-foreground">{value||tr('features:documentGenerator.preview.empty')}</dd></div>)}</dl></div>}
       {plan&&<div className="mt-3" data-testid="document-generator-plan"><strong>{tr('features:documentGenerator.preview.rows',{count:plan.rows.length})}</strong><ul className="mt-2 max-h-48 overflow-auto rounded-xl border p-3" tabIndex={0}>{plan.rows.map(row=><li key={row.id}>{tr('features:documentGenerator.row',{file:row.sourceFile,row:row.row,name:row.fileName??generatorMessage(row.error??'INVALID_NAME',language)})}</li>)}</ul></div>}
@@ -302,4 +486,28 @@ export function DocumentGeneratorPage() {
 
 function activateDownload(value: GeneratorDownload, name?: string) {
   const anchor=document.createElement('a'); anchor.href=value.url; if(name)anchor.download=name; else anchor.download=''; anchor.click(); setTimeout(()=>value.release(),0);
+}
+
+function safePreviewVariables(previewer: (templateVariables: readonly string[], pattern: string) => string[], templateVariables: readonly string[], pattern: string): string[] {
+  const value = previewer(templateVariables, pattern);
+  return Array.isArray(value) ? value : [...templateVariables];
+}
+
+function autoColumns(columns: Array<{ column: number; display: string }>, variables: readonly string[], explicitUnmapped: readonly string[]): Record<string, number> {
+  const counts = new Map<string, number>();
+  columns.forEach(({ display }) => { const key = display.trim(); counts.set(key, (counts.get(key) ?? 0) + 1); });
+  const mapped: Record<string, number> = {};
+  for (const variable of variables) {
+    if (explicitUnmapped.includes(variable)) continue;
+    const matches = columns.filter(({ display }) => display.trim() === variable && counts.get(display.trim()) === 1);
+    if (matches.length === 1) mapped[variable] = matches[0].column;
+  }
+  return mapped;
+}
+
+function columnLetterName(column: number): string {
+  let value = column;
+  let result = '';
+  while (value > 0) { value -= 1; result = String.fromCharCode(65 + (value % 26)) + result; value = Math.floor(value / 26); }
+  return result;
 }

@@ -13,6 +13,9 @@ import { runExcelCleanerPipeline } from "../../src/features/excel-cleaner/engine
 import { formulaNeedsValueDowngrade, transformFormulaReferences } from "../../src/features/excel-cleaner/formulaTransform.ts";
 import { createCleanerSheetModels, ExcelCleanerError, preflightExcelCleaner, validatePipelineColumnLineage } from "../../src/features/excel-cleaner/model.ts";
 import { buildExcelCleanerOutputs, hasCsvInjectionRisk, protectCsvValue } from "../../src/features/excel-cleaner/output.ts";
+import { buildPresetPipeline, EXCEL_CLEANER_PRESET_IDS } from "../../src/features/excel-cleaner/presets.ts";
+import { activeColumnsFor, columnsBeforeRule, defaultRule, lineageSteps, type RuleFieldLabels } from "../../src/features/excel-cleaner/ruleForm.ts";
+import { createSampleOrderWorkbookFile } from "../../src/features/excel-cleaner/sampleWorkbook.ts";
 import { ExcelCleanerValidationError, validateExcelCleanerPipeline } from "../../src/features/excel-cleaner/schema.ts";
 import { EXCEL_CLEANER_RULE_TYPES, type CleanerSheetModel, type ExcelCleanerPipeline, type ExcelCleanerRule } from "../../src/features/excel-cleaner/types.ts";
 import { parseSpreadsheetInput, type SpreadsheetBookData } from "../../src/features/spreadsheet-core/inputAdapter.ts";
@@ -485,6 +488,82 @@ test("XLSX cleaner output sanitizes preserved number formats without changing sa
   await styleReopened.xlsx.load(styleOutput[0].buffer);
   assert.equal(styleReopened.getWorksheet("Data")!.getCell("A2").numFmt, `0\"style�value\"`);
   assert.equal(styleReopened.getWorksheet("Data")!.getCell("A2").value, 123);
+});
+
+test("visual rule defaults cover all 28 rule types and lineage tracks generated columns while skipping disabled rules", () => {
+  const columns = [{ id: "column:1", name: "고객명" }, { id: "column:2", name: "연락처" }];
+  const labels: RuleFieldLabels = { combined: "Combined", newColumn: "New column", rowNumber: "Row number", part: (number) => `Part ${number}` };
+  const defaultRules = EXCEL_CLEANER_RULE_TYPES.map((type) => defaultRule(type, columns, labels));
+  assert.doesNotThrow(() => validateExcelCleanerPipeline({ version: 1, rules: defaultRules }));
+  assert.throws(() => defaultRule("rename-column", [], labels), /COLUMN_REQUIRED/u);
+  const rules: ExcelCleanerRule[] = [
+    { type: "rename-column", id: rid(1), columnId: "column:1", newName: "이름" },
+    { type: "combine-columns", id: rid(2), columnIds: ["column:1", "column:2"], separator: "-", outputColumnId: "combined", outputName: "결합", removeSources: true },
+    { type: "split-column", id: rid(3), columnId: "combined", mode: "delimiter", pattern: "-", maxParts: 2, outputColumnIds: ["left", "right"], outputNames: ["왼쪽", "오른쪽"], removeSource: true },
+    { type: "add-constant-column", id: rid(4), value: "x", outputColumnId: "constant", outputName: "고정", position: "end" },
+    { type: "add-row-number-column", id: rid(5), startAt: 1, outputColumnId: "number", outputName: "번호", position: "start" },
+  ];
+  const steps = lineageSteps(columns, rules);
+  assert.deepEqual(steps[1][0], { id: "column:1", name: "이름" });
+  assert.deepEqual(steps[2].map((column) => column.id), ["combined"]);
+  assert.deepEqual(steps[3].map((column) => column.name), ["왼쪽", "오른쪽"]);
+  assert.deepEqual(steps[5].map((column) => column.id), ["number", "left", "right", "constant"]);
+  const drafts = rules.map((rule, index) => ({ rule, enabled: index !== 1 }));
+  assert.deepEqual(columnsBeforeRule(columns, drafts, 2).map((column) => column.id), ["column:1", "column:2"]);
+  assert.deepEqual(activeColumnsFor(columns, drafts).map((column) => column.id), ["number", "column:1", "column:2", "constant"]);
+});
+
+test("starter presets auto-match headers, fall back to the first column, and switch CSV safe options", () => {
+  const matched = [
+    { id: "column:1", name: "고객명" },
+    { id: "column:2", name: "연락처" },
+    { id: "column:3", name: "주문번호" },
+  ];
+  assert.deepEqual(EXCEL_CLEANER_PRESET_IDS, ["shop-orders", "client-directory", "report-table", "csv-safe"]);
+  const shop = buildPresetPipeline("shop-orders", matched);
+  validateExcelCleanerPipeline(shop.pipeline);
+  assert.deepEqual(shop.pipeline.rules.map((rule) => rule.type), ["trim-whitespace", "collapse-spaces", "format-phone-number", "dedupe-by-columns"]);
+  assert.deepEqual((shop.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).columnIds, ["column:2"]);
+  assert.deepEqual((shop.pipeline.rules[3] as Extract<ExcelCleanerRule, { type: "dedupe-by-columns" }>).columnIds, ["column:3"]);
+  const fallbackColumns = [{ id: "column:1", name: "기타" }, { id: "column:2", name: "비고" }];
+  const fallbackShop = buildPresetPipeline("shop-orders", fallbackColumns);
+  assert.deepEqual((fallbackShop.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).columnIds, ["column:1"]);
+  assert.deepEqual((fallbackShop.pipeline.rules[3] as Extract<ExcelCleanerRule, { type: "dedupe-by-columns" }>).columnIds, ["column:1"]);
+  const client = buildPresetPipeline("client-directory", [{ id: "column:1", name: "상호" }, { id: "column:2", name: "사업자번호" }, { id: "column:3", name: "등록일자" }]);
+  validateExcelCleanerPipeline(client.pipeline);
+  assert.deepEqual((client.pipeline.rules[1] as Extract<ExcelCleanerRule, { type: "format-business-number" }>).columnIds, ["column:2"]);
+  assert.equal((client.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "unify-date-format" }>).outputFormat, "yyyy-mm-dd");
+  assert.deepEqual((client.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "unify-date-format" }>).columnIds, ["column:3"]);
+  const report = buildPresetPipeline("report-table", matched);
+  validateExcelCleanerPipeline(report.pipeline);
+  assert.deepEqual(report.pipeline.rules.map((rule) => rule.type), ["unmerge-fill-down", "remove-empty-rows", "trim-whitespace"]);
+  const csv = buildPresetPipeline("csv-safe", matched);
+  validateExcelCleanerPipeline(csv.pipeline);
+  assert.equal(csv.output, "csv");
+  assert.equal(csv.csvSafeMode, true);
+  assert.deepEqual(csv.pipeline.rules.map((rule) => rule.type), ["trim-whitespace", "remove-invisible-chars"]);
+});
+
+test("sample order workbook loads, applies the shop preset, keeps BOM CSV output, and returns a pre-rule initialSample", async () => {
+  const sample = await createSampleOrderWorkbookFile();
+  assert.equal(sample.name, "worklazy-sample-orders.xlsx");
+  const bytes = await sample.arrayBuffer();
+  const parsed = await parseSpreadsheetInput(sample.name, bytes);
+  assert.equal(parsed.sheets[0].name, "주문");
+  const headers = parsed.sheets[0].cells.filter((cell) => cell.row === 1).map((cell) => cell.value);
+  assert.deepEqual(headers, ["주문번호", "고객명", "연락처", "주문일", "사업자번호", "메모"]);
+  const columns = headers.map((name, index) => ({ id: `column:${index + 1}`, name: String(name) }));
+  const preset = buildPresetPipeline("shop-orders", columns).pipeline;
+  const preflight = preflightExcelCleaner(parsed, [{ sheetName: "주문", headerRow: 1 }], preset);
+  const result = runExcelCleanerPipeline(createCleanerSheetModels(parsed, [{ sheetName: "주문", headerRow: 1 }], preflight.downgradeFormulas), preset);
+  assert.ok(result.initialSample && result.initialSample.length > 1);
+  assert.ok(result.stages.at(-1)!.sample.some((row) => row.includes("010-1234-5678")));
+  assert.ok(result.initialSample.some((row) => row.includes("01012345678")));
+  assert.equal(result.summary.duplicates, 1);
+  assert.ok(result.summary.deletedRows >= 1);
+  const csv = await buildExcelCleanerOutputs(result, { fileName: sample.name, language: "ko", pipeline: preset, csvSafeMode: true, confirmFormulaDowngrade: false }, "csv");
+  const raw = new Uint8Array(csv[0].buffer);
+  assert.deepEqual([...raw.slice(0, 3)], [0xef, 0xbb, 0xbf]);
 });
 
 test("worker watchdog reports the active rule while user cancellation remains AbortError", async () => {

@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import PizZip from 'pizzip';
 import ExcelJS from 'exceljs';
+import * as XLSX from 'xlsx';
 import { generatorTemplate, generatorWorkbook } from '../helpers/document-generator-fixtures.mjs';
 import { inspectGeneratorTemplate, renderGeneratorDocument } from '../../src/features/document-generator/template.ts';
 import { parseGeneratorData } from '../../src/features/document-generator/input.ts';
 import { mapGeneratorRows } from '../../src/features/document-generator/mapping.ts';
 import { assignGeneratorNames } from '../../src/features/document-generator/names.ts';
+import { buildLivePreview, previewVariables } from '../../src/features/document-generator/livePreview.ts';
+import { createSampleGeneratorSet } from '../../src/features/document-generator/sampleSet.ts';
 import { GeneratorError, checkAbort } from '../../src/features/document-generator/errors.ts';
 import { createDocumentGeneratorClient } from '../../src/features/document-generator/client.ts';
 import { assertGeneratorMemoryCapacity, GENERATOR_MEMORY_LIMIT, createGeneratorMemoryStorage, createGeneratorStorage } from '../../src/features/document-generator/storage.ts';
@@ -41,7 +44,100 @@ test('actual C1 two files/two sheets retain coordinates, literal/errors/cache/di
   const csv=await parseGeneratorData('sample.csv',new TextEncoder().encode('name,value,code,empty\nCSV,"literal #N/A",00001,\n').buffer);
   assert.equal(mapGeneratorRows([{source:{id:'csv',fileName:'sample.csv',book:csv},sheetName:csv.sheets[0].name,headerRow:1}],['name'])[0].values.code,'00001');
   const zip=new PizZip(await generatorWorkbook());zip.file('[Content_Types].xml',zip.file('[Content_Types].xml')!.asText().replace('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml','application/vnd.ms-excel.sheet.macroEnabled.main+xml'));
-  await assert.rejects(parseGeneratorData('disguised.xlsx',ab(zip.generate({type:'uint8array'}))),{code:'UNSUPPORTED_DATA'});
+  const macroBook=await parseGeneratorData('legacy.xlsm',ab(zip.generate({type:'uint8array'})));
+  assert.equal(macroBook.format,'xlsm');
+  assert.equal(mapGeneratorRows([{source:{id:'macro',fileName:'legacy.xlsm',book:macroBook},sheetName:'First',headerRow:2}],['name','code'])[0].values.name,'A-First-1');
+});
+
+test('all spreadsheet-core formats xlsx, xlsm, xls, xlsb, spreadsheetml, and csv are accepted by parsing and mapping', async () => {
+  const sheetData = XLSX.utils.aoa_to_sheet([['name', 'value'], ['A', '1']]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, sheetData, 'Sheet1');
+  for (const [bookType, fileName, expected] of [
+    ['biff8', 'legacy.xls', 'xls'],
+    ['xlsb', 'binary.xlsb', 'xlsb'],
+    ['xlml', 'spreadsheet.xml', 'spreadsheetml'],
+  ] as const) {
+    const bytes = XLSX.write(workbook, { type: 'array', bookType }) as ArrayBuffer;
+    const parsed = await parseGeneratorData(fileName, bytes);
+    assert.equal(parsed.format, expected);
+    const mapped = mapGeneratorRows([{ source: { id: expected, fileName, book: parsed }, sheetName: 'Sheet1', headerRow: 1 }], ['name']);
+    assert.equal(mapped[0].values.name, 'A');
+  }
+  const macroZip = new PizZip(await generatorWorkbook());
+  macroZip.file('[Content_Types].xml', macroZip.file('[Content_Types].xml')!.asText().replace('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml', 'application/vnd.ms-excel.sheet.macroEnabled.main+xml'));
+  const macroBook = await parseGeneratorData('macro.xlsm', ab(macroZip.generate({ type: 'uint8array' })));
+  assert.equal(macroBook.format, 'xlsm');
+  assert.equal(mapGeneratorRows([{ source: { id: 'm', fileName: 'macro.xlsm', book: macroBook }, sheetName: 'First', headerRow: 2 }], ['name'])[0].values.name, 'A-First-1');
+  const csv = await parseGeneratorData('sample.csv', new TextEncoder().encode('name,value\nCSV,1\n').buffer);
+  assert.equal(csv.format, 'csv');
+  assert.equal(mapGeneratorRows([{ source: { id: 'c', fileName: 'sample.csv', book: csv }, sheetName: csv.sheets[0].name, headerRow: 1 }], ['name'])[0].values.name, 'CSV');
+});
+
+test('unused blank, duplicate, and invalid headers are ignored while valid unique headers and variableColumns keep working', async () => {
+  const book = await parseGeneratorData('mixed.csv', new TextEncoder().encode('name,dup,dup,,#bad,extra\nA,first,second,stray,bad,EXTRA\nB,first,second,stray,bad,EXTRA2\n').buffer);
+  const source = { id: 'mixed', fileName: 'mixed.csv', book };
+  const base = { source, sheetName: book.sheets[0].name, headerRow: 1 };
+  const mapped = mapGeneratorRows([base], ['name', 'extra']);
+  assert.equal(mapped.length, 2);
+  assert.equal(mapped[0].values.name, 'A');
+  assert.equal(mapped[0].values.extra, 'EXTRA');
+  assert.equal(mapped[1].values.extra, 'EXTRA2');
+  assert.deepEqual(Object.keys(mapped[0].values).sort(), ['extra', 'name']);
+  const explicit = mapGeneratorRows([{ ...base, variableColumns: { name: 3 } }], ['name']);
+  assert.equal(explicit[0].values.name, 'second');
+  assert.throws(() => mapGeneratorRows([{ ...base, variableColumns: { name: 99 } }], ['name']), { code: 'INVALID_SELECTION' });
+  assert.throws(() => mapGeneratorRows([{ ...base, aliases: { 1: '' } }], ['name']), { code: 'MISSING_MAPPING' });
+  const duplicate = await parseGeneratorData('x.csv', new TextEncoder().encode('x,x,\n1,2,3\n').buffer);
+  const duplicateSource = { id: 'duplicate', fileName: 'x.csv', book: duplicate };
+  const duplicateBase = { source: duplicateSource, sheetName: duplicate.sheets[0].name, headerRow: 1 };
+  assert.throws(() => mapGeneratorRows([duplicateBase], ['x']), { code: 'INVALID_ALIAS' });
+  assert.equal(mapGeneratorRows([{ ...duplicateBase, variableColumns: { x: 2 } }], ['x'])[0].values.x, '2');
+});
+
+test('sample appointment set maps five rows, ignores blank/duplicate columns, and builds live preview with cell warnings', async () => {
+  const setKo = await createSampleGeneratorSet('ko');
+  const templateVars = inspectGeneratorTemplate(new Uint8Array(await setKo.template.arrayBuffer()));
+  assert.deepEqual(new Set(templateVars), new Set(['연번', '성명', '소속', '직위', '발급일']));
+  const roster = await parseGeneratorData(setKo.data.name, await setKo.data.arrayBuffer());
+  const sheet = roster.sheets[0];
+  assert.equal(sheet.cells.filter(cell => cell.row === 1).map(cell => String(cell.value)).join('|'), '연번|성명|소속|직위|발급일||메모|메모');
+  const variables = previewVariables(templateVars, setKo.pattern);
+  assert.deepEqual(variables, ['연번', '성명', '소속', '직위', '발급일']);
+  const source = { id: 'roster', fileName: setKo.data.name, book: roster };
+  const draft = { sheetName: sheet.name, headerRow: 1, variableColumns: { 연번: 1, 성명: 2, 소속: 3, 직위: 4, 발급일: 5 } };
+  const mapped = mapGeneratorRows([{ source, sheetName: sheet.name, headerRow: 1, variableColumns: draft.variableColumns }], variables);
+  assert.equal(mapped.length, 5);
+  assert.deepEqual(mapped.map(row => row.values.성명), ['김민수', '이영희', '박지훈', '최서연', '정도윤']);
+  assert.equal(mapped.some(row => row.error), false);
+  const preview = buildLivePreview([{ source, draft }], templateVars, setKo.pattern);
+  assert.equal(preview.error, undefined);
+  assert.equal(preview.totalRows, 5);
+  assert.equal(preview.rows.length, 3);
+  assert.deepEqual(preview.rows.map(row => row.fileName), ['1_김민수_위촉장.docx', '2_이영희_위촉장.docx', '3_박지훈_위촉장.docx']);
+  assert.equal(preview.rows[0].cells.성명.value, '김민수');
+  const setEn = await createSampleGeneratorSet('en');
+  const enVars = inspectGeneratorTemplate(new Uint8Array(await setEn.template.arrayBuffer()));
+  assert.deepEqual(new Set(enVars), new Set(['No', 'Name', 'Department', 'Role', 'IssueDate']));
+  assert.equal(setEn.pattern, '{No}_{Name}_certificate.docx');
+
+  const warningBook = {
+    format: 'csv' as const, date1904: false, supportsStyleComparison: false, definedNames: [],
+    sheets: [{
+      name: 'Sheet1', rowCount: 2, columnCount: 2, merges: [], tables: [],
+      rowLineage: [{ id: 'row:1', sourceRow: 1 }, { id: 'row:2', sourceRow: 2 }],
+      columnLineage: [{ id: 'column:1', sourceColumn: 1 }, { id: 'column:2', sourceColumn: 2 }],
+      cells: [
+        { row: 1, column: 1, address: 'A1', type: 'string', value: 'name', sourceRow: 1, sourceColumn: 1, rowLineageId: 'row:1', columnLineageId: 'column:1' },
+        { row: 1, column: 2, address: 'B1', type: 'string', value: 'note', sourceRow: 1, sourceColumn: 2, rowLineageId: 'row:1', columnLineageId: 'column:2' },
+        { row: 2, column: 1, address: 'A2', type: 'string', value: '', sourceRow: 2, sourceColumn: 1, rowLineageId: 'row:2', columnLineageId: 'column:1' },
+        { row: 2, column: 2, address: 'B2', type: 'error', value: '#N/A', sourceRow: 2, sourceColumn: 2, rowLineageId: 'row:2', columnLineageId: 'column:2' },
+      ],
+    }],
+  };
+  const warnings = buildLivePreview([{ source: { id: 'warn', fileName: 'warn.csv', book: warningBook }, draft: { sheetName: 'Sheet1', headerRow: 1, variableColumns: { name: 1, note: 2 } } }], ['name', 'note'], '{name}.docx');
+  assert.equal(warnings.rows[0].cells.name.warning, 'empty');
+  assert.equal(warnings.rows[0].cells.note.warning, 'error');
 });
 
 test('headers require explicit physical aliases for duplicate and empty names',async()=>{

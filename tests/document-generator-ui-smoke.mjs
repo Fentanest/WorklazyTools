@@ -49,13 +49,12 @@ async function open(language = 'en', width = 1280, height = 900) {
   await page.evaluate(() => document.fonts.ready);
   const initialCls = await page.evaluate(() => window.__layoutShifts.reduce((sum, value) => sum + value, 0));
   assert.ok(initialCls <= .1, `initial CLS ${initialCls}`);
-  observations.push({language,width,height,initialCls});
+  observations.push({ language, width, height, initialCls });
   return page;
 }
 
 async function upload(page, files = [dataA, dataB]) {
   const inputs = page.locator('input[type=file]');
-  // The visible order promises template first; this also verifies that a later data replacement keeps it.
   await inputs.nth(0).setInputFiles(template);
   await page.getByText(/Template variables:|양식 변수:/).waitFor();
   await page.locator('input[type=file]').nth(1).setInputFiles(files);
@@ -82,7 +81,7 @@ async function shot(page, name, fullPage = true) {
 async function saveDownload(page, action, name, expectedName) {
   const event = page.waitForEvent('download'); await action(); const download = await event;
   if (expectedName) assert.equal(download.suggestedFilename(), expectedName, 'C2 result filename reaches browser download');
-  const file = path.join(output, name); await download.saveAs(file); downloads.push({file,suggestedFilename:download.suggestedFilename()}); return file;
+  const file = path.join(output, name); await download.saveAs(file); downloads.push({ file, suggestedFilename: download.suggestedFilename() }); return file;
 }
 
 async function applySettledTheme(page, theme) {
@@ -136,18 +135,70 @@ try {
   await upload(page);
   assert.match(await page.locator('body').innerText(), /Template variables: name, value, empty, code/);
   assert.equal(await page.getByText(/Map columns for data file/).count(), 2);
-  const firstMapping = page.getByRole('heading', {name:'Map columns for data file 1'}).locator('xpath=ancestor::section');
-  const firstHeader = firstMapping.getByRole('spinbutton', {name:'Header row'});
+  const firstMapping = page.getByRole('heading', { name: 'Map columns for data file 1' }).locator('xpath=ancestor::section');
+  const firstHeader = firstMapping.getByRole('spinbutton', { name: 'Header row' });
+  const firstVariable = firstMapping.getByRole('combobox', { name: 'Column for name' });
+  assert.match(await firstMapping.getByTestId('document-generator-mapping-badge').textContent(), /^0 of 4 mapped · 4 missing/, 'header row 1 does not match template variables');
+  assert.equal(await firstMapping.locator('[data-variable="name"]').getAttribute('data-missing'), 'true', 'missing variable is highlighted');
+  assert.ok((await firstVariable.locator('option').allTextContents()).some(text => text.includes('Col A: Intro')), 'dropdown lists physical column letter and header');
   await firstHeader.fill('2');
-  const firstAlias = firstMapping.getByRole('textbox').first();
-  assert.equal(await firstHeader.inputValue(), '2', 'header selection is established before alias negative');
-  assert.equal(await firstAlias.inputValue(), 'name', 'physical column 1 alias is the negative target');
-  await firstAlias.fill('');
-  await page.getByRole('button', {name:'Check all rows'}).click();
-  await page.getByRole('alert').waitFor();
-  assert.equal(await page.getByRole('alert').innerText(), 'Assign distinct aliases to blank or duplicate headers.', 'explicit alias error is visible');
-  assert.equal(await firstHeader.inputValue(), '2', 'alias editing does not alter the header row');
-  await firstAlias.fill('name');
+  await firstMapping.getByTestId('document-generator-mapping-badge').waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-testid="document-generator-mapping-badge"]')?.textContent?.includes('4 of 4 mapped'));
+  assert.equal(await firstHeader.inputValue(), '2', 'header selection keeps its value');
+  assert.equal(await firstVariable.inputValue(), '1', 'unique matching header auto-maps');
+  assert.ok((await firstVariable.locator('option').allTextContents()).some(text => text.includes('Col A: name')), 'dropdown uses column letters and headers');
+  assert.ok((await firstVariable.locator('option').allTextContents()).some(text => text.includes('Col C: code')), 'all physical columns remain selectable');
+  await firstVariable.selectOption('');
+  await page.waitForFunction(() => document.querySelector('[data-testid="document-generator-mapping-badge"]')?.textContent?.includes('3 of 4 mapped · 1 missing'));
+  assert.equal(await firstMapping.locator('[data-variable="name"]').getAttribute('data-missing'), 'true');
+  await page.getByRole('button', { name: 'Check all rows' }).click();
+  await page.getByRole('alert').filter({ hasText: 'Map each template variable to a column.' }).waitFor();
+  assert.equal(await firstHeader.inputValue(), '2', 'mapping negative does not alter the header row');
+  await firstVariable.selectOption('1');
+  await page.waitForFunction(() => document.querySelector('[data-testid="document-generator-mapping-badge"]')?.textContent?.includes('4 of 4 mapped'));
+  const allHeaders = page.getByRole('spinbutton', { name: 'Header row' });
+  for (let index = 0; index < await allHeaders.count(); index++) await allHeaders.nth(index).fill('2');
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="document-generator-mapping-badge"]')].every(node => node.textContent?.includes('4 of 4 mapped')));
+  await page.locator('[data-testid=document-generator-live-preview]').waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="document-generator-live-row"]').length === 3);
+  const livePreview = await page.evaluate(() => {
+    const root = document.querySelector('[data-testid="document-generator-live-preview"]');
+    return {
+      rows: [...root.querySelectorAll('[data-testid="document-generator-live-row"]')].map(row => row.textContent || ''),
+      emptyBadges: root.querySelectorAll('[data-testid="document-generator-empty-badge"]').length,
+      errorBadges: root.querySelectorAll('[data-testid="document-generator-error-badge"]').length,
+      verticalScroll: [...root.querySelectorAll('.overflow-x-auto')].some(table => table.scrollHeight > table.clientHeight + 1),
+    };
+  });
+  assert.equal(livePreview.rows.length, 3);
+  assert.match(livePreview.rows[0], /A-First-1/);
+  assert.ok(livePreview.emptyBadges > 0, 'empty cells show a warning badge');
+  assert.ok(livePreview.errorBadges > 0, 'error cells show a warning badge');
+  assert.equal(livePreview.verticalScroll, false, 'live preview uses horizontal overflow only');
+
+  const pattern = page.getByRole('textbox', { name: 'Filename pattern' });
+  const chips = page.getByTestId('document-generator-pattern-chips').getByRole('button');
+  assert.ok(await chips.count() >= 6, 'filename pattern has {file}, {row}, and template variable chips');
+  const chipMetrics = await page.getByTestId('document-generator-pattern-chips').evaluate(group => ({
+    heights: [...group.querySelectorAll('button')].map(button => button.getBoundingClientRect().height),
+    labels: [...group.querySelectorAll('button')].map(button => button.textContent || ''),
+  }));
+  assert.ok(chipMetrics.heights.every(height => height >= 36), 'variable chips meet 36px minimum height');
+  assert.ok(chipMetrics.labels.includes('{file}') && chipMetrics.labels.includes('{row}') && chipMetrics.labels.includes('{name}'));
+  await pattern.fill('');
+  await page.getByTestId('document-generator-chip-name').click();
+  assert.equal(await pattern.inputValue(), '{name}');
+  await page.getByTestId('document-generator-chip-file').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await pattern.inputValue(), '{name}{file}');
+  await page.getByTestId('document-generator-chip-row').focus();
+  await page.keyboard.press('Space');
+  assert.equal(await pattern.inputValue(), '{name}{file}{row}');
+  await pattern.fill('{name}-{row}.docx');
+  await page.waitForFunction(() => document.querySelector('[data-testid="document-generator-live-preview"]')?.textContent?.includes('A-First-1-3.docx'));
+  await pattern.fill('document-{file}-{row}.docx');
+  await page.waitForFunction(() => document.querySelector('[data-testid="document-generator-live-preview"]')?.textContent?.includes('document-synthetic-a-3.docx'));
+
   await prepare(page);
   assert.equal(await page.locator('[data-testid=document-generator-plan] li').count(), 10);
   const rowPicker = page.getByRole('combobox', { name: 'Sample row' });
@@ -162,24 +213,23 @@ try {
   assert.ok(new PizZip(await fs.readFile(sample)).file('word/document.xml'), 'sample reopens');
   assert.ok(chosenRow, 'explicit selected sample row');
   await auditGeneratorThemes(page, 'sample');
-  const sampleUrl = await page.getByRole('link', { name:'Download sample DOCX' }).getAttribute('href');
-  await rowPicker.selectOption({index:0});
-  await page.getByRole('link', {name:'Download sample DOCX'}).waitFor({state:'detached'});
+  const sampleUrl = await page.getByRole('link', { name: 'Download sample DOCX' }).getAttribute('href');
+  await rowPicker.selectOption({ index: 0 });
+  await page.getByRole('link', { name: 'Download sample DOCX' }).waitFor({ state: 'detached' });
   await page.waitForFunction(url => window.__revokedUrls.includes(url), sampleUrl);
   const replacementSample = await saveDownload(page, async () => {
-    await page.getByRole('button', {name:'Create sample'}).click();
-    await page.getByRole('link', {name:'Download sample DOCX'}).waitFor();
-    await page.getByRole('link', {name:'Download sample DOCX'}).click();
+    await page.getByRole('button', { name: 'Create sample' }).click();
+    await page.getByRole('link', { name: 'Download sample DOCX' }).waitFor();
+    await page.getByRole('link', { name: 'Download sample DOCX' }).click();
   }, 'sample-after-row-change.docx');
   const replacementXml = new PizZip(await fs.readFile(replacementSample)).file('word/document.xml')?.asText() ?? '';
   assert.match(replacementXml, /A-First-1/, 'replacement sample uses newly selected row');
   assert.doesNotMatch(replacementXml, /A-First-2/, 'replacement sample is not stale');
-  const replacementSampleUrl = await page.getByRole('link', {name:'Download sample DOCX'}).getAttribute('href');
-  const pattern = page.getByRole('textbox', { name: 'Filename pattern' });
+  const replacementSampleUrl = await page.getByRole('link', { name: 'Download sample DOCX' }).getAttribute('href');
   await pattern.fill('same.docx');
   await page.waitForFunction(url => window.__revokedUrls.includes(url), replacementSampleUrl);
   await page.getByRole('button', { name: 'Check all rows' }).click();
-  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="document-generator-plan"] li')].every(item => item.textContent?.toLowerCase().includes('filename')));
+  await page.getByRole('alert').filter({ hasText: 'Result names collide' }).waitFor();
   await shot(page, 'en-desktop-name-collision');
   await pattern.fill('document-{file}-{row}.docx');
   await page.getByRole('button', { name: 'Check all rows' }).click();
@@ -197,35 +247,55 @@ try {
   await page.getByRole('button', { name: 'Create results ZIP' }).click();
   const zipFile = await saveDownload(page, () => page.getByRole('link', { name: 'Download completed ZIP' }).click(), 'results.zip');
   assert.equal(Object.values(new PizZip(await fs.readFile(zipFile)).files).filter(item => !item.dir).length, 6, 'ZIP has six complete entries');
-  const oldZipUrl = await page.getByRole('link', {name:'Download completed ZIP'}).getAttribute('href');
+  const oldZipUrl = await page.getByRole('link', { name: 'Download completed ZIP' }).getAttribute('href');
   const latestManifest = await saveDownload(page, () => page.getByRole('button', { name: 'Latest attempt report' }).click(), 'latest-attempt.xlsx');
   const resultsManifest = await saveDownload(page, () => page.getByRole('button', { name: 'Published results report' }).click(), 'published-results.xlsx');
   for (const file of [latestManifest, resultsManifest]) { const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(await fs.readFile(file)); assert.ok(workbook.worksheets[0].rowCount >= 7, `${path.basename(file)} reopens`); }
   await page.evaluate(() => new Promise((resolve, reject) => {
     const generate = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Generate documents');
     if (!generate) { reject(new Error('generate button missing')); return; }
-    const clickCancel = () => { const cancel=[...document.querySelectorAll('button')].find(button=>button.textContent?.trim()==='Cancel'); if(cancel){cancel.click();return true;}return false; };
-    const observer = new MutationObserver(() => { if(clickCancel()){observer.disconnect();resolve();} });
-    observer.observe(document.body,{subtree:true,childList:true,attributes:true}); generate.click();
-    if(clickCancel()){observer.disconnect();resolve();}
+    const clickCancel = () => { const cancel = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Cancel'); if (cancel) { cancel.click(); return true; } return false; };
+    const observer = new MutationObserver(() => { if (clickCancel()) { observer.disconnect(); resolve(); } });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true }); generate.click();
+    if (clickCancel()) { observer.disconnect(); resolve(); }
   }));
   await page.getByRole('button', { name: 'Cancel' }).waitFor({ state: 'detached', timeout: 30000 });
   assert.deepEqual(await page.locator('[data-testid=document-generator-results] strong').allTextContents(), resultNames, 'cancel preserves published results');
   assert.match(await page.locator('body').innerText(), /Previously completed results remain/);
-  assert.equal(await page.getByRole('link', {name:'Download completed ZIP'}).getAttribute('href'), oldZipUrl, 'cancel before first commit preserves prior ZIP');
+  assert.equal(await page.getByRole('link', { name: 'Download completed ZIP' }).getAttribute('href'), oldZipUrl, 'cancel before first commit preserves prior ZIP');
   await shot(page, 'en-desktop-canceled');
-  const publishedHref = await page.locator('[data-testid=document-generator-results] li').first().getByRole('button', { name:'Download' }).count();
+  const publishedHref = await page.locator('[data-testid=document-generator-results] li').first().getByRole('button', { name: 'Download' }).count();
   assert.equal(publishedHref, 1, 'old result remains actionable after canceled retry');
   await auditGeneratorThemes(page, 'stable-results', true);
   const flowCls = await page.evaluate(() => window.__layoutShifts.reduce((sum, value) => sum + value, 0));
-  observations.push({name:'full-interactive-flow-not-web-vital-navigation-window',flowCls});
-  await page.getByRole('button', {name:'Generate documents'}).click();
-  await page.getByRole('link', {name:'Download completed ZIP'}).waitFor({state:'detached',timeout:30000});
+  observations.push({ name: 'full-interactive-flow-not-web-vital-navigation-window', flowCls });
+  await page.getByRole('button', { name: 'Generate documents' }).click();
+  await page.getByRole('link', { name: 'Download completed ZIP' }).waitFor({ state: 'detached', timeout: 30000 });
   await page.waitForFunction(url => window.__revokedUrls.includes(url), oldZipUrl);
-  await page.locator('[data-testid=document-generator-results] li').nth(5).waitFor({timeout:30000});
+  await page.locator('[data-testid=document-generator-results] li').nth(5).waitFor({ timeout: 30000 });
   await page.locator('input[type=file]').nth(0).setInputFiles(template);
   assert.equal(await page.locator('[data-testid=document-generator-results]').count(), 0, 'file replacement removes old links');
   await page.close();
+
+  const samplePage = await open('ko', 1280, 900);
+  await samplePage.getByTestId('document-generator-sample').click();
+  const sampleLive = samplePage.getByTestId('document-generator-live');
+  await sampleLive.waitFor();
+  assert.match(await sampleLive.innerText(), /샘플 위촉장과 명단 5명을 불러왔습니다/);
+  assert.equal(await sampleLive.getAttribute('aria-live'), 'polite');
+  assert.equal(await samplePage.getByRole('textbox', { name: '파일 이름 규칙' }).inputValue(), '{연번}_{성명}_위촉장.docx');
+  await samplePage.waitForFunction(() => document.querySelectorAll('[data-testid="document-generator-live-row"]').length === 3);
+  assert.match(await samplePage.getByTestId('document-generator-live-preview').innerText(), /1_김민수_위촉장\.docx/);
+  const sampleMapping = samplePage.locator('section').filter({ has: samplePage.getByRole('heading', { name: '데이터 파일 1 열 연결' }) });
+  assert.match(await sampleMapping.getByTestId('document-generator-mapping-badge').innerText(), /5개 중 5개 매핑 · 누락 0개/);
+  assert.ok((await sampleMapping.getByRole('combobox', { name: '연번 열 선택' }).locator('option').allTextContents()).includes('F열: (빈 헤더)'));
+  await samplePage.getByRole('button', { name: '전체 행 검사' }).click();
+  await samplePage.locator('[data-testid=document-generator-plan]').waitFor();
+  assert.equal(await samplePage.locator('[data-testid=document-generator-plan] li').count(), 5);
+  assert.match(await samplePage.locator('[data-testid=document-generator-plan]').innerText(), /1_김민수_위촉장\.docx/);
+  await shot(samplePage, 'ko-desktop-sample-set');
+  await auditGeneratorThemes(samplePage, 'sample-set', true);
+  await samplePage.close();
 
   const damagedPage = await open('ko', 390, 844);
   await upload(damagedPage, [dataA, damaged]);
@@ -235,29 +305,29 @@ try {
   await damagedPage.close();
 
   for (const profile of [
-    { language:'en', width:320, height:720, theme:'light-coral' },
-    { language:'ko', width:820, height:900, theme:'dark-coral' },
-    { language:'en', width:821, height:900, theme:'dark-mint' },
-    { language:'ko', width:1440, height:1000, theme:'light-mint' },
+    { language: 'en', width: 320, height: 720, theme: 'light-coral' },
+    { language: 'ko', width: 820, height: 900, theme: 'dark-coral' },
+    { language: 'en', width: 821, height: 900, theme: 'dark-mint' },
+    { language: 'ko', width: 1440, height: 1000, theme: 'light-mint' },
   ]) {
     const candidate = await open(profile.language, profile.width, profile.height);
     await applySettledTheme(candidate, profile.theme);
     await upload(candidate, [dataA]); await prepare(candidate, profile.language);
     const suffix = `${profile.language}-${profile.width}-${profile.theme}-selected`;
     await shot(candidate, suffix);
-    const metrics = await candidate.evaluate(() => ({ scrollWidth:document.documentElement.scrollWidth, clientWidth:document.documentElement.clientWidth, activeTag:document.activeElement?.tagName }));
+    const metrics = await candidate.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth, activeTag: document.activeElement?.tagName }));
     assert.ok(metrics.scrollWidth <= metrics.clientWidth, `${suffix} horizontal overflow`);
     await candidate.keyboard.press('Tab');
-    const focus = await candidate.evaluate(() => ({tag:document.activeElement?.tagName, name:document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim().slice(0,80), interactive:document.activeElement instanceof HTMLElement && document.activeElement.matches('a,button,input,select,textarea,[tabindex]')}));
+    const focus = await candidate.evaluate(() => ({ tag: document.activeElement?.tagName, name: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim().slice(0, 80), interactive: document.activeElement instanceof HTMLElement && document.activeElement.matches('a,button,input,select,textarea,[tabindex]') }));
     assert.equal(focus.interactive, true, `${suffix} keyboard focus reaches an interactive control`);
-    observations.push({name:`${suffix}-keyboard`,focus});
+    observations.push({ name: `${suffix}-keyboard`, focus });
     await candidate.close();
   }
   assert.equal(external.length, 0, 'no external transport attempts');
   assert.equal(errors.length, 0, 'no page exceptions');
-  const cases = ['upload-order','two-input-mapping','explicit-alias-error','keyboard-header-and-prepare','preflight','selected-value-and-name-preview','selected-sample-reopen','name-collision','processing','six-results','individual-c2-name-reopen','zip-six','two-manifests-reopen','cancel-preserves','replacement-url-cleanup','numbered-damaged','responsive-selected','axe','initial-cls'];
-  await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ cases, external, errors, consoleErrors, screenshots, downloads, observations, browser:await browser.version() }, null, 2));
-  console.log(JSON.stringify({ cases:cases.length, screenshots:screenshots.length, downloads:downloads.length, external:external.length, errors:errors.length }));
+  const cases = ['upload-order', 'two-input-mapping', 'variable-dropdown-auto-match', 'missing-variable-highlight', 'live-preview-first-three-and-warnings', 'filename-variable-chips', 'keyboard-header-and-prepare', 'preflight', 'selected-value-and-name-preview', 'selected-sample-reopen', 'name-collision', 'processing', 'six-results', 'individual-c2-name-reopen', 'zip-six', 'two-manifests-reopen', 'cancel-preserves', 'replacement-url-cleanup', 'sample-set-load-and-preview', 'sample-set-unused-headers', 'numbered-damaged', 'responsive-selected', 'axe', 'initial-cls'];
+  await fs.writeFile(path.join(output, 'summary.json'), JSON.stringify({ cases, livePreview, external, errors, consoleErrors, screenshots, downloads, observations, browser: await browser.version() }, null, 2));
+  console.log(JSON.stringify({ cases: cases.length, screenshots: screenshots.length, downloads: downloads.length, external: external.length, errors: errors.length }));
 } finally {
   await context.close(); await browser.close();
 }
