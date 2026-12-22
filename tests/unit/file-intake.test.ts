@@ -15,7 +15,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     [[file("xls")], ["excel-cleaner", "office"]], [[file("csv")], ["excel-cleaner", "excel-merger"]],
     [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner"]],
     [[file("docx"),file("csv")], ["document-generator"]],
-    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
+    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "image-privacy", "image-batch"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
     ...["docx","doc","odt","pptx","ppt","odp","ods"].map(ext => [[file(ext)], ["office"]] as [File[], string[]]),
   ];
@@ -85,10 +85,19 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
       assert.equal(batch.groups[0].candidates[0].files.length, count);
     }
   }
-  for (const ext of ["json", "sql", "xml", "yaml", "yml"]) {
+  for (const ext of ["json", "sql", "xml"]) {
     const single = await intakeFiles([file(ext)]);
     assert.equal(single.groups[0].kind, "code");
     assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ext === "json" ? ["text-formatter", "data-converter"] : ["text-formatter"]);
+    const pair = await intakeFiles([file(ext), file(ext)]);
+    assert.deepEqual(pair.groups[0].candidates.map(item => item.receiverId), ["text-compare"]);
+    assert.deepEqual(pair.groups[0].candidates[0].roles, ["before", "after"]);
+  }
+  for (const ext of ["yaml", "yml"]) {
+    assert.equal(acceptsFile("text-formatter", file(ext)), false);
+    const single = await intakeFiles([file(ext)]);
+    assert.equal(single.groups[0].kind, "code");
+    assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), []);
     const pair = await intakeFiles([file(ext), file(ext)]);
     assert.deepEqual(pair.groups[0].candidates.map(item => item.receiverId), ["text-compare"]);
     assert.deepEqual(pair.groups[0].candidates[0].roles, ["before", "after"]);
@@ -105,7 +114,8 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
   assert.deepEqual((await intakeFiles([file("zip")])).groups[0].candidates, []);
   const pdf = await intakeFiles([file("pdf")]);
   assert.deepEqual(pdf.groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
-    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]);
+    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document"]);
+  assert.equal(pdf.groups[0].candidates.some(item => item.receiverId === "document-markdown"), false);
   assert.ok(pdf.groups[0].candidates.some(item => item.receiverId === "document-redactor"));
   assert.deepEqual((await intakeFiles([file("pdf"), file("pdf")])).groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
     ["pdf-organize", "pdf-finish", "pdf-compare"]);

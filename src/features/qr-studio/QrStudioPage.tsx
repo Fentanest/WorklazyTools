@@ -321,8 +321,16 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
       download();
       return;
     }
-    if (event.target instanceof HTMLTextAreaElement) return;
-    event.preventDefault();
+    const target = event.target;
+    if (target instanceof HTMLInputElement) {
+      if (!["button", "submit", "reset", "file", "color"].includes(target.type)) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (target instanceof HTMLSelectElement) {
+      event.preventDefault();
+    }
   };
 
   const scanFile = async (file: File) => {

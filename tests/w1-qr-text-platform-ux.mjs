@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { PDFDocument } from "pdf-lib";
 
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
 
@@ -136,7 +137,14 @@ try {
     const previewBackground = await page.$eval('[data-testid="qr-preview"]', (el) => el.style.backgroundImage);
     assert.match(previewBackground, /linear-gradient/u);
 
-    const svg = await saveDownload(page, () => page.getByRole("button", { name: /SVG 다운로드/ }).click(), "worklazy-qr.svg");
+    const pngButton = page.getByRole("button", { name: /PNG 다운로드/ });
+    await pngButton.focus();
+    const pngViaEnter = await saveDownload(page, () => page.keyboard.press("Enter"), "worklazy-qr.png");
+    assert.deepEqual([...pngViaEnter.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+    const svgButton = page.getByRole("button", { name: /SVG 다운로드/ });
+    await svgButton.focus();
+    const svg = await saveDownload(page, () => page.keyboard.press("Enter"), "worklazy-qr.svg");
     assert.match(svg.toString("utf8"), /<svg/u);
     const cardPng = await saveDownload(page, () => page.getByRole("button", { name: /안내 카드 PNG/ }).click(), "worklazy-qr-card.png");
     assert.deepEqual([...cardPng.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -164,6 +172,18 @@ try {
     await page.goto(`${koBase}/tools/text-tools`, { waitUntil: "networkidle0" });
     await page.waitForSelector('[data-testid="text-tools-input"]');
     assert.equal(await page.locator('[data-testid="text-tools-send-compare"]').isDisabled(), true);
+
+    // B1 regression: typing in textarea must keep native Ctrl+Z / Ctrl+Shift+Z undo/redo instead of wiping all typed text.
+    const textInput = page.locator('[data-testid="text-tools-input"]');
+    await textInput.click();
+    await page.keyboard.insertText("첫 문단을 길게 작성했습니다. ");
+    await page.keyboard.press("End");
+    await page.keyboard.insertText("오타");
+    assert.equal(await textInput.inputValue(), "첫 문단을 길게 작성했습니다. 오타");
+    await page.keyboard.press("Control+z");
+    assert.equal(await textInput.inputValue(), "첫 문단을 길게 작성했습니다. ");
+    await page.keyboard.press("Control+Shift+z");
+    assert.equal(await textInput.inputValue(), "첫 문단을 길게 작성했습니다. 오타");
 
     const metricText = "가나다 abc 한글".repeat(10);
     assert.equal(metricText.length, 100);
@@ -199,15 +219,18 @@ try {
     await page.click('[data-testid="text-tools-apply-to-input"]');
     await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-input"]')?.value === "a b\nc d" && document.querySelector('[data-testid="text-tools-output"]')?.value === "");
     await page.waitForFunction(() => !document.querySelector('[data-testid="text-tools-send-compare"]')?.disabled);
+    // Pipeline action Ctrl+Z / Ctrl+Shift+Z restores and reapplies the programmatic transform.
+    await page.focus('[data-testid="text-tools-input"]');
+    await page.keyboard.press("Control+z");
+    await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-input"]')?.value === "a  b\nc   d");
+    await page.keyboard.press("Control+Shift+z");
+    await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-input"]')?.value === "a b\nc d");
     await page.getByRole("button", { name: /실행 취소/ }).click();
     await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-input"]')?.value === "a  b\nc   d");
     await page.locator('[data-testid="text-tools-input"]').fill("x  y");
     await page.focus('[data-testid="text-tools-input"]');
     await page.keyboard.press("Control+Enter");
     await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-output"]')?.value === "x y");
-    await page.focus('[data-testid="text-tools-input"]');
-    await page.keyboard.press("Control+z");
-    await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-input"]')?.value === "a  b\nc   d");
 
     await page.locator('[data-testid="text-tools-input"]').fill("가\n나");
     await fieldInput(page, "접두사").fill("> ");
@@ -439,12 +462,41 @@ try {
     assert.equal(await page.locator('[data-intake-kind="audio"] [data-receiver="audio-studio"]').isDisabled(), false);
     await page.close();
   }
+  // B4 regression: .yaml/.yml single drop must NOT route to JSON-only text-formatter; 2 YAML files route to text-compare.
   {
-    const page = await homeWithFiles([{ name: "sample.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") }]);
-    for (const receiver of ["pdf-to-image", "pdf-to-document", "document-markdown"]) {
+    for (const fileName of ["config.yaml", "config.yml"]) {
+      const page = await homeWithFiles([{ name: fileName, mimeType: "text/yaml", buffer: Buffer.from("name: worklazy\nversion: 1\n", "utf8") }]);
+      await page.waitForSelector('[data-intake-kind="code"]');
+      assert.equal(await page.locator('[data-receiver="text-formatter"]').count(), 0, `${fileName} must not offer text-formatter`);
+      assert.equal(await page.locator('[data-intake-kind="code"] .home-drop-actions a').count(), 1, `${fileName} should fall back to all tools link`);
+      await page.close();
+    }
+    const compareYamlPage = await homeWithFiles([
+      { name: "left.yaml", mimeType: "text/yaml", buffer: Buffer.from("name: before\n", "utf8") },
+      { name: "right.yaml", mimeType: "text/yaml", buffer: Buffer.from("name: after\n", "utf8") },
+    ]);
+    await compareYamlPage.waitForSelector('[data-intake-kind="code"] [data-receiver="text-compare"]');
+    await compareYamlPage.click('[data-intake-kind="code"] [data-receiver="text-compare"]');
+    await waitForPath(compareYamlPage, "/ko/tools/text-compare");
+    await compareYamlPage.waitForFunction(() => document.querySelector('[data-testid="text-compare-left"]')?.value === "name: before\n"
+      && document.querySelector('[data-testid="text-compare-right"]')?.value === "name: after\n");
+    await compareYamlPage.close();
+  }
+  // B3 regression: single PDF drop must NOT expose dead document-markdown button; working PDF candidates deliver the file.
+  {
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.addPage();
+    const pdfBytes = Buffer.from(await pdfDoc.save());
+    const page = await homeWithFiles([{ name: "sample.pdf", mimeType: "application/pdf", buffer: pdfBytes }]);
+    assert.equal(await page.locator('[data-intake-kind="pdf"] [data-receiver="document-markdown"]').count(), 0);
+    for (const receiver of ["pdf-to-image", "pdf-to-document"]) {
       await page.waitForSelector(`[data-intake-kind="pdf"] [data-receiver="${receiver}"]`);
       assert.equal(await page.locator(`[data-intake-kind="pdf"] [data-receiver="${receiver}"]`).isDisabled(), false, receiver);
     }
+    await page.click('[data-intake-kind="pdf"] [data-receiver="pdf-to-image"]');
+    await waitForPath(page, "/ko/tools/pdf-converter/pdf-to-image");
+    await page.waitForFunction(() => document.body.textContent?.includes("sample.pdf"));
+    assert.equal(await page.locator('[data-handoff-recovery], [data-pdf-handoff-recovery]').count(), 0);
     await page.close();
   }
 

@@ -194,6 +194,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
 
   const workerRef = useRef<Worker | undefined>(undefined);
   const historyRef = useRef<string[]>([]);
+  const redoRef = useRef<string[]>([]);
   const editKindRef = useRef<"type" | "action">("action");
   const lastRequestRef = useRef<LastRequest>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -209,7 +210,10 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   };
 
   const commitInput = (next: string) => {
-    pushHistory(input);
+    if (next !== input) {
+      pushHistory(input);
+      redoRef.current = [];
+    }
     setInput(next);
     editKindRef.current = "action";
     setFindings([]);
@@ -218,8 +222,8 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   };
 
   const handleInputChange = (next: string) => {
-    if (editKindRef.current !== "type") pushHistory(input);
     editKindRef.current = "type";
+    redoRef.current = [];
     setInput(next);
     setFindings([]);
     setRuleCount(0);
@@ -230,12 +234,26 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
     if (!stack.length) { setFeedback(t("features:textTools.undoUnavailable")); return; }
     const previous = stack[stack.length - 1] ?? "";
     historyRef.current = stack.slice(0, -1);
+    redoRef.current = [...redoRef.current, input].slice(-HISTORY_LIMIT);
     setHistoryCount(historyRef.current.length);
     setInput(previous);
     editKindRef.current = "action";
     setFindings([]);
     setRuleCount(0);
     setFeedback(t("features:textTools.undone"));
+  };
+
+  const redo = () => {
+    const stack = redoRef.current;
+    if (!stack.length) return;
+    const next = stack[stack.length - 1] ?? "";
+    redoRef.current = stack.slice(0, -1);
+    pushHistory(input);
+    setInput(next);
+    editKindRef.current = "action";
+    setFindings([]);
+    setRuleCount(0);
+    setFeedback("");
   };
 
   const loadFile = async (file: File) => {
@@ -268,6 +286,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
     workerRef.current?.terminate();
     workerRef.current = undefined;
     historyRef.current = [];
+    redoRef.current = [];
     setHistoryCount(0);
     setInput("");
     setOutput("");
@@ -308,13 +327,24 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   };
 
   const onTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!(event.ctrlKey || event.metaKey) || event.shiftKey) return;
-    if (event.key.toLowerCase() === "z") { event.preventDefault(); undo(); return; }
-    if (event.key === "Enter") {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === "enter" && !event.shiftKey) {
       event.preventDefault();
       const request = lastRequestRef.current;
       if (request?.type === "replace") { applyReplace(); return; }
       run({ type: "transform", text: input, action: request?.type === "transform" ? request.action : "trim-lines" }, request ?? { type: "transform", action: "trim-lines" });
+      return;
+    }
+    if (editKindRef.current !== "action") return;
+    if (key === "z" && !event.shiftKey && historyRef.current.length > 0) {
+      event.preventDefault();
+      undo();
+      return;
+    }
+    if (((key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey)) && redoRef.current.length > 0) {
+      event.preventDefault();
+      redo();
     }
   };
 

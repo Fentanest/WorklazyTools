@@ -7,7 +7,8 @@ export interface FileIntake { groups: IntakeGroup[]; count: number; tooMany: boo
 const sheets = fileAccepts["excel-cleaner"].extensions as readonly string[];
 const images = fileAccepts["image-batch"].extensions as readonly string[];
 const textFiles = fileAccepts["text-tools"].extensions as readonly string[];
-const codeFiles = fileAccepts["text-formatter"].extensions as readonly string[];
+const formattedCodeFiles = fileAccepts["text-formatter"].extensions as readonly string[];
+const codeFiles = (fileAccepts["text-compare"].extensions as readonly string[]).filter(ext => !textFiles.includes(ext));
 const audioFiles = fileAccepts["audio-studio"].extensions as readonly string[];
 const zipFiles = fileAccepts["folder-compare"].extensions as readonly string[];
 const office = ["docx", "doc", "odt", "pptx", "ppt", "odp", "ods", "xlsx", "xls"];
@@ -47,7 +48,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
   } else if (kind === "pdf") {
     candidates.push(candidate("pdf-organize", files, { entryPath: files.length === 1 ? "/tools/pdf-editor" : "/tools/pdf-editor/merge" }), candidate("pdf-finish", files));
     if (files.length === 1) {
-      candidates.push(candidate("pdf-to-image", files, { entryPath: "/tools/pdf-converter/pdf-to-image" }), candidate("pdf-to-document", files, { entryPath: "/tools/pdf-converter/pdf-to-document" }), candidate("document-markdown", files));
+      candidates.push(candidate("pdf-to-image", files, { entryPath: "/tools/pdf-converter/pdf-to-image" }), candidate("pdf-to-document", files, { entryPath: "/tools/pdf-converter/pdf-to-document" }));
       hint = "pdf";
     }
   } else if (kind === "text") {
@@ -57,7 +58,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     } else if (files.length <= fileAccepts["text-merger"].max) candidates.push(candidate("text-merger", files));
   } else if (kind === "code") {
     if (files.length === 1) {
-      candidates.push(candidate("text-formatter", files));
+      if (formattedCodeFiles.includes(extension(first))) candidates.push(candidate("text-formatter", files));
       if (extension(first) === "json") candidates.push(candidate("data-converter", files));
     } else if (files.length === 2) candidates.push(candidate("text-compare", files, { roles: ["before", "after"] }));
   } else if (kind === "audio") {
