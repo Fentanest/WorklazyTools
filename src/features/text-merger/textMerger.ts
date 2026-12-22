@@ -10,12 +10,14 @@ export interface TextMergeOptions {
   separator: string;
   trimItems: boolean;
   excludeEmpty: boolean;
+  includeHeaders?: boolean;
 }
 
 export function mergeTextItems(items: TextMergeItem[], options: TextMergeOptions) {
   return items
-    .map((item) => options.trimItems ? item.content.trim() : item.content)
-    .filter((content) => !options.excludeEmpty || content.trim().length > 0)
+    .map((item) => ({ item, content: options.trimItems ? item.content.trim() : item.content }))
+    .filter(({ content }) => !options.excludeEmpty || content.trim().length > 0)
+    .map(({ item, content }) => options.includeHeaders ? `=== ${item.name} ===\n${content}` : content)
     .join(options.separator);
 }
 
