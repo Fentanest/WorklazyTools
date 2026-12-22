@@ -1,9 +1,11 @@
 /// <reference lib="webworker" />
 
 import {
+  applyColumnSelection,
   parseTable,
   serializeTable,
   serializeXlsx,
+  sortTableRows,
   type ParseTableOptions,
   type SerializeTableOptions,
   type TableInputFormat,
@@ -17,10 +19,14 @@ self.onmessage = async (event: MessageEvent<{
   language?: string;
   options?: ParseTableOptions;
   serializeOptions?: SerializeTableOptions;
+  selectedColumns?: number[];
+  sort?: { column: number | null; direction: "ascending" | "descending" | null };
 }>) => {
   const korean = event.data.language !== "en";
   try {
-    const table = await parseTable(event.data.source, event.data.text, { korean, ...event.data.options });
+    const parsed = await parseTable(event.data.source, event.data.text, { korean, ...event.data.options });
+    const filtered = event.data.selectedColumns ? applyColumnSelection(parsed, event.data.selectedColumns) : parsed;
+    const table = event.data.sort ? sortTableRows(filtered, event.data.sort.column, event.data.sort.direction) : filtered;
     if (event.data.target === "xlsx") {
       const bytes = await serializeXlsx(table.headers, table.rows);
       self.postMessage({ type: "result", result: "", bytes: bytes.buffer, rows: table.rows.length, columns: table.headers.length, warnings: table.warnings }, [bytes.buffer]);

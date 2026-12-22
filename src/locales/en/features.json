@@ -144,7 +144,7 @@
     "sendCompareLeft": "Send to text compare (left)",
     "sendCompareRight": "Send to text compare (right)",
     "sendConverter": "Send to table data converter",
-    "unescapePlaceholder": "{\\\"name\\\":\\\"Worklazy\\\"}",
+    "unescapePlaceholder": "{\"name\":\"Worklazy\"}",
     "sqlPlaceholder": "select * from tools where enabled = true",
     "xmlPlaceholder": "<tools><tool id=\"1\" /></tools>",
     "yamlPlaceholder": "name: Worklazy"

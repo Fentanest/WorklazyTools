@@ -10,6 +10,7 @@ import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { acceptsFile } from "../../app/fileAccepts";
+import { MAX_HANDOFF_TEXT_BYTES } from "../../app/memoryHandoff";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
   pairedEditorClassName,
@@ -33,7 +34,10 @@ const SAMPLES: Record<FormatKind, string> = {
   xml: '<tools><tool id="1"><name>Worklazy</name></tool></tools>',
   yaml: "name: Worklazy\nversion: 1\nitems:\n  - id: 1\n    label: local\n  - id: 2\n    label: private\n",
 };
-const SAVE_EXTENSIONS = ["json", "sql", "xml", "yaml"] as const;
+
+function utf8Bytes(text: string): number {
+  return new TextEncoder().encode(text).byteLength;
+}
 
 function kindFromName(name: string): FormatKind {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
@@ -150,7 +154,7 @@ export function TextFormatterPage() {
 
   const sendCompare = (side: "left" | "right") => {
     const text = output || input;
-    if (!text) return;
+    if (!text || utf8Bytes(text) > MAX_HANDOFF_TEXT_BYTES) return;
     sender.send({
       receiverId: "text-compare-text",
       entryPath: "/tools/text-compare",
@@ -204,7 +208,7 @@ export function TextFormatterPage() {
 
   const placeholder = kind === "json" ? t("features:formatter.unescapePlaceholder") : kind === "sql" ? t("features:formatter.sqlPlaceholder") : kind === "xml" ? t("features:formatter.xmlPlaceholder") : t("features:formatter.yamlPlaceholder");
   const canSendConverter = kind === "json" && jsonTree.valid && jsonTree.data !== null && typeof jsonTree.data === "object";
-  const hasText = Boolean(output || input);
+  const hasText = Boolean(output || input) && utf8Bytes(output || input) <= MAX_HANDOFF_TEXT_BYTES;
 
   return (
     <UtilityPage toolId="text-formatter">
@@ -223,7 +227,7 @@ export function TextFormatterPage() {
         </div>
       </UtilitySectionCard>
       {warning && <UtilityNotice className="mb-3.5"><span>{warning}</span></UtilityNotice>}
-      {error && <UtilityNotice kind="error" role="alert" className="mb-3.5"><div className="flex flex-wrap items-center gap-2"><span>{error.message}</span>{error.line !== undefined && <span className="rounded-full bg-destructive/10 px-2 py-1 text-xs font-bold text-destructive">{t("features:formatter.errorLocation", { line: error.line, column: error.column ?? 1 })}</span>}<Button type="button" variant="secondary" size="sm" className="rounded-xl font-bold" onClick={jumpToError}>{t("features:formatter.jumpToError")}</Button></div></UtilityNotice>}
+      {error && <UtilityNotice kind="error" role="alert" className="mb-3.5"><div className="flex flex-wrap items-center gap-2"><span>{error.message}</span>{error.line !== undefined && <><span className="rounded-full bg-destructive/10 px-2 py-1 text-xs font-bold text-destructive">{t("features:formatter.errorLocation", { line: error.line, column: error.column ?? 1 })}</span><Button type="button" variant="secondary" size="sm" className="rounded-xl font-bold" onClick={jumpToError}>{t("features:formatter.jumpToError")}</Button></>}</div></UtilityNotice>}
       <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="formatter-editors">
         <UtilitySectionCard title={t("features:formatter.input")} description={t("common:format.characters", { count: input.length })} className="flex min-w-0 flex-col">
           <UtilityTextarea data-testid="formatter-input" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.input")} spellCheck={false} value={input} onChange={(event) => setInput(event.target.value)} placeholder={placeholder} />
@@ -231,9 +235,9 @@ export function TextFormatterPage() {
         </UtilitySectionCard>
         <UtilitySectionCard title={t("features:formatter.result")} description={error ? t("features:formatter.syntaxError") : t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col">
           <UtilityTextarea data-testid="formatter-output" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.result")} aria-invalid={Boolean(error)} readOnly value={error?.message || output} placeholder={t("features:formatter.resultPlaceholder")} />
-          <div className="mt-[11px] flex min-h-[38px] flex-wrap items-center gap-1.5">
-            <Button type="button" variant="secondary" size="lg" className="rounded-xl px-2.5 font-bold" aria-label={t("common:actions.copy")} title={t("common:actions.copy")} disabled={!output || Boolean(error)} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /></Button>
-            {SAVE_EXTENSIONS.map((extension) => <Button key={extension} type="button" variant="secondary" size="lg" className="rounded-xl px-2.5 font-bold" title={t("features:formatter.saveExt", { ext: `.${extension}` })} disabled={!output || Boolean(error)} onClick={() => download(extension)}><Download size={15} aria-hidden="true" /> .{extension}</Button>)}
+          <div className="mt-[11px] flex min-h-[38px] flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold" disabled={!output || Boolean(error)} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /> {t("common:actions.copy")}</Button>
+            <Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold" disabled={!output || Boolean(error)} onClick={() => download(kind)}><Download size={16} /> {t("features:formatter.saveExt", { ext: `.${kind}` })}</Button>
           </div>
         </UtilitySectionCard>
       </div>

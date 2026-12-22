@@ -20,6 +20,7 @@ import type { TextDisplayStyle } from "./viewProjection.ts";
 import { loadHighlighter, SYNTAX_LANGUAGES } from "./syntaxHighlight.ts";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
+import { isFileDrag, useFileDropTarget } from "../../components/FileDropProvider";
 
 const ENCODINGS: readonly TextEncoding[] = ["utf-8", "utf-16le", "utf-16be", "euc-kr"];
 const PRESET_RULES = {
@@ -41,6 +42,7 @@ export function TextComparePage() {
   const [action,setAction]=useState<TextTransform>("trim"),[target,setTarget]=useState<"left"|"right"|"both">("both");
   const [dragOver,setDragOver]=useState<Partial<Record<"left"|"right",boolean>>>({});
   const dragDepth=useRef<{left:number;right:number}>({left:0,right:0});
+  const dropZones=useRef<Partial<Record<"left"|"right",HTMLDivElement|null>>>({});
   const lastEditKind=useRef<"typing"|"action">("action");
   const originalFiles=useRef(new Map<string,File>());
   const history=useRef(new TextHistory()),abort=useRef<AbortController|undefined>(undefined),generation=useRef(0),reads=useRef({left:0,right:0});
@@ -67,7 +69,7 @@ export function TextComparePage() {
       history.current.clear();change({[side]:source.text,sources:nextSources},false);setError("");return true;}catch(reason){if(version===reads.current[side])setError(tr(reason instanceof Error&&reason.message==="TEXT_TOO_LARGE"?"tooLarge":"encodingError"));return false;}};
   const download=(side:"left"|"right")=>{const bytes=encodeText(state[side],encoding==="original"?(sources[side]?.encoding??"utf-8"):encoding,encoding==="original"?(sources[side]?.bom??false):bom);const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download=`comparison-${side}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   const navigate=(direction:number)=>{if(!result)return;const changes=result.rows.filter(row=>!["equal","ignored"].includes(row.kind));if(!changes.length)return;const index=changes.findIndex(row=>row.id===focusId);setSearch("");setFocusId(changes[index<0?(direction>0?0:changes.length-1):(index+direction+changes.length)%changes.length].id);setFocusRequest(value=>value+1);};
-  const setOption=(key:keyof TextOptions,value:unknown)=>change({options:{...state.options,[key]:value}});
+  const setOption=(key:keyof TextOptions,value:unknown)=>change({options:{...current.current.options,[key]:value}});
   const encodingLabel=(value:TextEncoding)=>value==="euc-kr"?tr("cp949Label"):value.toUpperCase();
   let regexError="";
   if(state.options.ignoreRegex){
@@ -75,11 +77,12 @@ export function TextComparePage() {
     catch(reason){regexError=tr(reason instanceof Error&&reason.message.startsWith("IGNORE_REGEX_")?"regexError":"rulesError");}
   }
   const togglePreset=(key:keyof typeof PRESET_RULES)=>{
+    const base=current.current.options;
     const patterns:readonly string[]=PRESET_RULES[key];
-    const remaining=state.options.ignoreRules.filter(rule=>!patterns.includes(rule));
-    const adding=remaining.length===state.options.ignoreRules.length;
-    const ignoreRules=adding?[...state.options.ignoreRules,...patterns.filter(pattern=>!state.options.ignoreRules.includes(pattern))]:remaining;
-    const options:TextOptions={...state.options,ignoreRegex:adding?true:state.options.ignoreRegex,ignoreRules};
+    const remaining=base.ignoreRules.filter(rule=>!patterns.includes(rule));
+    const adding=remaining.length===base.ignoreRules.length;
+    const ignoreRules=adding?[...base.ignoreRules,...patterns.filter(pattern=>!base.ignoreRules.includes(pattern))]:remaining;
+    const options:TextOptions={...base,ignoreRegex:adding?true:base.ignoreRegex,ignoreRules};
     if(key==="blank")options.ignoreWhitespace=adding;
     setRules(ignoreRules.join("\n"));
     change({options});
@@ -90,6 +93,27 @@ export function TextComparePage() {
     onDragLeave:(event:DragEvent)=>{event.preventDefault();dragDepth.current[side]=Math.max(0,dragDepth.current[side]-1);if(!dragDepth.current[side])setDragOver(previous=>({...previous,[side]:false}));},
     onDrop:(event:DragEvent)=>{event.preventDefault();dragDepth.current[side]=0;setDragOver(previous=>({...previous,[side]:false}));const file=event.dataTransfer?.files?.[0];if(file)void load(side,file);},
   });
+  useFileDropTarget({ element: () => dropZones.current.left ?? null, label: () => tr("left"), accept: "", disabled: false, receive: files => { if (files[0]) void load("left", files[0]); } });
+  useFileDropTarget({ element: () => dropZones.current.right ?? null, label: () => tr("right"), accept: "", disabled: false, receive: files => { if (files[0]) void load("right", files[0]); } });
+  useEffect(() => {
+    const updateOver = (event: globalThis.DragEvent) => {
+      if (!isFileDrag(event)) return;
+      const targetNode = event.target instanceof Node ? event.target : null;
+      setDragOver({ left: !!targetNode && !!dropZones.current.left?.contains(targetNode), right: !!targetNode && !!dropZones.current.right?.contains(targetNode) });
+    };
+    const clearOver = () => { dragDepth.current = { left: 0, right: 0 }; setDragOver({}); };
+    const handleLeave = (event: globalThis.DragEvent) => { if (!event.relatedTarget) clearOver(); };
+    window.addEventListener("dragover", updateOver, true);
+    window.addEventListener("drop", clearOver, true);
+    window.addEventListener("dragend", clearOver);
+    window.addEventListener("dragleave", handleLeave, true);
+    return () => {
+      window.removeEventListener("dragover", updateOver, true);
+      window.removeEventListener("drop", clearOver, true);
+      window.removeEventListener("dragend", clearOver);
+      window.removeEventListener("dragleave", handleLeave, true);
+    };
+  }, []);
   const loadSample=()=>{
     history.current.clear();originalFiles.current.clear();intents.current={};resultRef.current=undefined;displayedRef.current=undefined;
     const next:TextSnapshot={left:SAMPLE_LEFT,right:SAMPLE_RIGHT,sources:{},options:structuredClone(DEFAULT_TEXT_OPTIONS),revision:current.current.revision+1};
@@ -149,13 +173,15 @@ export function TextComparePage() {
     {!state.left&&!state.right&&<div className="mb-3"><Button variant="secondary" onClick={loadSample}>{tr("sampleCompare")}</Button></div>}
     <div className="grid grid-cols-2 gap-4 max-[620px]:grid-cols-1">
       {(["left","right"] as const).map(side=><UtilitySectionCard key={side} title={tr(side)} description={sources[side]?.name??tr("pasteHint")}>
-        <div data-drag-over={dragOver[side]?"true":"false"} className={`rounded-2xl border-2 border-dashed p-3 transition-colors ${dragOver[side]?"border-primary bg-primary/10":"border-border/60 bg-muted/20"}`} {...dropOn(side)}>
+        <div ref={node=>{dropZones.current[side]=node;}} data-drag-over={dragOver[side]?"true":"false"} className={`rounded-2xl border-2 border-dashed p-3 transition-colors ${dragOver[side]?"border-primary bg-primary/10":"border-border/60 bg-muted/20"}`} {...dropOn(side)}>
           {dragOver[side]&&<p className="mb-2 text-sm font-semibold text-primary">{tr("dropFiles")}</p>}
           {sources[side]&&<p className="mb-2 text-xs text-muted-foreground">{tr("detectedEncoding")}: <strong className="text-foreground">{encodingLabel(sources[side].encoding)}</strong></p>}
-          <Button variant="secondary" onClick={()=>document.getElementById(`text-file-${side}`)?.click()}>{tr("openFile")}</Button><input hidden id={`text-file-${side}`} type="file" accept="text/*,.txt,.csv,.json,.xml,.md,.js,.ts,.css,.html,.log" aria-label={tr(`${side}File`)} onChange={event=>{const file=event.target.files?.[0];event.target.value="";void load(side,file);}}/>
-          <UtilityTextarea className="mt-3 min-h-60" value={editorText(state[side])} aria-label={tr(side)} data-testid={`text-compare-${side}`} onFocus={event=>{const node=event.currentTarget;editors.current[side]=node;node.onbeforeinput=(inputEvent)=>{intents.current[side]={start:node.selectionStart,end:node.selectionEnd,inputType:(inputEvent as InputEvent).inputType??"",revision:current.current.revision};};}} onChange={event=>{reads.current[side]++;const prior=current.current,intent=intents.current[side];intents.current[side]=undefined;const next=applyEditorChange(prior[side],event.target.value,preferredLineEnding(prior.sources?.[side]?.text??prior[side]),intent?.revision===prior.revision?intent:undefined);if(next!==prior[side])change({[side]:next},true,"typing");}} onKeyDown={event=>{if(lastEditKind.current==="action"&&(event.ctrlKey||event.metaKey)&&!composing&&["z","y"].includes(event.key.toLowerCase())){event.preventDefault();travel(event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo");}}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)}/>
-          <Button variant="ghost" disabled={!sources[side]} onClick={()=>{reads.current[side]++;change({[side]:sources[side]?.text??""});}}>{tr("restore")}</Button>
-          <Button variant="secondary" onClick={()=>download(side)}>{tr("download")}</Button>
+          <Button type="button" variant="secondary" onClick={()=>document.getElementById(`text-file-${side}`)?.click()}>{tr("openFile")}</Button><input hidden id={`text-file-${side}`} type="file" accept="text/*,.txt,.csv,.json,.xml,.yaml,.yml,.sql,.md,.js,.ts,.css,.html,.log" aria-label={tr(`${side}File`)} onChange={event=>{const file=event.target.files?.[0];event.target.value="";void load(side,file);}}/>
+          <UtilityTextarea className="mt-3 min-h-60" value={editorText(state[side])} aria-label={tr(side)} data-testid={`text-compare-${side}`} onFocus={event=>{const node=event.currentTarget;editors.current[side]=node;node.onbeforeinput=(inputEvent)=>{intents.current[side]={start:node.selectionStart,end:node.selectionEnd,inputType:(inputEvent as InputEvent).inputType??"",revision:current.current.revision};};}} onChange={event=>{reads.current[side]++;const prior=current.current,intent=intents.current[side];intents.current[side]=undefined;const next=applyEditorChange(prior[side],event.target.value,preferredLineEnding(prior.sources?.[side]?.text??prior[side]),intent?.revision===prior.revision?intent:undefined);if(next!==prior[side])change({[side]:next},true,"typing");}} onKeyDown={event=>{if(lastEditKind.current==="action"&&(event.ctrlKey||event.metaKey)&&!composing&&["z","y"].includes(event.key.toLowerCase())){const direction=event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo";if(direction==="redo"?history.current.canRedo:history.current.canUndo){event.preventDefault();travel(direction);}}}} onCompositionStart={()=>setComposing(true)} onCompositionEnd={()=>setComposing(false)}/>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Button type="button" variant="ghost" disabled={!sources[side]} onClick={()=>{reads.current[side]++;change({[side]:sources[side]?.text??""});}}>{tr("restore")}</Button>
+            <Button type="button" variant="secondary" onClick={()=>download(side)}>{tr("download")}</Button>
+          </div>
         </div>
       </UtilitySectionCard>)}
     </div>

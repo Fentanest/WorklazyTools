@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/button';
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySelect } from '../../components/UtilitySurface';
 import { acceptsFile } from '../../app/fileAccepts';
 import { useHandoffReceiver } from '../../app/useHandoffReceiver';
+import { isFileDrag, useFileDropTarget } from '../../components/FileDropProvider';
 import { RenameGroups } from './RenameGroups.tsx';
 import { DeepSession } from './deep.ts';
 import { DEEP_COPY } from './deepCopy.ts';
@@ -60,6 +61,7 @@ export function FolderComparePage() {
   const [options, setOptions] = useState<MatchOptions>({});
   const [dragOver, setDragOver] = useState<Partial<Record<'left' | 'right', boolean>>>({});
   const dragDepth = useRef({ left: 0, right: 0 });
+  const dropZones = useRef<Partial<Record<'left' | 'right', HTMLDivElement | null>>>({});
   const folderInputs = useRef<Partial<Record<'left' | 'right', HTMLInputElement | null>>>({});
   const zipInputs = useRef<Partial<Record<'left' | 'right', HTMLInputElement | null>>>({});
   const filterButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -79,18 +81,41 @@ export function FolderComparePage() {
   const clearSource = (side: 'left' | 'right') => {
     selections.current[side]++; invalidate(); setSources(previous => ({ ...previous, [side]: undefined })); setLabels(previous => ({ ...previous, [side]: undefined }));
   };
+  const handleDroppedFiles = (side: 'left' | 'right', files: File[]) => {
+    if (!files.length) return;
+    if (files.length === 1 && /\.zip$/i.test(files[0].name)) select(side, { kind: 'zip', file: files[0] }, files[0].name);
+    else select(side, { kind: 'files', files }, `${files.length} ${tr('entries')}`);
+  };
   const dropHandlers = (side: 'left' | 'right') => ({
     onDragEnter: (event: DragEvent) => { event.preventDefault(); dragDepth.current[side]++; setDragOver(previous => ({ ...previous, [side]: true })); },
     onDragOver: (event: DragEvent) => { event.preventDefault(); if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'; },
     onDragLeave: (event: DragEvent) => { event.preventDefault(); dragDepth.current[side] = Math.max(0, dragDepth.current[side] - 1); if (!dragDepth.current[side]) setDragOver(previous => ({ ...previous, [side]: false })); },
     onDrop: (event: DragEvent) => {
       event.preventDefault(); dragDepth.current[side] = 0; setDragOver(previous => ({ ...previous, [side]: false }));
-      const files = Array.from(event.dataTransfer?.files ?? []);
-      if (!files.length) return;
-      if (files.length === 1 && /\.zip$/i.test(files[0].name)) select(side, { kind: 'zip', file: files[0] }, files[0].name);
-      else select(side, { kind: 'files', files }, `${files.length} ${tr('entries')}`);
+      handleDroppedFiles(side, Array.from(event.dataTransfer?.files ?? []));
     },
   });
+  useFileDropTarget({ element: () => dropZones.current.left ?? null, label: () => tr('left'), accept: '', disabled: busy, receive: files => handleDroppedFiles('left', files) });
+  useFileDropTarget({ element: () => dropZones.current.right ?? null, label: () => tr('right'), accept: '', disabled: busy, receive: files => handleDroppedFiles('right', files) });
+  useEffect(() => {
+    const updateOver = (event: globalThis.DragEvent) => {
+      if (!isFileDrag(event)) return;
+      const targetNode = event.target instanceof Node ? event.target : null;
+      setDragOver({ left: !!targetNode && !!dropZones.current.left?.contains(targetNode), right: !!targetNode && !!dropZones.current.right?.contains(targetNode) });
+    };
+    const clearOver = () => { dragDepth.current = { left: 0, right: 0 }; setDragOver({}); };
+    const handleLeave = (event: globalThis.DragEvent) => { if (!event.relatedTarget) clearOver(); };
+    window.addEventListener('dragover', updateOver, true);
+    window.addEventListener('drop', clearOver, true);
+    window.addEventListener('dragend', clearOver);
+    window.addEventListener('dragleave', handleLeave, true);
+    return () => {
+      window.removeEventListener('dragover', updateOver, true);
+      window.removeEventListener('drop', clearOver, true);
+      window.removeEventListener('dragend', clearOver);
+      window.removeEventListener('dragleave', handleLeave, true);
+    };
+  }, []);
   const handoffGeneration = useRef(0);
   useHandoffReceiver("folder-compare", {
     kind: "inspection",
@@ -172,9 +197,15 @@ export function FolderComparePage() {
   const exportDelta = async () => {
     if (!view || !deltaEntries(view.rows).length) return;
     setExtraBusy(true);
-    try { const blob = await request<Blob>('delta', {}, new AbortController().signal); downloadBlob(blob, 'worklazy-folder-delta.zip'); }
-    catch { setError(tr('deltaError')); }
-    finally { setExtraBusy(false); }
+    const run = revision.current;
+    try {
+      const blob = await session.current.run(signal => request<Blob>('delta', {}, signal));
+      if (run === revision.current) downloadBlob(blob, 'worklazy-folder-delta.zip');
+    } catch (reason) {
+      if (run === revision.current && !(reason instanceof DOMException && reason.name === 'AbortError')) setError(tr('deltaError'));
+    } finally {
+      if (run === revision.current) setExtraBusy(false);
+    }
   };
   const choosePair = (selected: SelectedPair) => { session.current.cancel(); setPair(selected); };
   const filtered = (view?.rows ?? []).filter(row => (filter === 'all' || rowStatus(row) === filter) && [...row.left, ...row.right].some(e => e.path.toLowerCase().includes(search.toLowerCase())));
@@ -220,14 +251,14 @@ export function FolderComparePage() {
     {error && <UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
     <div className="grid gap-4 md:grid-cols-2">{(['left', 'right'] as const).map(side => {
       const sideCount = view?.rows.reduce((sum, row) => sum + row[side].filter(entry => !entry.directory).length, 0);
-      return <UtilitySectionCard key={side} title={tr(side)} description={labels[side] ?? tr('none')}>
-        <div data-drag-over={dragOver[side] ? 'true' : 'false'} className={`rounded-2xl border-2 border-dashed p-4 transition-colors ${dragOver[side] ? 'border-primary bg-primary/10' : 'border-border/60 bg-muted/20'}`} {...dropHandlers(side)}>
+      return <UtilitySectionCard key={side} title={tr(side)} description={labels[side] ?? tr('none')} className="min-w-0">
+        <div ref={node => { dropZones.current[side] = node; }} data-drag-over={dragOver[side] ? 'true' : 'false'} className={`min-w-0 rounded-2xl border-2 border-dashed p-4 transition-colors ${dragOver[side] ? 'border-primary bg-primary/10' : 'border-border/60 bg-muted/20'}`} {...dropHandlers(side)}>
           {dragOver[side] && <p className="mb-2 text-sm font-semibold text-primary">{tr('dropHint')}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={() => folderInputs.current[side]?.click()}>{tr('files')}</Button>
-            <Button variant="secondary" onClick={() => zipInputs.current[side]?.click()}>{tr('zip')}</Button>
-            {'showDirectoryPicker' in window && <Button variant="outline" onClick={() => void openDirectory(side)}>{tr('directory')}</Button>}
-            {sources[side] && <Button variant="ghost" onClick={() => clearSource(side)}>{tr('clear')}</Button>}
+            <Button type="button" variant="secondary" onClick={() => folderInputs.current[side]?.click()}>{tr('files')}</Button>
+            <Button type="button" variant="secondary" onClick={() => zipInputs.current[side]?.click()}>{tr('zip')}</Button>
+            {'showDirectoryPicker' in window && <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal py-2 text-left" onClick={() => void openDirectory(side)}>{tr('directory')}</Button>}
+            {sources[side] && <Button type="button" variant="ghost" onClick={() => clearSource(side)}>{tr('clear')}</Button>}
           </div>
           <input ref={node => { folderInputs.current[side] = node; }} className="sr-only" type="file" multiple {...{ webkitdirectory: '' }} aria-label={`${tr(side)} ${tr('files')}`} onChange={event => { const files = Array.from(event.target.files ?? []); if (files.length) select(side, { kind: 'files', files }, `${files.length} ${tr('entries')}`); event.target.value = ''; }} />
           <input ref={node => { zipInputs.current[side] = node; }} className="sr-only" type="file" accept=".zip,application/zip" aria-label={`${tr(side)} ${tr('zip')}`} onChange={event => { const file = event.target.files?.[0]; if (file) select(side, { kind: 'zip', file }, file.name); event.target.value = ''; }} />

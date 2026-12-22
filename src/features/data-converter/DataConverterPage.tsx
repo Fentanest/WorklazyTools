@@ -112,9 +112,12 @@ export function DataConverterPage() {
   const [book, setBook] = useState<SpreadsheetBookData | null>(null);
   const [activeSheet, setActiveSheet] = useState("");
   const [initializationError, setInitializationError] = useState<unknown>();
+  const workerRef = useRef<Worker | undefined>(undefined);
   const parseEpoch = useRef(0);
   const outputEpoch = useRef(0);
   const sender = useMemoryHandoff();
+
+  useEffect(() => () => workerRef.current?.terminate(), []);
 
   useEffect(() => {
     const epoch = ++parseEpoch.current;
@@ -239,47 +242,78 @@ export function DataConverterPage() {
     resetForInputChange();
     if (source === "csv" && detectTabDelimited(value)) {
       setSource("tsv");
+      if (target === "tsv") setTarget("json");
       setTsvDetected(true);
     } else if (tsvDetected && !detectTabDelimited(value)) {
       setTsvDetected(false);
     }
   };
 
-  const runConvertWithTable = async (parsedTable: TableData) => {
-    const epoch = ++outputEpoch.current;
-    const derived = deriveTable(parsedTable, hiddenColumns, sort);
-    if (target === "xlsx") {
-      const bytes = await serializeXlsx(derived.headers, derived.rows);
-      if (epoch !== outputEpoch.current) return;
-      setXlsxBytes(bytes);
-      setOutput("");
-    } else {
-      const text = serializeTable(target, derived.headers, derived.rows, { align: markdownAlign, sqlTable, sqlDialect });
-      if (epoch !== outputEpoch.current) return;
-      setXlsxBytes(null);
-      setOutput(text);
-    }
-    const base = t("features:converter.summary", { rows: derived.rows.length.toLocaleString(i18n.language), columns: derived.headers.length.toLocaleString(i18n.language) });
-    setSummary([base, ...parsedTable.warnings].join(" · "));
-    setConvertedWarnings(parsedTable.warnings);
-    setError("");
-  };
-
-  const convert = async () => {
+  const convert = () => {
+    workerRef.current?.terminate();
     setBusy(true);
     setError("");
+    let worker: Worker;
     try {
-      const parsed = await parseTable(source, input, { korean, flatten });
-      setTable(parsed);
-      await runConvertWithTable(parsed);
-      setConverted(true);
+      worker = new Worker(new URL("./data-converter.worker.ts", import.meta.url), { type: "module" });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t("features:converter.workerError"));
+      setBusy(false);
+      setInitializationError(reason);
+      return;
+    }
+    workerRef.current = worker;
+    const finish = () => {
+      setBusy(false);
+      worker.terminate();
+      if (workerRef.current === worker) workerRef.current = undefined;
+    };
+    worker.onmessage = (event) => {
+      if (event.data.type === "error") {
+        setError(event.data.message);
+        setOutput("");
+        setXlsxBytes(null);
+        setConverted(false);
+      } else {
+        if (target === "xlsx" && event.data.bytes) {
+          setXlsxBytes(new Uint8Array(event.data.bytes as ArrayBuffer));
+          setOutput("");
+        } else {
+          setXlsxBytes(null);
+          setOutput(event.data.result);
+        }
+        const warnings = (event.data.warnings || []) as string[];
+        const base = t("features:converter.summary", { rows: event.data.rows.toLocaleString(i18n.language), columns: event.data.columns.toLocaleString(i18n.language) });
+        setSummary([base, ...warnings].join(" · "));
+        setConvertedWarnings(warnings);
+        setConverted(true);
+      }
+      finish();
+    };
+    worker.onerror = worker.onmessageerror = () => {
+      setError(t("common:recovery.operationFailed"));
       setOutput("");
       setXlsxBytes(null);
       setConverted(false);
-    } finally {
+      finish();
+    };
+    const selectedColumns = table ? selectedIndicesFor(table, hiddenColumns) : undefined;
+    const sortIndex = table && sort.column !== null && selectedColumns ? selectedColumns.indexOf(sort.column) : -1;
+    try {
+      worker.postMessage({
+        source,
+        target,
+        text: input,
+        language: i18n.language,
+        options: { flatten },
+        serializeOptions: { align: markdownAlign, sqlTable, sqlDialect },
+        selectedColumns,
+        sort: sortIndex >= 0 ? { column: sortIndex, direction: sort.direction } : undefined,
+      });
+    } catch (reason) {
+      worker.terminate();
+      workerRef.current = undefined;
       setBusy(false);
+      setInitializationError(reason);
     }
   };
 
@@ -382,6 +416,7 @@ export function DataConverterPage() {
     kind: "inspection",
     invalidate: () => {
       handoffEpoch.current++;
+      workerRef.current?.terminate(); workerRef.current = undefined;
       setBusy(false); setInput(""); setOutput(""); setSummary(""); setError("");
       setTable(null); setPreviewError(""); setConverted(false); setXlsxBytes(null); setBook(null);
     },
@@ -459,7 +494,7 @@ export function DataConverterPage() {
         </div>
       </UtilitySectionCard>
     </div>
-    <div className="mt-[11px]"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={() => void convert()}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
+    <div className="mt-[11px]"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={convert}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
     <UtilitySectionCard className="mt-[15px]" title={t("features:converter.previewTitle")}>
       {previewError ? <UtilityNotice kind="error" role="alert"><span>{previewError}</span></UtilityNotice>
         : !table ? <p className="text-sm text-muted-foreground">{t("features:converter.previewEmpty")}</p>

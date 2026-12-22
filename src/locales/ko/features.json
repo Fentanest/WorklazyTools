@@ -101,7 +101,7 @@
     "copyFailed": "비밀번호를 복사하지 못했습니다. 내용을 직접 선택해 복사해 주세요."
   },
   "formatter": {
-    "title": "JSON·SQL·XML·YAML 포맷터",
+    "title": "JSON · SQL · XML · YAML 포맷터",
     "description": "문법을 검사하고 읽기 좋은 들여쓰기 또는 한 줄 형식으로 정리하세요.",
     "settings": "형식과 출력 설정",
     "formatLabel": "텍스트 형식",
@@ -139,7 +139,7 @@
     "sendCompareLeft": "텍스트 비교(좌측)로 보내기",
     "sendCompareRight": "텍스트 비교(우측)로 보내기",
     "sendConverter": "표 데이터 변환기로 보내기",
-    "unescapePlaceholder": "{\\\"name\\\":\\\"Worklazy\\\"}",
+    "unescapePlaceholder": "{\"name\":\"Worklazy\"}",
     "sqlPlaceholder": "select * from tools where enabled = true",
     "xmlPlaceholder": "<tools><tool id=\"1\" /></tools>",
     "yamlPlaceholder": "name: Worklazy"
