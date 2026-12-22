@@ -350,7 +350,7 @@ export function ImagePrivacyPage() {
             <div className="flex min-w-0 items-start gap-2">
               <button
                 type="button"
-                className={`flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-xl px-1 text-left ${focusRing}`}
+                className={`flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-xl border-0 bg-transparent px-1 text-left text-foreground ${focusRing}`}
                 aria-expanded={isOpen}
                 aria-controls={detailId}
                 data-testid={`privacy-diagnostic-toggle-${index}`}
