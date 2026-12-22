@@ -94,10 +94,10 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
     assert.deepEqual(pair.groups[0].candidates[0].roles, ["before", "after"]);
   }
   for (const ext of ["yaml", "yml"]) {
-    assert.equal(acceptsFile("text-formatter", file(ext)), false);
+    assert.equal(acceptsFile("text-formatter", file(ext)), true);
     const single = await intakeFiles([file(ext)]);
     assert.equal(single.groups[0].kind, "code");
-    assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), []);
+    assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["text-formatter"]);
     const pair = await intakeFiles([file(ext), file(ext)]);
     assert.deepEqual(pair.groups[0].candidates.map(item => item.receiverId), ["text-compare"]);
     assert.deepEqual(pair.groups[0].candidates[0].roles, ["before", "after"]);

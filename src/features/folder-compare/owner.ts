@@ -1,3 +1,4 @@
+import { BlobWriter, ZipWriter } from '@zip.js/zip.js';
 import { Admission, FolderRun, fileSource, pairEntries } from './core.ts';
 import type { FolderEntry, FolderRow, FolderSource, MatchOptions } from './core.ts';
 import { directorySource, type ReadonlyDirectory } from './directory.ts';
@@ -44,6 +45,35 @@ export class FolderOwner {
     });
   }
   renames(revision: number) { return this.operation(revision, signal => renameCandidates(this.rows, this.work, signal)); }
+  /** Stream only the revised files that changed or were added into one delta archive. */
+  delta(revision: number): Promise<Blob> {
+    return this.operation(revision, async signal => {
+      const entries = this.rows
+        .filter(row => (row.pairing === 'matched' && row.content === 'different') || row.pairing === 'right-only')
+        .flatMap(row => row.right)
+        .filter(entry => !entry.directory && !entry.issue);
+      const writer = new ZipWriter(new BlobWriter('application/zip'), { useWebWorkers: false });
+      for (const entry of entries) {
+        signal.throwIfAborted();
+        const opened = entry.open(signal);
+        opened.done.catch(() => {});
+        try {
+          const stream = new ReadableStream<Uint8Array>({
+            async pull(controller) {
+              try {
+                const { value, done } = await opened.reader.read();
+                if (done) { await opened.done; controller.close(); }
+                else controller.enqueue(value);
+              } catch (error) { controller.error(error); }
+            },
+            async cancel() { await opened.close(); },
+          });
+          await writer.add(entry.rawPath, stream);
+        } finally { await opened.close(); }
+      }
+      return writer.close();
+    });
+  }
   compare(revision: number, left: SourceInput, right: SourceInput, options: MatchOptions, emit: (view: FolderView) => void): Promise<void> {
     this.revision = revision; this.cancel(); this.run.invalidate();
     const control = new AbortController(); this.controller = control; this.canceled = false;

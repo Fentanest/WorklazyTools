@@ -27,7 +27,7 @@ export const fileAccepts = {
   "text-tools": { paths: ["/tools/text-tools"], extensions: ["txt", "md", "log"], max: 1, kind: "inspection" },
   "text-merger": { paths: ["/tools/text-tools"], extensions: ["txt", "md", "log", "csv", "json", "sql"], max: 50, kind: "selection" },
   "text-compare": { paths: ["/tools/text-compare"], extensions: ["txt", "md", "log", "json", "sql", "xml", "yaml", "yml"], max: 2, kind: "inspection" },
-  "text-formatter": { paths: ["/tools/text-formatter"], extensions: ["json", "sql", "xml"], max: 1, kind: "inspection" },
+  "text-formatter": { paths: ["/tools/text-formatter"], extensions: ["json", "sql", "xml", "yaml", "yml"], max: 1, kind: "inspection" },
   "data-converter": { paths: ["/tools/data-converter"], extensions: ["json", "csv", "html", "htm"], max: 1, kind: "inspection" },
   "audio-studio": { paths: ["/tools/audio-studio"], extensions: ["mp3", "wav", "m4a", "flac", "ogg", "aac"], max: 1, kind: "inspection" },
   "folder-compare": { paths: ["/tools/folder-compare"], extensions: ["zip"], max: 2, kind: "inspection" },

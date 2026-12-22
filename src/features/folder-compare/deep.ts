@@ -8,6 +8,15 @@ export type DeepResult =
   | { kind: 'pdf'; value: import('../pdf-compare/types.ts').ComparisonResult }
   | { kind: 'word' | 'hwp'; value: import('../word-compare/wordWorkerClient.ts').WordWorkerPairResult[] };
 export const deepLimit = (kind: DeepKind) => (kind === 'text' ? 4 : 16) * 1024 ** 2;
+export function detectDeepKind(name: string): DeepKind {
+  const ext = name.toLowerCase().split('.').at(-1) ?? '';
+  if (['xlsx', 'xlsm', 'xls', 'xlsb', 'csv'].includes(ext)) return 'excel';
+  if (['docx', 'doc'].includes(ext)) return 'word';
+  if (['hwp', 'hwpx', 'hml'].includes(ext)) return 'hwp';
+  if (ext === 'pdf') return 'pdf';
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'].includes(ext)) return 'image';
+  return 'text';
+}
 /** All heavy engines are existing consumers. PDF runs here on the main thread with DOM canvas. */
 export async function compareSelected(kind: DeepKind, files: readonly [File, File], signal: AbortSignal, language: 'ko' | 'en', excel?: ExcelComparePairOptions): Promise<DeepResult> {
   signal.throwIfAborted(); if (files.some(f => f.size > deepLimit(kind))) throw new Error('selected-limit');

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compareTexts } from "../../src/features/text-compare/core.ts";
-import { literalSpans, mapText } from "../../src/features/text-compare/ignore.ts";
+import { compileRegexRules, literalSpans, mapText, regexSpans } from "../../src/features/text-compare/ignore.ts";
 import { DEFAULT_TEXT_OPTIONS as defaults } from "../../src/features/text-compare/resultTypes.ts";
 import { decodeText, encodeText } from "../../src/features/text-compare/input.ts";
 import { mergeRow, TextHistory } from "../../src/features/text-compare/session.ts";
@@ -319,4 +319,64 @@ test("moves found by the whole-chunk pass survive a later time-out", async () =>
   calls = 0;
   for (const row of result.rows) { delete row.leftMove; delete row.rightMove; }
   assert.equal(annotateMoves(result.rows, 5_000, () => 6_000), 0);
+});
+
+test("CP949/EUC-KR files fall back automatically, encode actual CP949 bytes, and reject unrepresentable characters", () => {
+  const cp949 = new Uint8Array([0xc7, 0xd1, 0xb1, 0xdb, 0x20, 0x61]); // "한글 a"
+  const auto = decodeText(cp949, "legacy.txt");
+  assert.equal(auto.text, "한글 a");
+  assert.equal(auto.encoding, "euc-kr");
+  assert.equal(auto.bom, false);
+  assert.equal(decodeText(cp949, "legacy.txt", "euc-kr").text, "한글 a");
+  assert.throws(() => decodeText(cp949, "legacy.txt", "utf-8"), /TEXT_ENCODING_INVALID/);
+  assert.throws(() => decodeText(new Uint8Array([0xff, 0xaa]), "bad.txt"), /TEXT_ENCODING_INVALID/);
+
+  // Real CP949 round-trip: ASCII + Hangul + Hanja + extended UHC CP949 ("뷁", "똠", "갂").
+  const expectedExtended = new Uint8Array([
+    0xc7, 0xd1, // 한
+    0xb1, 0xdb, // 글
+    0x20,       // ' '
+    0xf9, 0xdb, // 韓
+    0xd9, 0xfe, // 文
+    0x20,       // ' '
+    0x94, 0xee, // 뷁 (CP949 UHC)
+    0x8c, 0x63, // 똠 (CP949 UHC)
+    0x81, 0x41, // 갂 (CP949 UHC)
+    0x20, 0x41, 0x5a, // " AZ"
+  ]);
+  const extendedText = "한글 韓文 뷁똠갂 AZ";
+  const encodedCp949 = encodeText(extendedText, "euc-kr", false);
+  assert.deepEqual(encodedCp949, expectedExtended);
+  const decodedExtended = decodeText(encodedCp949, "uhc.txt");
+  assert.equal(decodedExtended.encoding, "euc-kr");
+  assert.equal(decodedExtended.text, extendedText);
+  assert.deepEqual(encodeText(auto.text, "euc-kr", false), cp949);
+
+  // Characters outside CP949 (e.g. emoji) must be rejected instead of silently saved as UTF-8.
+  assert.throws(() => encodeText("한글 😀", "euc-kr", false), /TEXT_ENCODING_UNREPRESENTABLE/);
+
+  assert.equal(decodeText(encodeText(auto.text, "utf-8", true), "bom.txt").bom, true);
+  assert.equal(new TextDecoder("utf-8", { ignoreBOM: true }).decode(encodeText(auto.text, "utf-8", true)), "\ufeff한글 a");
+});
+
+test("regex ignore rules match against original text and drive comparison provenance", () => {
+  const options = { ...defaults, ignoreRegex: true, ignoreRules: ["\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}", "^\\s*$"] };
+  assert.deepEqual(regexSpans("2026-12-23T01:02:03 keep\n\n", options.ignoreRules), [{ start: 0, end: 19, rules: [0] }, { start: 25, end: 26, rules: [1] }]);
+  const result = compareTexts("2026-12-23T01:02:03 same\n", "2026-12-24T09:00:00 same\n", options);
+  assert.equal(result.counts.changed, 0);
+  assert.equal(result.rows.map(row => row.left?.raw ?? "").join(""), "2026-12-23T01:02:03 same\n");
+  assert.equal(result.provenance.rules.length, 2);
+  assert.deepEqual(result.rows[0].leftMarks.filter(mark => mark.kind === "ignored").map(mark => mark.ruleIds), [[0]]);
+});
+
+test("regex ignore rules reject nested quantifiers and invalid syntax without hanging on zero-length matches", () => {
+  for (const rule of ["(a+)+", "([a-z]+)*", "(.*a){2,}"]) {
+    assert.throws(() => compileRegexRules([rule]), /IGNORE_REGEX_UNSAFE/, rule);
+  }
+  assert.throws(() => compileRegexRules(["[unclosed"]), /IGNORE_REGEX_INVALID/);
+  assert.throws(() => compileRegexRules([""]), /IGNORE_RULE_INVALID/);
+  assert.ok(compileRegexRules(["\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}", "(?:\\d{2}-)+", "^\\s*$"]).length === 3);
+  const result = compareTexts("ab", "ab", { ...defaults, ignoreRegex: true, ignoreRules: ["(?=a)"] });
+  assert.equal(result.counts.changed, 0);
+  assert.equal(result.rows.map(row => row.left?.raw ?? "").join(""), "ab");
 });
