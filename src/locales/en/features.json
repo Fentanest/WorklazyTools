@@ -561,7 +561,8 @@
     "amountHintMillion": "{{value}}M KRW",
     "amountHintThousand": "{{value}}K KRW",
     "amountHintWon": "{{value}} KRW",
-    "yearsUnit": "{{years}} yr"
+    "yearsUnit": "{{years}} yr",
+    "severanceOptionLabel": "Severance separate or included option"
   },
   "imagePrivacy": {
     "title": "Photo Metadata Remover",

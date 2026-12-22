@@ -554,7 +554,8 @@
     "amountHintMillion": "{{value}}M KRW",
     "amountHintThousand": "{{value}}K KRW",
     "amountHintWon": "{{value}}원",
-    "yearsUnit": "{{years}}년"
+    "yearsUnit": "{{years}}년",
+    "severanceOptionLabel": "퇴직금 별도·포함 선택"
   },
   "imagePrivacy": {
     "title": "사진 메타데이터 제거",

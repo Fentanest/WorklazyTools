@@ -44,7 +44,7 @@ export function WorkLeaveBalance({ grantedDays, hire, language }: { grantedDays:
       <div><dt>{t("work.grantedLeave")}</dt><dd data-testid="work-granted-leave">{formatDays(balance.grantedDays, language, t as unknown as (key: string, options?: Record<string, unknown>) => string)}</dd></div>
       <div><dt>{t("work.remainingLeave")}</dt><dd data-testid="work-remaining-leave">{formatDays(balance.remainingDays, language, t as unknown as (key: string, options?: Record<string, unknown>) => string)}</dd></div>
     </dl>
-    {balance.excessDays > 0 && <p className="work-field-error" data-testid="work-excess-leave">{t("work.excessLeave", { days: formatDays(balance.excessDays, language, t as unknown as (key: string, options?: Record<string, unknown>) => string) })}</p>}
+    {balance.excessDays > 0 && <p className="work-field-error" data-testid="work-excess-leave">{t("work.excessLeave", { days: new Intl.NumberFormat(language === "en" ? "en-US" : "ko-KR", { maximumFractionDigits: 2 }).format(balance.excessDays) })}</p>}
     <div className="work-leave-fields">
       <div className="work-date-field">
         <label htmlFor="work-used-leave">{t("work.usedLeave")}</label>

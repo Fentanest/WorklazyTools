@@ -18,11 +18,9 @@ import {
 import { localIsoDate } from "../../utils/date";
 import {
   calculateNetPayDetailed,
-  calculateRetirementTax,
   calculateSeveranceDetailed,
   calculateThreeMonthDays,
   calculateWeeklyPayDetailed,
-  PAYROLL_ANNUAL_PRESETS,
   PAYROLL_SALARY_TABLE_BRACKETS,
   PAYROLL_STANDARD,
   parsePayrollQuery,
@@ -366,12 +364,12 @@ export function PayrollCalculatorPage() {
           <AmountInput label={t("payroll.hourlyWage")} value={wage} onChange={setWage} suffix={t("payroll.won")} testId="payroll-weekly-wage" allowDecimal />
           <PlainNumberInput label={t("payroll.overtimeHours")} value={overtimeHours} onChange={setOvertimeHours} suffix={t("payroll.hours")} testId="payroll-overtime-hours" step="0.01" allowDecimal />
         </div>
-        <p className="mt-3 text-xs text-muted-foreground" data-testid="payroll-minimum-wage-notice">{t("payroll.minimumWageNotice", { wage: won.format(PAYROLL_STANDARD.minimumWage2026), monthly: won.format(PAYROLL_STANDARD.minimumWage2026Monthly) })}</p>
+        <p className="mt-3 text-xs text-muted-foreground" data-testid="payroll-minimum-wage-notice">{t("payroll.minimumWageNotice", { wage: formatNumber(PAYROLL_STANDARD.minimumWage2026, language), monthly: formatNumber(PAYROLL_STANDARD.minimumWage2026Monthly, language) })}</p>
         {wage < PAYROLL_STANDARD.minimumWage2026 && <UtilityNotice className="mt-3" kind="warning" data-testid="payroll-minimum-wage-warning" actions={
           <Button variant="secondary" size="sm" className={chipClassName} data-testid="payroll-apply-minimum-wage" onClick={() => setWage(PAYROLL_STANDARD.minimumWage2026)}>
-            {t("payroll.applyMinimumWage", { wage: won.format(PAYROLL_STANDARD.minimumWage2026) })}
+            {t("payroll.applyMinimumWage", { wage: formatNumber(PAYROLL_STANDARD.minimumWage2026, language) })}
           </Button>
-        }>{t("payroll.minimumWageWarning", { wage: won.format(wage), minimum: won.format(PAYROLL_STANDARD.minimumWage2026) })}</UtilityNotice>}
+        }>{t("payroll.minimumWageWarning", { wage: formatNumber(wage, language, 2), minimum: formatNumber(PAYROLL_STANDARD.minimumWage2026, language) })}</UtilityNotice>}
         <div className="mt-4" data-testid="payroll-workplace-size">
           <p className="mb-1 text-xs font-bold text-muted-foreground">{t("payroll.workplaceSize")}</p>
           <SegmentedControl value={workplaceSize} onChange={setWorkplaceSize} label={t("payroll.workplaceSize")} options={[
@@ -408,7 +406,7 @@ export function PayrollCalculatorPage() {
           ]} />
         </div>
         <div className="mb-3" data-testid="payroll-severance-included">
-          <SegmentedControl value={severanceIncluded ? "included" : "separate"} onChange={(value) => handleSeveranceIncludedChange(value === "included")} label={t("payroll.payBasisLabel")} options={[
+          <SegmentedControl value={severanceIncluded ? "included" : "separate"} onChange={(value) => handleSeveranceIncludedChange(value === "included")} label={t("payroll.severanceOptionLabel")} options={[
             { value: "separate", label: t("payroll.severanceSeparate") },
             { value: "included", label: t("payroll.severanceIncluded") },
           ]} />
@@ -519,6 +517,11 @@ export function PayrollCalculatorPage() {
         {severance.ordinaryWageApplied && <UtilityNotice className="mb-[15px]" kind="warning" data-testid="payroll-ordinary-wage-notice">{t("payroll.ordinaryWageApplied", { wage: won.format(severance.dailyOrdinaryWage) })}</UtilityNotice>}
         <PayrollHero icon={<Landmark />} value={won.format(severance.tax.netSeverance)} label={severance.eligible ? t("payroll.severanceNetPayLabel") : t("payroll.severanceIneligible")} />
         <UtilitySectionCard title={t("payroll.severanceDetailTitle")}>
+          <div className="mb-3 grid grid-cols-3 gap-3 max-[620px]:grid-cols-1" data-testid="payroll-severance-summary">
+            <MetricCard label={t("payroll.grossSeverance")} value={won.format(severance.severance)} />
+            <MetricCard label={t("payroll.totalTax")} value={won.format(severance.tax.totalTax)} />
+            <MetricCard label={t("payroll.severanceNetPayLabel")} value={won.format(severance.tax.netSeverance)} />
+          </div>
           <dl className="m-0" data-testid="payroll-severance-detail">
             <Row label={t("payroll.grossSeverance")} value={severance.severance} formatter={won} />
             <Row label={t("payroll.averageDailyWage")} value={severance.averageDailyWage} formatter={won} />
@@ -543,7 +546,7 @@ export function PayrollCalculatorPage() {
       <p>
         <strong className="block">{t("payroll.standard", { date: PAYROLL_STANDARD.effectiveDate })}</strong>
         <span className="mt-1 block text-xs text-muted-foreground">{t("payroll.rates", { pension: formatRate(PAYROLL_STANDARD.pensionEmployeeRate), health: formatRate(PAYROLL_STANDARD.healthEmployeeRate), care: formatRate(PAYROLL_STANDARD.longTermCareToHealthRate), employment: formatRate(PAYROLL_STANDARD.employmentEmployeeRate) })}</span>
-        <span className="mt-1 block text-xs text-muted-foreground">{t("payroll.minimumWageNotice", { wage: won.format(PAYROLL_STANDARD.minimumWage2026), monthly: won.format(PAYROLL_STANDARD.minimumWage2026Monthly) })}</span>
+        <span className="mt-1 block text-xs text-muted-foreground">{t("payroll.minimumWageNotice", { wage: formatNumber(PAYROLL_STANDARD.minimumWage2026, language), monthly: formatNumber(PAYROLL_STANDARD.minimumWage2026Monthly, language) })}</span>
         <span className="mt-1 block text-xs text-muted-foreground">{t("payroll.estimateNotice")}</span>
       </p>
     </UtilityNotice>
