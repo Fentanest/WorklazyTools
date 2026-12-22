@@ -45,6 +45,18 @@ interface ItemGeometry {
   rect: MaskRect;
   baseline: number;
   fontHeight: number;
+  ox: number;
+  oy: number;
+  ax: number;
+  ay: number;
+  hx: number;
+  hy: number;
+  dirX: number;
+  dirY: number;
+  advanceLen: number;
+  fontHeightPx: number;
+  viewportWidth: number;
+  viewportHeight: number;
 }
 
 interface LineEntry {
@@ -67,10 +79,18 @@ interface PatternMatch {
 }
 
 const CATEGORY_PRIORITY: Record<PiiCategory, number> = { rrn: 0, phone: 1, email: 2, financial: 3 };
-const PAD_X = 0.004;
-const PAD_Y = 0.003;
 const LINE_TOLERANCE = 0.6;
 const SPACE_WIDTH_RATIO = 0.3;
+const ASCENDER_RATIO = 1.05;
+const DESCENDER_RATIO = -0.25;
+const INTERIOR_SPLIT_MARGIN_RATIO = 0.35;
+const PAD_ALONG_RATIO = 0.12;
+const PAD_ALONG_MIN_PX = 1.5;
+const PAD_CROSS_RATIO = 0.05;
+const PAD_CROSS_MIN_PX = 0.5;
+const NARROW_GLYPHS = new Set(['i', 'j', 'l', 'I', "'", '|']);
+const HALF_WIDTH_GLYPHS = new Set([' ', '.', ',', ':', ';', '!', '"', '(', ')', '[', ']', '/', '-', 'f', 't', 'r']);
+const WIDE_GLYPHS = new Set(['@', 'W', 'M', 'm', '%']);
 
 const RRN_SHAPE = /^\d{6}-[1-8]\d{6}$/;
 const RRN_PATTERN = /(?<!\d)(\d{6}-[1-8]\d{6})(?!\d)/g;
@@ -102,23 +122,40 @@ export function textItemGeometry(item: PdfTextItem, viewport: PdfViewportLike): 
   // the font scale from the composed matrix so they are not scaled twice.
   const ux = scaleX > 0 ? item.width / scaleX : 0;
   const uy = scaleY > 0 ? item.height / scaleY : 0;
-  const vx = ux * combined[0], vy = ux * combined[1];
+  const ax = ux * combined[0], ay = ux * combined[1];
   // PDF +Y is the glyph ascender direction; viewport.transform flips PDF Y-up
   // into canvas Y-down, so +uy * combined[2..3] points toward the top of the glyph.
   const hx = uy * combined[2], hy = uy * combined[3];
   // Descenders (g/p/y) extend opposite the ascender from the baseline.
   const dx = -0.2 * hx, dy = -0.2 * hy;
   const ox = combined[4], oy = combined[5];
-  const xs = [ox, ox + vx, ox + hx, ox + vx + hx, ox + dx, ox + vx + dx];
-  const ys = [oy, oy + vy, oy + hy, oy + vy + hy, oy + dy, oy + vy + dy];
+  const xs = [ox, ox + ax, ox + hx, ox + ax + hx, ox + dx, ox + ax + dx];
+  const ys = [oy, oy + ay, oy + hy, oy + ay + hy, oy + dy, oy + ay + dy];
   const x0 = Math.min(...xs) / viewport.width;
   const x1 = Math.max(...xs) / viewport.width;
   const y0 = Math.min(...ys) / viewport.height;
   const y1 = Math.max(...ys) / viewport.height;
+  const advanceLen = Math.hypot(ax, ay);
+  const basisLen = Math.hypot(combined[0], combined[1]);
+  const dirX = advanceLen > 0 ? ax / advanceLen : (basisLen > 0 ? combined[0] / basisLen : 1);
+  const dirY = advanceLen > 0 ? ay / advanceLen : (basisLen > 0 ? combined[1] / basisLen : 0);
+  const fontHeightPx = Math.hypot(hx, hy);
   return {
     rect: { x: clampUnit(x0), y: clampUnit(y0), w: Math.max(0, Math.min(1 - clampUnit(x0), x1 - x0)), h: Math.max(0, Math.min(1 - clampUnit(y0), y1 - y0)) },
     baseline: oy / viewport.height,
-    fontHeight: Math.abs(uy) * Math.hypot(combined[2], combined[3]) / viewport.height,
+    fontHeight: fontHeightPx / viewport.height,
+    ox,
+    oy,
+    ax,
+    ay,
+    hx,
+    hy,
+    dirX,
+    dirY,
+    advanceLen,
+    fontHeightPx,
+    viewportWidth: viewport.width,
+    viewportHeight: viewport.height,
   };
 }
 
@@ -224,15 +261,74 @@ function collectMatches(text: string, strictRrn: boolean): PatternMatch[] {
   return accepted;
 }
 
+function charWidthWeight(ch: string): number {
+  const cp = ch.codePointAt(0) ?? 0;
+  // Hangul, CJK ideographs, and fullwidth forms are ~1.8x-2.0x a tabular digit.
+  if (
+    (cp >= 0x1100 && cp <= 0x11FF) ||
+    (cp >= 0x3000 && cp <= 0x9FFF) ||
+    (cp >= 0xAC00 && cp <= 0xD7AF) ||
+    (cp >= 0xF900 && cp <= 0xFAFF) ||
+    (cp >= 0xFF01 && cp <= 0xFF60) ||
+    (cp >= 0xFFE0 && cp <= 0xFFE6)
+  )
+    return 2.0;
+  if (WIDE_GLYPHS.has(ch))
+    return 1.5;
+  if (ch === 'w')
+    return 1.3;
+  if (NARROW_GLYPHS.has(ch))
+    return 0.45;
+  if (HALF_WIDTH_GLYPHS.has(ch))
+    return 0.55;
+  if (ch >= 'A' && ch <= 'Z')
+    return 1.15;
+  return 1.0;
+}
+
+function weightedSubstringFraction(text: string, from: number, to: number): [number, number] {
+  let total = 0;
+  let beforeStart = 0;
+  let beforeEnd = 0;
+  for (let i = 0; i < text.length; i++) {
+    const weight = charWidthWeight(text[i]);
+    if (i < from)
+      beforeStart += weight;
+    if (i < to)
+      beforeEnd += weight;
+    total += weight;
+  }
+  if (total <= 0)
+    return [0, 1];
+  return [beforeStart / total, beforeEnd / total];
+}
+
+function orientationBucket(dirX: number, dirY: number): number {
+  const angle = Math.atan2(dirY, dirX);
+  const normalized = angle < 0 ? angle + Math.PI * 2 : angle;
+  return Math.round(normalized / (Math.PI / 12)) % 24;
+}
+
+function alongCoordinate(geom: ItemGeometry, dirX = geom.dirX, dirY = geom.dirY): number {
+  return geom.ox * dirX + geom.oy * dirY;
+}
+
+function acrossCoordinate(geom: ItemGeometry, dirX = geom.dirX, dirY = geom.dirY): number {
+  return geom.ox * -dirY + geom.oy * dirX;
+}
+
 function buildLineSegments(line: readonly LineEntry[]): { text: string; segments: TextSegment[] } {
   let text = '';
   const segments: TextSegment[] = [];
+  const ref = line[0]?.geometry;
   for (let i = 0; i < line.length; i++) {
     const entry = line[i];
-    if (i > 0) {
-      const previous = line[i - 1];
-      const gap = entry.geometry.rect.x - (previous.geometry.rect.x + previous.geometry.rect.w);
-      const spaceWidth = Math.max(previous.geometry.fontHeight, entry.geometry.fontHeight) * SPACE_WIDTH_RATIO;
+    if (i > 0 && ref) {
+      const previous = line[i - 1].geometry;
+      const prevEndAlong = (previous.ox + previous.ax) * ref.dirX + (previous.oy + previous.ay) * ref.dirY;
+      const curStartAlong = alongCoordinate(entry.geometry, ref.dirX, ref.dirY);
+      const gap = curStartAlong - prevEndAlong;
+      const spaceWidth = Math.max(previous.fontHeightPx, entry.geometry.fontHeightPx) * SPACE_WIDTH_RATIO;
       if (gap > spaceWidth)
         text += ' ';
     }
@@ -245,48 +341,81 @@ function buildLineSegments(line: readonly LineEntry[]): { text: string; segments
 
 function matchRect(match: PatternMatch, line: readonly LineEntry[], segments: readonly TextSegment[]): MaskRect | null {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  let fontHeight = 0;
   let parts = 0;
   for (const segment of segments) {
     if (segment.end <= match.start || segment.start >= match.end)
       continue;
-    const rect = line[segment.entryIndex].geometry.rect;
+    const geom = line[segment.entryIndex].geometry;
+    const len = segment.text.length;
     const from = Math.max(0, match.start - segment.start);
-    const to = Math.min(segment.text.length, match.end - segment.start);
-    const left = segment.text.length > 0 ? rect.x + (from / segment.text.length) * rect.w : rect.x;
-    const right = segment.text.length > 0 ? rect.x + (to / segment.text.length) * rect.w : rect.x + rect.w;
-    x0 = Math.min(x0, left);
-    x1 = Math.max(x1, right);
-    y0 = Math.min(y0, rect.y);
-    y1 = Math.max(y1, rect.y + rect.h);
-    fontHeight = Math.max(fontHeight, line[segment.entryIndex].geometry.fontHeight);
+    const to = Math.min(len, match.end - segment.start);
+    const rawStartFrac = len > 0 ? from / len : 0;
+    const rawEndFrac = len > 0 ? to / len : 1;
+    const [weightedStartFrac, weightedEndFrac] = weightedSubstringFraction(segment.text, from, to);
+    // Compensate for font kerning / glyph width delta at interior substring boundaries while staying within [0, 1].
+    const interiorMargin = geom.advanceLen > 0 ? (geom.fontHeightPx * INTERIOR_SPLIT_MARGIN_RATIO) / geom.advanceLen : 0;
+    const startFrac = clampUnit(Math.min(rawStartFrac, weightedStartFrac) - (from > 0 ? interiorMargin : 0));
+    const endFrac = clampUnit(Math.max(rawEndFrac, weightedEndFrac) + (to < len ? interiorMargin : 0));
+    const padAlong = Math.max(PAD_ALONG_MIN_PX, geom.fontHeightPx * PAD_ALONG_RATIO);
+    const padCross = Math.max(PAD_CROSS_MIN_PX, geom.fontHeightPx * PAD_CROSS_RATIO);
+    const upX = geom.fontHeightPx > 0 ? geom.hx / geom.fontHeightPx : -geom.dirY;
+    const upY = geom.fontHeightPx > 0 ? geom.hy / geom.fontHeightPx : geom.dirX;
+
+    for (const [f, alongPad] of [[startFrac, -padAlong], [endFrac, padAlong]] as const) {
+      for (const [d, crossPad] of [[DESCENDER_RATIO, -padCross], [ASCENDER_RATIO, padCross]] as const) {
+        const px = geom.ox + f * geom.ax + alongPad * geom.dirX + d * geom.hx + crossPad * upX;
+        const py = geom.oy + f * geom.ay + alongPad * geom.dirY + d * geom.hy + crossPad * upY;
+        const nx = px / geom.viewportWidth;
+        const ny = py / geom.viewportHeight;
+        x0 = Math.min(x0, nx);
+        x1 = Math.max(x1, nx);
+        y0 = Math.min(y0, ny);
+        y1 = Math.max(y1, ny);
+      }
+    }
     parts++;
   }
   if (parts === 0)
     return null;
-  const padX = Math.max(PAD_X, fontHeight * 0.12);
-  const padY = Math.max(PAD_Y, fontHeight * 0.12);
-  const left = clampUnit(x0 - padX);
-  const top = clampUnit(y0 - padY);
-  const right = clampUnit(x1 + padX);
-  const bottom = clampUnit(y1 + padY);
+  const left = clampUnit(x0);
+  const top = clampUnit(y0);
+  const right = clampUnit(x1);
+  const bottom = clampUnit(y1);
   return { x: left, y: top, w: Math.max(Number.EPSILON, right - left), h: Math.max(Number.EPSILON, bottom - top) };
 }
 
 function splitLines(entries: readonly LineEntry[]): LineEntry[][] {
-  const sorted = [...entries].sort((a, b) => a.geometry.baseline - b.geometry.baseline || a.geometry.rect.x - b.geometry.rect.x);
+  const sorted = [...entries].sort((a, b) => {
+    const bucketDiff = orientationBucket(a.geometry.dirX, a.geometry.dirY) - orientationBucket(b.geometry.dirX, b.geometry.dirY);
+    if (bucketDiff !== 0)
+      return bucketDiff;
+    const acrossDiff = acrossCoordinate(a.geometry) - acrossCoordinate(b.geometry);
+    if (Math.abs(acrossDiff) > 1e-6)
+      return acrossDiff;
+    return alongCoordinate(a.geometry) - alongCoordinate(b.geometry);
+  });
   const lines: LineEntry[][] = [];
   let current: LineEntry[] = [];
+  const flush = () => {
+    if (current.length === 0)
+      return;
+    const ref = current[0].geometry;
+    lines.push(current.sort((a, b) => alongCoordinate(a.geometry, ref.dirX, ref.dirY) - alongCoordinate(b.geometry, ref.dirX, ref.dirY)));
+    current = [];
+  };
   for (const entry of sorted) {
     const reference = current[0];
-    if (reference && Math.abs(entry.geometry.baseline - reference.geometry.baseline) > LINE_TOLERANCE * Math.max(entry.geometry.fontHeight, reference.geometry.fontHeight)) {
-      lines.push(current.sort((a, b) => a.geometry.rect.x - b.geometry.rect.x));
-      current = [];
+    if (reference) {
+      const ref = reference.geometry;
+      const dot = entry.geometry.dirX * ref.dirX + entry.geometry.dirY * ref.dirY;
+      const acrossDelta = Math.abs(acrossCoordinate(entry.geometry, ref.dirX, ref.dirY) - acrossCoordinate(ref, ref.dirX, ref.dirY));
+      const tolerance = LINE_TOLERANCE * Math.max(entry.geometry.fontHeightPx, ref.fontHeightPx);
+      if (dot < 0.95 || acrossDelta > tolerance)
+        flush();
     }
     current.push(entry);
   }
-  if (current.length)
-    lines.push(current.sort((a, b) => a.geometry.rect.x - b.geometry.rect.x));
+  flush();
   return lines;
 }
 

@@ -166,3 +166,145 @@ test('identical coordinates on different pages are tracked per page, not globall
   assert.equal(maskExists(history.present[first.pageIndex] ?? [], first.rect), true);
   assert.equal(maskExists(history.present[second.pageIndex] ?? [], second.rect), false);
 });
+
+test('real PDF label+PII substrings are 100% covered (0pt exposure) across 0/90/180/270-degree rotations', async () => {
+  const { PDFDocument, StandardFonts, degrees } = await import('pdf-lib');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const cases = [
+    { text: 'RRN: 900101-1234567', pii: '900101-1234567', category: 'rrn', y: 500 },
+    { text: 'Phone: 010-1234-5678', pii: '010-1234-5678', category: 'phone', y: 460 },
+    { text: 'Email: user@example.com', pii: 'user@example.com', category: 'email', y: 420 },
+    { text: 'Card: 4532-1234-5678-9014', pii: '4532-1234-5678-9014', category: 'financial', y: 380 },
+  ] as const;
+  const x = 60;
+  const fontSize = 12;
+
+  for (const rotation of [0, 90, 180, 270]) {
+    const source = await PDFDocument.create();
+    const font = await source.embedFont(StandardFonts.Helvetica);
+    const pdfPage = source.addPage([595, 842]);
+    if (rotation !== 0)
+      pdfPage.setRotation(degrees(rotation));
+    for (const entry of cases)
+      pdfPage.drawText(entry.text, { x, y: entry.y, size: fontSize, font });
+
+    const doc = await pdfjs.getDocument({
+      data: await source.save(),
+      useWorkerFetch: false,
+      isEvalSupported: false,
+      verbosity: 0,
+      standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+    }).promise;
+    try {
+      const realPage = await doc.getPage(1);
+      const vp = realPage.getViewport({ scale: 1 });
+      const content = await realPage.getTextContent();
+      const items = content.items
+        .filter((entry): entry is Extract<typeof entry, { str: string }> => 'str' in entry)
+        .map(entry => ({
+          str: entry.str,
+          transform: entry.transform as Matrix6,
+          width: entry.width,
+          height: entry.height,
+        }));
+      const scan = detectPiiFromPages([
+        { viewport: { transform: vp.transform as unknown as Matrix6, width: vp.width, height: vp.height }, items },
+      ]);
+      assert.equal(scan.suggestions.length, cases.length, `rotation ${rotation}: expected ${cases.length} suggestions`);
+
+      const [a, b, c, d, e, f] = vp.transform;
+      for (const entry of cases) {
+        const hit = scan.suggestions.find(suggestion => suggestion.category === entry.category);
+        assert.equal(Boolean(hit), true, `rotation ${rotation}: missing ${entry.category}`);
+        const rect = hit!.rect;
+        const from = entry.text.indexOf(entry.pii);
+        const startOffset = font.widthOfTextAtSize(entry.text.slice(0, from), fontSize);
+        const subWidth = font.widthOfTextAtSize(entry.pii, fontSize);
+        const corners = [
+          [x + startOffset, entry.y - 0.2 * fontSize],
+          [x + startOffset + subWidth, entry.y - 0.2 * fontSize],
+          [x + startOffset, entry.y + fontSize],
+          [x + startOffset + subWidth, entry.y + fontSize],
+        ].map(([px, py]) => [(a * px + c * py + e) / vp.width, (b * px + d * py + f) / vp.height]);
+        const targetX0 = Math.min(...corners.map(pt => pt[0]));
+        const targetX1 = Math.max(...corners.map(pt => pt[0]));
+        const targetY0 = Math.min(...corners.map(pt => pt[1]));
+        const targetY1 = Math.max(...corners.map(pt => pt[1]));
+
+        assert.equal(
+          rect.x <= targetX0,
+          true,
+          `rot ${rotation} ${entry.category}: left exposed by ${((rect.x - targetX0) * vp.width).toFixed(2)}pt`,
+        );
+        assert.equal(
+          rect.x + rect.w >= targetX1,
+          true,
+          `rot ${rotation} ${entry.category}: right exposed by ${((targetX1 - (rect.x + rect.w)) * vp.width).toFixed(2)}pt`,
+        );
+        assert.equal(
+          rect.y <= targetY0,
+          true,
+          `rot ${rotation} ${entry.category}: top exposed by ${((rect.y - targetY0) * vp.height).toFixed(2)}pt`,
+        );
+        assert.equal(
+          rect.y + rect.h >= targetY1,
+          true,
+          `rot ${rotation} ${entry.category}: bottom exposed by ${((targetY1 - (rect.y + rect.h)) * vp.height).toFixed(2)}pt`,
+        );
+      }
+      await realPage.cleanup();
+    }
+    finally {
+      await doc._transport.destroy();
+    }
+  }
+});
+
+test('split text items join along text advance direction on rotated 90/180/270-degree pages', async () => {
+  const { PDFDocument, StandardFonts, degrees } = await import('pdf-lib');
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  for (const rotation of [90, 180, 270]) {
+    const source = await PDFDocument.create();
+    const regular = await source.embedFont(StandardFonts.Helvetica);
+    const bold = await source.embedFont(StandardFonts.HelveticaBold);
+    const pdfPage = source.addPage([400, 200]);
+    pdfPage.setRotation(degrees(rotation));
+    const part1 = '010-';
+    const part2 = '1234-5678';
+    const part1Width = regular.widthOfTextAtSize(part1, 12);
+    pdfPage.drawText(part1, { x: 50, y: 120, size: 12, font: regular });
+    pdfPage.drawText(part2, { x: 50 + part1Width, y: 120, size: 12, font: bold });
+
+    const doc = await pdfjs.getDocument({
+      data: await source.save(),
+      useWorkerFetch: false,
+      isEvalSupported: false,
+      verbosity: 0,
+      standardFontDataUrl: new URL('../../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).href,
+    }).promise;
+    try {
+      const realPage = await doc.getPage(1);
+      const vp = realPage.getViewport({ scale: 1 });
+      const content = await realPage.getTextContent();
+      const items = content.items
+        .filter((entry): entry is Extract<typeof entry, { str: string }> => 'str' in entry && entry.str.length > 0)
+        .map(entry => ({
+          str: entry.str,
+          transform: entry.transform as Matrix6,
+          width: entry.width,
+          height: entry.height,
+        }));
+      assert.equal(items.length >= 2, true, `rotation ${rotation}: expected PDF.js to emit separate text items`);
+      const scan = detectPiiFromPages([
+        { viewport: { transform: vp.transform as unknown as Matrix6, width: vp.width, height: vp.height }, items },
+      ]);
+      assert.equal(scan.suggestions.length, 1, `rotation ${rotation}: split phone item must merge into 1 suggestion`);
+      assert.equal(scan.suggestions[0].category, 'phone');
+      assert.equal(scan.suggestions[0].maskedPreview, '010-****-5678');
+      await realPage.cleanup();
+    }
+    finally {
+      await doc._transport.destroy();
+    }
+  }
+});
