@@ -3700,7 +3700,33 @@
       "not-ready": "The isolated document tools could not be prepared. Reload the page.",
       "invalid-name": "Enter a safe PDF or PNG file name."
     },
-    "fallbackNotice": "The file processing engine could not be initialized in the current environment. File selection is disabled, but you can view the usage guide and precautions below."
+    "fallbackNotice": "The file processing engine could not be initialized in the current environment. File selection is disabled, but you can view the usage guide and precautions below.",
+    "pii": {
+      "title": "Find private information",
+      "description": "Find private-information patterns in text PDFs and show them as a review list. Nothing is redacted automatically; review each suggestion before adding a mask.",
+      "scan": "Find private information",
+      "scanning": "Scanning for private-information patterns…",
+      "reviewNotice": "These are review suggestions. Only the items you select are added as masks after you confirm; nothing is redacted until then.",
+      "imageOnly": "Image documents have no text layer, so automatic detection is unavailable. Draw the areas to cover manually.",
+      "noTextLayer": "This document has no text layer (for example, a scanned PDF). Draw the areas to cover manually.",
+      "none": "No private-information patterns were detected automatically. Add any needed areas manually.",
+      "summary": "RRN {{rrn}} · Phone {{phone}} · Email {{email}} · Card/Account {{financial}}",
+      "categoryAll": "All",
+      "categoryRrn": "RRN",
+      "categoryPhone": "Phone",
+      "categoryEmail": "Email",
+      "categoryFinancial": "Card/Account",
+      "strict": "Strict legacy RRN checksum",
+      "selectAll": "Select all",
+      "clearSelection": "Clear selection",
+      "selectCategory": "Select all {{category}}",
+      "listLabel": "Private-information review suggestions",
+      "itemAria": "{{category}} {{preview}} · page {{page}}",
+      "page": "Page {{page}}",
+      "added": "Added",
+      "apply": "Add {{count}} selected mask(s)",
+      "keyboardHelp": "Use Up/Down arrows to move, Enter to jump to the page and highlight, Space to toggle selection"
+    }
   },
   "documentGenerator": {
     "handoffTemplateOnly": "The template opened, but the data files could not be opened. Select the data files again.",

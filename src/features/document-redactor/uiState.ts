@@ -30,5 +30,12 @@ export function clientDelta(dx: number, dy: number, rect: Pick<DOMRect, 'width'|
   return { x: rect.width ? dx / rect.width : 0, y: rect.height ? dy / rect.height : 0 };
 }
 
+export const PII_MASK_EPSILON = 0.002;
+export function maskExists(masks: readonly MaskRect[], candidate: MaskRect, epsilon = PII_MASK_EPSILON): boolean {
+  return masks.some(mask =>
+    Math.abs(mask.x - candidate.x) <= epsilon && Math.abs(mask.y - candidate.y) <= epsilon &&
+    Math.abs(mask.w - candidate.w) <= epsilon && Math.abs(mask.h - candidate.h) <= epsilon);
+}
+
 export const countMasks = (masks: MasksByPage) => Object.values(masks).reduce((sum, page) => sum + page.length, 0);
 export const unmaskedPages = (masks: MasksByPage, pages: number) => Array.from({ length: pages }, (_, i) => i).filter(i => !(masks[i]?.length));
