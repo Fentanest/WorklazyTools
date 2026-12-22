@@ -299,6 +299,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
           progress.start(t("audio.record.decoding"));
           try {
             const recorded = await decodeAudioBlob(blob);
+            if (unmountedRef.current) return;
             applyRecordedDocument(recorded);
           } catch (error) {
             progress.fail(toAudioError(error, t));
@@ -487,6 +488,8 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
         const audioBuffer = audioContext.createBuffer(document.channels.length, document.length, document.sampleRate);
         document.channels.forEach((channel, index) => audioBuffer.getChannelData(index).set(channel));
         media.buffer = audioBuffer;
+        wavesurfer.setTime(0);
+        setCurrentTime(0);
       } catch (error) {
         if (isExpectedMediaAbort(error)) return;
         setAudioFailure(t("audio.status.waveDisplay"));
@@ -578,6 +581,17 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       progress.fail(t("audio.status.unsupported"));
       return;
     }
+    const currentDocument = documentRef.current;
+    const seedClip: AudioClipItem | undefined = clips.length === 0 && currentDocument && supported.length === 1
+      ? {
+          id: `clip-${++clipIdRef.current}`,
+          name: currentDocument.sourceName,
+          channels: currentDocument.channels,
+          sampleRate: currentDocument.sampleRate,
+          length: currentDocument.length,
+          duration: currentDocument.duration,
+        }
+      : undefined;
     setFiles((current) => [...current, ...supported]);
     progress.start(t("audio.clips.decoding", { name: supported[0].name }));
     try {
@@ -586,8 +600,8 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
         progress.update(10 + Math.round((index / supported.length) * 80), t("audio.clips.decoding", { name: supported[index].name }));
         decoded.push(await decodeClipFile(supported[index]));
       }
-      setClips((current) => [...current, ...decoded]);
-      const message = t("audio.clips.ready", { count: decoded.length });
+      setClips((current) => [...(seedClip ? [seedClip] : []), ...current, ...decoded]);
+      const message = t("audio.clips.ready", { count: decoded.length + (seedClip ? 1 : 0) });
       progress.succeed(message);
       setLastResult(message);
     } catch (error) {
