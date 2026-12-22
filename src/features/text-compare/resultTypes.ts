@@ -6,9 +6,10 @@ export interface TextOptions {
   ignoreQuotes: boolean;
   ignoreDashes: boolean;
   normalizeLineEndings: boolean;
+  ignoreRegex?: boolean;
   ignoreRules: string[];
 }
-export const DEFAULT_TEXT_OPTIONS: TextOptions = { mode: "smart", ignoreCase: false, ignoreWhitespace: false, ignoreQuotes: false, ignoreDashes: false, normalizeLineEndings: false, ignoreRules: [] };
+export const DEFAULT_TEXT_OPTIONS: TextOptions = { mode: "smart", ignoreCase: false, ignoreWhitespace: false, ignoreQuotes: false, ignoreDashes: false, normalizeLineEndings: false, ignoreRegex: false, ignoreRules: [] };
 export interface RemovedSpan { start: number; end: number; rules: number[] }
 export interface MappedText { raw: string; value: string; starts: number[]; ends: number[]; removed: RemovedSpan[] }
 export interface TextLine { raw: string; key: string; start: number; end: number; number: number; lastNumber: number; normalizedStart: number }
