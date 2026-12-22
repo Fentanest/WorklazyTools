@@ -79,6 +79,42 @@ export function compareSlotScores(a: SlotScore, b: SlotScore): number {
     || b.comfortableCount - a.comfortableCount;
 }
 
+export function deviationMinutesFromComfort(hourFloat: number): number {
+  const hour = ((hourFloat % 24) + 24) % 24;
+  if (classifyLocalHour(hour) === "comfortable") return 0;
+  // Shortest circular distance to the 09:00–18:00 window on a 24-hour clock.
+  return Math.round(Math.min((9 - hour + 24) % 24, (hour - 18 + 24) % 24) * 60);
+}
+
+export interface TimelineCell {
+  hour: number;
+  localHour: string;
+  localTime: string;
+  classification: HourClass;
+}
+
+export interface TimelineRow {
+  entry: TimezoneEntry;
+  hours: readonly TimelineCell[];
+}
+
+export function buildTimelineRows(base: DateTime, cities: readonly TimezoneEntry[], language: "ko" | "en"): readonly TimelineRow[] {
+  const baseDayStart = base.startOf("day");
+  return cities.map((entry) => ({
+    entry,
+    hours: Array.from({ length: 24 }, (_, hour) => {
+      const instant = baseDayStart.plus({ hours: hour });
+      const local = instant.setZone(entry.zone).setLocale(language);
+      return {
+        hour,
+        localHour: local.isValid ? local.toFormat("HH") : "--",
+        localTime: local.isValid ? local.toFormat("HH:mm") : "--:--",
+        classification: local.isValid ? classifyLocalHour(local.hour + local.minute / 60) : "night" as HourClass,
+      };
+    }),
+  }));
+}
+
 function localState(instant: DateTime, city: TimezoneEntry, language: "ko" | "en"): { state: SlotCityState; deviation: number } {
   const local = instant.setZone(city.zone).setLocale(language);
   if (!local.isValid) return {
@@ -87,8 +123,7 @@ function localState(instant: DateTime, city: TimezoneEntry, language: "ko" | "en
   };
   const hour = local.hour + local.minute / 60;
   const classification = classifyLocalHour(hour);
-  const deviation = classification === "comfortable" ? 0 : Math.round((hour < 9 ? 9 - hour : hour - 18) * 60);
-  return { state: { id: city.id, name: cityName(city, language), localTime: local.toFormat("HH:mm"), classification }, deviation };
+  return { state: { id: city.id, name: cityName(city, language), localTime: local.toFormat("HH:mm"), classification }, deviation: deviationMinutesFromComfort(hour) };
 }
 
 export function recommendMeetingSlots(

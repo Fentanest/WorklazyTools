@@ -32,6 +32,7 @@ import {
 import {
   TIMELINE_STEPS,
   buildBookmarkQuery,
+  buildTimelineRows,
   classifyLocalHour,
   formatDayShift,
   formatHalfHourLabel,
@@ -49,15 +50,15 @@ const SELECTION_LIMIT = 6;
 const INITIAL_CITY_IDS = ["seoul", "new-york", "london", "tokyo"];
 
 const CLASS_BAR_COLORS: Record<HourClass, string> = {
-  comfortable: "bg-emerald-500/85 hover:bg-emerald-500",
-  flexible: "bg-amber-400/90 hover:bg-amber-400",
-  night: "bg-slate-700/85 hover:bg-slate-700 dark:bg-indigo-400/70 dark:hover:bg-indigo-400/90",
+  comfortable: "bg-emerald-600 text-white hover:bg-emerald-700",
+  flexible: "bg-amber-400 text-slate-950 hover:bg-amber-300",
+  night: "bg-slate-700 text-white hover:bg-slate-800 dark:bg-indigo-400 dark:text-slate-950 dark:hover:bg-indigo-300",
 };
 
 const CLASS_SWATCH_COLORS: Record<HourClass, string> = {
-  comfortable: "bg-emerald-500/85",
-  flexible: "bg-amber-400/90",
-  night: "bg-slate-700/85 dark:bg-indigo-400/70",
+  comfortable: "bg-emerald-600",
+  flexible: "bg-amber-400",
+  night: "bg-slate-700 dark:bg-indigo-400",
 };
 
 const CLASS_BADGE_COLORS: Record<HourClass, string> = {
@@ -88,11 +89,14 @@ export function TimezoneCalculatorPage() {
     const base = bookmark.base ?? "seoul";
     const cities = bookmark.cities?.length ? bookmark.cities : INITIAL_CITY_IDS;
     const withBase = cities.includes(base) ? cities : [base, ...cities].slice(0, SELECTION_LIMIT);
+    const date = bookmark.date ?? now.toISODate() ?? "";
+    const time = bookmark.time ?? now.toFormat("HH:mm");
     return {
       base,
-      date: bookmark.date ?? now.toISODate() ?? "",
-      time: bookmark.time ?? now.toFormat("HH:mm"),
+      date,
+      time,
       cities: withBase,
+      queryString: buildBookmarkQuery({ cityIds: withBase, baseCityId: base, date, time }),
     };
   }, []);
 
@@ -105,7 +109,7 @@ export function TimezoneCalculatorPage() {
   const [activeResult, setActiveResult] = useState(-1);
   const [notice, setNotice] = useState("");
   const [copyFeedback, setCopyFeedback] = useState("");
-  const skipFirstUrlSync = useRef(true);
+  const initialQueryRef = useRef(initial.queryString);
 
   const baseEntry = resolveTimezoneEntry(baseCityId) ?? WORLD_CITIES[0];
   const base = DateTime.fromISO(`${date}T${time}`, { zone: baseEntry.zone }).setLocale(language);
@@ -156,25 +160,12 @@ export function TimezoneCalculatorPage() {
     },
   };
 
-  const timelineRows = useMemo(() => selectedEntries.map((entry) => ({
-    entry,
-    hours: Array.from({ length: 24 }, (_, hour) => {
-      const local = base.setZone(entry.zone).setLocale(language).startOf("day").plus({ hours: hour });
-      return {
-        hour,
-        localTime: local.isValid ? local.toFormat("HH:mm") : "--:--",
-        classification: local.isValid ? classifyLocalHour(local.hour + local.minute / 60) : "night" as HourClass,
-      };
-    }),
-  })), [base, selectedEntries, language]);
+  const timelineRows = useMemo(() => buildTimelineRows(base, selectedEntries, language), [base, selectedEntries, language]);
 
   useEffect(() => {
-    if (skipFirstUrlSync.current) {
-      skipFirstUrlSync.current = false;
-      return;
-    }
     if (typeof window === "undefined") return;
     const queryString = buildBookmarkQuery({ cityIds: selectedIds, baseCityId, date, time });
+    if (queryString === initialQueryRef.current) return;
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${queryString}`);
   }, [selectedIds, baseCityId, date, time]);
 
@@ -360,20 +351,26 @@ export function TimezoneCalculatorPage() {
               />
               <output className="w-14 shrink-0 text-right text-sm font-bold text-sky-700 dark:text-sky-300">{formatHalfHourLabel(sliderStep)}</output>
             </div>
+            <div className="mb-2 flex items-center gap-2">
+              <span className="w-[110px] shrink-0 truncate text-[11px] font-bold text-muted-foreground" title={t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}>{t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}</span>
+              <div className="grid flex-1 grid-cols-[repeat(24,minmax(36px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]" aria-hidden="true">
+                {Array.from({ length: 24 }, (_, hour) => <span className={cn("text-center text-[11px] font-bold tabular-nums", hour === currentHour ? "text-sky-700 dark:text-sky-300" : "text-muted-foreground")} key={hour}>{String(hour).padStart(2, "0")}</span>)}
+              </div>
+            </div>
             {timelineRows.map(({ entry, hours }) => (
               <div className="mb-1.5 flex items-center gap-2 last:mb-0" key={entry.id}>
                 <span className="w-[110px] shrink-0 truncate text-xs font-bold text-foreground" title={cityName(entry, language)} aria-label={t("timezone.timelineRow", { city: cityName(entry, language) })}>{cityName(entry, language)}</span>
                 <div className="grid flex-1 grid-cols-[repeat(24,minmax(36px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]">
-                  {hours.map(({ hour, localTime, classification }) => {
+                  {hours.map(({ hour, localHour, localTime, classification }) => {
                     const isCurrent = hour === currentHour;
                     return <button
                       type="button"
                       key={hour}
-                      className={cn("h-9 min-w-0 rounded-[3px] outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-sky-600 max-[620px]:h-11", CLASS_BAR_COLORS[classification], isCurrent && "ring-2 ring-sky-600 ring-offset-1 ring-offset-background")}
+                      className={cn("flex h-9 min-w-0 items-center justify-center rounded-[3px] text-[11px] font-bold tabular-nums outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-sky-600 max-[620px]:h-11 max-[620px]:text-xs", CLASS_BAR_COLORS[classification], isCurrent && "ring-2 ring-sky-600 ring-offset-1 ring-offset-background")}
                       onClick={() => setTime(formatHalfHourLabel(hour * 2))}
                       aria-label={t("timezone.timelineCell", { time: `${String(hour).padStart(2, "0")}:00`, status: t(STATUS_SHORT_KEYS[classification]), city: cityName(entry, language), localTime })}
                       aria-current={isCurrent ? "true" : undefined}
-                    />;
+                    >{localHour}</button>;
                   })}
                 </div>
               </div>

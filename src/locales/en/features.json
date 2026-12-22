@@ -673,6 +673,7 @@
     "timelineHelp": "Move the reference slider or click an hour cell to change the meeting time. Arrow keys move 30 minutes; Shift+Arrow or PageUp/PageDown moves 2 hours.",
     "timelineLegend": "Hour classification legend",
     "timelineSlider": "Reference time slider, 30-minute steps",
+    "timelineAxis": "{{city}} axis",
     "timelineValue": "{{time}} at {{city}}",
     "timelineCell": "{{time}} · {{status}} · {{city}} {{localTime}}",
     "timelineRow": "{{city}} 24-hour classification",

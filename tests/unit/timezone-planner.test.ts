@@ -15,8 +15,10 @@ import {
 } from "../../src/features/timezone-calculator/cities.ts";
 import {
   buildBookmarkQuery,
+  buildTimelineRows,
   classifyLocalHour,
   compareSlotScores,
+  deviationMinutesFromComfort,
   formatHalfHourLabel,
   formatMeetingSummary,
   hourStepFromTime,
@@ -108,6 +110,34 @@ test("local hour classification matches the comfortable, flexible and night wind
   assert.equal(formatHalfHourLabel(0), "00:00");
   assert.equal(formatHalfHourLabel(47), "23:30");
   assert.equal(hourStepFromTime("14:30"), 29);
+});
+
+test("timeline columns represent the same instant across cities, not each city's own midnight", () => {
+  const base = DateTime.fromISO("2026-01-15T14:00", { zone: "Asia/Seoul" });
+  const rows = buildTimelineRows(base, [entry("seoul"), entry("new-york"), entry("london")], "ko");
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((row) => row.hours.length === 24));
+  assert.ok(rows[0].hours.every((cell) => cell.localHour === String(cell.hour).padStart(2, "0")));
+
+  const at14 = rows.map((row) => row.hours[14]);
+  assert.deepEqual(at14.map((cell) => cell.localHour), ["14", "00", "05"]);
+  assert.deepEqual(at14.map((cell) => cell.classification), ["comfortable", "night", "night"]);
+
+  const at0 = rows.map((row) => row.hours[0]);
+  assert.deepEqual(at0.map((cell) => cell.localHour), ["00", "10", "15"]);
+  assert.deepEqual(at0.map((cell) => cell.classification), ["night", "comfortable", "comfortable"]);
+});
+
+test("deviation minutes measure the shortest circular distance to 09:00-18:00", () => {
+  assert.equal(deviationMinutesFromComfort(9), 0);
+  assert.equal(deviationMinutesFromComfort(17), 0);
+  assert.equal(deviationMinutesFromComfort(18), 0);
+  assert.equal(deviationMinutesFromComfort(7), 120);
+  assert.equal(deviationMinutesFromComfort(8.5), 30);
+  assert.equal(deviationMinutesFromComfort(20.5), 150);
+  assert.equal(deviationMinutesFromComfort(21), 180);
+  assert.equal(deviationMinutesFromComfort(0), 360);
+  assert.equal(deviationMinutesFromComfort(24), 360);
 });
 
 test("recommendation returns exact overlaps first, then least-disruptive compromise slots", () => {

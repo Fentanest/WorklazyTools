@@ -666,6 +666,7 @@
     "timelineHelp": "기준 시각 슬라이더를 옮기거나 시간 칸을 눌러 회의 시각을 바꾸세요. 좌우 화살표로 30분, Shift+화살표 또는 PageUp·PageDown으로 2시간 이동합니다.",
     "timelineLegend": "시간대 범례",
     "timelineSlider": "기준 시각 30분 단위 슬라이더",
+    "timelineAxis": "{{city}} 기준 시간축",
     "timelineValue": "{{city}} 기준 {{time}}",
     "timelineCell": "{{time}} · {{status}} · {{city}} {{localTime}}",
     "timelineRow": "{{city}} 24시간 시간대",
