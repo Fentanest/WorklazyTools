@@ -15,7 +15,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     [[file("xls")], ["excel-cleaner", "office"]], [[file("csv")], ["excel-cleaner", "excel-merger"]],
     [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner"]],
     [[file("docx"),file("csv")], ["document-generator"]],
-    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
+    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "image-privacy", "image-batch"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
     ...["docx","doc","odt","pptx","ppt","odp","ods"].map(ext => [[file(ext)], ["office"]] as [File[], string[]]),
   ];
@@ -114,8 +114,8 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
   assert.deepEqual((await intakeFiles([file("zip")])).groups[0].candidates, []);
   const pdf = await intakeFiles([file("pdf")]);
   assert.deepEqual(pdf.groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
-    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document"]);
-  assert.equal(pdf.groups[0].candidates.some(item => item.receiverId === "document-markdown"), false);
+    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]);
+  assert.equal(pdf.groups[0].candidates.some(item => item.receiverId === "document-markdown"), true);
   assert.ok(pdf.groups[0].candidates.some(item => item.receiverId === "document-redactor"));
   assert.deepEqual((await intakeFiles([file("pdf"), file("pdf")])).groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
     ["pdf-organize", "pdf-finish", "pdf-compare"]);
@@ -179,8 +179,9 @@ test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/c
     const input = file(ext);
     const result = await intakeFiles([input]);
     assert.equal(result.groups[0].kind, "office");
-    const expected = ["hwp-editor", ...(ext.toLowerCase() === "hml" ? [] : ["document-to-pdf"])];
+    const expected = ["hwp-editor", ...(ext.toLowerCase() === "hml" ? [] : ["document-markdown", "document-to-pdf"])];
     assert.deepEqual(result.groups[0].candidates.map(item => item.receiverId), expected);
+    assert.equal(acceptsFile("document-markdown", input), ext.toLowerCase() !== "hml");
     for (const candidate of result.groups[0].candidates) assert.deepEqual(candidate.files, [input]);
     assert.ok(acceptsFile("hwp-editor", input));
     assert.deepEqual(fileAccepts["hwp-editor"].paths, ["/tools/hwp-editor"]);

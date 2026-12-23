@@ -252,7 +252,7 @@ export function DocumentMarkdownPage() {
       {textTargets.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2">
         {textTargets.map(target => <Button key={target.receiverId} className="min-h-10 rounded-xl px-4 text-sm font-bold" variant="outline" type="button"
           data-testid={`markdown-handoff-${target.receiverId}`} onClick={() => sendText(target)}>
-          <Send size={16} /> {String(target.receiverId) === "text-compare" ? L("텍스트 비교로 보내기", "Send to text compare") : L("텍스트 도구로 보내기", "Send to text tools")}
+          <Send size={16} /> {target.receiverId === "text-compare-text" ? L("텍스트 비교로 보내기", "Send to text compare") : L("텍스트 도구로 보내기", "Send to text tools")}
         </Button>)}
         {handoffNotice && <span role="alert" className="text-xs text-destructive">{handoffNotice}</span>}
       </div>}

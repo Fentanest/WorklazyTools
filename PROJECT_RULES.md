@@ -77,7 +77,7 @@
 | 운영 전용 Neon(`antigravity/gemini-4-neon-high`, `neon-ops`) | 받은 점검 항목대로 설치·서비스 조작·재판독·운영 실행 확인을 하고 보고한다. 한도면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다 |
 | 기본 구현자 DeepSeek(`opencode/opencode-go/deepseek-v4.1-flash`, 우선)·병렬·보조 Hy4Flash(`opencode/opencode-go/hy4-flash`) — 모두 항상 thinking `high`로 호출 | 승인된 제품 코드·테스트·설정 구현, 국소 검사, 자기 작업 브랜치의 보존용 커밋 |
 | Neon(계획 검토)(`antigravity/gemini-4-neon-high`) | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계의 원인·설계 검토 |
-| Opus(`claude/claude-opus-5-5`, 한도·지정 시 `antigravity/claude-opus-5-5`) | **통합 시 감사 역할만** 담당(2026-12-20 D29) |
+| Opus(`claude/claude-opus-5-6`, 한도·지정 시 `antigravity/claude-opus-5-6`) | **통합 시 감사 역할만** 담당(2026-12-20 D29, 2026-12-23 D33 Opus 5.6 갱신) |
 | Hydrogen(`antigravity/gemini-4-hydrogen-high`, 조사 담당 하나. 한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) | 코드·문서·외부 자료 조사, 원문 수집, 지정 시각 검토, 필요한 보충 분석 |
 | 일반 프로그램 | 원문 추출·해시·개수·변경량·상태·중복 발주 차단, 정해진 조건의 실행기 호출 |
 
@@ -87,7 +87,7 @@
 
 ## 에이전트 배정·검수 (2026-12-20 사용자 결정 D29 갱신)
 
-2026-12-20 사용자 결정 D29(원문 「총괄이 Neon이 됐고 Opus는 통합 시 감사 역할만 한다는 내용도 기재되어있나?」 「기본구현자는 opencode deepseek이고」 「응 해라」): **총괄은 Neon**(`antigravity/gemini-4-neon-high`, `full-access`)으로 정식 전환하고, **Opus**(`claude/claude-opus-5-5`, 한도·지정 시 `antigravity/claude-opus-5-5`)는 **통합 시 감사 역할만** 담당한다. **기본 구현자는 OpenCode DeepSeek**(`opencode/opencode-go/deepseek-v4.1-flash`, thinking `high`) 우선이며, 여러 일을 병렬로 할 때 보조로 `Hy4Flash`(`opencode/opencode-go/hy4-flash`, thinking `high`)를 함께 쓴다(기존 2026-12-10 D17의 `opencode/google-ai-plan/gemini-4-neon` 1순위 임시 배정 종료). 이력: 2026-12-05 Codex 해지·DeepSeek/Hy4Flash thinking `high` 고정·조사 Hydrogen 단일화; 2026-12-08 D9 DeepSeek 우선; 2026-12-16 D27 Neon 한도 시 Opus 대리·총괄 이어받기 폐지.
+2026-12-20 사용자 결정 D29(원문 「총괄이 Neon이 됐고 Opus는 통합 시 감사 역할만 한다는 내용도 기재되어있나?」 「기본구현자는 opencode deepseek이고」 「응 해라」) 및 2026-12-23 D33(Opus 5.6 동기화): **총괄은 Neon**(`antigravity/gemini-4-neon-high`, `full-access`)으로 정식 전환하고, **Opus**(`claude/claude-opus-5-6`, 한도·지정 시 `antigravity/claude-opus-5-6`)는 **통합 시 감사 역할만** 담당한다. **기본 구현자는 OpenCode DeepSeek**(`opencode/opencode-go/deepseek-v4.1-flash`, thinking `high`) 우선이며, 여러 일을 병렬로 할 때 보조로 `Hy4Flash`(`opencode/opencode-go/hy4-flash`, thinking `high`)를 함께 쓴다(기존 2026-12-10 D17의 `opencode/google-ai-plan/gemini-4-neon` 1순위 임시 배정 종료). 이력: 2026-12-05 Codex 해지·DeepSeek/Hy4Flash thinking `high` 고정·조사 Hydrogen 단일화; 2026-12-08 D9 DeepSeek 우선; 2026-12-16 D27 Neon 한도 시 Opus 대리·총괄 이어받기 폐지.
 
 새로 발주하는 일부터 적용한다. 진행 중인 일은 기존 배정대로 마친다. 이 문서와 역할 파일에서 "검수자"는 지시한 부총괄 Neon을 뜻하고, 통합 시 감사는 Opus가 맡는다.
 
@@ -99,7 +99,7 @@
 | 기본 구현(우선) | DeepSeek | `opencode/opencode-go/deepseek-v4.1-flash` (`build`, 항상 thinking `high`) |
 | 구현(병렬·보조, 여러 일을 병렬로 할 때 함께) | Hy4Flash | `opencode/opencode-go/hy4-flash` (`build`, 항상 thinking `high`) |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토·반박, 5회 규칙 끝 단계 | Neon(계획 검토) | `antigravity/gemini-4-neon-high` (`full-access`) |
-| 통합 시 감사(통합 감사 역할만 담당) | Opus | `claude/claude-opus-5-5` (한도·지정 시 `antigravity/claude-opus-5-5`) |
+| 통합 시 감사(통합 감사 역할만 담당) | Opus | `claude/claude-opus-5-6` (한도·지정 시 `antigravity/claude-opus-5-6`) |
 | 조사(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) | Hydrogen | `antigravity/gemini-4-hydrogen-high` (`full-access`) |
 | 자문(필요할 때만) | Fable | `claude/claude-fable-5-2` |
 

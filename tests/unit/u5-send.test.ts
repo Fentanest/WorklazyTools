@@ -19,11 +19,16 @@ test("Send-to receivers bind the canonical converter path and exact count limits
     assert.equal(validateHandoff({ receiverId, entryPath: "/tools/pdf-converter", files: [file], origin: "user-input", source: "unit" }), "destination");
   }
 });
-test("image-to-pdf keeps JPG/PNG only, while image receivers retain WebP support", () => {
-  for (const extension of ["jpg", "jpeg", "png"]) assert.equal(acceptsFile("image-to-pdf", new File([], `result.${extension.toUpperCase()}`)), true);
+test("image-to-pdf and image receivers accept JPG, PNG, and WebP inputs", () => {
+  for (const extension of ["jpg", "jpeg", "png", "webp"]) assert.equal(acceptsFile("image-to-pdf", new File([], `result.${extension.toUpperCase()}`)), true);
   const webp = new File([], "result.webp", { type: "image/webp" });
-  assert.equal(acceptsFile("image-to-pdf", webp), false);
+  assert.equal(validateHandoff({ receiverId: "image-to-pdf", entryPath: "/tools/pdf-converter/image-to-pdf", files: [webp], origin: "generated", source: "image-studio" }), null);
   for (const id of ["image-edit", "image-batch", "image-privacy"] as const) assert.equal(acceptsFile(id, webp), true);
+  for (const sourcePath of ["src/features/image-studio/editor/LibraryImageEditor.tsx", "src/features/image-studio/ImageStudioPage.tsx"]) {
+    const source = fs.readFileSync(sourcePath, "utf8");
+    assert.equal(source.includes("image-send-webp-reason"), false, sourcePath);
+    assert.equal(/destination\s*===\s*['"]pdf['"]\s*&&\s*(?:actualFormat|outputFormat|intent\.outputFormat)\s*===\s*['"]webp['"]/.test(source), false, sourcePath);
+  }
 });
 test("converter tokens carry identity only and cannot be claimed by another receiver", () => {
   for (const receiverId of cases) {

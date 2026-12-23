@@ -21,7 +21,7 @@ export const fileAccepts = {
   "pdf-finish": { paths: ["/tools/pdf-editor/watermark"], extensions: ["pdf"], max: 50, kind: "inspection" },
   "image-edit": { paths: ["/tools/image-studio", "/tools/image-studio/resize", "/tools/image-studio/mosaic", "/tools/image-studio/watermark"], extensions: images, max: 1, kind: "inspection" },
   "image-batch": { paths: ["/tools/image-studio"], extensions: images, max: 50, kind: "selection" },
-  "image-to-pdf": { paths: ["/tools/pdf-converter/image-to-pdf"], extensions: ["jpg", "jpeg", "png"], max: 50, kind: "inspection" },
+  "image-to-pdf": { paths: ["/tools/pdf-converter/image-to-pdf"], extensions: images, max: 50, kind: "inspection" },
   "pdf-to-image": { paths: ["/tools/pdf-converter/pdf-to-image"], extensions: ["pdf"], max: 1, kind: "inspection" },
   "pdf-to-document": { paths: ["/tools/pdf-converter/pdf-to-document"], extensions: ["pdf"], max: 1, kind: "inspection" },
   "text-tools": { paths: ["/tools/text-tools"], extensions: ["txt", "md", "log"], max: 1, kind: "inspection" },
@@ -31,7 +31,7 @@ export const fileAccepts = {
   "data-converter": { paths: ["/tools/data-converter"], extensions: ["json", "csv", "html", "htm"], max: 1, kind: "inspection" },
   "audio-studio": { paths: ["/tools/audio-studio"], extensions: ["mp3", "wav", "m4a", "flac", "ogg", "aac"], max: 1, kind: "inspection" },
   "folder-compare": { paths: ["/tools/folder-compare"], extensions: ["zip"], max: 2, kind: "inspection" },
-  "document-markdown": { paths: ["/tools/document-markdown"], extensions: ["pdf", "docx", "xlsx", "xls", "pptx"], max: 20, kind: "selection" },
+  "document-markdown": { paths: ["/tools/document-markdown"], extensions: ["pdf", "docx", "xlsx", "xls", "pptx", "hwp", "hwpx"], max: 20, kind: "selection" },
   "text-tools-text": { paths: ["/tools/text-tools"], extensions: [], max: 1, kind: "selection", payload: "text" },
   "text-compare-text": { paths: ["/tools/text-compare"], extensions: [], max: 1, kind: "selection", payload: "text" },
 } as const satisfies Record<string, HandoffReceiverDefinition>;

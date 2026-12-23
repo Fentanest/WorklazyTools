@@ -12,7 +12,7 @@
 | 부총괄: 묶음의 원인 찾기·코드 파악·구현자 지시·검수·총괄 보고. 어려운 작업은 직접 수정 | 부총괄 Neon `antigravity/gemini-4-neon-high` (총괄과 별도 세션, 한도면 알리고 대기) |
 | 운영 전용: 설치·서비스 조작·재판독·운영 실행 확인 | 운영 전용 Neon `antigravity/gemini-4-neon-high`(`neon-ops`, 한도면 알리고 대기 — 다른 모델 대리 없음) |
 | 기본 구현·수정·국소 검사·작업 브랜치 보존용 커밋 | OpenCode DeepSeek(`opencode/opencode-go/deepseek-v4.1-flash`, 우선) · Hy4Flash(`opencode/opencode-go/hy4-flash`, 병렬·보조). 모두 항상 thinking `high`로 호출 |
-| 통합 시 감사(통합 감사 역할만 담당) | Opus `claude/claude-opus-5-5` (한도·지정 시 `antigravity/claude-opus-5-5`) |
+| 통합 시 감사(통합 감사 역할만 담당) | Opus `claude/claude-opus-5-6` (한도·지정 시 `antigravity/claude-opus-5-6`) |
 | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계 | Neon(계획 검토) `antigravity/gemini-4-neon-high` |
 | 조사 | Hydrogen `antigravity/gemini-4-hydrogen-high` 하나(한도 초과 시 다른 모델로 넘기지 않고 총괄에 알리고 대기) |
 

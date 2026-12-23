@@ -2,17 +2,23 @@ import assert from "node:assert/strict";
 import { before, after, test } from "node:test";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { PDFDocument } from "pdf-lib";
+import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
 
+const repositoryRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const base = process.env.TEST_BASE_URL || "http://127.0.0.1:4187";
 const fixture = path.join(import.meta.dirname, "fixtures/document-converters");
 const expected = JSON.parse(await fs.readFile(path.join(fixture, "markdown-expected.json"), "utf8"));
 const richExpected = JSON.parse(await fs.readFile(path.join(fixture, "rich-markdown-expected.json"), "utf8"));
-let browser, page;
+let server, browser, page;
 const external = [];
 const errors = [];
 before(async () => {
+  if (!process.env.TEST_BASE_URL) {
+    server = await startOwnedPreview({ repositoryRoot, port: Number(new URL(base).port) });
+  }
   browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
@@ -29,7 +35,9 @@ before(async () => {
   await page.goto(base + "/en/tools/document-markdown");
   await page.locator("[data-tool-page='document-markdown']").waitFor();
 });
-after(async () => { await browser?.close(); });
+after(async () => {
+  try { await browser?.close(); } finally { if (server) await stopOwnedPreview(server); }
+});
 for (const extension of ["docx", "xlsx", "xls", "pptx", "pdf"]) {
   test(extension.toUpperCase() + " uses actual MarkItDown and matches native Python output", async () => {
     await page.locator("input[type=file]").setInputFiles(path.join(fixture, "sample." + extension));
@@ -298,5 +306,56 @@ test("sample HWPX result stays within 390px mobile width with zero external requ
     assert.deepEqual(errors, []);
   } finally {
     await clean.close();
+  }
+});
+
+async function clickMarkdownHandoff(targetPage, testId) {
+  await targetPage.getByTestId(testId).click();
+  const leave = targetPage.getByTestId("unsaved-leave");
+  try {
+    await leave.waitFor({ state: "visible", timeout: 1500 });
+    await leave.click();
+  } catch {
+    // No unsaved-work confirmation dialog was required.
+  }
+}
+
+test("Markdown result exposes text-tools and text-compare handoff buttons and delivers text to both", async () => {
+  const enPage = await openClean("en");
+  try {
+    await enPage.getByTestId("markdown-sample-hwpx").click();
+    await enPage.getByTestId("markdown-download").waitFor();
+    const markdown = await enPage.locator("textarea").inputValue();
+    const toolsBtn = enPage.getByTestId("markdown-handoff-text-tools-text");
+    const compareBtn = enPage.getByTestId("markdown-handoff-text-compare-text");
+    await toolsBtn.waitFor();
+    await compareBtn.waitFor();
+    assert.match(await toolsBtn.innerText(), /Send to text tools/);
+    assert.match(await compareBtn.innerText(), /Send to text compare/);
+    await clickMarkdownHandoff(enPage, "markdown-handoff-text-tools-text");
+    await enPage.waitForURL("**/en/tools/text-tools");
+    await enPage.waitForFunction((expectedText) => document.querySelector('[data-testid="text-tools-input"]')?.value === expectedText, markdown);
+  } finally {
+    await enPage.close();
+  }
+
+  const koPage = await openClean("ko");
+  try {
+    await koPage.getByTestId("markdown-sample-hwpx").click();
+    await koPage.getByTestId("markdown-download").waitFor();
+    const markdown = await koPage.locator("textarea").inputValue();
+    const toolsBtn = koPage.getByTestId("markdown-handoff-text-tools-text");
+    const compareBtn = koPage.getByTestId("markdown-handoff-text-compare-text");
+    await toolsBtn.waitFor();
+    await compareBtn.waitFor();
+    assert.match(await toolsBtn.innerText(), /텍스트 도구로 보내기/);
+    assert.match(await compareBtn.innerText(), /텍스트 비교로 보내기/);
+    await clickMarkdownHandoff(koPage, "markdown-handoff-text-compare-text");
+    await koPage.waitForURL("**/ko/tools/text-compare");
+    await koPage.waitForFunction((expectedText) => document.querySelector('[data-testid="text-compare-left"]')?.value === expectedText, markdown);
+    assert.deepEqual(external, []);
+    assert.deepEqual(errors, []);
+  } finally {
+    await koPage.close();
   }
 });

@@ -20,7 +20,7 @@
 | DeepSeek | `opencode/opencode-go/deepseek-v4.1-flash` | `build` | `high` | **기본 구현자(우선 배정)**(2026-12-20 D29; 2026-12-08 D9 복귀, D17 종료). 제목 `deepseek-<작업>`. 여러 일을 병렬로 할 때 Hy4Flash 와 함께 |
 | Hy4Flash | `opencode/opencode-go/hy4-flash` | `build` | `high` | 구현(병렬·보조, 여러 일을 병렬로 할 때 함께). 모델은 hy4-flash 이며 실제 ID 를 `hy4flash_runtime_id` 와 대조한다. Hy4Flash 는 OpenCode 로 띄운다 |
 | Neon(계획 검토) | `antigravity/gemini-4-neon-high` | `full-access` | — | `!계획!`·`!계획만!`과 큰 기능의 계획 기술 검토, 5회 규칙 끝 단계의 원인·설계 검토(`neon-plan-<작업>`) |
-| Opus | `claude/claude-opus-5-5` (한도·지정 시 `antigravity/claude-opus-5-5`) | `bypassPermissions` (agy 시 `full-access`) | (기본 / agy `high`) | **통합 시 감사 역할만** 담당(`opus-audit-<작업>`, 2026-12-20 D29) |
+| Opus | `claude/claude-opus-5-6` (한도·지정 시 `antigravity/claude-opus-5-6`) | `bypassPermissions` (agy 시 `full-access`) | (기본 / agy `high`) | **통합 시 감사 역할만** 담당(`opus-audit-<작업>`, 2026-12-20 D29, 2026-12-23 D33 Opus 5.6 갱신) |
 | Hydrogen | `antigravity/gemini-4-hydrogen-high` | `full-access` | — | 조사·원문 수집·시각 검토(2026-11-28, argon 대체). 조사 담당은 Hydrogen 하나(2026-12-05 사용자 결정). 실제 한도 초과면 다른 모델로 넘기지 않고 총괄에게 알리고 기다린다 |
 | Fable | `claude/claude-fable-5-2` | `auto` | (기본) | 필요할 때만 자문. 검수·구현을 대신하지 않는다 |
 
@@ -210,16 +210,16 @@ agy --add-dir "$WORKTREE" --dangerously-skip-permissions \
 
 ## 6. Opus — Paseo를 못 쓸 때: Claude CLI
 
-기본은 §0 의 Paseo `claude/claude-opus-5-5`(`bypassPermissions`)다. Paseo 를 쓸 수 없고 Neon 이 직접 고친 것의 검수나 운영 대체가 필요할 때만 호스트 Claude CLI 를 쓴다. `claude --help`(2026-12-05 확인)의 비대화 실행 형태는 `-p/--print`다.
+기본은 §0 의 Paseo `claude/claude-opus-5-6`(`bypassPermissions`)다. Paseo 를 쓸 수 없고 Neon 이 직접 고친 것의 검수나 운영 대체가 필요할 때만 호스트 Claude CLI 를 쓴다. `claude --help`(2026-12-05 확인)의 비대화 실행 형태는 `-p/--print`다.
 
 ```bash
 (cd "$REVIEW_WORKTREE" && claude -p "$(cat "$PROMPT_FILE")" \
-  --model claude-opus-5-5 --permission-mode bypassPermissions \
+  --model claude-opus-5-6 --permission-mode bypassPermissions \
   --output-format text \
   > "$JOB_DIR/opus-out.md" 2> "$JOB_DIR/opus-err.log" < /dev/null)
 ```
 
-- `-p/--print`가 비대화 실행이다. `--model`은 alias(`opus` 등) 또는 모델의 전체 이름을 받는다. 이 프로젝트 Paseo 표의 값은 `claude/claude-opus-5-5`다.
+- `-p/--print`가 비대화 실행이다. `--model`은 alias(`opus` 등) 또는 모델의 전체 이름을 받는다. 이 프로젝트 Paseo 표의 값은 `claude/claude-opus-5-6`다.
 - `--permission-mode` 선택지에 `bypassPermissions`가 있다(사용자 승인 범위, §0).
 - 결과 파일·diff 로 완료를 확인하고, 실행기 종료를 검수 통과로 쓰지 않는다. `finish-review` 같은 회수 명령은 없다.
 

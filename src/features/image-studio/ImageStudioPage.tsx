@@ -1827,7 +1827,6 @@ function ImageEditor({ active, preset, handleRef, onDirty, onEditedResult, batch
         const output = new File([bytes], fileName, { type: `image/${actualFormat}` });
         if (destination === "batch") onEditedResult(output);
         else {
-          if (destination === "pdf" && actualFormat === "webp") return;
           const input: HandoffInput = { receiverId: destination === "pdf" ? "image-to-pdf" : "image-privacy", entryPath: destination === "pdf" ? "/tools/pdf-converter/image-to-pdf" : "/tools/image-privacy", files: [output], origin: "generated", source: "image-studio" };
           prepareAndSend(input);
         }
@@ -2014,8 +2013,7 @@ function ImageEditor({ active, preset, handleRef, onDirty, onEditedResult, batch
       </div>
       <div className="mt-3 flex flex-wrap gap-2" data-testid="image-editor-send-actions" data-prepared-send={!!preparedSend}>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={loadingImage || regionEffectBusy || stickerBusy} onClick={() => exportImage("privacy")}>{sendT("sendTo.privacy")}</Button>
-        <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={format === "webp" || loadingImage || regionEffectBusy || stickerBusy} aria-describedby={format === "webp" ? "image-send-webp-reason" : undefined} onClick={() => exportImage("pdf")}>{sendT("sendTo.imagePdf")}</Button>
-        {format === "webp" && <p id="image-send-webp-reason" className="w-full text-sm text-muted-foreground">{sendT("sendTo.webp")}</p>}
+        <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={loadingImage || regionEffectBusy || stickerBusy} onClick={() => exportImage("pdf")}>{sendT("sendTo.imagePdf")}</Button>
         {sendReason && preparedSend && <div role="alert" className="w-full"><p>{sendT("sendTo.failed")}</p><Button type="button" variant="outline" onClick={downloadPrepared}>{sendT("sendTo.download")}</Button><Button type="button" variant="outline" onClick={retryPrepared}>{sendT("sendTo.retry")}</Button></div>}
       </div>
       <div className="export-row image-editor-export-row mt-3.5 grid grid-cols-[minmax(260px,1fr)_minmax(230px,310px)] items-end gap-3 max-[620px]:grid-cols-1">

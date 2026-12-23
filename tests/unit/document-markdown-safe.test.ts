@@ -87,33 +87,42 @@ test("LLM context metrics count CJK characters and Latin word runs", () => {
   assert.equal(estimateMarkdownTokens("한글 abcdef"), 2 + 2);
 });
 
-test("text handoff helpers stay inactive until text payload receivers are registered", () => {
-  const accepts = fileAccepts as unknown as Record<string, { paths: readonly string[]; payload?: string }>;
-  assert.deepEqual(getAvailableMarkdownTextTargets(), []);
-  try {
-    accepts["text-tools"] = { paths: ["/tools/text-tools"], payload: "text" };
-    accepts["text-compare"] = { paths: ["/tools/text-compare"], payload: "text" };
-    const targets = getAvailableMarkdownTextTargets();
-    assert.deepEqual(targets.map(target => target.receiverId), ["text-tools", "text-compare"]);
-    const built = buildMarkdownTextHandoffInput(targets[0], "# 제목\n본문");
-    assert.equal(built.ok, true);
-    if (built.ok) assert.deepEqual(built.input, {
-      receiverId: "text-tools",
-      entryPath: "/tools/text-tools",
-      files: [],
-      text: "# 제목\n본문",
-      origin: "generated",
-      source: "document-markdown",
-    });
-    const exactLimit = "a".repeat(MAX_HANDOFF_TEXT_BYTES);
-    assert.equal(buildMarkdownTextHandoffInput(targets[1], exactLimit).ok, true);
-    const tooLarge = buildMarkdownTextHandoffInput(targets[1], exactLimit + "a");
-    assert.deepEqual(tooLarge, { ok: false, reason: "text-size" });
-    const multiByte = "가".repeat(Math.floor(MAX_HANDOFF_TEXT_BYTES / 3) + 1);
-    assert.deepEqual(buildMarkdownTextHandoffInput(targets[0], multiByte), { ok: false, reason: "text-size" });
-  } finally {
-    delete accepts["text-tools"];
-    delete accepts["text-compare"];
-  }
-  assert.deepEqual(getAvailableMarkdownTextTargets(), []);
+test("text handoff helpers resolve registered Wave 1B text receivers and enforce size limits", () => {
+  const targets = getAvailableMarkdownTextTargets();
+  assert.deepEqual(targets, [
+    { receiverId: "text-tools-text", entryPath: "/tools/text-tools" },
+    { receiverId: "text-compare-text", entryPath: "/tools/text-compare" },
+  ]);
+  assert.equal(fileAccepts["text-tools-text"].payload, "text");
+  assert.equal(fileAccepts["text-compare-text"].payload, "text");
+  const builtTools = buildMarkdownTextHandoffInput(targets[0], "# 제목\n본문");
+  assert.equal(builtTools.ok, true);
+  if (builtTools.ok) assert.deepEqual(builtTools.input, {
+    receiverId: "text-tools-text",
+    entryPath: "/tools/text-tools",
+    files: [],
+    text: "# 제목\n본문",
+    origin: "generated",
+    source: "document-markdown",
+  });
+  const builtCompare = buildMarkdownTextHandoffInput(targets[1], "# 비교\n본문");
+  assert.equal(builtCompare.ok, true);
+  if (builtCompare.ok) assert.deepEqual(builtCompare.input, {
+    receiverId: "text-compare-text",
+    entryPath: "/tools/text-compare",
+    files: [],
+    text: "# 비교\n본문",
+    origin: "generated",
+    source: "document-markdown",
+  });
+  const exactLimit = "a".repeat(MAX_HANDOFF_TEXT_BYTES);
+  assert.equal(buildMarkdownTextHandoffInput(targets[1], exactLimit).ok, true);
+  const tooLarge = buildMarkdownTextHandoffInput(targets[1], exactLimit + "a");
+  assert.deepEqual(tooLarge, { ok: false, reason: "text-size" });
+  const multiByte = "가".repeat(Math.floor(MAX_HANDOFF_TEXT_BYTES / 3) + 1);
+  assert.deepEqual(buildMarkdownTextHandoffInput(targets[0], multiByte), { ok: false, reason: "text-size" });
+  assert.deepEqual(
+    buildMarkdownTextHandoffInput({ receiverId: "text-tools", entryPath: "/tools/text-tools" }, "# 제목"),
+    { ok: false, reason: "target-unavailable" },
+  );
 });

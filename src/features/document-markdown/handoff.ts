@@ -32,7 +32,7 @@ export interface MarkdownTextTarget {
 
 type TextReceiverDefinition = { paths: readonly string[]; payload?: "text" };
 
-const TEXT_TARGET_IDS = ["text-tools", "text-compare"] as const;
+const TEXT_TARGET_IDS = ["text-tools-text", "text-compare-text"] as const;
 
 /** Runtime check so Wave 1B text receivers activate immediately once registered in fileAccepts. */
 export function getAvailableMarkdownTextTargets(): MarkdownTextTarget[] {
