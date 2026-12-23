@@ -47,6 +47,10 @@ export interface VideoRouteInput {
   streamCopyCompatible?: boolean;
   webCodecsCompatible?: boolean;
   hybridCompatible?: boolean;
+  /** Audio-track mask (Mute/Bleep) can keep video on lossless stream copy and re-mux masked AAC. */
+  hasAudioMask?: boolean;
+  /** Video-track mask (Blackout/Freeze) requires rendering frames, so streaming copy is not allowed. */
+  hasVideoMask?: boolean;
 }
 
 export type VideoProcessingFailureStage = "audio" | "audio-demux" | "video-codec" | "mux-write" | "quota";
@@ -85,6 +89,9 @@ export function decideVideoProcessingRoute(input: VideoRouteInput): VideoRouteDe
     return { route: "ffmpeg", plannedStreamingRoute, reasonCode: "STREAM_COPY_INCOMPATIBLE", failureFallbacks };
   }
   if (plannedStreamingRoute === "stream-copy" && input.streamCopyCompatible === true) {
+    if (input.hasAudioMask === true) {
+      return { route: "hybrid", plannedStreamingRoute, reasonCode: "HYBRID_READY", failureFallbacks };
+    }
     return { route: "stream-copy", plannedStreamingRoute, reasonCode: "STREAM_COPY_READY", failureFallbacks };
   }
   if (plannedStreamingRoute === "webcodecs" && input.webCodecsCompatible === false) {
@@ -122,6 +129,7 @@ function plannedStreamingRouteFor(input: VideoRouteInput): VideoPlannedStreaming
   if (input.container !== "mp4" && input.container !== "mov") return null;
   if (input.codec !== "h264" && input.codec !== "hevc") return null;
   if (input.bitrateMode === "copy" && input.audioMode === "encode") return null;
+  if (input.hasVideoMask === true && input.bitrateMode === "copy") return "webcodecs";
   return input.bitrateMode === "copy" ? "stream-copy" : "webcodecs";
 }
 

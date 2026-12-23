@@ -1,4 +1,4 @@
-import type { VideoCodec } from "./types";
+import type { VideoCodec, VideoSmartBitratePreset, VideoTimeRange } from "./types";
 
 export function appendVideoRateControl(args: string[], codec: VideoCodec, bitrate: string, crf: number) {
   if (codec === "vp9") {
@@ -29,6 +29,47 @@ export function resolveConcatFrameRate(frameRates: readonly (number | undefined)
   const validRates = frameRates.filter((value): value is number => Number.isFinite(value) && (value ?? 0) > 0 && (value ?? 0) <= 240);
   // Re-encoded segments are joined with stream copy, so an unknown-rate batch still needs one shared compatibility rate.
   return validRates.length ? Math.max(...validRates) : fallback;
+}
+
+export function parseFfmpegFrameRateFromLogs(lines: readonly string[]): number | undefined {
+  for (const line of lines) {
+    if (!/Video:/i.test(line)) continue;
+    const match = line.match(/(\d+(?:\.\d+)?)\s*fps\b/i) ?? line.match(/(\d+(?:\.\d+)?)\s*tbr\b/i);
+    if (!match) continue;
+    const value = Number(match[1]);
+    if (Number.isFinite(value) && value > 0 && value <= 240) return value;
+  }
+  return undefined;
+}
+
+export function resolveSmartVideoBitrate(
+  preset: VideoSmartBitratePreset,
+  width: number,
+  height: number,
+  frameRate = 30,
+) {
+  const baseMbps = preset === "smart-high" ? 10 : preset === "smart-compact" ? 3 : 6;
+  const safeWidth = Number.isFinite(width) && width > 0 ? width : 1920;
+  const safeHeight = Number.isFinite(height) && height > 0 ? height : 1080;
+  const areaRatio = Math.max(0.01, (safeWidth * safeHeight) / (1920 * 1080));
+  const fpsScale = Number.isFinite(frameRate) && frameRate > 40 ? 1.35 : 1;
+  const scaled = Math.min(45, Math.max(0.8, baseMbps * Math.pow(areaRatio, 0.75) * fpsScale));
+  const rounded = Math.round(scaled * 10) / 10;
+  return `${rounded}M`;
+}
+
+export function createBlackoutDrawboxFilter(ranges: readonly Pick<VideoTimeRange, "start" | "end">[], baseFilter = "") {
+  const enable = ranges
+    .map((range) => `between(t,${range.start.toFixed(6)},${range.end.toFixed(6)})`)
+    .join("+") || "0";
+  const maskFilter = `drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='${enable}'`;
+  return baseFilter ? `${baseFilter},${maskFilter}` : maskFilter;
+}
+
+export const VIDEO_MASK_AUDIO_COPY_ARGS = ["-map", "0:a:0?", "-c:a", "copy"] as const;
+
+export function isSmartBitratePreset(value: string): value is VideoSmartBitratePreset {
+  return value === "smart-high" || value === "smart-standard" || value === "smart-compact";
 }
 
 export function outputDimensionsForSource(

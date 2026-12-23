@@ -1,9 +1,26 @@
 export type VideoContainer = "mp4" | "mkv" | "webm";
-export type VideoOutputFormat = VideoContainer | "gif" | "mp3" | "aac";
+export type VideoOutputFormat = VideoContainer | "gif" | "mp3" | "aac" | "wav";
 export type VideoCodec = "h264" | "hevc" | "vp9";
 export type VideoResolution = "source" | "1080" | "720" | "480";
 export type VideoAspect = "source" | "9:16" | "1:1" | "16:9";
-export type VideoBitrate = "copy" | "0" | "2M" | "5M" | "8M" | "custom";
+export type VideoSmartBitratePreset = "smart-high" | "smart-standard" | "smart-compact";
+export type VideoBitrate = "copy" | VideoSmartBitratePreset | "0" | "2M" | "5M" | "8M" | "custom";
+export type VideoEditMode = "keep" | "remove";
+export type VideoTrackTarget = "both" | "audio" | "video";
+export type VideoMaskStyle = "blackout" | "freeze";
+export type VideoAudioMaskStyle = "mute" | "bleep";
+export type VideoMultiSegmentOutput = "concat" | "separate";
+
+export interface VideoSegment {
+  id: string;
+  start: number;
+  end: number;
+}
+
+export interface VideoTimeRange {
+  start: number;
+  end: number;
+}
 export type VideoAudioMode = "copy" | "remove" | "encode";
 export type VideoAudioBitrate = "128k" | "192k" | "256k" | "320k" | "custom";
 export type VideoAudioSampleRate = "source" | "44100" | "48000" | "custom";
@@ -28,6 +45,8 @@ export interface VideoItem {
   probing?: boolean;
   frameRate?: number;
   frameRateProbeStatus?: VideoFrameRateProbeStatus;
+  segments?: VideoSegment[];
+  keyframes?: number[];
 }
 
 export interface VideoGroupSettings {
@@ -43,13 +62,13 @@ export type VideoTask =
   | { kind: "gif"; fps: number; width: 480 | 720 | 1080 }
   | {
       kind: "audio";
-      format: "mp3" | "aac";
+      format: "mp3" | "aac" | "wav";
       bitrate: string;
       sampleRate: ResolvedAudioSampleRate;
     }
   | {
       kind: "encode";
-      container: VideoContainer;
+      container: VideoContainer | "wav";
       codec: VideoCodec;
       resolution: VideoResolution;
       aspect: VideoAspect;
@@ -60,6 +79,10 @@ export type VideoTask =
       audioSampleRate: ResolvedAudioSampleRate;
       rotation: VideoRotation;
       flipHorizontal: boolean;
+      audioMaskRanges?: VideoTimeRange[];
+      audioMaskStyle?: VideoAudioMaskStyle;
+      videoMaskRanges?: VideoTimeRange[];
+      videoMaskStyle?: VideoMaskStyle;
     };
 
 export interface VideoWorkerInput {
@@ -80,6 +103,8 @@ export interface VideoOutputJob {
   inputs: VideoWorkerInput[];
   /** Selects an audio rescue mode for this job without changing the rest of a batch. */
   audioModeOverride?: "remove" | "encode";
+  /** Forces frame-accurate re-encoding (concat/Ripple Cut/masking cannot use stream copy). */
+  forceReencode?: boolean;
 }
 
 export interface VideoWorkerRequest {
