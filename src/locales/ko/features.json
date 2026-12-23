@@ -2592,10 +2592,10 @@
       },
       "VideoEditModeControls": {
         "editPurposeLabel": "편집 목적",
-        "editModeKeep": "선택 구간 추출 (Keep)",
-        "editModeRemove": "선택 구간 지우기·가리기 (Remove)",
+        "editModeKeep": "선택 구간 추출",
+        "editModeRemove": "선택 구간 지우기·가리기",
         "trackLabel": "대상 트랙",
-        "targetBothKeep": "영상 + 음성 (둘 다)",
+        "targetBothKeep": "영상 + 음성",
         "targetAudioKeep": "음성만 추출",
         "targetVideoKeep": "영상만 (무음)",
         "targetBothRemove": "영상+음성 함께 잘라내기",

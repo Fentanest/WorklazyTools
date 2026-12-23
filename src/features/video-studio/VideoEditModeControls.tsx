@@ -1,7 +1,6 @@
 import { memo } from "react";
 
 import { Card } from "../../components/ui/card";
-import { SegmentedControl } from "../../components/ui";
 import { formatBytes } from "../../components/ui";
 import { featureMessage } from "../../i18n/featureMessages";
 import type { AppLanguage } from "../../i18n/languages";
@@ -109,25 +108,43 @@ export const VideoEditModeControls = memo(function VideoEditModeControls({
     <Card className="video-edit-mode-controls gap-4 rounded-2xl p-4">
       <div>
         <p className="mb-2 text-xs font-bold text-muted-foreground">{msg("editPurposeLabel")}</p>
-        <div data-testid="video-edit-mode" className="[&_[data-slot=toggle-group-item]]:min-h-[44px]">
-          <SegmentedControl
-            value={editMode}
-            options={editOptions}
-            onChange={onChangeEditMode}
-            label={msg("editPurposeLabel")}
-          />
+        <div data-testid="video-edit-mode" className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2" role="group" aria-label={msg("editPurposeLabel")}>
+          {editOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              data-value={option.value}
+              data-tg-value={option.value}
+              aria-pressed={editMode === option.value}
+              className={cn(touchButtonClass, "w-full whitespace-normal px-3 py-2 text-center leading-snug", editMode === option.value
+                ? "border-pink-600 bg-pink-600/10 text-pink-700 dark:text-pink-300"
+                : "border-border bg-background text-foreground hover:bg-muted")}
+              onClick={() => onChangeEditMode(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
       </div>
 
       <div>
         <p className="mb-2 text-xs font-bold text-muted-foreground">{msg("trackLabel")}</p>
-        <div data-testid="video-track-target" className="[&_[data-slot=toggle-group-item]]:min-h-[44px]">
-          <SegmentedControl
-            value={trackTarget}
-            options={trackOptions}
-            onChange={onChangeTrackTarget}
-            label={msg("trackLabel")}
-          />
+        <div data-testid="video-track-target" className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-3" role="group" aria-label={msg("trackLabel")}>
+          {trackOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              data-value={option.value}
+              data-tg-value={option.value}
+              aria-pressed={trackTarget === option.value}
+              className={cn(touchButtonClass, "w-full whitespace-normal px-3 py-2 text-center leading-snug", trackTarget === option.value
+                ? "border-pink-600 bg-pink-600/10 text-pink-700 dark:text-pink-300"
+                : "border-border bg-background text-foreground hover:bg-muted")}
+              onClick={() => onChangeTrackTarget(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
         </div>
         {trackHintKey && <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{msg(trackHintKey)}</p>}
       </div>

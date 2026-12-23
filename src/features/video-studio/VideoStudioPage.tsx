@@ -267,7 +267,12 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     language,
   }), [items, usedGroups, groupSettings, allGroupsOneFile, editMode, trackTarget, videoMaskStyle, audioMaskStyle, multiSegmentOutput, currentTask, language]);
   const outputCount = waveBPlan.jobs.length;
-  const bitrateChoice: TimelineBitrateChoice | null = bitrate === "copy" || isSmartBitratePreset(bitrate) ? bitrate : null;
+  const displayedVideoBitrate: VideoBitrate = waveBPlan.task.kind === "encode"
+    && bitrate === "copy"
+    && waveBPlan.task.bitrate !== "copy"
+    ? (waveBPlan.task.bitrate as VideoBitrate)
+    : bitrate;
+  const bitrateChoice: TimelineBitrateChoice | null = displayedVideoBitrate === "copy" || isSmartBitratePreset(displayedVideoBitrate) ? displayedVideoBitrate : null;
   const showKeyframeSnapNotice = isVideoOutput
     && bitrate === "copy"
     && editMode === "keep"
@@ -1025,7 +1030,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
               crf={crf}
               rotation={rotation}
               flipHorizontal={flipHorizontal}
-              bitrate={bitrate}
+              bitrate={displayedVideoBitrate}
               customBitrate={customVideoBitrate}
               onCodec={setCodec}
               onResolution={setResolution}
@@ -1073,7 +1078,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
           <div className="video-global-output-toggle my-[13px] overflow-hidden rounded-[13px] border border-border"><ToggleRow label={featureMessage(language, "video.messages.VideoStudioPage.concatenateAllGroupsIntoOneFile")} description={featureMessage(language, "video.messages.VideoStudioPage.connectGroupsByGroupNumberAndCardOrder")} checked={allGroupsOneFile} onChange={setAllGroupsOneFile} /></div>
 
-          {isVideoOutput && bitrate === "copy" && outputFormat !== "webm" && !passthroughConflict && <UtilityNotice kind="warning" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.passthroughAvoidsReEncodingSoItIsFast")}</span></UtilityNotice>}
+          {isVideoOutput && displayedVideoBitrate === "copy" && outputFormat !== "webm" && !passthroughConflict && <UtilityNotice kind="warning" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.passthroughAvoidsReEncodingSoItIsFast")}</span></UtilityNotice>}
           {outputFormat === "webm" && bitrate === "copy" && <UtilityNotice kind="error" role="alert" className="webm-passthrough-warning mt-[13px]"><AlertTriangle size={17} /><span><strong>{featureMessage(language, "video.messages.VideoStudioPage.typicalMp4VideoAndAudioCannotBeCopied")}</strong> {featureMessage(language, "video.messages.VideoStudioPage.reEncodeH264VideoUsingCrfOr")}</span></UtilityNotice>}
           {isVideoOutput && audioMode === "copy" && <UtilityNotice kind="warning" className="mt-[13px]"><Volume2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.onlyTheFirstAudioTrackIsCopiedWithout")}</span></UtilityNotice>}
           {isVideoOutput && audioMode === "remove" && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Volume2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.audioWillBeRemovedFromTheOutputVideo")}</span></UtilityNotice>}
