@@ -309,7 +309,15 @@ export const VideoGroupSection = memo(function VideoGroupSection({
                     onProbeItem(item.id);
                     return;
                   }
-                  onUpdateItem(item.id, { duration, width: event.currentTarget.videoWidth, height: event.currentTarget.videoHeight, end: item.end || duration, metadataSource: "browser", probing: false, metadataError: undefined });
+                  onUpdateItem(item.id, {
+                    duration,
+                    width: event.currentTarget.videoWidth,
+                    height: event.currentTarget.videoHeight,
+                    ...(item.end > item.start ? {} : { end: duration }),
+                    metadataSource: "browser",
+                    probing: false,
+                    metadataError: undefined,
+                  });
                   if (activeItem.id === item.id) updatePlayhead(event.currentTarget.currentTime);
                   if (!(item.frameRate && item.frameRate > 0)) onProbeItem(item.id, true);
                 }}

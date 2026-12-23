@@ -2,17 +2,10 @@
 
 import { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 import { createHybridAudioFfmpegArguments, estimateHybridAudioBytes, parseHybridAudioBitrate } from "./videoHybridAudio.ts";
+import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 import type { VideoTask, VideoWorkerInput } from "./types.ts";
 
 const scope = self as DedicatedWorkerGlobalScope;
-const runtimeLanguage = scope.location.pathname.match(new RegExp(`^${import.meta.env.BASE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(ko|en)(?:/|$)`))?.[1];
-const runtimeBaseURL = new URL(`${import.meta.env.BASE_URL}${runtimeLanguage ? `${runtimeLanguage}/` : ""}tools/video-studio/runtime/`, scope.location.origin);
-const classWorkerURL = new URL("ffmpeg-worker.js", runtimeBaseURL).href;
-const singleCoreURL = new URL("single/ffmpeg-core.js", runtimeBaseURL).href;
-const singleWasmURL = new URL("single/ffmpeg-core.wasm", runtimeBaseURL).href;
-const multiCoreURL = new URL("multi/ffmpeg-core.js", runtimeBaseURL).href;
-const multiWasmURL = new URL("multi/ffmpeg-core.wasm", runtimeBaseURL).href;
-const multiWorkerURL = new URL("multi/ffmpeg-core.worker.js", runtimeBaseURL).href;
 
 type InputDescriptor = Omit<VideoWorkerInput, "file"> & { fileId: string };
 interface StartRequest {
@@ -69,16 +62,24 @@ async function start(request: StartRequest) {
   try {
     ffmpeg = await loadFfmpeg();
     const inputNames: string[] = [];
+    const mountedInputs = new Map<string, string>();
     for (let index = 0; index < request.job.inputs.length; index += 1) {
       throwIfCanceled();
       const input = request.job.inputs[index];
+      const existingInputName = mountedInputs.get(input.fileId);
+      if (existingInputName) {
+        inputNames.push(existingInputName);
+        continue;
+      }
       const file = await requestFile(input.fileId, input.fileName);
-      const directory = `/worklazy-hybrid-audio-${index}`;
-      const fileName = `input-${index}.${sanitizeExtension(input.fileName)}`;
+      const directory = `/worklazy-hybrid-audio-${mountedInputs.size}`;
+      const fileName = `input-${mountedInputs.size}.${sanitizeExtension(input.fileName)}`;
       await ffmpeg.createDir(directory);
       if (!await ffmpeg.mount(FFFSType.WORKERFS, { blobs: [{ name: fileName, data: file }] }, directory)) throw new Error("attach-failed");
       mountedDirectories.push(directory);
-      inputNames.push(`${directory}/${fileName}`);
+      const inputName = `${directory}/${fileName}`;
+      mountedInputs.set(input.fileId, inputName);
+      inputNames.push(inputName);
     }
     temporaryFiles.add(outputName);
     ffmpeg.on("progress", ({ progress, time }) => {
@@ -86,7 +87,8 @@ async function start(request: StartRequest) {
       const timeRatio = time > 0 ? time / 1_000_000 / duration : 0;
       scope.postMessage({ type: "progress", completedUnits: Math.min(1, Math.max(0, timeRatio || progress || 0)), totalUnits: 1 });
     });
-    const exitCode = await ffmpeg.exec(createHybridAudioFfmpegArguments(request.job.inputs, inputNames, request.task, outputName));
+    const resolvedFrameRate = resolveHybridFrameRate(request.job.inputs);
+    const exitCode = await ffmpeg.exec(createHybridAudioFfmpegArguments(request.job.inputs, inputNames, request.task, outputName, resolvedFrameRate));
     throwIfCanceled();
     if (exitCode !== 0) throw new Error("audio-encode-failed");
     const data = await ffmpeg.readFile(outputName);
@@ -110,17 +112,45 @@ async function start(request: StartRequest) {
 
 async function loadFfmpeg() {
   let instance = new FFmpeg();
+  const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, scope.location.origin, scope.location.pathname);
+  try {
+    await instance.load({
+      coreURL: runtimeUrls.primary.singleCoreURL,
+      wasmURL: runtimeUrls.primary.singleWasmURL,
+      classWorkerURL: runtimeUrls.primary.classWorkerURL,
+    });
+    return instance;
+  } catch {
+    instance.terminate();
+    instance = new FFmpeg();
+  }
   if (scope.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined" && scope.navigator.hardwareConcurrency > 1) {
     try {
-      await instance.load({ coreURL: multiCoreURL, wasmURL: multiWasmURL, workerURL: multiWorkerURL, classWorkerURL });
+      await instance.load({
+        coreURL: runtimeUrls.legacy.multiCoreURL,
+        wasmURL: runtimeUrls.legacy.multiWasmURL,
+        workerURL: runtimeUrls.legacy.multiWorkerURL,
+        classWorkerURL: runtimeUrls.legacy.classWorkerURL,
+      });
       return instance;
     } catch {
       instance.terminate();
       instance = new FFmpeg();
     }
   }
-  await instance.load({ coreURL: singleCoreURL, wasmURL: singleWasmURL, classWorkerURL });
+  await instance.load({
+    coreURL: runtimeUrls.legacy.singleCoreURL,
+    wasmURL: runtimeUrls.legacy.singleWasmURL,
+    classWorkerURL: runtimeUrls.legacy.classWorkerURL,
+  });
   return instance;
+}
+
+function resolveHybridFrameRate(inputs: readonly Pick<VideoWorkerInput, "frameRate">[]) {
+  if (!inputs.length) return undefined;
+  const rates = inputs.map((input) => input.frameRate);
+  if (rates.some((rate) => !Number.isFinite(rate) || (rate ?? 0) <= 0 || (rate ?? 0) > 240)) return undefined;
+  return Math.max(...rates as number[]);
 }
 
 async function cleanupIdle() {
