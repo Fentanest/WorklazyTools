@@ -23,6 +23,7 @@ import {
   appendVideoEncodeAudioArguments,
   buildVideoMaskFilterGraph,
   createBlackoutDrawboxFilter,
+  createConcatSegmentAudioEncoderArguments,
   createGifConcatSegmentFilter,
   createGifFilter,
   createVideoConcatFinalArguments,
@@ -30,6 +31,7 @@ import {
   isSmartBitratePreset,
   isVideoInputTrimmed,
   parseFfmpegFrameRateFromLogs,
+  resolveConcatSegmentFormat,
   resolveSmartVideoBitrate,
   resolveSmartVideoBitrateMbps,
   shouldCopyVideoAudio,
@@ -926,6 +928,86 @@ test("F1 FFmpeg trimmed/concat/masked video re-encode never uses -c:a copy and e
   } finally {
     rmSync(fixtureDir, { recursive: true, force: true });
   }
+});
+
+test("G1 concat segments use one task-wide PCM audio codec and MKV intermediate extension across all branches", () => {
+  const untrimmed = { start: 0, end: 8, duration: 8 };
+  const audioMaskTask: Extract<VideoTask, { kind: "encode" }> = {
+    ...encodeTask,
+    container: "mp4",
+    codec: "h264",
+    bitrate: "copy",
+    audioMode: "copy",
+    audioBitrate: "192k",
+    audioSampleRate: "source",
+    audioMaskRanges: [{ start: 1, end: 2, style: "mute" }],
+    audioMaskStyle: "mute",
+  };
+  assert.equal(shouldUsePcmConcatAudio(audioMaskTask), true);
+  const taskFormat = resolveConcatSegmentFormat(audioMaskTask);
+  assert.deepEqual(taskFormat, { extension: "mkv", audioCodec: "pcm_s16le" });
+
+  // Copy branch segment (no mask on this input) must still emit PCM audio in an MKV intermediate, never AAC or copy.
+  const unmaskedSegmentTask: Extract<VideoTask, { kind: "encode" }> = {
+    ...audioMaskTask,
+    audioMaskRanges: undefined,
+    audioMaskStyle: undefined,
+  };
+  const copyBranchArgs = ["-map", "0:v:0", "-c:v", "copy"];
+  appendVideoEncodeAudioArguments(copyBranchArgs, unmaskedSegmentTask, untrimmed, true, taskFormat);
+  assert.equal(copyBranchArgs[copyBranchArgs.indexOf("-c:a") + 1], "pcm_s16le");
+  assert.equal(copyBranchArgs[copyBranchArgs.indexOf("-af") + 1], "aresample=48000:async=1:first_pts=0");
+  assert.equal(copyBranchArgs[copyBranchArgs.indexOf("-ar") + 1], "48000");
+  assert.equal(copyBranchArgs[copyBranchArgs.indexOf("-ac") + 1], "2");
+  assert.equal(copyBranchArgs.includes("0:a:0?"), true);
+
+  // Mute branch (audio mask segment) uses the same task-wide format for its masked audio output.
+  assert.deepEqual(
+    createConcatSegmentAudioEncoderArguments(taskFormat, audioMaskTask),
+    ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"],
+  );
+
+  // Video blackout branch uses the same task-wide PCM format and MKV extension.
+  const videoMaskTask: Extract<VideoTask, { kind: "encode" }> = {
+    ...encodeTask,
+    container: "mp4",
+    codec: "h264",
+    bitrate: "smart-standard",
+    audioMode: "copy",
+    audioBitrate: "192k",
+    audioSampleRate: "source",
+    videoMaskRanges: [{ start: 1, end: 2, style: "blackout" }],
+    videoMaskStyle: "blackout",
+  };
+  assert.equal(shouldUsePcmConcatAudio(videoMaskTask), true);
+  const videoMaskFormat = resolveConcatSegmentFormat(videoMaskTask);
+  assert.deepEqual(videoMaskFormat, { extension: "mkv", audioCodec: "pcm_s16le" });
+  const videoMaskArgs: string[] = [];
+  appendVideoEncodeAudioArguments(videoMaskArgs, { ...videoMaskTask, videoMaskRanges: undefined, videoMaskStyle: undefined }, untrimmed, true, videoMaskFormat);
+  assert.equal(videoMaskArgs[videoMaskArgs.indexOf("-c:a") + 1], "pcm_s16le");
+
+  // MP4/MKV/WebM outputs all resolve to MKV intermediates when PCM concat audio is active.
+  for (const [container, codec] of [["mp4", "h264"], ["mkv", "h264"], ["webm", "vp9"]] as const) {
+    const format = resolveConcatSegmentFormat({
+      ...encodeTask,
+      container,
+      codec,
+      bitrate: "copy",
+      audioMode: "encode",
+      audioMaskRanges: [{ start: 0.5, end: 1.5, style: "mute" }],
+    });
+    assert.deepEqual(format, { extension: "mkv", audioCodec: "pcm_s16le" }, `${container}/${codec} concat format`);
+  }
+
+  // Pure copy concat without masks keeps the task container and copy audio (no PCM/MKV rewrite).
+  const pureCopyTask: Extract<VideoTask, { kind: "encode" }> = {
+    ...encodeTask,
+    container: "mp4",
+    bitrate: "copy",
+    audioMode: "copy",
+  };
+  assert.equal(shouldUsePcmConcatAudio(pureCopyTask), false);
+  assert.deepEqual(resolveConcatSegmentFormat(pureCopyTask), { extension: "mp4", audioCodec: "copy" });
 });
 
 test("F2 GIF single/concat and mixed-fps MKV filters apply video masks strictly before fps= resampling", () => {

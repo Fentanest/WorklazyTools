@@ -282,11 +282,63 @@ export function shouldCopyVideoAudio(
     && !isVideoInputTrimmed(input);
 }
 
+export type VideoConcatSegmentAudioCodec = "pcm_s16le" | "aac" | "opus" | "mp3" | "copy" | "none";
+
+export interface VideoConcatSegmentFormat {
+  extension: string;
+  audioCodec: VideoConcatSegmentAudioCodec;
+}
+
+export function resolveConcatSegmentFormat(
+  task: VideoTask,
+  usePcmConcatAudio = shouldUsePcmConcatAudio(task),
+): VideoConcatSegmentFormat {
+  if (task.kind === "gif") return { extension: "mp4", audioCodec: "none" };
+  if (task.kind === "audio") {
+    return {
+      extension: task.format === "aac" ? "m4a" : task.format,
+      audioCodec: task.format === "wav" ? "pcm_s16le" : task.format === "mp3" ? "mp3" : "aac",
+    };
+  }
+  if (usePcmConcatAudio) {
+    // MKV accepts H.264/HEVC/AV1/VP9 together with PCM; MOV rejects AV1/VP9 streams.
+    return { extension: "mkv", audioCodec: task.audioMode === "remove" ? "none" : "pcm_s16le" };
+  }
+  if (task.audioMode === "remove") return { extension: task.container, audioCodec: "none" };
+  if (task.container === "webm") return { extension: task.container, audioCodec: "opus" };
+  return { extension: task.container, audioCodec: task.audioMode === "copy" ? "copy" : "aac" };
+}
+
+export function createConcatSegmentAudioEncoderArguments(
+  format: VideoConcatSegmentFormat,
+  task: Extract<VideoTask, { kind: "encode" }>,
+): string[] {
+  switch (format.audioCodec) {
+    case "none":
+      return ["-an"];
+    case "copy":
+      return ["-c:a", "copy"];
+    case "pcm_s16le":
+      return ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"];
+    case "mp3":
+      return ["-c:a", "libmp3lame", "-b:a", task.audioBitrate || "192k", "-ar", "48000", "-ac", "2"];
+    case "opus":
+    case "aac":
+      return [
+        "-c:a", format.audioCodec === "opus" ? "libopus" : "aac",
+        "-b:a", task.audioBitrate || "192k",
+        "-ar", "48000",
+        "-ac", "2",
+      ];
+  }
+}
+
 export function appendVideoEncodeAudioArguments(
   args: string[],
   task: Extract<VideoTask, { kind: "encode" }>,
   input: { start: number; end: number; duration: number },
   normalizeForConcat = false,
+  concatFormat?: VideoConcatSegmentFormat,
 ) {
   if (task.audioMode === "remove") {
     args.push("-an");
@@ -297,14 +349,19 @@ export function appendVideoEncodeAudioArguments(
     return;
   }
   if (normalizeForConcat) {
-    // Emit zero-priming lossless PCM per concat segment so final concat encodes AAC/Opus once without per-segment priming drift.
-    args.push(
-      "-map", "0:a:0?",
-      "-af", "aresample=48000:async=1:first_pts=0",
-      "-c:a", "pcm_s16le",
-      "-ar", "48000",
-      "-ac", "2",
-    );
+    // Every concat segment uses the task-wide intermediate audio codec so segment streams stay identical.
+    const format = concatFormat ?? resolveConcatSegmentFormat(task);
+    if (format.audioCodec === "none") {
+      args.push("-an");
+      return;
+    }
+    if (format.audioCodec === "copy") {
+      args.push(...VIDEO_MASK_AUDIO_COPY_ARGS);
+      return;
+    }
+    args.push("-map", "0:a:0?");
+    if (format.audioCodec === "pcm_s16le") args.push("-af", "aresample=48000:async=1:first_pts=0");
+    args.push(...createConcatSegmentAudioEncoderArguments(format, task));
     return;
   }
   const audioCodec = task.container === "webm" ? "opus" : "aac";
