@@ -643,7 +643,7 @@ test("Wave B output plan handles keep single, multi concat, multi separate and b
   assert.equal(joined.jobs.length, 1);
   assert.equal(joined.jobs[0].mode, "concat");
   assert.equal(joined.jobs[0].forceReencode, true);
-  assert.equal(joined.task.kind === "encode" && joined.task.bitrate, "smart-standard");
+  assert.equal(joined.task.kind === "encode" && joined.task.bitrate, "copy");
 
   const separate = waveBPlan({ item: { segments }, multiSegmentOutput: "separate" });
   assert.deepEqual(separate.jobs.map((job) => job.name), ["sample-clip-1", "sample-clip-2"]);
@@ -680,7 +680,7 @@ test("Wave B output plan implements both/audio/video remove and audio extract mo
   const bothRemove = waveBPlan({ editMode: "remove", trackTarget: "both", item: { segments: removal } });
   assert.equal(bothRemove.jobs[0].mode, "concat");
   assert.equal(bothRemove.jobs[0].forceReencode, true);
-  assert.equal(bothRemove.task.kind === "encode" && bothRemove.task.bitrate, "smart-standard");
+  assert.equal(bothRemove.task.kind === "encode" && bothRemove.task.bitrate, "copy");
   assert.deepEqual(bothRemove.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [
     { start: 0, end: 4 },
     { start: 6, end: 10 },
@@ -721,7 +721,7 @@ test("Wave B output plan implements both/audio/video remove and audio extract mo
   });
   assert.deepEqual(videoMask.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [{ start: 0, end: 10 }]);
   assert.equal(videoMask.jobs[0].forceReencode, true);
-  assert.equal(videoMask.task.kind === "encode" && videoMask.task.bitrate, "smart-standard");
+  assert.equal(videoMask.task.kind === "encode" && videoMask.task.bitrate, "copy");
   assert.equal(videoMask.task.kind === "encode" && videoMask.task.audioMode, "copy");
   assert.equal(videoMask.jobs[0].videoMaskStyle, "freeze");
   assert.deepEqual(videoMask.jobs[0].videoMaskRanges, [{ start: 4, end: 6 }]);
@@ -798,6 +798,9 @@ test("Wave B output plan isolates per-file mask ranges, shifts concat offsets an
   assert.equal(individual.task.kind === "encode" && individual.task.videoMaskRanges, undefined);
   assert.equal(individual.task.kind === "encode" && individual.task.audioMaskStyle, undefined);
   assert.equal(individual.task.kind === "encode" && individual.task.videoMaskStyle, undefined);
+  assert.equal(individual.task.kind === "encode" && individual.task.bitrate, "copy");
+  assert.equal(individual.jobs[0].forceReencode, true);
+  assert.equal(individual.jobs[1].forceReencode, undefined);
 
   const untouched = waveBItem({ id: "item-c", file: new File(["video"], "third.mp4", { type: "video/mp4" }), url: "blob:third", editMode: "keep", trackTarget: "both" });
   const mixed = buildWaveBOutputPlan({
@@ -818,6 +821,9 @@ test("Wave B output plan isolates per-file mask ranges, shifts concat offsets an
   assert.equal(mixed.jobs[1].videoMaskRanges, undefined);
   assert.equal(mixed.jobs[1].audioMaskRanges, undefined);
   assert.equal(mixed.task.kind === "encode" && mixed.task.videoMaskRanges, undefined);
+  assert.equal(mixed.task.kind === "encode" && mixed.task.bitrate, "copy");
+  assert.equal(mixed.jobs[0].forceReencode, true);
+  assert.equal(mixed.jobs[1].forceReencode, undefined);
 
   const joined = buildWaveBOutputPlan({
     ...base,
@@ -904,17 +910,17 @@ test("VideoLivePreviewPlayer mounts freeze canvas before entry and captures a re
   Object.defineProperty(dom.window.HTMLMediaElement.prototype, "readyState", { configurable: true, value: 4 });
   Object.defineProperty(dom.window.HTMLVideoElement.prototype, "videoWidth", { configurable: true, value: 640 });
   Object.defineProperty(dom.window.HTMLVideoElement.prototype, "videoHeight", { configurable: true, value: 360 });
-  const drawCalls: number[] = [];
+  const drawnTimes: number[] = [];
   Object.defineProperty(dom.window.HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
-    value: () => ({ drawImage: () => drawCalls.push(1) }),
+    value: () => ({ drawImage: (source: HTMLVideoElement) => drawnTimes.push(source.currentTime) }),
   });
   const root = createRoot(doc.getElementById("root")!);
   await act(async () => root.render(React.createElement(VideoLivePreviewPlayer, {
     language: "ko",
     videoUrl: "blob:freeze",
     duration: 10,
-    segments: [{ id: "r", start: 4, end: 6 }],
+    segments: [{ id: "r1", start: 1, end: 2 }, { id: "r2", start: 5, end: 6 }],
     editMode: "remove",
     trackTarget: "video",
     videoMaskStyle: "freeze",
@@ -926,17 +932,22 @@ test("VideoLivePreviewPlayer mounts freeze canvas before entry and captures a re
   assert.equal(canvas === null, false);
 
   const video = doc.querySelector("video")!;
-  await act(async () => {
-    video.currentTime = 1;
-    video.dispatchEvent(new dom.window.Event("timeupdate", { bubbles: true }));
-  });
-  assert.ok(drawCalls.length > 0, "last normal frame is captured before the freeze segment");
+  const timeUpdate = async (time: number) => {
+    await act(async () => {
+      video.currentTime = time;
+      video.dispatchEvent(new dom.window.Event("timeupdate", { bubbles: true }));
+    });
+  };
+
+  await timeUpdate(0.5);
+  assert.equal(drawnTimes.at(-1), 0.5);
   assert.equal(canvas?.className.includes("hidden"), true);
 
-  await act(async () => {
-    video.currentTime = 5;
-    video.dispatchEvent(new dom.window.Event("timeupdate", { bubbles: true }));
-  });
+  await timeUpdate(3.5);
+  assert.equal(drawnTimes.at(-1), 3.5, "normal playback must keep updating the latest frame after earlier freeze intervals");
+
+  await timeUpdate(5);
+  assert.equal(drawnTimes.at(-1), 3.5, "second freeze interval must display the latest normal frame");
   assert.equal(doc.querySelector('[data-testid="video-preview-mask-overlay"]')?.getAttribute("data-overlay"), "freeze");
   assert.equal(canvas?.className.includes("hidden"), false);
   assert.equal(doc.body.textContent?.includes("직전 프레임 정지"), true);

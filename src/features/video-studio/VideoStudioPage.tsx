@@ -918,6 +918,10 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       };
     }));
     setActiveSegmentId(snapshot.activeSegmentId);
+    setEditMode(snapshot.editMode);
+    setTrackTarget(snapshot.trackTarget);
+    setVideoMaskStyle(snapshot.videoMaskStyle);
+    setAudioMaskStyle(snapshot.audioMaskStyle);
     if (snapshot.editMode === "keep" && snapshot.trackTarget === "audio" && !isAudioFormat(outputFormat)) setOutputFormat("mp3");
     else if (!(snapshot.editMode === "keep" && snapshot.trackTarget === "audio") && isAudioFormat(outputFormat)) setOutputFormat("mp4");
   }, [outputFormat]);
@@ -1015,7 +1019,6 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       videoUrl={activeItem.url}
       canExtractThumbnails={activeItem.metadataSource !== "ffmpeg"}
       showKeyframeSnapNotice={showKeyframeSnapNotice}
-      onSegmentsChange={(segments, nextActiveSegmentId) => updateItemSegments(activeItem.id, segments, nextActiveSegmentId)}
       onSnapshotChange={(snapshot) => applyTimelineSnapshot(activeItem.id, snapshot)}
       onSeek={seekActivePlayer}
       onSnapToKeyframe={handleSnapToKeyframe}
@@ -1503,7 +1506,7 @@ export interface WaveBOutputPlan {
 /** Converts each file's 3x2 edit state into isolated engine jobs via resolveEffectiveEditRanges. */
 export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutputPlan {
   const { items, language } = options;
-  let task = options.task;
+  const task = options.task;
   let blocked = false;
   const contributions = new Map<string, Array<{ job: VideoOutputJob; item: VideoItem }>>();
   const inputForRange = (item: VideoItem, range: { start: number; end: number }): VideoWorkerInput => ({
@@ -1543,9 +1546,6 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
       continue;
     }
     if (effective.kind === "video-mask") {
-      if (task.kind === "encode" && task.bitrate === "copy") {
-        task = { ...task, bitrate: "smart-standard" };
-      }
       contributions.set(item.id, [{
         job: {
           name: `${baseName}-video-masked`,
@@ -1564,9 +1564,6 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
     if (!ranges.length) continue;
     const needsReencode = (itemEditMode === "remove" && (itemTrackTarget === "both" || itemTrackTarget === "video"))
       || (ranges.length > 1 && itemMultiSegmentOutput === "concat" && (itemTrackTarget === "both" || itemTrackTarget === "video"));
-    if (needsReencode && task.kind === "encode" && task.bitrate === "copy") {
-      task = { ...task, bitrate: "smart-standard" };
-    }
     const commonJob = {
       forceReencode: needsReencode || undefined,
       ...(effective.kind === "silent-video-cut" ? { audioModeOverride: "remove" as const } : {}),

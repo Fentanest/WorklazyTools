@@ -220,7 +220,6 @@ export function VideoLivePreviewPlayer({
 
     const nextOverlay = result.videoOverlay;
     if (nextOverlay === "none"
-      && !hasCapturedFreezeFrameRef.current
       && editMode === "remove" && trackTarget === "video" && videoMaskStyle === "freeze"
       && video.readyState >= 2 && video.videoWidth > 0) {
       captureFreezeFrame();
