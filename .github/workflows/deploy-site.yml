@@ -172,6 +172,19 @@ jobs:
         continue-on-error: true # Keep checker failures visible without blocking deployment.
         run: node --experimental-strip-types scripts/check-market-calendar-copy.mjs dist/data/market-calendar/v2
 
+      - name: Ensure FFmpeg tools for video unit and hybrid tests
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            if ! command -v apt-get >/dev/null 2>&1; then
+              echo "::error::ffmpeg/ffprobe are missing and apt-get is unavailable."
+              exit 1
+            fi
+            sudo -n apt-get update
+            sudo -n apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
       - name: Run unit tests
         run: npm run test:unit
 
@@ -189,19 +202,6 @@ jobs:
           else
             npx playwright install --with-deps chromium
           fi
-
-      - name: Ensure FFmpeg tools for video hybrid smoke
-        run: |
-          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
-            if ! command -v apt-get >/dev/null 2>&1; then
-              echo "::error::ffmpeg/ffprobe are missing and apt-get is unavailable."
-              exit 1
-            fi
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          ffmpeg -version | head -n 1
-          ffprobe -version | head -n 1
 
       - name: Run video hybrid smoke tests
         run: npm run test:video-hybrid
