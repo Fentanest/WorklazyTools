@@ -685,7 +685,7 @@ export function VideoTimeline({
               style={{ left: `${totalDuration > 0 ? displayedTime / totalDuration * 100 : 0}%` }}
             >
               <span
-                className="pointer-events-auto absolute -top-8 -left-2 flex h-8 w-[44px] min-w-[44px] cursor-ew-resize items-center justify-center rounded-t-full bg-rose-600 text-[10px] font-bold text-white"
+                className="pointer-events-auto absolute -top-8 left-0 -translate-x-1/2 flex h-8 w-[44px] min-w-[44px] cursor-ew-resize items-center justify-center rounded-t-full bg-rose-600 text-[10px] font-bold text-white"
                 onPointerDown={startScrub}
               >
                 ▼
@@ -751,7 +751,7 @@ export function VideoTimeline({
               key={segment.id}
               className={cn(
                 "inline-flex min-h-[44px] items-center gap-1 rounded-full border px-2 text-[11px] font-bold tabular-nums",
-                segment.id === present.activeSegmentId ? "border-pink-600 bg-pink-600/10 text-pink-700 dark:text-pink-300" : "border-border bg-background",
+                segment.id === present.activeSegmentId ? "border-pink-600 bg-pink-600/10 text-pink-700 dark:text-pink-300" : "border-border bg-background text-foreground",
               )}
             >
               <button
