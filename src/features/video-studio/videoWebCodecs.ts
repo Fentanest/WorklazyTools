@@ -182,7 +182,11 @@ export function createVideoWebCodecsEncoderConfig(
       : task.bitrate;
   const bitrate = parseVideoBitrate(bitrateValue);
   const config: VideoEncoderConfig = {
-    codec: task.codec === "h264" ? h264CodecFor(width, height, frameRate, bitrate) : "hvc1.1.6.L93.B0",
+    codec: task.codec === "h264"
+      ? h264CodecFor(width, height, frameRate, bitrate)
+      : task.codec === "vp9"
+        ? "vp09.00.10.08"
+        : "hvc1.1.6.L93.B0",
     width,
     height,
     displayWidth: width,
@@ -224,13 +228,15 @@ export function createVideoWebCodecsAudioEncoderConfig(
   sourceChannels: number,
   normalizeForConcat: boolean,
 ): AudioEncoderConfig {
+  const codec = task.container === "webm" ? "opus" : "mp4a.40.2";
+  const resolvedRate = resolveAudioSampleRate(task.audioSampleRate, task.container === "webm" ? "opus" : "aac");
   return {
-    codec: "mp4a.40.2",
+    codec,
     sampleRate: normalizeForConcat
       ? 48_000
-      : resolveAudioSampleRate(task.audioSampleRate, "aac") === "source"
+      : resolvedRate === "source"
         ? sourceSampleRate
-        : resolveAudioSampleRate(task.audioSampleRate, "aac") as number,
+        : resolvedRate as number,
     numberOfChannels: normalizeForConcat ? 2 : sourceChannels,
     bitrate: parseAudioBitrate(task.audioBitrate),
   };
