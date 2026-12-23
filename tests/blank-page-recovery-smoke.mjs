@@ -299,10 +299,14 @@ try {
         let injected = false;
         server.state.transform = (url, text, bytes) => {
           if (!url.includes(stage === "probe" ? "video-probe.worker-" : "/video.worker-")) return bytes;
-          const pattern = /try\{(\w+)=new (\w+)([;,])/;
+          const pattern = /(?:try\{(\w+)=new (\w+)([;,])|const (\w+)=new (\w+);return \4\.on\()/;
           assert.ok(pattern.test(text), "FFmpeg constructor injection site missing");
           injected = true;
-          return text.replace(pattern, `try{$1=(()=>{throw new Error("${rawMarker}")})()$3`);
+          return text.replace(pattern, (_match, v1, _c1, sep, v2) => (
+            v1
+              ? `try{${v1}=(()=>{throw new Error("${rawMarker}")})()${sep}`
+              : `const ${v2}=(()=>{throw new Error("${rawMarker}")})();return ${v2}.on(`
+          ));
         };
         await page.goto(`${server.url}/en/tools/video-studio/`);
         await page.waitForSelector('.video-studio-page input[type="file"]');

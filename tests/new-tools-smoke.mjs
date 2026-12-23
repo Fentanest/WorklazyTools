@@ -3430,7 +3430,7 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
   }));
   if (publicContract.marker || publicContract.officeMarker || publicContract.excelMarker || publicContract.coiController
     || !publicContract.standardPage || publicContract.unavailable
-    || !/멀티스레드|하드웨어 가속/.test(publicContract.engine) || publicContract.engine.includes("광고") || publicContract.engine.includes("실행 문서")
+    || !/하드웨어 가속|단일 스레드/.test(publicContract.engine) || publicContract.engine.includes("멀티스레드") || publicContract.engine.includes("광고") || publicContract.engine.includes("실행 문서")
     || publicContract.guideEyebrow !== "안내") {
     throw new Error(`Video public-page contract failed: ${JSON.stringify(publicContract)}`);
   }
