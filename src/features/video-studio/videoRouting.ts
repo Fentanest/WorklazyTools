@@ -128,8 +128,9 @@ function plannedStreamingRouteFor(input: VideoRouteInput): VideoPlannedStreaming
   if (input.bitrateMode === "crf") return null;
   if (input.container !== "mp4" && input.container !== "mov") return null;
   if (input.codec !== "h264" && input.codec !== "hevc") return null;
-  if (input.bitrateMode === "copy" && input.audioMode === "encode") return null;
   if (input.hasVideoMask === true && input.bitrateMode === "copy") return "webcodecs";
+  if (input.hasAudioMask === true && input.bitrateMode === "copy") return "stream-copy";
+  if (input.bitrateMode === "copy" && input.audioMode === "encode") return null;
   return input.bitrateMode === "copy" ? "stream-copy" : "webcodecs";
 }
 

@@ -211,6 +211,19 @@ test("F2 smart bitrate presets scale and route target WebCodecs with mask rules"
   assert.equal(audioMask.plannedStreamingRoute, "stream-copy");
   assert.equal(audioMask.reasonCode, "HYBRID_READY");
   assert.equal(decideVideoProcessingRoute({ ...copyBase, hasAudioMask: true }).reasonCode, "STREAM_COPY_PENDING");
+  const audioMaskWithAudioEncode = decideVideoProcessingRoute({
+    ...copyBase,
+    audioMode: "encode",
+    hasAudioMask: true,
+    streamCopyCompatible: true,
+  });
+  assert.equal(audioMaskWithAudioEncode.route, "hybrid");
+  assert.equal(audioMaskWithAudioEncode.plannedStreamingRoute, "stream-copy");
+  assert.equal(audioMaskWithAudioEncode.reasonCode, "HYBRID_READY");
+  assert.equal(
+    decideVideoProcessingRoute({ ...copyBase, audioMode: "encode", hasAudioMask: true }).reasonCode,
+    "STREAM_COPY_PENDING",
+  );
   const videoMask = decideVideoProcessingRoute({ ...copyBase, hasVideoMask: true, webCodecsCompatible: true });
   assert.equal(videoMask.route, "webcodecs");
   assert.equal(videoMask.plannedStreamingRoute, "webcodecs");

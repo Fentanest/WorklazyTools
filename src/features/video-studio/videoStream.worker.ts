@@ -209,6 +209,7 @@ async function handleStart(request: VideoStreamRunRequest, signal: AbortSignal) 
   const parsedInputs: ParsedInput[] = [];
   let metadataCompleted = 0;
   const metadataTotal = Math.max(1, files.reduce((total, file) => total + file.size, 0));
+  const copyAudioMode = request.hybridAudioBuffer ? "remove" : request.task.audioMode;
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index];
     throwIfAborted(signal);
@@ -216,7 +217,7 @@ async function handleStart(request: VideoStreamRunRequest, signal: AbortSignal) 
       request.job.inputs[index].fileId,
       file,
       "stream-copy",
-      request.task.audioMode,
+      copyAudioMode,
       (logicalPosition) => {
       reportProgress(
         "demux",
@@ -230,7 +231,7 @@ async function handleStart(request: VideoStreamRunRequest, signal: AbortSignal) 
     parsedInputs.push(parsed);
     metadataCompleted += file.size;
   }
-  if (!compareVideoStreamInputProfiles(parsedInputs.map((input) => input.profile), request.task.audioMode === "copy")) {
+  if (!compareVideoStreamInputProfiles(parsedInputs.map((input) => input.profile), copyAudioMode === "copy")) {
     throw new Error("Input track profiles do not match");
   }
   reportProgress("demux", metadataTotal, metadataTotal, workerMessage(request.language, "video.messages.video.sourceTracksReady"));
