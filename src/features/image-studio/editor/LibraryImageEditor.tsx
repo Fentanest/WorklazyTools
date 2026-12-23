@@ -311,7 +311,6 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       const extension = encoded.type === 'image/jpeg' ? 'jpg' : encoded.type === 'image/webp' ? 'webp' : 'png';
       const file = new File([encoded], `${(sourceRef.current?.file.name || 'worklazy-image').replace(/\.[^.]+$/, '')}-edited.${extension}`, { type: encoded.type });
       if (sending) {
-        if (intent.destination === 'pdf' && intent.outputFormat === 'webp') return;
         const ok = prepareAndSend({ receiverId: intent.destination === 'pdf' ? 'image-to-pdf' : 'image-privacy', entryPath: intent.destination === 'pdf' ? '/tools/pdf-converter/image-to-pdf' : '/tools/image-privacy', files:[file], origin:'generated', source:'image-studio' }, intent.sendRevision);
         if (!ok) setNotice(t('image.library.resultChanged'));
       } else if (intent.destination === 'batch') onEditedResult(file);
@@ -345,7 +344,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       batchLock.current = true; setAdding(true);
       if (batchCount >= 50) { setNotice(t('image.handoff.limit')); return; }
     }
-    if (saving.current || !loaded || loading || bgBusy || (target === 'pdf' && outputFormat === 'webp')) return;
+    if (saving.current || !loaded || loading || bgBusy) return;
     destination.current = target; saving.current = true;
     // The fork's public commit action owns export hooks and forced PNG encoding.
     const button = editorArea.current?.querySelector<HTMLButtonElement>('.asp-commit');
@@ -450,8 +449,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
           </label>
         </div>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={!loaded || loading || bgBusy} onClick={() => commit('privacy')}>{sendT('sendTo.privacy')}</Button>
-        <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={outputFormat === 'webp' || !loaded || loading || bgBusy} aria-describedby={outputFormat === 'webp' ? 'image-send-webp-reason' : undefined} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>
-        {outputFormat === 'webp' && <p id="image-send-webp-reason" className="w-full text-sm text-muted-foreground">{sendT('sendTo.webp')}</p>}
+        <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={!loaded || loading || bgBusy} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>
         {sendReason && preparedSend && <div role="alert" className="w-full"><p>{sendT('sendTo.failed')}</p><Button type="button" variant="outline" onClick={downloadPrepared}>{sendT('sendTo.download')}</Button><Button type="button" variant="outline" onClick={retryPrepared}>{sendT('sendTo.retry')}</Button></div>}
       </div>
       {jpegTransparencyNotice && <p role="status" data-testid="image-jpeg-transparency" className="mt-2 text-sm text-muted-foreground">{t('image.library.jpegTransparency')}</p>}

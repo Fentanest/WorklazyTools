@@ -48,7 +48,11 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
   } else if (kind === "pdf") {
     candidates.push(candidate("pdf-organize", files, { entryPath: files.length === 1 ? "/tools/pdf-editor" : "/tools/pdf-editor/merge" }), candidate("pdf-finish", files));
     if (files.length === 1) {
-      candidates.push(candidate("pdf-to-image", files, { entryPath: "/tools/pdf-converter/pdf-to-image" }), candidate("pdf-to-document", files, { entryPath: "/tools/pdf-converter/pdf-to-document" }));
+      candidates.push(
+        candidate("pdf-to-image", files, { entryPath: "/tools/pdf-converter/pdf-to-image" }),
+        candidate("pdf-to-document", files, { entryPath: "/tools/pdf-converter/pdf-to-document" }),
+        candidate("document-markdown", files),
+      );
       hint = "pdf";
     }
   } else if (kind === "text") {
@@ -70,6 +74,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     if (files.length === 1) { candidates.push(candidate("image-batch", files, { tab: "batch" })); hint = "image"; }
   } else if (kind === "office" && files.length === 1 && fileAccepts["hwp-editor"].extensions.some(ext => ext === extension(first))) {
     candidates.push(candidate("hwp-editor", files));
+    if (["hwp", "hwpx"].includes(extension(first))) candidates.push(candidate("document-markdown", files));
   } else if (kind === "office" && files.length === 1 && office.includes(extension(first))) {
     candidates.push({ receiverId: "office", entryPath: "/tools/office-editor/app", files });
     if (extension(first) === "docx") hint = "template";

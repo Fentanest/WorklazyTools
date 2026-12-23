@@ -486,22 +486,38 @@ try {
       && document.querySelector('[data-testid="text-compare-right"]')?.value === "name: after\n");
     await compareYamlPage.close();
   }
-  // B3 regression: single PDF drop must NOT expose dead document-markdown button; working PDF candidates deliver the file.
+  // Single PDF and HWPX drops route to document-markdown (and PDF still routes to pdf-to-image/pdf-to-document).
   {
     const pdfDoc = await PDFDocument.create();
     pdfDoc.addPage();
     const pdfBytes = Buffer.from(await pdfDoc.save());
-    const page = await homeWithFiles([{ name: "sample.pdf", mimeType: "application/pdf", buffer: pdfBytes }]);
-    assert.equal(await page.locator('[data-intake-kind="pdf"] [data-receiver="document-markdown"]').count(), 0);
-    for (const receiver of ["pdf-to-image", "pdf-to-document"]) {
-      await page.waitForSelector(`[data-intake-kind="pdf"] [data-receiver="${receiver}"]`);
-      assert.equal(await page.locator(`[data-intake-kind="pdf"] [data-receiver="${receiver}"]`).isDisabled(), false, receiver);
+    const pdfToImagePage = await homeWithFiles([{ name: "sample.pdf", mimeType: "application/pdf", buffer: pdfBytes }]);
+    for (const receiver of ["pdf-to-image", "pdf-to-document", "document-markdown"]) {
+      await pdfToImagePage.waitForSelector(`[data-intake-kind="pdf"] [data-receiver="${receiver}"]`);
+      assert.equal(await pdfToImagePage.locator(`[data-intake-kind="pdf"] [data-receiver="${receiver}"]`).isDisabled(), false, receiver);
     }
-    await page.click('[data-intake-kind="pdf"] [data-receiver="pdf-to-image"]');
-    await waitForPath(page, "/ko/tools/pdf-converter/pdf-to-image");
-    await page.waitForFunction(() => document.body.textContent?.includes("sample.pdf"));
-    assert.equal(await page.locator('[data-handoff-recovery], [data-pdf-handoff-recovery]').count(), 0);
-    await page.close();
+    await pdfToImagePage.click('[data-intake-kind="pdf"] [data-receiver="pdf-to-image"]');
+    await waitForPath(pdfToImagePage, "/ko/tools/pdf-converter/pdf-to-image");
+    await pdfToImagePage.waitForFunction(() => document.body.textContent?.includes("sample.pdf"));
+    assert.equal(await pdfToImagePage.locator('[data-handoff-recovery], [data-pdf-handoff-recovery]').count(), 0);
+    await pdfToImagePage.close();
+
+    const pdfToMdPage = await homeWithFiles([{ name: "sample.pdf", mimeType: "application/pdf", buffer: pdfBytes }]);
+    await pdfToMdPage.waitForSelector('[data-intake-kind="pdf"] [data-receiver="document-markdown"]');
+    await pdfToMdPage.click('[data-intake-kind="pdf"] [data-receiver="document-markdown"]');
+    await waitForPath(pdfToMdPage, "/ko/tools/document-markdown");
+    await pdfToMdPage.waitForFunction(() => document.querySelector('[data-tool-page="document-markdown"] [data-ui-component="file-list"]')?.textContent?.includes("sample.pdf"));
+    assert.equal(await pdfToMdPage.locator('[data-handoff-recovery], [data-pdf-handoff-recovery]').count(), 0);
+    await pdfToMdPage.close();
+
+    const hwpxBytes = fs.readFileSync(path.join(repositoryRoot, "tests/fixtures/document-converters/sample.hwpx"));
+    const hwpxToMdPage = await homeWithFiles([{ name: "sample.hwpx", mimeType: "application/hwp+zip", buffer: hwpxBytes }]);
+    await hwpxToMdPage.waitForSelector('[data-intake-kind="office"] [data-receiver="document-markdown"]');
+    await hwpxToMdPage.click('[data-intake-kind="office"] [data-receiver="document-markdown"]');
+    await waitForPath(hwpxToMdPage, "/ko/tools/document-markdown");
+    await hwpxToMdPage.waitForFunction(() => document.querySelector('[data-tool-page="document-markdown"] [data-ui-component="file-list"]')?.textContent?.includes("sample.hwpx"));
+    assert.equal(await hwpxToMdPage.locator('[data-handoff-recovery], [data-pdf-handoff-recovery]').count(), 0);
+    await hwpxToMdPage.close();
   }
 
   assert.equal(errors.length, 0, `page errors: ${errors.join(" | ")}`);
