@@ -1764,5 +1764,36 @@ async function runAuditScenarios() {
         mutedDb,
       };
     }),
+    webmBlackout: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.webmMask], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 0.5, 1.5);
+      await auditPage.select('[data-testid="video-output-format"] select', "webm");
+      await sleep(120);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".webm"), `b8 webm blackout filename=${output.fileName}`);
+      const probe = await ffprobeFile(output.path);
+      const video = streamOfType(probe, "video");
+      const audio = streamOfType(probe, "audio");
+      assert.equal(video.codec_name, "vp9", `b8 webm blackout video codec=${video.codec_name}`);
+      assert.equal(audio.codec_name, "opus", `b8 webm blackout audio codec=${audio.codec_name}`);
+      const maskedYAvg = await measureYAvg(output.path, 0.7, 0.6);
+      const beforeYAvg = await measureYAvg(output.path, 0.05, 0.35);
+      assert.ok(maskedYAvg <= 20, `b8 webm blackout masked YAVG=${maskedYAvg}`);
+      assert.ok(beforeYAvg >= 45, `b8 webm blackout before YAVG=${beforeYAvg}`);
+      return {
+        fileName: output.fileName,
+        bytes: output.bytes,
+        durationSeconds: Number(Number(probe.format.duration).toFixed(3)),
+        videoCodec: video.codec_name,
+        audioCodec: audio.codec_name,
+        maskedYAvg,
+        beforeYAvg,
+      };
+    }),
   };
 }

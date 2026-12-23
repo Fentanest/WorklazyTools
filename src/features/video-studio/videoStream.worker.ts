@@ -1288,7 +1288,7 @@ function convertAudioData(
       if (audioMask?.ranges?.length) {
         const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + (priorOutputFrames + frameIndex) / outputSampleRate;
         if (isTimeWithinRanges(audioMask.ranges, timelineSeconds)) {
-          value = audioMask.style === "bleep" ? Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.4 : 0;
+          value = audioMask.style === "bleep" ? Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18 : 0;
         }
       }
       destination[frameIndex] = value;
