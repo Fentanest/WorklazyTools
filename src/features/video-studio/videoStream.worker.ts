@@ -49,7 +49,13 @@ import type { VideoAudioMode, VideoTask } from "./types.ts";
 import { assessDolbyVisionBaseLayer, collectDolbyVisionBaseLayers } from "./videoDolbyVision.ts";
 import { capabilityProbeCause, parserProbeCause, type VideoParserReasonCode } from "./videoProbe.ts";
 import { createVideoProgressCoalescer } from "./videoProgressCoalescer.ts";
-import { findTimeRange, quantizeRangesToFrameGrid } from "./videoRanges.ts";
+import { findTimeRange, quantizeRangesToFrameGrid, resolveMaskRangesForInput, type ResolvedMaskRange } from "./videoRanges.ts";
+import {
+  applyAudioPostProcessing,
+  ContinuousAudioResampler,
+  slicePlanarFrames,
+  type AudioChunkFadeOptions,
+} from "./videoAudioResampler.ts";
 
 const worker = self as DedicatedWorkerGlobalScope;
 const progressCoalescer = createVideoProgressCoalescer(({ stage, completedUnits, totalUnits, message }) => {
@@ -773,12 +779,14 @@ async function encodeWebCodecsJob(
       const quantizedRange = quantizedRanges[index];
       await encodeVideoInput({
         input: inputs[index],
+        inputIndex: index,
         descriptor,
         task: request.task,
         baseDimensions,
         frameRate,
         startFrameIndex: quantizedRange.startFrameIndex,
         frameCount: quantizedRange.frameCount,
+        quantizedDuration: quantizedRange.quantizedDuration,
         segmentOffsetMicroseconds: quantizedRange.outputStartMicroseconds,
         totalDurationMicroseconds,
         normalizeForConcat: request.job.mode === "concat",
@@ -846,12 +854,14 @@ function isQuotaError(error: unknown) {
 
 interface EncodeVideoInputOptions {
   input: ParsedInput;
+  inputIndex: number;
   descriptor: VideoStreamInputDescriptor;
   task: Extract<VideoTask, { kind: "encode" }>;
   baseDimensions: readonly [number, number];
   frameRate: number;
   startFrameIndex: number;
   frameCount: number;
+  quantizedDuration: number;
   segmentOffsetMicroseconds: number;
   totalDurationMicroseconds: number;
   normalizeForConcat: boolean;
@@ -863,7 +873,7 @@ interface EncodeVideoInputOptions {
 }
 
 async function encodeVideoInput(options: EncodeVideoInputOptions) {
-  const { input, descriptor, task, baseDimensions, frameRate, startFrameIndex, segmentOffsetMicroseconds, videoEncoder, target, signal } = options;
+  const { input, inputIndex, descriptor, task, baseDimensions, frameRate, startFrameIndex, quantizedDuration, segmentOffsetMicroseconds, videoEncoder, target, signal } = options;
   const selection = selectVideoStreamSamples(input.video.samples, descriptor.start, descriptor.end, input.video.mediaTimeOffsetSeconds);
   if (!selection) throw new Error("The selected video range is unavailable");
   const selectedRecords = selection.samples.map((sample) => ({
@@ -877,8 +887,15 @@ async function encodeVideoInput(options: EncodeVideoInputOptions) {
   if (!context) throw new Error("Video frame rendering is unavailable");
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
+  const inputVideoMasks = resolveMaskRangesForInput(
+    task.videoMaskRanges,
+    task.videoMaskStyle ?? "blackout",
+    inputIndex,
+    quantizedDuration,
+    options.normalizeForConcat ? segmentOffsetMicroseconds / 1_000_000 : descriptor.start,
+  );
   let freezeState: FrameFreezeState | undefined;
-  const needsFreeze = Boolean(task.videoMaskRanges?.some((range) => (range.style ?? task.videoMaskStyle ?? "blackout") === "freeze"));
+  const needsFreeze = inputVideoMasks.some((range) => range.style === "freeze");
   if (needsFreeze) {
     const freezeCanvas = new OffscreenCanvas(canvasDimensions[0], canvasDimensions[1]);
     const freezeContext = freezeCanvas.getContext("2d", { alpha: false });
@@ -940,10 +957,8 @@ async function encodeVideoInput(options: EncodeVideoInputOptions) {
     const absoluteFrameIndex = startFrameIndex + frameIndex;
     const outputTimestamp = frameTimestamp(absoluteFrameIndex, frameRate);
     const frameDurationMicroseconds = Math.max(1, frameTimestamp(absoluteFrameIndex + 1, frameRate) - outputTimestamp);
-    const maskTimeSeconds = options.normalizeForConcat
-      ? outputTimestamp / 1_000_000
-      : descriptor.start + localTimestamp / 1_000_000;
-    drawVideoFrame(context, source, descriptor, task, baseDimensions, options.normalizeForConcat, maskTimeSeconds, freezeState);
+    const localTimeSeconds = localTimestamp / 1_000_000;
+    drawVideoFrame(context, source, descriptor, task, baseDimensions, options.normalizeForConcat, localTimeSeconds, inputVideoMasks, freezeState);
     const frame = new VideoFrame(canvas, { timestamp: outputTimestamp, duration: frameDurationMicroseconds, alpha: "discard" });
     try {
       videoEncoder.encode(frame, { keyFrame: options.onEncodedFrame(outputTimestamp, frameIndex === 0) });
@@ -1008,7 +1023,8 @@ function drawVideoFrame(
   task: Extract<VideoTask, { kind: "encode" }>,
   baseDimensions: readonly [number, number],
   normalizeForConcat: boolean,
-  sourceTimeSeconds?: number,
+  localTimeSeconds: number,
+  inputVideoMasks: readonly ResolvedMaskRange<"blackout" | "freeze">[],
   freezeState?: FrameFreezeState,
 ) {
   const sourceWidth = frame.displayWidth || descriptor.width;
@@ -1019,11 +1035,11 @@ function drawVideoFrame(
     baseDimensions,
     normalizeForConcat,
   );
-  const activeMask = task.videoMaskRanges?.length && sourceTimeSeconds !== undefined
-    ? findTimeRange(task.videoMaskRanges, sourceTimeSeconds)
+  const activeMask = inputVideoMasks.length
+    ? findTimeRange(inputVideoMasks, localTimeSeconds)
     : undefined;
   if (activeMask) {
-    const maskStyle = activeMask.style ?? task.videoMaskStyle ?? "blackout";
+    const maskStyle = activeMask.style;
     context.setTransform(1, 0, 0, 1, 0, 0);
     if (maskStyle === "freeze" && freezeState) {
       if (freezeState.hasFrame) {
@@ -1167,10 +1183,64 @@ async function encodeAudioInputs(
     let pendingAudio = 0;
     let processing = Promise.resolve();
     let encodedFrames = 0;
-    const segmentOutputFrames = Math.max(1, Math.round((trimEnd - descriptor.start) * outputConfig.sampleRate));
-    const audioMask = {
-      ranges: request.task.audioMaskRanges,
-      style: request.task.audioMaskStyle,
+    const segmentStartOutputFrames = Math.round(quantizedRange.outputStartMicroseconds * outputConfig.sampleRate / 1_000_000);
+    const segmentEndOutputFrames = Math.round(quantizedRange.outputEndMicroseconds * outputConfig.sampleRate / 1_000_000);
+    const segmentOutputFrames = Math.max(1, segmentEndOutputFrames - segmentStartOutputFrames);
+    const inputAudioMasks = resolveMaskRangesForInput(
+      request.task.audioMaskRanges,
+      request.task.audioMaskStyle ?? "mute",
+      inputIndex,
+      quantizedRange.quantizedDuration,
+      quantizedRange.outputStartMicroseconds / 1_000_000,
+    );
+    const fadeOptions: AudioChunkFadeOptions | undefined = inputs.length > 1
+      ? {
+          fadeIn: inputIndex > 0,
+          fadeOut: inputIndex < inputs.length - 1,
+          fadeSeconds: 0.004,
+        }
+      : undefined;
+    let resampler: ContinuousAudioResampler | undefined;
+    const emitPcmFrames = async (planes: Float32Array, frameCount: number) => {
+      const remainingCapacity = segmentOutputFrames - encodedFrames;
+      if (remainingCapacity <= 0 || frameCount <= 0) return;
+      const emitCount = Math.min(frameCount, remainingCapacity);
+      const output = emitCount === frameCount
+        ? planes
+        : slicePlanarFrames(planes, frameCount, emitCount, outputConfig.numberOfChannels);
+      applyAudioPostProcessing(
+        output,
+        emitCount,
+        outputConfig.numberOfChannels,
+        outputConfig.sampleRate,
+        segmentOffsetMicroseconds,
+        encodedFrames,
+        segmentOutputFrames,
+        fadeOptions,
+        inputAudioMasks,
+      );
+      const timestamp = segmentOffsetMicroseconds + Math.round(encodedFrames / outputConfig.sampleRate * 1_000_000);
+      const audioData = new AudioData({
+        format: "f32-planar",
+        sampleRate: outputConfig.sampleRate,
+        numberOfFrames: emitCount,
+        numberOfChannels: outputConfig.numberOfChannels,
+        timestamp,
+        data: output,
+      });
+      await waitForCodecQueue(encoder, "encodeQueueSize", 8, signal);
+      if (activeWebCodecsMetrics) {
+        activeWebCodecsMetrics.maxAudioEncodeQueueSize = Math.max(
+          activeWebCodecsMetrics.maxAudioEncodeQueueSize,
+          encoder.encodeQueueSize,
+        );
+      }
+      try {
+        encoder.encode(audioData);
+        encodedFrames += emitCount;
+      } finally {
+        audioData.close();
+      }
     };
     const emitSyntheticFrames = async (frameCount: number) => {
       let remaining = frameCount;
@@ -1180,13 +1250,12 @@ async function encodeAudioInputs(
         throwAsyncFailure();
         const chunkFrames = Math.min(remaining, maxChunkFrames);
         const output = new Float32Array(chunkFrames * outputConfig.numberOfChannels);
-        if (audioMask.ranges?.length) {
+        if (inputAudioMasks.length) {
           for (let frameIndex = 0; frameIndex < chunkFrames; frameIndex += 1) {
-            const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + (encodedFrames + frameIndex) / outputConfig.sampleRate;
-            const matchedMask = findTimeRange(audioMask.ranges, timelineSeconds);
-            if (!matchedMask) continue;
-            const style = matchedMask.style ?? audioMask.style ?? "mute";
-            if (style !== "bleep") continue;
+            const localSeconds = (encodedFrames + frameIndex) / outputConfig.sampleRate;
+            const matchedMask = findTimeRange(inputAudioMasks, localSeconds);
+            if (!matchedMask || matchedMask.style !== "bleep") continue;
+            const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + localSeconds;
             const bleepValue = Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18;
             for (let channel = 0; channel < outputConfig.numberOfChannels; channel += 1) {
               output[channel * chunkFrames + frameIndex] = bleepValue;
@@ -1225,45 +1294,54 @@ async function encodeAudioInputs(
         processing = processing.then(async () => {
           throwIfAborted(signal);
           throwAsyncFailure();
-          const chunkStartSeconds = Math.max(descriptor.start, data.timestamp / 1_000_000);
+          const dataStartSeconds = data.timestamp / 1_000_000;
+          const startFrame = Math.max(0, Math.ceil((descriptor.start - dataStartSeconds) * data.sampleRate - 1e-6));
+          const endFrame = Math.min(
+            data.numberOfFrames,
+            Math.max(startFrame, Math.floor((trimEnd - dataStartSeconds) * data.sampleRate + 1e-6)),
+          );
+          const sourceFrameCount = endFrame - startFrame;
+          if (sourceFrameCount <= 0) return;
+          const effectiveChunkStartSeconds = dataStartSeconds + startFrame / data.sampleRate;
           const expectedFramesBeforeChunk = Math.min(
             segmentOutputFrames,
-            Math.max(0, Math.round((chunkStartSeconds - descriptor.start) * outputConfig.sampleRate)),
+            Math.max(0, Math.round((effectiveChunkStartSeconds - descriptor.start) * outputConfig.sampleRate)),
           );
           if (expectedFramesBeforeChunk > encodedFrames + Math.round(outputConfig.sampleRate * 0.002)) {
-            await emitSyntheticFrames(expectedFramesBeforeChunk - encodedFrames);
+            if (resampler) {
+              const flushed = resampler.flush();
+              if (flushed) await emitPcmFrames(flushed.planes, flushed.numberOfFrames);
+              resampler = undefined;
+            }
+            if (expectedFramesBeforeChunk > encodedFrames) {
+              await emitSyntheticFrames(expectedFramesBeforeChunk - encodedFrames);
+            }
           }
-          const converted = convertAudioData(
-            data,
-            descriptor.start,
-            trimEnd,
-            outputConfig.sampleRate,
-            outputConfig.numberOfChannels,
-            segmentOffsetMicroseconds,
-            encodedFrames,
-            inputs.length > 1
-              ? {
-                  fadeIn: inputIndex > 0,
-                  fadeOut: inputIndex < inputs.length - 1,
-                  fadeSeconds: 0.004,
-                }
-              : undefined,
-            audioMask,
-          );
-          if (!converted) return;
-          await waitForCodecQueue(encoder, "encodeQueueSize", 8, signal);
-          if (activeWebCodecsMetrics) {
-            activeWebCodecsMetrics.maxAudioEncodeQueueSize = Math.max(
-              activeWebCodecsMetrics.maxAudioEncodeQueueSize,
-              encoder.encodeQueueSize,
+          if (resampler && resampler.inputSampleRate !== data.sampleRate) {
+            const flushed = resampler.flush();
+            if (flushed) await emitPcmFrames(flushed.planes, flushed.numberOfFrames);
+            resampler = undefined;
+          }
+          if (!resampler) {
+            resampler = new ContinuousAudioResampler(
+              data.sampleRate,
+              outputConfig.sampleRate,
+              outputConfig.numberOfChannels,
             );
           }
-          try {
-            encoder.encode(converted.data);
-            encodedFrames += converted.numberOfFrames;
-          } finally {
-            converted.data.close();
+          const planes: Float32Array[] = [];
+          for (let channel = 0; channel < data.numberOfChannels; channel += 1) {
+            const plane = new Float32Array(sourceFrameCount);
+            data.copyTo(plane, {
+              format: "f32-planar",
+              planeIndex: channel,
+              frameOffset: startFrame,
+              frameCount: sourceFrameCount,
+            });
+            planes.push(plane);
           }
+          const resampled = resampler.push(planes, sourceFrameCount);
+          if (resampled) await emitPcmFrames(resampled.planes, resampled.numberOfFrames);
         }).catch((error) => {
           decoderFailure ||= error;
         }).finally(() => {
@@ -1293,6 +1371,11 @@ async function encodeAudioInputs(
       await decoder.flush();
       await processing;
       throwCodecFailure(decoderFailure);
+      if (resampler) {
+        const flushed = resampler.flush();
+        if (flushed) await emitPcmFrames(flushed.planes, flushed.numberOfFrames);
+        resampler = undefined;
+      }
       if (encodedFrames < segmentOutputFrames) {
         await emitSyntheticFrames(segmentOutputFrames - encodedFrames);
       }
@@ -1300,115 +1383,6 @@ async function encodeAudioInputs(
       await flushAndCloseCodec(decoder);
     }
   }
-}
-
-interface AudioChunkFadeOptions {
-  fadeIn: boolean;
-  fadeOut: boolean;
-  fadeSeconds: number;
-}
-
-function convertAudioData(
-  data: AudioData,
-  trimStartSeconds: number,
-  trimEndSeconds: number,
-  outputSampleRate: number,
-  outputChannels: number,
-  segmentOffsetMicroseconds: number,
-  priorOutputFrames: number,
-  fade?: AudioChunkFadeOptions,
-  audioMask?: { ranges?: readonly { start: number; end: number; style?: "mute" | "bleep" }[]; style?: "mute" | "bleep" },
-) {
-  const dataStartSeconds = data.timestamp / 1_000_000;
-  const startFrame = Math.max(0, Math.ceil((trimStartSeconds - dataStartSeconds) * data.sampleRate - 1e-6));
-  const endFrame = Math.min(
-    data.numberOfFrames,
-    Math.max(startFrame, Math.floor((trimEndSeconds - dataStartSeconds) * data.sampleRate + 1e-6)),
-  );
-  const sourceFrameCount = endFrame - startFrame;
-  if (sourceFrameCount <= 0) return undefined;
-  const planes: Float32Array[] = [];
-  for (let channel = 0; channel < data.numberOfChannels; channel += 1) {
-    const plane = new Float32Array(sourceFrameCount);
-    data.copyTo(plane, {
-      format: "f32-planar",
-      planeIndex: channel,
-      frameOffset: startFrame,
-      frameCount: sourceFrameCount,
-    });
-    planes.push(plane);
-  }
-  const outputFrameCount = Math.max(1, Math.round(sourceFrameCount * outputSampleRate / data.sampleRate));
-  const output = new Float32Array(outputFrameCount * outputChannels);
-  const gains = createFadeGains(
-    outputFrameCount,
-    priorOutputFrames,
-    Math.max(1, Math.round((trimEndSeconds - trimStartSeconds) * outputSampleRate)),
-    outputSampleRate,
-    fade,
-  );
-  for (let channel = 0; channel < outputChannels; channel += 1) {
-    const destination = output.subarray(channel * outputFrameCount, (channel + 1) * outputFrameCount);
-    for (let frameIndex = 0; frameIndex < outputFrameCount; frameIndex += 1) {
-      const sourcePosition = Math.min(sourceFrameCount - 1, frameIndex * data.sampleRate / outputSampleRate);
-      const leftIndex = Math.floor(sourcePosition);
-      const rightIndex = Math.min(sourceFrameCount - 1, leftIndex + 1);
-      const fraction = sourcePosition - leftIndex;
-      const left = channelSample(planes, channel, leftIndex, outputChannels);
-      const right = channelSample(planes, channel, rightIndex, outputChannels);
-      const sample = left + (right - left) * fraction;
-      let value = gains ? sample * gains[frameIndex] : sample;
-      if (audioMask?.ranges?.length) {
-        const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + (priorOutputFrames + frameIndex) / outputSampleRate;
-        const matchedMask = findTimeRange(audioMask.ranges, timelineSeconds);
-        if (matchedMask) {
-          const style = matchedMask.style ?? audioMask.style ?? "mute";
-          value = style === "bleep" ? Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18 : 0;
-        }
-      }
-      destination[frameIndex] = value;
-    }
-  }
-  const timestamp = segmentOffsetMicroseconds + Math.round(priorOutputFrames / outputSampleRate * 1_000_000);
-  return {
-    numberOfFrames: outputFrameCount,
-    data: new AudioData({
-      format: "f32-planar",
-      sampleRate: outputSampleRate,
-      numberOfFrames: outputFrameCount,
-      numberOfChannels: outputChannels,
-      timestamp,
-      data: output,
-    }),
-  };
-}
-
-function createFadeGains(
-  outputFrameCount: number,
-  priorOutputFrames: number,
-  segmentOutputFrames: number,
-  outputSampleRate: number,
-  fade?: AudioChunkFadeOptions,
-) {
-  if (!fade || (!fade.fadeIn && !fade.fadeOut)) return undefined;
-  const fadeFrames = Math.max(1, Math.round(Math.max(0, fade.fadeSeconds) * outputSampleRate));
-  const gains = new Float32Array(outputFrameCount);
-  for (let frameIndex = 0; frameIndex < outputFrameCount; frameIndex += 1) {
-    const absoluteIndex = priorOutputFrames + frameIndex;
-    let gain = 1;
-    if (fade.fadeIn) gain = Math.min(gain, Math.max(0, Math.min(1, absoluteIndex / fadeFrames)));
-    if (fade.fadeOut) gain = Math.min(gain, Math.max(0, Math.min(1, (segmentOutputFrames - 1 - absoluteIndex) / fadeFrames)));
-    gains[frameIndex] = gain;
-  }
-  return gains;
-}
-
-function channelSample(planes: readonly Float32Array[], outputChannel: number, frameIndex: number, outputChannels: number) {
-  if (outputChannels === 1 && planes.length > 1) {
-    return planes.reduce((total, plane) => total + plane[frameIndex], 0) / planes.length;
-  }
-  if (planes.length === 1) return planes[0][frameIndex];
-  return planes[Math.min(outputChannel, planes.length - 1)][frameIndex];
 }
 
 function closeAudioData(data: AudioData) {

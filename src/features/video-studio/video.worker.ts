@@ -8,7 +8,6 @@ import type {
   VideoOutputJob,
   VideoResultStorageSession,
   VideoTask,
-  VideoTimeRange,
   VideoWorkerInput,
 } from "./types";
 import {
@@ -29,6 +28,7 @@ import {
 } from "./videoEncoding";
 import { taskForVideoJob } from "./videoOutputEstimate.ts";
 import { createAudioConcatFfmpegArguments, createAudioMaskFilterGraph } from "./videoHybridAudio.ts";
+import { resolveMaskRangesForInput } from "./videoRanges.ts";
 import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 import { offloadConcatSegment, withMountedConcatSegments, type ConcatSegmentBlob } from "./videoConcatSegments";
 import { workerMessage as featureMessage } from "../../i18n/workerMessages";
@@ -352,7 +352,7 @@ async function processConcatJob(
   for (let inputIndex = 0; inputIndex < job.inputs.length; inputIndex += 1) {
     const input = job.inputs[inputIndex];
     const inputDuration = Math.max(0.05, input.end - input.start);
-    const segmentTask = segmentTaskForConcat(task, completedDuration, inputDuration);
+    const segmentTask = segmentTaskForConcat(task, inputIndex, completedDuration, inputDuration);
     const segmentName = `job-${jobIndex}-segment-${inputIndex}.${segmentExtension(task)}`;
     temporaryFiles.add(segmentName);
     setStage(
@@ -381,7 +381,8 @@ async function processConcatJob(
       const outputName = createVideoOutputName(job.name, task, true, currentFileLabels);
       temporaryFiles.add(outputName);
       setStage(0.84, 0.96, totalDuration, featureMessage(currentLanguage, "video.messages.video.creatingGif", { p0: job.name }));
-      const filter = createGifFilter(task, concatDimensions, totalDuration);
+      // Per-segment video masks were already rendered in each segment's local timeline before concat.
+      const filter = createGifFilter({ ...task, videoMaskRanges: undefined }, concatDimensions, totalDuration);
       const gifCode = await ffmpeg.exec(["-i", joinedName, "-filter_complex", filter, "-loop", "0", outputName]);
       if (gifCode !== 0) throw new Error(featureMessage(currentLanguage, "video.messages.video.unableToCreateTheGif", { p0: job.name }));
       return { name: outputName, bytes: await readBytes(ffmpeg, outputName) };
@@ -404,33 +405,44 @@ async function processConcatJob(
   });
 }
 
-function segmentTaskForConcat(task: VideoTask, segmentStart: number, segmentDuration: number): VideoTask {
+function segmentTaskForConcat(task: VideoTask, inputIndex: number, segmentStart: number, segmentDuration: number): VideoTask {
+  if (task.kind === "gif") {
+    if (!task.videoMaskRanges?.length) return task;
+    const videoMaskRanges = resolveMaskRangesForInput(
+      task.videoMaskRanges,
+      task.videoMaskStyle ?? "blackout",
+      inputIndex,
+      segmentDuration,
+      segmentStart,
+    );
+    const { videoMaskRanges: _videoMaskRanges, ...rest } = task;
+    return {
+      ...rest,
+      ...(videoMaskRanges.length ? { videoMaskRanges } : {}),
+    };
+  }
   if (task.kind !== "encode") return task;
   if (!task.videoMaskRanges?.length && !task.audioMaskRanges?.length) return task;
-  const segmentEnd = segmentStart + segmentDuration;
-  const videoMaskRanges = extractSegmentMaskRanges(task.videoMaskRanges, segmentStart, segmentEnd);
-  const audioMaskRanges = extractSegmentMaskRanges(task.audioMaskRanges, segmentStart, segmentEnd);
+  const videoMaskRanges = resolveMaskRangesForInput(
+    task.videoMaskRanges,
+    task.videoMaskStyle ?? "blackout",
+    inputIndex,
+    segmentDuration,
+    segmentStart,
+  );
+  const audioMaskRanges = resolveMaskRangesForInput(
+    task.audioMaskRanges,
+    task.audioMaskStyle ?? "mute",
+    inputIndex,
+    segmentDuration,
+    segmentStart,
+  );
   const { videoMaskRanges: _videoMaskRanges, audioMaskRanges: _audioMaskRanges, ...rest } = task;
   return {
     ...rest,
-    ...(videoMaskRanges ? { videoMaskRanges } : {}),
-    ...(audioMaskRanges ? { audioMaskRanges } : {}),
+    ...(videoMaskRanges.length ? { videoMaskRanges } : {}),
+    ...(audioMaskRanges.length ? { audioMaskRanges } : {}),
   } as Extract<VideoTask, { kind: "encode" }>;
-}
-
-function extractSegmentMaskRanges<T extends VideoTimeRange>(
-  ranges: readonly T[] | undefined,
-  segmentStart: number,
-  segmentEnd: number,
-): T[] | undefined {
-  if (!ranges?.length) return undefined;
-  const overlapping: T[] = [];
-  for (const range of ranges) {
-    const start = Math.max(range.start, segmentStart) - segmentStart;
-    const end = Math.min(range.end, segmentEnd) - segmentStart;
-    if (end - start > 1e-9) overlapping.push({ ...range, start, end });
-  }
-  return overlapping.length ? overlapping : undefined;
 }
 
 function createSingleArguments(input: VideoWorkerInputDescriptor, inputName: string, outputName: string, task: VideoTask, multiThreaded: boolean) {
@@ -462,8 +474,22 @@ function createConcatSegmentArguments(input: VideoWorkerInputDescriptor, inputNa
   }
   if (task.kind === "gif") {
     const [width, height] = concatDimensions || gifDimensions(input, task.width);
-    const filter = `fps=${task.fps},scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1`;
-    return [...prefix, "-an", "-vf", filter, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", outputName];
+    const duration = Math.max(0.05, input.end - input.start);
+    const scalePad = `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1`;
+    const defaultStyle = task.videoMaskStyle ?? "blackout";
+    const masks = task.videoMaskRanges?.length ? normalizeVideoMaskRanges(task.videoMaskRanges, duration, defaultStyle) : [];
+    if (!masks.length) {
+      return [...prefix, "-an", "-vf", `fps=${task.fps},${scalePad}`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", outputName];
+    }
+    if (masks.every((range) => range.style === "blackout")) {
+      return [...prefix, "-an", "-vf", `fps=${task.fps},${scalePad},${createBlackoutDrawboxFilter(masks)}`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", outputName];
+    }
+    const filter = [
+      `[0:v:0]${scalePad}[vbase]`,
+      buildVideoMaskFilterGraph(masks, defaultStyle, duration, "[vbase]", "[vmasked]"),
+      `[vmasked]fps=${task.fps}[vout]`,
+    ].join(";");
+    return [...prefix, "-an", "-filter_complex", filter, "-map", "[vout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", outputName];
   }
   if (task.audioMaskRanges?.length) {
     return createAudioMaskEncodeArguments(prefix, input, task, outputName, multiThreaded, true, concatDimensions, concatFrameRate);

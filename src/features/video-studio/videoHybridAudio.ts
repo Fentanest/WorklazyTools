@@ -1,6 +1,11 @@
 import type { VideoAudioMaskRange, VideoAudioMaskStyle, VideoTask, VideoWorkerInput } from "./types.ts";
 import { resolveAudioSampleRate } from "./videoEncoding.ts";
-import { computeComplementSegments, MIN_VIDEO_RANGE_SECONDS, quantizeRangesToFrameGrid } from "./videoRanges.ts";
+import {
+  computeComplementSegments,
+  MIN_VIDEO_RANGE_SECONDS,
+  quantizeRangesToFrameGrid,
+  resolveMaskRangesToOutputTimeline,
+} from "./videoRanges.ts";
 
 export const HYBRID_AUDIO_SIZE_HEADROOM = 1.2;
 export const HYBRID_AUDIO_FADE_SECONDS = 0.004;
@@ -123,7 +128,12 @@ export function createAudioMaskFfmpegArguments(
   const totalDuration = segments.reduce((sum, segment) => sum + segment.duration, 0);
   if (!Number.isFinite(totalDuration) || totalDuration <= 0) throw new Error("Invalid audio mask timeline");
   const defaultStyle = task.audioMaskStyle ?? "mute";
-  const masks = normalizeMaskRanges(task.audioMaskRanges ?? [], totalDuration, defaultStyle);
+  const resolvedMasks = resolveMaskRangesToOutputTimeline(
+    task.audioMaskRanges,
+    defaultStyle,
+    segments.map((segment) => segment.duration),
+  );
+  const masks = normalizeMaskRanges(resolvedMasks, totalDuration, defaultStyle);
   const keep = computeComplementSegments(masks, totalDuration);
   const pieces: Array<{ start: number; end: number; mask: boolean; style?: VideoAudioMaskStyle }> = [
     ...keep.map((range) => ({ ...range, mask: false })),

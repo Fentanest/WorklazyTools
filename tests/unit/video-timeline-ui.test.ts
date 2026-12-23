@@ -838,8 +838,8 @@ test("Wave B output plan isolates per-file mask ranges, shifts concat offsets an
   } as Parameters<typeof buildWaveBOutputPlan>[0]);
   assert.equal(joined.jobs.length, 1);
   assert.equal(joined.jobs[0].mode, "concat");
-  assert.deepEqual(joined.jobs[0].videoMaskRanges, [{ start: 1.5, end: 2.5 }]);
-  assert.deepEqual(joined.jobs[0].audioMaskRanges, [{ start: 15, end: 16 }]);
+  assert.deepEqual(joined.jobs[0].videoMaskRanges, [{ start: 1.5, end: 2.5, inputIndex: 0 }]);
+  assert.deepEqual(joined.jobs[0].audioMaskRanges, [{ start: 5, end: 6, inputIndex: 1 }]);
   assert.equal(joined.jobs[0].audioMaskStyle, "bleep");
 
   const gif = buildWaveBOutputPlan({
@@ -1056,7 +1056,7 @@ test("Wave B merged output converts per-file silent video to mute ranges and pre
   } as Parameters<typeof buildWaveBOutputPlan>[0]);
   assert.equal(mergedSilent.jobs.length, 1);
   assert.equal(mergedSilent.jobs[0].audioModeOverride, undefined);
-  assert.deepEqual(mergedSilent.jobs[0].audioMaskRanges, [{ start: 0, end: 8 }]);
+  assert.deepEqual(mergedSilent.jobs[0].audioMaskRanges, [{ start: 0, end: 8, inputIndex: 0, fullInput: true }]);
   assert.equal(mergedSilent.jobs[0].audioMaskStyle, "mute");
 
   const freezeFirst = waveBItem({
@@ -1095,8 +1095,8 @@ test("Wave B merged output converts per-file silent video to mute ranges and pre
     language: "ko",
   } as Parameters<typeof buildWaveBOutputPlan>[0]);
   assert.deepEqual(mergedStyles.jobs[0].videoMaskRanges, [
-    { start: 1, end: 2, style: "freeze" },
-    { start: 8, end: 9, style: "blackout" },
+    { start: 1, end: 2, style: "freeze", inputIndex: 0 },
+    { start: 2, end: 3, style: "blackout", inputIndex: 1 },
   ]);
 
   const bleepSecond = waveBItem({
@@ -1125,9 +1125,94 @@ test("Wave B merged output converts per-file silent video to mute ranges and pre
     language: "ko",
   } as Parameters<typeof buildWaveBOutputPlan>[0]);
   assert.deepEqual(mergedMixedAudio.jobs[0].audioMaskRanges, [
-    { start: 0, end: 8, style: "mute" },
-    { start: 10, end: 11, style: "bleep" },
+    { start: 0, end: 8, style: "mute", inputIndex: 0, fullInput: true },
+    { start: 2, end: 3, style: "bleep", inputIndex: 1 },
   ]);
+});
+
+test("Wave B merged output keeps masks input-local for non-integer frame durations (4.01s and 1.25s x 12)", () => {
+  const lead401 = waveBItem({
+    id: "lead-401",
+    file: new File(["video"], "lead-401.mp4", { type: "video/mp4" }),
+    url: "blob:lead-401",
+    duration: 4.01,
+    start: 0,
+    end: 4.01,
+    segments: [{ id: "s0", start: 0, end: 4.01 }],
+    editMode: "keep",
+    trackTarget: "both",
+  });
+  const maskedSecond = waveBItem({
+    id: "second-freeze",
+    file: new File(["video"], "second-freeze.mp4", { type: "video/mp4" }),
+    url: "blob:second-freeze",
+    duration: 6,
+    start: 0,
+    end: 6,
+    segments: [{ id: "m1", start: 2, end: 3 }],
+    editMode: "remove",
+    trackTarget: "video",
+    videoMaskStyle: "freeze",
+  });
+  const plan401 = buildWaveBOutputPlan({
+    items: [lead401, maskedSecond],
+    groups: [{ group: 1, items: [lead401, maskedSecond] }],
+    groupSettings: { 1: { sync: false, outputMode: "concat" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.deepEqual(plan401.jobs[0].videoMaskRanges, [{ start: 2, end: 3, inputIndex: 1 }]);
+  assert.equal(plan401.jobs[0].videoMaskStyle, "freeze");
+
+  const twelveSegments = Array.from({ length: 12 }, (_, index) => ({
+    id: `seg-${index}`,
+    start: index * 1.5,
+    end: index * 1.5 + 1.25,
+  }));
+  const leadTwelve = waveBItem({
+    id: "lead-12",
+    file: new File(["video"], "lead-12.mp4", { type: "video/mp4" }),
+    url: "blob:lead-12",
+    duration: 20,
+    start: 0,
+    end: 20,
+    segments: twelveSegments,
+    editMode: "keep",
+    trackTarget: "both",
+  });
+  const silentSecond = waveBItem({
+    id: "silent-second",
+    file: new File(["video"], "silent-second.mp4", { type: "video/mp4" }),
+    url: "blob:silent-second",
+    duration: 4,
+    start: 0,
+    end: 4,
+    segments: [{ id: "ss", start: 0, end: 4 }],
+    editMode: "keep",
+    trackTarget: "video",
+  });
+  const planTwelveSilent = buildWaveBOutputPlan({
+    items: [leadTwelve, silentSecond],
+    groups: [{ group: 1, items: [leadTwelve, silentSecond] }],
+    groupSettings: { 1: { sync: false, outputMode: "concat" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.equal(planTwelveSilent.jobs[0].inputs.length, 13);
+  assert.deepEqual(planTwelveSilent.jobs[0].audioMaskRanges, [{ start: 0, end: 4, inputIndex: 12, fullInput: true }]);
+  assert.equal(planTwelveSilent.jobs[0].audioMaskStyle, "mute");
 });
 
 test("VideoLivePreviewPlayer stops seeking once video.currentTime is within 1ms rounding tolerance", () => withDom(async (dom, doc) => {

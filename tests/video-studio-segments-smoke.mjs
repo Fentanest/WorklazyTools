@@ -40,6 +40,11 @@ const auditFixtures = {
   d2StyleB: path.join(auditFixtureDirectory, "d2-style-b.mp4"),
   d3SteppedDelayed: path.join(auditFixtureDirectory, "d3-stepped-delayed.mp4"),
   webmCut: path.join(auditFixtureDirectory, "webm-cut.mp4"),
+  e1Lead401: path.join(auditFixtureDirectory, "e1-lead-401.mp4"),
+  e1SecondStepped: path.join(auditFixtureDirectory, "e1-second-stepped.mp4"),
+  e1TwelveLead: path.join(auditFixtureDirectory, "e1-twelve-lead.mp4"),
+  e1SilentSecond: path.join(auditFixtureDirectory, "e1-silent-second.mp4"),
+  e2Source441k: path.join(auditFixtureDirectory, "e2-source-441k-150s.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -112,6 +117,11 @@ try {
   await generateSteppedBrightnessFixture(auditFixtures.d2StyleB, { duration: 4 });
   await generateSteppedBrightnessFixture(auditFixtures.d3SteppedDelayed, { duration: 6, audioDelaySeconds: 0.578 });
   await generateSimpleFixture(auditFixtures.webmCut, { duration: 4 });
+  await generateLongerAudioFixture(auditFixtures.e1Lead401, { videoDuration: 4.0, audioDuration: 4.01 });
+  await generateSteppedBrightnessFixture(auditFixtures.e1SecondStepped, { duration: 6 });
+  await generateSimpleFixture(auditFixtures.e1TwelveLead, { duration: 20 });
+  await generateSimpleFixture(auditFixtures.e1SilentSecond, { duration: 4 });
+  await generateLong441kToneFixture(auditFixtures.e2Source441k, { duration: 150 });
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -738,6 +748,43 @@ async function measureYAvg(filePath, startSeconds, durationSeconds) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
+async function measureFrameYAvgs(filePath, startSeconds, endSeconds) {
+  const { stdout, stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-i", filePath,
+    "-an",
+    "-vf", `trim=start=${startSeconds.toFixed(6)}:end=${endSeconds.toFixed(6)},signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`,
+    "-f", "null", "-",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  const values = [...`${stdout}\n${stderr}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
+  if (!values.length) throw new Error(`frame signalstats YAVG missing for ${filePath} [${startSeconds}, ${endSeconds}]`);
+  return values;
+}
+
+async function measureToneOnsetSeconds(filePath, searchStartSeconds, searchDurationSeconds, threshold = 0.05) {
+  const sampleRate = 48_000;
+  const { stdout } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-i", filePath,
+    "-vn",
+    "-af", `aresample=${sampleRate}:async=1:first_pts=0,atrim=start=${searchStartSeconds.toFixed(6)}:duration=${searchDurationSeconds.toFixed(6)}`,
+    "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
+  const samples = new Float32Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.byteLength / 4));
+  const windowSize = 96; // 2ms RMS window at 48kHz
+  for (let offset = 0; offset + windowSize <= samples.length; offset += 24) {
+    let sumSq = 0;
+    for (let index = 0; index < windowSize; index += 1) {
+      const value = samples[offset + index];
+      sumSq += value * value;
+    }
+    if (Math.sqrt(sumSq / windowSize) >= threshold) {
+      return searchStartSeconds + offset / sampleRate;
+    }
+  }
+  throw new Error(`No tone onset detected in ${filePath} [${searchStartSeconds}, ${searchStartSeconds + searchDurationSeconds}]`);
+}
+
 function uiHarnessModuleSource() {
   return `
 import i18n from "/src/i18n/config.ts";
@@ -1185,6 +1232,32 @@ async function generateSteppedBrightnessFixture(filePath, { duration = 6, audioD
     "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
     "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${videoDuration}`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${audioDuration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateLong441kToneFixture(filePath, { duration = 150 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `color=c=0x224466:s=160x90:r=10:d=${duration}`,
+    "-f", "lavfi", "-i", `aevalsrc='if(between(t,15.0,15.4)+between(t,135.0,135.4)+between(t,140.0,140.3),0.5*sin(2*PI*1000*t),0)':s=44100:d=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+    "-g", "50", "-keyint_min", "50", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
   ];
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
@@ -2058,4 +2131,128 @@ async function runAuditScenarios() {
       return { fileName: output.fileName, bytes: output.bytes, headSilenceDb, earlyToneDb, mutedDb };
     }),
   };
+
+  // DELTA2 Condition 1 (E1) — untrimmed 4.01s lead file + second file freeze & blackout: zero exposed frames.
+  summary.audit.e1NonIntegerFrameMerge = {
+    freeze: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.e1Lead401, auditFixtures.e1SecondStepped], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await activateAuditCard(auditPage, "e1-second-stepped.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Freeze");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 3);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      const beforeY = await measureYAvg(output.path, 5.3, 0.4);
+      const frameYs = await measureFrameYAvgs(output.path, 6.0, 6.99);
+      const minY = Math.min(...frameYs);
+      const maxY = Math.max(...frameYs);
+      assert.ok(frameYs.length >= 28, `e1 freeze frame count=${frameYs.length}`);
+      assert.ok(maxY <= 58, `e1 freeze exposed hidden 2s frame (~95): maxY=${maxY}, beforeY=${beforeY}, firstFrame=${frameYs[0]}`);
+      assert.ok(Math.abs(maxY - beforeY) <= 10 && Math.abs(minY - beforeY) <= 10, `e1 freeze Y range [${minY}, ${maxY}] diverged from prev scene ${beforeY}`);
+      return { fileName: output.fileName, bytes: output.bytes, beforeY, frameCount: frameYs.length, firstFrameY: frameYs[0], minY, maxY };
+    }),
+    blackout: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.e1Lead401, auditFixtures.e1SecondStepped], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await activateAuditCard(auditPage, "e1-second-stepped.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 3);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      const frameYs = await measureFrameYAvgs(output.path, 6.0, 6.99);
+      const maxY = Math.max(...frameYs);
+      const afterY = await measureYAvg(output.path, 7.2, 0.4);
+      assert.ok(frameYs.length >= 28, `e1 blackout frame count=${frameYs.length}`);
+      assert.ok(frameYs[0] <= 8, `e1 blackout exposed first masked frame: firstFrameY=${frameYs[0]}`);
+      assert.ok(maxY <= 8, `e1 blackout exposed masked frame: maxY=${maxY}`);
+      assert.ok(afterY >= 120, `e1 blackout did not resume after mask: afterY=${afterY}`);
+      return { fileName: output.fileName, bytes: output.bytes, frameCount: frameYs.length, firstFrameY: frameYs[0], maxY, afterY };
+    }),
+  };
+
+  // DELTA2 Condition 2 (E1) — 12 x 1.25s segments in first file + silent second file: full silence through end, intact first-file tail.
+  await runAuditScenario("e1TwelveSegmentsSilentSecond", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.e1TwelveLead, auditFixtures.e1SilentSecond], 2);
+    await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+    await activateAuditCard(auditPage, "e1-twelve-lead.mp4");
+    await selectFirstTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 0, 1.25);
+    for (let index = 1; index < 12; index += 1) {
+      const start = 1.5 * index;
+      await seekTimelineByRuler(auditPage, start);
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, start, start + 1.25);
+    }
+    const leadSegments = await readTimelineSegments(auditPage);
+    assert.equal(leadSegments.length, 12, `e1 lead segment count=${leadSegments.length}`);
+    await activateAuditCard(auditPage, "e1-silent-second.mp4");
+    await setAuditEditMode(auditPage, "keep");
+    await setAuditTrackTarget(auditPage, "video");
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    const duration = await ffprobeDuration(output.path);
+    assert.ok(Math.abs(duration - 19.2) <= 0.15, `e1 12seg+silent duration=${duration}`);
+    const firstFileTailDb = await measureTimelineAudioDb(output.path, 14.95, 0.2);
+    const secondFileBodyDb = await measureTimelineAudioDb(output.path, 15.25, 3.65);
+    const secondFileTailDb = await measureTimelineAudioDb(output.path, 18.95, 0.22);
+    assert.ok(firstFileTailDb > -25, `e1 first file tail (14.95-15.15s) was erased: ${firstFileTailDb} dB`);
+    assert.ok(secondFileBodyDb <= -55, `e1 silent second file body leaked audio: ${secondFileBodyDb} dB`);
+    assert.ok(secondFileTailDb <= -55, `e1 silent second file tail (18.95-19.17s) leaked audio: ${secondFileTailDb} dB`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(duration.toFixed(3)),
+      firstFileTailDb,
+      secondFileBodyDb,
+      secondFileTailDb,
+    };
+  });
+
+  // DELTA2 Condition 3 (E2) — 150s 44.1kHz source -> WebM (48kHz Opus) + late mute: zero cumulative drift and zero residual sound.
+  await runAuditScenario("e2Webm441kDrift", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.e2Source441k], 1);
+    await setAuditEditMode(auditPage, "remove");
+    await setAuditTrackTarget(auditPage, "audio");
+    await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+    await addTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 139.95, 140.35);
+    await auditPage.select('[data-testid="video-output-format"] select', "webm");
+    await sleep(120);
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    assert.ok(output.fileName.endsWith(".webm"), `e2 webm filename=${output.fileName}`);
+    const probe = await ffprobeFile(output.path);
+    const video = streamOfType(probe, "video");
+    const audio = streamOfType(probe, "audio");
+    assert.equal(video.codec_name, "vp9", `e2 webm video codec=${video.codec_name}`);
+    assert.equal(audio.codec_name, "opus", `e2 webm audio codec=${audio.codec_name}`);
+    const duration = Number(probe.format.duration);
+    assert.ok(Math.abs(duration - 150.0) <= 0.3, `e2 webm duration=${duration}`);
+    const earlyOnsetSeconds = await measureToneOnsetSeconds(output.path, 14.5, 1.3);
+    const lateOnsetSeconds = await measureToneOnsetSeconds(output.path, 134.5, 1.3);
+    const earlyOffsetMs = (earlyOnsetSeconds - 15.0) * 1000;
+    const lateOffsetMs = (lateOnsetSeconds - 135.0) * 1000;
+    const driftMs = Math.abs(lateOffsetMs - earlyOffsetMs);
+    const mutedDb = await measureTimelineAudioDb(output.path, 139.98, 0.34);
+    const postMuteDb = await measureTimelineAudioDb(output.path, 140.35, 0.15);
+    assert.ok(driftMs <= 5, `e2 44.1kHz -> 48kHz WebM drifted ${driftMs.toFixed(2)}ms (early=${earlyOffsetMs.toFixed(2)}ms, late=${lateOffsetMs.toFixed(2)}ms)`);
+    assert.ok(mutedDb <= -55, `e2 muted window (139.98-140.32s) leaked audio: ${mutedDb} dB`);
+    assert.ok(postMuteDb <= -55, `e2 post-mute window (140.35-140.50s) leaked drifted residual audio: ${postMuteDb} dB`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(duration.toFixed(3)),
+      earlyOffsetMs: Number(earlyOffsetMs.toFixed(2)),
+      lateOffsetMs: Number(lateOffsetMs.toFixed(2)),
+      driftMs: Number(driftMs.toFixed(2)),
+      mutedDb,
+      postMuteDb,
+    };
+  });
 }

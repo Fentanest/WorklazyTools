@@ -265,6 +265,92 @@ export function isTimeWithinRanges(ranges: readonly VideoTimeRange[], timeSecond
   return findTimeRange(ranges, timeSeconds) !== undefined;
 }
 
+export interface ResolvedMaskRange<Style extends string> extends VideoTimeRange {
+  style: Style;
+}
+
+export interface InputScopedMaskRange<Style extends string> extends VideoTimeRange {
+  style?: Style;
+  inputIndex?: number;
+  fullInput?: boolean;
+}
+
+/**
+ * Resolves mask ranges into input-local coordinates [0, inputDurationSeconds] for a single input segment.
+ * Ranges with inputIndex apply only to that input (preserving exact frame-grid alignment across concat);
+ * ranges without inputIndex are treated as global output-timeline seconds and shifted by globalCoordinateOffsetSeconds.
+ */
+export function resolveMaskRangesForInput<Style extends string>(
+  ranges: readonly InputScopedMaskRange<Style>[] | undefined,
+  defaultStyle: Style,
+  inputIndex: number,
+  inputDurationSeconds: number,
+  globalCoordinateOffsetSeconds: number,
+): ResolvedMaskRange<Style>[] {
+  if (!ranges?.length || !(inputDurationSeconds > 0)) return [];
+  const resolved: ResolvedMaskRange<Style>[] = [];
+  for (const range of ranges) {
+    const style = range.style ?? defaultStyle;
+    if (range.inputIndex !== undefined) {
+      if (range.inputIndex !== inputIndex) continue;
+      if (range.fullInput) {
+        resolved.push({ start: 0, end: inputDurationSeconds, style });
+        continue;
+      }
+      const start = Math.max(0, Math.min(inputDurationSeconds, Number.isFinite(range.start) ? range.start : 0));
+      const end = Math.max(start, Math.min(inputDurationSeconds, Number.isFinite(range.end) ? range.end : 0));
+      if (end - start > 1e-9) resolved.push({ start, end, style });
+      continue;
+    }
+    const start = Math.max(0, Math.min(inputDurationSeconds, (Number.isFinite(range.start) ? range.start : 0) - globalCoordinateOffsetSeconds));
+    const end = Math.max(start, Math.min(inputDurationSeconds, (Number.isFinite(range.end) ? range.end : 0) - globalCoordinateOffsetSeconds));
+    if (end - start > 1e-9) resolved.push({ start, end, style });
+  }
+  return resolved;
+}
+
+/**
+ * Resolves mask ranges onto the concrete output timeline built from the encoder's actual per-input segment durations.
+ */
+export function resolveMaskRangesToOutputTimeline<Style extends string>(
+  ranges: readonly InputScopedMaskRange<Style>[] | undefined,
+  defaultStyle: Style,
+  segmentDurations: readonly number[],
+): ResolvedMaskRange<Style>[] {
+  if (!ranges?.length || !segmentDurations.length) return [];
+  const segments: Array<{ start: number; end: number; duration: number }> = [];
+  let cursor = 0;
+  for (const rawDuration of segmentDurations) {
+    const duration = Number.isFinite(rawDuration) ? Math.max(0, rawDuration) : 0;
+    segments.push({ start: cursor, end: cursor + duration, duration });
+    cursor += duration;
+  }
+  const totalDuration = cursor;
+  if (!(totalDuration > 0)) return [];
+  const resolved: ResolvedMaskRange<Style>[] = [];
+  for (const range of ranges) {
+    const style = range.style ?? defaultStyle;
+    if (range.inputIndex !== undefined) {
+      const segment = segments[range.inputIndex];
+      if (!segment || !(segment.duration > 0)) continue;
+      if (range.fullInput) {
+        resolved.push({ start: segment.start, end: segment.end, style });
+        continue;
+      }
+      const localStart = Math.max(0, Math.min(segment.duration, Number.isFinite(range.start) ? range.start : 0));
+      const localEnd = Math.max(localStart, Math.min(segment.duration, Number.isFinite(range.end) ? range.end : 0));
+      if (localEnd - localStart > 1e-9) {
+        resolved.push({ start: segment.start + localStart, end: segment.start + localEnd, style });
+      }
+      continue;
+    }
+    const start = Math.max(0, Math.min(totalDuration, Number.isFinite(range.start) ? range.start : 0));
+    const end = Math.max(start, Math.min(totalDuration, Number.isFinite(range.end) ? range.end : 0));
+    if (end - start > 1e-9) resolved.push({ start, end, style });
+  }
+  return resolved;
+}
+
 function clampToDuration(value: number, duration: number) {
   return Math.min(duration, Math.max(0, Number.isFinite(value) ? value : 0));
 }

@@ -1610,41 +1610,62 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
     const overrides = groupContributions.map(({ job }) => job.audioModeOverride);
     const allRemoveAudio = overrides.every((value) => value === "remove");
     const audioModeOverride = overrides.every((value) => value === overrides[0]) ? overrides[0] : undefined;
-    const rawAudioMasks: Array<{ start: number; end: number; style: VideoAudioMaskStyle }> = [];
-    const rawVideoMasks: Array<{ start: number; end: number; style: VideoMaskStyle }> = [];
-    let offset = 0;
+    const rawAudioMasks: Array<{ start: number; end: number; style: VideoAudioMaskStyle; inputIndex: number; fullInput?: boolean }> = [];
+    const rawVideoMasks: Array<{ start: number; end: number; style: VideoMaskStyle; inputIndex: number; fullInput?: boolean }> = [];
+    let inputIndexOffset = 0;
     for (const { job } of groupContributions) {
-      const contributionDuration = job.inputs.reduce((total, input) => total + Math.max(0.05, input.end - input.start), 0);
       if (!allRemoveAudio && job.audioModeOverride === "remove") {
-        rawAudioMasks.push({ start: offset, end: offset + contributionDuration, style: "mute" });
+        for (let localInputIndex = 0; localInputIndex < job.inputs.length; localInputIndex += 1) {
+          const input = job.inputs[localInputIndex];
+          const inputDuration = Math.max(0.05, input.end - input.start);
+          rawAudioMasks.push({
+            start: 0,
+            end: inputDuration,
+            style: "mute",
+            inputIndex: inputIndexOffset + localInputIndex,
+            fullInput: true,
+          });
+        }
       } else {
         for (const range of job.audioMaskRanges ?? []) {
           rawAudioMasks.push({
-            start: range.start + offset,
-            end: range.end + offset,
+            start: range.start,
+            end: range.end,
             style: range.style ?? job.audioMaskStyle ?? "mute",
+            inputIndex: inputIndexOffset + (range.inputIndex ?? 0),
+            ...(range.fullInput ? { fullInput: true } : {}),
           });
         }
       }
       for (const range of job.videoMaskRanges ?? []) {
         rawVideoMasks.push({
-          start: range.start + offset,
-          end: range.end + offset,
+          start: range.start,
+          end: range.end,
           style: range.style ?? job.videoMaskStyle ?? "blackout",
+          inputIndex: inputIndexOffset + (range.inputIndex ?? 0),
+          ...(range.fullInput ? { fullInput: true } : {}),
         });
       }
-      offset += contributionDuration;
+      inputIndexOffset += job.inputs.length;
     }
     const audioMaskStyle = rawAudioMasks[0]?.style;
     const hasMixedAudioStyles = rawAudioMasks.some((range) => range.style !== audioMaskStyle);
-    const audioMaskRanges: VideoAudioMaskRange[] = rawAudioMasks.map((range) => (
-      hasMixedAudioStyles ? { start: range.start, end: range.end, style: range.style } : { start: range.start, end: range.end }
-    ));
+    const audioMaskRanges: VideoAudioMaskRange[] = rawAudioMasks.map((range) => ({
+      start: range.start,
+      end: range.end,
+      inputIndex: range.inputIndex,
+      ...(range.fullInput ? { fullInput: true } : {}),
+      ...(hasMixedAudioStyles ? { style: range.style } : {}),
+    }));
     const videoMaskStyle = rawVideoMasks[0]?.style;
     const hasMixedVideoStyles = rawVideoMasks.some((range) => range.style !== videoMaskStyle);
-    const videoMaskRanges: VideoMaskRange[] = rawVideoMasks.map((range) => (
-      hasMixedVideoStyles ? { start: range.start, end: range.end, style: range.style } : { start: range.start, end: range.end }
-    ));
+    const videoMaskRanges: VideoMaskRange[] = rawVideoMasks.map((range) => ({
+      start: range.start,
+      end: range.end,
+      inputIndex: range.inputIndex,
+      ...(range.fullInput ? { fullInput: true } : {}),
+      ...(hasMixedVideoStyles ? { style: range.style } : {}),
+    }));
     pushJob({
       name,
       mode: "concat",

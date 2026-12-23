@@ -12,7 +12,13 @@ import {
   normalizeVideoSegments,
   quantizeRangesToFrameGrid,
   resolveEffectiveEditRanges,
+  resolveMaskRangesForInput,
+  resolveMaskRangesToOutputTimeline,
 } from "../../src/features/video-studio/videoRanges.ts";
+import {
+  applyAudioPostProcessing,
+  ContinuousAudioResampler,
+} from "../../src/features/video-studio/videoAudioResampler.ts";
 import {
   buildVideoMaskFilterGraph,
   createBlackoutDrawboxFilter,
@@ -611,6 +617,196 @@ test("lightweight MP4 probe reports display rotation and swaps dimensions", asyn
   } finally {
     rmSync(fixtureDir, { recursive: true, force: true });
   }
+});
+
+test("E1 input-local mask resolution aligns with quantized frame-grid boundaries for 4.01s and 1.25s x 12", () => {
+  const inputs401 = [
+    { start: 0, end: 4.01 },
+    { start: 0, end: 6.0 },
+  ];
+  const quantized401 = quantizeRangesToFrameGrid(inputs401, 30);
+  assert.equal(quantized401[0].frameCount, 120);
+  assert.equal(quantized401[1].outputStartMicroseconds, 4_000_000);
+  const masks401 = [{ start: 2, end: 3, inputIndex: 1 as const, style: "freeze" as const }];
+  assert.deepEqual(
+    resolveMaskRangesForInput(masks401, "freeze", 0, quantized401[0].quantizedDuration, 0),
+    [],
+  );
+  assert.deepEqual(
+    resolveMaskRangesForInput(masks401, "freeze", 1, quantized401[1].quantizedDuration, quantized401[1].outputStartMicroseconds / 1_000_000),
+    [{ start: 2, end: 3, style: "freeze" }],
+  );
+  const timeline401 = resolveMaskRangesToOutputTimeline(
+    masks401,
+    "freeze",
+    quantized401.map((range) => range.quantizedDuration),
+  );
+  assert.deepEqual(timeline401, [{ start: 6, end: 7, style: "freeze" }]);
+
+  const twelvePlusSilent = [
+    ...Array.from({ length: 12 }, (_, index) => ({ start: index * 1.5, end: index * 1.5 + 1.25 })),
+    { start: 0, end: 4.0 },
+  ];
+  const quantized12 = quantizeRangesToFrameGrid(twelvePlusSilent, 30);
+  assert.equal(quantized12[12].startFrameIndex, 456);
+  assert.equal(quantized12[12].outputStartMicroseconds, 15_200_000);
+  assert.equal(quantized12[12].outputEndMicroseconds, 19_200_000);
+  const silentMask = [{ start: 0, end: 4.0, inputIndex: 12, fullInput: true, style: "mute" as const }];
+  for (let index = 0; index < 12; index += 1) {
+    assert.deepEqual(
+      resolveMaskRangesForInput(silentMask, "mute", index, quantized12[index].quantizedDuration, quantized12[index].outputStartMicroseconds / 1_000_000),
+      [],
+    );
+  }
+  assert.deepEqual(
+    resolveMaskRangesForInput(silentMask, "mute", 12, quantized12[12].quantizedDuration, quantized12[12].outputStartMicroseconds / 1_000_000),
+    [{ start: 0, end: 4, style: "mute" }],
+  );
+  const resolvedSilentTimeline = resolveMaskRangesToOutputTimeline(
+    silentMask,
+    "mute",
+    quantized12.map((range) => range.quantizedDuration),
+  );
+  assert.ok(Math.abs(resolvedSilentTimeline[0].start - 15.2) < 1e-9);
+  assert.ok(Math.abs(resolvedSilentTimeline[0].end - 19.2) < 1e-9);
+
+  const hybridArgs = createAudioMaskFfmpegArguments(
+    twelvePlusSilent,
+    twelvePlusSilent.map((_, index) => (index < 12 ? "lead.mp4" : "silent.mp4")),
+    {
+      ...encodeTask,
+      audioMode: "encode",
+      audioMaskRanges: silentMask,
+      audioMaskStyle: "mute",
+    },
+    "merged-audio.m4a",
+    30,
+  );
+  const filterGraph = hybridArgs[hybridArgs.indexOf("-filter_complex") + 1];
+  assert.match(filterGraph, /atrim=start=0\.000000:end=15\.200000/);
+  assert.match(filterGraph, /atrim=start=15\.200000:end=19\.200000,asetpts=PTS-STARTPTS,volume=0/);
+});
+
+test("E2 ContinuousAudioResampler resamples 240s 44.1kHz -> 48kHz across 10,000+ chunks with zero drift and clean 200s mute", () => {
+  const inputRate = 44_100;
+  const outputRate = 48_000;
+  const durationSeconds = 240;
+  const totalInputFrames = inputRate * durationSeconds; // 10,584,000 samples
+  const chunkSize = 1024;
+  const resampler = new ContinuousAudioResampler(inputRate, outputRate, 2);
+  const muteMasks = [{ start: 199.95, end: 200.35, style: "mute" as const }];
+
+  let totalOutputFrames = 0;
+  let chunkCount = 0;
+  let earlyFirstToneFrame = -1;
+  let lateFirstToneFrame = -1;
+  let mutedMaxAbs = 0;
+  let postMuteResidualMaxAbs = 0;
+
+  const inspectChunk = (planes: Float32Array, count: number, baseOutputFrame: number) => {
+    applyAudioPostProcessing(
+      planes,
+      count,
+      2,
+      outputRate,
+      0,
+      baseOutputFrame,
+      outputRate * durationSeconds,
+      undefined,
+      muteMasks,
+    );
+    for (let index = 0; index < count; index += 1) {
+      const globalFrame = baseOutputFrame + index;
+      const sampleAbs = Math.abs(planes[index]);
+      const t = globalFrame / outputRate;
+      if (t >= 19.9 && t <= 20.3 && earlyFirstToneFrame < 0 && sampleAbs > 0.1) {
+        earlyFirstToneFrame = globalFrame;
+      }
+      if (t >= 219.9 && t <= 220.3 && lateFirstToneFrame < 0 && sampleAbs > 0.1) {
+        lateFirstToneFrame = globalFrame;
+      }
+      if (t >= 199.95 && t < 200.35 && sampleAbs > mutedMaxAbs) {
+        mutedMaxAbs = sampleAbs;
+      }
+      if (t >= 200.35 && t <= 200.55 && sampleAbs > postMuteResidualMaxAbs) {
+        postMuteResidualMaxAbs = sampleAbs;
+      }
+    }
+  };
+
+  const leftChunk = new Float32Array(chunkSize);
+  const rightChunk = new Float32Array(chunkSize);
+  for (let inputOffset = 0; inputOffset < totalInputFrames; inputOffset += chunkSize) {
+    const count = Math.min(chunkSize, totalInputFrames - inputOffset);
+    for (let index = 0; index < count; index += 1) {
+      const t = (inputOffset + index) / inputRate;
+      const active = (t >= 20.0 && t < 20.2) || (t >= 199.95 && t < 200.35) || (t >= 220.0 && t < 220.2);
+      const value = active ? 0.5 * Math.sin(2 * Math.PI * 1000 * t) : 0;
+      leftChunk[index] = value;
+      rightChunk[index] = value;
+    }
+    const resampled = resampler.push(
+      [leftChunk.subarray(0, count), rightChunk.subarray(0, count)],
+      count,
+    );
+    chunkCount += 1;
+    if (resampled) {
+      inspectChunk(resampled.planes, resampled.numberOfFrames, totalOutputFrames);
+      totalOutputFrames += resampled.numberOfFrames;
+    }
+  }
+  const tail = resampler.flush();
+  if (tail) {
+    inspectChunk(tail.planes, tail.numberOfFrames, totalOutputFrames);
+    totalOutputFrames += tail.numberOfFrames;
+  }
+
+  assert.ok(chunkCount > 10_000, `expected >10,000 chunks, got ${chunkCount}`);
+  assert.ok(
+    Math.abs(totalOutputFrames - outputRate * durationSeconds) <= 1,
+    `output frames=${totalOutputFrames} expected=${outputRate * durationSeconds}`,
+  );
+  const earlyOnsetSeconds = earlyFirstToneFrame / outputRate;
+  const lateOnsetSeconds = lateFirstToneFrame / outputRate;
+  const earlyErrorMs = Math.abs(earlyOnsetSeconds - 20.0) * 1000;
+  const lateErrorMs = Math.abs(lateOnsetSeconds - 220.0) * 1000;
+  assert.ok(earlyErrorMs <= 1.0, `early tone onset error=${earlyErrorMs}ms`);
+  assert.ok(lateErrorMs <= 1.0, `late tone onset error=${lateErrorMs}ms`);
+  assert.ok(Math.abs((lateOnsetSeconds - 220.0) - (earlyOnsetSeconds - 20.0)) * 1000 <= 0.5, "drift across 200s must be ~0ms");
+  assert.ok(mutedMaxAbs <= 1e-6, `muted region had residual sample ${mutedMaxAbs}`);
+  assert.ok(postMuteResidualMaxAbs <= 1e-3, `post-mute region had drifted residual sample ${postMuteResidualMaxAbs}`);
+
+  // Verify chunk-boundary interpolation continuity on a smooth ramp (44.1kHz -> 48kHz).
+  const rampResampler = new ContinuousAudioResampler(44_100, 48_000, 1);
+  const rampOutputs: number[] = [];
+  for (let start = 0; start < 4096; start += 1024) {
+    const buf = new Float32Array(1024);
+    for (let i = 0; i < 1024; i += 1) buf[i] = (start + i) / 4096;
+    const out = rampResampler.push([buf], 1024);
+    if (out) {
+      for (let i = 0; i < out.numberOfFrames; i += 1) rampOutputs.push(out.planes[i]);
+    }
+  }
+  for (let i = 1; i < rampOutputs.length; i += 1) {
+    const step = rampOutputs[i] - rampOutputs[i - 1];
+    assert.ok(step > 0 && step < 0.0005, `discontinuity at output sample ${i}: step=${step}`);
+  }
+
+  // Verify downsampling (48kHz -> 24kHz) and 1:1 passthrough (48kHz -> 48kHz).
+  const down = new ContinuousAudioResampler(48_000, 24_000, 1);
+  let downTotal = 0;
+  for (let i = 0; i < 100; i += 1) {
+    const out = down.push([new Float32Array(1023)], 1023);
+    if (out) downTotal += out.numberOfFrames;
+  }
+  const downTail = down.flush();
+  if (downTail) downTotal += downTail.numberOfFrames;
+  assert.equal(downTotal, Math.round(102_300 * 24_000 / 48_000));
+
+  const same = new ContinuousAudioResampler(48_000, 48_000, 2);
+  const sameOut = same.push([new Float32Array(512).fill(0.25), new Float32Array(512).fill(-0.25)], 512);
+  assert.equal(sameOut?.numberOfFrames, 512);
+  assert.equal(same.flush(), undefined);
 });
 
 function volumeStats(file: string, start: number, end: number) {

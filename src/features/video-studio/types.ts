@@ -24,10 +24,18 @@ export interface VideoTimeRange {
 
 export interface VideoMaskRange extends VideoTimeRange {
   style?: VideoMaskStyle;
+  /** When set, start/end are local to inputs[inputIndex] (0 .. segment duration) rather than merged output seconds. */
+  inputIndex?: number;
+  /** Covers the entire quantized output duration of inputs[inputIndex]. */
+  fullInput?: boolean;
 }
 
 export interface VideoAudioMaskRange extends VideoTimeRange {
   style?: VideoAudioMaskStyle;
+  /** When set, start/end are local to inputs[inputIndex] (0 .. segment duration) rather than merged output seconds. */
+  inputIndex?: number;
+  /** Covers the entire quantized output duration of inputs[inputIndex]. */
+  fullInput?: boolean;
 }
 export type VideoAudioMode = "copy" | "remove" | "encode";
 export type VideoAudioBitrate = "128k" | "192k" | "256k" | "320k" | "custom";
