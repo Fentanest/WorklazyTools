@@ -136,6 +136,14 @@ test("3x2 edit modes normalize ranges and compute complement boundaries", () => 
   assert.deepEqual(normalizeVideoSegments([{ id: "s", start: 2, end: 2.01 }], 10, 1, 5), [
     { id: "segment-default", start: 1, end: 5 },
   ]);
+  assert.deepEqual(normalizeVideoSegments([{ id: "left", start: 0, end: 1 }, { id: "right", start: 1, end: 8 }], 8), [
+    { id: "left", start: 0, end: 1 },
+    { id: "right", start: 1, end: 8 },
+  ]);
+  assert.deepEqual(normalizeVideoSegments([{ id: "left", start: 0, end: 1 }, { id: "min", start: 2, end: 2.05 }], 8), [
+    { id: "left", start: 0, end: 1 },
+    { id: "min", start: 2, end: 2.05 },
+  ]);
 });
 
 test("twenty frame-grid segments accumulate zero millisecond drift", () => {

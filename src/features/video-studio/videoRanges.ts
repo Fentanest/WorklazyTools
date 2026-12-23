@@ -125,14 +125,14 @@ export function normalizeVideoSegments(
   for (const [index, segment] of (segments ?? []).entries()) {
     const start = clampToDuration(segment.start, safeDuration);
     const end = clampToDuration(segment.end, safeDuration);
-    if (end - start < Math.min(MIN_VIDEO_RANGE_SECONDS, safeDuration)) continue;
+    if (end - start < Math.min(MIN_VIDEO_RANGE_SECONDS, safeDuration) - 1e-9) continue;
     cleaned.push({ id: segment.id || `segment-${index}`, start, end });
   }
   cleaned.sort((left, right) => left.start - right.start || left.end - right.end);
   const merged: VideoSegment[] = [];
   for (const segment of cleaned) {
     const last = merged[merged.length - 1];
-    if (last && segment.start <= last.end + 1e-9) {
+    if (last && segment.start < last.end - 1e-9) {
       last.end = Math.max(last.end, segment.end);
       continue;
     }
@@ -159,12 +159,12 @@ export function computeComplementSegments(segments: readonly VideoTimeRange[], d
   const complement: VideoTimeRange[] = [];
   let cursor = 0;
   for (const range of normalized) {
-    if (range.start - cursor >= MIN_VIDEO_RANGE_SECONDS) {
+    if (range.start - cursor >= MIN_VIDEO_RANGE_SECONDS - 1e-9) {
       complement.push({ start: cursor, end: range.start });
     }
     cursor = Math.max(cursor, range.end);
   }
-  if (safeDuration - cursor >= MIN_VIDEO_RANGE_SECONDS) {
+  if (safeDuration - cursor >= MIN_VIDEO_RANGE_SECONDS - 1e-9) {
     complement.push({ start: cursor, end: safeDuration });
   }
   return complement;
@@ -267,7 +267,7 @@ function normalizeTimeRanges(ranges: readonly VideoTimeRange[], duration: number
       start: clampToDuration(range.start, duration),
       end: clampToDuration(range.end, duration),
     }))
-    .filter((range) => range.end - range.start >= minimumLength)
+    .filter((range) => range.end - range.start >= minimumLength - 1e-9)
     .sort((left, right) => left.start - right.start || left.end - right.end);
   const merged: VideoTimeRange[] = [];
   for (const range of cleaned) {
