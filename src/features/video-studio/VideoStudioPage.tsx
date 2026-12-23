@@ -14,7 +14,7 @@ import {
   Volume2,
   Waves,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { OperationProgress } from "../../components/OperationProgress";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
@@ -28,20 +28,26 @@ import type {
   GroupOutputMode,
   VideoAspect,
   VideoAudioBitrate,
+  VideoAudioMaskStyle,
   VideoAudioMode,
   VideoAudioSampleRate,
   VideoBitrate,
   VideoCodec,
+  VideoEditMode,
   VideoGroupId,
   VideoGroupSettings,
   VideoItem,
+  VideoMaskStyle,
+  VideoMultiSegmentOutput,
   VideoOutputFormat,
   VideoOutputJob,
   VideoResultData,
   VideoResultStorageSession,
   VideoResolution,
   VideoRotation,
+  VideoSegment,
   VideoTask,
+  VideoTrackTarget,
   VideoWorkerInput,
   VideoWorkerOutput,
 } from "./types";
@@ -59,7 +65,19 @@ import { VIDEO_GROUP_IDS } from "./types";
 import { VideoGroupSection } from "./VideoGroupSection";
 import { hasUsableVideoRange, shouldProbeVideoMetadata } from "./videoMetadata";
 import { isUserFacingVideoError } from "./videoErrors";
-import { applyGroupRangesByPosition, applyVideoRangeToGroup } from "./videoRanges";
+import {
+  applyGroupRangesByPosition,
+  applyVideoRangeToGroup,
+  ensureDefaultSegment,
+  findNearestPrecedingKeyframe,
+  normalizeEditableSegments,
+  resolveEffectiveEditRanges,
+} from "./videoRanges";
+import { isSmartBitratePreset } from "./videoEncoding";
+import { VideoTimeline } from "./VideoTimeline";
+import { VideoLivePreviewPlayer } from "./VideoLivePreviewPlayer";
+import { VideoEditModeControls } from "./VideoEditModeControls";
+import type { TimelineBitrateChoice } from "./videoTimelineState";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
 import type { AppLanguage } from "../../i18n/languages";
 import { featureMessage, featureResource } from "../../i18n/featureMessages";
@@ -167,6 +185,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   const [videoOutputs, setVideoOutputs] = useState<DownloadableVideoOutput[]>([]);
   const progress = useOperationProgress();
   const players = useRef<Record<string, HTMLVideoElement | null>>({});
+  const previewPlayerRef = useRef<HTMLVideoElement | null>(null);
   const itemsRef = useRef<VideoItem[]>([]);
   const videoOutputsRef = useRef<DownloadableVideoOutput[]>([]);
   const resultStorageRef = useRef<VideoResultStorageSession | undefined>(undefined);
@@ -176,6 +195,14 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   const probeQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [handoffAvailable, setHandoffAvailable] = useState("BroadcastChannel" in window);
   const audioHandoffChannels = useRef(new Set<BroadcastChannel>());
+  const [editMode, setEditMode] = useState<VideoEditMode>("keep");
+  const [trackTarget, setTrackTarget] = useState<VideoTrackTarget>(preset?.purpose === "extract-audio" ? "audio" : "both");
+  const [videoMaskStyle, setVideoMaskStyle] = useState<VideoMaskStyle>("blackout");
+  const [audioMaskStyle, setAudioMaskStyle] = useState<VideoAudioMaskStyle>("mute");
+  const [multiSegmentOutput, setMultiSegmentOutput] = useState<VideoMultiSegmentOutput>("concat");
+  const [previewEdited, setPreviewEdited] = useState(false);
+  const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => { itemsRef.current = items; }, [items]);
   useEffect(() => () => {
@@ -214,6 +241,39 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   const outputCount = allGroupsOneFile
     ? (items.length ? 1 : 0)
     : usedGroups.reduce((count, entry) => count + (groupSettings[entry.group].outputMode === "concat" ? 1 : entry.items.length), 0);
+  const focusMode = items.length === 1 && preset?.purpose !== "merge";
+  const activeItem = items.find((item) => item.id === activeId) ?? items[0];
+  const activeSegments = useMemo<VideoSegment[]>(() => activeItem
+    ? (activeItem.segments ?? ensureDefaultSegment(undefined, activeItem.duration))
+    : [], [activeItem]);
+  const editBlocked = useMemo(() => items.some((item) => {
+    if (!(item.duration > 0)) return false;
+    const ranges = item.segments ?? [{ id: "segment-default", start: item.start, end: item.end }];
+    return resolveEffectiveEditRanges(ranges, item.duration, editMode, trackTarget).blocked;
+  }), [items, editMode, trackTarget]);
+  const currentTask = useMemo(() => createTask({
+    outputFormat, codec, resolution, aspect, crf, rotation, flipHorizontal,
+    bitrate, customVideoBitrate, audioMode, audioBitrate, customAudioBitrate,
+    audioSampleRate, customAudioSampleRate, gifFps, gifWidth,
+  }), [outputFormat, codec, resolution, aspect, crf, rotation, flipHorizontal, bitrate, customVideoBitrate, audioMode, audioBitrate, customAudioBitrate, audioSampleRate, customAudioSampleRate, gifFps, gifWidth]);
+  const bitrateChoice: TimelineBitrateChoice | null = bitrate === "copy" || isSmartBitratePreset(bitrate) ? bitrate : null;
+  const showKeyframeSnapNotice = isVideoOutput
+    && bitrate === "copy"
+    && editMode === "keep"
+    && (trackTarget === "both" || trackTarget === "video")
+    && activeItem?.segments?.length === 1
+    && Boolean(activeItem.keyframes?.length);
+
+  useEffect(() => {
+    if (preset?.purpose === "extract-audio") {
+      setEditMode("keep");
+      setTrackTarget("audio");
+      setOutputFormat("mp3");
+    } else if (preset?.purpose === "trim") {
+      setEditMode("keep");
+      setTrackTarget("both");
+    }
+  }, [preset]);
 
   const handleFiles = (nextFiles: File[]) => {
     const supported = nextFiles.filter((file) => file.type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(file.name));
@@ -264,6 +324,53 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     setItems((current) => current.map((item) => item.id === itemId ? { ...item, ...patch } : item));
   }, []);
 
+  const updateItemSegments = useCallback((itemId: string, segments: readonly VideoSegment[], nextActiveSegmentId: string | null) => {
+    setItems((current) => current.map((item) => {
+      if (item.id !== itemId) return item;
+      const normalized = normalizeEditableSegments(segments, item.duration);
+      return {
+        ...item,
+        segments: normalized,
+        start: normalized[0]?.start ?? 0,
+        end: normalized[normalized.length - 1]?.end ?? item.duration,
+      };
+    }));
+    setActiveSegmentId(nextActiveSegmentId);
+  }, []);
+
+  const seekActivePlayer = useCallback((time: number) => {
+    setCurrentTime(time);
+    const player = previewPlayerRef.current ?? players.current[activeId ?? ""];
+    if (player && Number.isFinite(time)) player.currentTime = Math.min(time, Number.isFinite(player.duration) ? player.duration : time);
+  }, [activeId]);
+
+  const toggleActivePlayback = useCallback((preview: boolean) => {
+    setPreviewEdited(preview);
+    const player = previewPlayerRef.current ?? players.current[activeId ?? ""];
+    if (!player) return;
+    if (player.paused) {
+      const playback = player.play?.();
+      if (playback && typeof playback.catch === "function") {
+        playback.catch(() => setLastResult(featureMessage(language, "video.messages.VideoStudioPage.autoplayBlockedByBrowser")));
+      }
+    } else {
+      player.pause?.();
+    }
+  }, [activeId, language]);
+
+  const handleTimelineShortcut = useCallback((action: import("./videoTimelineState").TimelineShortcutAction) => {
+    if (action === "toggle-play") toggleActivePlayback(false);
+    else if (action === "toggle-preview-play") toggleActivePlayback(true);
+  }, [toggleActivePlayback]);
+
+  const handleSnapToKeyframe = useCallback((time: number) => {
+    if (!activeItem || !activeItem.segments?.length || !activeSegments.length) return;
+    const nearest = findNearestPrecedingKeyframe(activeItem.keyframes, activeSegments[0].start);
+    const target = nearest ?? time;
+    const next = activeSegments.map((segment, index) => index === 0 ? { ...segment, start: target } : segment);
+    updateItemSegments(activeItem.id, next, activeSegments[0].id);
+  }, [activeItem, activeSegments, updateItemSegments]);
+
   const probeItem = useCallback(async (itemId: string, preserveTiming = false) => {
     const item = itemsRef.current.find((candidate) => candidate.id === itemId);
     if (!item || !shouldProbeVideoMetadata(item) || probeControllers.current.has(itemId)) return;
@@ -293,6 +400,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
             ? Math.min(candidate.end, duration)
             : duration,
           metadataSource: keepBrowserMetadata ? "browser" : "ffmpeg",
+          keyframes: metadata.keyframes ?? candidate.keyframes,
           probing: false,
           frameRateProbeStatus: "done",
           metadataError: undefined,
@@ -313,6 +421,29 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       if (probeControllers.current.get(itemId) === controller) probeControllers.current.delete(itemId);
     }
   }, [language, updateItem]);
+
+  const handleActiveMetadataLoaded = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    if (!activeItem) return;
+    const video = event.currentTarget;
+    const duration = video.duration;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      void probeItem(activeItem.id);
+      return;
+    }
+    updateItem(activeItem.id, {
+      duration,
+      width: video.videoWidth,
+      height: video.videoHeight,
+      start: 0,
+      end: duration,
+      segments: ensureDefaultSegment(activeItem.segments, duration),
+      metadataSource: "browser",
+      probing: false,
+      metadataError: undefined,
+    });
+    setCurrentTime(0);
+    void probeItem(activeItem.id, true);
+  }, [activeItem, probeItem, updateItem]);
 
   const updateGroup = useCallback((group: VideoGroupId, patch: Partial<GroupSettings>) => {
     setGroupSettings((current) => ({ ...current, [group]: { ...current[group], ...patch } }));
@@ -376,6 +507,9 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     setGroupSettings(current => Object.fromEntries(Object.entries(current).map(([group, settings]) => [group, { ...settings, outputMode: next?.outputMode ?? "individual" }])) as Record<VideoGroupId, GroupSettings>);
     setOutputFormat(next?.outputFormat ?? "mp4");
     setAudioMode(next?.audioMode ?? "copy");
+    setEditMode("keep");
+    setTrackTarget(next?.purpose === "extract-audio" ? "audio" : "both");
+    setPreviewEdited(false);
   });
   const appendVideoOutput = async (output: VideoWorkerOutput, signal?: AbortSignal) => {
     if (signal?.aborted) return;
@@ -534,31 +668,31 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       progress.fail(featureMessage(language, "video.messages.VideoStudioPage.enterVideoBitrateFrom01200Mbps", { p0: audioSampleRateMaximum.toLocaleString() }));
       return;
     }
-    const task = createTask({
-      outputFormat,
-      codec,
-      resolution,
-      aspect,
-      crf,
-      rotation,
-      flipHorizontal,
-      bitrate,
-      customVideoBitrate,
-      audioMode,
-      audioBitrate,
-      customAudioBitrate,
-      audioSampleRate,
-      customAudioSampleRate,
-      gifFps,
-      gifWidth,
+    const plan = buildWaveBOutputPlan({
+      items,
+      groups: usedGroups,
+      groupSettings,
+      allGroupsOneFile,
+      editMode,
+      trackTarget,
+      videoMaskStyle,
+      audioMaskStyle,
+      multiSegmentOutput,
+      task: currentTask,
+      language,
     });
+    if (plan.blocked || !plan.jobs.length) {
+      progress.start(featureMessage(language, "video.messages.VideoStudioPage.checkingTrimRanges"));
+      progress.fail(featureMessage(language, "video.messages.VideoStudioPage.allRangesRemovedBlocked"));
+      return;
+    }
+    const task = plan.task;
     const jobEntries = createJobEntries(usedGroups, groupSettings, allGroupsOneFile, language);
-    const jobs: VideoOutputJob[] = jobEntries.map((job) => ({
-      name: job.name,
-      mode: job.mode,
-      inputs: job.items.map(toWorkerInput),
-      audioModeOverride: audioModeOverrides.get(videoJobKey(job)),
-    }));
+    const jobs: VideoOutputJob[] = plan.jobs.map((job) => {
+      const matched = jobEntries.find((entry) => entry.mode === job.mode && entry.items.length === job.inputs.length
+        && entry.items.every((item, index) => item.file === job.inputs[index].file));
+      return { ...job, audioModeOverride: matched ? audioModeOverrides.get(videoJobKey(matched)) : undefined };
+    });
     const routePreflight = await preflightVideoProcessingRoutes({ mode: "batch", jobs, task });
     const notices = routePreflight.jobs.flatMap((route) => routeNoticesForJob(route, jobEntries[route.jobIndex], task, language));
     setRouteNotices(notices);
@@ -666,11 +800,32 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     return false;
   };
 
+  const isAudioFormat = (format: VideoOutputFormat) => format === "mp3" || format === "aac" || format === "wav";
   const changeOutputFormat = (format: VideoOutputFormat) => {
     setOutputFormat(format);
+    if (isAudioFormat(format)) {
+      setEditMode("keep");
+      setTrackTarget("audio");
+    } else if (trackTarget === "audio" || editMode === "remove") {
+      setTrackTarget("both");
+      setEditMode("keep");
+    }
     if (format === "webm") setCodec("vp9");
     setLastResult("");
     progress.reset();
+  };
+  const changeEditMode = (mode: VideoEditMode) => {
+    setEditMode(mode);
+    if (mode === "keep" && trackTarget === "audio" && !isAudioFormat(outputFormat)) setOutputFormat("mp3");
+    if (mode === "remove" && isAudioFormat(outputFormat)) setOutputFormat("mp4");
+  };
+  const changeTrackTarget = (target: VideoTrackTarget) => {
+    setTrackTarget(target);
+    if (target === "audio" && editMode === "keep") {
+      if (!isAudioFormat(outputFormat)) setOutputFormat("mp3");
+    } else if (isAudioFormat(outputFormat)) {
+      setOutputFormat("mp4");
+    }
   };
 
   const changeAudioMode = (value: VideoAudioMode) => {
@@ -702,6 +857,74 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     setFlipHorizontal(false);
   };
 
+  const activeEditModeControls = activeItem && (
+    <VideoEditModeControls
+      language={language}
+      editMode={editMode}
+      trackTarget={trackTarget}
+      videoMaskStyle={videoMaskStyle}
+      audioMaskStyle={audioMaskStyle}
+      multiSegmentOutput={multiSegmentOutput}
+      bitrateChoice={bitrateChoice}
+      segmentCount={activeSegments.length}
+      duration={activeItem.duration}
+      width={activeItem.width}
+      height={activeItem.height}
+      frameRate={activeItem.frameRate}
+      sourceSizeBytes={activeItem.file.size}
+      isBlocked={editBlocked}
+      onChangeEditMode={changeEditMode}
+      onChangeTrackTarget={changeTrackTarget}
+      onChangeVideoMaskStyle={setVideoMaskStyle}
+      onChangeAudioMaskStyle={setAudioMaskStyle}
+      onChangeMultiSegmentOutput={setMultiSegmentOutput}
+      onChangeBitrateChoice={(choice) => changeVideoBitrate(choice)}
+    />
+  );
+  const activeLivePreview = activeItem && (
+    <VideoLivePreviewPlayer
+      language={language}
+      videoUrl={activeItem.url}
+      videoRef={(element) => {
+        previewPlayerRef.current = element;
+        if (focusMode) players.current[activeItem.id] = element;
+      }}
+      duration={activeItem.duration}
+      segments={activeSegments}
+      editMode={editMode}
+      trackTarget={trackTarget}
+      videoMaskStyle={videoMaskStyle}
+      audioMaskStyle={audioMaskStyle}
+      previewEdited={previewEdited}
+      onPreviewEditedChange={setPreviewEdited}
+      onTimeUpdate={setCurrentTime}
+      onLoadedMetadata={handleActiveMetadataLoaded}
+      onError={() => void probeItem(activeItem.id)}
+    />
+  );
+  const activeTimeline = activeItem && (
+    <VideoTimeline
+      language={language}
+      duration={activeItem.duration}
+      segments={activeSegments}
+      editMode={editMode}
+      trackTarget={trackTarget}
+      videoMaskStyle={videoMaskStyle}
+      audioMaskStyle={audioMaskStyle}
+      activeSegmentId={activeSegmentId}
+      currentTime={currentTime}
+      keyframes={activeItem.keyframes}
+      frameRate={activeItem.frameRate}
+      videoUrl={activeItem.url}
+      canExtractThumbnails={activeItem.metadataSource !== "ffmpeg"}
+      showKeyframeSnapNotice={showKeyframeSnapNotice}
+      onSegmentsChange={(segments, nextActiveSegmentId) => updateItemSegments(activeItem.id, segments, nextActiveSegmentId)}
+      onSeek={seekActivePlayer}
+      onSnapToKeyframe={handleSnapToKeyframe}
+      onShortcutAction={handleTimelineShortcut}
+    />
+  );
+
   return (
     <UtilityPage toolId="video-studio" className="video-studio-page">
       <DirectEntryConfirmation open={direct.pending} onAccept={direct.accept} onReject={direct.reject} />
@@ -712,15 +935,15 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
       <UtilityNotice
         data-testid="video-runtime-status"
-        tone={multiThreadReady ? "success" : "warning"}
+        tone={multiThreadReady ? "success" : "info"}
         className="mb-[15px] border border-current/15 px-3.5 py-3"
       >
         <Cpu size={19} />
         <span className="min-w-0">
-          <strong className="block text-[15px] text-foreground">{multiThreadReady ? featureMessage(language, "video.messages.VideoStudioPage.multiThreadEncodingReady") : featureMessage(language, "video.messages.VideoStudioPage.singleThreadCompatibilityMode")}</strong>
+          <strong className="block text-[15px] text-foreground">{multiThreadReady ? featureMessage(language, "video.messages.VideoStudioPage.multiThreadEncodingReady") : featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeTitle")}</strong>
           <small className="mt-1 block text-sm leading-relaxed text-muted-foreground">{multiThreadReady
             ? featureMessage(language, "video.messages.VideoStudioPage.aDedicatedVideoRuntimeUsesMultipleCpuCores")
-            : featureMessage(language, "video.messages.VideoStudioPage.thisBrowserCannotMeetTheMultiThreadRequirements")}</small>
+            : featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeDescription")}</small>
         </span>
       </UtilityNotice>
 
@@ -730,7 +953,27 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
         {mobileDevice && <UtilityNotice kind="warning" className="mt-2"><Gauge size={16} /><span>{featureMessage(language, "video.messages.VideoStudioPage.mobileDefaultsAre1080pAnd480PxGif")}</span></UtilityNotice>}
       </UtilitySectionCard>
 
-      {items.length > 0 && (
+      {items.length > 0 && focusMode && activeItem && (
+        <UtilitySectionCard step={2} title={featureMessage(language, "video.messages.VideoStudioPage.singleFileFocusedTitle")} description={featureMessage(language, "video.messages.VideoStudioPage.singleFileFocusedDescription")}>
+          <div className="video-single-file-summary mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs font-bold">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <strong className="min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-sm text-foreground">{activeItem.file.name}</strong>
+              <span className="tabular-nums text-muted-foreground">{formatBytes(activeItem.file.size)}</span>
+              <span className="tabular-nums text-muted-foreground">{formatTime(activeItem.duration)}</span>
+              {activeItem.width > 0 && activeItem.height > 0 && <span className="tabular-nums text-muted-foreground">{activeItem.width}×{activeItem.height}</span>}
+              {activeItem.frameRate && activeItem.frameRate > 0 && <span className="tabular-nums text-muted-foreground">{Math.round(activeItem.frameRate)} FPS</span>}
+            </span>
+            <Button type="button" variant="ghost" size="sm" className="min-h-[44px] text-destructive" data-testid="video-single-file-remove" onClick={() => removeItem(activeItem.id)}><Trash2 size={15} /> {featureMessage(language, "video.messages.VideoStudioPage.removeSingleFile")}</Button>
+          </div>
+          <div className="video-focus-editor grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]">
+            {activeLivePreview}
+            {activeEditModeControls}
+          </div>
+          <div className="mt-3">{activeTimeline}</div>
+        </UtilitySectionCard>
+      )}
+
+      {items.length > 0 && !focusMode && (
         <UtilitySectionCard step={2} title={featureMessage(language, "video.messages.VideoStudioPage.groupPreviewsAndTrimRanges")} description={featureMessage(language, "video.messages.VideoStudioPage.dragVideosToReorderThemWithinAGroup")}>
           <div className="video-sync-groups grid gap-3">
             {usedGroups.map(({ group, items: groupItems }) => (
@@ -758,10 +1001,20 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
         </UtilitySectionCard>
       )}
 
+      {items.length > 0 && !focusMode && activeItem && (
+        <UtilitySectionCard step={2} title={featureMessage(language, "video.messages.VideoStudioPage.activeFileMultiRangeTitle")} description={featureMessage(language, "video.messages.VideoStudioPage.activeFileMultiRangeDescription", { p0: activeItem.file.name })}>
+          <div className="video-focus-editor grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(340px,1fr)]">
+            {activeLivePreview}
+            {activeEditModeControls}
+          </div>
+          <div className="mt-3">{activeTimeline}</div>
+        </UtilitySectionCard>
+      )}
+
       {items.length > 0 && (
         <UtilitySectionCard step={3} title={featureMessage(language, "video.messages.VideoStudioPage.outputSettings")} description={featureMessage(language, "video.messages.VideoStudioPage.theOutputFormatAutomaticallyDeterminesWhetherToCreate")}>
           <div className="video-output-format-grid mb-[13px] grid grid-cols-2 items-end gap-2.5 max-[620px]:grid-cols-1" data-testid="video-output-format">
-            <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.outputFormat")}</span><UtilitySelect value={outputFormat} onChange={(event) => changeOutputFormat(event.target.value as VideoOutputFormat)}><option value="mp4">MP4 {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="mkv">MKV {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="webm">WebM {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="gif">GIF {featureMessage(language, "video.messages.VideoStudioPage.animation")}</option><option value="mp3">MP3 {featureMessage(language, "video.messages.VideoStudioPage.audio")}</option><option value="aac">AAC {featureMessage(language, "video.messages.VideoStudioPage.audio")}</option></UtilitySelect></UtilityField>
+            <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.outputFormat")}</span><UtilitySelect value={outputFormat} onChange={(event) => changeOutputFormat(event.target.value as VideoOutputFormat)}><option value="mp4">MP4 {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="mkv">MKV {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="webm">WebM {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="gif">GIF {featureMessage(language, "video.messages.VideoStudioPage.animation")}</option><option value="mp3">MP3 {featureMessage(language, "video.messages.VideoStudioPage.audio")}</option><option value="aac">AAC {featureMessage(language, "video.messages.VideoStudioPage.audio")}</option><option value="wav">{featureMessage(language, "video.messages.VideoStudioPage.wavLossless")}</option></UtilitySelect></UtilityField>
             <div className="video-output-count flex min-h-[51px] items-center gap-2.5 rounded-xl bg-pink-600/10 px-[11px] py-[9px] text-pink-700 dark:text-pink-300"><ListVideo size={18} /><span className="flex min-w-0 flex-col"><strong className="text-sm text-foreground">{featureMessage(language, "video.messages.VideoStudioPage.outputFiles", { p0: outputCount })}</strong><small className="mt-[3px] text-[13px] text-muted-foreground">{featureMessage(language, "video.messages.VideoStudioPage.completedFilesAppearInTheIndividualDownloadList")}</small></span></div>
           </div>
           <UtilityNotice kind="warning" className="mb-[13px]"><Gauge size={17} /><span className="min-w-0"><strong className="block text-sm text-foreground">{featureMessage(language, "video.messages.VideoStudioPage.browserRecommendationUnder1GbPerOutput")}</strong><small className="mt-[3px] block text-[13px] leading-relaxed text-muted-foreground">{featureMessage(language, "video.messages.VideoStudioPage.theCurrentSafetyLimitIs15Gb")}</small></span></UtilityNotice>
@@ -841,14 +1094,14 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
           {passthroughTransformConflict && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.changingAspectRatioOrResolutionRequiresReEncoding")}</span></UtilityNotice>}
           {!passthroughTransformConflict && passthroughConcatConflict && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.videosWithDifferentDimensionsOrAspectRatiosCannot")}</span></UtilityNotice>}
           {outputFormat === "gif" && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Sparkles size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.createsGifsFromEachGroupSSelectedRanges")}</span></UtilityNotice>}
-          {(outputFormat === "mp3" || outputFormat === "aac") && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Music2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.extractsOnlyAudioFromEachGroupSSelected")}</span></UtilityNotice>}
+          {(outputFormat === "mp3" || outputFormat === "aac" || outputFormat === "wav") && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Music2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.extractsOnlyAudioFromEachGroupSSelected")}</span></UtilityNotice>}
 
           <div className="video-output-summary mt-[13px] overflow-hidden rounded-[13px] border border-border bg-muted/60 [&_p+_p]:border-t [&_p+_p]:border-border [&_p]:m-0 [&_p]:grid [&_p]:min-h-[42px] [&_p]:grid-cols-[72px_minmax(0,1fr)_auto] [&_p]:items-center [&_p]:gap-2.5 [&_p]:px-[11px] [&_p]:py-[7px] max-[620px]:[&_p]:grid-cols-[58px_minmax(0,1fr)_auto] [&_strong]:text-sm [&_span]:text-[13px] [&_span]:text-muted-foreground [&_b]:text-sm [&_b]:text-pink-700 dark:[&_b]:text-pink-300">
             {allGroupsOneFile
               ? <p><strong>{featureMessage(language, "video.messages.VideoStudioPage.allGroups")}</strong><span>{featureMessage(language, "video.messages.VideoStudioPage.concatenateByGroupNumberAndCardOrder")}</span><b>1</b></p>
               : usedGroups.map(({ group, items: groupItems }) => <p key={group}><strong>{featureMessage(language, "video.messages.VideoStudioPage.group")} {group}</strong><span>{groupSettings[group].outputMode === "concat" ? featureMessage(language, "video.messages.VideoStudioPage.concatenateVideosInOrder", { p0: groupItems.length }) : featureMessage(language, "video.messages.VideoStudioPage.exportVideosIndividually", { p0: groupItems.length })}</span><b>{groupSettings[group].outputMode === "concat" ? 1 : groupItems.length}</b></p>)}
           </div>
-          <div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full" data-testid="video-output-actions"><PrimaryButton accent="pink" disabled={!ready || passthroughConflict || outputSettingsInvalid} loading={progress.status === "running"} onClick={() => void outputAction()}><Download size={18} /> {featureMessage(language, "video.messages.VideoStudioPage.createResults", { p0: outputCount })}</PrimaryButton></div>
+          <div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full" data-testid="video-output-actions"><PrimaryButton accent="pink" disabled={!ready || passthroughConflict || outputSettingsInvalid || editBlocked} loading={progress.status === "running"} onClick={() => void outputAction()}><Download size={18} /> {featureMessage(language, "video.messages.VideoStudioPage.createResults", { p0: outputCount })}</PrimaryButton></div>
           {!ready && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><AlertTriangle size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.exportIsBlockedBecauseMetadataIsUnavailableFor", { p0: metadataBlockedItems.map((item) => item.file.name).join(", ") })}</span></UtilityNotice>}
         </UtilitySectionCard>
       )}
@@ -917,7 +1170,7 @@ function EncodingSettings({ container, codec, resolution, aspect, crf, rotation,
   const crfMode = bitrate === "0" || codec === "vp9";
   return (
     <div className="grid grid-cols-3 gap-2.5 max-[820px]:grid-cols-2 max-[620px]:grid-cols-1" data-testid="video-encoding-settings">
-      <UtilityField className="video-bitrate-control"><span>{featureMessage(language, "video.messages.VideoStudioPage.videoProcessingSizeTarget")}</span><UtilitySelect value={bitrate} onChange={(event) => onBitrate(event.target.value as VideoBitrate)}><option value="copy">{featureMessage(language, "video.messages.VideoStudioPage.copySourcePassthrough")}</option><option value="0">{featureMessage(language, "video.messages.VideoStudioPage.qualityBasedSizeCrf")}</option><option value="2M">2 Mbps</option><option value="5M">5 Mbps</option><option value="8M">8 Mbps</option><option value="custom">{featureMessage(language, "video.messages.VideoStudioPage.custom")}</option></UtilitySelect></UtilityField>
+      <UtilityField className="video-bitrate-control"><span>{featureMessage(language, "video.messages.VideoStudioPage.videoProcessingSizeTarget")}</span><UtilitySelect value={bitrate} onChange={(event) => onBitrate(event.target.value as VideoBitrate)}><option value="copy">{featureMessage(language, "video.messages.VideoStudioPage.copySourcePassthrough")}</option><option value="smart-standard">{featureMessage(language, "video.messages.VideoStudioPage.smartStandardRecommendedGpu")}</option><option value="smart-high">{featureMessage(language, "video.messages.VideoStudioPage.smartHighQualityGpu")}</option><option value="smart-compact">{featureMessage(language, "video.messages.VideoStudioPage.smartCompactSizeGpu")}</option><option value="2M">2 Mbps</option><option value="5M">5 Mbps</option><option value="8M">8 Mbps</option><option value="custom">{featureMessage(language, "video.messages.VideoStudioPage.custom")}</option><option value="0">{featureMessage(language, "video.messages.VideoStudioPage.qualityBasedSizeCrf")}</option></UtilitySelect></UtilityField>
       <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.videoCodec")}</span><UtilitySelect value={codec} disabled={passthrough} onChange={(event) => onCodec(event.target.value as VideoCodec)}><option value="h264" disabled={container === "webm"}>H.264</option><option value="hevc" disabled={container === "webm"}>HEVC · {featureMessage(language, "video.messages.VideoStudioPage.whenSupported")}</option><option value="vp9">VP9</option></UtilitySelect></UtilityField>
       <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.resizeAllVideos")}</span><UtilitySelect value={resolution} disabled={passthrough} onChange={(event) => onResolution(event.target.value as VideoResolution)}><option value="source">{featureMessage(language, "video.messages.VideoStudioPage.keepSource")}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></UtilitySelect></UtilityField>
       <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.aspectRatio")}</span><UtilitySelect value={aspect} disabled={passthrough} onChange={(event) => onAspect(event.target.value as VideoAspect)}><option value="source">{featureMessage(language, "video.messages.VideoStudioPage.keepSourceRatio")}</option><option value="9:16">9:16 {featureMessage(language, "video.messages.VideoStudioPage.portrait")}</option><option value="1:1">1:1 {featureMessage(language, "video.messages.VideoStudioPage.square")}</option><option value="16:9">16:9 {featureMessage(language, "video.messages.VideoStudioPage.landscape")}</option></UtilitySelect></UtilityField>
@@ -1032,8 +1285,8 @@ function createTask(settings: {
   const resolvedSampleRate = settings.audioSampleRate === "custom"
     ? Math.round(Number(settings.customAudioSampleRate))
     : settings.audioSampleRate === "source" ? "source" as const : Number(settings.audioSampleRate);
-  if (settings.outputFormat === "mp3" || settings.outputFormat === "aac") {
-    return { kind: "audio", format: settings.outputFormat, bitrate: resolvedAudioBitrate, sampleRate: resolvedSampleRate };
+  if (settings.outputFormat === "mp3" || settings.outputFormat === "aac" || settings.outputFormat === "wav") {
+    return { kind: "audio", format: settings.outputFormat, bitrate: settings.outputFormat === "wav" ? "0" : resolvedAudioBitrate, sampleRate: resolvedSampleRate };
   }
   const resolvedVideoBitrate = settings.bitrate === "custom" ? `${Number(settings.customVideoBitrate)}M` : settings.bitrate;
   return {
@@ -1141,6 +1394,135 @@ function toWorkerInput(item: VideoItem): VideoWorkerInput {
   return { fileName: item.file.name, file: item.file, fileSize: item.file.size, duration: item.duration, width: item.width, height: item.height, frameRate: item.frameRate, start: item.start, end: item.end };
 }
 
+export interface WaveBOutputPlanOptions {
+  items: VideoItem[];
+  groups: Array<{ group: VideoGroupId; items: VideoItem[] }>;
+  groupSettings: Record<VideoGroupId, GroupSettings>;
+  allGroupsOneFile: boolean;
+  editMode: VideoEditMode;
+  trackTarget: VideoTrackTarget;
+  videoMaskStyle: VideoMaskStyle;
+  audioMaskStyle: VideoAudioMaskStyle;
+  multiSegmentOutput: VideoMultiSegmentOutput;
+  task: VideoTask;
+  language: AppLanguage;
+}
+
+export interface WaveBOutputPlan {
+  jobs: VideoOutputJob[];
+  task: VideoTask;
+  blocked: boolean;
+}
+
+/** Converts the 3x2 edit state into exact engine jobs via resolveEffectiveEditRanges. */
+export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutputPlan {
+  const { items, editMode, trackTarget, videoMaskStyle, audioMaskStyle, multiSegmentOutput, language } = options;
+  let task = options.task;
+  let blocked = false;
+  const contributions = new Map<string, VideoOutputJob[]>();
+  const inputForRange = (item: VideoItem, range: { start: number; end: number }): VideoWorkerInput => ({
+    ...toWorkerInput(item),
+    start: range.start,
+    end: range.end,
+  });
+
+  for (const item of items) {
+    const rawSegments = item.segments ?? [{ id: "segment-default", start: item.start, end: item.end }];
+    const effective = resolveEffectiveEditRanges(rawSegments, item.duration, editMode, trackTarget);
+    if (effective.blocked) blocked = true;
+    const baseName = item.file.name.replace(/\.[^.]+$/, "");
+    const fullInput = inputForRange(item, { start: 0, end: item.duration });
+
+    if (effective.kind === "audio-mask") {
+      if (task.kind === "encode") {
+        task = {
+          ...task,
+          bitrate: "copy",
+          audioMode: "encode",
+          audioMaskRanges: effective.maskRanges,
+          audioMaskStyle,
+        };
+      }
+      contributions.set(item.id, [{ name: `${baseName}-audio-masked`, mode: "individual", inputs: [fullInput] }]);
+      continue;
+    }
+    if (effective.kind === "video-mask") {
+      if (task.kind === "encode") {
+        task = {
+          ...task,
+          bitrate: task.bitrate === "copy" ? "smart-standard" : task.bitrate,
+          audioMode: "copy",
+          videoMaskRanges: effective.maskRanges,
+          videoMaskStyle,
+        };
+      }
+      contributions.set(item.id, [{ name: `${baseName}-video-masked`, mode: "individual", inputs: [fullInput], forceReencode: true }]);
+      continue;
+    }
+    if (effective.kind === "silent-video-cut" && task.kind === "encode") {
+      task = { ...task, audioMode: "remove" };
+    }
+
+    const ranges = effective.ranges;
+    if (!ranges.length) continue;
+    const needsReencode = (editMode === "remove" && (trackTarget === "both" || trackTarget === "video"))
+      || (ranges.length > 1 && multiSegmentOutput === "concat" && (trackTarget === "both" || trackTarget === "video"));
+    if (needsReencode && task.kind === "encode" && task.bitrate === "copy") {
+      task = { ...task, bitrate: "smart-standard" };
+    }
+    if (ranges.length >= 2 && editMode === "keep" && multiSegmentOutput === "separate") {
+      contributions.set(item.id, ranges.map((range, index) => ({
+        name: `${baseName}-clip-${index + 1}`,
+        mode: "individual" as const,
+        inputs: [inputForRange(item, range)],
+        forceReencode: needsReencode || undefined,
+      })));
+    } else {
+      contributions.set(item.id, [{
+        name: ranges.length > 1 || editMode === "remove"
+          ? `${baseName}-${editMode === "remove" ? "cut" : "joined"}`
+          : baseName,
+        mode: ranges.length > 1 ? "concat" : "individual",
+        inputs: ranges.map((range) => inputForRange(item, range)),
+        forceReencode: needsReencode || undefined,
+      }] as VideoOutputJob[]);
+    }
+  }
+
+  const jobs: VideoOutputJob[] = [];
+  const appendMerged = (name: string, groupContributions: VideoOutputJob[]) => {
+    if (!groupContributions.length) return;
+    if (groupContributions.length === 1) {
+      jobs.push(groupContributions[0]);
+      return;
+    }
+    jobs.push({
+      name,
+      mode: "concat",
+      inputs: groupContributions.flatMap((job) => job.inputs),
+      forceReencode: groupContributions.some((job) => job.forceReencode) || undefined,
+    });
+  };
+  if (options.allGroupsOneFile) {
+    appendMerged(
+      featureMessage(language, "video.messages.VideoStudioPage.allGroups2"),
+      items.flatMap((item) => contributions.get(item.id) ?? []),
+    );
+  } else {
+    options.groups.forEach(({ group, items: groupItems }) => {
+      if (options.groupSettings[group].outputMode === "concat") {
+        appendMerged(
+          `${featureMessage(language, "video.messages.VideoStudioPage.group2")}-${group}`,
+          groupItems.flatMap((item) => contributions.get(item.id) ?? []),
+        );
+      } else {
+        groupItems.forEach((item) => jobs.push(...(contributions.get(item.id) ?? [])));
+      }
+    });
+  }
+  return { jobs, task, blocked };
+}
+
 function hasIncompatibleConcatDimensions(
   items: VideoItem[],
   groups: Array<{ group: VideoGroupId; items: VideoItem[] }>,
@@ -1167,7 +1549,7 @@ function isIntegerInRange(value: string, min: number, max: number) {
   return value.trim() !== "" && Number.isInteger(numeric) && numeric >= min && numeric <= max;
 }
 function isAudioOutput(output: DownloadableVideoOutput) {
-  return output.mimeType.startsWith("audio/") || /\.(mp3|m4a|aac)$/i.test(output.fileName);
+  return output.mimeType.startsWith("audio/") || /\.(mp3|m4a|aac|wav)$/i.test(output.fileName);
 }
 function audioHandoffChannelName(id: string) { return `worklazy-audio-handoff-${id}`; }
 

@@ -1,4 +1,4 @@
-import { type MutableRefObject, type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type MutableRefObject, type Ref, type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -88,6 +88,8 @@ export interface VideoLivePreviewPlayerProps {
   previewEdited?: boolean;
   onPreviewEditedChange?: (previewEdited: boolean) => void;
   onTimeUpdate?: (time: number) => void;
+  onLoadedMetadata?: (event: SyntheticEvent<HTMLVideoElement>) => void;
+  onError?: (event: SyntheticEvent<HTMLVideoElement>) => void;
 }
 
 export function VideoLivePreviewPlayer({
@@ -103,6 +105,8 @@ export function VideoLivePreviewPlayer({
   previewEdited: controlledPreviewEdited,
   onPreviewEditedChange,
   onTimeUpdate,
+  onLoadedMetadata,
+  onError,
 }: VideoLivePreviewPlayerProps) {
   const msg = (key: string, values?: Record<string, unknown>) => featureMessage(language, `video.messages.VideoLivePreviewPlayer.${key}`, values);
 
@@ -293,8 +297,11 @@ export function VideoLivePreviewPlayer({
             preload="metadata"
             aria-label={msg("videoAriaLabel")}
             onTimeUpdate={(event) => {
+              onTimeUpdate?.(event.currentTarget.currentTime);
               if (previewEdited) evaluateAt(event.currentTarget.currentTime);
             }}
+            onLoadedMetadata={onLoadedMetadata}
+            onError={onError}
             onPause={() => stopBleep()}
           />
         ) : (

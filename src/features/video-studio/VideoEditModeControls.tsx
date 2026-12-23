@@ -25,7 +25,7 @@ export interface VideoEditModeControlsProps {
   videoMaskStyle: TimelineVideoMaskStyle;
   audioMaskStyle: TimelineAudioMaskStyle;
   multiSegmentOutput?: TimelineMultiSegmentOutput;
-  bitrateChoice?: TimelineBitrateChoice;
+  bitrateChoice?: TimelineBitrateChoice | null;
   segmentCount?: number;
   duration?: number;
   width?: number;
@@ -91,13 +91,12 @@ export const VideoEditModeControls = memo(function VideoEditModeControls({
   const copyDisabled = (editMode === "remove" && trackTarget !== "audio")
     || (segmentCount >= 2 && multiSegmentOutput === "concat");
   const showBitratePresets = trackTarget !== "audio";
-  const resolvedBitrateChoice: TimelineBitrateChoice = copyDisabled && bitrateChoice === "copy"
+  const resolvedBitrateChoice: TimelineBitrateChoice | null = copyDisabled && bitrateChoice === "copy"
     ? "smart-standard"
     : bitrateChoice;
-
   const estimate = resolvedBitrateChoice === "copy"
     ? { bitrateMbps: 0, estimatedBytes: sourceSizeBytes }
-    : estimateSmartBitrate(resolvedBitrateChoice, { duration, width, height, frameRate });
+    : estimateSmartBitrate(resolvedBitrateChoice ?? "smart-standard", { duration, width, height, frameRate });
 
   const bitrateChoices: Array<{ value: TimelineBitrateChoice; label: string; disabled?: boolean }> = [
     { value: "copy", label: msg("bitrateCopy"), disabled: copyDisabled },

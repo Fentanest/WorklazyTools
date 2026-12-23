@@ -2582,7 +2582,20 @@
         "group2": "group",
         "theCompletedVideoOrIntermediateDataExceededThe": "The completed video or intermediate data exceeded the browser memory limit. Shorten the range, reduce resolution, or use passthrough.",
         "theSelectedVideoCannotBeReadItMay": "The selected video cannot be read. It may have moved, changed, or lost browser permission. Select the source file again.",
-        "videoProcessingFailed": "Video processing failed."
+        "videoProcessingFailed": "Video processing failed.",
+        "webCodecsPrimaryRuntimeTitle": "WebCodecs hardware acceleration ready",
+        "webCodecsPrimaryRuntimeDescription": "Uses GPU acceleration first and falls back to compatible encoding when needed.",
+        "singleFileFocusedTitle": "Edit video",
+        "singleFileFocusedDescription": "Preview the result, split or remove segments on the timeline, then export.",
+        "removeSingleFile": "Remove",
+        "activeFileMultiRangeTitle": "Multi-segment editing for active file",
+        "activeFileMultiRangeDescription": "Edit the segments of the selected file {{p0}}.",
+        "autoplayBlockedByBrowser": "The browser blocked autoplay. Press the play button again.",
+        "allRangesRemovedBlocked": "All ranges are removed, leaving nothing to export. Select a range again.",
+        "smartStandardRecommendedGpu": "Smart standard · Recommended · GPU",
+        "smartHighQualityGpu": "Smart high quality · GPU",
+        "smartCompactSizeGpu": "Smart compact size · GPU",
+        "wavLossless": "WAV · Lossless"
       },
       "VideoEditModeControls": {
         "editPurposeLabel": "Edit purpose",

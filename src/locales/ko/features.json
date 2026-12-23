@@ -2575,7 +2575,20 @@
         "group2": "그룹",
         "theCompletedVideoOrIntermediateDataExceededThe": "완성된 영상 또는 변환 중간 데이터가 브라우저 메모리 한도를 넘었습니다. 출력 구간·해상도를 줄이거나 원본 그대로 복사(패스스루)를 사용해 주세요.",
         "theSelectedVideoCannotBeReadItMay": "선택한 영상 파일을 읽을 수 없습니다. 파일이 이동·교체되었거나 브라우저의 접근 권한이 해제되었을 수 있습니다. 원본 파일을 다시 선택해 주세요.",
-        "videoProcessingFailed": "비디오 처리에 실패했습니다."
+        "videoProcessingFailed": "비디오 처리에 실패했습니다.",
+        "webCodecsPrimaryRuntimeTitle": "WebCodecs 하드웨어 가속 준비됨",
+        "webCodecsPrimaryRuntimeDescription": "GPU 가속을 우선 사용하며, 브라우저에 따라 호환 인코딩으로 진행합니다.",
+        "singleFileFocusedTitle": "영상 편집",
+        "singleFileFocusedDescription": "미리보기로 결과를 확인하고 타임라인에서 구간을 나누거나 지운 뒤 내보내세요.",
+        "removeSingleFile": "제거",
+        "activeFileMultiRangeTitle": "활성 파일 다중 구간 편집",
+        "activeFileMultiRangeDescription": "선택한 파일 {{p0}}의 구간을 편집합니다.",
+        "autoplayBlockedByBrowser": "브라우저가 자동 재생을 차단했습니다. 재생 버튼을 다시 눌러 주세요.",
+        "allRangesRemovedBlocked": "모든 구간이 제거되어 저장할 내용이 없습니다. 구간을 다시 선택해 주세요.",
+        "smartStandardRecommendedGpu": "스마트 표준 · 권장 · GPU 가속",
+        "smartHighQualityGpu": "스마트 고화질 · GPU 가속",
+        "smartCompactSizeGpu": "스마트 용량 절약 · GPU 가속",
+        "wavLossless": "WAV · 무손실"
       },
       "VideoEditModeControls": {
         "editPurposeLabel": "편집 목적",
