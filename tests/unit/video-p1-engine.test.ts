@@ -14,6 +14,7 @@ import {
   resolveEffectiveEditRanges,
 } from "../../src/features/video-studio/videoRanges.ts";
 import {
+  buildVideoMaskFilterGraph,
   createBlackoutDrawboxFilter,
   createGifFilter,
   isSmartBitratePreset,
@@ -23,7 +24,7 @@ import {
   VIDEO_MASK_AUDIO_COPY_ARGS,
 } from "../../src/features/video-studio/videoEncoding.ts";
 import { decideVideoProcessingRoute } from "../../src/features/video-studio/videoRouting.ts";
-import { createVideoWebCodecsEncoderConfig } from "../../src/features/video-studio/videoWebCodecs.ts";
+import { createVideoWebCodecsAudioEncoderConfig, createVideoWebCodecsEncoderConfig } from "../../src/features/video-studio/videoWebCodecs.ts";
 import {
   createAudioConcatFfmpegArguments,
   createAudioMaskFfmpegArguments,
@@ -303,17 +304,46 @@ test("job-level mask wiring isolates gif and encode tasks per job", () => {
   }
 
   const forcedCopy = taskForVideoJob(
-    { ...encodeTask, container: "webm", codec: "h264", bitrate: "copy" },
+    { ...encodeTask, container: "webm", codec: "h264", bitrate: "copy", audioMode: "copy" },
     { name: "forced", mode: "individual", inputs: [videoInput()], forceReencode: true },
   );
   assert.equal(forcedCopy.kind, "encode");
   if (forcedCopy.kind === "encode") {
     assert.equal(forcedCopy.bitrate, "smart-standard");
     assert.equal(forcedCopy.codec, "vp9");
+    assert.equal(forcedCopy.audioMode, "encode");
   }
+
+  const webmSimple = taskForVideoJob(
+    { ...encodeTask, container: "webm", codec: "vp9", bitrate: "smart-standard", audioMode: "copy" },
+    { name: "webm-simple", mode: "individual", inputs: [videoInput()] },
+  );
+  assert.equal(webmSimple.kind, "encode");
+  if (webmSimple.kind === "encode") {
+    assert.equal(webmSimple.codec, "vp9");
+    assert.equal(webmSimple.audioMode, "encode");
+  }
+
+  const webmSilent = taskForVideoJob(
+    { ...encodeTask, container: "webm", codec: "vp9", bitrate: "smart-standard", audioMode: "remove" },
+    { name: "webm-silent", mode: "individual", inputs: [videoInput()] },
+  );
+  assert.equal(webmSilent.kind, "encode");
+  if (webmSilent.kind === "encode") {
+    assert.equal(webmSilent.audioMode, "remove");
+  }
+
+  const opusConfig = createVideoWebCodecsAudioEncoderConfig(
+    { ...encodeTask, container: "webm", codec: "vp9", audioMode: "encode", audioSampleRate: "source" },
+    44_100,
+    2,
+    false,
+  );
+  assert.equal(opusConfig.codec, "opus");
+  assert.equal(opusConfig.sampleRate, 48_000);
 });
 
-test("GIF filter escapes commas and supports screen masking", () => {
+test("GIF and FFmpeg video mask filters freeze the preceding frame when start > 0 and support mixed styles", () => {
   const plain = createGifFilter({ kind: "gif", fps: 12, width: 720 }, undefined, 4);
   assert.match(plain, /scale=min\(720\\,iw\):-2:flags=lanczos/);
   assert.equal(plain.includes("drawbox"), false);
@@ -331,10 +361,59 @@ test("GIF filter escapes commas and supports screen masking", () => {
     undefined,
     4,
   );
-  assert.match(freeze, /\[0:v:0\]split=3/);
-  assert.match(freeze, /select=eq\(n\\,0\)/);
+  assert.match(freeze, /\[0:v:0\]split=2/);
+  assert.match(freeze, /tpad=stop_mode=clone:stop_duration=1\.000000/);
+  assert.equal(freeze.includes("select=eq(n\\,0)"), false);
   assert.match(freeze, /\[vout\]fps=12,scale=min\(720\\,iw\):-2:flags=lanczos,split\[s0\]\[s1\]/);
   assert.match(freeze, /\[s1\]\[p\]paletteuse=dither=sierra2_4a/);
+
+  const freezeZero = createGifFilter(
+    { kind: "gif", fps: 12, width: 720, videoMaskRanges: [{ start: 0, end: 2 }], videoMaskStyle: "freeze" },
+    undefined,
+    4,
+  );
+  assert.match(freezeZero, /select=eq\(n\\,0\)/);
+
+  const mixedGraph = buildVideoMaskFilterGraph(
+    [{ start: 1, end: 2, style: "freeze" }, { start: 3, end: 4, style: "blackout" }],
+    "blackout",
+    5,
+    "[vbase]",
+    "[vout]",
+  );
+  assert.match(mixedGraph, /tpad=stop_mode=clone:stop_duration=1\.000000/);
+  assert.match(mixedGraph, /drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill/);
+
+  const fixtureDir = mkdtempSync(join(tmpdir(), "video-p1-d3-freeze-"));
+  try {
+    const srcPath = join(fixtureDir, "stepped.mp4");
+    const gifPath = join(fixtureDir, "freeze.gif");
+    const mp4Path = join(fixtureDir, "freeze.mp4");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "color=c=black:s=160x120:r=30:d=6,geq=lum='18+28*floor(T)':cb=128:cr=128",
+      "-c:v", "libx264", "-pix_fmt", "yuv420p",
+      srcPath,
+    ]);
+    const gifFilter = createGifFilter(
+      { kind: "gif", fps: 12, width: 480, videoMaskRanges: [{ start: 2, end: 4 }], videoMaskStyle: "freeze" },
+      undefined,
+      6,
+    );
+    execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-i", srcPath, "-filter_complex", gifFilter, "-loop", "0", gifPath]);
+    const mp4Filter = `[0:v:0]scale=iw:ih[vbase];${buildVideoMaskFilterGraph([{ start: 2, end: 4 }], "freeze", 6, "[vbase]", "[vout]")}`;
+    execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-i", srcPath, "-filter_complex", mp4Filter, "-map", "[vout]", "-c:v", "libx264", "-pix_fmt", "yuv420p", mp4Path]);
+    for (const out of [gifPath, mp4Path]) {
+      const beforeY = measureLuma(out, 1.3, 0.4);
+      const frozenY = measureLuma(out, 2.3, 1.4);
+      const afterY = measureLuma(out, 4.3, 0.4);
+      assert.ok(Math.abs(frozenY - beforeY) <= 8, `${out}: frozen Y=${frozenY} did not match previous frame Y=${beforeY}`);
+      assert.ok(frozenY <= 60, `${out}: frozen Y=${frozenY} showed hidden 2s frame (~74)`);
+      assert.ok(afterY >= 115, `${out}: after Y=${afterY} did not resume normal playback`);
+    }
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
 });
 
 test("audio keep/remove and video blackout produce the required FFmpeg contracts", () => {
@@ -557,4 +636,18 @@ function volumeMaxDb(file: string, start: number, end: number) {
 
 function volumeMeanDb(file: string, start: number, end: number) {
   return volumeStats(file, start, end).mean;
+}
+
+function measureLuma(file: string, start: number, duration: number) {
+  const result = spawnSync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-ss", start.toFixed(3), "-t", duration.toFixed(3), "-i", file,
+    "-an", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+    "-f", "null", "-",
+  ], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const values = [...`${result.stdout ?? ""}\n${result.stderr ?? ""}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)]
+    .map((match) => Number(match[1]));
+  assert.ok(values.length > 0, `YAVG missing for ${file}`);
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
 }

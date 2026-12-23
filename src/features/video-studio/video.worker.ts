@@ -3,6 +3,8 @@
 import { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 
 import type {
+  VideoAudioMaskRange,
+  VideoMaskRange,
   VideoOutputJob,
   VideoResultStorageSession,
   VideoTask,
@@ -11,10 +13,12 @@ import type {
 } from "./types";
 import {
   appendVideoRateControl,
+  buildVideoMaskFilterGraph,
   createBlackoutDrawboxFilter,
   createGifFilter,
   even,
   isSmartBitratePreset,
+  normalizeVideoMaskRanges,
   outputDimensionsForSource,
   parseFfmpegFrameRateFromLogs,
   resolveAudioSampleRate,
@@ -25,7 +29,6 @@ import {
 } from "./videoEncoding";
 import { taskForVideoJob } from "./videoOutputEstimate.ts";
 import { createAudioConcatFfmpegArguments, createAudioMaskFilterGraph } from "./videoHybridAudio.ts";
-import { computeComplementSegments, MIN_VIDEO_RANGE_SECONDS } from "./videoRanges.ts";
 import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 import { offloadConcatSegment, withMountedConcatSegments, type ConcatSegmentBlob } from "./videoConcatSegments";
 import { workerMessage as featureMessage } from "../../i18n/workerMessages";
@@ -59,9 +62,9 @@ interface VideoWorkerOutputJobDescriptor {
   inputs: VideoWorkerInputDescriptor[];
   audioModeOverride?: "remove" | "encode";
   forceReencode?: boolean;
-  audioMaskRanges?: VideoTimeRange[];
+  audioMaskRanges?: VideoAudioMaskRange[];
   audioMaskStyle?: "mute" | "bleep";
-  videoMaskRanges?: VideoTimeRange[];
+  videoMaskRanges?: VideoMaskRange[];
   videoMaskStyle?: "blackout" | "freeze";
 }
 interface VideoWorkerStartRequest {
@@ -415,17 +418,17 @@ function segmentTaskForConcat(task: VideoTask, segmentStart: number, segmentDura
   } as Extract<VideoTask, { kind: "encode" }>;
 }
 
-function extractSegmentMaskRanges(
-  ranges: readonly VideoTimeRange[] | undefined,
+function extractSegmentMaskRanges<T extends VideoTimeRange>(
+  ranges: readonly T[] | undefined,
   segmentStart: number,
   segmentEnd: number,
-): VideoTimeRange[] | undefined {
+): T[] | undefined {
   if (!ranges?.length) return undefined;
-  const overlapping: VideoTimeRange[] = [];
+  const overlapping: T[] = [];
   for (const range of ranges) {
     const start = Math.max(range.start, segmentStart) - segmentStart;
     const end = Math.min(range.end, segmentEnd) - segmentStart;
-    if (end - start > 1e-9) overlapping.push({ start, end });
+    if (end - start > 1e-9) overlapping.push({ ...range, start, end });
   }
   return overlapping.length ? overlapping : undefined;
 }
@@ -563,8 +566,8 @@ function createVideoMaskEncodeArguments(
   concatFrameRate?: number,
 ) {
   const duration = Math.max(0.05, input.end - input.start);
-  const masks = normalizeMaskRangesForVideo(task.videoMaskRanges ?? [], duration);
   const style = task.videoMaskStyle ?? "blackout";
+  const masks = normalizeVideoMaskRanges(task.videoMaskRanges ?? [], duration, style);
   const [outputWidth, outputHeight] = (normalizeForConcat && concatDimensions) ? concatDimensions : outputDimensions(input, task);
   const frameRate = concatFrameRate ?? input.frameRate;
   const resolvedBitrate = resolveEffectiveVideoBitrate(task, outputWidth, outputHeight, frameRate);
@@ -579,29 +582,17 @@ function createVideoMaskEncodeArguments(
   } else {
     appendVideoAudioArguments(audioArgs, task, normalizeForConcat);
   }
-  if (style === "blackout") {
+  if (masks.every((range) => range.style === "blackout")) {
     const filter = createBlackoutDrawboxFilter(masks, baseFilter);
     const args = [...prefix, "-map", "0:v:0", "-vf", filter, "-c:v", codecName(task.codec)];
     appendVideoRateControl(args, task.codec, bitrate, task.crf);
     args.push(...threadArgs, ...tagArgs, ...audioArgs, ...faststartArgs, outputName);
     return args;
   }
-  const filters: string[] = [`[0:v:0]${baseFilter || "scale=iw:ih"}[vbase]`];
-  const keep = computeComplementSegments(masks, duration);
-  const pieces = [
-    ...keep.map((range) => ({ ...range, mask: false })),
-    ...masks.map((range) => ({ ...range, mask: true })),
-  ].sort((left, right) => left.start - right.start || left.end - right.end);
-  filters.push(`[vbase]split=${pieces.length}${pieces.map((_, index) => `[vs${index}]`).join("")}`);
-  pieces.forEach((piece, index) => {
-    if (!piece.mask) {
-      filters.push(`[vs${index}]trim=start=${piece.start.toFixed(6)}:end=${piece.end.toFixed(6)},setpts=PTS-STARTPTS[vp${index}]`);
-      return;
-    }
-    const pieceDuration = Math.max(0.001, piece.end - piece.start);
-    filters.push(`[vs${index}]trim=start=${piece.start.toFixed(6)}:end=${piece.end.toFixed(6)},setpts=PTS-STARTPTS,select=eq(n\\,0),setpts=PTS-STARTPTS,loop=loop=-1:size=1:start=0,trim=duration=${pieceDuration.toFixed(6)},setpts=PTS-STARTPTS[vp${index}]`);
-  });
-  filters.push(`${pieces.map((_, index) => `[vp${index}]`).join("")}concat=n=${pieces.length}:v=1:a=0[vout]`);
+  const filters = [
+    `[0:v:0]${baseFilter || "scale=iw:ih"}[vbase]`,
+    buildVideoMaskFilterGraph(masks, style, duration, "[vbase]", "[vout]"),
+  ];
   const args = [...prefix, "-filter_complex", filters.join(";"), "-map", "[vout]", "-c:v", codecName(task.codec)];
   appendVideoRateControl(args, task.codec, bitrate, task.crf);
   args.push(...threadArgs, ...tagArgs, ...audioArgs, ...faststartArgs, outputName);
@@ -618,27 +609,6 @@ function resolveEffectiveVideoBitrate(
     return resolveSmartVideoBitrate(task.bitrate, width, height, frameRate ?? 30);
   }
   return task.bitrate;
-}
-
-function normalizeMaskRangesForVideo(ranges: readonly { start: number; end: number }[], duration: number) {
-  const minimumLength = Math.min(MIN_VIDEO_RANGE_SECONDS, duration);
-  const cleaned = ranges
-    .map((range) => ({
-      start: Math.min(duration, Math.max(0, Number.isFinite(range.start) ? range.start : 0)),
-      end: Math.min(duration, Math.max(0, Number.isFinite(range.end) ? range.end : 0)),
-    }))
-    .filter((range) => range.end - range.start >= minimumLength)
-    .sort((left, right) => left.start - right.start || left.end - right.end);
-  const merged: Array<{ start: number; end: number }> = [];
-  for (const range of cleaned) {
-    const last = merged[merged.length - 1];
-    if (last && range.start <= last.end + 1e-9) {
-      last.end = Math.max(last.end, range.end);
-      continue;
-    }
-    merged.push({ ...range });
-  }
-  return merged;
 }
 
 function isValidFrameRate(value: number | undefined): value is number {

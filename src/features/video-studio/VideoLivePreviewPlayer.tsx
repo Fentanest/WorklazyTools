@@ -172,8 +172,10 @@ export function VideoLivePreviewPlayer({
     });
 
     if (result.jumpToTime !== null) {
-      video.currentTime = result.jumpToTime;
-      onTimeUpdate?.(result.jumpToTime);
+      if (Math.abs(video.currentTime - result.jumpToTime) > 1e-3) {
+        video.currentTime = result.jumpToTime;
+        onTimeUpdate?.(result.jumpToTime);
+      }
       const jumped = evaluateLivePreviewAtTime({
         currentTime: result.jumpToTime,
         duration: resolvedDuration,
@@ -199,9 +201,11 @@ export function VideoLivePreviewPlayer({
       video.pause();
       const kept = editMode === "keep" ? segments : computeTimelineComplement(segments, resolvedDuration);
       const resetTime = kept[0]?.start ?? 0;
-      video.currentTime = resetTime;
+      if (Math.abs(video.currentTime - resetTime) > 1e-3) {
+        video.currentTime = resetTime;
+        onTimeUpdate?.(resetTime);
+      }
       video.muted = originalMutedRef.current;
-      onTimeUpdate?.(resetTime);
       setOverlay("none");
       stopBleep();
       previousOverlayRef.current = "none";

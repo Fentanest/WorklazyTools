@@ -1,4 +1,4 @@
-import type { VideoTask, VideoTimeRange, VideoWorkerInput } from "./types.ts";
+import type { VideoAudioMaskRange, VideoAudioMaskStyle, VideoTask, VideoWorkerInput } from "./types.ts";
 import { resolveAudioSampleRate } from "./videoEncoding.ts";
 import { computeComplementSegments, MIN_VIDEO_RANGE_SECONDS, quantizeRangesToFrameGrid } from "./videoRanges.ts";
 
@@ -122,17 +122,17 @@ export function createAudioMaskFfmpegArguments(
   });
   const totalDuration = segments.reduce((sum, segment) => sum + segment.duration, 0);
   if (!Number.isFinite(totalDuration) || totalDuration <= 0) throw new Error("Invalid audio mask timeline");
-  const masks = normalizeMaskRanges(task.audioMaskRanges ?? [], totalDuration);
+  const defaultStyle = task.audioMaskStyle ?? "mute";
+  const masks = normalizeMaskRanges(task.audioMaskRanges ?? [], totalDuration, defaultStyle);
   const keep = computeComplementSegments(masks, totalDuration);
-  const pieces = [
+  const pieces: Array<{ start: number; end: number; mask: boolean; style?: VideoAudioMaskStyle }> = [
     ...keep.map((range) => ({ ...range, mask: false })),
     ...masks.map((range) => ({ ...range, mask: true })),
   ].sort((left, right) => left.start - right.start || left.end - right.end);
   const filters: string[] = [];
-  const audioMaskStyle = task.audioMaskStyle ?? "mute";
   const sourceLabels = pieces.map(() => "");
   const sourcePieceIndices = pieces
-    .map((piece, index) => piece.mask && audioMaskStyle === "bleep" ? -1 : index)
+    .map((piece, index) => piece.mask && piece.style === "bleep" ? -1 : index)
     .filter((index) => index >= 0);
   const baseLabel = inputs.length > 1 ? "[base-audio]" : "[base0]";
   if (sourcePieceIndices.length > 0) {
@@ -160,7 +160,7 @@ export function createAudioMaskFfmpegArguments(
   pieces.forEach((piece, index) => {
     const duration = Math.max(0, piece.end - piece.start);
     if (piece.mask) {
-      if (audioMaskStyle === "bleep") {
+      if (piece.style === "bleep") {
         const chain = [
           `sine=frequency=1000:sample_rate=48000:duration=${formatSeconds(duration)}`,
           "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
@@ -210,23 +210,23 @@ export function createAudioMaskFfmpegArguments(
 }
 
 export function createAudioMaskFilterGraph(
-  ranges: readonly VideoTimeRange[],
-  style: "mute" | "bleep",
+  ranges: readonly VideoAudioMaskRange[],
+  style: VideoAudioMaskStyle,
   duration: number,
   sourceLabel = "[0:a:0]",
 ) {
   const totalDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
   if (totalDuration <= 0) throw new Error("Invalid audio mask timeline");
-  const masks = normalizeMaskRanges(ranges, totalDuration);
+  const masks = normalizeMaskRanges(ranges, totalDuration, style);
   const keep = computeComplementSegments(masks, totalDuration);
-  const pieces = [
+  const pieces: Array<{ start: number; end: number; mask: boolean; style?: VideoAudioMaskStyle }> = [
     ...keep.map((range) => ({ ...range, mask: false })),
     ...masks.map((range) => ({ ...range, mask: true })),
   ].sort((left, right) => left.start - right.start || left.end - right.end);
   const filters: string[] = [];
   const sourceLabels = pieces.map(() => "");
   const sourcePieceIndices = pieces
-    .map((piece, index) => piece.mask && style === "bleep" ? -1 : index)
+    .map((piece, index) => piece.mask && piece.style === "bleep" ? -1 : index)
     .filter((index) => index >= 0);
   if (sourcePieceIndices.length > 0) {
     filters.push(`${sourceLabel}aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,apad=whole_dur=${formatSeconds(totalDuration)},atrim=start=0:end=${formatSeconds(totalDuration)},asetpts=PTS-STARTPTS[mask-base]`);
@@ -240,7 +240,7 @@ export function createAudioMaskFilterGraph(
   pieces.forEach((piece, index) => {
     const pieceDuration = Math.max(0, piece.end - piece.start);
     if (piece.mask) {
-      if (style === "bleep") {
+      if (piece.style === "bleep") {
         const chain = [
           `sine=frequency=1000:sample_rate=48000:duration=${formatSeconds(pieceDuration)}`,
           "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
@@ -273,20 +273,32 @@ export function createAudioMaskFilterGraph(
   return filters.join(";");
 }
 
-function normalizeMaskRanges(ranges: readonly VideoTimeRange[], duration: number): VideoTimeRange[] {
+function normalizeMaskRanges(
+  ranges: readonly VideoAudioMaskRange[],
+  duration: number,
+  defaultStyle: VideoAudioMaskStyle,
+): Array<{ start: number; end: number; style: VideoAudioMaskStyle }> {
   const minimumLength = Math.min(MIN_VIDEO_RANGE_SECONDS, duration);
   const cleaned = ranges
     .map((range) => ({
       start: Math.min(duration, Math.max(0, Number.isFinite(range.start) ? range.start : 0)),
       end: Math.min(duration, Math.max(0, Number.isFinite(range.end) ? range.end : 0)),
+      style: range.style ?? defaultStyle,
     }))
     .filter((range) => range.end - range.start >= minimumLength)
     .sort((left, right) => left.start - right.start || left.end - right.end);
-  const merged: VideoTimeRange[] = [];
+  const merged: Array<{ start: number; end: number; style: VideoAudioMaskStyle }> = [];
   for (const range of cleaned) {
     const last = merged[merged.length - 1];
     if (last && range.start <= last.end + 1e-9) {
-      last.end = Math.max(last.end, range.end);
+      if (last.style === range.style) {
+        last.end = Math.max(last.end, range.end);
+        continue;
+      }
+      const trimmedStart = last.end;
+      if (range.end - trimmedStart >= minimumLength) {
+        merged.push({ start: trimmedStart, end: range.end, style: range.style });
+      }
       continue;
     }
     merged.push({ ...range });

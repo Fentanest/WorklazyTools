@@ -21,6 +21,14 @@ export interface VideoTimeRange {
   start: number;
   end: number;
 }
+
+export interface VideoMaskRange extends VideoTimeRange {
+  style?: VideoMaskStyle;
+}
+
+export interface VideoAudioMaskRange extends VideoTimeRange {
+  style?: VideoAudioMaskStyle;
+}
 export type VideoAudioMode = "copy" | "remove" | "encode";
 export type VideoAudioBitrate = "128k" | "192k" | "256k" | "320k" | "custom";
 export type VideoAudioSampleRate = "source" | "44100" | "48000" | "custom";
@@ -68,7 +76,7 @@ export type VideoTask =
       kind: "gif";
       fps: number;
       width: 480 | 720 | 1080;
-      videoMaskRanges?: VideoTimeRange[];
+      videoMaskRanges?: VideoMaskRange[];
       videoMaskStyle?: VideoMaskStyle;
     }
   | {
@@ -90,9 +98,9 @@ export type VideoTask =
       audioSampleRate: ResolvedAudioSampleRate;
       rotation: VideoRotation;
       flipHorizontal: boolean;
-      audioMaskRanges?: VideoTimeRange[];
+      audioMaskRanges?: VideoAudioMaskRange[];
       audioMaskStyle?: VideoAudioMaskStyle;
-      videoMaskRanges?: VideoTimeRange[];
+      videoMaskRanges?: VideoMaskRange[];
       videoMaskStyle?: VideoMaskStyle;
     };
 
@@ -116,9 +124,9 @@ export interface VideoOutputJob {
   audioModeOverride?: "remove" | "encode";
   /** Forces frame-accurate re-encoding (concat/Ripple Cut/masking cannot use stream copy). */
   forceReencode?: boolean;
-  audioMaskRanges?: VideoTimeRange[];
+  audioMaskRanges?: VideoAudioMaskRange[];
   audioMaskStyle?: VideoAudioMaskStyle;
-  videoMaskRanges?: VideoTimeRange[];
+  videoMaskRanges?: VideoMaskRange[];
   videoMaskStyle?: VideoMaskStyle;
 }
 

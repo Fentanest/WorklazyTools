@@ -94,7 +94,13 @@ export function taskForVideoJob(task: VideoTask, job: VideoOutputJob): VideoTask
     next = {
       ...next,
       bitrate: "smart-standard",
-      ...(next.container === "webm" ? { codec: "vp9" as const } : {}),
+    };
+  }
+  if (next.container === "webm" && next.bitrate !== "copy") {
+    next = {
+      ...next,
+      codec: "vp9",
+      audioMode: next.audioMode === "remove" ? "remove" : "encode",
     };
   }
   return next;

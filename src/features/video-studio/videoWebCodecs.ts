@@ -228,15 +228,17 @@ export function createVideoWebCodecsAudioEncoderConfig(
   sourceChannels: number,
   normalizeForConcat: boolean,
 ): AudioEncoderConfig {
-  const codec = task.container === "webm" ? "opus" : "mp4a.40.2";
-  const resolvedRate = resolveAudioSampleRate(task.audioSampleRate, task.container === "webm" ? "opus" : "aac");
+  const audioCodec = task.container === "webm" ? "opus" : "aac";
+  const codec = audioCodec === "opus" ? "opus" : "mp4a.40.2";
+  const resolvedRate = resolveAudioSampleRate(task.audioSampleRate, audioCodec);
+  const sampleRate = normalizeForConcat
+    ? 48_000
+    : resolvedRate === "source"
+      ? (audioCodec === "opus" ? resolveAudioSampleRate(sourceSampleRate, "opus") as number : sourceSampleRate)
+      : resolvedRate as number;
   return {
     codec,
-    sampleRate: normalizeForConcat
-      ? 48_000
-      : resolvedRate === "source"
-        ? sourceSampleRate
-        : resolvedRate as number,
+    sampleRate,
     numberOfChannels: normalizeForConcat ? 2 : sourceChannels,
     bitrate: parseAudioBitrate(task.audioBitrate),
   };

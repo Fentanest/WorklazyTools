@@ -28,6 +28,7 @@ import type {
   GroupOutputMode,
   VideoAspect,
   VideoAudioBitrate,
+  VideoAudioMaskRange,
   VideoAudioMaskStyle,
   VideoAudioMode,
   VideoAudioSampleRate,
@@ -37,6 +38,7 @@ import type {
   VideoGroupId,
   VideoGroupSettings,
   VideoItem,
+  VideoMaskRange,
   VideoMaskStyle,
   VideoMultiSegmentOutput,
   VideoOutputFormat,
@@ -1605,20 +1607,44 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
       pushJob(groupContributions[0].job, [groupContributions[0].item]);
       return;
     }
-    const audioMaskRanges: VideoTimeRange[] = [];
-    const videoMaskRanges: VideoTimeRange[] = [];
+    const overrides = groupContributions.map(({ job }) => job.audioModeOverride);
+    const allRemoveAudio = overrides.every((value) => value === "remove");
+    const audioModeOverride = overrides.every((value) => value === overrides[0]) ? overrides[0] : undefined;
+    const rawAudioMasks: Array<{ start: number; end: number; style: VideoAudioMaskStyle }> = [];
+    const rawVideoMasks: Array<{ start: number; end: number; style: VideoMaskStyle }> = [];
     let offset = 0;
     for (const { job } of groupContributions) {
-      for (const range of job.audioMaskRanges ?? []) {
-        audioMaskRanges.push({ start: range.start + offset, end: range.end + offset });
+      const contributionDuration = job.inputs.reduce((total, input) => total + Math.max(0.05, input.end - input.start), 0);
+      if (!allRemoveAudio && job.audioModeOverride === "remove") {
+        rawAudioMasks.push({ start: offset, end: offset + contributionDuration, style: "mute" });
+      } else {
+        for (const range of job.audioMaskRanges ?? []) {
+          rawAudioMasks.push({
+            start: range.start + offset,
+            end: range.end + offset,
+            style: range.style ?? job.audioMaskStyle ?? "mute",
+          });
+        }
       }
       for (const range of job.videoMaskRanges ?? []) {
-        videoMaskRanges.push({ start: range.start + offset, end: range.end + offset });
+        rawVideoMasks.push({
+          start: range.start + offset,
+          end: range.end + offset,
+          style: range.style ?? job.videoMaskStyle ?? "blackout",
+        });
       }
-      offset += job.inputs.reduce((total, input) => total + Math.max(0.05, input.end - input.start), 0);
+      offset += contributionDuration;
     }
-    const overrides = groupContributions.map(({ job }) => job.audioModeOverride);
-    const audioModeOverride = overrides.every((value) => value === overrides[0]) ? overrides[0] : undefined;
+    const audioMaskStyle = rawAudioMasks[0]?.style;
+    const hasMixedAudioStyles = rawAudioMasks.some((range) => range.style !== audioMaskStyle);
+    const audioMaskRanges: VideoAudioMaskRange[] = rawAudioMasks.map((range) => (
+      hasMixedAudioStyles ? { start: range.start, end: range.end, style: range.style } : { start: range.start, end: range.end }
+    ));
+    const videoMaskStyle = rawVideoMasks[0]?.style;
+    const hasMixedVideoStyles = rawVideoMasks.some((range) => range.style !== videoMaskStyle);
+    const videoMaskRanges: VideoMaskRange[] = rawVideoMasks.map((range) => (
+      hasMixedVideoStyles ? { start: range.start, end: range.end, style: range.style } : { start: range.start, end: range.end }
+    ));
     pushJob({
       name,
       mode: "concat",
@@ -1626,9 +1652,9 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
       forceReencode: groupContributions.some(({ job }) => job.forceReencode) || undefined,
       audioModeOverride,
       audioMaskRanges: audioMaskRanges.length ? audioMaskRanges : undefined,
-      audioMaskStyle: groupContributions.find(({ job }) => job.audioMaskStyle)?.job.audioMaskStyle,
+      audioMaskStyle,
       videoMaskRanges: videoMaskRanges.length ? videoMaskRanges : undefined,
-      videoMaskStyle: groupContributions.find(({ job }) => job.videoMaskStyle)?.job.videoMaskStyle,
+      videoMaskStyle,
     }, [...new Map(groupContributions.map(({ item }) => [item.id, item])).values()]);
   };
   if (options.allGroupsOneFile) {

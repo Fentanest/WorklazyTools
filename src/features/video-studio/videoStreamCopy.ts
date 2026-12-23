@@ -132,6 +132,7 @@ export interface CopiedAudioInputSource {
   samples: readonly VideoStreamSampleInfo[];
   mediaTimeOffsetSeconds: number;
   startSeconds: number;
+  endSeconds?: number;
 }
 
 export interface CopiedAudioSamplePlacement {
@@ -142,15 +143,16 @@ export interface CopiedAudioSamplePlacement {
 
 export function planCopiedAudioSamples(
   sources: readonly CopiedAudioInputSource[],
-  quantizedRanges: readonly Pick<{ outputEndMicroseconds: number }, "outputEndMicroseconds">[],
+  quantizedRanges: readonly Pick<{ outputStartMicroseconds: number; outputEndMicroseconds: number }, "outputStartMicroseconds" | "outputEndMicroseconds">[],
 ): CopiedAudioSamplePlacement[][] {
   const singleInput = sources.length === 1;
-  let runningAudioEndSeconds = 0;
+  let runningAudioEndMicroseconds = 0;
   return sources.map((source, inputIndex) => {
     const placements: CopiedAudioSamplePlacement[] = [];
     if (singleInput) {
       for (const sample of source.samples) {
         const sourceTimestamp = sample.cts / sample.timescale - source.mediaTimeOffsetSeconds;
+        if (source.endSeconds !== undefined && sourceTimestamp >= source.endSeconds - 1e-9) break;
         placements.push({
           sample,
           timestampMicroseconds: Math.max(0, Math.round((sourceTimestamp - source.startSeconds) * 1_000_000)),
@@ -159,22 +161,38 @@ export function planCopiedAudioSamples(
       }
       return placements;
     }
-    const targetEndSeconds = quantizedRanges[inputIndex]?.outputEndMicroseconds;
-    if (targetEndSeconds === undefined) return placements;
+    const range = quantizedRanges[inputIndex];
+    if (!range) return placements;
+    const segmentOutputStartMicroseconds = range.outputStartMicroseconds;
+    const segmentOutputEndMicroseconds = range.outputEndMicroseconds;
+    let segmentAudioEndMicroseconds = runningAudioEndMicroseconds;
     for (const sample of source.samples) {
       const sampleDuration = sample.duration / sample.timescale;
       if (!(sampleDuration > 0)) continue;
-      const candidateEnd = runningAudioEndSeconds + sampleDuration;
-      const includes = placements.length === 0
-        || Math.abs(candidateEnd - targetEndSeconds / 1_000_000) <= Math.abs(runningAudioEndSeconds - targetEndSeconds / 1_000_000);
-      if (!includes) break;
+      const sourceTimestamp = sample.cts / sample.timescale - source.mediaTimeOffsetSeconds;
+      if (sourceTimestamp < source.startSeconds - 1e-9) continue;
+      if (source.endSeconds !== undefined && sourceTimestamp >= source.endSeconds - 1e-9) break;
+      const relativeStartMicroseconds = Math.round(Math.max(0, sourceTimestamp - source.startSeconds) * 1_000_000);
+      const alignedStartMicroseconds = segmentOutputStartMicroseconds + relativeStartMicroseconds;
+      const timestampMicroseconds = Math.max(segmentAudioEndMicroseconds, alignedStartMicroseconds);
+      const durationMicroseconds = Math.max(1, Math.round(sampleDuration * 1_000_000));
+      const candidateEndMicroseconds = timestampMicroseconds + durationMicroseconds;
+      if (timestampMicroseconds >= segmentOutputEndMicroseconds) break;
+      if (
+        placements.length > 0
+        && candidateEndMicroseconds > segmentOutputEndMicroseconds
+        && Math.abs(candidateEndMicroseconds - segmentOutputEndMicroseconds) > Math.abs(segmentAudioEndMicroseconds - segmentOutputEndMicroseconds)
+      ) {
+        break;
+      }
       placements.push({
         sample,
-        timestampMicroseconds: Math.round(runningAudioEndSeconds * 1_000_000),
-        durationMicroseconds: Math.max(1, Math.round(sampleDuration * 1_000_000)),
+        timestampMicroseconds,
+        durationMicroseconds,
       });
-      runningAudioEndSeconds = candidateEnd;
+      segmentAudioEndMicroseconds = candidateEndMicroseconds;
     }
+    runningAudioEndMicroseconds = segmentAudioEndMicroseconds;
     return placements;
   });
 }

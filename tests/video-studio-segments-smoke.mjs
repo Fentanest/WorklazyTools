@@ -32,6 +32,14 @@ const auditFixtures = {
   gifMask: path.join(auditFixtureDirectory, "gif-mask.mp4"),
   freeze0: path.join(auditFixtureDirectory, "freeze-0s.mp4"),
   webmMask: path.join(auditFixtureDirectory, "webm-mask.mp4"),
+  d1Short: path.join(auditFixtureDirectory, "d1-short-audio.mp4"),
+  d1Trim: path.join(auditFixtureDirectory, "d1-trimmed.mp4"),
+  d2a: path.join(auditFixtureDirectory, "d2-a.mp4"),
+  d2b: path.join(auditFixtureDirectory, "d2-b.mp4"),
+  d2StyleA: path.join(auditFixtureDirectory, "d2-style-a.mp4"),
+  d2StyleB: path.join(auditFixtureDirectory, "d2-style-b.mp4"),
+  d3SteppedDelayed: path.join(auditFixtureDirectory, "d3-stepped-delayed.mp4"),
+  webmCut: path.join(auditFixtureDirectory, "webm-cut.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -96,6 +104,14 @@ try {
   await generateSimpleFixture(auditFixtures.gifMask, { duration: 3 });
   await generateSimpleFixture(auditFixtures.freeze0, { duration: 3 });
   await generateSimpleFixture(auditFixtures.webmMask, { duration: 2 });
+  await generateShortAudioFixture(auditFixtures.d1Short, { videoDuration: 8, audioDuration: 7.5 });
+  await generateTwoToneFixture(auditFixtures.d1Trim, { duration: 8 });
+  await generateSimpleFixture(auditFixtures.d2a, { duration: 4 });
+  await generateSimpleFixture(auditFixtures.d2b, { duration: 4 });
+  await generateSteppedBrightnessFixture(auditFixtures.d2StyleA, { duration: 4 });
+  await generateSteppedBrightnessFixture(auditFixtures.d2StyleB, { duration: 4 });
+  await generateSteppedBrightnessFixture(auditFixtures.d3SteppedDelayed, { duration: 6, audioDelaySeconds: 0.578 });
+  await generateSimpleFixture(auditFixtures.webmCut, { duration: 4 });
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -541,8 +557,7 @@ try {
             await capturePage.keyboard.press("s");
             await waitForSegmentCount(capturePage, 2);
             await capturePage.evaluate(() => {
-              document.documentElement.style.scrollBehavior = "auto";
-              window.scrollTo(0, 0);
+              window.scrollTo({ top: 0, behavior: "instant" });
             });
             await sleep(200);
             const captureSegments = await readTimelineSegments(capturePage);
@@ -688,6 +703,19 @@ async function fullDecodeCheck(filePath) {
   }
 }
 
+async function measureTimelineAudioDb(filePath, startSeconds, durationSeconds) {
+  const { stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "info",
+    "-i", filePath,
+    "-vn",
+    "-af", `aresample=48000:async=1:first_pts=0,apad=whole_dur=${(startSeconds + durationSeconds + 0.5).toFixed(3)},atrim=start=${startSeconds.toFixed(3)}:duration=${durationSeconds.toFixed(3)},volumedetect`,
+    "-f", "null", "-",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  const match = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
+  if (!match) throw new Error(`timeline volumedetect mean_volume missing for ${filePath}`);
+  return Number(match[1]);
+}
+
 async function measureAudioDb(filePath, startSeconds, durationSeconds) {
   const { stderr } = await execFileAsync("ffmpeg", [
     "-hide_banner", "-nostats", "-loglevel", "info",
@@ -786,9 +814,8 @@ async function dragTimelineStartHandle(targetPage, seconds) {
   await targetPage.evaluate(() => {
     const handle = document.querySelector('[data-testid="video-timeline-handle-start"]');
     if (!handle) return;
-    document.documentElement.style.scrollBehavior = "auto";
     const rect = handle.getBoundingClientRect();
-    window.scrollTo(0, Math.max(0, window.scrollY + rect.top - window.innerHeight / 2));
+    window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - window.innerHeight / 2), behavior: "instant" });
   });
   await sleep(120);
   const metrics = await targetPage.evaluate(() => {
@@ -1119,6 +1146,49 @@ async function generateDelayedAudioFixture(filePath) {
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
 
+async function generateShortAudioFixture(filePath, { videoDuration = 8, audioDuration = 7.5 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${videoDuration}`,
+    "-f", "lavfi", "-i", `aevalsrc='if(between(t,0.3,0.6),0.5*sin(2*PI*1000*t),0)':s=48000:d=${audioDuration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateTwoToneFixture(filePath, { duration = 8 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
+    "-f", "lavfi", "-i", `aevalsrc='if(between(t,0.3,0.6)+between(t,4.3,4.6),0.5*sin(2*PI*1000*t),0)':s=48000:d=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateSteppedBrightnessFixture(filePath, { duration = 6, audioDelaySeconds = 0 }) {
+  const lumExpr = "if(lt(T,1),18,if(lt(T,2),42,if(lt(T,3),95,if(lt(T,4),145,if(lt(T,5),185,215)))))";
+  const audioInputs = audioDelaySeconds > 0
+    ? ["-itsoffset", String(audioDelaySeconds), "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${Math.max(1, duration - audioDelaySeconds)}`]
+    : ["-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`];
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `color=c=black:s=320x180:r=30:d=${duration},geq=lum='${lumExpr}':cb=128:cr=128`,
+    ...audioInputs,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
 async function ffprobeDuration(filePath) {
   const { stdout } = await execFileAsync("ffprobe", [
     "-v", "error", "-show_entries", "format=duration",
@@ -1197,7 +1267,7 @@ async function clickElement(auditPage, selector, index = 0) {
   const handles = await auditPage.$$(selector);
   const handle = handles[index];
   if (!handle) throw new Error(`Missing UI element ${selector}[${index}]`);
-  await handle.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await handle.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await sleep(40);
   await handle.click();
   await sleep(60);
@@ -1213,7 +1283,7 @@ async function clickButtonByText(auditPage, containerSelector, text) {
   for (const button of buttons) {
     const label = await button.evaluate((element) => element.textContent ?? "");
     if (!label.includes(text)) continue;
-    await button.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await button.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await sleep(30);
     await button.click();
     await sleep(80);
@@ -1249,7 +1319,7 @@ async function activateAuditCard(auditPage, fileName) {
     if (text.includes(fileName)) { target = article; break; }
   }
   if (!target) throw new Error(`Card not found for ${fileName}`);
-  await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await target.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await sleep(50);
   const footer = await target.$(".video-card-footer strong");
   await (footer ?? target).click();
@@ -1265,7 +1335,7 @@ async function seekTimelineByRuler(auditPage, time) {
   const metrics = await auditPage.evaluate((targetTime) => {
     const ruler = document.querySelector('.video-timeline [role="slider"][aria-label="시간 눈금자"]');
     if (!ruler) return null;
-    ruler.scrollIntoView({ block: "center" });
+    ruler.scrollIntoView({ block: "center", behavior: "instant" });
     const rect = ruler.getBoundingClientRect();
     const max = Number(ruler.getAttribute("aria-valuemax")) || 0;
     if (!(rect.width > 0) || !(max > 0)) return null;
@@ -1296,7 +1366,7 @@ async function selectFirstTimelineSegment(auditPage) {
   await auditPage.waitForSelector('.video-timeline button[aria-label^="구간 "][aria-label$=" 선택"]', { timeout: 10_000 });
   const chips = await auditPage.$$('.video-timeline button[aria-label^="구간 "][aria-label$=" 선택"]');
   if (!chips.length) throw new Error("Timeline segment chip is missing");
-  await chips[0].evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await chips[0].evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await chips[0].click();
   await auditPage.waitForFunction(() => (
     document.querySelectorAll(".video-timeline input[type='number']").length >= 2
@@ -1308,7 +1378,7 @@ async function replaceTimelineInputValue(auditPage, inputIndex, text, { pressEnt
   const inputs = await auditPage.$$(".video-timeline input[type='number']");
   const input = inputs[inputIndex];
   if (!input) throw new Error(`Timeline number input ${inputIndex} is missing`);
-  await input.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await input.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await input.click();
   await auditPage.keyboard.down("Control");
   await auditPage.keyboard.press("a");
@@ -1357,7 +1427,7 @@ async function setTrimLaneEnd(auditPage, fileName, value) {
   if (!target) throw new Error(`Trim lane not found for ${fileName}`);
   const input = await target.$('[data-trim-boundary="end"] input');
   if (!input) throw new Error(`Trim end input not found for ${fileName}`);
-  await input.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await input.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
   await input.click();
   await auditPage.keyboard.down("Control");
   await auditPage.keyboard.press("a");
@@ -1393,7 +1463,7 @@ async function clickOutputAndDownload(auditPage, expectedCount) {
   for (let index = 0; index < state.links.length; index += 1) {
     const fileName = state.links[index];
     assert.ok(fileName, `result download ${index} has no download filename`);
-    await linkHandles[index].evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await linkHandles[index].evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await sleep(30);
     await linkHandles[index].click();
     const destination = path.join(outputDirectory, fileName);
@@ -1674,7 +1744,7 @@ async function runAuditScenarios() {
     const endInputs = await auditPage.$$(".video-timeline input[type='number']");
     const endInput = endInputs[1];
     if (!endInput) throw new Error("b7 end input is missing");
-    await endInput.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await endInput.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await endInput.click();
     await auditPage.keyboard.down("Control");
     await auditPage.keyboard.press("a");
@@ -1794,6 +1864,198 @@ async function runAuditScenarios() {
         maskedYAvg,
         beforeYAvg,
       };
+    }),
+  };
+
+  // Re-audit Condition 1 (D1) — short-audio file (8s video / 7.5s audio) merged with second file trimmed to 4s.
+  await runAuditScenario("d1MergeAudioSync", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.d1Short, auditFixtures.d1Trim], 2);
+    await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+    await setTrimLaneEnd(auditPage, "d1-trimmed.mp4", 4);
+    await auditPage.select(".video-bitrate-control select", "smart-standard");
+    await sleep(80);
+    const defaultAudioMode = await auditPage.evaluate(() => (
+      document.querySelector('.video-audio-settings [data-ui-component="segmented-control"] [data-tg-value="copy"]')?.getAttribute("aria-pressed")
+    ));
+    assert.equal(defaultAudioMode, "true", "d1 audio mode must default to copy");
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    const duration = await ffprobeDuration(output.path);
+    assert.ok(Math.abs(duration - 12.0) <= 0.15, `d1 duration=${duration}`);
+    const pulledEarlyDb = await measureTimelineAudioDb(output.path, 7.75, 0.2);
+    const expectedToneDb = await measureTimelineAudioDb(output.path, 8.35, 0.2);
+    const leakedCutToneDb = await measureTimelineAudioDb(output.path, 11.72, 0.25);
+    assert.ok(pulledEarlyDb <= -55, `d1 audio pulled early at 7.75-7.95s: ${pulledEarlyDb} dB`);
+    assert.ok(expectedToneDb > -25, `d1 second file 0.3s tone missing at 8.35-8.55s: ${expectedToneDb} dB`);
+    assert.ok(leakedCutToneDb <= -55, `d1 cut-off 4.3s tone leaked near end: ${leakedCutToneDb} dB`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(duration.toFixed(3)),
+      pulledEarlyDb,
+      expectedToneDb,
+      leakedCutToneDb,
+    };
+  });
+
+  // Re-audit Condition 2 (D2) — single silent file in a 2-file merge + per-file mixed mask styles.
+  summary.audit.d2MergeSilentAndStyles = {
+    silentFirst: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.d2a, auditFixtures.d2b], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await activateAuditCard(auditPage, "d2-a.mp4");
+      await setAuditEditMode(auditPage, "keep");
+      await setAuditTrackTarget(auditPage, "video");
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      const duration = await ffprobeDuration(output.path);
+      assert.ok(Math.abs(duration - 8.0) <= 0.15, `d2 silent merge duration=${duration}`);
+      const firstFileDb = await measureTimelineAudioDb(output.path, 0.3, 3.3);
+      const secondFileDb = await measureTimelineAudioDb(output.path, 4.3, 3.3);
+      assert.ok(firstFileDb <= -60, `d2 first file audio leaked: ${firstFileDb} dB`);
+      assert.ok(secondFileDb > -25, `d2 second file audio lost: ${secondFileDb} dB`);
+      return {
+        fileName: output.fileName,
+        bytes: output.bytes,
+        durationSeconds: Number(duration.toFixed(3)),
+        firstFileDb,
+        secondFileDb,
+      };
+    }),
+    mixedMaskStyles: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.d2StyleA, auditFixtures.d2StyleB], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await activateAuditCard(auditPage, "d2-style-a.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Freeze");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 3);
+      await activateAuditCard(auditPage, "d2-style-b.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 3);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      const file1BeforeY = await measureYAvg(output.path, 1.3, 0.4);
+      const file1FrozenY = await measureYAvg(output.path, 2.3, 0.4);
+      const file2BlackoutY = await measureYAvg(output.path, 6.3, 0.4);
+      assert.ok(Math.abs(file1FrozenY - file1BeforeY) <= 10, `d2 mixed style file 1 freeze Y=${file1FrozenY} vs before Y=${file1BeforeY}`);
+      assert.ok(file1FrozenY >= 20 && file1FrozenY <= 58, `d2 mixed style file 1 freeze Y=${file1FrozenY} expected 1s scene (~30-42)`);
+      assert.ok(file2BlackoutY <= 12, `d2 mixed style file 2 blackout was overridden: Y=${file2BlackoutY}`);
+      return {
+        fileName: output.fileName,
+        bytes: output.bytes,
+        file1BeforeY,
+        file1FrozenY,
+        file2BlackoutY,
+      };
+    }),
+  };
+
+  // Re-audit Condition 3 (D3) — GIF and FFmpeg-path MP4 (delayed audio) 2-4s freeze shows 1s scene, not 2s scene.
+  summary.audit.d3FreezePrevFrame = {
+    gif: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.d3SteppedDelayed], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Freeze");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 4);
+      await auditPage.select('[data-testid="video-output-format"] select', "gif");
+      await sleep(80);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".gif"), `d3 gif filename=${output.fileName}`);
+      const beforeY = await measureYAvg(output.path, 1.3, 0.4);
+      const frozenY = await measureYAvg(output.path, 2.3, 1.4);
+      const afterY = await measureYAvg(output.path, 4.3, 0.4);
+      assert.ok(Math.abs(frozenY - beforeY) <= 10, `d3 gif frozen Y=${frozenY} vs 1s before Y=${beforeY}`);
+      assert.ok(frozenY <= 60, `d3 gif frozen Y=${frozenY} showed hidden 2s frame (~95)`);
+      assert.ok(afterY >= 165, `d3 gif after Y=${afterY}`);
+      return { fileName: output.fileName, bytes: output.bytes, beforeY, frozenY, afterY };
+    }),
+    ffmpegMp4: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.d3SteppedDelayed], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Freeze");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 4);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".mp4"), `d3 ffmpeg mp4 filename=${output.fileName}`);
+      const beforeY = await measureYAvg(output.path, 1.3, 0.4);
+      const frozenY = await measureYAvg(output.path, 2.3, 1.4);
+      const afterY = await measureYAvg(output.path, 4.3, 0.4);
+      assert.ok(Math.abs(frozenY - beforeY) <= 8, `d3 ffmpeg mp4 frozen Y=${frozenY} vs 1s before Y=${beforeY}`);
+      assert.ok(frozenY <= 60, `d3 ffmpeg mp4 frozen Y=${frozenY} showed hidden 2s frame (~95)`);
+      assert.ok(afterY >= 165, `d3 ffmpeg mp4 after Y=${afterY}`);
+      return { fileName: output.fileName, bytes: output.bytes, beforeY, frozenY, afterY };
+    }),
+  };
+
+  // §3 #2 WebM regression — simple convert, ripple cut, and delayed-audio mute all succeed with VP9 + Opus.
+  summary.audit.webmSimpleAndDelayed = {
+    simpleConvert: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.webmMask], 1);
+      await auditPage.select('[data-testid="video-output-format"] select', "webm");
+      await auditPage.select(".video-bitrate-control select", "smart-standard");
+      await sleep(80);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".webm"), `webm simple filename=${output.fileName}`);
+      const probe = await ffprobeFile(output.path);
+      assert.equal(streamOfType(probe, "video").codec_name, "vp9");
+      assert.equal(streamOfType(probe, "audio").codec_name, "opus");
+      const audioDb = await measureAudioDb(output.path, 0.2, 1.4);
+      assert.ok(audioDb > -25, `webm simple audio dB=${audioDb}`);
+      return { fileName: output.fileName, bytes: output.bytes, audioDb };
+    }),
+    rippleCut: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.webmCut], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "both");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 1, 2);
+      await auditPage.select('[data-testid="video-output-format"] select', "webm");
+      await sleep(80);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".webm"), `webm cut filename=${output.fileName}`);
+      const probe = await ffprobeFile(output.path);
+      assert.equal(streamOfType(probe, "video").codec_name, "vp9");
+      assert.equal(streamOfType(probe, "audio").codec_name, "opus");
+      const duration = Number(probe.format.duration);
+      assert.ok(Math.abs(duration - 3.0) <= 0.15, `webm cut duration=${duration}`);
+      const audioDb = await measureAudioDb(output.path, 0.2, 2.2);
+      assert.ok(audioDb > -25, `webm cut audio dB=${audioDb}`);
+      return { fileName: output.fileName, bytes: output.bytes, durationSeconds: Number(duration.toFixed(3)), audioDb };
+    }),
+    delayedAudioMute: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.b3], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "audio");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 6.5, 7.5);
+      await auditPage.select('[data-testid="video-output-format"] select', "webm");
+      await sleep(80);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".webm"), `webm delayed mute filename=${output.fileName}`);
+      const probe = await ffprobeFile(output.path);
+      assert.equal(streamOfType(probe, "video").codec_name, "vp9");
+      assert.equal(streamOfType(probe, "audio").codec_name, "opus");
+      const headSilenceDb = await measureAudioDb(output.path, 0.0, 0.45);
+      const earlyToneDb = await measureAudioDb(output.path, 1.05, 0.4);
+      const mutedDb = await measureAudioDb(output.path, 6.6, 0.8);
+      assert.ok(headSilenceDb <= -60, `webm delayed head silence dB=${headSilenceDb}`);
+      assert.ok(earlyToneDb > -25, `webm delayed early tone dB=${earlyToneDb}`);
+      assert.ok(mutedDb <= -60, `webm delayed muted region dB=${mutedDb}`);
+      return { fileName: output.fileName, bytes: output.bytes, headSilenceDb, earlyToneDb, mutedDb };
     }),
   };
 }

@@ -257,8 +257,12 @@ export function findNearestPrecedingKeyframe(keyframes: readonly number[] | unde
   return preceding ?? sorted[0];
 }
 
+export function findTimeRange<T extends VideoTimeRange>(ranges: readonly T[], timeSeconds: number): T | undefined {
+  return ranges.find((range) => timeSeconds >= range.start - 1e-9 && timeSeconds < range.end - 1e-9);
+}
+
 export function isTimeWithinRanges(ranges: readonly VideoTimeRange[], timeSeconds: number) {
-  return ranges.some((range) => timeSeconds >= range.start - 1e-9 && timeSeconds < range.end - 1e-9);
+  return findTimeRange(ranges, timeSeconds) !== undefined;
 }
 
 function clampToDuration(value: number, duration: number) {

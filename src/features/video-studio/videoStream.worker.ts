@@ -49,7 +49,7 @@ import type { VideoAudioMode, VideoTask } from "./types.ts";
 import { assessDolbyVisionBaseLayer, collectDolbyVisionBaseLayers } from "./videoDolbyVision.ts";
 import { capabilityProbeCause, parserProbeCause, type VideoParserReasonCode } from "./videoProbe.ts";
 import { createVideoProgressCoalescer } from "./videoProgressCoalescer.ts";
-import { isTimeWithinRanges, quantizeRangesToFrameGrid } from "./videoRanges.ts";
+import { findTimeRange, quantizeRangesToFrameGrid } from "./videoRanges.ts";
 
 const worker = self as DedicatedWorkerGlobalScope;
 const progressCoalescer = createVideoProgressCoalescer(({ stage, completedUnits, totalUnits, message }) => {
@@ -311,7 +311,15 @@ async function inspectWebCodecsJob(
     for (let index = 0; index < files.length; index += 1) {
       throwIfAborted(signal);
       const file = files[index];
-      inputs.push(await parseInputCached(job.inputs[index].fileId, file, "encode", task.audioMode, undefined, signal));
+      inputs.push(await parseInputCached(
+        job.inputs[index].fileId,
+        file,
+        "encode",
+        task.audioMode,
+        undefined,
+        signal,
+        task.container === "webm",
+      ));
     }
     const support = await assessParsedWebCodecsSupport(job, task, inputs);
     const audioAlternatives = support.compatible ? undefined : {
@@ -507,6 +515,7 @@ async function handleWebCodecsStart(request: VideoStreamRunRequest, signal: Abor
       );
       },
       signal,
+      request.task.container === "webm",
     );
     parsedInputs.push(parsed);
     metadataCompleted += files[index].size;
@@ -869,7 +878,8 @@ async function encodeVideoInput(options: EncodeVideoInputOptions) {
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
   let freezeState: FrameFreezeState | undefined;
-  if (task.videoMaskRanges?.length && task.videoMaskStyle === "freeze") {
+  const needsFreeze = Boolean(task.videoMaskRanges?.some((range) => (range.style ?? task.videoMaskStyle ?? "blackout") === "freeze"));
+  if (needsFreeze) {
     const freezeCanvas = new OffscreenCanvas(canvasDimensions[0], canvasDimensions[1]);
     const freezeContext = freezeCanvas.getContext("2d", { alpha: false });
     if (freezeContext) freezeState = { canvas: freezeCanvas, context: freezeContext, hasFrame: false };
@@ -1009,10 +1019,13 @@ function drawVideoFrame(
     baseDimensions,
     normalizeForConcat,
   );
-  const masked = Boolean(task.videoMaskRanges?.length) && sourceTimeSeconds !== undefined && isTimeWithinRanges(task.videoMaskRanges!, sourceTimeSeconds);
-  if (masked) {
+  const activeMask = task.videoMaskRanges?.length && sourceTimeSeconds !== undefined
+    ? findTimeRange(task.videoMaskRanges, sourceTimeSeconds)
+    : undefined;
+  if (activeMask) {
+    const maskStyle = activeMask.style ?? task.videoMaskStyle ?? "blackout";
     context.setTransform(1, 0, 0, 1, 0, 0);
-    if (task.videoMaskStyle === "freeze" && freezeState) {
+    if (maskStyle === "freeze" && freezeState) {
       if (freezeState.hasFrame) {
         context.drawImage(freezeState.canvas, 0, 0);
         return;
@@ -1040,7 +1053,7 @@ function drawVideoFrame(
     layout.destinationHeight,
   );
   context.setTransform(1, 0, 0, 1, 0, 0);
-  if (freezeState && task.videoMaskStyle === "freeze") {
+  if (freezeState) {
     freezeState.context.setTransform(1, 0, 0, 1, 0, 0);
     freezeState.context.drawImage(context.canvas, 0, 0);
     freezeState.hasFrame = true;
@@ -1062,27 +1075,28 @@ async function muxCopiedAudio(
   target: VideoResultRandomAccessTarget,
   signal: AbortSignal,
   frameRate: number,
-  quantizedRanges: readonly { outputEndMicroseconds: number }[],
+  quantizedRanges: readonly { outputStartMicroseconds: number; outputEndMicroseconds: number }[],
 ) {
   const firstAudio = inputs[0]?.profile.audio;
   if (!firstAudio) return;
   let sentMetadata = false;
-  const singleInput = inputs.length === 1;
   const effectiveQuantizedRanges = quantizedRanges.length
     ? quantizedRanges
     : quantizeRangesToFrameGrid(request.job.inputs, frameRate);
   const sources = inputs.map((input, inputIndex) => {
     const descriptor = request.job.inputs[inputIndex];
     if (!input.audio) throw new Error("The audio track is unavailable");
-    const samples = singleInput
-      ? selectAudioStreamSamples(input.audio.samples, descriptor.start, descriptor.end, input.audio.mediaTimeOffsetSeconds)
-      : input.audio.samples.filter((sample) => (
-          sample.dts / sample.timescale - input.audio!.mediaTimeOffsetSeconds >= descriptor.start - 1e-9
-        ));
+    const samples = selectAudioStreamSamples(
+      input.audio.samples,
+      descriptor.start,
+      descriptor.end,
+      input.audio.mediaTimeOffsetSeconds,
+    );
     return {
       samples,
       mediaTimeOffsetSeconds: input.audio.mediaTimeOffsetSeconds,
       startSeconds: descriptor.start,
+      endSeconds: descriptor.end,
     };
   });
   const plans = planCopiedAudioSamples(sources, effectiveQuantizedRanges);
@@ -1153,6 +1167,57 @@ async function encodeAudioInputs(
     let pendingAudio = 0;
     let processing = Promise.resolve();
     let encodedFrames = 0;
+    const segmentOutputFrames = Math.max(1, Math.round((trimEnd - descriptor.start) * outputConfig.sampleRate));
+    const audioMask = {
+      ranges: request.task.audioMaskRanges,
+      style: request.task.audioMaskStyle,
+    };
+    const emitSyntheticFrames = async (frameCount: number) => {
+      let remaining = frameCount;
+      const maxChunkFrames = Math.max(1024, Math.round(outputConfig.sampleRate / 10));
+      while (remaining > 0) {
+        throwIfAborted(signal);
+        throwAsyncFailure();
+        const chunkFrames = Math.min(remaining, maxChunkFrames);
+        const output = new Float32Array(chunkFrames * outputConfig.numberOfChannels);
+        if (audioMask.ranges?.length) {
+          for (let frameIndex = 0; frameIndex < chunkFrames; frameIndex += 1) {
+            const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + (encodedFrames + frameIndex) / outputConfig.sampleRate;
+            const matchedMask = findTimeRange(audioMask.ranges, timelineSeconds);
+            if (!matchedMask) continue;
+            const style = matchedMask.style ?? audioMask.style ?? "mute";
+            if (style !== "bleep") continue;
+            const bleepValue = Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18;
+            for (let channel = 0; channel < outputConfig.numberOfChannels; channel += 1) {
+              output[channel * chunkFrames + frameIndex] = bleepValue;
+            }
+          }
+        }
+        const timestamp = segmentOffsetMicroseconds + Math.round(encodedFrames / outputConfig.sampleRate * 1_000_000);
+        const synthetic = new AudioData({
+          format: "f32-planar",
+          sampleRate: outputConfig.sampleRate,
+          numberOfFrames: chunkFrames,
+          numberOfChannels: outputConfig.numberOfChannels,
+          timestamp,
+          data: output,
+        });
+        await waitForCodecQueue(encoder, "encodeQueueSize", 8, signal);
+        if (activeWebCodecsMetrics) {
+          activeWebCodecsMetrics.maxAudioEncodeQueueSize = Math.max(
+            activeWebCodecsMetrics.maxAudioEncodeQueueSize,
+            encoder.encodeQueueSize,
+          );
+        }
+        try {
+          encoder.encode(synthetic);
+          encodedFrames += chunkFrames;
+        } finally {
+          synthetic.close();
+        }
+        remaining -= chunkFrames;
+      }
+    };
     const decoder = new AudioDecoder({
       output(data) {
         pendingAudio += 1;
@@ -1160,6 +1225,14 @@ async function encodeAudioInputs(
         processing = processing.then(async () => {
           throwIfAborted(signal);
           throwAsyncFailure();
+          const chunkStartSeconds = Math.max(descriptor.start, data.timestamp / 1_000_000);
+          const expectedFramesBeforeChunk = Math.min(
+            segmentOutputFrames,
+            Math.max(0, Math.round((chunkStartSeconds - descriptor.start) * outputConfig.sampleRate)),
+          );
+          if (expectedFramesBeforeChunk > encodedFrames + Math.round(outputConfig.sampleRate * 0.002)) {
+            await emitSyntheticFrames(expectedFramesBeforeChunk - encodedFrames);
+          }
           const converted = convertAudioData(
             data,
             descriptor.start,
@@ -1175,10 +1248,7 @@ async function encodeAudioInputs(
                   fadeSeconds: 0.004,
                 }
               : undefined,
-            {
-              ranges: request.task.audioMaskRanges,
-              style: request.task.audioMaskStyle,
-            },
+            audioMask,
           );
           if (!converted) return;
           await waitForCodecQueue(encoder, "encodeQueueSize", 8, signal);
@@ -1223,6 +1293,9 @@ async function encodeAudioInputs(
       await decoder.flush();
       await processing;
       throwCodecFailure(decoderFailure);
+      if (encodedFrames < segmentOutputFrames) {
+        await emitSyntheticFrames(segmentOutputFrames - encodedFrames);
+      }
     } finally {
       await flushAndCloseCodec(decoder);
     }
@@ -1244,7 +1317,7 @@ function convertAudioData(
   segmentOffsetMicroseconds: number,
   priorOutputFrames: number,
   fade?: AudioChunkFadeOptions,
-  audioMask?: { ranges?: readonly { start: number; end: number }[]; style?: "mute" | "bleep" },
+  audioMask?: { ranges?: readonly { start: number; end: number; style?: "mute" | "bleep" }[]; style?: "mute" | "bleep" },
 ) {
   const dataStartSeconds = data.timestamp / 1_000_000;
   const startFrame = Math.max(0, Math.ceil((trimStartSeconds - dataStartSeconds) * data.sampleRate - 1e-6));
@@ -1287,8 +1360,10 @@ function convertAudioData(
       let value = gains ? sample * gains[frameIndex] : sample;
       if (audioMask?.ranges?.length) {
         const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + (priorOutputFrames + frameIndex) / outputSampleRate;
-        if (isTimeWithinRanges(audioMask.ranges, timelineSeconds)) {
-          value = audioMask.style === "bleep" ? Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18 : 0;
+        const matchedMask = findTimeRange(audioMask.ranges, timelineSeconds);
+        if (matchedMask) {
+          const style = matchedMask.style ?? audioMask.style ?? "mute";
+          value = style === "bleep" ? Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18 : 0;
         }
       }
       destination[frameIndex] = value;
@@ -1389,14 +1464,16 @@ async function parseInputCached(
   audioMode: VideoAudioMode | "hybrid",
   onProgress?: (logicalPosition: number) => void,
   signal?: AbortSignal,
+  allowLeadingEmptyEdit = false,
 ): Promise<ParsedInput> {
-  const cached = parsedInputCache.get(fileId);
+  const cacheKey = `${fileId}:${allowLeadingEmptyEdit ? "empty-edit" : "strict"}`;
+  const cached = parsedInputCache.get(cacheKey);
   if (cached) {
     onProgress?.(file.size);
     return cached;
   }
-  const parsed = await parseInput(file, purpose, audioMode, onProgress, signal);
-  parsedInputCache.set(fileId, parsed);
+  const parsed = await parseInput(file, purpose, audioMode, onProgress, signal, allowLeadingEmptyEdit);
+  parsedInputCache.set(cacheKey, parsed);
   return parsed;
 }
 
@@ -1406,6 +1483,7 @@ async function parseInput(
   audioMode: VideoAudioMode | "hybrid",
   onProgress?: (logicalPosition: number) => void,
   signal?: AbortSignal,
+  allowLeadingEmptyEdit = false,
 ): Promise<ParsedInput> {
   if (!file.size) throw reasonError("NOT_ISO_BMFF");
   const parser = createFile(false) as ISOFile<unknown, unknown>;
@@ -1438,7 +1516,7 @@ async function parseInput(
   if (info.isFragmented) throw reasonError("FRAGMENTED_INPUT");
   const videoTrack = info.videoTracks[0];
   if (!videoTrack) throw reasonError("VIDEO_TRACK_UNAVAILABLE");
-  const video = parseTrack(parser, videoTrack);
+  const video = parseTrack(parser, videoTrack, info.timescale, allowLeadingEmptyEdit);
   const videoEntry = firstSampleEntry(videoTrack, parser);
   const codec = classifyVideoCodec(videoTrack.codec);
   if (!codec) throw reasonError("VIDEO_CODEC_UNSUPPORTED");
@@ -1480,7 +1558,7 @@ async function parseInput(
       if (!audioTrack.codec.startsWith("mp4a.40.")) {
         audioReasonCode = "AUDIO_CODEC_UNSUPPORTED";
       } else {
-        audio = parseTrack(parser, audioTrack);
+        audio = parseTrack(parser, audioTrack, info.timescale, allowLeadingEmptyEdit);
         const audioEntry = firstSampleEntry(audioTrack, parser);
         if (audioEntry.type !== "mp4a") {
           audioReasonCode = "AUDIO_CODEC_UNSUPPORTED";
@@ -1576,10 +1654,15 @@ async function parseHybridAudio(file: File, signal?: AbortSignal): Promise<Hybri
   };
 }
 
-function parseTrack(parser: ISOFile<unknown, unknown>, track: Track): ParsedTrack {
+function parseTrack(
+  parser: ISOFile<unknown, unknown>,
+  track: Track,
+  movieTimescale = 1000,
+  allowLeadingEmptyEdit = false,
+): ParsedTrack {
   const sourceSamples = parser.getTrackSamplesInfo(track.id);
   if (!sourceSamples.length) throw reasonError("SAMPLE_TABLE_UNAVAILABLE");
-  const mediaTimeOffsetSeconds = simpleMediaTimeOffset(track);
+  const mediaTimeOffsetSeconds = simpleMediaTimeOffset(track, movieTimescale, allowLeadingEmptyEdit);
   const samples = sourceSamples.map(normalizeSample);
   const firstDescriptionIndex = sourceSamples[0].description_index;
   if (sourceSamples.some((sample) => sample.description_index !== firstDescriptionIndex)) {
@@ -1611,9 +1694,24 @@ function normalizeSample(sample: Sample): VideoStreamSampleInfo {
   };
 }
 
-function simpleMediaTimeOffset(track: Track) {
+function simpleMediaTimeOffset(track: Track, movieTimescale = 1000, allowLeadingEmptyEdit = false) {
   const edits = (track.edits || []) as TrackEditLike[];
   if (!edits.length) return 0;
+  if (
+    allowLeadingEmptyEdit
+    && edits.length === 2
+    && edits[0].media_time === -1
+    && Number.isFinite(edits[0].segment_duration)
+    && edits[0].segment_duration! > 0
+    && Number.isFinite(movieTimescale)
+    && movieTimescale > 0
+    && Number.isFinite(edits[1].media_time)
+    && edits[1].media_time! >= 0
+    && (edits[1].media_rate_integer ?? 1) === 1
+    && (edits[1].media_rate_fraction ?? 0) === 0
+  ) {
+    return edits[1].media_time! / track.timescale - edits[0].segment_duration! / movieTimescale;
+  }
   if (edits.length !== 1) throw reasonError("EDIT_LIST_UNSUPPORTED");
   const edit = edits[0];
   if (!Number.isFinite(edit.media_time) || edit.media_time! < 0

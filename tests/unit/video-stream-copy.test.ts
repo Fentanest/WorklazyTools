@@ -83,6 +83,7 @@ test("copied audio locks each concatenated range to the frame-grid video end", (
     samples: audioSamples.filter((audioSample) => audioSample.dts / audioSample.timescale >= range.start - 1e-9),
     mediaTimeOffsetSeconds: 0,
     startSeconds: range.start,
+    endSeconds: range.end,
   }));
   const plans = planCopiedAudioSamples(sources, quantized);
   assert.equal(plans.length, 12);
@@ -100,6 +101,73 @@ test("copied audio locks each concatenated range to the frame-grid video end", (
     Math.abs(audioEndMicroseconds - videoEndMicroseconds) <= 10_700,
     `audio end ${audioEndMicroseconds} vs video end ${videoEndMicroseconds}`,
   );
+});
+
+test("copied audio aligns each merged file to its quantized video start and drops samples past segment end", () => {
+  const makeAudio = (durationSeconds: number, leadSeconds = 0): VideoStreamSampleInfo[] => {
+    const startOffsetTicks = Math.round(leadSeconds * 48_000);
+    const count = Math.floor(Math.max(0, durationSeconds - leadSeconds) * 48_000 / 1024);
+    return Array.from({ length: count }, (_, index) => ({
+      number: index,
+      offset: index * 100,
+      size: 100,
+      dts: startOffsetTicks + index * 1024,
+      cts: startOffsetTicks + index * 1024,
+      duration: 1024,
+      timescale: 48_000,
+      isSync: true,
+    }));
+  };
+
+  // D1 case 1: file a (8s video, 7.5s audio) + file b (8s video trimmed to 4s).
+  const fileASamples = makeAudio(7.5);
+  const fileBSamples = makeAudio(8.0);
+  const rangesAB = [{ start: 0, end: 8 }, { start: 0, end: 4 }];
+  const quantizedAB = quantizeRangesToFrameGrid(rangesAB, 30);
+  const plansAB = planCopiedAudioSamples([
+    { samples: fileASamples, mediaTimeOffsetSeconds: 0, startSeconds: 0, endSeconds: 8 },
+    { samples: fileBSamples, mediaTimeOffsetSeconds: 0, startSeconds: 0, endSeconds: 4 },
+  ], quantizedAB);
+  assert.equal(plansAB[1][0].timestampMicroseconds, 8_000_000, "second file audio must align to 8.0s, not 7.5s");
+  const tone030Index = Math.round(0.3 * 48_000 / 1024);
+  const tone030Placement = plansAB[1].find((item) => item.sample.number === tone030Index);
+  assert.ok(tone030Placement, "0.3s sample in file b must be present");
+  assert.ok(
+    Math.abs(tone030Placement.timestampMicroseconds - 8_300_000) <= 21_334,
+    `0.3s sample placed at ${tone030Placement.timestampMicroseconds}us instead of ~8.30s`,
+  );
+  const cut430Index = Math.round(4.3 * 48_000 / 1024);
+  assert.equal(
+    plansAB[1].some((item) => item.sample.number >= cut430Index),
+    false,
+    "samples past 4.0s trim end must not be included",
+  );
+  assert.equal(
+    plansAB[1].every((item) => item.sample.cts / item.sample.timescale < 4.0 - 1e-9),
+    true,
+  );
+
+  // D1 case 2: six 3s files each with 2.93s audio (0.07s shorter) must not accumulate drift.
+  const sixRanges = Array.from({ length: 6 }, () => ({ start: 0, end: 3 }));
+  const sixQuantized = quantizeRangesToFrameGrid(sixRanges, 30);
+  const sixPlans = planCopiedAudioSamples(
+    sixRanges.map(() => ({ samples: makeAudio(2.93), mediaTimeOffsetSeconds: 0, startSeconds: 0, endSeconds: 3 })),
+    sixQuantized,
+  );
+  const sixthTone = sixPlans[5].find((item) => item.sample.number === tone030Index);
+  assert.ok(sixthTone);
+  assert.ok(
+    Math.abs(sixthTone.timestampMicroseconds - 15_300_000) <= 21_334,
+    `sixth file 0.3s sample placed at ${sixthTone.timestampMicroseconds}us instead of ~15.30s`,
+  );
+
+  // Leading silence in a merged file is preserved rather than pulled to 0.
+  const leadPlans = planCopiedAudioSamples([
+    { samples: makeAudio(3.0, 0.3), mediaTimeOffsetSeconds: 0, startSeconds: 0, endSeconds: 3 },
+    { samples: makeAudio(3.0, 0.2), mediaTimeOffsetSeconds: 0, startSeconds: 0, endSeconds: 3 },
+  ], quantizeRangesToFrameGrid([{ start: 0, end: 3 }, { start: 0, end: 3 }], 30));
+  assert.ok(Math.abs(leadPlans[0][0].timestampMicroseconds - 300_000) <= 1_000);
+  assert.ok(Math.abs(leadPlans[1][0].timestampMicroseconds - 3_200_000) <= 1_000);
 });
 
 function sample(number: number, dts: number, cts: number, isSync: boolean): VideoStreamSampleInfo {

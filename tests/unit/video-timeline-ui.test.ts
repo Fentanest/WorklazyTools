@@ -1017,3 +1017,156 @@ test("VideoTimeline numeric inputs defer clamping until Enter or blur and restor
 
   await act(async () => root.unmount());
 }));
+
+test("Wave B merged output converts per-file silent video to mute ranges and preserves per-file mask styles", () => {
+  const silentFirst = waveBItem({
+    id: "silent-1",
+    file: new File(["video"], "first.mp4", { type: "video/mp4" }),
+    url: "blob:first",
+    duration: 8,
+    start: 0,
+    end: 8,
+    segments: [{ id: "s1", start: 0, end: 8 }],
+    editMode: "keep",
+    trackTarget: "video",
+  });
+  const normalSecond = waveBItem({
+    id: "normal-2",
+    file: new File(["video"], "second.mp4", { type: "video/mp4" }),
+    url: "blob:second",
+    duration: 8,
+    start: 0,
+    end: 8,
+    segments: [{ id: "s2", start: 0, end: 8 }],
+    editMode: "keep",
+    trackTarget: "both",
+  });
+  const mergedSilent = buildWaveBOutputPlan({
+    items: [silentFirst, normalSecond],
+    groups: [{ group: 1, items: [silentFirst, normalSecond] }],
+    groupSettings: { 1: { sync: false, outputMode: "concat" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.equal(mergedSilent.jobs.length, 1);
+  assert.equal(mergedSilent.jobs[0].audioModeOverride, undefined);
+  assert.deepEqual(mergedSilent.jobs[0].audioMaskRanges, [{ start: 0, end: 8 }]);
+  assert.equal(mergedSilent.jobs[0].audioMaskStyle, "mute");
+
+  const freezeFirst = waveBItem({
+    id: "freeze-1",
+    duration: 6,
+    start: 0,
+    end: 6,
+    segments: [{ id: "f1", start: 1, end: 2 }],
+    editMode: "remove",
+    trackTarget: "video",
+    videoMaskStyle: "freeze",
+  });
+  const blackoutSecond = waveBItem({
+    id: "blackout-2",
+    file: new File(["video"], "b.mp4", { type: "video/mp4" }),
+    url: "blob:b",
+    duration: 6,
+    start: 0,
+    end: 6,
+    segments: [{ id: "b1", start: 2, end: 3 }],
+    editMode: "remove",
+    trackTarget: "video",
+    videoMaskStyle: "blackout",
+  });
+  const mergedStyles = buildWaveBOutputPlan({
+    items: [freezeFirst, blackoutSecond],
+    groups: [{ group: 1, items: [freezeFirst, blackoutSecond] }],
+    groupSettings: { 1: { sync: false, outputMode: "concat" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.deepEqual(mergedStyles.jobs[0].videoMaskRanges, [
+    { start: 1, end: 2, style: "freeze" },
+    { start: 8, end: 9, style: "blackout" },
+  ]);
+
+  const bleepSecond = waveBItem({
+    id: "bleep-2",
+    file: new File(["video"], "c.mp4", { type: "video/mp4" }),
+    url: "blob:c",
+    duration: 6,
+    start: 0,
+    end: 6,
+    segments: [{ id: "c1", start: 2, end: 3 }],
+    editMode: "remove",
+    trackTarget: "audio",
+    audioMaskStyle: "bleep",
+  });
+  const mergedMixedAudio = buildWaveBOutputPlan({
+    items: [silentFirst, bleepSecond],
+    groups: [{ group: 1, items: [silentFirst, bleepSecond] }],
+    groupSettings: { 1: { sync: false, outputMode: "concat" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.deepEqual(mergedMixedAudio.jobs[0].audioMaskRanges, [
+    { start: 0, end: 8, style: "mute" },
+    { start: 10, end: 11, style: "bleep" },
+  ]);
+});
+
+test("VideoLivePreviewPlayer stops seeking once video.currentTime is within 1ms rounding tolerance", () => withDom(async (dom, doc) => {
+  dom.window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+  dom.window.HTMLMediaElement.prototype.pause = () => {};
+  let storedTime = 0;
+  let seekCount = 0;
+  Object.defineProperty(dom.window.HTMLMediaElement.prototype, "currentTime", {
+    configurable: true,
+    get: () => storedTime,
+    set: (value: number) => {
+      seekCount += 1;
+      // Mirror Chrome's microsecond truncation of floating-point seek targets.
+      storedTime = Math.floor(value * 1_000_000) / 1_000_000;
+    },
+  });
+  const root = createRoot(doc.getElementById("root")!);
+  await act(async () => root.render(React.createElement(VideoLivePreviewPlayer, {
+    language: "ko",
+    videoUrl: "blob:loop-check",
+    duration: 8,
+    segments: [{ id: "s1", start: 0.45074746123, end: 4 }],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    previewEdited: true,
+  })));
+  const video = doc.querySelector("video")!;
+  assert.equal(video === null, false);
+  assert.equal(seekCount, 1);
+  assert.equal(storedTime, 0.450747);
+
+  for (let i = 0; i < 5; i += 1) {
+    await act(async () => {
+      video.dispatchEvent(new dom.window.Event("timeupdate", { bubbles: true }));
+    });
+  }
+  assert.equal(seekCount, 1, "quantized currentTime within 1ms must not trigger a seek loop");
+
+  await act(async () => root.unmount());
+}));
