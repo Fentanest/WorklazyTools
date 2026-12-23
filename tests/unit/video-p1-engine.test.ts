@@ -20,13 +20,20 @@ import {
   ContinuousAudioResampler,
 } from "../../src/features/video-studio/videoAudioResampler.ts";
 import {
+  appendVideoEncodeAudioArguments,
   buildVideoMaskFilterGraph,
   createBlackoutDrawboxFilter,
+  createGifConcatSegmentFilter,
   createGifFilter,
+  createVideoConcatFinalArguments,
+  createVideoMaskFilter,
   isSmartBitratePreset,
+  isVideoInputTrimmed,
   parseFfmpegFrameRateFromLogs,
   resolveSmartVideoBitrate,
   resolveSmartVideoBitrateMbps,
+  shouldCopyVideoAudio,
+  shouldUsePcmConcatAudio,
   VIDEO_MASK_AUDIO_COPY_ARGS,
 } from "../../src/features/video-studio/videoEncoding.ts";
 import { decideVideoProcessingRoute } from "../../src/features/video-studio/videoRouting.ts";
@@ -359,7 +366,8 @@ test("GIF and FFmpeg video mask filters freeze the preceding frame when start > 
     undefined,
     4,
   );
-  assert.match(blackout, /fps=12,scale=min\(720\\,iw\):-2:flags=lanczos,drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='between\(t,1\.000000,2\.000000\)'/);
+  assert.match(blackout, /drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='between\(t,1\.000000,2\.000000\)',fps=12,scale=min\(720\\,iw\):-2:flags=lanczos/);
+  assert.ok(blackout.indexOf("drawbox=") < blackout.indexOf("fps=12"), "GIF blackout drawbox must run before fps=");
   assert.match(blackout, /split\[s0\]\[s1\];\[s0\]palettegen=max_colors=192\[p\];\[s1\]\[p\]paletteuse=dither=sierra2_4a/);
 
   const freeze = createGifFilter(
@@ -807,6 +815,209 @@ test("E2 ContinuousAudioResampler resamples 240s 44.1kHz -> 48kHz across 10,000+
   const sameOut = same.push([new Float32Array(512).fill(0.25), new Float32Array(512).fill(-0.25)], 512);
   assert.equal(sameOut?.numberOfFrames, 512);
   assert.equal(same.flush(), undefined);
+});
+
+test("F1 FFmpeg trimmed/concat/masked video re-encode never uses -c:a copy and excludes deleted audio packets", () => {
+  const mkvCopyAudioTask: Extract<VideoTask, { kind: "encode" }> = {
+    ...encodeTask,
+    container: "mkv",
+    bitrate: "smart-standard",
+    audioMode: "copy",
+    audioBitrate: "192k",
+    audioSampleRate: "source",
+  };
+  const untrimmed = { start: 0, end: 8, duration: 8 };
+  const trimmedStart = { start: 5, end: 8, duration: 8 };
+  const trimmedEnd = { start: 0, end: 3, duration: 8 };
+
+  assert.equal(isVideoInputTrimmed(untrimmed), false);
+  assert.equal(isVideoInputTrimmed(trimmedStart), true);
+  assert.equal(isVideoInputTrimmed(trimmedEnd), true);
+
+  assert.equal(shouldCopyVideoAudio(mkvCopyAudioTask, untrimmed, false), true);
+  assert.equal(shouldCopyVideoAudio(mkvCopyAudioTask, trimmedStart, false), false);
+  assert.equal(shouldCopyVideoAudio(mkvCopyAudioTask, trimmedEnd, false), false);
+  assert.equal(shouldCopyVideoAudio(mkvCopyAudioTask, untrimmed, true), false);
+
+  const untrimmedArgs: string[] = [];
+  appendVideoEncodeAudioArguments(untrimmedArgs, mkvCopyAudioTask, untrimmed, false);
+  assert.deepEqual(untrimmedArgs, ["-map", "0:a:0?", "-c:a", "copy"]);
+
+  const trimmedArgs: string[] = [];
+  appendVideoEncodeAudioArguments(trimmedArgs, mkvCopyAudioTask, trimmedStart, false);
+  assert.equal(trimmedArgs.includes("copy"), false);
+  assert.equal(trimmedArgs[trimmedArgs.indexOf("-c:a") + 1], "aac");
+  assert.equal(trimmedArgs[trimmedArgs.indexOf("-af") + 1], "aresample=async=1:first_pts=0");
+  assert.equal(trimmedArgs[trimmedArgs.indexOf("-map") + 1], "0:a:0?");
+
+  const concatArgs: string[] = [];
+  appendVideoEncodeAudioArguments(concatArgs, mkvCopyAudioTask, untrimmed, true);
+  assert.equal(concatArgs.includes("copy"), false);
+  assert.equal(concatArgs[concatArgs.indexOf("-c:a") + 1], "pcm_s16le");
+  assert.equal(concatArgs[concatArgs.indexOf("-af") + 1], "aresample=48000:async=1:first_pts=0");
+  assert.equal(concatArgs[concatArgs.indexOf("-ar") + 1], "48000");
+  assert.equal(concatArgs[concatArgs.indexOf("-ac") + 1], "2");
+  assert.equal(shouldUsePcmConcatAudio(mkvCopyAudioTask), true);
+  const finalMkvArgs = createVideoConcatFinalArguments("list.txt", mkvCopyAudioTask, "out.mkv", true);
+  assert.equal(finalMkvArgs[finalMkvArgs.indexOf("-c:v") + 1], "copy");
+  assert.equal(finalMkvArgs[finalMkvArgs.indexOf("-c:a") + 1], "aac");
+  assert.equal(finalMkvArgs[finalMkvArgs.indexOf("-ar") + 1], "48000");
+  assert.equal(finalMkvArgs[finalMkvArgs.indexOf("-ac") + 1], "2");
+
+  const removeArgs: string[] = [];
+  appendVideoEncodeAudioArguments(removeArgs, { ...mkvCopyAudioTask, audioMode: "remove" }, trimmedStart, true);
+  assert.deepEqual(removeArgs, ["-an"]);
+  assert.equal(shouldUsePcmConcatAudio({ ...mkvCopyAudioTask, audioMode: "remove" }), false);
+
+  const webmArgs: string[] = [];
+  appendVideoEncodeAudioArguments(webmArgs, { ...mkvCopyAudioTask, container: "webm", codec: "vp9" }, untrimmed, false);
+  assert.equal(webmArgs[webmArgs.indexOf("-c:a") + 1], "libopus");
+
+  // Real ffmpeg verification: 8s long-GOP (-g 240) delayed-audio source with tone ONLY in deleted 3.2..4.8s.
+  const fixtureDir = mkdtempSync(join(tmpdir(), "video-p1-f1-trim-"));
+  try {
+    const delayedSrc = join(fixtureDir, "delayed-long-gop.mp4");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=30:duration=8",
+      "-itsoffset", "0.578", "-f", "lavfi", "-i", "aevalsrc='if(between(t,2.622,4.222),0.5*sin(2*PI*1000*t),0)':s=48000:d=7.422",
+      "-map", "0:v:0", "-map", "1:a:0",
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+      "-g", "240", "-keyint_min", "240", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+      delayedSrc,
+    ]);
+    for (const container of ["mkv", "mp4"] as const) {
+      const task: Extract<VideoTask, { kind: "encode" }> = { ...mkvCopyAudioTask, container };
+      const seg0 = join(fixtureDir, `seg0-${container}.mov`);
+      const seg1 = join(fixtureDir, `seg1-${container}.mov`);
+      const listPath = join(fixtureDir, `list-${container}.txt`);
+      const outPath = join(fixtureDir, `out.${container}`);
+      const seg0Audio: string[] = [];
+      const seg1Audio: string[] = [];
+      appendVideoEncodeAudioArguments(seg0Audio, task, trimmedEnd, true);
+      appendVideoEncodeAudioArguments(seg1Audio, task, trimmedStart, true);
+      execFileSync("ffmpeg", [
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", "0.000", "-i", delayedSrc, "-t", "3.000",
+        "-map", "0:v:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        ...seg0Audio, seg0,
+      ]);
+      execFileSync("ffmpeg", [
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", "5.000", "-i", delayedSrc, "-t", "3.000",
+        "-map", "0:v:0", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+        ...seg1Audio, seg1,
+      ]);
+      execFileSync("sh", ["-c", `printf "file '%s'\nfile '%s'\n" "$1" "$2" > "$3"`, "_", seg0, seg1, listPath]);
+      execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", ...createVideoConcatFinalArguments(listPath, task, outPath, true)]);
+      const rawPcm = spawnSync("ffmpeg", [
+        "-hide_banner", "-loglevel", "error", "-i", outPath, "-vn", "-ac", "1", "-ar", "48000", "-f", "f32le", "-acodec", "pcm_f32le", "-",
+      ], { maxBuffer: 32 * 1024 * 1024 });
+      assert.equal(rawPcm.status, 0);
+      const samples = new Float32Array(rawPcm.stdout.buffer, rawPcm.stdout.byteOffset, Math.floor(rawPcm.stdout.byteLength / 4));
+      let maxAbs = 0;
+      for (let i = 0; i < samples.length; i += 1) {
+        const value = Math.abs(samples[i]);
+        if (value > maxAbs) maxAbs = value;
+      }
+      assert.ok(maxAbs < 1e-3, `${container}: deleted audio leaked into raw PCM (maxAbs=${maxAbs})`);
+    }
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
+});
+
+test("F2 GIF single/concat and mixed-fps MKV filters apply video masks strictly before fps= resampling", () => {
+  const singleGif = createGifFilter(
+    { kind: "gif", fps: 12, width: 720, videoMaskRanges: [{ start: 2.03, end: 3.04 }], videoMaskStyle: "blackout" },
+    undefined,
+    5,
+  );
+  assert.ok(singleGif.includes("drawbox=") && singleGif.includes("fps=12"));
+  assert.ok(singleGif.indexOf("drawbox=") < singleGif.indexOf("fps=12"), `single GIF: ${singleGif}`);
+
+  const concatGifBlackout = createGifConcatSegmentFilter(
+    { kind: "gif", fps: 12, width: 480, videoMaskRanges: [{ start: 2.03, end: 3.04 }], videoMaskStyle: "blackout" },
+    320,
+    180,
+    5,
+  );
+  assert.equal(concatGifBlackout.kind, "vf");
+  assert.ok(concatGifBlackout.filter.indexOf("drawbox=") < concatGifBlackout.filter.indexOf("fps=12"), `concat GIF blackout: ${concatGifBlackout.filter}`);
+
+  const concatGifFreeze = createGifConcatSegmentFilter(
+    { kind: "gif", fps: 12, width: 480, videoMaskRanges: [{ start: 2.03, end: 3.04 }], videoMaskStyle: "freeze" },
+    320,
+    180,
+    5,
+  );
+  assert.equal(concatGifFreeze.kind, "filter_complex");
+  assert.ok(concatGifFreeze.filter.indexOf("tpad=") < concatGifFreeze.filter.indexOf("fps=12"), `concat GIF freeze: ${concatGifFreeze.filter}`);
+
+  const mkvBlackout = createVideoMaskFilter(
+    [{ start: 2.04, end: 3.04 }],
+    "blackout",
+    5,
+    "scale=320:180:force_original_aspect_ratio=decrease:flags=lanczos,pad=320:180:(ow-iw)/2:(oh-ih)/2,setsar=1",
+    30,
+  );
+  assert.equal(mkvBlackout.kind, "vf");
+  assert.ok(mkvBlackout.filter.indexOf("drawbox=") < mkvBlackout.filter.indexOf("fps=30"), `MKV blackout: ${mkvBlackout.filter}`);
+
+  const mkvFreeze = createVideoMaskFilter(
+    [{ start: 2.04, end: 3.04 }],
+    "freeze",
+    5,
+    "scale=320:180:force_original_aspect_ratio=decrease:flags=lanczos,pad=320:180:(ow-iw)/2:(oh-ih)/2,setsar=1",
+    30,
+  );
+  assert.equal(mkvFreeze.kind, "filter_complex");
+  assert.ok(mkvFreeze.filter.indexOf("tpad=") < mkvFreeze.filter.indexOf("fps=30"), `MKV freeze: ${mkvFreeze.filter}`);
+
+  // Real ffmpeg verification: scene switches to lum=109 at 2.0333s (30fps) / 2.0417s (24fps) -> 0 exposed frames.
+  const fixtureDir = mkdtempSync(join(tmpdir(), "video-p1-f2-fps-"));
+  try {
+    const src30 = join(fixtureDir, "src30.mp4");
+    const src24 = join(fixtureDir, "src24.mp4");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "color=c=black:s=160x90:r=30:d=5,geq=lum='if(lt(N,61),38,if(lt(N,92),109,180))':cb=128:cr=128",
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p",
+      src30,
+    ]);
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "color=c=black:s=160x90:r=24:d=5,geq=lum='if(lt(N,49),38,if(lt(N,73),109,180))':cb=128:cr=128",
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p",
+      src24,
+    ]);
+
+    const gifOut = join(fixtureDir, "single.gif");
+    execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-i", src30, "-filter_complex", singleGif, "-loop", "0", gifOut]);
+
+    const gifSegOut = join(fixtureDir, "concat-seg.mp4");
+    execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-i", src30, "-an", "-vf", concatGifBlackout.filter, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", gifSegOut]);
+
+    const mkvOut = join(fixtureDir, "mixed.mkv");
+    execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", "-i", src24, "-an", "-vf", mkvBlackout.filter, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", mkvOut]);
+
+    for (const outPath of [gifOut, gifSegOut, mkvOut]) {
+      const probe = spawnSync("ffmpeg", [
+        "-hide_banner", "-nostats", "-loglevel", "error",
+        "-i", outPath, "-an", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+        "-f", "null", "-",
+      ], { encoding: "utf8" });
+      assert.equal(probe.status, 0, probe.stderr);
+      const values = [...`${probe.stdout ?? ""}\n${probe.stderr ?? ""}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)]
+        .map((match) => Number(match[1]));
+      assert.ok(values.length > 0, `YAVG missing for ${outPath}`);
+      const exposed = values.filter((value) => value >= 80 && value <= 140);
+      assert.equal(exposed.length, 0, `${outPath}: exposed hidden scene frames (${exposed.join(", ")})`);
+    }
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
 });
 
 function volumeStats(file: string, start: number, end: number) {

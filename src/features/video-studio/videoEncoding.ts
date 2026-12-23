@@ -78,7 +78,7 @@ export function createGifFilter(
     return `fps=${task.fps},${scale},split[s0][s1];[s0]palettegen=max_colors=192[p];[s1][p]paletteuse=dither=sierra2_4a`;
   }
   if (masks.every((range) => range.style === "blackout")) {
-    return `fps=${task.fps},${scale},${createBlackoutDrawboxFilter(masks)},split[s0][s1];[s0]palettegen=max_colors=192[p];[s1][p]paletteuse=dither=sierra2_4a`;
+    return `${createBlackoutDrawboxFilter(masks)},fps=${task.fps},${scale},split[s0][s1];[s0]palettegen=max_colors=192[p];[s1][p]paletteuse=dither=sierra2_4a`;
   }
   const filters = [
     buildVideoMaskFilterGraph(masks, defaultStyle, duration!, "[0:v:0]", "[vout]"),
@@ -217,6 +217,143 @@ export function createBlackoutDrawboxFilter(ranges: readonly Pick<VideoTimeRange
     .join("+") || "0";
   const maskFilter = `drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='${enable}'`;
   return baseFilter ? `${baseFilter},${maskFilter}` : maskFilter;
+}
+
+export function createGifConcatSegmentFilter(
+  task: Extract<VideoTask, { kind: "gif" }>,
+  width: number,
+  height: number,
+  duration: number,
+): { kind: "vf" | "filter_complex"; filter: string } {
+  const scalePad = `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1`;
+  const defaultStyle = task.videoMaskStyle ?? "blackout";
+  const masks = task.videoMaskRanges?.length ? normalizeVideoMaskRanges(task.videoMaskRanges, duration, defaultStyle) : [];
+  if (!masks.length) {
+    return { kind: "vf", filter: `fps=${task.fps},${scalePad}` };
+  }
+  if (masks.every((range) => range.style === "blackout")) {
+    return { kind: "vf", filter: `${createBlackoutDrawboxFilter(masks)},fps=${task.fps},${scalePad}` };
+  }
+  const filter = [
+    `[0:v:0]${scalePad}[vbase]`,
+    buildVideoMaskFilterGraph(masks, defaultStyle, duration, "[vbase]", "[vmasked]"),
+    `[vmasked]fps=${task.fps}[vout]`,
+  ].join(";");
+  return { kind: "filter_complex", filter };
+}
+
+export function createVideoMaskFilter(
+  ranges: readonly VideoMaskRange[],
+  defaultStyle: VideoMaskStyle,
+  duration: number,
+  spatialBaseFilter: string,
+  concatFrameRate?: number,
+): { kind: "vf" | "filter_complex"; filter: string } {
+  const masks = normalizeVideoMaskRanges(ranges, duration, defaultStyle);
+  const postFps = concatFrameRate && Number.isFinite(concatFrameRate) && concatFrameRate > 0
+    ? `fps=${concatFrameRate}`
+    : "";
+  if (masks.every((range) => range.style === "blackout")) {
+    const masked = createBlackoutDrawboxFilter(masks, spatialBaseFilter);
+    return { kind: "vf", filter: postFps ? `${masked},${postFps}` : masked };
+  }
+  const maskInputFilter = spatialBaseFilter || "scale=iw:ih";
+  const maskOutputLabel = postFps ? "[vmasked]" : "[vout]";
+  const filters = [
+    `[0:v:0]${maskInputFilter}[vbase]`,
+    buildVideoMaskFilterGraph(masks, defaultStyle, duration, "[vbase]", maskOutputLabel),
+    ...(postFps ? [`[vmasked]${postFps}[vout]`] : []),
+  ];
+  return { kind: "filter_complex", filter: filters.join(";") };
+}
+
+export function isVideoInputTrimmed(input: { start: number; end: number; duration: number }) {
+  return input.start > 1e-3 || input.end < input.duration - 1e-3;
+}
+
+export function shouldCopyVideoAudio(
+  task: Extract<VideoTask, { kind: "encode" }>,
+  input: { start: number; end: number; duration: number },
+  normalizeForConcat = false,
+) {
+  return task.audioMode === "copy"
+    && task.container !== "webm"
+    && !normalizeForConcat
+    && !isVideoInputTrimmed(input);
+}
+
+export function appendVideoEncodeAudioArguments(
+  args: string[],
+  task: Extract<VideoTask, { kind: "encode" }>,
+  input: { start: number; end: number; duration: number },
+  normalizeForConcat = false,
+) {
+  if (task.audioMode === "remove") {
+    args.push("-an");
+    return;
+  }
+  if (shouldCopyVideoAudio(task, input, normalizeForConcat)) {
+    args.push(...VIDEO_MASK_AUDIO_COPY_ARGS);
+    return;
+  }
+  if (normalizeForConcat) {
+    // Emit zero-priming lossless PCM per concat segment so final concat encodes AAC/Opus once without per-segment priming drift.
+    args.push(
+      "-map", "0:a:0?",
+      "-af", "aresample=48000:async=1:first_pts=0",
+      "-c:a", "pcm_s16le",
+      "-ar", "48000",
+      "-ac", "2",
+    );
+    return;
+  }
+  const audioCodec = task.container === "webm" ? "opus" : "aac";
+  const audioBitrate = task.audioBitrate || "192k";
+  const sampleRate = resolveAudioSampleRate(task.audioSampleRate, audioCodec);
+  const aresample = sampleRate === "source"
+    ? "aresample=async=1:first_pts=0"
+    : `aresample=${sampleRate}:async=1:first_pts=0`;
+  args.push(
+    "-map", "0:a:0?",
+    "-af", aresample,
+    "-c:a", audioCodec === "opus" ? "libopus" : "aac",
+    "-b:a", audioBitrate,
+  );
+  if (sampleRate !== "source") args.push("-ar", String(sampleRate));
+}
+
+export function shouldUsePcmConcatAudio(task: VideoTask): task is Extract<VideoTask, { kind: "encode" }> {
+  return task.kind === "encode"
+    && task.audioMode !== "remove"
+    && (task.bitrate !== "copy" || Boolean(task.videoMaskRanges?.length) || Boolean(task.audioMaskRanges?.length));
+}
+
+export function createVideoConcatFinalArguments(
+  listName: string,
+  task: Extract<VideoTask, { kind: "encode" }>,
+  outputName: string,
+  usePcmConcatAudio: boolean,
+) {
+  const args = ["-f", "concat", "-safe", "0", "-i", listName];
+  if (usePcmConcatAudio) {
+    const audioCodec = task.container === "webm" ? "opus" : "aac";
+    const audioBitrate = task.audioBitrate || "192k";
+    args.push(
+      "-map", "0:v:0",
+      "-c:v", "copy",
+      "-map", "0:a:0?",
+      "-c:a", audioCodec === "opus" ? "libopus" : "aac",
+      "-b:a", audioBitrate,
+      "-ar", "48000",
+      "-ac", "2",
+    );
+    if (task.codec === "hevc" && task.container === "mp4") args.push("-tag:v", "hvc1");
+  } else {
+    args.push("-c", "copy");
+  }
+  if (task.container === "mp4") args.push("-movflags", "+faststart");
+  args.push(outputName);
+  return args;
 }
 
 export const VIDEO_MASK_AUDIO_COPY_ARGS = ["-map", "0:a:0?", "-c:a", "copy"] as const;

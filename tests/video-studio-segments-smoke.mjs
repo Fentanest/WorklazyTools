@@ -45,6 +45,11 @@ const auditFixtures = {
   e1TwelveLead: path.join(auditFixtureDirectory, "e1-twelve-lead.mp4"),
   e1SilentSecond: path.join(auditFixtureDirectory, "e1-silent-second.mp4"),
   e2Source441k: path.join(auditFixtureDirectory, "e2-source-441k-150s.mp4"),
+  f1LongGop: path.join(auditFixtureDirectory, "f1-long-gop.mp4"),
+  f1LongGopDelayed: path.join(auditFixtureDirectory, "f1-long-gop-delayed.mp4"),
+  f2Scene30: path.join(auditFixtureDirectory, "f2-scene-30.mp4"),
+  f2Scene24: path.join(auditFixtureDirectory, "f2-scene-24.mp4"),
+  f2Lead401Dark: path.join(auditFixtureDirectory, "f2-lead-401-dark.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -122,6 +127,11 @@ try {
   await generateSimpleFixture(auditFixtures.e1TwelveLead, { duration: 20 });
   await generateSimpleFixture(auditFixtures.e1SilentSecond, { duration: 4 });
   await generateLong441kToneFixture(auditFixtures.e2Source441k, { duration: 150 });
+  await generateLongGopDeletedToneFixture(auditFixtures.f1LongGop, { duration: 8, audioDelaySeconds: 0 });
+  await generateLongGopDeletedToneFixture(auditFixtures.f1LongGopDelayed, { duration: 8, audioDelaySeconds: 0.578 });
+  await generateF2SceneSwitchFixture(auditFixtures.f2Scene30, { frameRate: 30, switchFrame: 61, endFrame: 92, duration: 5 });
+  await generateF2SceneSwitchFixture(auditFixtures.f2Scene24, { frameRate: 24, switchFrame: 49, endFrame: 73, duration: 5 });
+  await generateSolidLongerAudioFixture(auditFixtures.f2Lead401Dark, { videoDuration: 4.0, audioDuration: 4.01, luma: 38 });
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -761,6 +771,65 @@ async function measureFrameYAvgs(filePath, startSeconds, endSeconds) {
   return values;
 }
 
+async function measureAllFrameYAvgs(filePath) {
+  const { stdout, stderr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-i", filePath,
+    "-an",
+    "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+    "-f", "null", "-",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  const values = [...`${stdout}\n${stderr}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
+  if (!values.length) throw new Error(`all-frame signalstats YAVG missing for ${filePath}`);
+  return values;
+}
+
+async function measureRawDecodedAudio(filePath) {
+  const sampleRate = 48_000;
+  const { stdout: packetJson } = await execFileAsync("ffprobe", [
+    "-v", "error", "-select_streams", "a:0",
+    "-show_packets", "-show_entries", "packet=pts_time,dts_time,duration_time",
+    "-of", "json", filePath,
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  const packets = JSON.parse(packetJson).packets ?? [];
+  let closePackets = 0;
+  for (let index = 1; index < packets.length; index += 1) {
+    const prev = Number(packets[index - 1].pts_time);
+    const curr = Number(packets[index].pts_time);
+    if (Number.isFinite(prev) && Number.isFinite(curr) && curr - prev < 0.005) {
+      closePackets += 1;
+    }
+  }
+  // Decode every audio packet sequentially to raw PCM (without timeline async dropping/resampling).
+  const { stdout: pcmBuf } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-i", filePath,
+    "-vn", "-ac", "1", "-ar", String(sampleRate),
+    "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
+  const samples = new Float32Array(pcmBuf.buffer, pcmBuf.byteOffset, Math.floor(pcmBuf.byteLength / 4));
+  let maxAbs = 0;
+  let activeWindows = 0;
+  const windowSize = 480; // 10ms at 48kHz
+  for (let offset = 0; offset < samples.length; offset += windowSize) {
+    let windowMax = 0;
+    const end = Math.min(samples.length, offset + windowSize);
+    for (let index = offset; index < end; index += 1) {
+      const value = Math.abs(samples[index]);
+      if (value > windowMax) windowMax = value;
+      if (value > maxAbs) maxAbs = value;
+    }
+    if (windowMax > 0.02) activeWindows += 1;
+  }
+  return {
+    packetCount: packets.length,
+    closePackets,
+    decodedDurationSeconds: Number((samples.length / sampleRate).toFixed(3)),
+    maxAbs: Number(maxAbs.toFixed(6)),
+    activeSeconds: Number((activeWindows * 0.01).toFixed(3)),
+  };
+}
+
 async function measureToneOnsetSeconds(filePath, searchStartSeconds, searchDurationSeconds, threshold = 0.05) {
   const sampleRate = 48_000;
   const { stdout } = await execFileAsync("ffmpeg", [
@@ -1258,6 +1327,52 @@ async function generateLong441kToneFixture(filePath, { duration = 150 }) {
     "-g", "50", "-keyint_min", "50", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
     "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateLongGopDeletedToneFixture(filePath, { duration = 8, audioDelaySeconds = 0 }) {
+  const toneStart = (3.2 - audioDelaySeconds).toFixed(3);
+  const toneEnd = (4.8 - audioDelaySeconds).toFixed(3);
+  const audioDur = (duration - audioDelaySeconds).toFixed(3);
+  const audioArgs = audioDelaySeconds > 0
+    ? ["-itsoffset", String(audioDelaySeconds), "-f", "lavfi", "-i", `aevalsrc='if(between(t,${toneStart},${toneEnd}),0.5*sin(2*PI*1000*t),0)':s=48000:d=${audioDur}`]
+    : ["-f", "lavfi", "-i", `aevalsrc='if(between(t,${toneStart},${toneEnd}),0.5*sin(2*PI*1000*t),0)':s=48000:d=${audioDur}`];
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
+    ...audioArgs,
+    "-map", "0:v:0", "-map", "1:a:0",
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "240", "-keyint_min", "240", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateF2SceneSwitchFixture(filePath, { frameRate = 30, switchFrame = 61, endFrame = 92, duration = 5 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `color=c=black:s=320x180:r=${frameRate}:d=${duration},geq=lum='if(lt(N,${switchFrame}),38,if(lt(N,${endFrame}),109,180))':cb=128:cr=128`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+    "-g", String(frameRate), "-keyint_min", String(frameRate), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01, luma = 38 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `color=c=black:s=320x180:r=30:d=${videoDuration},geq=lum='${luma}':cb=128:cr=128`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${audioDuration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-movflags", "+faststart", filePath,
   ];
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
@@ -2255,4 +2370,165 @@ async function runAuditScenarios() {
       postMuteDb,
     };
   });
+
+  // DELTA3 Condition 1 (F1) — long-GOP (-g 240, tone only in deleted 3.2-4.8s) ripple cut 3-5s across MKV, delayed MP4, CRF MP4.
+  const verifyF1SilentCutOutput = async (output, label) => {
+    const duration = await ffprobeDuration(output.path);
+    assert.ok(Math.abs(duration - 6.0) <= 0.15, `${label} duration=${duration} expected ~6.0s`);
+    const timelineDb = await measureTimelineAudioDb(output.path, 0, Math.max(0.5, duration - 0.05));
+    assert.ok(timelineDb <= -55, `${label} timeline audio leaked: ${timelineDb} dB`);
+    const raw = await measureRawDecodedAudio(output.path);
+    assert.ok(raw.closePackets <= 2, `${label} overlapping audio packets detected: ${raw.closePackets}`);
+    assert.ok(raw.maxAbs < 0.01, `${label} deleted audio leaked into raw decoded PCM: maxAbs=${raw.maxAbs}, activeSeconds=${raw.activeSeconds}`);
+    assert.equal(raw.activeSeconds, 0, `${label} raw PCM had active deleted audio: ${raw.activeSeconds}s`);
+    const decode = await fullDecodeCheck(output.path);
+    assert.equal(decode.exitCode, 0, `${label} full decode failed: ${decode.stderr}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(duration.toFixed(3)),
+      timelineDb,
+      ...raw,
+    };
+  };
+
+  summary.audit.f1RippleCutCompatibility = {
+    mkv: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.f1LongGop], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "both");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 3, 5);
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".mkv"), `f1 mkv filename=${downloads[0].fileName}`);
+      return await verifyF1SilentCutOutput(downloads[0], "f1-mkv");
+    }),
+    delayedMp4: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.f1LongGopDelayed], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "both");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 3, 5);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".mp4"), `f1 delayed mp4 filename=${downloads[0].fileName}`);
+      return await verifyF1SilentCutOutput(downloads[0], "f1-delayed-mp4");
+    }),
+    crfMp4: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.f1LongGop], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "both");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 3, 5);
+      await auditPage.select(".video-bitrate-control select", "0");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".mp4"), `f1 crf mp4 filename=${downloads[0].fileName}`);
+      return await verifyF1SilentCutOutput(downloads[0], "f1-crf-mp4");
+    }),
+  };
+
+  // DELTA3 Condition 2 (F1) — 1.25s x 12 + 4s file MKV merge must be ~19.2s (not 22.3s).
+  await runAuditScenario("f1TwelveSegmentsMkvMerge", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.e1TwelveLead, auditFixtures.e1SilentSecond], 2);
+    await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+    await activateAuditCard(auditPage, "e1-twelve-lead.mp4");
+    await selectFirstTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 0, 1.25);
+    for (let index = 1; index < 12; index += 1) {
+      const start = 1.5 * index;
+      await seekTimelineByRuler(auditPage, start);
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, start, start + 1.25);
+    }
+    const leadSegments = await readTimelineSegments(auditPage);
+    assert.equal(leadSegments.length, 12, `f1 12seg mkv lead segment count=${leadSegments.length}`);
+    await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+    await sleep(100);
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    assert.ok(output.fileName.endsWith(".mkv"), `f1 12seg mkv filename=${output.fileName}`);
+    const duration = await ffprobeDuration(output.path);
+    assert.ok(Math.abs(duration - 19.2) <= 0.15, `f1 12seg+4s MKV duration=${duration} expected ~19.2s`);
+    const decode = await fullDecodeCheck(output.path);
+    assert.equal(decode.exitCode, 0, `f1 12seg mkv full decode failed: ${decode.stderr}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(duration.toFixed(3)),
+      fullDecodeExitCode: decode.exitCode,
+    };
+  });
+
+  // DELTA3 Condition 3 (F2) — blackout mask before fps= resampling: zero exposed frames in single GIF, merged GIF, and 30+24fps MKV.
+  const verifyF2ZeroExposedFrames = async (output, label) => {
+    const frameYs = await measureAllFrameYAvgs(output.path);
+    const exposed = frameYs.filter((value) => value >= 80 && value <= 140);
+    const blackCount = frameYs.filter((value) => value <= 18).length;
+    const afterCount = frameYs.filter((value) => value >= 155).length;
+    assert.equal(exposed.length, 0, `${label}: exposed hidden scene (~109) in ${exposed.length} frame(s): ${exposed.join(", ")}`);
+    assert.ok(blackCount >= 5, `${label}: expected blackout frames, got ${blackCount}`);
+    assert.ok(afterCount >= 5, `${label}: expected post-mask scene frames, got ${afterCount}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      totalFrames: frameYs.length,
+      exposedFrames: exposed.length,
+      blackFrames: blackCount,
+      afterFrames: afterCount,
+    };
+  };
+
+  summary.audit.f2MaskBeforeFps = {
+    singleGif: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.f2Scene30], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2.03, 3.04);
+      await auditPage.select('[data-testid="video-output-format"] select', "gif");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".gif"), `f2 single gif filename=${downloads[0].fileName}`);
+      return await verifyF2ZeroExposedFrames(downloads[0], "f2-single-gif");
+    }),
+    mergedGif: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.f2Lead401Dark, auditFixtures.f2Scene30], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await activateAuditCard(auditPage, "f2-scene-30.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2.03, 3.04);
+      await auditPage.select('[data-testid="video-output-format"] select', "gif");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".gif"), `f2 merged gif filename=${downloads[0].fileName}`);
+      return await verifyF2ZeroExposedFrames(downloads[0], "f2-merged-gif");
+    }),
+    mixedFpsMkv: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.f2Scene30, auditFixtures.f2Scene24], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await activateAuditCard(auditPage, "f2-scene-30.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2.03, 3.04);
+      await activateAuditCard(auditPage, "f2-scene-24.mp4");
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2.04, 3.04);
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".mkv"), `f2 mixed fps mkv filename=${downloads[0].fileName}`);
+      return await verifyF2ZeroExposedFrames(downloads[0], "f2-mixed-fps-mkv");
+    }),
+  };
 }
