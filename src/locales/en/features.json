@@ -2487,7 +2487,7 @@
         "checkingTrimRanges": "Checking trim ranges…",
         "theEndTimeMustBeAfterTheStart": "{{p0}}: the end time must be after the start time.",
         "videoStudio": "Video Studio",
-        "keepAddingVideosWithoutAFileCountLimit": "Keep adding videos without a file-count limit, organize them into up to 10 groups, and export individually or concatenate in order.",
+        "keepAddingVideosWithoutAFileCountLimit": "Keep adding videos without a file-count limit and organize them into up to 10 groups. Edit multiple ranges, mute audio or mask video, with files never uploaded to a server.",
         "multiThreadEncodingReady": "Multi-thread encoding ready",
         "singleThreadCompatibilityMode": "Single-thread compatibility mode",
         "aDedicatedVideoRuntimeUsesMultipleCpuCores": "Multiple CPU cores can process your videos faster.",

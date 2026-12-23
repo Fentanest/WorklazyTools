@@ -308,8 +308,15 @@ for (const route of routes) {
     if (image.size < 10_000) throw new Error(`${socialPath} is missing or unexpectedly small.`);
   }
   if (["tools/video-studio", "tools/video-studio/trim", "tools/video-studio/merge", "tools/video-studio/extract-audio"].includes(route)) {
-    if (!html.includes('name="worklazy-video-isolation"') || !html.includes('data-worklazy-video-isolation') || !html.includes('coi-serviceworker.js')) {
-      throw new Error(`${filePath} is missing the document-scoped video isolation bootstrap.`);
+    // Strategy A: Video Studio is a standard public tool page (AdSense/GA allowed)
+    // with no document-scoped COOP/COEP service worker or isolation markers.
+    if (html.includes('name="worklazy-video-isolation"') || html.includes('data-worklazy-video-isolation')
+      || html.includes("coi-serviceworker.js") || html.includes('name="worklazy-office-isolation"')
+      || html.includes('name="worklazy-excel-preserve-isolation"')) {
+      throw new Error(`${filePath} must not load the retired video isolation service worker.`);
+    }
+    if (!html.includes('name="google-adsense-account"') || !html.includes('rel="manifest"')) {
+      throw new Error(`${filePath} is missing the standard public tool head contract.`);
     }
   } else if (html.includes('data-worklazy-video-isolation')) {
     throw new Error(`${filePath} must not load the video isolation service worker.`);
@@ -701,36 +708,35 @@ for (const language of ["ko", "en"]) {
   }
 }
 if (VIDEO_STUDIO_PUBLIC) {
-const [videoIsolationWorker, videoSingleCore, videoMultiCore, videoMultiWorker] = await Promise.all([
-  fs.stat("dist/tools/video-studio/coi-serviceworker.js"),
-  fs.stat("dist/tools/video-studio/runtime/single/ffmpeg-core.wasm"),
-  fs.stat("dist/tools/video-studio/runtime/multi/ffmpeg-core.wasm"),
-  fs.stat("dist/tools/video-studio/runtime/multi/ffmpeg-core.worker.js"),
-]);
 const videoWorkerFiles = await fs.readdir("dist/tools/video-studio/workers");
-for (const language of ["ko", "en"]) {
-  const localizedVideoRoot = path.join("dist", language, "tools", "video-studio");
-  const [localizedIsolationWorker, localizedSingleCore, localizedMultiCore, localizedMultiWorker] = await Promise.all([
-    fs.stat(path.join(localizedVideoRoot, "coi-serviceworker.js")),
-    fs.stat(path.join(localizedVideoRoot, "runtime", "single", "ffmpeg-core.wasm")),
-    fs.stat(path.join(localizedVideoRoot, "runtime", "multi", "ffmpeg-core.wasm")),
-    fs.stat(path.join(localizedVideoRoot, "runtime", "multi", "ffmpeg-core.worker.js")),
-  ]);
-  const localizedVideoWorkers = await fs.readdir(path.join(localizedVideoRoot, "workers"));
-  if (localizedIsolationWorker.size < 1_000
-    || localizedSingleCore.size < 30_000_000
-    || localizedMultiCore.size < 30_000_000
-    || localizedMultiWorker.size < 1_000) {
-    throw new Error(`${language} video page is missing its document-scoped FFmpeg runtime.`);
-  }
-  if (!localizedVideoWorkers.some((name) => name.startsWith("video.worker-"))
-    || !localizedVideoWorkers.some((name) => name.startsWith("video-probe.worker-"))
-    || !localizedVideoWorkers.some((name) => name.startsWith("video-zip.worker-"))) {
-    throw new Error(`${language} video workers were emitted outside their localized document scope.`);
+for (const requiredWorker of ["video.worker-", "video-probe.worker-", "video-zip.worker-", "videoStream.worker-", "videoHybridAudio.worker-"]) {
+  if (!videoWorkerFiles.some((name) => name.startsWith(requiredWorker))) {
+    throw new Error(`Video worker is missing from the shared workers path: ${requiredWorker}`);
   }
 }
-if (videoIsolationWorker.size < 1_000 || videoSingleCore.size < 30_000_000 || videoMultiCore.size < 30_000_000 || videoMultiWorker.size < 1_000) throw new Error("Video runtime is incomplete.");
-if (!videoWorkerFiles.some((name) => name.startsWith("video.worker-")) || !videoWorkerFiles.some((name) => name.startsWith("video-probe.worker-")) || !videoWorkerFiles.some((name) => name.startsWith("video-zip.worker-"))) throw new Error("Video workers were emitted outside their isolated document scope.");
+// Strategy A: one shared worker bundle and the single-core FFmpeg runtime are shared
+// with Audio Studio. No localized runtime/worker copies or COI worker may ship.
+for (const forbidden of [
+  "dist/tools/video-studio/runtime",
+  "dist/tools/video-studio/coi-serviceworker.js",
+  "dist/vendor/video-studio",
+]) {
+  if (await fs.stat(forbidden).then(() => true, () => false)) throw new Error(`Retired video runtime duplicate remains: ${forbidden}`);
+}
+for (const language of ["ko", "en"]) {
+  const localizedVideoRoot = path.join("dist", language, "tools", "video-studio");
+  for (const forbidden of ["runtime", "workers", "coi-serviceworker.js"]) {
+    if (await fs.stat(path.join(localizedVideoRoot, forbidden)).then(() => true, () => false)) {
+      throw new Error(`${language} video page must not ship duplicated ${forbidden}.`);
+    }
+  }
+  const localizedHtml = await fs.readFile(path.join(localizedVideoRoot, "index.html"), "utf8");
+  if (!localizedHtml.includes('rel="canonical"') || !localizedHtml.includes('name="google-adsense-account"')) {
+    throw new Error(`${language} video page is missing its standard public page metadata.`);
+  }
+}
+const sharedAudioCore = await fs.stat("dist/vendor/ffmpeg-audio/single/ffmpeg-core.wasm");
+if (sharedAudioCore.size < 30_000_000) throw new Error("Shared FFmpeg single-core runtime is incomplete for Video Studio.");
 } else {
   for (const root of ["dist/tools/video-studio", "dist/ko/tools/video-studio", "dist/en/tools/video-studio"]) {
     if (await fs.stat(root).then(() => true, () => false)) throw new Error(`Unpublished video output remains: ${root}`);

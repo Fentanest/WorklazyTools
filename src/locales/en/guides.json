@@ -1535,8 +1535,22 @@
     }
   },
   "video.page": {
-    "intro": "Mark sections of your videos to save them individually or join the selected sections in order.",
+    "intro": "Add a video and choose multiple ranges on the timeline to keep or remove sections, mute audio, or mask the picture, then save one result file.",
     "blocks": [
+      {
+        "title": "Multi-segment timeline editing",
+        "paragraphs": [
+          "Add, split, or delete ranges on the timeline and drag their start and end handles to select several ranges at once. Keep selected ranges leaves only the chosen parts, while Remove selected ranges cuts them out or joins the remaining sides.",
+          "Check the edited result preview before encoding to verify skipped ranges, mute or bleep, and picture masking. Original files are never changed; results download as new files."
+        ]
+      },
+      {
+        "title": "Video and audio track targets",
+        "paragraphs": [
+          "Video + audio supports extracting selected ranges or removing them and joining the remaining parts. Audio only extracts the selected sound or mutes and bleeps it at 1kHz, while Video only extracts silent video or masks the picture with blackout or a frozen previous frame.",
+          "Removing every selected range leaves nothing to export, so the tool warns and blocks the run. Joining multiple ranges, cutting video, or masking requires precise re-encoding; a single-range stream copy is faster but may start slightly earlier at a keyframe."
+        ]
+      },
       {
         "title": "Adding files and group outputs",
         "paragraphs": [

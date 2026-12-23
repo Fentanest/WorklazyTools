@@ -190,6 +190,22 @@ jobs:
             npx playwright install --with-deps chromium
           fi
 
+      - name: Ensure FFmpeg tools for video hybrid smoke
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            if ! command -v apt-get >/dev/null 2>&1; then
+              echo "::error::ffmpeg/ffprobe are missing and apt-get is unavailable."
+              exit 1
+            fi
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Run video hybrid smoke tests
+        run: npm run test:video-hybrid
+
       - name: Run ad eligibility smoke tests
         run: npm run test:ads
 

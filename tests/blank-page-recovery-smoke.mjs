@@ -305,11 +305,15 @@ try {
           return text.replace(pattern, `try{$1=(()=>{throw new Error("${rawMarker}")})()$3`);
         };
         await page.goto(`${server.url}/en/tools/video-studio/`);
-        await page.waitForFunction(() => crossOriginIsolated);
+        await page.waitForSelector('.video-studio-page input[type="file"]');
+        const probeResponse = stage === "probe" ? page.waitForResponse((response) => response.url().includes("video-probe.worker-")) : null;
         await page.locator('input[type="file"]').setInputFiles(stage === "probe" ? { name: "broken.mp4", mimeType: "video/mp4", buffer: Buffer.from("broken-video-for-probe") } : videoFile);
         if (stage === "probe") {
-          await page.getByText("Unable to read video details.", { exact: false }).first().waitFor();
+          await probeResponse;
+          await page.getByText("Video details could not be read", { exact: false }).first().waitFor();
         } else {
+          await page.locator(".video-output-format-grid select").waitFor();
+          await page.waitForFunction(() => { const button = document.querySelector('[data-testid="video-output-actions"] [data-ui-component="primary-button"]'); return button instanceof HTMLButtonElement && !button.disabled; });
           await page.locator(".video-output-format-grid select").selectOption("gif");
           await page.locator('[data-testid="video-output-actions"] [data-ui-component="primary-button"]').click();
           await page.locator(".ui-operation-progress.ui-status-error").waitFor();
@@ -320,8 +324,10 @@ try {
       await attempt("C-video-handoff", profile, async ({ page }) => {
         await page.addInitScript(() => { window.BroadcastChannel = class { constructor() { throw new Error("RAW_CONSTRUCTOR_SECRET"); } }; });
         await page.goto(`${server.url}/en/tools/video-studio/`);
-        await page.waitForFunction(() => crossOriginIsolated);
+        await page.waitForSelector('.video-studio-page input[type="file"]');
         await page.locator('input[type="file"]').setInputFiles(videoFile);
+        await page.locator(".video-output-format-grid select").waitFor();
+        await page.waitForFunction(() => { const button = document.querySelector('[data-testid="video-output-actions"] [data-ui-component="primary-button"]'); return button instanceof HTMLButtonElement && !button.disabled; });
         await page.locator(".video-output-format-grid select").selectOption("mp3");
         await page.locator('[data-testid="video-output-actions"] [data-ui-component="primary-button"]').click();
         await page.locator(".audio-handoff-button").click();

@@ -4,7 +4,6 @@ import { purgeExpired } from "../app/persistentHandoff";
 import { revealShellFocus, revealShellTab } from "../app/shellFocus";
 import { GUIDE_FRAGMENT } from "../app/guideFragment";
 import { FileDropProvider } from "./FileDropProvider";
-import { isVideoDirectPath, videoParentAssetUrl } from "../features/video-studio/videoDirectPaths";
 import {
   hasIsolatedBackHandler,
   invokeIsolatedBackHandler,
@@ -12,7 +11,7 @@ import {
   isRedactorPath,
   subscribeIsolatedBackHandler,
 } from "../app/redactorIsolation";
-import { VIDEO_STUDIO_PUBLIC, documentReadiness, safeAnalyticsPage } from "../app/publicService";
+import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { stripSiteBasePath, withSiteBasePath } from "../app/siteBasePath";
 import {
@@ -365,14 +364,10 @@ export function AppShell() {
   const redactorActive = isRedactorPath(location.pathname);
   const redactorDocument = isRedactorDocument();
   useEffect(() => { if (import.meta.env.PROD && redactorActive !== redactorDocument) window.location.replace(window.location.href); }, [redactorActive, redactorDocument]);
-  const videoStudioActive = VIDEO_STUDIO_PUBLIC && isVideoDirectPath(location.pathname, import.meta.env.BASE_URL);
   const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
     || normalizedPath === "/tools/pdf-converter/document-to-pdf"
     || normalizedPath === "/tools/document-compare/page-view";
   const excelPreserveActive = normalizedPath === "/tools/excel-merger/xls-preserve";
-  const [videoControllerReady, setVideoControllerReady] = useState(false);
-  const [videoIsolationFailed, setVideoIsolationFailed] = useState(false);
-  const videoIsolationDocument = Boolean(document.querySelector('meta[name="worklazy-video-isolation"]'));
   const officeIsolationDocument = Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'));
   const excelIsolationDocument = Boolean(document.querySelector('meta[name="worklazy-excel-preserve-isolation"]'));
   const [controllerScriptUrl, setControllerScriptUrl] = useState(() => navigator.serviceWorker?.controller?.scriptURL ?? "");
@@ -452,7 +447,6 @@ export function AppShell() {
         onFocusCapture={event => revealShellFocus(event.target)}
         onKeyUpCapture={revealShellTab}>
       <RouteSeo />
-      <VideoIsolationBoundary active={videoStudioActive} isolationDocument={videoIsolationDocument} onReady={setVideoControllerReady} onFailed={setVideoIsolationFailed} />
       <OfficeIsolationBoundary active={officeEditorAppActive} isolationDocument={officeIsolationDocument} />
       <ExcelPreserveIsolationBoundary active={excelPreserveActive} isolationDocument={excelIsolationDocument} language={language} />
       <AnalyticsLoader ready={pageReady} />
@@ -524,10 +518,9 @@ export function AppShell() {
       <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content">
         <HandoffRecoveryHost />
         <RouteErrorBoundary>
-          {(!redactorActive || redactorDocument) && (!videoStudioActive || !import.meta.env.PROD || videoIsolationDocument && videoControllerReady) && <Outlet />}
+          {(!redactorActive || redactorDocument) && <Outlet />}
           {redactorActive && !redactorDocument && <DocumentRedactorFallback />}
         </RouteErrorBoundary>
-        {import.meta.env.PROD && videoStudioActive && !videoControllerReady && <div className="tool-route-loading min-h-[420px]" role="status">{videoIsolationFailed ? (language === "ko" ? "비디오 도구를 준비하지 못했습니다. 페이지를 새로고침해 다시 시도하세요." : "The video tool could not start. Refresh the page to try again.") : t("status.loadingTool", { tool: "Video Studio" })}</div>}
         {adReady && (normalizedPath === "/" || normalizedPath === "/tools" || normalizedPath.startsWith("/tools/")) && <CoupangBanner routeKey={normalizedPath} />}
         <footer className="global-footer">
           <span>© {new Date().getFullYear()} Worklazy Tools</span>
@@ -678,35 +671,6 @@ function TopBar({ theme, onCycleTheme, onToggleSidebar, sidebarCollapsed, onGuar
       </a>
     </div>
   );
-}
-
-function VideoIsolationBoundary({ active, isolationDocument, onReady, onFailed }: { active: boolean; isolationDocument: boolean; onReady: (ready: boolean) => void; onFailed: (failed: boolean) => void }) {
-  // A language-only SPA change keeps the original document/controller and all input state.
-  const [workerUrl] = useState(() => videoParentAssetUrl(window.location.pathname, import.meta.env.BASE_URL, window.location.origin, "coi-serviceworker.js").href);
-  useEffect(() => {
-    if (!import.meta.env.PROD) return;
-    if (active !== isolationDocument) { window.location.replace(window.location.href); return; }
-    if (!active) return;
-    if (!navigator.serviceWorker) { onFailed(true); return; }
-    let disposed = false;
-    let watchedWorker: ServiceWorker | null = null;
-    const check = () => {
-      if (disposed) return;
-      if (navigator.serviceWorker.controller?.scriptURL === workerUrl) {
-        if (window.crossOriginIsolated) onReady(true);
-        else window.location.reload();
-      } else if (watchedWorker?.state === "activated") window.location.reload();
-    };
-    navigator.serviceWorker.addEventListener("controllerchange", check);
-    void navigator.serviceWorker.register(workerUrl, { scope: new URL("./", workerUrl).href }).then(registration => {
-      if (disposed) return;
-      watchedWorker = registration.active ?? registration.installing ?? registration.waiting;
-      watchedWorker?.addEventListener("statechange", check);
-      check();
-    }).catch(() => { if (!disposed) onFailed(true); });
-    return () => { disposed = true; navigator.serviceWorker.removeEventListener("controllerchange", check); watchedWorker?.removeEventListener("statechange", check); };
-  }, [active, isolationDocument, onReady, onFailed, workerUrl]);
-  return null;
 }
 
 function OfficeIsolationBoundary({ active, isolationDocument }: { active: boolean; isolationDocument: boolean }) {

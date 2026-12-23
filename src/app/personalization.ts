@@ -81,5 +81,8 @@ export function usePersonalization() {
 /** Receives a normalized pathname only; never persist a URL, search, title or filename. */
 export function toolIdForPersonalization(path: string) {
   const pathname = path.replace(/\/+$/, "");
-  return tools.find(tool => pathname === tool.path || pathname.startsWith(`${tool.path}/`))?.id;
+  return tools.find(tool => {
+    const toolPath = tool.path.replace(/\/+$/, "");
+    return pathname === toolPath || pathname.startsWith(`${toolPath}/`);
+  })?.id;
 }

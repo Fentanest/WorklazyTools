@@ -80,7 +80,7 @@ try {
       await p.locator('[data-testid=image-editor-result] img').waitFor();const dimensions=await p.locator('[data-testid=image-editor-result] img').evaluate(async image=>{await image.decode();return[image.naturalWidth,image.naturalHeight]});assert.deepEqual(dimensions,[240,140]);
       await p.evaluate(()=>window.__ie1Release());await p.waitForFunction(()=>document.querySelector('[data-testid=image-editor-add-to-batch]').textContent.includes('(1)'));await p.evaluate(()=>HTMLCanvasElement.prototype.toBlob=window.__ie1OriginalBlob);
       await tab(1);assert.equal(await p.locator('[data-testid=image-batch-list]').getAttribute('data-count'),'1');await p.locator('[data-image-owner=batch] select').first().selectOption('original');await p.locator('[data-image-owner=batch] select:has(option[value="png"])').selectOption('png');
-      const downloading=p.waitForEvent('download');await p.locator('[data-testid=image-batch-action] button').click();const download=await downloading;const zip=await JSZip.loadAsync(await fs.readFile(await download.path()));const entry=Object.values(zip.files).find(value=>!value.dir);const {PNG}=await import('pngjs');const image=PNG.sync.read(await entry.async('nodebuffer'));assert.deepEqual([image.width,image.height],[200,120]);
+      const downloading=p.waitForEvent('download');await p.locator('[data-testid=image-batch-action] button').click();const download=await downloading;const {PNG}=await import('pngjs');const image=PNG.sync.read(await fs.readFile(await download.path()));assert.deepEqual([image.width,image.height],[200,120]);
       await fresh();await put();
     });
     await scenario('legacy export identifiers provide a PNG download and actual result dimensions', async () => {
@@ -111,8 +111,8 @@ try {
       assert.equal(await p.locator('[data-testid=image-batch-source]').textContent(), 'Edited result');
       await p.locator('[data-image-owner=batch] select').first().selectOption('original');
       const downloading = p.waitForEvent('download'); await p.locator('[data-testid=image-batch-action] button').click();
-      const download = await downloading; const zip = await JSZip.loadAsync(await fs.readFile(await download.path()));
-      assert.equal(Object.values(zip.files).filter(item=>!item.dir).length,1);
+      const download = await downloading; const bytes = await fs.readFile(await download.path());
+      assert.ok(bytes.length > 0 && /\.(?:png|jpe?g)$/i.test(download.suggestedFilename()), `single batch output downloads one image: ${download.suggestedFilename()}`);
       await tab(0); assert.equal(await editor.locator('.lower-canvas').count(), 1);
     });
     await scenario('W2 shares 50-file limit with original inputs', async () => {

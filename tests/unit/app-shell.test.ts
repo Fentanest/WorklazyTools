@@ -10,7 +10,8 @@ const read = (relativePath: string) => fs.readFileSync(path.join(repositoryRoot,
 const appShellSource = read("src/components/AppShell.tsx");
 
 test("AppShell keeps SEO, analytics, ad isolation, navigation, and redirect ownership", () => {
-  assert.match(appShellSource, /<RouteSeo \/>[\s\S]*?<VideoIsolationBoundary[\s\S]*?<OfficeIsolationBoundary[\s\S]*?<ExcelPreserveIsolationBoundary[\s\S]*?<AnalyticsLoader ready=\{pageReady\} \/>[\s\S]*?<AdSenseLoader ready=\{adReady\} terminalIneligible=\{terminalAdState\} \/>/);
+  assert.match(appShellSource, /<RouteSeo \/>[\s\S]*?<OfficeIsolationBoundary[\s\S]*?<ExcelPreserveIsolationBoundary[\s\S]*?<AnalyticsLoader ready=\{pageReady\} \/>[\s\S]*?<AdSenseLoader ready=\{adReady\} terminalIneligible=\{terminalAdState\} \/>/);
+  assert.doesNotMatch(appShellSource, /VideoIsolationBoundary|videoParentAssetUrl|videoStudioActive/);
   assert.match(appShellSource, /documentReadiness\(location\.pathname/);
   assert.match(appShellSource, /readiness === "ready" && contentReadyIdentity === routeIdentity && routeMetadataSafe/);
   assert.doesNotMatch(appShellSource, /isAdFreePath|adFree/);
@@ -19,10 +20,8 @@ test("AppShell keeps SEO, analytics, ad isolation, navigation, and redirect owne
   assert.match(appShellSource, /attributeFilter: \["data-ad-content-ready", "data-ad-unavailable"\]/);
   assert.match(appShellSource, /adReady = pageReady && adEligibleIdentity === routeIdentity && !adIneligible/);
   assert.match(appShellSource, /terminalAdState = readiness === "unavailable" \|\| unavailableAdIdentity === routeIdentity/);
-  assert.match(appShellSource, /isVideoDirectPath\(location\.pathname/);
   assert.match(appShellSource, /normalizedPath === "\/tools\/office-editor\/app"/);
   assert.match(appShellSource, /normalizedPath === "\/tools\/excel-merger\/xls-preserve"/);
-  assert.match(appShellSource, /videoParentAssetUrl\(window\.location\.pathname/);
   assert.match(appShellSource, /function OfficeIsolationBoundary[\s\S]*?const target = new URL\(window\.location\.href\)[\s\S]*?target\.pathname = target\.pathname\.replace/);
   assert.match(appShellSource, /normalizedPath === "\/tools\/pdf-converter\/document-to-pdf"/);
   assert.match(appShellSource, /normalizedPath === "\/tools\/document-compare\/page-view"/);
@@ -72,14 +71,13 @@ test("repo-wide executable ad references stay inside the explicit runtime and ve
     "src/pages/NotFoundPage.tsx", // Owner: terminal 404 transition outside the language shell.
     "tests/ad-eligibility-smoke.mjs", // Owner: WU2 ad-eligibility smoke — exact-URL stub and fail-closed external blocking assertions.
     "tests/analytics-policy-smoke.mjs", // Owner: mocked provider lifecycle and page-view assertions; never sends live events.
-    "tests/direct-entry-core-smoke.mjs", // Owner: unpublished video direct-entry and ad absence assertions.
+    "tests/direct-entry-core-smoke.mjs", // Owner: public video direct-entry standard-route assertions.
     "tests/excel-cleaner-smoke.mjs", // Owner: standard-route presence assertion.
     "tests/excel-compare-smoke.mjs", // Owner: standard-route presence assertion.
     "tests/file-drop-result-smoke.mjs", // Owner: inert JSON ad marker for result-navigation/session regression; no provider request.
     "tests/helpers/ad-stub.mjs", // Owner: WU2 ad-eligibility smoke — exact-URL stub and fail-closed external blocking assertions.
     "tests/market-calendar-ads-smoke.mjs", // Owner: seven publication states; local provider stub and external-request firewall.
     "tests/market-calendar-held-smoke.mjs", // Owner: SDK-active held selection, residue removal and fixed public URL state; external-request firewall.
-    "tests/new-tools-smoke.mjs", // Owner: video-isolation absence and request assertions.
     "tests/office-editor-smoke.mjs", // Owner: office-isolation absence assertion.
     "tests/product-banner/t5b.browser.test.ts", // Owner: banner generator mock-provider and exported tracking-absence assertions.
     "tests/control-geometry-smoke.mjs", // Owner: local QA control-geometry and tracking-absence assertions.

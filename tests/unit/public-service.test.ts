@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 import { documentReadiness, isKnownPublicPath, isVideoUnavailablePath, safeAnalyticsPage, VIDEO_STUDIO_PUBLIC } from "../../src/app/publicService.ts";
@@ -69,12 +70,47 @@ test("analytics metadata accepts only known routes and fixed parameters", () => 
   assert.equal(isKnownPublicPath("/tools/unknown-tool"), false);
 });
 
-test("Video Studio and aliases are unpublished without removing implementation source", () => {
-  assert.equal(VIDEO_STUDIO_PUBLIC, false);
-  for (const route of ["/ko/tools/video-studio/", "/en/tools/video-studio/trim/", "/ko/video-studio/other/"]) {
-    assert.equal(isVideoUnavailablePath(route), true);
-    assert.equal(documentReadiness(route, noMarkers, false), "unavailable");
-    assert.equal(safeAnalyticsPage(route), null);
+test("Video Studio is a standard public tool with ads and analytics by default", () => {
+  assert.equal(VIDEO_STUDIO_PUBLIC, true);
+  for (const route of [
+    "/ko/tools/video-studio/", "/en/tools/video-studio/",
+    "/ko/tools/video-studio/trim/", "/en/tools/video-studio/merge/",
+    "/ko/tools/video-studio/extract-audio/",
+  ]) {
+    assert.equal(isVideoUnavailablePath(route), false, route);
+    assert.equal(documentReadiness(route, noMarkers, false), "ready", route);
+    assert.ok(safeAnalyticsPage(route), route);
+  }
+  assert.equal(documentReadiness("/ko/tools/video-studio/unknown/", noMarkers, false), "unavailable");
+  assert.equal(safeAnalyticsPage("/ko/video-studio/other/"), null);
+});
+
+test("WORKLAZY_VIDEO_STUDIO=off restores the unpublished rollback behavior", () => {
+  const publicServiceUrl = new URL("../../src/app/publicService.ts", import.meta.url).href;
+  const script = [
+    `const s = await import(${JSON.stringify(publicServiceUrl)});`,
+    "console.log(JSON.stringify({ flag: s.VIDEO_STUDIO_PUBLIC, unavailable: s.isVideoUnavailablePath('/ko/tools/video-studio/'), readiness: s.documentReadiness('/ko/tools/video-studio/', { redactor: false, office: false, excel: false }, false), analytics: s.safeAnalyticsPage('/ko/tools/video-studio/') }));",
+  ].join(" ");
+  for (const [value, expected] of [["off", false], ["on", true], [undefined, true]] as const) {
+    const env = { ...process.env };
+    if (value === undefined) delete env.WORKLAZY_VIDEO_STUDIO;
+    else env.WORKLAZY_VIDEO_STUDIO = value;
+    const child = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script], {
+      env,
+      encoding: "utf8",
+    });
+    assert.equal(child.status, 0, child.stderr);
+    const result = JSON.parse(child.stdout.trim());
+    assert.equal(result.flag, expected, `WORKLAZY_VIDEO_STUDIO=${value}`);
+    if (expected) {
+      assert.equal(result.unavailable, false);
+      assert.equal(result.readiness, "ready");
+      assert.notEqual(result.analytics, null);
+    } else {
+      assert.equal(result.unavailable, true);
+      assert.equal(result.readiness, "unavailable");
+      assert.equal(result.analytics, null);
+    }
   }
 });
 

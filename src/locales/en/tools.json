@@ -237,17 +237,17 @@
       "synonyms": ["word", "excel", "powerpoint", "office", "word online", "excel online"]
     },
     "video-studio": {
-      "tagline": "Edit video clips and convert formats",
+      "tagline": "Multi-segment timeline editing for video and audio",
       "title": "Online Video Editor",
       "shortTitle": "Video Studio",
-      "description": "Trim, merge, and extract audio from videos. Quickly and easily edit your videos directly in your browser.",
+      "description": "Pick multiple ranges on one timeline to extract or remove video and audio, mute or bleep just the sound, or mask only the picture. Files stay in your browser and are never uploaded to a server.",
       "eyebrow": "VIDEO EDITING",
       "highlights": [
-        "Unlimited files, 10 groups",
-        "Fast lossless trimming",
-        "Copy ranges across groups",
-        "Individual files or ZIP",
-        "Audio stream controls"
+        "Multi-segment timeline editing",
+        "Extract, remove or join video + audio",
+        "Audio-only extract, mute or bleep",
+        "Silent video extract or screen mask",
+        "Copy ranges across groups"
       ],
       "synonyms": ["video studio"]
     },

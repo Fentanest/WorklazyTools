@@ -29,6 +29,7 @@ export const TOOL_GUIDE_KEYS = {
   "pdf-compare": "pdfCompare",
   "hwp-editor": "hwpEditor",
   "office-editor": "officeEditor",
+  "video-studio": "video.page",
   "audio-studio": "audio",
   "image-studio": "image",
   "text-tools": "textTools",
@@ -91,6 +92,12 @@ function routeDefinitions(language) {
       pathname: `/tools/${slug}`,
       files: TOOL_FILE_OVERRIDES[slug] ?? [`src/features/${slug}`],
       jsonKey: { file: localeFile("guides.json"), key: TOOL_GUIDE_KEYS[slug] },
+    })),
+    ...["trim", "merge", "extract-audio"].map((preset) => ({
+      language,
+      pathname: `/tools/video-studio/${preset}`,
+      files: ["src/features/video-studio"],
+      jsonKey: { file: localeFile("guides.json"), key: TOOL_GUIDE_KEYS["video-studio"] },
     })),
   ];
 }

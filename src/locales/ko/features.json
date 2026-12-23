@@ -2480,7 +2480,7 @@
         "checkingTrimRanges": "구간 설정을 확인하는 중…",
         "theEndTimeMustBeAfterTheStart": "{{p0}}: 종료 시간은 시작 시간보다 뒤여야 합니다.",
         "videoStudio": "비디오 스튜디오",
-        "keepAddingVideosWithoutAFileCountLimit": "영상 수 제한 없이 계속 추가하고 최대 10개 그룹으로 나눠, 그룹마다 개별 저장하거나 순서대로 이어붙이세요.",
+        "keepAddingVideosWithoutAFileCountLimit": "영상 수 제한 없이 계속 추가하고 최대 10개 그룹으로 나눠 편집하세요. 다중 구간 추출·삭제와 음성 무음·화면 가리기를 지원하며 파일은 서버로 업로드하지 않습니다.",
         "multiThreadEncodingReady": "멀티스레드 인코딩 준비됨",
         "singleThreadCompatibilityMode": "단일 스레드 호환 모드",
         "aDedicatedVideoRuntimeUsesMultipleCpuCores": "여러 CPU 코어를 사용해 영상을 더 빠르게 처리할 수 있습니다.",
