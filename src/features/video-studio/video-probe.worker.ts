@@ -5,7 +5,6 @@ import { FEATURE_MESSAGE_TOKEN_PREFIX, workerMessage as featureMessage } from ".
 import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
-const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
 
 worker.onmessage = async (event: MessageEvent<{ file: File; language?: "ko" | "en" }>) => {
   const language = event.data.language === "en" ? "en" : "ko";
@@ -19,6 +18,7 @@ worker.onmessage = async (event: MessageEvent<{ file: File; language?: "ko" | "e
   };
   try {
     ffmpeg = createFfmpeg();
+    const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
     const file = event.data.file;
     if (!(file instanceof File) || !file.size) throw new Error(featureMessage(language, "video.messages.videoProbe.unableToReadTheVideoFile"));
     worker.postMessage({ type: "progress", message: featureMessage(language, "video.messages.videoProbe.browserPreviewIsUnavailableInspectingVideoMetadataDirectly") });

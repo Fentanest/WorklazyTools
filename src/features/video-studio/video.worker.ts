@@ -35,7 +35,6 @@ import {
 } from "./videoProcessingShared";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
-const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
 
 interface ProgressStage {
   start: number;
@@ -136,6 +135,7 @@ async function processRequest(request: VideoWorkerStartRequest) {
     ffmpeg = createFfmpeg();
     validateRequest(request);
     progress(3, featureMessage(currentLanguage, "video.messages.video.loadingTheVideoEngineTheFirstRunMay"));
+    const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
     const multiThreadCandidate = worker.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined" && worker.navigator.hardwareConcurrency > 1;
     let multiThreaded = false;
     try {

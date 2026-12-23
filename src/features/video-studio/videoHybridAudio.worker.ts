@@ -6,7 +6,6 @@ import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 import type { VideoTask, VideoWorkerInput } from "./types.ts";
 
 const scope = self as DedicatedWorkerGlobalScope;
-const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, scope.location.origin, scope.location.pathname);
 
 type InputDescriptor = Omit<VideoWorkerInput, "file"> & { fileId: string };
 interface StartRequest {
@@ -113,6 +112,7 @@ async function start(request: StartRequest) {
 
 async function loadFfmpeg() {
   let instance = new FFmpeg();
+  const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, scope.location.origin, scope.location.pathname);
   try {
     await instance.load({
       coreURL: runtimeUrls.primary.singleCoreURL,

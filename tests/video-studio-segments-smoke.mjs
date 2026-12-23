@@ -18,6 +18,8 @@ const tempOutput = createTempOutputDir({
 });
 const outputDirectory = tempOutput.path;
 const fixturePath = path.join(outputDirectory, "segment-fixture-640x360-8s.mp4");
+const captureDirectoryArgument = argumentValue("--capture-dir");
+const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
 const DURATION_SECONDS = 8;
 const WIDTH = 640;
@@ -69,14 +71,39 @@ try {
     server: { host: "127.0.0.1", port: 0 },
     plugins: [{
       name: "video-studio-segments-smoke-harness",
+      resolveId(id) {
+        if (id === "/__virtual-video-studio-ui-harness.tsx" || id === "\0video-studio-ui-harness") {
+          return "/__virtual-video-studio-ui-harness.tsx";
+        }
+        return null;
+      },
+      load(id) {
+        if (id === "/__virtual-video-studio-ui-harness.tsx") return uiHarnessModuleSource();
+        return null;
+      },
       configureServer(viteServer) {
-        viteServer.middlewares.use((request, response, next) => {
-          if (request.url?.startsWith("/__video-studio-segments-smoke")) {
-            response.setHeader("Content-Type", "text/html; charset=utf-8");
-            response.end(harnessHtml());
-            return;
+        viteServer.middlewares.use(async (request, response, next) => {
+          try {
+            if (request.url?.startsWith("/__video-studio-segments-smoke")) {
+              response.setHeader("Content-Type", "text/html; charset=utf-8");
+              response.end(harnessHtml());
+              return;
+            }
+            if (request.url?.startsWith("/__video-studio-ui")) {
+              const html = `<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<div id="root"></div>
+<script type="module" src="/__virtual-video-studio-ui-harness.tsx"></script>`;
+              const transformed = await viteServer.transformIndexHtml(request.url, html);
+              response.setHeader("Content-Type", "text/html; charset=utf-8");
+              response.end(transformed);
+              return;
+            }
+            next();
+          } catch (error) {
+            next(error);
           }
-          next();
         });
       },
     }],
@@ -310,6 +337,212 @@ try {
     rotation: metadata.rotation,
   };
 
+  // Scenario 5 — real VideoStudioPage UI interactions (mouse + keyboard + responsive).
+  summary.ui = {};
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+  await page.goto(`${baseUrl}/__video-studio-ui?lang=ko&theme=light`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#root");
+  const uiFileInput = await page.$('input[type="file"]');
+  if (!uiFileInput) {
+    throw new Error(`UI file input is missing: pageErrors=${JSON.stringify(summary.pageErrors)} consoleErrors=${JSON.stringify(summary.consoleErrors)} html=${(await page.content()).slice(0, 500)}`);
+  }
+  await uiFileInput.uploadFile(fixturePath);
+  await waitForUiFixtureLoaded(page);
+  const initialUi = await page.evaluate(() => ({
+    focusEditor: Boolean(document.querySelector(".video-focus-editor")),
+    previewToggle: Boolean(document.querySelector('[data-testid="video-live-preview-toggle"]')),
+    timelineViewport: Boolean(document.querySelector('[data-testid="video-timeline-viewport"]')),
+    keyframeCount: document.querySelectorAll('[data-testid="video-timeline-keyframe"]').length,
+    segmentCount: document.querySelectorAll('[data-testid="video-timeline-segment"]').length,
+    startTime: Number(document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow")),
+    summaryText: document.querySelector(".video-single-file-summary")?.textContent ?? "",
+  }));
+  assert.equal(initialUi.focusEditor, true, "focused single-file editor is not rendered");
+  assert.equal(initialUi.previewToggle, true, "live preview toggle is missing");
+  assert.equal(initialUi.timelineViewport, true, "timeline viewport is missing");
+  assert.ok(initialUi.keyframeCount >= 8, `UI keyframe markers=${initialUi.keyframeCount}`);
+  assert.equal(initialUi.segmentCount, 1);
+  assert.equal(initialUi.startTime, 0);
+  assert.ok(initialUi.summaryText.includes("00:08.0"), `UI metadata summary=${initialUi.summaryText}`);
+
+  const dragResult = await dragTimelineStartHandle(page, 0.45);
+  assert.ok(dragResult.after > 0.05 && dragResult.after < 0.95, `UI handle drag start=${dragResult.before}->${dragResult.after}`);
+
+  await focusTimelineCard(page);
+  await pressCombination(page, ["Shift"], "ArrowRight");
+  await waitForPlayhead(page, 1);
+  const playheadAfterShiftRight = await readPlayhead(page);
+  assert.ok(Math.abs(playheadAfterShiftRight - 1) <= 0.08, `Shift+ArrowRight playhead=${playheadAfterShiftRight}`);
+
+  await page.keyboard.press("s");
+  await waitForSegmentCount(page, 2);
+  await sleep(120);
+  const segmentsAfterSplit = await readTimelineSegments(page);
+  assert.equal(segmentsAfterSplit.length, 2);
+
+  // Move playhead one more second so the active split segment can adjust both In and Out.
+  await focusTimelineCard(page);
+  await pressCombination(page, ["Shift"], "ArrowRight");
+  await waitForPlayhead(page, 2);
+  await page.keyboard.press("i");
+  await sleep(120);
+  const segmentsAfterIn = await readTimelineSegments(page);
+  assert.ok(
+    segmentsAfterIn.length === 2 && segmentsAfterIn[1].start > segmentsAfterSplit[1].start + 0.5,
+    `In shortcut did not adjust active start: ${JSON.stringify({ segmentsAfterSplit, segmentsAfterIn })}`,
+  );
+  await page.keyboard.press("o");
+  await sleep(120);
+  const segmentsAfterOut = await readTimelineSegments(page);
+  assert.ok(
+    segmentsAfterOut.length === 2 && segmentsAfterOut[1].end < segmentsAfterIn[1].end - 0.5,
+    `Out shortcut did not adjust active end: ${JSON.stringify({ segmentsAfterIn, segmentsAfterOut })}`,
+  );
+
+  await page.keyboard.press("Delete");
+  await waitForSegmentCount(page, 1);
+  const segmentsAfterDelete = await readTimelineSegments(page);
+  assert.equal(segmentsAfterDelete.length, 1);
+  await sleep(120);
+
+  await focusTimelineCard(page);
+  await pressCombination(page, ["Control"], "z");
+  await waitForSegmentCount(page, 2);
+  const segmentsAfterUndo = await readTimelineSegments(page);
+  assert.equal(segmentsAfterUndo.length, 2);
+  assert.ok(Math.abs(segmentsAfterUndo[1].start - segmentsAfterOut[1].start) < 0.05, "Undo did not restore the second segment start");
+  assert.ok(Math.abs(segmentsAfterUndo[1].end - segmentsAfterOut[1].end) < 0.05, "Undo did not restore the second segment end");
+
+  await focusTimelineCard(page);
+  await pressCombination(page, ["Shift"], "ArrowLeft");
+  await pressCombination(page, ["Shift"], "ArrowLeft");
+  await waitForPlayhead(page, 0);
+  const playheadBeforePreview = await readPlayhead(page);
+  assert.ok(Math.abs(playheadBeforePreview) <= 0.08, `playhead should return to 0 before preview toggle: ${playheadBeforePreview}`);
+  await focusTimelineCard(page);
+  await pressCombination(page, ["Shift"], "Space");
+  await page.waitForFunction(
+    () => document.querySelector('[data-testid="video-live-preview-toggle"]')?.getAttribute("aria-pressed") === "true",
+    { timeout: 5000 },
+  );
+  const previewPressed = await page.evaluate(() => document.querySelector('[data-testid="video-live-preview-toggle"]')?.getAttribute("aria-pressed"));
+
+  summary.ui.interactions = {
+    initial: initialUi,
+    drag: dragResult,
+    playheadAfterShiftRight,
+    segmentsAfterSplit,
+    segmentsAfterIn,
+    segmentsAfterOut,
+    segmentsAfterDelete,
+    segmentsAfterUndo,
+    playheadBeforePreview,
+    previewToggleAriaPressed: previewPressed,
+  };
+
+  // 390x844 responsive assertions: no horizontal overflow and no nested vertical timeline scrollbar.
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => window.innerWidth === 390);
+  await sleep(150);
+  const responsiveMetrics = await page.evaluate(() => {
+    const timeline = document.querySelector('[data-testid="video-timeline-viewport"]');
+    const timelineStyle = timeline ? getComputedStyle(timeline) : null;
+    const internalVerticalScroll = [];
+    for (const element of document.querySelectorAll("*")) {
+      const style = getComputedStyle(element);
+      if (!/^(auto|scroll)$/.test(style.overflowY)) continue;
+      if (element.scrollHeight > element.clientHeight + 1) {
+        internalVerticalScroll.push(`${element.tagName.toLowerCase()}:${element.getAttribute("data-testid") || element.className || "?"}`);
+      }
+    }
+    return {
+      innerWidth: window.innerWidth,
+      documentScrollWidth: document.documentElement.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      timelineOverflowY: timelineStyle?.overflowY ?? null,
+      timelineOverflowX: timelineStyle?.overflowX ?? null,
+      internalVerticalScroll,
+    };
+  });
+  assert.ok(
+    responsiveMetrics.documentScrollWidth <= responsiveMetrics.innerWidth + 1,
+    `390px horizontal overflow: scrollWidth=${responsiveMetrics.documentScrollWidth} innerWidth=${responsiveMetrics.innerWidth}`,
+  );
+  assert.equal(responsiveMetrics.timelineOverflowY, "hidden");
+  assert.equal(
+    responsiveMetrics.internalVerticalScroll.length,
+    0,
+    `nested vertical scroll containers: ${JSON.stringify(responsiveMetrics.internalVerticalScroll)}`,
+  );
+  summary.ui.responsive = responsiveMetrics;
+
+  if (captureDirectory) {
+    await fs.mkdir(captureDirectory, { recursive: true });
+    const screenshots = [];
+    for (const lang of ["ko", "en"]) {
+      for (const theme of ["light", "dark"]) {
+        for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+          const capturePage = await browser.newPage();
+          capturePage.setDefaultTimeout(PAGE_TIMEOUT_MS);
+          capturePage.on("pageerror", (error) => summary.pageErrors.push(`[capture ${lang}-${theme}-${viewport.width}] ${error.message}`));
+          capturePage.on("console", (message) => {
+            if (message.type() === "error") summary.consoleErrors.push(`[capture ${lang}-${theme}-${viewport.width}] ${message.text()}`);
+          });
+          try {
+            await capturePage.setViewport({ ...viewport, deviceScaleFactor: 1 });
+            await capturePage.goto(`${baseUrl}/__video-studio-ui?lang=${lang}&theme=${theme}`, { waitUntil: "domcontentloaded" });
+            await capturePage.waitForSelector("#root");
+            const captureInput = await capturePage.$('input[type="file"]');
+            assert.ok(captureInput, `capture file input missing for ${lang}-${theme}-${viewport.width}`);
+            await captureInput.uploadFile(fixturePath);
+            await waitForUiFixtureLoaded(capturePage);
+            await focusTimelineCard(capturePage);
+            await pressCombination(capturePage, ["Shift"], "ArrowRight");
+            await waitForPlayhead(capturePage, 1);
+            await capturePage.keyboard.press("s");
+            await waitForSegmentCount(capturePage, 2);
+            await capturePage.evaluate(() => {
+              document.documentElement.style.scrollBehavior = "auto";
+              window.scrollTo(0, 0);
+            });
+            await sleep(200);
+            const captureSegments = await readTimelineSegments(capturePage);
+            assert.equal(captureSegments.length, 2, `capture ${lang}-${theme}-${viewport.width} is not in a 2-segment state`);
+            const captureThemeState = await capturePage.evaluate(() => ({
+              darkClass: document.documentElement.classList.contains("dark"),
+              datasetTheme: document.documentElement.dataset.theme,
+              pathnameSearch: window.location.search,
+            }));
+            assert.equal(captureThemeState.darkClass, theme === "dark");
+            assert.equal(captureThemeState.datasetTheme, theme);
+            const fileName = `${lang}-${theme}-${viewport.width}.png`;
+            const targetPath = path.join(captureDirectory, fileName);
+            await capturePage.screenshot({ path: targetPath, fullPage: true });
+            const screenshotBytes = await fs.readFile(targetPath);
+            const imageSize = readPngSize(screenshotBytes);
+            assert.equal(imageSize.width, viewport.width, `capture ${fileName} width`);
+            assert.ok(imageSize.height >= viewport.height, `capture ${fileName} height=${imageSize.height}`);
+            screenshots.push({
+              fileName,
+              path: targetPath,
+              bytes: screenshotBytes.byteLength,
+              width: imageSize.width,
+              height: imageSize.height,
+              lang,
+              theme,
+              viewport,
+              segmentCount: captureSegments.length,
+            });
+          } finally {
+            await capturePage.close().catch(() => undefined);
+          }
+        }
+      }
+    }
+    assert.equal(screenshots.length, 8);
+    summary.ui.screenshots = screenshots;
+  }
+
   assert.equal(summary.pageErrors.length, 0, `page errors: ${JSON.stringify(summary.pageErrors)}`);
   assert.equal(summary.consoleErrors.length, 0, `console errors: ${JSON.stringify(summary.consoleErrors)}`);
   console.log(JSON.stringify(summary, null, 2));
@@ -431,6 +664,187 @@ async function measureYAvg(filePath, startSeconds, durationSeconds) {
   const values = [...`${stdout}\n${stderr}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
   if (!values.length) throw new Error(`signalstats YAVG missing for ${filePath}`);
   return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function uiHarnessModuleSource() {
+  return `
+import i18n from "/src/i18n/config.ts";
+import "/src/styles/tailwind.css";
+import "/src/styles/global.css";
+import "/src/styles/worklazy-theme.css";
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { VideoStudioPage } from "/src/features/video-studio/VideoStudioPage.tsx";
+
+const params = new URLSearchParams(window.location.search);
+const lang = params.get("lang") === "en" ? "en" : "ko";
+const theme = params.get("theme") === "dark" ? "dark" : "light";
+document.documentElement.classList.toggle("dark", theme === "dark");
+document.documentElement.dataset.theme = theme;
+const renderApp = () => {
+  createRoot(document.getElementById("root")).render(
+    <MemoryRouter initialEntries={["/" + lang + "/tools/video-studio"]}>
+      <Routes>
+        <Route path="/:lang/tools/video-studio" element={<VideoStudioPage />} />
+      </Routes>
+    </MemoryRouter>
+  );
+};
+i18n.changeLanguage(lang).catch(() => undefined).then(renderApp);
+`;
+}
+
+async function waitForUiFixtureLoaded(targetPage) {
+  try {
+    await targetPage.waitForFunction(() => {
+      const summary = document.querySelector(".video-single-file-summary");
+      const summaryText = summary?.textContent ?? "";
+      return Boolean(document.querySelector(".video-focus-editor"))
+        && Boolean(document.querySelector('[data-testid="video-live-preview-toggle"]'))
+        && Boolean(document.querySelector('[data-testid="video-timeline-viewport"]'))
+        && summaryText.includes("00:08.0")
+        && document.querySelectorAll('[data-testid="video-timeline-keyframe"]').length >= 8;
+    }, { timeout: 60_000 });
+  } catch (error) {
+    const state = await targetPage.evaluate(() => ({
+      url: window.location.href,
+      rootChildren: document.getElementById("root")?.childElementCount,
+      bodyText: document.body.innerText.slice(0, 600),
+      summaryText: document.querySelector(".video-single-file-summary")?.textContent ?? null,
+      focusEditor: Boolean(document.querySelector(".video-focus-editor")),
+      timeline: Boolean(document.querySelector('[data-testid="video-timeline-viewport"]')),
+      keyframes: document.querySelectorAll('[data-testid="video-timeline-keyframe"]').length,
+      fileInputs: document.querySelectorAll('input[type="file"]').length,
+      videos: Array.from(document.querySelectorAll("video")).map((video) => ({ src: video.src.slice(0, 40), readyState: video.readyState, duration: video.duration, error: video.error?.message })),
+    })).catch((evaluationError) => ({ evaluationError: String(evaluationError) }));
+    throw new Error(`UI fixture did not become ready: ${JSON.stringify(state)}`);
+  }
+}
+
+async function focusTimelineCard(targetPage) {
+  const focused = await targetPage.evaluate(() => {
+    const viewport = document.querySelector('[data-testid="video-timeline-viewport"]');
+    const card = viewport?.closest('[tabindex="0"]');
+    if (!card) return false;
+    card.focus({ preventScroll: true });
+    return document.activeElement === card;
+  });
+  assert.equal(focused, true, "timeline card could not be focused");
+}
+
+async function dragTimelineStartHandle(targetPage, seconds) {
+  const before = await targetPage.evaluate(() => Number(
+    document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
+  ));
+  await targetPage.evaluate(() => {
+    const handle = document.querySelector('[data-testid="video-timeline-handle-start"]');
+    if (!handle) return;
+    document.documentElement.style.scrollBehavior = "auto";
+    const rect = handle.getBoundingClientRect();
+    window.scrollTo(0, Math.max(0, window.scrollY + rect.top - window.innerHeight / 2));
+  });
+  await sleep(120);
+  const metrics = await targetPage.evaluate(() => {
+    const handle = document.querySelector('[data-testid="video-timeline-handle-start"]');
+    const viewport = document.querySelector('[data-testid="video-timeline-viewport"]');
+    if (!handle || !viewport) return null;
+    const handleRect = handle.getBoundingClientRect();
+    const viewportRect = viewport.getBoundingClientRect();
+    return {
+      handleX: handleRect.left + Math.min(handleRect.width / 2, 22),
+      handleY: handleRect.top + handleRect.height / 2,
+      pixelsPerSecond: viewportRect.width / 8,
+    };
+  });
+  if (!metrics) throw new Error("Timeline start handle is unavailable");
+  const deltaX = Math.max(20, metrics.pixelsPerSecond * seconds);
+  await targetPage.mouse.move(metrics.handleX, metrics.handleY);
+  await sleep(30);
+  await targetPage.mouse.down();
+  await sleep(30);
+  const moveSteps = 12;
+  for (let step = 1; step <= moveSteps; step += 1) {
+    await targetPage.mouse.move(metrics.handleX + (deltaX * step) / moveSteps, metrics.handleY);
+    await sleep(16);
+  }
+  await targetPage.mouse.up();
+  await sleep(200);
+  try {
+    await targetPage.waitForFunction((initial) => {
+      const value = Number(document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"));
+      return Number.isFinite(value) && value > initial + 0.05;
+    }, { timeout: 5000 }, before);
+  } catch (error) {
+    const diagnostic = await targetPage.evaluate(({ x, y }) => {
+      const hit = document.elementFromPoint(x, y);
+      return {
+        hitTestId: hit?.closest("[data-testid]")?.getAttribute("data-testid") ?? null,
+        hitTag: hit?.tagName ?? null,
+        startValue: document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
+        segments: document.querySelectorAll('[data-testid="video-timeline-segment"]').length,
+        viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
+      };
+    }, { x: metrics.handleX, y: metrics.handleY });
+    throw new Error(`Handle drag did not change start: metrics=${JSON.stringify(metrics)} diagnostic=${JSON.stringify(diagnostic)}`);
+  }
+  const after = await targetPage.evaluate(() => Number(
+    document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
+  ));
+  return { before, after };
+}
+
+async function pressCombination(targetPage, modifiers, key) {
+  for (const modifier of modifiers) await targetPage.keyboard.down(modifier);
+  try {
+    await targetPage.keyboard.press(key);
+  } finally {
+    for (const modifier of [...modifiers].reverse()) await targetPage.keyboard.up(modifier);
+  }
+}
+
+async function waitForPlayhead(targetPage, expected) {
+  await targetPage.waitForFunction((value) => {
+    const playhead = document.querySelector('[data-testid="video-timeline-playhead"]');
+    if (!playhead) return false;
+    const current = Number(playhead.getAttribute("aria-valuenow"));
+    return Number.isFinite(current) && Math.abs(current - value) <= 0.08;
+  }, { timeout: 5000 }, expected);
+}
+
+async function readPlayhead(targetPage) {
+  return Number(await targetPage.$eval(
+    '[data-testid="video-timeline-playhead"]',
+    (element) => element.getAttribute("aria-valuenow"),
+  ));
+}
+
+async function waitForSegmentCount(targetPage, count) {
+  await targetPage.waitForFunction((expected) => (
+    document.querySelectorAll('[data-testid="video-timeline-segment"]').length === expected
+  ), { timeout: 5000 }, count);
+}
+
+async function readTimelineSegments(targetPage) {
+  return await targetPage.evaluate(() => Array.from(document.querySelectorAll('[data-testid="video-timeline-segment"]')).map((segment) => ({
+    start: Number(segment.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow")),
+    end: Number(segment.querySelector('[data-testid="video-timeline-handle-end"]')?.getAttribute("aria-valuenow")),
+    active: segment.hasAttribute("data-active"),
+  })));
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function readPngSize(bytes) {
+  if (bytes.length < 24 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
+    throw new Error("Expected a PNG screenshot");
+  }
+  return {
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20),
+  };
 }
 
 function harnessHtml() {
