@@ -88,7 +88,9 @@ export const VideoEditModeControls = memo(function VideoEditModeControls({
   const showMultiSegmentOutput = segmentCount >= 2
     && editMode === "keep"
     && (trackTarget === "both" || trackTarget === "video");
-  const copyDisabled = editMode === "remove" || (segmentCount >= 2 && multiSegmentOutput === "concat");
+  const copyDisabled = (editMode === "remove" && trackTarget !== "audio")
+    || (segmentCount >= 2 && multiSegmentOutput === "concat");
+  const showBitratePresets = trackTarget !== "audio";
   const resolvedBitrateChoice: TimelineBitrateChoice = copyDisabled && bitrateChoice === "copy"
     ? "smart-standard"
     : bitrateChoice;
@@ -200,6 +202,13 @@ export const VideoEditModeControls = memo(function VideoEditModeControls({
         </div>
       )}
 
+      {!showBitratePresets && editMode === "remove" && (
+        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300" role="status">
+          {msg("audioRemoveVideoCopyNotice")}
+        </p>
+      )}
+
+      {showBitratePresets && (
       <div data-testid="video-smart-bitrate-presets">
         <p className="mb-2 text-xs font-bold text-muted-foreground">{msg("bitrateTitle")}</p>
         <div className="grid grid-cols-2 gap-2 min-[620px]:grid-cols-4" role="group" aria-label={msg("bitrateTitle")}>
@@ -224,6 +233,7 @@ export const VideoEditModeControls = memo(function VideoEditModeControls({
           {msg("estimatedSize", { p0: formatBytes(estimate.estimatedBytes), p1: estimate.bitrateMbps })}
         </p>
       </div>
+      )}
     </Card>
   );
 });

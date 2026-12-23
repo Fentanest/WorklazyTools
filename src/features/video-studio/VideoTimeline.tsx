@@ -7,6 +7,7 @@ import type { AppLanguage } from "../../i18n/languages";
 import { cn } from "../../lib/utils";
 import {
   addTimelineSegment,
+  commitTimelineDrag,
   computeTimelineComplement,
   createTimelineHistory,
   DEFAULT_SNAP_PIXELS,
@@ -15,6 +16,7 @@ import {
   normalizeTimelineSegments,
   pushTimelineHistory,
   redoTimelineHistory,
+  replaceTimelinePresent,
   resolveTimelineShortcutAction,
   snapThresholdSecondsFromPixels,
   splitTimelineSegmentAt,
@@ -56,6 +58,7 @@ export interface VideoTimelineProps {
   keyframes?: readonly number[];
   videoUrl?: string | null;
   canExtractThumbnails?: boolean;
+  frameRate?: number;
   showKeyframeSnapNotice?: boolean;
   keyframeSnapNoticeTime?: number;
   zoom?: number;
@@ -82,6 +85,7 @@ export function VideoTimeline({
   keyframes = [],
   videoUrl = null,
   canExtractThumbnails = true,
+  frameRate,
   showKeyframeSnapNotice = false,
   keyframeSnapNoticeTime,
   zoom: controlledZoom,
@@ -112,6 +116,7 @@ export function VideoTimeline({
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const filmstripCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const draggingRef = useRef(false);
   const lastEmittedRef = useRef<string | null>(null);
   const lastPropsSignatureRef = useRef<string | null>(null);
 
@@ -134,14 +139,17 @@ export function VideoTimeline({
     });
     if (lastPropsSignatureRef.current === signature) return;
     lastPropsSignatureRef.current = signature;
-    setHistory((current) => pushTimelineHistory(current, {
+    const externalSnapshot: TimelineSnapshot = {
       segments: normalized,
       editMode,
       trackTarget,
       videoMaskStyle,
       audioMaskStyle,
       activeSegmentId,
-    }));
+    };
+    setHistory((current) => draggingRef.current
+      ? replaceTimelinePresent(current, externalSnapshot)
+      : pushTimelineHistory(current, externalSnapshot));
   }, [segments, totalDuration, editMode, trackTarget, videoMaskStyle, audioMaskStyle, activeSegmentId]);
 
   useEffect(() => {
@@ -223,9 +231,14 @@ export function VideoTimeline({
     setHistory((current) => pushTimelineHistory(current, updater(current.present)));
   };
 
+  const preview = (updater: (snapshot: TimelineSnapshot) => TimelineSnapshot) => {
+    setHistory((current) => replaceTimelinePresent(current, updater(current.present)));
+  };
+
   const startScrub = (event: ReactPointerEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
     const time = timeFromClientX(event.clientX);
     setScrubTime(time);
     onSeek?.(time);
@@ -248,23 +261,27 @@ export function VideoTimeline({
   const startEdgeDrag = (event: ReactPointerEvent<HTMLElement>, segmentId: string, edge: "start" | "end") => {
     event.preventDefault();
     event.stopPropagation();
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
     const initial = present.segments.find((segment) => segment.id === segmentId);
     if (!initial) return;
+    const dragBase = present;
+    const initialSegments = present.segments.map((segment) => ({ ...segment }));
     const startX = event.clientX;
     const initialTime = initial[edge];
     const targets = snapTargetsFor(event.shiftKey);
     const threshold = snapThreshold(event.shiftKey);
-    commit((snapshot) => ({ ...snapshot, activeSegmentId: segmentId }));
+    draggingRef.current = true;
+    preview((snapshot) => ({ ...snapshot, activeSegmentId: segmentId }));
 
     const onMove = (moveEvent: PointerEvent) => {
       const viewport = viewportRef.current;
       const width = viewport ? (viewport.clientWidth || 800) * zoom : 800 * zoom;
       const pixelsPerSecond = width / Math.max(totalDuration, 0.001);
       const nextTime = initialTime + (moveEvent.clientX - startX) / pixelsPerSecond;
-      commit((snapshot) => ({
+      preview((snapshot) => ({
         ...snapshot,
         segments: updateTimelineSegmentEdge(
-          snapshot.segments,
+          initialSegments,
           segmentId,
           edge,
           nextTime,
@@ -275,6 +292,8 @@ export function VideoTimeline({
       }));
     };
     const onUp = () => {
+      draggingRef.current = false;
+      setHistory((current) => commitTimelineDrag(current, dragBase));
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
@@ -286,9 +305,13 @@ export function VideoTimeline({
 
   const startBodyDrag = (event: ReactPointerEvent<HTMLElement>, segmentId: string) => {
     event.stopPropagation();
-    commit((snapshot) => ({ ...snapshot, activeSegmentId: segmentId }));
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
+    const dragBase = present;
+    const initialSegments = present.segments.map((segment) => ({ ...segment }));
     const startX = event.clientX;
     let moved = false;
+    draggingRef.current = true;
+    preview((snapshot) => ({ ...snapshot, activeSegmentId: segmentId }));
 
     const onMove = (moveEvent: PointerEvent) => {
       const viewport = viewportRef.current;
@@ -297,12 +320,14 @@ export function VideoTimeline({
       const delta = (moveEvent.clientX - startX) / pixelsPerSecond;
       if (!moved && Math.abs(moveEvent.clientX - startX) < 3) return;
       moved = true;
-      commit((snapshot) => ({
+      preview((snapshot) => ({
         ...snapshot,
-        segments: moveTimelineSegment(snapshot.segments, segmentId, delta, totalDuration),
+        segments: moveTimelineSegment(initialSegments, segmentId, delta, totalDuration),
       }));
     };
     const onUp = () => {
+      draggingRef.current = false;
+      setHistory((current) => commitTimelineDrag(current, dragBase));
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
@@ -314,6 +339,7 @@ export function VideoTimeline({
 
   const startEmptyTrackDrag = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
+    try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
     const startTime = timeFromClientX(event.clientX);
     setDragPreview({ start: startTime, end: startTime });
     const onMove = (moveEvent: PointerEvent) => {
@@ -466,7 +492,7 @@ export function VideoTimeline({
       return;
     }
     if (action === "step-frame-back" || action === "step-frame-forward" || action === "step-sec-back" || action === "step-sec-forward") {
-      const step = action.startsWith("step-sec") ? 1 : 0.04;
+      const step = action.startsWith("step-sec") ? 1 : (frameRate && frameRate > 0 ? 1 / frameRate : 0.04);
       const direction = action.endsWith("back") ? -1 : 1;
       onSeek?.(clamp(displayedTime + step * direction, 0, totalDuration));
     }

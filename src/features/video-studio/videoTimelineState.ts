@@ -416,6 +416,25 @@ export function redoTimelineHistory(history: TimelineHistory): TimelineHistory {
   });
 }
 
+/** Updates only the live present during a continuous pointer drag (no undo entry). */
+export function replaceTimelinePresent(history: TimelineHistory, next: TimelineSnapshot): TimelineHistory {
+  return withHistoryFlags({
+    past: history.past,
+    present: cloneSnapshot(next),
+    future: history.future,
+  });
+}
+
+/** Records exactly one undo entry for the whole drag when its result differs from the drag start. */
+export function commitTimelineDrag(history: TimelineHistory, dragBase: TimelineSnapshot): TimelineHistory {
+  if (isSameSnapshot(dragBase, history.present)) return history;
+  return withHistoryFlags({
+    past: [...history.past, cloneSnapshot(dragBase)].slice(-MAX_TIMELINE_HISTORY),
+    present: cloneSnapshot(history.present),
+    future: [],
+  });
+}
+
 export function canUndo(history: TimelineHistory) {
   return history.past.length > 0;
 }

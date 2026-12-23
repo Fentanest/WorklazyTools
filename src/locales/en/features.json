@@ -2614,7 +2614,8 @@
         "bitrateStandard": "Standard recommended",
         "bitrateCompact": "Smaller file",
         "estimatedSize": "Estimated output size: {{p0}} (about {{p1}} Mbps)",
-        "copyDisabledReason": "Stream copy is unavailable when joining multiple segments, cutting or masking. Choose a re-encoding preset."
+        "copyDisabledReason": "Stream copy is unavailable when joining multiple segments, cutting or masking. Choose a re-encoding preset.",
+        "audioRemoveVideoCopyNotice": "The video track is copied losslessly without re-encoding."
       },
       "VideoLivePreviewPlayer": {
         "videoAriaLabel": "Video preview",

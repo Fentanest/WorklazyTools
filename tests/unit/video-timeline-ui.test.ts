@@ -452,3 +452,111 @@ test("VideoLivePreviewPlayer evaluates overlays and mute state on timeupdate", (
 
   await act(async () => root.unmount());
 }));
+
+test("segment body drag moves 1:1 from drag start and pushes exactly one undo entry", () => withDom(async (dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  const changes: TimelineSegment[][] = [];
+  await act(async () => root.render(React.createElement(VideoTimeline, {
+    language: "ko",
+    duration: 10,
+    segments: [{ id: "s1", start: 2, end: 4 }],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    activeSegmentId: "s1",
+    canExtractThumbnails: false,
+    onSegmentsChange: (segments) => changes.push(segments),
+  })));
+
+  const segment = doc.querySelector('[data-testid="video-timeline-segment"]')!;
+  const pointer = (type: string, clientX: number, target: EventTarget) => {
+    target.dispatchEvent(new dom.window.MouseEvent(type, { bubbles: true, button: 0, clientX }));
+  };
+  // Fallback track width in JSDOM is 800px for 10s => 80px per second.
+  await act(async () => pointer("pointerdown", 100, segment));
+  await act(async () => pointer("pointermove", 180, dom.window));
+  await act(async () => pointer("pointermove", 260, dom.window));
+  await act(async () => pointer("pointerup", 260, dom.window));
+
+  assert.deepEqual(changes.at(-1), [{ id: "s1", start: 4, end: 6 }], "two moves of 80px each must sum to one 2s shift");
+
+  await act(async () => {
+    doc.querySelector('[data-testid="video-timeline-undo"]')?.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+  });
+  assert.deepEqual(changes.at(-1), [{ id: "s1", start: 2, end: 4 }], "one undo restores the whole drag");
+
+  await act(async () => root.unmount());
+}));
+
+test("frame rate prop controls keyboard frame stepping", () => withDom(async (dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  const seeks: number[] = [];
+  await act(async () => root.render(React.createElement(VideoTimeline, {
+    language: "ko",
+    duration: 10,
+    segments: [],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    currentTime: 0,
+    frameRate: 25,
+    canExtractThumbnails: false,
+    onSeek: (time) => seeks.push(time),
+  })));
+  const timeline = doc.querySelector('[data-testid="video-timeline-viewport"]')!.parentElement!;
+  await act(async () => {
+    timeline.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  });
+  assert.equal(seeks.at(-1), 0.04);
+
+  await act(async () => root.render(React.createElement(VideoTimeline, {
+    language: "ko",
+    duration: 10,
+    segments: [],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    currentTime: 0,
+    frameRate: 50,
+    canExtractThumbnails: false,
+    onSeek: (time) => seeks.push(time),
+  })));
+  await act(async () => {
+    timeline.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  });
+  assert.equal(seeks.at(-1), 0.02);
+
+  await act(async () => root.unmount());
+}));
+
+test("audio x remove hides re-encode presets and shows lossless video copy notice", () => withDom(async (_dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  const render = (trackTarget: "audio" | "both") => React.createElement(VideoEditModeControls, {
+    language: "ko",
+    editMode: "remove",
+    trackTarget,
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    bitrateChoice: "copy",
+    segmentCount: 2,
+    duration: 10,
+    onChangeEditMode: () => {},
+    onChangeTrackTarget: () => {},
+    onChangeVideoMaskStyle: () => {},
+    onChangeAudioMaskStyle: () => {},
+  });
+
+  await act(async () => root.render(render("audio")));
+  assert.equal(doc.querySelector('[data-testid="video-smart-bitrate-presets"]') === null, true);
+  assert.equal(doc.body.textContent?.includes("재인코딩 프리셋을 선택해 주세요"), false);
+  assert.equal(doc.body.textContent?.includes("비디오 트랙은 재인코딩 없이 원본 그대로 무손실 복사됩니다"), true);
+
+  await act(async () => root.render(render("both")));
+  assert.equal(doc.querySelector('[data-testid="video-smart-bitrate-presets"]') === null, false);
+  assert.equal(doc.body.textContent?.includes("재인코딩 프리셋을 선택해 주세요"), true);
+
+  await act(async () => root.unmount());
+}));

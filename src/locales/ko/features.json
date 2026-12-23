@@ -2607,7 +2607,8 @@
         "bitrateStandard": "표준 권장",
         "bitrateCompact": "용량 절약",
         "estimatedSize": "예상 결과 크기: {{p0}} (약 {{p1}} Mbps)",
-        "copyDisabledReason": "다중 구간 이어붙이기·구간 삭제·화면 가리기에서는 원본 복사를 사용할 수 없습니다. 재인코딩 프리셋을 선택해 주세요."
+        "copyDisabledReason": "다중 구간 이어붙이기·구간 삭제·화면 가리기에서는 원본 복사를 사용할 수 없습니다. 재인코딩 프리셋을 선택해 주세요.",
+        "audioRemoveVideoCopyNotice": "비디오 트랙은 재인코딩 없이 원본 그대로 무손실 복사됩니다."
       },
       "VideoLivePreviewPlayer": {
         "videoAriaLabel": "영상 미리보기",
