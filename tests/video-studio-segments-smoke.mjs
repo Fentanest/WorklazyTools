@@ -511,10 +511,12 @@ try {
             const captureThemeState = await capturePage.evaluate(() => ({
               darkClass: document.documentElement.classList.contains("dark"),
               datasetTheme: document.documentElement.dataset.theme,
+              storageTheme: window.localStorage.getItem("worklazy-theme"),
               pathnameSearch: window.location.search,
             }));
             assert.equal(captureThemeState.darkClass, theme === "dark");
-            assert.equal(captureThemeState.datasetTheme, theme);
+            assert.equal(captureThemeState.datasetTheme, theme === "dark" ? "dark-coral" : "light-coral");
+            assert.equal(captureThemeState.storageTheme, theme === "dark" ? "dark-coral" : "light-coral");
             const fileName = `${lang}-${theme}-${viewport.width}.png`;
             const targetPath = path.join(captureDirectory, fileName);
             await capturePage.screenshot({ path: targetPath, fullPage: true });
@@ -680,8 +682,10 @@ import { VideoStudioPage } from "/src/features/video-studio/VideoStudioPage.tsx"
 const params = new URLSearchParams(window.location.search);
 const lang = params.get("lang") === "en" ? "en" : "ko";
 const theme = params.get("theme") === "dark" ? "dark" : "light";
+const resolvedTheme = theme === "dark" ? "dark-coral" : "light-coral";
 document.documentElement.classList.toggle("dark", theme === "dark");
-document.documentElement.dataset.theme = theme;
+document.documentElement.dataset.theme = resolvedTheme;
+window.localStorage.setItem("worklazy-theme", resolvedTheme);
 const renderApp = () => {
   createRoot(document.getElementById("root")).render(
     <MemoryRouter initialEntries={["/" + lang + "/tools/video-studio"]}>
