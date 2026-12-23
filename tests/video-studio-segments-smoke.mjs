@@ -50,6 +50,14 @@ const auditFixtures = {
   f2Scene30: path.join(auditFixtureDirectory, "f2-scene-30.mp4"),
   f2Scene24: path.join(auditFixtureDirectory, "f2-scene-24.mp4"),
   f2Lead401Dark: path.join(auditFixtureDirectory, "f2-lead-401-dark.mp4"),
+  g1H264A: path.join(auditFixtureDirectory, "g1-h264-a.mp4"),
+  g1H264B: path.join(auditFixtureDirectory, "g1-h264-b.mp4"),
+  g1SameA: path.join(auditFixtureDirectory, "g1-same-a.mp4"),
+  g1SameB: path.join(auditFixtureDirectory, "g1-same-b.mp4"),
+  g1Av1A: path.join(auditFixtureDirectory, "g1-av1-a.mp4"),
+  g1Av1B: path.join(auditFixtureDirectory, "g1-av1-b.mp4"),
+  g1Vp9A: path.join(auditFixtureDirectory, "g1-vp9-a.mp4"),
+  g1Vp9B: path.join(auditFixtureDirectory, "g1-vp9-b.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -132,6 +140,14 @@ try {
   await generateF2SceneSwitchFixture(auditFixtures.f2Scene30, { frameRate: 30, switchFrame: 61, endFrame: 92, duration: 5 });
   await generateF2SceneSwitchFixture(auditFixtures.f2Scene24, { frameRate: 24, switchFrame: 49, endFrame: 73, duration: 5 });
   await generateSolidLongerAudioFixture(auditFixtures.f2Lead401Dark, { videoDuration: 4.0, audioDuration: 4.01, luma: 38 });
+  await generateG1H264Fixture(auditFixtures.g1H264A, { duration: 4, crf: 23, gop: 30, audioBitrate: "192k", audioRate: 48000 });
+  await generateG1H264Fixture(auditFixtures.g1H264B, { duration: 4, crf: 30, gop: 60, audioBitrate: "128k", audioRate: 44100 });
+  await fs.copyFile(auditFixtures.g1H264A, auditFixtures.g1SameA);
+  await fs.copyFile(auditFixtures.g1H264A, auditFixtures.g1SameB);
+  await generateG1VideoCodecFixture(auditFixtures.g1Av1A, { duration: 3, codec: "av1" });
+  await fs.copyFile(auditFixtures.g1Av1A, auditFixtures.g1Av1B);
+  await generateG1VideoCodecFixture(auditFixtures.g1Vp9A, { duration: 3, codec: "vp9" });
+  await fs.copyFile(auditFixtures.g1Vp9A, auditFixtures.g1Vp9B);
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -1364,6 +1380,34 @@ async function generateF2SceneSwitchFixture(filePath, { frameRate = 30, switchFr
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
 
+async function generateG1H264Fixture(filePath, { duration = 4, crf = 23, gop = 30, audioBitrate = "192k", audioRate = 48000 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=${audioRate}:duration=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(crf),
+    "-g", String(gop), "-keyint_min", String(gop), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", audioBitrate, "-ar", String(audioRate), "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateG1VideoCodecFixture(filePath, { duration = 3, codec = "av1" }) {
+  const videoArgs = codec === "av1"
+    ? ["-c:v", "libsvtav1", "-preset", "12", "-crf", "50", "-pix_fmt", "yuv420p", "-g", "30"]
+    : ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-b:v", "400k", "-pix_fmt", "yuv420p", "-g", "30"];
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
+    ...videoArgs,
+    "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
 async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01, luma = 38 }) {
   const args = [
     "-hide_banner", "-loglevel", "error", "-y",
@@ -1651,10 +1695,11 @@ async function clickOutputAndDownload(auditPage, expectedCount) {
   for (let index = 0; index < state.links.length; index += 1) {
     const fileName = state.links[index];
     assert.ok(fileName, `result download ${index} has no download filename`);
+    const destination = path.join(outputDirectory, fileName);
+    await fs.rm(destination, { force: true });
     await linkHandles[index].evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await sleep(30);
     await linkHandles[index].click();
-    const destination = path.join(outputDirectory, fileName);
     await waitForDownloadedFile(destination);
     results.push({ fileName, path: destination, bytes: (await fs.stat(destination)).size });
   }
@@ -2531,4 +2576,128 @@ async function runAuditScenarios() {
       return await verifyF2ZeroExposedFrames(downloads[0], "f2-mixed-fps-mkv");
     }),
   };
+
+  // DELTA4 Condition G1 — one muted input in a default-bitrate merge must keep both files' audio in place
+  // for MP4/MKV outputs and AV1/VP9 MP4 inputs (shared PCM intermediate audio + MKV intermediates).
+  const verifyG1ConcatAudio = async (output, { label, duration, mutedStart, mutedDuration, keptWindows, expectedVideoCodec }) => {
+    const probe = await ffprobeFile(output.path);
+    const video = streamOfType(probe, "video");
+    const audio = streamOfType(probe, "audio");
+    assert.equal(video.codec_name, expectedVideoCodec, `${label} video codec=${video.codec_name}`);
+    assert.equal(audio.codec_name, "aac", `${label} audio codec=${audio.codec_name}`);
+    const durationSeconds = Number(probe.format.duration);
+    assert.ok(Math.abs(durationSeconds - duration) <= 0.15, `${label} duration=${durationSeconds} expected=${duration}`);
+    const mutedDb = await measureAudioDb(output.path, mutedStart, mutedDuration);
+    assert.ok(mutedDb <= -55, `${label} muted window dB=${mutedDb}`);
+    const kept = {};
+    for (const [name, start, length] of keptWindows) {
+      const db = await measureAudioDb(output.path, start, length);
+      assert.ok(db > -30 && db < -10, `${label} ${name} window dB=${db}`);
+      kept[name] = db;
+    }
+    const decode = await fullDecodeCheck(output.path);
+    assert.equal(decode.exitCode, 0, `${label} full decode failed: ${decode.stderr}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(durationSeconds.toFixed(3)),
+      videoCodec: video.codec_name,
+      audioCodec: audio.codec_name,
+      mutedDb,
+      kept,
+      fullDecodeExitCode: decode.exitCode,
+    };
+  };
+  const g1FirstMuted8 = {
+    duration: 8,
+    mutedStart: 1.15,
+    mutedDuration: 0.7,
+    keptWindows: [["firstBefore", 0.15, 0.6], ["firstAfter", 2.3, 1.4], ["secondBody", 4.15, 3.5]],
+  };
+  const g1SecondMuted8 = {
+    duration: 8,
+    mutedStart: 5.15,
+    mutedDuration: 0.7,
+    keptWindows: [["firstBody", 0.15, 3.5], ["secondBefore", 4.15, 0.65], ["secondAfter", 6.3, 1.4]],
+  };
+  const g1SecondMuted6 = {
+    duration: 6,
+    mutedStart: 4.15,
+    mutedDuration: 0.7,
+    keptWindows: [["firstBody", 0.15, 2.7], ["secondBefore", 3.15, 0.65], ["secondAfter", 5.3, 0.55]],
+  };
+  const g1Cases = {
+    h264DifferentSecondMutedMp4: {
+      files: [auditFixtures.g1H264A, auditFixtures.g1H264B],
+      outputFormat: "mp4",
+      muteFile: "g1-h264-b.mp4",
+      muteRange: [1, 2],
+      verify: { expectedVideoCodec: "h264", ...g1SecondMuted8 },
+    },
+    h264SameFirstMutedMp4: {
+      files: [auditFixtures.g1SameA, auditFixtures.g1SameB],
+      outputFormat: "mp4",
+      muteFile: "g1-same-a.mp4",
+      muteRange: [1, 2],
+      verify: { expectedVideoCodec: "h264", ...g1FirstMuted8 },
+    },
+    h264DifferentSecondMutedMkv: {
+      files: [auditFixtures.g1H264A, auditFixtures.g1H264B],
+      outputFormat: "mkv",
+      muteFile: "g1-h264-b.mp4",
+      muteRange: [1, 2],
+      verify: { expectedVideoCodec: "h264", ...g1SecondMuted8 },
+    },
+    h264SameFirstMutedMkv: {
+      files: [auditFixtures.g1SameA, auditFixtures.g1SameB],
+      outputFormat: "mkv",
+      muteFile: "g1-same-a.mp4",
+      muteRange: [1, 2],
+      verify: { expectedVideoCodec: "h264", ...g1FirstMuted8 },
+    },
+    av1SecondMutedMp4: {
+      files: [auditFixtures.g1Av1A, auditFixtures.g1Av1B],
+      outputFormat: "mp4",
+      muteFile: "g1-av1-b.mp4",
+      muteRange: [1, 2],
+      verify: { expectedVideoCodec: "av1", ...g1SecondMuted6 },
+    },
+    vp9SecondMutedMp4: {
+      files: [auditFixtures.g1Vp9A, auditFixtures.g1Vp9B],
+      outputFormat: "mp4",
+      muteFile: "g1-vp9-b.mp4",
+      muteRange: [1, 2],
+      verify: { expectedVideoCodec: "vp9", ...g1SecondMuted6 },
+    },
+  };
+  summary.audit.g1PcmConcatAudio = {};
+  for (const [key, spec] of Object.entries(g1Cases)) {
+    summary.audit.g1PcmConcatAudio[key] = await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, spec.files, 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      const defaultBitrate = await auditPage.$eval(".video-bitrate-control select", (element) => element.value);
+      assert.equal(defaultBitrate, "copy", `${key} default video bitrate=${defaultBitrate}`);
+      await activateAuditCard(auditPage, spec.muteFile);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "audio");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, spec.muteRange[0], spec.muteRange[1]);
+      if (spec.outputFormat !== "mp4") {
+        await auditPage.select('[data-testid="video-output-format"] select', spec.outputFormat);
+        await sleep(100);
+      }
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(`.${spec.outputFormat}`), `${key} filename=${output.fileName}`);
+      const verified = await verifyG1ConcatAudio(output, { label: key, ...spec.verify });
+      return {
+        outputFormat: spec.outputFormat,
+        mutedFile: spec.muteFile,
+        muteRange: spec.muteRange,
+        defaultVideoBitrate: defaultBitrate,
+        ...verified,
+      };
+    });
+  }
 }
