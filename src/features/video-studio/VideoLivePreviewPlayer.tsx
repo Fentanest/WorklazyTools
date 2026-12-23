@@ -119,6 +119,7 @@ export function VideoLivePreviewPlayer({
 
   const videoElementRef = useRef<HTMLVideoElement | null>(null);
   const freezeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hasCapturedFreezeFrameRef = useRef(false);
   const originalMutedRef = useRef(false);
   const previousOverlayRef = useRef<OverlayKind>("none");
   const bleepRef = useRef<BleepController | null>(null);
@@ -145,8 +146,14 @@ export function VideoLivePreviewPlayer({
     canvas.width = width;
     canvas.height = height;
     context.drawImage(video, 0, 0, width, height);
+    hasCapturedFreezeFrameRef.current = true;
     return true;
   }, []);
+
+  const retryFreezeCapture = useCallback(() => {
+    if (previousOverlayRef.current !== "freeze") return;
+    if (captureFreezeFrame()) setFreezeFallbackBlack(false);
+  }, [captureFreezeFrame]);
 
   const evaluateAt = useCallback((time: number) => {
     const video = videoElementRef.current;
@@ -212,8 +219,14 @@ export function VideoLivePreviewPlayer({
     }
 
     const nextOverlay = result.videoOverlay;
+    if (nextOverlay === "none"
+      && editMode === "remove" && trackTarget === "video" && videoMaskStyle === "freeze"
+      && video.readyState >= 2 && video.videoWidth > 0) {
+      captureFreezeFrame();
+    }
     if (nextOverlay === "freeze" && previousOverlayRef.current !== "freeze") {
-      setFreezeFallbackBlack(!captureFreezeFrame());
+      if (hasCapturedFreezeFrameRef.current) setFreezeFallbackBlack(false);
+      else setFreezeFallbackBlack(!captureFreezeFrame());
     }
     previousOverlayRef.current = nextOverlay;
     setOverlay(nextOverlay);
@@ -233,6 +246,13 @@ export function VideoLivePreviewPlayer({
       video.pause?.();
     }
   }, [setPreviewEdited]);
+
+  useEffect(() => {
+    hasCapturedFreezeFrameRef.current = false;
+    previousOverlayRef.current = "none";
+    setOverlay("none");
+    setFreezeFallbackBlack(false);
+  }, [videoUrl]);
 
   useEffect(() => {
     const video = videoElementRef.current;
@@ -301,24 +321,33 @@ export function VideoLivePreviewPlayer({
               if (previewEdited) evaluateAt(event.currentTarget.currentTime);
             }}
             onLoadedMetadata={onLoadedMetadata}
+            onLoadedData={retryFreezeCapture}
+            onSeeked={retryFreezeCapture}
             onError={onError}
             onPause={() => stopBleep()}
           />
         ) : (
           <div className="grid size-full place-items-center text-xs text-white/70">{msg("previewHint")}</div>
         )}
+        <canvas
+          ref={freezeCanvasRef}
+          data-testid="video-preview-freeze-canvas"
+          className={cn(
+            "pointer-events-none absolute inset-0 size-full object-contain",
+            !(overlay === "freeze" && !freezeFallbackBlack) && "hidden opacity-0 pointer-events-none",
+          )}
+          aria-hidden="true"
+        />
         {overlayVisible && (
           <div
             data-testid="video-preview-mask-overlay"
             data-overlay={overlay}
             className={cn(
               "pointer-events-none absolute inset-0",
-              overlay === "blackout" || freezeFallbackBlack ? "bg-black" : "bg-black/85",
+              overlay === "blackout" || freezeFallbackBlack ? "bg-black"
+                : overlay === "freeze" ? "bg-transparent" : "bg-black/85",
             )}
           >
-            {overlay === "freeze" && !freezeFallbackBlack && (
-              <canvas ref={freezeCanvasRef} className="size-full object-contain" aria-hidden="true" />
-            )}
             {overlayBadge && (
               <span className="absolute top-2 right-2 rounded-full bg-white/15 px-2 py-1 text-[11px] font-bold text-white">
                 {overlayBadge}

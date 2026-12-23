@@ -25,7 +25,9 @@ import {
   undoTimelineHistory,
   updateTimelineSegmentEdge,
   type TimelineSegment,
+  type TimelineSnapshot,
 } from "../../src/features/video-studio/videoTimelineState.ts";
+import { resolveSmartVideoBitrate } from "../../src/features/video-studio/videoEncoding.ts";
 
 // Node's --experimental-strip-types does not load TSX, extensionless imports,
 // or TS parameter properties in transitive engine modules; compile TS/TSX in memory.
@@ -305,12 +307,25 @@ test("resolveTimelineShortcutAction maps every shortcut and protects typing and 
   assert.equal(action("s", { target: { tagName: "BUTTON" } }), "split");
 });
 
-test("estimateSmartBitrateMbps scales from 1080p30 baseline 10/6/3 Mbps", () => {
-  assert.equal(estimateSmartBitrateMbps("smart-high"), 10);
-  assert.equal(estimateSmartBitrateMbps("smart-standard"), 6);
-  assert.equal(estimateSmartBitrateMbps("smart-compact"), 3);
-  assert.equal(estimateSmartBitrateMbps("smart-standard", 1280, 720, 30), 2.67);
-  assert.equal(estimateSmartBitrateMbps("smart-standard", 1920, 1080, 60), 12);
+test("estimateSmartBitrateMbps matches resolveSmartVideoBitrate for every resolution and FPS", () => {
+  const cases: Array<[Parameters<typeof estimateSmartBitrateMbps>[0], number, number, number]> = [
+    ["smart-high", 1920, 1080, 30],
+    ["smart-standard", 1920, 1080, 30],
+    ["smart-compact", 1920, 1080, 30],
+    ["smart-standard", 1280, 720, 30],
+    ["smart-standard", 640, 360, 30],
+    ["smart-standard", 1920, 1080, 60],
+  ];
+  for (const [preset, width, height, frameRate] of cases) {
+    assert.equal(
+      estimateSmartBitrateMbps(preset, width, height, frameRate),
+      Number(resolveSmartVideoBitrate(preset, width, height, frameRate).replace(/M$/i, "")),
+    );
+  }
+  assert.equal(estimateSmartBitrateMbps("smart-standard", 1920, 1080, 30), 6);
+  assert.equal(estimateSmartBitrateMbps("smart-standard", 1920, 1080, 60), 8.1);
+  assert.equal(estimateSmartBitrateMbps("smart-standard", 1280, 720, 30), 3.3);
+  assert.equal(estimateSmartBitrateMbps("smart-standard", 640, 360, 30), 1.2);
 });
 
 test("VideoTimeline renders keep/remove styles, 44px hit targets and keyframe snap action", () => withDom(async (_dom, doc) => {
@@ -628,7 +643,7 @@ test("Wave B output plan handles keep single, multi concat, multi separate and b
   assert.equal(joined.jobs.length, 1);
   assert.equal(joined.jobs[0].mode, "concat");
   assert.equal(joined.jobs[0].forceReencode, true);
-  assert.equal(joined.task.kind === "encode" && joined.task.bitrate, "smart-standard");
+  assert.equal(joined.task.kind === "encode" && joined.task.bitrate, "copy");
 
   const separate = waveBPlan({ item: { segments }, multiSegmentOutput: "separate" });
   assert.deepEqual(separate.jobs.map((job) => job.name), ["sample-clip-1", "sample-clip-2"]);
@@ -665,7 +680,7 @@ test("Wave B output plan implements both/audio/video remove and audio extract mo
   const bothRemove = waveBPlan({ editMode: "remove", trackTarget: "both", item: { segments: removal } });
   assert.equal(bothRemove.jobs[0].mode, "concat");
   assert.equal(bothRemove.jobs[0].forceReencode, true);
-  assert.equal(bothRemove.task.kind === "encode" && bothRemove.task.bitrate, "smart-standard");
+  assert.equal(bothRemove.task.kind === "encode" && bothRemove.task.bitrate, "copy");
   assert.deepEqual(bothRemove.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [
     { start: 0, end: 4 },
     { start: 6, end: 10 },
@@ -690,12 +705,13 @@ test("Wave B output plan implements both/audio/video remove and audio extract mo
   assert.equal(audioMask.jobs.length, 1);
   assert.deepEqual(audioMask.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [{ start: 0, end: 10 }]);
   assert.equal(audioMask.task.kind === "encode" && audioMask.task.bitrate, "copy");
-  assert.equal(audioMask.task.kind === "encode" && audioMask.task.audioMode, "encode");
-  assert.equal(audioMask.task.kind === "encode" && audioMask.task.audioMaskStyle, "bleep");
-  assert.deepEqual(audioMask.task.kind === "encode" && audioMask.task.audioMaskRanges, [{ start: 4, end: 6 }]);
+  assert.equal(audioMask.task.kind === "encode" && audioMask.task.audioMode, "copy");
+  assert.equal(audioMask.jobs[0].audioMaskStyle, "bleep");
+  assert.deepEqual(audioMask.jobs[0].audioMaskRanges, [{ start: 4, end: 6 }]);
 
   const videoKeep = waveBPlan({ editMode: "keep", trackTarget: "video", item: { segments: [{ id: "a", start: 1, end: 4 }] } });
-  assert.equal(videoKeep.task.kind === "encode" && videoKeep.task.audioMode, "remove");
+  assert.equal(videoKeep.jobs[0].audioModeOverride, "remove");
+  assert.equal(videoKeep.task.kind === "encode" && videoKeep.task.audioMode, "copy");
 
   const videoMask = waveBPlan({
     editMode: "remove",
@@ -705,10 +721,10 @@ test("Wave B output plan implements both/audio/video remove and audio extract mo
   });
   assert.deepEqual(videoMask.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [{ start: 0, end: 10 }]);
   assert.equal(videoMask.jobs[0].forceReencode, true);
-  assert.equal(videoMask.task.kind === "encode" && videoMask.task.bitrate, "smart-standard");
+  assert.equal(videoMask.task.kind === "encode" && videoMask.task.bitrate, "copy");
   assert.equal(videoMask.task.kind === "encode" && videoMask.task.audioMode, "copy");
-  assert.equal(videoMask.task.kind === "encode" && videoMask.task.videoMaskStyle, "freeze");
-  assert.deepEqual(videoMask.task.kind === "encode" && videoMask.task.videoMaskRanges, [{ start: 4, end: 6 }]);
+  assert.equal(videoMask.jobs[0].videoMaskStyle, "freeze");
+  assert.deepEqual(videoMask.jobs[0].videoMaskRanges, [{ start: 4, end: 6 }]);
 });
 
 test("VideoLivePreviewPlayer forwards loadedmetadata so the focused page can populate duration and probe", () => withDom(async (dom, doc) => {
@@ -732,6 +748,272 @@ test("VideoLivePreviewPlayer forwards loadedmetadata so the focused page can pop
     video.dispatchEvent(new dom.window.Event("loadedmetadata", { bubbles: true }));
   });
   assert.equal(metadataEvents.at(-1), 12.5);
+
+  await act(async () => root.unmount());
+}));
+
+test("Wave B output plan isolates per-file mask ranges, shifts concat offsets and protects unedited remove", () => {
+  const a = waveBItem({
+    id: "item-a",
+    segments: [{ id: "a", start: 1.5, end: 2.5 }],
+    editMode: "remove",
+    trackTarget: "video",
+    videoMaskStyle: "freeze",
+  });
+  const b = waveBItem({
+    id: "item-b",
+    file: new File(["video"], "second.mp4", { type: "video/mp4" }),
+    url: "blob:second",
+    segments: [{ id: "b", start: 5, end: 6 }],
+    editMode: "remove",
+    trackTarget: "audio",
+    audioMaskStyle: "bleep",
+  });
+  const base = {
+    items: [a, b],
+    groups: [{ group: 1, items: [a, b] }],
+    groupSettings: { 1: { sync: false, outputMode: "individual" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+  };
+
+  const individual = buildWaveBOutputPlan({
+    ...base,
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.equal(individual.blocked, false);
+  assert.equal(individual.jobs.length, 2);
+  assert.deepEqual(individual.jobs[0].videoMaskRanges, [{ start: 1.5, end: 2.5 }]);
+  assert.equal(individual.jobs[0].videoMaskStyle, "freeze");
+  assert.equal(individual.jobs[0].audioMaskRanges, undefined);
+  assert.deepEqual(individual.jobs[1].audioMaskRanges, [{ start: 5, end: 6 }]);
+  assert.equal(individual.jobs[1].audioMaskStyle, "bleep");
+  assert.equal(individual.jobs[1].videoMaskRanges, undefined);
+  assert.equal(individual.task.kind === "encode" && individual.task.audioMaskRanges, undefined);
+  assert.equal(individual.task.kind === "encode" && individual.task.videoMaskRanges, undefined);
+  assert.equal(individual.task.kind === "encode" && individual.task.audioMaskStyle, undefined);
+  assert.equal(individual.task.kind === "encode" && individual.task.videoMaskStyle, undefined);
+  assert.equal(individual.task.kind === "encode" && individual.task.bitrate, "copy");
+  assert.equal(individual.jobs[0].forceReencode, true);
+  assert.equal(individual.jobs[1].forceReencode, undefined);
+
+  const untouched = waveBItem({ id: "item-c", file: new File(["video"], "third.mp4", { type: "video/mp4" }), url: "blob:third", editMode: "keep", trackTarget: "both" });
+  const mixed = buildWaveBOutputPlan({
+    items: [a, untouched],
+    groups: [{ group: 1, items: [a, untouched] }],
+    groupSettings: base.groupSettings,
+    allGroupsOneFile: false,
+    editMode: "remove",
+    trackTarget: "audio",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "bleep",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.equal(mixed.jobs.length, 2);
+  assert.deepEqual(mixed.jobs[0].videoMaskRanges, [{ start: 1.5, end: 2.5 }]);
+  assert.equal(mixed.jobs[1].videoMaskRanges, undefined);
+  assert.equal(mixed.jobs[1].audioMaskRanges, undefined);
+  assert.equal(mixed.task.kind === "encode" && mixed.task.videoMaskRanges, undefined);
+  assert.equal(mixed.task.kind === "encode" && mixed.task.bitrate, "copy");
+  assert.equal(mixed.jobs[0].forceReencode, true);
+  assert.equal(mixed.jobs[1].forceReencode, undefined);
+
+  const joined = buildWaveBOutputPlan({
+    ...base,
+    allGroupsOneFile: true,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: waveBPlan().task,
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.equal(joined.jobs.length, 1);
+  assert.equal(joined.jobs[0].mode, "concat");
+  assert.deepEqual(joined.jobs[0].videoMaskRanges, [{ start: 1.5, end: 2.5 }]);
+  assert.deepEqual(joined.jobs[0].audioMaskRanges, [{ start: 15, end: 16 }]);
+  assert.equal(joined.jobs[0].audioMaskStyle, "bleep");
+
+  const gif = buildWaveBOutputPlan({
+    items: [a],
+    groups: [{ group: 1, items: [a] }],
+    groupSettings: base.groupSettings,
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: { kind: "gif", fps: 12, width: 720 },
+    language: "ko",
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+  assert.equal(gif.task.kind, "gif");
+  assert.deepEqual(gif.jobs[0].videoMaskRanges, [{ start: 1.5, end: 2.5 }]);
+  assert.equal(gif.jobs[0].videoMaskStyle, "freeze");
+
+  const fullUnedited = waveBPlan({
+    editMode: "remove",
+    trackTarget: "both",
+    item: { segments: [] },
+  });
+  assert.equal(fullUnedited.blocked, true);
+  assert.equal(fullUnedited.jobs.length, 0);
+});
+
+test("VideoTimeline undo/redo emits full snapshot including editMode to onSnapshotChange", () => withDom(async (dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  const snapshots: TimelineSnapshot[] = [];
+  let currentEditMode: "keep" | "remove" = "keep";
+  const render = () => React.createElement(VideoTimeline, {
+    language: "ko",
+    duration: 10,
+    segments: [{ id: "s1", start: 1, end: 3 }],
+    editMode: currentEditMode,
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    activeSegmentId: "s1",
+    canExtractThumbnails: false,
+    onSnapshotChange: (snapshot) => snapshots.push(snapshot),
+  });
+
+  await act(async () => root.render(render()));
+  currentEditMode = "remove";
+  await act(async () => root.render(render()));
+  assert.equal(snapshots.at(-1)?.editMode, "remove");
+
+  const timeline = doc.querySelector('[data-testid="video-timeline-viewport"]')!.parentElement!;
+  await act(async () => {
+    timeline.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+  });
+  assert.equal(snapshots.at(-1)?.editMode, "keep");
+
+  await act(async () => {
+    timeline.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "y", ctrlKey: true, bubbles: true }));
+  });
+  assert.equal(snapshots.at(-1)?.editMode, "remove");
+
+  await act(async () => root.unmount());
+}));
+
+test("VideoLivePreviewPlayer mounts freeze canvas before entry and captures a real frame", () => withDom(async (dom, doc) => {
+  dom.window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+  dom.window.HTMLMediaElement.prototype.pause = () => {};
+  Object.defineProperty(dom.window.HTMLMediaElement.prototype, "readyState", { configurable: true, value: 4 });
+  Object.defineProperty(dom.window.HTMLVideoElement.prototype, "videoWidth", { configurable: true, value: 640 });
+  Object.defineProperty(dom.window.HTMLVideoElement.prototype, "videoHeight", { configurable: true, value: 360 });
+  const drawnTimes: number[] = [];
+  Object.defineProperty(dom.window.HTMLCanvasElement.prototype, "getContext", {
+    configurable: true,
+    value: () => ({ drawImage: (source: HTMLVideoElement) => drawnTimes.push(source.currentTime) }),
+  });
+  const root = createRoot(doc.getElementById("root")!);
+  await act(async () => root.render(React.createElement(VideoLivePreviewPlayer, {
+    language: "ko",
+    videoUrl: "blob:freeze",
+    duration: 10,
+    segments: [{ id: "r1", start: 1, end: 2 }, { id: "r2", start: 5, end: 6 }],
+    editMode: "remove",
+    trackTarget: "video",
+    videoMaskStyle: "freeze",
+    audioMaskStyle: "mute",
+    previewEdited: true,
+  })));
+
+  const canvas = doc.querySelector('[data-testid="video-preview-freeze-canvas"]');
+  assert.equal(canvas === null, false);
+
+  const video = doc.querySelector("video")!;
+  const timeUpdate = async (time: number) => {
+    await act(async () => {
+      video.currentTime = time;
+      video.dispatchEvent(new dom.window.Event("timeupdate", { bubbles: true }));
+    });
+  };
+
+  await timeUpdate(0.5);
+  assert.equal(drawnTimes.at(-1), 0.5);
+  assert.equal(canvas?.className.includes("hidden"), true);
+
+  await timeUpdate(3.5);
+  assert.equal(drawnTimes.at(-1), 3.5, "normal playback must keep updating the latest frame after earlier freeze intervals");
+
+  await timeUpdate(5);
+  assert.equal(drawnTimes.at(-1), 3.5, "second freeze interval must display the latest normal frame");
+  assert.equal(doc.querySelector('[data-testid="video-preview-mask-overlay"]')?.getAttribute("data-overlay"), "freeze");
+  assert.equal(canvas?.className.includes("hidden"), false);
+  assert.equal(doc.body.textContent?.includes("직전 프레임 정지"), true);
+  assert.equal(doc.body.textContent?.includes("화면 가림"), false);
+
+  await act(async () => root.unmount());
+}));
+
+test("VideoTimeline numeric inputs defer clamping until Enter or blur and restore invalid drafts", () => withDom(async (dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  const changes: TimelineSegment[][] = [];
+  await act(async () => root.render(React.createElement(VideoTimeline, {
+    language: "ko",
+    duration: 30,
+    segments: [{ id: "s1", start: 5, end: 10 }],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    activeSegmentId: "s1",
+    canExtractThumbnails: false,
+    onSegmentsChange: (segments) => changes.push(segments),
+  })));
+
+  const endInput = doc.querySelector('input[aria-label="끝 (초)"]') as HTMLInputElement;
+  assert.equal(endInput === null, false);
+  // React DOM loaded before JSDOM globals exist, so its IE-style input polyfill is active.
+  (endInput as unknown as { attachEvent: () => void; detachEvent: () => void }).attachEvent = () => {};
+  (endInput as unknown as { attachEvent: () => void; detachEvent: () => void }).detachEvent = () => {};
+  await act(async () => {
+    endInput.dispatchEvent(new dom.window.FocusEvent("focusin", { bubbles: true }));
+  });
+  const nativeValueSetter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!;
+  const keyDown = async (key: string) => {
+    await act(async () => {
+      endInput.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+  };
+  const typeValue = async (value: string) => {
+    await act(async () => {
+      nativeValueSetter.call(endInput, value);
+      endInput.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Process", bubbles: true }));
+    });
+  };
+
+  await typeValue("2");
+  assert.equal(endInput.value, "2", "first digit of 25 must not be clamped immediately");
+  assert.equal(changes.length, 0);
+
+  await typeValue("25");
+  assert.equal(endInput.value, "25");
+  await keyDown("Enter");
+  assert.equal(changes.at(-1)?.[0].end, 25);
+  assert.equal(endInput.value, "25.00");
+
+  await typeValue("abc");
+  await keyDown("Enter");
+  assert.equal(endInput.value, "25.00");
+  assert.equal(changes.at(-1)?.[0].end, 25);
+
+  await typeValue("27");
+  await act(async () => {
+    endInput.dispatchEvent(new dom.window.FocusEvent("focusout", { bubbles: true }));
+  });
+  assert.equal(changes.at(-1)?.[0].end, 27);
+  assert.equal(endInput.value, "27.00");
 
   await act(async () => root.unmount());
 }));
