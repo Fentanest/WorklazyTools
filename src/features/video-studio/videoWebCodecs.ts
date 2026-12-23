@@ -1,5 +1,5 @@
 import type { VideoTask, VideoWorkerInput } from "./types.ts";
-import { outputDimensionsForSource, resolveAudioSampleRate } from "./videoEncoding.ts";
+import { isSmartBitratePreset, outputDimensionsForSource, resolveAudioSampleRate, resolveSmartVideoBitrate } from "./videoEncoding.ts";
 import {
   capabilityProbeCause,
   type VideoAudioAlternativeProbes,
@@ -175,7 +175,12 @@ export function createVideoWebCodecsEncoderConfig(
   height: number,
   frameRate: number,
 ): VideoEncoderConfig {
-  const bitrate = parseVideoBitrate(task.bitrate);
+  const bitrateValue = task.bitrate === "copy"
+    ? resolveSmartVideoBitrate("smart-standard", width, height, frameRate)
+    : isSmartBitratePreset(task.bitrate)
+      ? resolveSmartVideoBitrate(task.bitrate, width, height, frameRate)
+      : task.bitrate;
+  const bitrate = parseVideoBitrate(bitrateValue);
   const config: VideoEncoderConfig = {
     codec: task.codec === "h264" ? h264CodecFor(width, height, frameRate, bitrate) : "hvc1.1.6.L93.B0",
     width,

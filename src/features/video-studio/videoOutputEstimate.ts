@@ -1,13 +1,21 @@
 import type { VideoOutputJob, VideoTask } from "./types.ts";
+import { isSmartBitratePreset, resolveSmartVideoBitrate } from "./videoEncoding.ts";
 
 export function estimateVideoJobOutputBytes(
   job: VideoOutputJob,
   task?: VideoTask,
   sourceAudioBitratesBps: readonly (number | null | undefined)[] = [],
 ) {
+  if (task?.kind === "audio" && task.format === "wav") {
+    return 48_000 * 2 * 2 * estimateVideoJobDuration(job);
+  }
   if (task?.kind === "encode" && task.bitrate !== "copy" && task.bitrate !== "0") {
     const durationSeconds = estimateVideoJobDuration(job);
-    const videoBitrateBps = parseBitrate(task.bitrate, "M", 1_000_000);
+    const firstInput = job.inputs[0];
+    const resolvedBitrate = isSmartBitratePreset(task.bitrate)
+      ? resolveSmartVideoBitrate(task.bitrate, firstInput?.width ?? 1920, firstInput?.height ?? 1080, firstInput?.frameRate ?? 30)
+      : task.bitrate;
+    const videoBitrateBps = parseBitrate(resolvedBitrate, "M", 1_000_000);
     const audioBitrateBps = task.audioMode === "remove"
       ? 0
       : task.audioMode === "encode"
