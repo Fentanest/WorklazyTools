@@ -39,9 +39,15 @@ export function applyVideoRangeToGroup(items: VideoItem[], source: VideoItem) {
     if (item.group !== source.group) return item;
     if (item.id !== source.id && item.duration <= source.start) return item;
     const range = clampVideoRange(source.start, source.end, item.duration);
-    if (item.start === range.start && item.end === range.end) return item;
-    return { ...item, ...range };
+    if (isRangeSynced(item, range)) return item;
+    return { ...item, ...range, segments: [{ id: item.segments?.[0]?.id ?? "segment-default", start: range.start, end: range.end }] };
   });
+}
+
+function isRangeSynced(item: VideoItem, range: VideoTimeRange) {
+  return item.start === range.start
+    && item.end === range.end
+    && (!item.segments || (item.segments.length === 1 && item.segments[0].start === range.start && item.segments[0].end === range.end));
 }
 
 export function applyGroupRangesByPosition(
@@ -77,8 +83,8 @@ export function applyGroupRangesByPosition(
     appliedItems += 1;
     groupsWithApplications.add(item.group);
     if (range.end < source.end) shortenedItems += 1;
-    if (item.start === range.start && item.end === range.end) return item;
-    return { ...item, ...range };
+    if (isRangeSynced(item, range)) return item;
+    return { ...item, ...range, segments: [{ id: item.segments?.[0]?.id ?? "segment-default", start: range.start, end: range.end }] };
   });
 
   const unmatchedSlots = targetGroups.reduce((total, group) => (

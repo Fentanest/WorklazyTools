@@ -139,10 +139,11 @@ export function createAudioMaskFfmpegArguments(
     inputs.forEach((input, index) => {
       const segment = segments[index];
       const chain = [
+        "aresample=48000:async=1:first_pts=0",
+        "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
+        `apad=whole_dur=${formatSeconds(segment.end)}`,
         `atrim=start=${formatSeconds(segment.start)}:end=${formatSeconds(segment.end)}`,
         "asetpts=PTS-STARTPTS",
-        "aresample=48000",
-        "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
       ];
       filters.push(`[${index}:a:0]${chain.join(",")}[base${index}]`);
     });
@@ -162,8 +163,8 @@ export function createAudioMaskFfmpegArguments(
       if (audioMaskStyle === "bleep") {
         const chain = [
           `sine=frequency=1000:sample_rate=48000:duration=${formatSeconds(duration)}`,
-          "volume=0.25",
           "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
+          "volume=2.0",
         ];
         if (duration > MIN_FADE_DURATION_SECONDS) {
           chain.push(
@@ -171,7 +172,7 @@ export function createAudioMaskFfmpegArguments(
             `afade=t=out:st=${formatSeconds(duration - HYBRID_AUDIO_FADE_SECONDS)}:d=${HYBRID_AUDIO_FADE_SECONDS}`,
           );
         }
-        filters.push(`${chain[0]},${chain.slice(1).join(",")}[mask-piece-${index}]`);
+        filters.push(`${chain.join(",")}[mask-piece-${index}]`);
         return;
       }
       const chain = [
@@ -227,11 +228,14 @@ export function createAudioMaskFilterGraph(
   const sourcePieceIndices = pieces
     .map((piece, index) => piece.mask && style === "bleep" ? -1 : index)
     .filter((index) => index >= 0);
-  if (sourcePieceIndices.length > 1) {
-    filters.push(`${sourceLabel}asplit=${sourcePieceIndices.length}${sourcePieceIndices.map((index) => `[mask${index}]`).join("")}`);
-    sourcePieceIndices.forEach((pieceIndex) => { sourceLabels[pieceIndex] = `[mask${pieceIndex}]`; });
-  } else if (sourcePieceIndices.length === 1) {
-    sourceLabels[sourcePieceIndices[0]] = sourceLabel;
+  if (sourcePieceIndices.length > 0) {
+    filters.push(`${sourceLabel}aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,apad=whole_dur=${formatSeconds(totalDuration)},atrim=start=0:end=${formatSeconds(totalDuration)},asetpts=PTS-STARTPTS[mask-base]`);
+    if (sourcePieceIndices.length > 1) {
+      filters.push(`[mask-base]asplit=${sourcePieceIndices.length}${sourcePieceIndices.map((index) => `[mask${index}]`).join("")}`);
+      sourcePieceIndices.forEach((pieceIndex) => { sourceLabels[pieceIndex] = `[mask${pieceIndex}]`; });
+    } else {
+      sourceLabels[sourcePieceIndices[0]] = "[mask-base]";
+    }
   }
   pieces.forEach((piece, index) => {
     const pieceDuration = Math.max(0, piece.end - piece.start);
@@ -239,8 +243,8 @@ export function createAudioMaskFilterGraph(
       if (style === "bleep") {
         const chain = [
           `sine=frequency=1000:sample_rate=48000:duration=${formatSeconds(pieceDuration)}`,
-          "volume=0.25",
           "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo",
+          "volume=2.0",
         ];
         if (pieceDuration > MIN_FADE_DURATION_SECONDS) {
           chain.push(

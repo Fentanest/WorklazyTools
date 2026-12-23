@@ -52,9 +52,13 @@ export async function probeMp4MetadataLightweight(
     const videoTrack = info.videoTracks?.[0];
     if (!videoTrack) return null;
     const videoInfo = (videoTrack as unknown as { video?: VideoInfoLike }).video;
-    const width = Number(videoInfo?.width ?? videoTrack.track_width ?? 0);
-    const height = Number(videoInfo?.height ?? videoTrack.track_height ?? 0);
-    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+    const parsedWidth = Number(videoInfo?.width ?? videoTrack.track_width ?? 0);
+    const parsedHeight = Number(videoInfo?.height ?? videoTrack.track_height ?? 0);
+    if (!Number.isFinite(parsedWidth) || !Number.isFinite(parsedHeight) || parsedWidth <= 0 || parsedHeight <= 0) return null;
+    const rotation = parseRotationFromMatrix(videoTrack.matrix);
+    const [width, height] = rotation === 90 || rotation === 270
+      ? [parsedHeight, parsedWidth]
+      : [parsedWidth, parsedHeight];
     const movieDuration = info.timescale > 0 && info.duration ? info.duration / info.timescale : 0;
     const trackDuration = videoTrack.timescale > 0 && videoTrack.duration ? videoTrack.duration / videoTrack.timescale : 0;
     const duration = movieDuration > 0 ? movieDuration : trackDuration;
@@ -75,13 +79,23 @@ export async function probeMp4MetadataLightweight(
       width,
       height,
       frameRate,
-      rotation: 0,
+      rotation,
       keyframes,
     };
   } catch (error) {
     if (isAbortError(error)) throw error;
     return null;
   }
+}
+
+export function parseRotationFromMatrix(matrix: ArrayLike<number> | undefined): 0 | 90 | 180 | 270 {
+  if (!matrix || matrix.length < 2) return 0;
+  const a = Number(matrix[0]);
+  const b = Number(matrix[1]);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return 0;
+  const degrees = -Math.atan2(b, a) * 180 / Math.PI;
+  const normalized = ((Math.round(degrees / 90) * 90) % 360 + 360) % 360;
+  return normalized === 90 || normalized === 180 || normalized === 270 ? normalized : 0;
 }
 
 function safeTrackSamples(parser: ISOFile<unknown, unknown>, track: Track) {

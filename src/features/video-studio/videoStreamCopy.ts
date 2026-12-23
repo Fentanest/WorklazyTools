@@ -128,6 +128,57 @@ export function selectAudioStreamSamples(
   });
 }
 
+export interface CopiedAudioInputSource {
+  samples: readonly VideoStreamSampleInfo[];
+  mediaTimeOffsetSeconds: number;
+  startSeconds: number;
+}
+
+export interface CopiedAudioSamplePlacement {
+  sample: VideoStreamSampleInfo;
+  timestampMicroseconds: number;
+  durationMicroseconds: number;
+}
+
+export function planCopiedAudioSamples(
+  sources: readonly CopiedAudioInputSource[],
+  quantizedRanges: readonly Pick<{ outputEndMicroseconds: number }, "outputEndMicroseconds">[],
+): CopiedAudioSamplePlacement[][] {
+  const singleInput = sources.length === 1;
+  let runningAudioEndSeconds = 0;
+  return sources.map((source, inputIndex) => {
+    const placements: CopiedAudioSamplePlacement[] = [];
+    if (singleInput) {
+      for (const sample of source.samples) {
+        const sourceTimestamp = sample.cts / sample.timescale - source.mediaTimeOffsetSeconds;
+        placements.push({
+          sample,
+          timestampMicroseconds: Math.max(0, Math.round((sourceTimestamp - source.startSeconds) * 1_000_000)),
+          durationMicroseconds: Math.max(1, Math.round(sample.duration / sample.timescale * 1_000_000)),
+        });
+      }
+      return placements;
+    }
+    const targetEndSeconds = quantizedRanges[inputIndex]?.outputEndMicroseconds;
+    if (targetEndSeconds === undefined) return placements;
+    for (const sample of source.samples) {
+      const sampleDuration = sample.duration / sample.timescale;
+      if (!(sampleDuration > 0)) continue;
+      const candidateEnd = runningAudioEndSeconds + sampleDuration;
+      const includes = placements.length === 0
+        || Math.abs(candidateEnd - targetEndSeconds / 1_000_000) <= Math.abs(runningAudioEndSeconds - targetEndSeconds / 1_000_000);
+      if (!includes) break;
+      placements.push({
+        sample,
+        timestampMicroseconds: Math.round(runningAudioEndSeconds * 1_000_000),
+        durationMicroseconds: Math.max(1, Math.round(sampleDuration * 1_000_000)),
+      });
+      runningAudioEndSeconds = candidateEnd;
+    }
+    return placements;
+  });
+}
+
 function equalOptionalTrackProfile(left: VideoStreamTrackProfile | undefined, right: VideoStreamTrackProfile | undefined) {
   if (!left || !right) return left === right;
   return equalTrackProfile(left, right);

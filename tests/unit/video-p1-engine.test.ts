@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,20 +15,23 @@ import {
 } from "../../src/features/video-studio/videoRanges.ts";
 import {
   createBlackoutDrawboxFilter,
+  createGifFilter,
   isSmartBitratePreset,
   parseFfmpegFrameRateFromLogs,
   resolveSmartVideoBitrate,
+  resolveSmartVideoBitrateMbps,
   VIDEO_MASK_AUDIO_COPY_ARGS,
 } from "../../src/features/video-studio/videoEncoding.ts";
 import { decideVideoProcessingRoute } from "../../src/features/video-studio/videoRouting.ts";
 import { createVideoWebCodecsEncoderConfig } from "../../src/features/video-studio/videoWebCodecs.ts";
 import {
   createAudioConcatFfmpegArguments,
+  createAudioMaskFfmpegArguments,
   createAudioMaskFilterGraph,
   createHybridAudioFfmpegArguments,
 } from "../../src/features/video-studio/videoHybridAudio.ts";
 import { createVideoOutputName, getVideoOutputMimeType } from "../../src/features/video-studio/videoProcessingShared.ts";
-import { estimateVideoJobOutputBytes } from "../../src/features/video-studio/videoOutputEstimate.ts";
+import { estimateVideoJobOutputBytes, taskForVideoJob } from "../../src/features/video-studio/videoOutputEstimate.ts";
 import { probeMp4MetadataLightweight } from "../../src/features/video-studio/videoMp4Probe.ts";
 import { resolveVideoFfmpegRuntimeUrls } from "../../src/features/video-studio/videoFfmpegRuntime.ts";
 
@@ -244,6 +247,94 @@ test("F2 smart bitrate presets scale and route target WebCodecs with mask rules"
     estimateVideoJobOutputBytes(job, { ...encodeTask, bitrate: "smart-standard" }),
     (6_000_000 / 8) * 60 * 1.1,
   );
+  const resizedBitrate = Number(resolveSmartVideoBitrate("smart-standard", 1280, 720, 30).slice(0, -1)) * 1_000_000;
+  assert.equal(
+    estimateVideoJobOutputBytes(job, { ...encodeTask, bitrate: "smart-standard", resolution: "720", aspect: "source" }),
+    (resizedBitrate / 8) * 60 * 1.1,
+  );
+  assert.equal(resolveSmartVideoBitrateMbps("smart-standard", 1920, 1080, 30), 6);
+  assert.equal(resolveSmartVideoBitrateMbps("smart-standard", 1280, 720, 30), 3.3);
+});
+
+test("job-level mask wiring isolates gif and encode tasks per job", () => {
+  const gifJob = { name: "gif", mode: "individual" as const, inputs: [videoInput()], videoMaskRanges: [{ start: 1, end: 2 }] };
+  const gifTask = taskForVideoJob({ kind: "gif", fps: 12, width: 720 }, gifJob);
+  assert.equal(gifTask.kind, "gif");
+  if (gifTask.kind === "gif") {
+    assert.deepEqual(gifTask.videoMaskRanges, [{ start: 1, end: 2 }]);
+    assert.equal(gifTask.videoMaskStyle, "blackout");
+  }
+
+  const audioMasked = taskForVideoJob(
+    { ...encodeTask, bitrate: "copy", audioBitrate: "320k", audioSampleRate: 44_100 },
+    { name: "audio-mask", mode: "individual", inputs: [videoInput()], audioMaskRanges: [{ start: 1, end: 2 }] },
+  );
+  assert.equal(audioMasked.kind, "encode");
+  if (audioMasked.kind === "encode") {
+    assert.equal(audioMasked.audioMode, "encode");
+    assert.equal(audioMasked.audioBitrate, "320k");
+    assert.equal(audioMasked.audioSampleRate, 44_100);
+    assert.equal(audioMasked.audioMaskStyle, "mute");
+    assert.equal(audioMasked.bitrate, "copy");
+  }
+
+  const webmAudioMasked = taskForVideoJob(
+    { ...encodeTask, container: "webm", codec: "vp9", bitrate: "copy", audioMode: "encode", audioBitrate: "256k", audioSampleRate: 48_000 },
+    { name: "webm", mode: "individual", inputs: [videoInput()], audioMaskRanges: [{ start: 1, end: 2 }], audioMaskStyle: "bleep" },
+  );
+  assert.equal(webmAudioMasked.kind, "encode");
+  if (webmAudioMasked.kind === "encode") {
+    assert.equal(webmAudioMasked.bitrate, "smart-standard");
+    assert.equal(webmAudioMasked.audioMode, "encode");
+    assert.equal(webmAudioMasked.audioMaskStyle, "bleep");
+    assert.equal(webmAudioMasked.audioBitrate, "256k");
+  }
+
+  const webmVideoMasked = taskForVideoJob(
+    { ...encodeTask, container: "webm", codec: "vp9", bitrate: "copy", audioMode: "copy" },
+    { name: "webm-video", mode: "individual", inputs: [videoInput()], videoMaskRanges: [{ start: 1, end: 2 }], forceReencode: true },
+  );
+  assert.equal(webmVideoMasked.kind, "encode");
+  if (webmVideoMasked.kind === "encode") {
+    assert.equal(webmVideoMasked.codec, "vp9");
+    assert.equal(webmVideoMasked.bitrate, "smart-standard");
+    assert.equal(webmVideoMasked.audioMode, "encode");
+    assert.equal(webmVideoMasked.videoMaskStyle, "blackout");
+  }
+
+  const forcedCopy = taskForVideoJob(
+    { ...encodeTask, container: "webm", codec: "h264", bitrate: "copy" },
+    { name: "forced", mode: "individual", inputs: [videoInput()], forceReencode: true },
+  );
+  assert.equal(forcedCopy.kind, "encode");
+  if (forcedCopy.kind === "encode") {
+    assert.equal(forcedCopy.bitrate, "smart-standard");
+    assert.equal(forcedCopy.codec, "vp9");
+  }
+});
+
+test("GIF filter escapes commas and supports screen masking", () => {
+  const plain = createGifFilter({ kind: "gif", fps: 12, width: 720 }, undefined, 4);
+  assert.match(plain, /scale=min\(720\\,iw\):-2:flags=lanczos/);
+  assert.equal(plain.includes("drawbox"), false);
+
+  const blackout = createGifFilter(
+    { kind: "gif", fps: 12, width: 720, videoMaskRanges: [{ start: 1, end: 2 }], videoMaskStyle: "blackout" },
+    undefined,
+    4,
+  );
+  assert.match(blackout, /fps=12,scale=min\(720\\,iw\):-2:flags=lanczos,drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='between\(t,1\.000000,2\.000000\)'/);
+  assert.match(blackout, /split\[s0\]\[s1\];\[s0\]palettegen=max_colors=192\[p\];\[s1\]\[p\]paletteuse=dither=sierra2_4a/);
+
+  const freeze = createGifFilter(
+    { kind: "gif", fps: 12, width: 720, videoMaskRanges: [{ start: 1, end: 2 }], videoMaskStyle: "freeze" },
+    undefined,
+    4,
+  );
+  assert.match(freeze, /\[0:v:0\]split=3/);
+  assert.match(freeze, /select=eq\(n\\,0\)/);
+  assert.match(freeze, /\[vout\]fps=12,scale=min\(720\\,iw\):-2:flags=lanczos,split\[s0\]\[s1\]/);
+  assert.match(freeze, /\[s1\]\[p\]paletteuse=dither=sierra2_4a/);
 });
 
 test("audio keep/remove and video blackout produce the required FFmpeg contracts", () => {
@@ -287,7 +378,7 @@ test("audio keep/remove and video blackout produce the required FFmpeg contracts
   assert.equal(muteArgs[muteArgs.indexOf("-c:a") + 1], "aac");
 
   const bleepFilter = createAudioMaskFilterGraph([{ start: 1, end: 2 }], "bleep", 4, "[0:a:0]");
-  assert.match(bleepFilter, /sine=frequency=1000:sample_rate=48000:duration=1\.000000,volume=0\.25/);
+  assert.match(bleepFilter, /sine=frequency=1000:sample_rate=48000:duration=1\.000000,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,volume=2\.0/);
   assert.match(bleepFilter, /afade=t=in:st=0:d=0\.004/);
   assert.match(bleepFilter, /afade=t=out:st=0\.996000:d=0\.004/);
   assert.match(bleepFilter, /concat=n=3:v=0:a=1\[masked-audio\]/);
@@ -352,3 +443,118 @@ test("F7 FPS log parsing, lightweight MP4 probe, and shared runtime URLs work", 
     rmSync(fixtureDir, { recursive: true, force: true });
   }
 });
+
+test("audio masks preserve a 0.578s delayed source start and match bleep loudness", () => {
+  const fixtureDir = mkdtempSync(join(tmpdir(), "video-p1-audio-mask-"));
+  try {
+    const tonePath = join(fixtureDir, "tone.wav");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "aevalsrc='if(between(t,0.422,1.422),0.5*sin(2*PI*1000*t),0)':s=48000:d=7.422",
+      tonePath,
+    ]);
+    const delayedPath = join(fixtureDir, "delayed.mp4");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=8",
+      "-itsoffset", "0.578", "-i", tonePath,
+      "-map", "0:v:0", "-map", "1:a:0",
+      "-c:v", "libx264", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", "-b:a", "128k",
+      delayedPath,
+    ]);
+    const maskTask: Extract<VideoTask, { kind: "encode" }> = {
+      ...encodeTask,
+      bitrate: "copy",
+      audioMode: "encode",
+      audioBitrate: "192k",
+      audioSampleRate: 48_000,
+      audioMaskRanges: [{ start: 2.5, end: 3.5 }],
+      audioMaskStyle: "bleep",
+    };
+    const args = createAudioMaskFfmpegArguments(
+      [{ start: 0, end: 8 }],
+      [delayedPath],
+      maskTask,
+      "args-out.m4a",
+      30,
+    );
+    execFileSync("ffmpeg", ["-y", "-hide_banner", "-loglevel", "error", ...args], { cwd: fixtureDir });
+    const graph = createAudioMaskFilterGraph([{ start: 2.5, end: 3.5 }], "bleep", 8, "[0:a:0]");
+    const graphOutput = join(fixtureDir, "graph-out.m4a");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-i", delayedPath,
+      "-filter_complex", graph,
+      "-map", "[masked-audio]",
+      "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+      graphOutput,
+    ]);
+
+    for (const output of [join(fixtureDir, "args-out.m4a"), graphOutput]) {
+      assert.ok(volumeMaxDb(output, 0, 0.5) <= -60, `${output}: leading silence`);
+      assert.ok(volumeMaxDb(output, 0.45, 0.85) <= -60, `${output}: delayed start was shifted early`);
+      assert.ok(volumeMaxDb(output, 1.05, 1.45) > -20, `${output}: original tone was not preserved`);
+      assert.ok(volumeMaxDb(output, 6.5, 7.5) <= -60, `${output}: trailing silence`);
+      const bleepMean = volumeMeanDb(output, 2.6, 3.4);
+      assert.ok(bleepMean >= -22 && bleepMean <= -14, `${output}: bleep mean ${bleepMean}dB`);
+    }
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
+});
+
+test("lightweight MP4 probe reports display rotation and swaps dimensions", async () => {
+  const fixtureDir = mkdtempSync(join(tmpdir(), "video-p1-rotation-"));
+  try {
+    const basePath = join(fixtureDir, "base.mp4");
+    execFileSync("ffmpeg", [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "testsrc=size=160x120:rate=30:duration=2",
+      "-c:v", "libx264", "-pix_fmt", "yuv420p",
+      basePath,
+    ]);
+    for (const rotation of [90, 180, 270] as const) {
+      const rotatedPath = join(fixtureDir, `rot${rotation}.mp4`);
+      execFileSync("ffmpeg", [
+        "-y", "-hide_banner", "-loglevel", "error",
+        "-display_rotation:v:0", String(rotation),
+        "-i", basePath,
+        "-c", "copy",
+        rotatedPath,
+      ]);
+      const metadata = await probeMp4MetadataLightweight(new File([readFileSync(rotatedPath)], `rot${rotation}.mp4`, { type: "video/mp4" }));
+      assert.ok(metadata);
+      assert.equal(metadata.rotation, rotation);
+      assert.equal(metadata.width, rotation === 180 ? 160 : 120);
+      assert.equal(metadata.height, rotation === 180 ? 120 : 160);
+    }
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
+});
+
+function volumeStats(file: string, start: number, end: number) {
+  const result = spawnSync("ffmpeg", [
+    "-hide_banner",
+    "-i", file,
+    "-af", `atrim=start=${start.toFixed(3)}:end=${end.toFixed(3)},volumedetect`,
+    "-f", "null", "-",
+  ], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const output = result.stderr ?? "";
+  const max = /max_volume:\s*(-?\d+(?:\.\d+)?) dB/.exec(output);
+  const mean = /mean_volume:\s*(-?\d+(?:\.\d+)?) dB/.exec(output);
+  return {
+    max: max ? Number(max[1]) : Number.NEGATIVE_INFINITY,
+    mean: mean ? Number(mean[1]) : Number.NEGATIVE_INFINITY,
+  };
+}
+
+function volumeMaxDb(file: string, start: number, end: number) {
+  return volumeStats(file, start, end).max;
+}
+
+function volumeMeanDb(file: string, start: number, end: number) {
+  return volumeStats(file, start, end).mean;
+}

@@ -12,7 +12,17 @@ import { probeMp4MetadataLightweight } from "./videoMp4Probe";
 type VideoWorkerInputDescriptor = Omit<VideoWorkerRequest["jobs"][number]["inputs"][number], "file"> & { fileId: string };
 interface VideoWorkerStartRequest {
   mode: "batch";
-  jobs: Array<{ name: string; mode: "individual" | "concat"; inputs: VideoWorkerInputDescriptor[] }>;
+  jobs: Array<{
+    name: string;
+    mode: "individual" | "concat";
+    inputs: VideoWorkerInputDescriptor[];
+    audioModeOverride?: "remove" | "encode";
+    forceReencode?: boolean;
+    audioMaskRanges?: VideoWorkerRequest["jobs"][number]["audioMaskRanges"];
+    audioMaskStyle?: VideoWorkerRequest["jobs"][number]["audioMaskStyle"];
+    videoMaskRanges?: VideoWorkerRequest["jobs"][number]["videoMaskRanges"];
+    videoMaskStyle?: VideoWorkerRequest["jobs"][number]["videoMaskStyle"];
+  }>;
   task: VideoWorkerRequest["task"];
   resultStorage?: VideoWorkerRequest["resultStorage"];
   language: AppLanguage;
@@ -110,6 +120,12 @@ export function runFfmpegVideoTask(
         inputFiles.set(fileId, file);
         return { ...input, fileId };
       }),
+      audioModeOverride: job.audioModeOverride,
+      forceReencode: job.forceReencode,
+      audioMaskRanges: job.audioMaskRanges,
+      audioMaskStyle: job.audioMaskStyle,
+      videoMaskRanges: job.videoMaskRanges,
+      videoMaskStyle: job.videoMaskStyle,
     })),
   };
   return new Promise<VideoWorkerResult>((resolve, reject) => {
