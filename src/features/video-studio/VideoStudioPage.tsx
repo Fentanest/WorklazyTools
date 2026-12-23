@@ -238,9 +238,6 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   const audioSampleRateMaximum = outputFormat === "aac" || (isVideoOutput && outputFormat !== "webm") ? 96_000 : 48_000;
   const audioSampleRateInvalid = audioEncodingEnabled && audioSampleRate === "custom" && !isIntegerInRange(customAudioSampleRate, 8_000, audioSampleRateMaximum);
   const outputSettingsInvalid = videoBitrateInvalid || audioBitrateInvalid || audioSampleRateInvalid;
-  const outputCount = allGroupsOneFile
-    ? (items.length ? 1 : 0)
-    : usedGroups.reduce((count, entry) => count + (groupSettings[entry.group].outputMode === "concat" ? 1 : entry.items.length), 0);
   const focusMode = items.length === 1 && preset?.purpose !== "merge";
   const activeItem = items.find((item) => item.id === activeId) ?? items[0];
   const activeSegments = useMemo<VideoSegment[]>(() => activeItem
@@ -256,6 +253,20 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     bitrate, customVideoBitrate, audioMode, audioBitrate, customAudioBitrate,
     audioSampleRate, customAudioSampleRate, gifFps, gifWidth,
   }), [outputFormat, codec, resolution, aspect, crf, rotation, flipHorizontal, bitrate, customVideoBitrate, audioMode, audioBitrate, customAudioBitrate, audioSampleRate, customAudioSampleRate, gifFps, gifWidth]);
+  const waveBPlan = useMemo(() => buildWaveBOutputPlan({
+    items,
+    groups: usedGroups,
+    groupSettings,
+    allGroupsOneFile,
+    editMode,
+    trackTarget,
+    videoMaskStyle,
+    audioMaskStyle,
+    multiSegmentOutput,
+    task: currentTask,
+    language,
+  }), [items, usedGroups, groupSettings, allGroupsOneFile, editMode, trackTarget, videoMaskStyle, audioMaskStyle, multiSegmentOutput, currentTask, language]);
+  const outputCount = waveBPlan.jobs.length;
   const bitrateChoice: TimelineBitrateChoice | null = bitrate === "copy" || isSmartBitratePreset(bitrate) ? bitrate : null;
   const showKeyframeSnapNotice = isVideoOutput
     && bitrate === "copy"
@@ -668,31 +679,18 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       progress.fail(featureMessage(language, "video.messages.VideoStudioPage.enterVideoBitrateFrom01200Mbps", { p0: audioSampleRateMaximum.toLocaleString() }));
       return;
     }
-    const plan = buildWaveBOutputPlan({
-      items,
-      groups: usedGroups,
-      groupSettings,
-      allGroupsOneFile,
-      editMode,
-      trackTarget,
-      videoMaskStyle,
-      audioMaskStyle,
-      multiSegmentOutput,
-      task: currentTask,
-      language,
-    });
+    const plan = waveBPlan;
     if (plan.blocked || !plan.jobs.length) {
       progress.start(featureMessage(language, "video.messages.VideoStudioPage.checkingTrimRanges"));
       progress.fail(featureMessage(language, "video.messages.VideoStudioPage.allRangesRemovedBlocked"));
       return;
     }
     const task = plan.task;
-    const jobEntries = createJobEntries(usedGroups, groupSettings, allGroupsOneFile, language);
-    const jobs: VideoOutputJob[] = plan.jobs.map((job) => {
-      const matched = jobEntries.find((entry) => entry.mode === job.mode && entry.items.length === job.inputs.length
-        && entry.items.every((item, index) => item.file === job.inputs[index].file));
-      return { ...job, audioModeOverride: matched ? audioModeOverrides.get(videoJobKey(matched)) : undefined };
-    });
+    const jobEntries = plan.entries;
+    const jobs: VideoOutputJob[] = plan.jobs.map((job, index) => ({
+      ...job,
+      audioModeOverride: audioModeOverrides.get(videoJobKey(jobEntries[index])),
+    }));
     const routePreflight = await preflightVideoProcessingRoutes({ mode: "batch", jobs, task });
     const notices = routePreflight.jobs.flatMap((route) => routeNoticesForJob(route, jobEntries[route.jobIndex], task, language));
     setRouteNotices(notices);
@@ -806,9 +804,8 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     if (isAudioFormat(format)) {
       setEditMode("keep");
       setTrackTarget("audio");
-    } else if (trackTarget === "audio" || editMode === "remove") {
+    } else if (editMode === "keep" && trackTarget === "audio") {
       setTrackTarget("both");
-      setEditMode("keep");
     }
     if (format === "webm") setCodec("vp9");
     setLastResult("");
@@ -1305,21 +1302,6 @@ function createTask(settings: {
   };
 }
 
-function createJobEntries(
-  groups: Array<{ group: VideoGroupId; items: VideoItem[] }>,
-  settings: Record<VideoGroupId, GroupSettings>,
-  allGroupsOneFile: boolean,
-  language: AppLanguage,
-): VideoJobEntry[] {
-  if (allGroupsOneFile) return [{ name: featureMessage(language, "video.messages.VideoStudioPage.allGroups2"), mode: "concat" as const, items: groups.flatMap((group) => group.items) }];
-  const entries: VideoJobEntry[] = [];
-  groups.forEach(({ group, items: groupItems }) => {
-    if (settings[group].outputMode === "concat") entries.push({ name: `${featureMessage(language, "video.messages.VideoStudioPage.group2")}-${group}`, mode: "concat", items: groupItems });
-    else groupItems.forEach((item, index) => entries.push({ name: `${item.file.name.replace(/\.[^.]+$/, "")}-${featureMessage(language, "video.messages.VideoStudioPage.group2")}${group}-${index + 1}`, mode: "individual", items: [item] }));
-  });
-  return entries;
-}
-
 function videoJobKey(job: VideoJobEntry) {
   return `${job.mode}:${job.items.map((item) => item.id).join(":")}`;
 }
@@ -1410,6 +1392,8 @@ export interface WaveBOutputPlanOptions {
 
 export interface WaveBOutputPlan {
   jobs: VideoOutputJob[];
+  /** Strictly 1:1 with jobs, preserving source VideoItem references for routing notices. */
+  entries: VideoJobEntry[];
   task: VideoTask;
   blocked: boolean;
 }
@@ -1419,7 +1403,7 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
   const { items, editMode, trackTarget, videoMaskStyle, audioMaskStyle, multiSegmentOutput, language } = options;
   let task = options.task;
   let blocked = false;
-  const contributions = new Map<string, VideoOutputJob[]>();
+  const contributions = new Map<string, Array<{ job: VideoOutputJob; item: VideoItem }>>();
   const inputForRange = (item: VideoItem, range: { start: number; end: number }): VideoWorkerInput => ({
     ...toWorkerInput(item),
     start: range.start,
@@ -1443,7 +1427,7 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
           audioMaskStyle,
         };
       }
-      contributions.set(item.id, [{ name: `${baseName}-audio-masked`, mode: "individual", inputs: [fullInput] }]);
+      contributions.set(item.id, [{ job: { name: `${baseName}-audio-masked`, mode: "individual", inputs: [fullInput] }, item }]);
       continue;
     }
     if (effective.kind === "video-mask") {
@@ -1456,7 +1440,7 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
           videoMaskStyle,
         };
       }
-      contributions.set(item.id, [{ name: `${baseName}-video-masked`, mode: "individual", inputs: [fullInput], forceReencode: true }]);
+      contributions.set(item.id, [{ job: { name: `${baseName}-video-masked`, mode: "individual", inputs: [fullInput], forceReencode: true }, item }]);
       continue;
     }
     if (effective.kind === "silent-video-cut" && task.kind === "encode") {
@@ -1472,36 +1456,47 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
     }
     if (ranges.length >= 2 && editMode === "keep" && multiSegmentOutput === "separate") {
       contributions.set(item.id, ranges.map((range, index) => ({
-        name: `${baseName}-clip-${index + 1}`,
-        mode: "individual" as const,
-        inputs: [inputForRange(item, range)],
-        forceReencode: needsReencode || undefined,
+        job: {
+          name: `${baseName}-clip-${index + 1}`,
+          mode: "individual" as const,
+          inputs: [inputForRange(item, range)],
+          forceReencode: needsReencode || undefined,
+        },
+        item,
       })));
     } else {
       contributions.set(item.id, [{
-        name: ranges.length > 1 || editMode === "remove"
-          ? `${baseName}-${editMode === "remove" ? "cut" : "joined"}`
-          : baseName,
-        mode: ranges.length > 1 ? "concat" : "individual",
-        inputs: ranges.map((range) => inputForRange(item, range)),
-        forceReencode: needsReencode || undefined,
-      }] as VideoOutputJob[]);
+        job: {
+          name: ranges.length > 1 || editMode === "remove"
+            ? `${baseName}-${editMode === "remove" ? "cut" : "joined"}`
+            : baseName,
+          mode: ranges.length > 1 ? "concat" : "individual",
+          inputs: ranges.map((range) => inputForRange(item, range)),
+          forceReencode: needsReencode || undefined,
+        },
+        item,
+      }]);
     }
   }
 
   const jobs: VideoOutputJob[] = [];
-  const appendMerged = (name: string, groupContributions: VideoOutputJob[]) => {
+  const entries: VideoJobEntry[] = [];
+  const pushJob = (job: VideoOutputJob, sourceItems: VideoItem[]) => {
+    jobs.push(job);
+    entries.push({ name: job.name, mode: job.mode, items: sourceItems });
+  };
+  const appendMerged = (name: string, groupContributions: Array<{ job: VideoOutputJob; item: VideoItem }>) => {
     if (!groupContributions.length) return;
     if (groupContributions.length === 1) {
-      jobs.push(groupContributions[0]);
+      pushJob(groupContributions[0].job, [groupContributions[0].item]);
       return;
     }
-    jobs.push({
+    pushJob({
       name,
       mode: "concat",
-      inputs: groupContributions.flatMap((job) => job.inputs),
-      forceReencode: groupContributions.some((job) => job.forceReencode) || undefined,
-    });
+      inputs: groupContributions.flatMap(({ job }) => job.inputs),
+      forceReencode: groupContributions.some(({ job }) => job.forceReencode) || undefined,
+    }, [...new Map(groupContributions.map(({ item }) => [item.id, item])).values()]);
   };
   if (options.allGroupsOneFile) {
     appendMerged(
@@ -1516,11 +1511,11 @@ export function buildWaveBOutputPlan(options: WaveBOutputPlanOptions): WaveBOutp
           groupItems.flatMap((item) => contributions.get(item.id) ?? []),
         );
       } else {
-        groupItems.forEach((item) => jobs.push(...(contributions.get(item.id) ?? [])));
+        groupItems.forEach((item) => (contributions.get(item.id) ?? []).forEach(({ job, item: sourceItem }) => pushJob(job, [sourceItem])));
       }
     });
   }
-  return { jobs, task, blocked };
+  return { jobs, entries, task, blocked };
 }
 
 function hasIncompatibleConcatDimensions(

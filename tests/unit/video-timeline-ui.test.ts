@@ -634,6 +634,28 @@ test("Wave B output plan handles keep single, multi concat, multi separate and b
   assert.deepEqual(separate.jobs.map((job) => job.name), ["sample-clip-1", "sample-clip-2"]);
   assert.equal(separate.jobs.every((job) => job.mode === "individual"), true);
 
+  const threeSegments = [
+    { id: "a", start: 1, end: 2 },
+    { id: "b", start: 3, end: 4 },
+    { id: "c", start: 5, end: 6 },
+  ];
+  const threeSeparate = waveBPlan({ item: { segments: threeSegments }, multiSegmentOutput: "separate" });
+  assert.equal(threeSeparate.jobs.length, 3);
+  assert.equal(threeSeparate.entries.length, threeSeparate.jobs.length, "job entries must map 1:1 to preflight routes");
+  threeSeparate.jobs.forEach((job, index) => {
+    const entry = threeSeparate.entries[index];
+    assert.equal(entry.name, job.name);
+    assert.equal(entry.mode, job.mode);
+    assert.equal(entry.items.length, job.inputs.length);
+    assert.equal(entry.items[0].id, "item-1");
+    assert.equal(entry.items[0].file, job.inputs[0].file);
+  });
+  assert.deepEqual(threeSeparate.jobs.map((job) => job.inputs.map(({ start, end }) => ({ start, end }))), [
+    [{ start: 1, end: 2 }],
+    [{ start: 3, end: 4 }],
+    [{ start: 5, end: 6 }],
+  ]);
+
   const blocked = waveBPlan({ item: { segments: [] } });
   assert.equal(blocked.blocked, true);
 });
