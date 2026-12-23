@@ -27,7 +27,7 @@ export function createVideoOutputName(name: string, task: VideoTask, concat: boo
   const base = sanitizeVideoFileName(name.replace(/\.[^.]+$/, "")) || "worklazy-video";
   const suffix = concat ? labels.concatenated : task.kind === "encode" && task.bitrate === "copy" ? labels.passthrough : labels.converted;
   if (task.kind === "gif") return `${base}-${concat ? `${labels.concatenated}-` : ""}${labels.animation}.gif`;
-  if (task.kind === "audio") return `${base}-${concat ? `${labels.concatenated}-` : ""}${labels.audio}.${task.format === "aac" ? "m4a" : "mp3"}`;
+  if (task.kind === "audio") return `${base}-${concat ? `${labels.concatenated}-` : ""}${labels.audio}.${task.format === "aac" ? "m4a" : task.format}`;
   return `${base}-${suffix}.${task.container}`;
 }
 
@@ -36,6 +36,7 @@ export function getVideoOutputMimeType(name: string) {
   if (normalizedName.endsWith(".gif")) return "image/gif";
   if (normalizedName.endsWith(".mp3")) return "audio/mpeg";
   if (normalizedName.endsWith(".m4a")) return "audio/mp4";
+  if (normalizedName.endsWith(".wav")) return "audio/wav";
   if (normalizedName.endsWith(".webm")) return "video/webm";
   if (normalizedName.endsWith(".mkv")) return "video/x-matroska";
   return "video/mp4";

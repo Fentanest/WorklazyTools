@@ -20,3 +20,15 @@ test("codec and generic processing failures remain distinct", () => {
   assert.equal(classifyVideoProcessingFailure(new Error("Unknown encoder 'libx265'")), "CODEC_UNAVAILABLE");
   assert.equal(classifyVideoProcessingFailure(new Error("Invalid data found when processing input")), "VIDEO_PROCESSING_ERROR");
 });
+
+test("FFmpeg build banners listing libx265 do not turn muxing failures into codec errors", () => {
+  const code = classifyVideoProcessingFailure(
+    new Error("Unable to process the selected video"),
+    [
+      "  configuration: --prefix=/usr --enable-gpl --enable-libx265 --enable-libvpx",
+      "  --enable-libopus",
+      "Could not write header (incorrect codec parameters ?): Invalid argument",
+    ],
+  );
+  assert.equal(code, "VIDEO_PROCESSING_ERROR");
+});

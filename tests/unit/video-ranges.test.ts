@@ -41,6 +41,26 @@ test("applying one video range clamps viable targets and leaves too-short target
   assert.equal(result[3], outside);
 });
 
+test("range application keeps segments synchronized with start and end", () => {
+  const source = item("source", 1, 100, 10, 80);
+  const target = {
+    ...item("target", 2, 100, 20, 70),
+    segments: [
+      { id: "first", start: 20, end: 45 },
+      { id: "second", start: 50, end: 70 },
+    ],
+  };
+  const copied = applyGroupRangesByPosition([source, target], 1, [2]);
+  assert.deepEqual(copied.items[1].segments, [{ id: "first", start: 10, end: 80 }]);
+
+  const single = {
+    ...item("single", 1, 100, 20, 70),
+    segments: [{ id: "split", start: 20, end: 40 }, { id: "tail", start: 50, end: 70 }],
+  };
+  const applied = applyVideoRangeToGroup([source, single], source);
+  assert.deepEqual(applied[1].segments, [{ id: "split", start: 10, end: 80 }]);
+});
+
 function item(id: string, group: VideoGroupId, duration: number, start = 0, end = duration): VideoItem {
   return {
     id,

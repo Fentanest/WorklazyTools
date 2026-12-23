@@ -11,6 +11,7 @@ import { createVideoProcessingProgressController } from "./videoProcessingProgre
 import {
   decideFfmpegOnlyRoute,
   decideVideoProcessingRoute,
+  type VideoRouteContainer,
   type VideoRouteDecision,
 } from "./videoRouting";
 import { estimateVideoStorageQuota, type VideoStorageQuotaState } from "./videoResultStorage";
@@ -79,14 +80,18 @@ export async function preflightVideoProcessingRoutes(
       jobs.push({ jobIndex, durationSeconds, estimatedOutputBytes, decision: decideFfmpegOnlyRoute(estimatedOutputBytes), probeDetails: [], audioModeSuggestions: [] });
       continue;
     }
+    const hasAudioMask = Boolean(jobTask.audioMaskRanges?.length);
+    const hasVideoMask = Boolean(jobTask.videoMaskRanges?.length);
     const routeInput = {
-      container: jobTask.container,
-      codec: jobTask.bitrate === "copy" ? "h264" as const : jobTask.codec,
+      container: jobTask.container as VideoRouteContainer,
+      codec: jobTask.bitrate === "copy" && !hasVideoMask ? "h264" as const : jobTask.codec,
       bitrateMode: videoBitrateMode(jobTask),
       audioMode: jobTask.audioMode,
       opfsAvailable,
       quota: "enough" as const,
       estimatedOutputBytes,
+      hasAudioMask,
+      hasVideoMask,
     };
     let decision = decideVideoProcessingRoute(routeInput);
     const probeDetails: VideoProcessingProbeDetail[] = [];
@@ -96,13 +101,14 @@ export async function preflightVideoProcessingRoutes(
     let webCodecsCompatible: boolean | undefined;
     let hybridCompatible: boolean | undefined;
     if (decision.reasonCode === "STREAM_COPY_PENDING") {
+      const streamCopyAudioMode = hasAudioMask ? "remove" : jobTask.audioMode;
       let probe;
       try {
-        probe = await probeStreamCopyJob(job, jobTask.audioMode);
+        probe = await probeStreamCopyJob(job, streamCopyAudioMode);
       } catch {
         probe = { compatible: false as const, reasonCode: "NOT_ISO_BMFF" as const, cause: parserProbeCause("NOT_ISO_BMFF") };
       }
-      probeDetails.push({ operation: "stream-copy", audioMode: jobTask.audioMode === "remove" ? "remove" : "copy", reasonCode: probe.reasonCode, cause: probe.cause });
+      probeDetails.push({ operation: "stream-copy", audioMode: streamCopyAudioMode === "remove" ? "remove" : "copy", reasonCode: probe.reasonCode, cause: probe.cause });
       streamCopyCompatible = probe.compatible;
       routeInput.codec = probe.codec ?? routeInput.codec;
       if (!probe.compatible && jobTask.audioMode === "copy") {
@@ -240,17 +246,30 @@ export async function runVideoProcessingTask(
           continue;
         }
         try {
-          const result = await runVideoHybridJob(
-            job,
-            jobTask,
-            audioBuffer,
-            request.resultStorage,
-            routeJob.estimatedOutputBytes,
-            (stage, completedUnits, totalUnits, message) => progress.reportJobStage(routeJob.jobIndex, stage, completedUnits, totalUnits, message),
-            onOutput,
-            signal,
-            language,
-          );
+          const copyVideoWithMaskedAudio = Boolean(jobTask.audioMaskRanges?.length) && jobTask.bitrate === "copy";
+          const result = copyVideoWithMaskedAudio
+            ? await runVideoStreamCopyJob(
+                job,
+                jobTask,
+                request.resultStorage,
+                routeJob.estimatedOutputBytes,
+                (stage, completedUnits, totalUnits, message) => progress.reportJobStage(routeJob.jobIndex, stage, completedUnits, totalUnits, message),
+                onOutput,
+                signal,
+                language,
+                { hybridAudioBuffer: audioBuffer },
+              )
+            : await runVideoHybridJob(
+                job,
+                jobTask,
+                audioBuffer,
+                request.resultStorage,
+                routeJob.estimatedOutputBytes,
+                (stage, completedUnits, totalUnits, message) => progress.reportJobStage(routeJob.jobIndex, stage, completedUnits, totalUnits, message),
+                onOutput,
+                signal,
+                language,
+              );
           outputCounts.push(result.outputCount);
           progress.reportJobOverall(routeJob.jobIndex, 100, featureMessage(language, "video.messages.video.resultReadyCheckingTheNextJob", { p0: routeJob.jobIndex + 1, p1: routePlan.jobs.length }));
           continue;
@@ -290,6 +309,38 @@ export async function runVideoProcessingTask(
           if (routeJob.decision.failureFallbacks[failureStage].route === "reject") {
             throw new UserFacingVideoError(featureMessage(language, "video.messages.videoWorkerClient.largeStreamingEncodeCouldNotBeCompletedSafely"));
           }
+        }
+      }
+      if (
+        jobTask.kind === "encode"
+        && jobTask.container === "webm"
+        && jobTask.codec === "vp9"
+        && jobTask.bitrate !== "copy"
+        && jobTask.bitrate !== "0"
+        && jobTask.audioMode !== "copy"
+      ) {
+        try {
+          const result = await runVideoWebCodecsJob(
+            job,
+            jobTask,
+            request.resultStorage,
+            routeJob.estimatedOutputBytes,
+            (stage, completedUnits, totalUnits, message) => progress.reportJobStage(
+              routeJob.jobIndex,
+              stage,
+              completedUnits,
+              totalUnits,
+              message,
+            ),
+            onOutput,
+            signal,
+            language,
+          );
+          outputCounts.push(result.outputCount);
+          progress.reportJobOverall(routeJob.jobIndex, 100, featureMessage(language, "video.messages.video.resultReadyCheckingTheNextJob", { p0: routeJob.jobIndex + 1, p1: routePlan.jobs.length }));
+          continue;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") throw error;
         }
       }
       const result = await runFfmpegVideoTask(

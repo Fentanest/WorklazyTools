@@ -7,11 +7,22 @@ import { featureMessage, resolveFeatureMessage } from "../../i18n/featureMessage
 import { FEATURE_MESSAGE_TOKEN_PREFIX } from "../../i18n/workerMessages";
 import { UserFacingVideoError } from "./videoErrors";
 import { VideoOutputQueue } from "./videoOutputQueue";
+import { probeMp4MetadataLightweight } from "./videoMp4Probe";
 
 type VideoWorkerInputDescriptor = Omit<VideoWorkerRequest["jobs"][number]["inputs"][number], "file"> & { fileId: string };
 interface VideoWorkerStartRequest {
   mode: "batch";
-  jobs: Array<{ name: string; mode: "individual" | "concat"; inputs: VideoWorkerInputDescriptor[] }>;
+  jobs: Array<{
+    name: string;
+    mode: "individual" | "concat";
+    inputs: VideoWorkerInputDescriptor[];
+    audioModeOverride?: "remove" | "encode";
+    forceReencode?: boolean;
+    audioMaskRanges?: VideoWorkerRequest["jobs"][number]["audioMaskRanges"];
+    audioMaskStyle?: VideoWorkerRequest["jobs"][number]["audioMaskStyle"];
+    videoMaskRanges?: VideoWorkerRequest["jobs"][number]["videoMaskRanges"];
+    videoMaskStyle?: VideoWorkerRequest["jobs"][number]["videoMaskStyle"];
+  }>;
   task: VideoWorkerRequest["task"];
   resultStorage?: VideoWorkerRequest["resultStorage"];
   language: AppLanguage;
@@ -24,11 +35,27 @@ export interface VideoProbeResult {
   height: number;
   rotation?: number;
   frameRate?: number;
+  keyframes?: number[];
 }
 
 const VIDEO_PROBE_TIMEOUT_MS = 60_000;
 
-export function probeVideoMetadata(file: File, signal?: AbortSignal, language: AppLanguage = "ko") {
+export async function probeVideoMetadata(file: File, signal?: AbortSignal, language: AppLanguage = "ko"): Promise<VideoProbeResult> {
+  try {
+    const lightweight = await probeMp4MetadataLightweight(file, signal);
+    if (lightweight) return lightweight;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new DOMException(featureMessage(language, "video.messages.videoWorkerClient.videoMetadataInspectionWasCanceled"), "AbortError");
+    }
+  }
+  if (signal?.aborted) {
+    throw new DOMException(featureMessage(language, "video.messages.videoWorkerClient.videoMetadataInspectionWasCanceled"), "AbortError");
+  }
+  return probeVideoMetadataWithFfmpegWorker(file, signal, language);
+}
+
+function probeVideoMetadataWithFfmpegWorker(file: File, signal?: AbortSignal, language: AppLanguage = "ko") {
   const worker = new Worker(localizedVideoWorkerUrl(videoProbeWorkerUrl), { type: "module" });
   return new Promise<VideoProbeResult>((resolve, reject) => {
     let settled = false;
@@ -93,6 +120,12 @@ export function runFfmpegVideoTask(
         inputFiles.set(fileId, file);
         return { ...input, fileId };
       }),
+      audioModeOverride: job.audioModeOverride,
+      forceReencode: job.forceReencode,
+      audioMaskRanges: job.audioMaskRanges,
+      audioMaskStyle: job.audioMaskStyle,
+      videoMaskRanges: job.videoMaskRanges,
+      videoMaskStyle: job.videoMaskStyle,
     })),
   };
   return new Promise<VideoWorkerResult>((resolve, reject) => {

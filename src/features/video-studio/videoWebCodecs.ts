@@ -1,5 +1,5 @@
 import type { VideoTask, VideoWorkerInput } from "./types.ts";
-import { outputDimensionsForSource, resolveAudioSampleRate } from "./videoEncoding.ts";
+import { isSmartBitratePreset, outputDimensionsForSource, resolveAudioSampleRate, resolveSmartVideoBitrate } from "./videoEncoding.ts";
 import {
   capabilityProbeCause,
   type VideoAudioAlternativeProbes,
@@ -175,9 +175,18 @@ export function createVideoWebCodecsEncoderConfig(
   height: number,
   frameRate: number,
 ): VideoEncoderConfig {
-  const bitrate = parseVideoBitrate(task.bitrate);
+  const bitrateValue = task.bitrate === "copy"
+    ? resolveSmartVideoBitrate("smart-standard", width, height, frameRate)
+    : isSmartBitratePreset(task.bitrate)
+      ? resolveSmartVideoBitrate(task.bitrate, width, height, frameRate)
+      : task.bitrate;
+  const bitrate = parseVideoBitrate(bitrateValue);
   const config: VideoEncoderConfig = {
-    codec: task.codec === "h264" ? h264CodecFor(width, height, frameRate, bitrate) : "hvc1.1.6.L93.B0",
+    codec: task.codec === "h264"
+      ? h264CodecFor(width, height, frameRate, bitrate)
+      : task.codec === "vp9"
+        ? "vp09.00.10.08"
+        : "hvc1.1.6.L93.B0",
     width,
     height,
     displayWidth: width,
@@ -219,13 +228,17 @@ export function createVideoWebCodecsAudioEncoderConfig(
   sourceChannels: number,
   normalizeForConcat: boolean,
 ): AudioEncoderConfig {
+  const audioCodec = task.container === "webm" ? "opus" : "aac";
+  const codec = audioCodec === "opus" ? "opus" : "mp4a.40.2";
+  const resolvedRate = resolveAudioSampleRate(task.audioSampleRate, audioCodec);
+  const sampleRate = normalizeForConcat
+    ? 48_000
+    : resolvedRate === "source"
+      ? (audioCodec === "opus" ? resolveAudioSampleRate(sourceSampleRate, "opus") as number : sourceSampleRate)
+      : resolvedRate as number;
   return {
-    codec: "mp4a.40.2",
-    sampleRate: normalizeForConcat
-      ? 48_000
-      : resolveAudioSampleRate(task.audioSampleRate, "aac") === "source"
-        ? sourceSampleRate
-        : resolveAudioSampleRate(task.audioSampleRate, "aac") as number,
+    codec,
+    sampleRate,
     numberOfChannels: normalizeForConcat ? 2 : sourceChannels,
     bitrate: parseAudioBitrate(task.audioBitrate),
   };

@@ -2,26 +2,41 @@
 
 import { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 import { FEATURE_MESSAGE_TOKEN_PREFIX, workerMessage as featureMessage } from "../../i18n/workerMessages";
+import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
-const runtimeLanguage = worker.location.pathname.match(new RegExp(`^${import.meta.env.BASE_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(ko|en)(?:/|$)`))?.[1];
-const runtimeBaseURL = new URL(`${import.meta.env.BASE_URL}${runtimeLanguage ? `${runtimeLanguage}/` : ""}tools/video-studio/runtime/`, worker.location.origin);
-const classWorkerURL = new URL("ffmpeg-worker.js", runtimeBaseURL).href;
-const coreURL = new URL("single/ffmpeg-core.js", runtimeBaseURL).href;
-const wasmURL = new URL("single/ffmpeg-core.wasm", runtimeBaseURL).href;
 
 worker.onmessage = async (event: MessageEvent<{ file: File; language?: "ko" | "en" }>) => {
   const language = event.data.language === "en" ? "en" : "ko";
   let ffmpeg: FFmpeg | undefined;
   const lines: string[] = [];
   const mountPoint = "/worklazy-probe";
+  const createFfmpeg = () => {
+    const instance = new FFmpeg();
+    instance.on("log", ({ message }) => lines.push(message));
+    return instance;
+  };
   try {
-    ffmpeg = new FFmpeg();
+    ffmpeg = createFfmpeg();
+    const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
     const file = event.data.file;
     if (!(file instanceof File) || !file.size) throw new Error(featureMessage(language, "video.messages.videoProbe.unableToReadTheVideoFile"));
-    ffmpeg.on("log", ({ message }) => lines.push(message));
     worker.postMessage({ type: "progress", message: featureMessage(language, "video.messages.videoProbe.browserPreviewIsUnavailableInspectingVideoMetadataDirectly") });
-    await ffmpeg.load({ coreURL, wasmURL, classWorkerURL });
+    try {
+      await ffmpeg.load({
+        coreURL: runtimeUrls.primary.singleCoreURL,
+        wasmURL: runtimeUrls.primary.singleWasmURL,
+        classWorkerURL: runtimeUrls.primary.classWorkerURL,
+      });
+    } catch {
+      ffmpeg.terminate();
+      ffmpeg = createFfmpeg();
+      await ffmpeg.load({
+        coreURL: runtimeUrls.legacy.singleCoreURL,
+        wasmURL: runtimeUrls.legacy.singleWasmURL,
+        classWorkerURL: runtimeUrls.legacy.classWorkerURL,
+      });
+    }
     await ffmpeg.createDir(mountPoint);
     const extension = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "").toLowerCase() || "video";
     const sourceName = `source.${extension}`;

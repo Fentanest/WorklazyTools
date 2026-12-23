@@ -123,7 +123,7 @@ export function runVideoStreamCopyJob(
   onOutput?: VideoWorkerOutputHandler,
   signal?: AbortSignal,
   language: AppLanguage = "ko",
-  options: { collectMetrics?: boolean } = {},
+  options: { collectMetrics?: boolean; hybridAudioBuffer?: ArrayBuffer } = {},
 ) {
   const prepared = prepareJob(job);
   return runVideoStreamWorker<VideoStreamWorkerResult>(
@@ -135,6 +135,7 @@ export function runVideoStreamCopyJob(
       resultStorage,
       estimatedOutputBytes,
       collectMetrics: options.collectMetrics,
+      hybridAudioBuffer: options.hybridAudioBuffer,
       language,
       fileLabels: {
         concatenated: featureMessage(language, "video.messages.video.concatenated"),
@@ -232,13 +233,18 @@ export function runVideoHybridJob(
 
 function prepareJob(job: VideoOutputJob) {
   const files = new Map<string, File>();
+  const fileIds = new Map<File, string>();
   return {
     files,
     job: {
       ...job,
-      inputs: job.inputs.map(({ file, ...input }, inputIndex) => {
-        const fileId = `stream-input-${inputIndex}`;
-        files.set(fileId, file);
+      inputs: job.inputs.map(({ file, ...input }) => {
+        let fileId = fileIds.get(file);
+        if (!fileId) {
+          fileId = `stream-input-${fileIds.size}`;
+          fileIds.set(file, fileId);
+          files.set(fileId, file);
+        }
         return { ...input, fileId };
       }),
     },
