@@ -18,6 +18,21 @@ const tempOutput = createTempOutputDir({
 });
 const outputDirectory = tempOutput.path;
 const fixturePath = path.join(outputDirectory, "segment-fixture-640x360-8s.mp4");
+const auditFixtureDirectory = path.join(outputDirectory, "audit-fixtures");
+const auditFixtures = {
+  b1a: path.join(auditFixtureDirectory, "b1-a.mp4"),
+  b1b: path.join(auditFixtureDirectory, "b1-b.mp4"),
+  b2a: path.join(auditFixtureDirectory, "b2-a.mp4"),
+  b2b: path.join(auditFixtureDirectory, "b2-b.mp4"),
+  b3: path.join(auditFixtureDirectory, "b3-delayed.mp4"),
+  b4: path.join(auditFixtureDirectory, "b4-12seg.mp4"),
+  b5: path.join(auditFixtureDirectory, "b5-undo.mp4"),
+  b6: path.join(auditFixtureDirectory, "b6-freeze.mp4"),
+  b7: path.join(auditFixtureDirectory, "b7-30s.mp4"),
+  gifMask: path.join(auditFixtureDirectory, "gif-mask.mp4"),
+  freeze0: path.join(auditFixtureDirectory, "freeze-0s.mp4"),
+  webmMask: path.join(auditFixtureDirectory, "webm-mask.mp4"),
+};
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
@@ -39,8 +54,10 @@ const FIXTURE_ARGUMENTS = [
 
 const summary = {
   fixture: {},
+  auditFixtures: {},
   scenarios: {},
   probe: {},
+  audit: {},
   environment: {},
   pageErrors: [],
   consoleErrors: [],
@@ -50,6 +67,7 @@ let server;
 let browser;
 let page;
 let cdp;
+let baseUrl;
 try {
   await fs.mkdir(outputDirectory, { recursive: true });
   await execFileAsync("ffmpeg", FIXTURE_ARGUMENTS, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
@@ -64,6 +82,27 @@ try {
     baselineBrightnessYAvg: await measureYAvg(fixturePath, 0.5, 1),
     generationCommand: ["ffmpeg", ...FIXTURE_ARGUMENTS],
   };
+
+  await fs.mkdir(auditFixtureDirectory, { recursive: true });
+  await generateSimpleFixture(auditFixtures.b1a, { duration: 8 });
+  await generateSimpleFixture(auditFixtures.b1b, { duration: 8 });
+  await generateSimpleFixture(auditFixtures.b2a, { duration: 8 });
+  await generateSimpleFixture(auditFixtures.b2b, { duration: 8 });
+  await generateDelayedAudioFixture(auditFixtures.b3);
+  await generateSimpleFixture(auditFixtures.b4, { duration: 20 });
+  await generateSimpleFixture(auditFixtures.b5, { duration: 8 });
+  await generateSimpleFixture(auditFixtures.b6, { duration: 8 });
+  await generateSimpleFixture(auditFixtures.b7, { duration: 30 });
+  await generateSimpleFixture(auditFixtures.gifMask, { duration: 3 });
+  await generateSimpleFixture(auditFixtures.freeze0, { duration: 3 });
+  await generateSimpleFixture(auditFixtures.webmMask, { duration: 2 });
+  for (const [key, filePath] of Object.entries(auditFixtures)) {
+    summary.auditFixtures[key] = {
+      path: filePath,
+      bytes: (await fs.stat(filePath)).size,
+      durationSeconds: Number((await ffprobeDuration(filePath)).toFixed(3)),
+    };
+  }
 
   server = await createServer({
     root: projectRoot,
@@ -111,7 +150,7 @@ try {
   await server.listen();
   const address = server.httpServer?.address();
   if (!address || typeof address === "string") throw new Error("Vite did not bind a TCP port");
-  const baseUrl = `http://127.0.0.1:${address.port}`;
+  baseUrl = `http://127.0.0.1:${address.port}`;
   browser = await puppeteer.launch({
     executablePath: chromePath,
     headless: true,
@@ -544,6 +583,9 @@ try {
     assert.equal(screenshots.length, 8);
     summary.ui.screenshots = screenshots;
   }
+
+  // Audit conditions 1-8: real VideoStudioPage UI -> export -> downloaded file verification.
+  await runAuditScenarios();
 
   assert.equal(summary.pageErrors.length, 0, `page errors: ${JSON.stringify(summary.pageErrors)}`);
   assert.equal(summary.consoleErrors.length, 0, `console errors: ${JSON.stringify(summary.consoleErrors)}`);
@@ -1048,4 +1090,710 @@ function argumentValue(name) {
 
 async function executableVersion(executable) {
   return (await execFileAsync(executable, ["--version"])).stdout.trim();
+}
+
+async function generateSimpleFixture(filePath, { duration, width = 320, height = 180, frameRate = 30 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateDelayedAudioFixture(filePath) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=9",
+    "-itsoffset", "0.578",
+    "-f", "lavfi", "-i", "aevalsrc='if(between(t,0.422,0.922)+between(t,6.222,6.722),0.5*sin(2*PI*1000*t),0)':s=48000:d=9",
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function ffprobeDuration(filePath) {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v", "error", "-show_entries", "format=duration",
+    "-of", "default=nokey=1:noprint_wrappers=1", filePath,
+  ], { timeout: FFMPEG_TIMEOUT_MS });
+  return Number(stdout.trim());
+}
+
+async function openAuditPage() {
+  const auditPage = await browser.newPage();
+  auditPage.setDefaultTimeout(PAGE_TIMEOUT_MS);
+  await auditPage.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
+  auditPage.on("pageerror", (error) => summary.pageErrors.push(`[audit] ${error.message}`));
+  auditPage.on("console", (message) => {
+    if (message.type() === "error") summary.consoleErrors.push(`[audit] ${message.text()}`);
+  });
+  const client = await auditPage.createCDPSession();
+  await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: outputDirectory, eventsEnabled: true });
+  await auditPage.goto(`${baseUrl}/__video-studio-ui?lang=ko&theme=light`, { waitUntil: "domcontentloaded" });
+  await auditPage.waitForSelector("#root");
+  await auditPage.waitForSelector('input[type="file"]');
+  const isolated = await auditPage.evaluate(() => window.crossOriginIsolated);
+  assert.equal(isolated, false, "Audit UI must run in a non-cross-origin-isolated context");
+  return auditPage;
+}
+
+async function withAuditPage(fn) {
+  const auditPage = await openAuditPage();
+  try {
+    return await fn(auditPage);
+  } finally {
+    await auditPage.close().catch(() => undefined);
+  }
+}
+
+async function runAuditScenario(name, fn) {
+  summary.audit[name] = await withAuditPage(fn);
+}
+
+async function uploadAuditFiles(auditPage, filePaths, expectedCount) {
+  const input = await auditPage.waitForSelector('input[type="file"]');
+  await input.uploadFile(...filePaths);
+  try {
+    await auditPage.waitForFunction((expected) => {
+      const button = document.querySelector('[data-testid="video-output-actions"] button');
+      if (!button || button.disabled) return false;
+      if (expected === 1) {
+        return Boolean(document.querySelector(".video-focus-editor"))
+          && Boolean(document.querySelector('[data-testid="video-timeline-viewport"]'))
+          && Boolean(document.querySelector(".video-single-file-summary")?.textContent?.trim());
+      }
+      const lanes = document.querySelectorAll(".video-trim-lane").length;
+      const articles = document.querySelectorAll('[data-testid="video-group"] article').length;
+      return document.querySelectorAll('[data-testid="video-group"]').length >= 1
+        && articles === expected
+        && lanes === expected
+        && !document.querySelector(".video-trim-loading");
+    }, { timeout: 60_000 }, expectedCount);
+  } catch (error) {
+    const state = await auditPage.evaluate(() => ({
+      files: Array.from(document.querySelectorAll('input[type="file"]')).map((element) => element.files?.length ?? 0),
+      groups: document.querySelectorAll('[data-testid="video-group"]').length,
+      articles: document.querySelectorAll('[data-testid="video-group"] article').length,
+      lanes: document.querySelectorAll(".video-trim-lane").length,
+      loading: document.querySelectorAll(".video-trim-loading").length,
+      buttonDisabled: document.querySelector('[data-testid="video-output-actions"] button')?.disabled,
+      bodyText: document.body.innerText.slice(0, 1200),
+      videos: Array.from(document.querySelectorAll("video")).map((video) => ({ readyState: video.readyState, duration: video.duration, error: video.error?.message })),
+    })).catch((evaluationError) => ({ evaluationError: String(evaluationError) }));
+    throw new Error(`Audit UI did not become ready: ${JSON.stringify(state)}`);
+  }
+}
+
+async function clickElement(auditPage, selector, index = 0) {
+  await auditPage.waitForSelector(selector, { timeout: 15_000 });
+  const handles = await auditPage.$$(selector);
+  const handle = handles[index];
+  if (!handle) throw new Error(`Missing UI element ${selector}[${index}]`);
+  await handle.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await sleep(40);
+  await handle.click();
+  await sleep(60);
+}
+
+async function clickButtonByText(auditPage, containerSelector, text) {
+  await auditPage.waitForFunction(({ selector, needle }) => {
+    const container = document.querySelector(selector);
+    if (!container) return false;
+    return Array.from(container.querySelectorAll("button")).some((button) => (button.textContent ?? "").includes(needle));
+  }, { timeout: 10_000 }, { selector: containerSelector, needle: text });
+  const buttons = await auditPage.$$(`${containerSelector} button`);
+  for (const button of buttons) {
+    const label = await button.evaluate((element) => element.textContent ?? "");
+    if (!label.includes(text)) continue;
+    await button.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await sleep(30);
+    await button.click();
+    await sleep(80);
+    return;
+  }
+  throw new Error(`Button containing "${text}" was not found in ${containerSelector}`);
+}
+
+async function setAuditEditMode(auditPage, mode) {
+  const selector = `[data-testid="video-edit-mode"] [data-value="${mode}"]`;
+  await clickElement(auditPage, selector);
+  await auditPage.waitForFunction(({ selector: target, expected }) => (
+    document.querySelector(target)?.getAttribute("aria-pressed") === expected
+  ), { timeout: 5000 }, { selector, expected: "true" });
+}
+
+async function setAuditTrackTarget(auditPage, target) {
+  const selector = `[data-testid="video-track-target"] [data-value="${target}"]`;
+  await clickElement(auditPage, selector);
+  await auditPage.waitForFunction(({ selector: targetSelector }) => (
+    document.querySelector(targetSelector)?.getAttribute("aria-pressed") === "true"
+  ), { timeout: 5000 }, { selector });
+}
+
+async function activateAuditCard(auditPage, fileName) {
+  await auditPage.waitForFunction((name) => (
+    Array.from(document.querySelectorAll('[data-testid="video-group"] article')).some((article) => (article.textContent ?? "").includes(name))
+  ), { timeout: 15_000 }, fileName);
+  const articles = await auditPage.$$('[data-testid="video-group"] article');
+  let target = null;
+  for (const article of articles) {
+    const text = await article.evaluate((element) => element.textContent ?? "");
+    if (text.includes(fileName)) { target = article; break; }
+  }
+  if (!target) throw new Error(`Card not found for ${fileName}`);
+  await target.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await sleep(50);
+  const footer = await target.$(".video-card-footer strong");
+  await (footer ?? target).click();
+  await auditPage.waitForFunction((name) => {
+    const activeCard = document.querySelector('[data-testid="video-group"] article[data-active]');
+    const activeLane = document.querySelector(".video-trim-lane[data-active]");
+    return Boolean(activeCard?.textContent?.includes(name)) && Boolean(activeLane?.textContent?.includes(name));
+  }, { timeout: 5000 }, fileName);
+  await sleep(120);
+}
+
+async function seekTimelineByRuler(auditPage, time) {
+  const metrics = await auditPage.evaluate((targetTime) => {
+    const ruler = document.querySelector('.video-timeline [role="slider"][aria-label="시간 눈금자"]');
+    if (!ruler) return null;
+    ruler.scrollIntoView({ block: "center" });
+    const rect = ruler.getBoundingClientRect();
+    const max = Number(ruler.getAttribute("aria-valuemax")) || 0;
+    if (!(rect.width > 0) || !(max > 0)) return null;
+    const ratio = Math.min(1, Math.max(0, targetTime / max));
+    return { x: rect.left + Math.min(rect.width - 1, ratio * rect.width), y: rect.top + rect.height / 2 };
+  }, time);
+  if (!metrics) throw new Error(`Timeline ruler is unavailable for seek ${time}`);
+  await auditPage.mouse.click(metrics.x, metrics.y);
+  await auditPage.waitForFunction((expected) => {
+    const playhead = document.querySelector('[data-testid="video-timeline-playhead"]');
+    return playhead && Math.abs(Number(playhead.getAttribute("aria-valuenow")) - expected) <= 0.12;
+  }, { timeout: 5000 }, time);
+  await sleep(80);
+}
+
+async function addTimelineSegment(auditPage) {
+  const before = await readTimelineSegments(auditPage);
+  await clickElement(auditPage, '[data-testid="video-timeline-add-segment"]');
+  await auditPage.waitForFunction((expected) => (
+    document.querySelectorAll('[data-testid="video-timeline-segment"]').length === expected
+  ), { timeout: 5000 }, before.length + 1);
+  await auditPage.waitForFunction(() => (
+    document.querySelectorAll(".video-timeline input[type='number']").length >= 2
+  ), { timeout: 5000 });
+}
+
+async function selectFirstTimelineSegment(auditPage) {
+  await auditPage.waitForSelector('.video-timeline button[aria-label^="구간 "][aria-label$=" 선택"]', { timeout: 10_000 });
+  const chips = await auditPage.$$('.video-timeline button[aria-label^="구간 "][aria-label$=" 선택"]');
+  if (!chips.length) throw new Error("Timeline segment chip is missing");
+  await chips[0].evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await chips[0].click();
+  await auditPage.waitForFunction(() => (
+    document.querySelectorAll(".video-timeline input[type='number']").length >= 2
+  ), { timeout: 5000 });
+  await sleep(60);
+}
+
+async function replaceTimelineInputValue(auditPage, inputIndex, text, { pressEnter = true } = {}) {
+  const inputs = await auditPage.$$(".video-timeline input[type='number']");
+  const input = inputs[inputIndex];
+  if (!input) throw new Error(`Timeline number input ${inputIndex} is missing`);
+  await input.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await input.click();
+  await auditPage.keyboard.down("Control");
+  await auditPage.keyboard.press("a");
+  await auditPage.keyboard.up("Control");
+  await auditPage.keyboard.press("Backspace");
+  await auditPage.keyboard.type(String(text));
+  if (pressEnter) await auditPage.keyboard.press("Enter");
+  await sleep(60);
+}
+
+async function setTimelineEdge(auditPage, edge, value) {
+  await replaceTimelineInputValue(auditPage, edge === "start" ? 0 : 1, value);
+  try {
+    await auditPage.waitForFunction(({ edge: targetEdge, expected }) => {
+      const segment = document.querySelector('[data-testid="video-timeline-segment"][data-active]')
+        ?? document.querySelector('[data-testid="video-timeline-segment"]');
+      const handle = segment?.querySelector(`[data-testid="video-timeline-handle-${targetEdge}"]`);
+      if (!handle) return false;
+      return Math.abs(Number(handle.getAttribute("aria-valuenow")) - expected) <= 0.011;
+    }, { timeout: 5000 }, { edge, expected: Number(value) });
+  } catch (error) {
+    const state = await auditPage.evaluate(() => ({
+      segments: Array.from(document.querySelectorAll('[data-testid="video-timeline-segment"]')).map((segment) => ({
+        active: segment.hasAttribute("data-active"),
+        start: segment.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
+        end: segment.querySelector('[data-testid="video-timeline-handle-end"]')?.getAttribute("aria-valuenow"),
+      })),
+      inputs: Array.from(document.querySelectorAll(".video-timeline input[type='number']")).map((input) => input.value),
+    }));
+    throw new Error(`setTimelineEdge(${edge}, ${value}) failed: ${JSON.stringify(state)}`);
+  }
+}
+
+async function setSegmentRange(auditPage, start, end) {
+  await setTimelineEdge(auditPage, "end", end);
+  await setTimelineEdge(auditPage, "start", start);
+}
+
+async function setTrimLaneEnd(auditPage, fileName, value) {
+  const lanes = await auditPage.$$(".video-trim-lane");
+  let target = null;
+  for (const lane of lanes) {
+    const text = await lane.evaluate((element) => element.textContent ?? "");
+    if (text.includes(fileName)) { target = lane; break; }
+  }
+  if (!target) throw new Error(`Trim lane not found for ${fileName}`);
+  const input = await target.$('[data-trim-boundary="end"] input');
+  if (!input) throw new Error(`Trim end input not found for ${fileName}`);
+  await input.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await input.click();
+  await auditPage.keyboard.down("Control");
+  await auditPage.keyboard.press("a");
+  await auditPage.keyboard.up("Control");
+  await auditPage.keyboard.press("Backspace");
+  await auditPage.keyboard.type(String(value));
+  await auditPage.keyboard.press("Enter");
+  await auditPage.waitForFunction(({ name, expected }) => {
+    const lane = Array.from(document.querySelectorAll(".video-trim-lane")).find((element) => (element.textContent ?? "").includes(name));
+    const endInput = lane?.querySelector('[data-trim-boundary="end"] input');
+    return endInput?.value === expected;
+  }, { timeout: 5000 }, { name: fileName, expected: Number(value).toFixed(2) });
+  await sleep(60);
+}
+
+async function clickOutputAndDownload(auditPage, expectedCount) {
+  await clickElement(auditPage, '[data-testid="video-output-actions"] button');
+  await auditPage.waitForFunction((expected) => {
+    const progress = document.querySelector(".ui-operation-progress");
+    if (progress?.classList.contains("ui-status-error")) return true;
+    if (!progress?.classList.contains("ui-status-success")) return false;
+    return document.querySelectorAll('[data-testid="video-result-download"]').length === expected;
+  }, { timeout: PAGE_TIMEOUT_MS }, expectedCount);
+  const state = await auditPage.evaluate(() => ({
+    status: document.querySelector(".ui-operation-progress")?.className ?? "",
+    message: document.querySelector(".ui-operation-current-message")?.textContent ?? "",
+    links: Array.from(document.querySelectorAll('[data-testid="video-result-download"]')).map((anchor) => anchor.getAttribute("download") ?? ""),
+  }));
+  if (state.status.includes("ui-status-error")) throw new Error(`Export failed: ${state.message}`);
+  assert.equal(state.links.length, expectedCount, `result download count: ${JSON.stringify(state.links)}`);
+  const linkHandles = await auditPage.$$('[data-testid="video-result-download"]');
+  const results = [];
+  for (let index = 0; index < state.links.length; index += 1) {
+    const fileName = state.links[index];
+    assert.ok(fileName, `result download ${index} has no download filename`);
+    await linkHandles[index].evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await sleep(30);
+    await linkHandles[index].click();
+    const destination = path.join(outputDirectory, fileName);
+    await waitForDownloadedFile(destination);
+    results.push({ fileName, path: destination, bytes: (await fs.stat(destination)).size });
+  }
+  return results;
+}
+
+async function waitForDownloadedFile(filePath) {
+  const deadline = Date.now() + 120_000;
+  let prior = -1;
+  let stable = 0;
+  while (Date.now() < deadline) {
+    const size = await fs.stat(filePath).then((stat) => stat.size, () => -1);
+    stable = size > 0 && size === prior ? stable + 1 : 0;
+    if (stable >= 3) return;
+    prior = size;
+    await sleep(250);
+  }
+  throw new Error(`Timed out downloading ${path.basename(filePath)}`);
+}
+
+async function seekAuditPreviewVideo(auditPage, target) {
+  const result = await auditPage.evaluate((time) => new Promise((resolve) => {
+    const video = document.querySelector(".video-live-preview-player video");
+    if (!(video instanceof HTMLVideoElement)) { resolve({ ok: false, reason: "missing-video" }); return; }
+    let resolved = false;
+    const finish = (reason) => {
+      if (resolved) return;
+      resolved = true;
+      video.removeEventListener("seeked", onSeeked);
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      resolve({ ok: true, reason, currentTime: video.currentTime, readyState: video.readyState, videoWidth: video.videoWidth });
+    };
+    const onSeeked = () => finish("seeked");
+    const onTimeUpdate = () => { if (Math.abs(video.currentTime - time) <= 0.35) finish("timeupdate"); };
+    video.addEventListener("seeked", onSeeked);
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.currentTime = time;
+    window.setTimeout(() => finish("timeout"), 3000);
+  }), target);
+  await sleep(150);
+  return result;
+}
+
+async function runAuditScenarios() {
+  // Condition 1 (B1) — two files with different blackout ranges.
+  await runAuditScenario("b1", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b1a, auditFixtures.b1b], 2);
+    await activateAuditCard(auditPage, "b1-a.mp4");
+    await setAuditEditMode(auditPage, "remove");
+    await setAuditTrackTarget(auditPage, "video");
+    await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+    await addTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 1.5, 2.5);
+    await activateAuditCard(auditPage, "b1-b.mp4");
+    await setAuditEditMode(auditPage, "remove");
+    await setAuditTrackTarget(auditPage, "video");
+    await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+    await addTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 5, 6);
+    const downloads = await clickOutputAndDownload(auditPage, 2);
+    const fileA = downloads.find((entry) => entry.fileName.includes("b1-a"));
+    const fileB = downloads.find((entry) => entry.fileName.includes("b1-b"));
+    assert.ok(fileA && fileB, `b1 downloads: ${JSON.stringify(downloads)}`);
+    const aMasked = await measureYAvg(fileA.path, 1.7, 0.6);
+    const aKept = await measureYAvg(fileA.path, 5.2, 0.6);
+    const bKept = await measureYAvg(fileB.path, 1.7, 0.6);
+    const bMasked = await measureYAvg(fileB.path, 5.2, 0.6);
+    assert.ok(aMasked <= 20, `b1-a masked YAVG=${aMasked}`);
+    assert.ok(aKept >= 45, `b1-a kept YAVG=${aKept}`);
+    assert.ok(bKept >= 45, `b1-b kept YAVG=${bKept}`);
+    assert.ok(bMasked <= 20, `b1-b masked YAVG=${bMasked}`);
+    return {
+      b1a: { fileName: fileA.fileName, bytes: fileA.bytes, durationSeconds: Number((await ffprobeDuration(fileA.path)).toFixed(3)), maskedYAvg: aMasked, keptYAvg: aKept },
+      b1b: { fileName: fileB.fileName, bytes: fileB.bytes, durationSeconds: Number((await ffprobeDuration(fileB.path)).toFixed(3)), keptYAvg: bKept, maskedYAvg: bMasked },
+    };
+  });
+
+  // Condition 2 (B2) — trim end per file in a multi-file group.
+  await runAuditScenario("b2", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b2a, auditFixtures.b2b], 2);
+    await setTrimLaneEnd(auditPage, "b2-a.mp4", 4);
+    await setTrimLaneEnd(auditPage, "b2-b.mp4", 5);
+    const downloads = await clickOutputAndDownload(auditPage, 2);
+    const fileA = downloads.find((entry) => entry.fileName.includes("b2-a"));
+    const fileB = downloads.find((entry) => entry.fileName.includes("b2-b"));
+    assert.ok(fileA && fileB, `b2 downloads: ${JSON.stringify(downloads)}`);
+    const durationA = await ffprobeDuration(fileA.path);
+    const durationB = await ffprobeDuration(fileB.path);
+    assert.ok(Math.abs(durationA - 4.0) <= 0.15, `b2-a duration=${durationA}`);
+    assert.ok(Math.abs(durationB - 5.0) <= 0.15, `b2-b duration=${durationB}`);
+    return {
+      b2a: { fileName: fileA.fileName, bytes: fileA.bytes, durationSeconds: Number(durationA.toFixed(3)) },
+      b2b: { fileName: fileB.fileName, bytes: fileB.bytes, durationSeconds: Number(durationB.toFixed(3)) },
+    };
+  });
+
+  // Condition 3 (B3) — audio starts 0.578s late; mute 6.5-7.5s without shifting earlier tones.
+  await runAuditScenario("b3", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b3], 1);
+    await setAuditEditMode(auditPage, "remove");
+    await setAuditTrackTarget(auditPage, "audio");
+    await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+    await addTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 6.5, 7.5);
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    const headSilenceDb = await measureAudioDb(output.path, 0.0, 0.45);
+    const preToneSilenceDb = await measureAudioDb(output.path, 0.55, 0.35);
+    const earlyToneDb = await measureAudioDb(output.path, 1.05, 0.4);
+    const preLateToneSilenceDb = await measureAudioDb(output.path, 6.0, 0.4);
+    const mutedRegionDb = await measureAudioDb(output.path, 6.6, 0.8);
+    assert.ok(headSilenceDb <= -60, `b3 head silence dB=${headSilenceDb}`);
+    assert.ok(preToneSilenceDb <= -60, `b3 0.55-0.90 dB=${preToneSilenceDb}`);
+    assert.ok(earlyToneDb > -25, `b3 1.05-1.45 dB=${earlyToneDb}`);
+    assert.ok(preLateToneSilenceDb <= -60, `b3 6.0-6.4 dB=${preLateToneSilenceDb}`);
+    assert.ok(mutedRegionDb <= -60, `b3 muted region dB=${mutedRegionDb}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)),
+      headSilenceDb,
+      preToneSilenceDb,
+      earlyToneDb,
+      preLateToneSilenceDb,
+      mutedRegionDb,
+    };
+  });
+
+  // Condition 4 (B4) — 12 kept segments concatenated with default audioMode=copy.
+  await runAuditScenario("b4", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b4], 1);
+    const defaultAudioMode = await auditPage.evaluate(() => (
+      document.querySelector('.video-audio-settings [data-ui-component="segmented-control"] [data-tg-value="copy"]')?.getAttribute("aria-pressed")
+    ));
+    assert.equal(defaultAudioMode, "true", "b4 audio mode must default to copy");
+    await selectFirstTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 0, 1.25);
+    for (let index = 1; index < 12; index += 1) {
+      const start = 1.5 * index;
+      await seekTimelineByRuler(auditPage, start);
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, start, start + 1.25);
+    }
+    const segments = await readTimelineSegments(auditPage);
+    assert.equal(segments.length, 12, `b4 segment count=${segments.length}`);
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    const probe = await ffprobeFile(output.path);
+    const video = streamOfType(probe, "video");
+    const audio = streamOfType(probe, "audio");
+    const videoPackets = packetsOfStream(probe, video.index);
+    const audioPackets = packetsOfStream(probe, audio.index);
+    const sync = syncMetrics(videoPackets, audioPackets, Number(audio.sample_rate));
+    assert.ok(Math.abs(sync.driftSeconds) <= 0.021334, `b4 drift=${sync.driftSeconds}`);
+    assert.ok(monotonicDts(videoPackets), "b4 video DTS is not monotonic");
+    assert.ok(monotonicDts(audioPackets), "b4 audio DTS is not monotonic");
+    const decode = await fullDecodeCheck(output.path);
+    assert.equal(decode.exitCode, 0, `b4 full decode failed: ${decode.stderr}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(Number(probe.format.duration).toFixed(3)),
+      segmentCount: segments.length,
+      audioModeDefault: defaultAudioMode,
+      driftSeconds: sync.driftSeconds,
+      driftLimitSeconds: sync.driftLimitSeconds,
+      videoDtsMonotonic: true,
+      audioDtsMonotonic: true,
+      fullDecodeExitCode: decode.exitCode,
+    };
+  });
+
+  // Condition 5 (B5) — switch keep -> remove, undo with Ctrl+Z, export stays at the kept range.
+  await runAuditScenario("b5", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b5], 1);
+    await selectFirstTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 2, 4);
+    await setAuditEditMode(auditPage, "remove");
+    await focusTimelineCard(auditPage);
+    await pressCombination(auditPage, ["Control"], "z");
+    await auditPage.waitForFunction(() => (
+      document.querySelector('[data-testid="video-edit-mode"] [data-value="keep"]')?.getAttribute("aria-pressed") === "true"
+      && document.querySelector('[data-testid="video-edit-mode"] [data-value="remove"]')?.getAttribute("aria-pressed") === "false"
+    ), { timeout: 5000 });
+    const modeAfterUndo = await auditPage.evaluate(() => ({
+      keep: document.querySelector('[data-testid="video-edit-mode"] [data-value="keep"]')?.getAttribute("aria-pressed"),
+      remove: document.querySelector('[data-testid="video-edit-mode"] [data-value="remove"]')?.getAttribute("aria-pressed"),
+    }));
+    assert.equal(modeAfterUndo.keep, "true");
+    assert.equal(modeAfterUndo.remove, "false");
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    const duration = await ffprobeDuration(output.path);
+    assert.ok(Math.abs(duration - 2.0) <= 0.15, `b5 duration=${duration}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(duration.toFixed(3)),
+      modeAfterUndo,
+    };
+  });
+
+  // Condition 6 (B6) — freeze preview canvas has non-black pixels.
+  await runAuditScenario("b6", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b6], 1);
+    await setAuditEditMode(auditPage, "remove");
+    await setAuditTrackTarget(auditPage, "video");
+    await clickButtonByText(auditPage, ".video-edit-mode-controls", "Freeze");
+    await addTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 1, 4);
+    await clickElement(auditPage, '[data-testid="video-live-preview-toggle"]');
+    await auditPage.waitForFunction(() => (
+      document.querySelector('[data-testid="video-live-preview-toggle"]')?.getAttribute("aria-pressed") === "true"
+    ), { timeout: 5000 });
+    const seekBefore = await seekAuditPreviewVideo(auditPage, 0.5);
+    const seekInside = await seekAuditPreviewVideo(auditPage, 1.94);
+    await auditPage.waitForFunction(() => (
+      document.querySelector('[data-testid="video-preview-mask-overlay"]')?.getAttribute("data-overlay") === "freeze"
+    ), { timeout: 5000 });
+    const metrics = await auditPage.evaluate(() => {
+      const overlay = document.querySelector('[data-testid="video-preview-mask-overlay"]');
+      const canvas = document.querySelector('[data-testid="video-preview-freeze-canvas"]');
+      if (!overlay || !(canvas instanceof HTMLCanvasElement)) return null;
+      const context = canvas.getContext("2d");
+      if (!context || !(canvas.width > 0) || !(canvas.height > 0)) {
+        return { overlay: overlay.getAttribute("data-overlay"), badge: overlay.textContent ?? "", canvasHidden: canvas.classList.contains("hidden"), width: canvas.width, height: canvas.height, avgLuma: 0, nonBlackRatio: 0 };
+      }
+      const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let lumaSum = 0;
+      let nonBlack = 0;
+      const pixels = canvas.width * canvas.height;
+      for (let offset = 0; offset < data.length; offset += 4) {
+        const luma = 0.2126 * data[offset] + 0.7152 * data[offset + 1] + 0.0722 * data[offset + 2];
+        lumaSum += luma;
+        if (luma > 16) nonBlack += 1;
+      }
+      return {
+        overlay: overlay.getAttribute("data-overlay"),
+        badge: overlay.textContent ?? "",
+        canvasHidden: canvas.classList.contains("hidden"),
+        width: canvas.width,
+        height: canvas.height,
+        avgLuma: lumaSum / pixels,
+        nonBlackRatio: nonBlack / pixels,
+      };
+    });
+    assert.ok(metrics, "b6 preview overlay or canvas is missing");
+    assert.equal(metrics.overlay, "freeze");
+    assert.ok(metrics.badge.includes("정지"), `b6 overlay badge=${metrics.badge}`);
+    assert.equal(metrics.canvasHidden, false, "b6 freeze canvas is hidden");
+    assert.ok(metrics.width > 0 && metrics.height > 0, `b6 canvas size=${metrics.width}x${metrics.height}`);
+    assert.ok(metrics.avgLuma > 25, `b6 avgLuma=${metrics.avgLuma}`);
+    assert.ok(metrics.nonBlackRatio > 0.1, `b6 nonBlackRatio=${metrics.nonBlackRatio}`);
+    return {
+      seekBefore,
+      seekInside,
+      overlay: metrics.overlay,
+      badge: metrics.badge.trim(),
+      canvasWidth: metrics.width,
+      canvasHeight: metrics.height,
+      avgLuma: metrics.avgLuma,
+      nonBlackRatio: metrics.nonBlackRatio,
+    };
+  });
+
+  // Condition 7 (B7) — typing "25" into the end input must not clamp after the first digit.
+  await runAuditScenario("b7", async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.b7], 1);
+    await selectFirstTimelineSegment(auditPage);
+    await replaceTimelineInputValue(auditPage, 0, "5");
+    await auditPage.waitForFunction(() => {
+      const handle = document.querySelector('[data-testid="video-timeline-handle-start"]');
+      return handle && Math.abs(Number(handle.getAttribute("aria-valuenow")) - 5) <= 0.011;
+    }, { timeout: 5000 });
+    const endInputs = await auditPage.$$(".video-timeline input[type='number']");
+    const endInput = endInputs[1];
+    if (!endInput) throw new Error("b7 end input is missing");
+    await endInput.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await endInput.click();
+    await auditPage.keyboard.down("Control");
+    await auditPage.keyboard.press("a");
+    await auditPage.keyboard.up("Control");
+    await auditPage.keyboard.press("Backspace");
+    await auditPage.keyboard.type("2");
+    const valueAfterFirstDigit = await endInput.evaluate((element) => element.value);
+    assert.equal(valueAfterFirstDigit, "2", `b7 value after typing 2=${valueAfterFirstDigit}`);
+    await auditPage.keyboard.type("5");
+    await auditPage.keyboard.press("Enter");
+    await auditPage.evaluate(() => document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined);
+    await auditPage.waitForFunction(() => {
+      const inputs = document.querySelectorAll(".video-timeline input[type='number']");
+      const handle = document.querySelector('[data-testid="video-timeline-handle-end"]');
+      return inputs[1]?.value === "25.00" && handle && Math.abs(Number(handle.getAttribute("aria-valuenow")) - 25) <= 0.011;
+    }, { timeout: 5000 });
+    const finalState = await auditPage.evaluate(() => ({
+      endValue: document.querySelectorAll(".video-timeline input[type='number']")[1]?.value,
+      handleEnd: Number(document.querySelector('[data-testid="video-timeline-handle-end"]')?.getAttribute("aria-valuenow")),
+      handleStart: Number(document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow")),
+    }));
+    assert.equal(finalState.endValue, "25.00");
+    assert.ok(Math.abs(finalState.handleEnd - 25) <= 0.011, `b7 handleEnd=${finalState.handleEnd}`);
+    return { valueAfterFirstDigit, ...finalState };
+  });
+
+  // Condition 8 — GIF + mask, 0s freeze, MP4 -> WebM mute.
+  summary.audit.b8 = {
+    gif: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.gifMask], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 1, 2);
+      await auditPage.select('[data-testid="video-output-format"] select', "gif");
+      await sleep(120);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".gif"), `b8 gif filename=${output.fileName}`);
+      assert.ok(output.bytes > 0, "b8 gif file is empty");
+      const maskedYAvg = await measureYAvg(output.path, 1.2, 0.6);
+      const beforeYAvg = await measureYAvg(output.path, 0.2, 0.6);
+      assert.ok(maskedYAvg <= 20, `b8 gif masked YAVG=${maskedYAvg}`);
+      assert.ok(beforeYAvg >= 45, `b8 gif before YAVG=${beforeYAvg}`);
+      return { fileName: output.fileName, bytes: output.bytes, durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)), maskedYAvg, beforeYAvg };
+    }),
+    freeze0: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.freeze0], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Freeze");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 0, 1.5);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".mp4"), `b8 freeze filename=${output.fileName}`);
+      const frozenYAvg = await measureYAvg(output.path, 0.2, 1.1);
+      assert.ok(frozenYAvg >= 45, `b8 0s freeze YAVG=${frozenYAvg}`);
+      return { fileName: output.fileName, bytes: output.bytes, durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)), frozenYAvg };
+    }),
+    webm: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.webmMask], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "audio");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 0.5, 1.5);
+      await auditPage.select('[data-testid="video-output-format"] select', "webm");
+      await sleep(120);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".webm"), `b8 webm filename=${output.fileName}`);
+      const probe = await ffprobeFile(output.path);
+      const video = streamOfType(probe, "video");
+      const audio = streamOfType(probe, "audio");
+      assert.equal(video.codec_name, "vp9", `b8 webm video codec=${video.codec_name}`);
+      assert.equal(audio.codec_name, "opus", `b8 webm audio codec=${audio.codec_name}`);
+      const mutedDb = await measureAudioDb(output.path, 0.6, 0.8);
+      assert.ok(mutedDb <= -60, `b8 webm muted dB=${mutedDb}`);
+      return {
+        fileName: output.fileName,
+        bytes: output.bytes,
+        durationSeconds: Number(Number(probe.format.duration).toFixed(3)),
+        videoCodec: video.codec_name,
+        audioCodec: audio.codec_name,
+        mutedDb,
+      };
+    }),
+    webmBlackout: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.webmMask], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "video");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Blackout");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 0.5, 1.5);
+      await auditPage.select('[data-testid="video-output-format"] select', "webm");
+      await sleep(120);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".webm"), `b8 webm blackout filename=${output.fileName}`);
+      const probe = await ffprobeFile(output.path);
+      const video = streamOfType(probe, "video");
+      const audio = streamOfType(probe, "audio");
+      assert.equal(video.codec_name, "vp9", `b8 webm blackout video codec=${video.codec_name}`);
+      assert.equal(audio.codec_name, "opus", `b8 webm blackout audio codec=${audio.codec_name}`);
+      const maskedYAvg = await measureYAvg(output.path, 0.7, 0.6);
+      const beforeYAvg = await measureYAvg(output.path, 0.05, 0.35);
+      assert.ok(maskedYAvg <= 20, `b8 webm blackout masked YAVG=${maskedYAvg}`);
+      assert.ok(beforeYAvg >= 45, `b8 webm blackout before YAVG=${beforeYAvg}`);
+      return {
+        fileName: output.fileName,
+        bytes: output.bytes,
+        durationSeconds: Number(Number(probe.format.duration).toFixed(3)),
+        videoCodec: video.codec_name,
+        audioCodec: audio.codec_name,
+        maskedYAvg,
+        beforeYAvg,
+      };
+    }),
+  };
 }

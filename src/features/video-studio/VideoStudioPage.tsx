@@ -957,7 +957,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
   const activeEditModeControls = activeItem && (
     <VideoEditModeControls
-      key={activeItem.id}
+      key={`edit-${activeItem.id}`}
       language={language}
       editMode={activeEditMode}
       trackTarget={activeTrackTarget}
@@ -982,7 +982,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   );
   const activeLivePreview = activeItem && (
     <VideoLivePreviewPlayer
-      key={activeItem.id}
+      key={`preview-${activeItem.id}`}
       language={language}
       videoUrl={activeItem.url}
       videoRef={(element) => {
@@ -1004,7 +1004,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   );
   const activeTimeline = activeItem && (
     <VideoTimeline
-      key={activeItem.id}
+      key={`timeline-${activeItem.id}`}
       language={language}
       duration={activeItem.duration}
       segments={activeSegments}

@@ -2,6 +2,7 @@
 
 import { createFile, type ISOFile, type MP4BoxBuffer, type Movie, type Sample, type Track } from "mp4box";
 import { Muxer, StreamTarget } from "mp4-muxer";
+import { WebMMuxer } from "./videoWebmMuxer.ts";
 
 import { workerMessage } from "../../i18n/workerMessages.ts";
 import { createVideoWorkerResult, createVideoOutputName, type VideoFileLabels } from "./videoProcessingShared.ts";
@@ -194,7 +195,7 @@ async function handlePreflight(request: VideoStreamPreflightRequest, signal: Abo
 
 async function handleStart(request: VideoStreamRunRequest, signal: AbortSignal) {
   activeFailureStage = request.operation === "stream-copy" ? "mux-write" : "video-codec";
-  if (request.task.container !== "mp4" || !request.resultStorage) {
+  if ((request.task.container !== "mp4" && request.task.container !== "webm") || !request.resultStorage) {
     throw new Error("Unsupported streaming request");
   }
   if (request.operation === "webcodecs" || request.operation === "hybrid") {
@@ -294,7 +295,8 @@ async function inspectWebCodecsJob(
 ): Promise<VideoWebCodecsProbeResult> {
   try {
     const videoMaskNeedsEncode = Boolean(task.videoMaskRanges?.length);
-    if (task.container !== "mp4" || (task.bitrate === "copy" && !videoMaskNeedsEncode) || task.bitrate === "0" || task.codec === "vp9") {
+    const webmVp9Encode = task.container === "webm" && task.codec === "vp9" && task.bitrate !== "copy" && task.audioMode !== "copy";
+    if ((task.container !== "mp4" && !webmVp9Encode) || (task.bitrate === "copy" && !videoMaskNeedsEncode) || task.bitrate === "0" || (task.container === "mp4" && task.codec === "vp9")) {
       return { compatible: false, reasonCode: "INPUT_UNSUPPORTED" };
     }
     if (job.mode === "concat" && job.inputs.some((input) => !validDescriptorFrameRate(input.frameRate))) {
@@ -622,42 +624,68 @@ async function encodeWebCodecsJob(
         request.job.mode === "concat",
       )
     : undefined;
+  const writeResultData = (data: Uint8Array, position: number) => {
+    throwIfAborted(signal);
+    try {
+      target.write(data, position);
+    } catch (error) {
+      throw new VideoStreamingStageError(isQuotaError(error) ? "quota" : "mux-write");
+    }
+  };
   const streamTarget = new StreamTarget({
     chunked: true,
     chunkSize: OUTPUT_CHUNK_BYTES,
-    onData(data, position) {
-      throwIfAborted(signal);
-      try {
-        target.write(data, position);
-      } catch (error) {
-        throw new VideoStreamingStageError(isQuotaError(error) ? "quota" : "mux-write");
-      }
-    },
+    onData: writeResultData,
   });
-  const muxer = new Muxer({
-    target: streamTarget,
-    video: {
-      codec: request.task.codec === "h264" ? "avc" : "hevc",
-      width: outputWidth,
-      height: outputHeight,
-      frameRate,
-    },
-    audio: hybridAudio ? {
-      codec: "aac",
+  const webmOutput = request.task.container === "webm";
+  const audioTrackConfig = webmOutput
+    ? audioEncoderConfig ? {
+      codec: "opus" as const,
+      numberOfChannels: audioEncoderConfig.numberOfChannels,
+      sampleRate: audioEncoderConfig.sampleRate,
+    } : undefined
+    : hybridAudio ? {
+      codec: "aac" as const,
       numberOfChannels: hybridAudio.channelCount,
       sampleRate: hybridAudio.sampleRate,
     } : includeCopiedAudio ? {
-      codec: "aac",
+      codec: "aac" as const,
       numberOfChannels: firstAudio!.channelCount!,
       sampleRate: firstAudio!.sampleRate!,
     } : audioEncoderConfig ? {
-      codec: "aac",
+      codec: "aac" as const,
       numberOfChannels: audioEncoderConfig.numberOfChannels,
       sampleRate: audioEncoderConfig.sampleRate,
-    } : undefined,
-    fastStart: false,
-    firstTimestampBehavior: "cross-track-offset",
-  });
+    } : undefined;
+  interface EncodeMuxer {
+    addVideoChunk(chunk: EncodedVideoChunk, meta?: EncodedVideoChunkMetadata): void;
+    addAudioChunk(chunk: EncodedAudioChunk, meta?: EncodedAudioChunkMetadata): void;
+    addAudioChunkRaw(data: Uint8Array, type: "key" | "delta", timestamp: number, duration: number, meta?: EncodedAudioChunkMetadata): void;
+    finalize(): void;
+  }
+  const muxer: EncodeMuxer = webmOutput
+    ? new WebMMuxer({
+      video: {
+        codec: "vp9",
+        width: outputWidth,
+        height: outputHeight,
+        frameRate,
+      },
+      audio: audioTrackConfig?.codec === "opus" ? audioTrackConfig : undefined,
+      onData: writeResultData,
+    })
+    : new Muxer({
+      target: streamTarget,
+      video: {
+        codec: request.task.codec === "h264" ? "avc" : "hevc",
+        width: outputWidth,
+        height: outputHeight,
+        frameRate,
+      },
+      audio: audioTrackConfig,
+      fastStart: false,
+      firstTimestampBehavior: "cross-track-offset",
+    });
 
   let codecFailure: unknown;
   let hybridAudioIndex = 0;
@@ -758,7 +786,7 @@ async function encodeWebCodecsJob(
             "encode",
             Math.min(totalDurationMicroseconds, timestamp + Math.round(1_000_000 / frameRate)),
             totalDurationMicroseconds,
-            workerMessage(request.language, "video.messages.video.encoding", { p0: "MP4" }),
+            workerMessage(request.language, "video.messages.video.encoding", { p0: request.task.container.toUpperCase() }),
           );
           return keyFrame;
         },
@@ -768,7 +796,7 @@ async function encodeWebCodecsJob(
     throwCodecFailure(codecFailure);
 
     if (includeCopiedAudio) {
-      await muxCopiedAudio(request, inputs, muxer, target, signal, frameRate, quantizedRanges);
+      await muxCopiedAudio(request, inputs, muxer as Muxer<StreamTarget>, target, signal, frameRate, quantizedRanges);
     } else if (audioEncoder) {
       await encodeAudioInputs(request, inputs, audioEncoder, target, signal, () => throwCodecFailure(codecFailure), frameRate);
       await audioEncoder.flush();
@@ -787,7 +815,7 @@ async function encodeWebCodecsJob(
       throw new VideoStreamingStageError(isQuotaError(error) ? "quota" : "mux-write");
     }
     const outputName = createVideoOutputName(request.job.name, request.task, request.job.mode === "concat", request.fileLabels as VideoFileLabels);
-    const output = await target.complete(outputName, "video/mp4");
+    const output = await target.complete(outputName, webmOutput ? "video/webm" : "video/mp4");
     reportProgress("write", output.size, output.size, workerMessage(request.language, "video.messages.video.resultReadyCheckingTheNextJob", { p0: 1, p1: 1 }));
     return output;
   } finally {
@@ -1147,6 +1175,10 @@ async function encodeAudioInputs(
                   fadeSeconds: 0.004,
                 }
               : undefined,
+            {
+              ranges: request.task.audioMaskRanges,
+              style: request.task.audioMaskStyle,
+            },
           );
           if (!converted) return;
           await waitForCodecQueue(encoder, "encodeQueueSize", 8, signal);
@@ -1212,6 +1244,7 @@ function convertAudioData(
   segmentOffsetMicroseconds: number,
   priorOutputFrames: number,
   fade?: AudioChunkFadeOptions,
+  audioMask?: { ranges?: readonly { start: number; end: number }[]; style?: "mute" | "bleep" },
 ) {
   const dataStartSeconds = data.timestamp / 1_000_000;
   const startFrame = Math.max(0, Math.ceil((trimStartSeconds - dataStartSeconds) * data.sampleRate - 1e-6));
@@ -1251,7 +1284,14 @@ function convertAudioData(
       const left = channelSample(planes, channel, leftIndex, outputChannels);
       const right = channelSample(planes, channel, rightIndex, outputChannels);
       const sample = left + (right - left) * fraction;
-      destination[frameIndex] = gains ? sample * gains[frameIndex] : sample;
+      let value = gains ? sample * gains[frameIndex] : sample;
+      if (audioMask?.ranges?.length) {
+        const timelineSeconds = segmentOffsetMicroseconds / 1_000_000 + (priorOutputFrames + frameIndex) / outputSampleRate;
+        if (isTimeWithinRanges(audioMask.ranges, timelineSeconds)) {
+          value = audioMask.style === "bleep" ? Math.sin(2 * Math.PI * 1000 * timelineSeconds) * 0.18 : 0;
+        }
+      }
+      destination[frameIndex] = value;
     }
   }
   const timestamp = segmentOffsetMicroseconds + Math.round(priorOutputFrames / outputSampleRate * 1_000_000);

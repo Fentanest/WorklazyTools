@@ -311,6 +311,38 @@ export async function runVideoProcessingTask(
           }
         }
       }
+      if (
+        jobTask.kind === "encode"
+        && jobTask.container === "webm"
+        && jobTask.codec === "vp9"
+        && jobTask.bitrate !== "copy"
+        && jobTask.bitrate !== "0"
+        && jobTask.audioMode !== "copy"
+      ) {
+        try {
+          const result = await runVideoWebCodecsJob(
+            job,
+            jobTask,
+            request.resultStorage,
+            routeJob.estimatedOutputBytes,
+            (stage, completedUnits, totalUnits, message) => progress.reportJobStage(
+              routeJob.jobIndex,
+              stage,
+              completedUnits,
+              totalUnits,
+              message,
+            ),
+            onOutput,
+            signal,
+            language,
+          );
+          outputCounts.push(result.outputCount);
+          progress.reportJobOverall(routeJob.jobIndex, 100, featureMessage(language, "video.messages.video.resultReadyCheckingTheNextJob", { p0: routeJob.jobIndex + 1, p1: routePlan.jobs.length }));
+          continue;
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") throw error;
+        }
+      }
       const result = await runFfmpegVideoTask(
         subRequest,
         (value, message) => progress.reportJobOverall(routeJob.jobIndex, value, message),
