@@ -75,7 +75,6 @@ const pageRoutes = ["about", "changelog", "privacy", "terms", "contact", "licens
 const videoChildRoutes = VIDEO_STUDIO_PUBLIC ? VIDEO_DIRECT_PATHS.slice(1).map(route => route.slice(1)) : [];
 const coreDirectRoutes = ["tools/pdf-editor/merge", "tools/pdf-editor/split", "tools/pdf-editor/delete", "tools/pdf-editor/rotate", "tools/pdf-editor/ocr", "tools/image-studio/resize", "tools/image-studio/mosaic", "tools/image-studio/watermark", "tools/audio-studio/trim"];
 const localizedRoutes = [...coreDirectRoutes, ...videoChildRoutes,"", "tools", ...toolRoutes.map((slug) => `tools/${slug}`), ...pdfRoutes.map((slug) => `tools/${slug}`), ...pageRoutes, "error"];
-const videoRoute = "tools/video-studio";
 const officeAppRoute = "tools/office-editor/app";
 const excelPreserveRoute = "tools/excel-merger/xls-preserve";
 const comparePageViewRoute = "tools/document-compare/page-view";
@@ -158,26 +157,9 @@ for (const prefix of ["", ...languages]) {
 }
 
 const officeCoiSourceText = await fs.readFile(path.join(sourceRoot, "src/features/office-editor/office_coi_serviceworker.js"), "utf8");
-if (VIDEO_STUDIO_PUBLIC) {
-  const coiSource = path.join(sourceRoot, "node_modules/coi-serviceworker/coi-serviceworker.min.js");
-  const coiSourceText = await fs.readFile(coiSource, "utf8");
-  const credentiallessCoiSource = coiSourceText.replace("let coepCredentialless=!1;", "let coepCredentialless=!0;");
-  if (credentiallessCoiSource === coiSourceText) throw new Error("Unable to configure the video isolation service worker for credentialless subresources.");
-  for (const language of languages) {
-    for (const assetDirectory of ["workers", "runtime"]) {
-      const source = path.join(outputDirectory, videoRoute, assetDirectory);
-      const target = path.join(outputDirectory, language, videoRoute, assetDirectory);
-      await fs.cp(source, target, { recursive: true });
-    }
-  }
-  for (const language of [...languages, "legacy"]) {
-    const target = language === "legacy"
-      ? path.join(outputDirectory, videoRoute, "coi-serviceworker.js")
-      : path.join(outputDirectory, language, videoRoute, "coi-serviceworker.js");
-    await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, credentiallessCoiSource);
-  }
-}
+// Strategy A: Video Studio shares the public page contract without document-scoped
+// COOP/COEP workers; its workers and FFmpeg single core are emitted once at the
+// base-level tools/video-studio/workers and vendor/ffmpeg-audio paths.
 const isolatedOfficeRoutes = [
   officeAppRoute,
   excelPreserveRoute,
@@ -430,7 +412,6 @@ function renderPage(template, page, canonical) {
     `<meta name="twitter:description" content="${escapeHtml(page.description)}" />`, `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
     `<meta name="twitter:image:alt" content="${escapeHtml(page.socialImage.alt)}" />`,
     `<script id="worklazy-route-jsonld" type="application/ld+json">${JSON.stringify(structuredData)}</script>`,
-    ...(VIDEO_STUDIO_PUBLIC && VIDEO_DIRECT_PATHS.includes(`/${page.route}`) ? [`<meta name="worklazy-video-isolation" content="document-scope" />`, `<script>globalThis.coi={quiet:true,coepCredentialless:()=>true};</script>`, `<script data-worklazy-video-isolation src="${page.route === videoRoute ? "./" : "../"}coi-serviceworker.js"></script>`] : []),
   ].join("\n    ");
   // B3: robots meta is replaced (single), not appended.
   const robotsReplacement = page.route === "error"

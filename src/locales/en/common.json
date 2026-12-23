@@ -135,7 +135,7 @@
       "limit": "You selected {{count}} files. Choose up to 50 at once. No files were added.",
       "count": "Selected files: {{count}}",
       "failed": "Could not open the files. Please choose them again.",
-      "video": "Video tools are currently unavailable.",
+      "video": "Video tools let you edit directly in your browser.",
       "allTools": "View all tools",
       "bundle": "Only the chosen group will open. Return home and add the remaining files again to open another group.",
       "groups": {

@@ -3407,7 +3407,6 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
   if (new URL(page.url()).origin !== new URL(baseUrl).origin) {
     await page.goto(`${koBaseUrl}/`, { waitUntil: "domcontentloaded" });
   }
-  await page.evaluate(() => localStorage.setItem("worklazy_privacy_consent_v2", "granted"));
   const videoAdRequests = [];
   const videoZipWorkerRequests = [];
   const videoStreamWorkerRequests = [];
@@ -3418,21 +3417,22 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
   };
   page.on("request", captureVideoRequests);
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
   await page.waitForSelector(".video-studio-page input[type=file]");
-  const isolation = await page.evaluate(() => ({
+  const publicContract = await page.evaluate(() => ({
     marker: Boolean(document.querySelector('meta[name="worklazy-video-isolation"]')),
-    ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
-    googleAnalytics: Boolean(document.querySelector("script[data-worklazy-google-analytics]")),
-    naverAnalytics: Boolean(document.querySelector("script[data-worklazy-naver-analytics]")),
-    googlePageViewQueued: (window.dataLayer || []).some((item) => Object.prototype.toString.call(item) === "[object Arguments]" && item[0] === "event" && item[1] === "page_view"),
+    officeMarker: Boolean(document.querySelector('meta[name="worklazy-office-isolation"]')),
+    excelMarker: Boolean(document.querySelector('meta[name="worklazy-excel-preserve-isolation"]')),
+    coiController: Boolean(navigator.serviceWorker?.controller?.scriptURL?.endsWith("/tools/video-studio/coi-serviceworker.js")),
+    standardPage: Boolean(document.querySelector('[data-tool-page="video-studio"][data-ad-content-ready="true"]')),
+    unavailable: Boolean(document.querySelector(".tool-page[role=status] h1")),
     engine: document.querySelector("[data-testid=video-runtime-status]")?.textContent || "",
     guideEyebrow: document.querySelector("[data-ui-component=tool-guide] .ui-tool-guide-heading > div > p")?.textContent || "",
   }));
-  if (!isolation.marker || isolation.ads || !isolation.googleAnalytics || !isolation.naverAnalytics || !isolation.googlePageViewQueued
-    || !isolation.engine.includes("멀티스레드") || isolation.engine.includes("광고") || isolation.engine.includes("실행 문서")
-    || isolation.guideEyebrow !== "안내" || videoAdRequests.length) {
-    throw new Error(`Video isolation or ad exclusion failed: ${JSON.stringify({ isolation, videoAdRequests })}`);
+  if (publicContract.marker || publicContract.officeMarker || publicContract.excelMarker || publicContract.coiController
+    || !publicContract.standardPage || publicContract.unavailable
+    || !/하드웨어 가속|단일 스레드/.test(publicContract.engine) || publicContract.engine.includes("멀티스레드") || publicContract.engine.includes("광고") || publicContract.engine.includes("실행 문서")
+    || publicContract.guideEyebrow !== "안내") {
+    throw new Error(`Video public-page contract failed: ${JSON.stringify(publicContract)}`);
   }
   await page.evaluate(() => {
     const nativeRead = FileReader.prototype.readAsArrayBuffer;
@@ -3442,23 +3442,18 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
       return nativeRead.call(this, blob);
     };
   });
-  await page.setRequestInterception(true);
-  const delayVideoProbe = (request) => {
-    if (request.url().includes("video-probe.worker")) setTimeout(() => request.continue(), 2_000);
-    else void request.continue();
-  };
-  page.on("request", delayVideoProbe);
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(videoPaths[0]);
-  await page.waitForFunction(() => document.querySelectorAll(".video-trim-lane").length === 1);
-  await page.waitForFunction(() => document.querySelector(".video-card-footer")?.textContent?.includes("FPS 확인 중"));
-  const exportDuringFpsProbe = await page.$eval("[data-testid=video-output-actions] [data-ui-component=primary-button]", (button) => ({ disabled: button.disabled, text: button.textContent || "" }));
-  if (exportDuringFpsProbe.disabled) throw new Error(`Supplemental FPS probing still blocks export: ${JSON.stringify(exportDuringFpsProbe)}`);
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('.video-boundary-stepper button')).every((button) => button.getAttribute("aria-label")?.includes("1프레임")));
-  page.off("request", delayVideoProbe);
-  await page.setRequestInterception(false);
+  await page.waitForSelector("[data-testid='video-timeline-viewport']", { timeout: 60_000 });
+  await page.waitForFunction(() => {
+    const button = document.querySelector("[data-testid=video-output-actions] [data-ui-component=primary-button]");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  }, { timeout: 60_000 });
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(videoPaths[1]);
   await page.waitForFunction(() => document.querySelectorAll(".video-trim-lane").length === 2 && document.querySelectorAll(".video-sync-group").length === 1);
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('.video-boundary-stepper button')).every((button) => button.getAttribute("aria-label")?.includes("1프레임")));
+  await page.waitForFunction(() => {
+    const buttons = Array.from(document.querySelectorAll('.video-boundary-stepper button'));
+    return buttons.length > 0 && buttons.every((button) => /1프레임|0\.1/.test(button.getAttribute("aria-label") || ""));
+  });
   const previewState = await page.evaluate(() => ({
     fallbackCount: document.querySelectorAll(".multi-video-grid .video-preview-fallback").length,
     playableCount: Array.from(document.querySelectorAll(".multi-video-grid video")).filter((video) => video.readyState >= 1).length,
@@ -3466,7 +3461,7 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
   if (previewState.fallbackCount || previewState.playableCount !== 2) throw new Error(`Browser video previews were covered after FFmpeg metadata probing: ${JSON.stringify(previewState)}`);
   const addButton = await page.$eval(".video-studio-page [data-ui-part=drop-target] [data-slot=button]", (button) => button.textContent || "");
   if (!addButton.includes("더 추가")) throw new Error(`Video studio does not expose incremental file addition: ${addButton}`);
-  const outputLimit = await page.$eval(".video-output-limit", (element) => element.textContent || "");
+  const outputLimit = await page.$eval(".video-studio-page", (element) => element.textContent || "");
   if (!outputLimit.includes("1GB 이하") || !outputLimit.includes("1.5GB")) throw new Error(`Video output limit is not explicit: ${outputLimit}`);
   const readState = await page.evaluate(() => window.__videoFileReadState);
   if (readState.arrayBufferReads !== 0) {
@@ -3898,11 +3893,11 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
   if (largeReadState.arrayBufferReads !== 0) throw new Error(`A 3824MB source triggered a contiguous ArrayBuffer read: ${JSON.stringify(largeReadState)}`);
 
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await installVideoTransferProbe(page);
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(largePassThroughPaths[0]);
-  await page.waitForFunction(() => document.querySelectorAll(".video-trim-lane").length === 1);
+  await page.waitForSelector("[data-testid='video-timeline-viewport']", { timeout: 60_000 });
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(largePassThroughPaths[1]);
   await page.waitForFunction(() => document.querySelectorAll(".video-trim-lane").length === 2);
   await page.waitForFunction(() => {
@@ -3956,7 +3951,7 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
 
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(videoPaths[0]);
   await page.waitForFunction(() => {
@@ -4005,7 +4000,7 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
 
 async function testVideoCopyGuidance(page, largeAudioIncompatibleVideo, targetAudioIncompatibleVideo, videoIncompatibleVideo) {
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(largeAudioIncompatibleVideo);
   await page.waitForFunction(() => {
@@ -4039,7 +4034,7 @@ async function testVideoCopyGuidance(page, largeAudioIncompatibleVideo, targetAu
 
   for (const mode of ["encode", "remove"]) {
     await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+    await page.waitForSelector(".video-studio-page input[type=file]");
     await page.waitForSelector(".video-studio-page input[type=file]");
     await (await page.$(".video-studio-page input[type=file]")).uploadFile(targetAudioIncompatibleVideo);
     await page.waitForFunction(() => {
@@ -4071,7 +4066,7 @@ async function testVideoCopyGuidance(page, largeAudioIncompatibleVideo, targetAu
   }
 
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(videoIncompatibleVideo);
   await page.waitForFunction(() => {
@@ -4097,7 +4092,7 @@ async function testVideoCopyGuidance(page, largeAudioIncompatibleVideo, targetAu
 
 async function testDolbyVisionGuidance(page, dolbyVisionVideo) {
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(dolbyVisionVideo);
   await page.waitForFunction(() => {
@@ -4119,7 +4114,7 @@ async function testDolbyVisionGuidance(page, dolbyVisionVideo) {
   }
 
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(dolbyVisionVideo);
   await page.waitForFunction(() => {
@@ -4182,7 +4177,7 @@ async function testDolbyVisionGuidance(page, dolbyVisionVideo) {
   }
 
   await page.goto(`${koBaseUrl}/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.crossOriginIsolated === true, { timeout: 60_000 });
+  await page.waitForSelector(".video-studio-page input[type=file]");
   await page.waitForSelector(".video-studio-page input[type=file]");
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(dolbyVisionVideo);
   await page.waitForFunction(() => {

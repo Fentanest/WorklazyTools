@@ -22,7 +22,7 @@ test("recent tools deduplicate in visit order, cap at six and accept published I
   store.record(expected[3]);
   assert.deepEqual(store.getSnapshot().recent, [expected[3], ...expected.filter(id => id !== expected[3])]);
   const before = values.get(keys.recent);
-  for (const id of ['private-file.pdf', '?q=secret', 'video-studio', '']) store.record(id);
+  for (const id of ['private-file.pdf', '?q=secret', 'unknown-tool', '']) store.record(id);
   assert.equal(values.get(keys.recent), before);
 });
 
@@ -86,7 +86,8 @@ test("cross-tab refresh updates subscribers and corruption arriving before a wri
 test("route matching uses segment boundaries and maps nested tool screens to catalog IDs", () => {
   assert.equal(toolIdForPersonalization('/tools/pdf-editor/stamp/'), 'pdf-editor');
   assert.equal(toolIdForPersonalization('/tools/excel-merger/xls-preserve'), 'excel-merger');
-  for (const route of ['/', '/privacy', '/tools', '/tools/pdf-editor-secret', '/tools/video-studio']) assert.equal(toolIdForPersonalization(route), undefined);
+  for (const route of ['/', '/privacy', '/tools', '/tools/pdf-editor-secret', '/tools/video-studio-secret']) assert.equal(toolIdForPersonalization(route), undefined);
+  assert.equal(toolIdForPersonalization('/tools/video-studio'), 'video-studio');
 });
 
 test("writes merge remote visits and favorites before queued storage events refresh snapshots", () => {

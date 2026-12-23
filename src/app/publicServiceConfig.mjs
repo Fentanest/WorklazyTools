@@ -1,5 +1,7 @@
 // Shared by the browser catalog/router and Node static/vendor generators.
-export const VIDEO_STUDIO_PUBLIC = false;
+// Static rollback: WORKLAZY_VIDEO_STUDIO=off npm run build.
+export const VIDEO_STUDIO_PUBLIC = typeof __VIDEO_STUDIO_PUBLIC__ !== 'undefined'
+  ? __VIDEO_STUDIO_PUBLIC__ : !(typeof process !== 'undefined' && process.env.WORKLAZY_VIDEO_STUDIO === 'off');
 
 // Static rollback: WORKLAZY_COMPARISON_PORT=off npm run build.
 // Closes only the tools the comparison port added. Document, Excel and PDF comparison existed

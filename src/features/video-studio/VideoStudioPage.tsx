@@ -160,7 +160,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   const videoPage = featureResource<VideoPageCopy>(language, "video.page");
   const audioStudioPath = useLocalizedPath("/tools/audio-studio");
   const mobileDevice = useMemo(isLikelyMobileDevice, []);
-  const multiThreadReady = useMemo(() => typeof SharedArrayBuffer !== "undefined" && window.crossOriginIsolated && navigator.hardwareConcurrency > 1, []);
+  const webCodecsReady = useMemo(() => typeof VideoEncoder !== "undefined" && typeof VideoDecoder !== "undefined", []);
   const [items, setItems] = useState<VideoItem[]>([]);
   const [activeId, setActiveId] = useState<string>();
   const [groupSettings, setGroupSettings] = useState<Record<VideoGroupId, GroupSettings>>(createGroupSettings);
@@ -1038,15 +1038,15 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
       <UtilityNotice
         data-testid="video-runtime-status"
-        tone={multiThreadReady ? "success" : "info"}
+        tone={webCodecsReady ? "success" : "info"}
         className="mb-[15px] border border-current/15 px-3.5 py-3"
       >
         <Cpu size={19} />
         <span className="min-w-0">
-          <strong className="block text-[15px] text-foreground">{multiThreadReady ? featureMessage(language, "video.messages.VideoStudioPage.multiThreadEncodingReady") : featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeTitle")}</strong>
-          <small className="mt-1 block text-sm leading-relaxed text-muted-foreground">{multiThreadReady
-            ? featureMessage(language, "video.messages.VideoStudioPage.aDedicatedVideoRuntimeUsesMultipleCpuCores")
-            : featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeDescription")}</small>
+          <strong className="block text-[15px] text-foreground">{webCodecsReady ? featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeTitle") : featureMessage(language, "video.messages.VideoStudioPage.singleThreadCompatibilityMode")}</strong>
+          <small className="mt-1 block text-sm leading-relaxed text-muted-foreground">{webCodecsReady
+            ? featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeDescription")
+            : featureMessage(language, "video.messages.VideoStudioPage.thisBrowserCannotMeetTheMultiThreadRequirements")}</small>
         </span>
       </UtilityNotice>
 

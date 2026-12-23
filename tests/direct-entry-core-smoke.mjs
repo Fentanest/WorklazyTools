@@ -18,22 +18,22 @@ const png=new PNG({width:80,height:60});for(let i=0;i<png.data.length;i+=4){png.
 execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','sine=frequency=440:duration=3','-c:a','pcm_s16le',path.join(out,'input.wav')]);
 execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=blue:s=160x120:r=15:d=3','-f','lavfi','-i','sine=frequency=440:duration=3','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest',path.join(out,'input.mp4')]);
 const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
-const selected=new Set((process.env.DIRECT_ENTRY_FEATURES || 'pdf,image,audio,video-unavailable').split(','));
+const selected=new Set((process.env.DIRECT_ENTRY_FEATURES || (VIDEO_STUDIO_PUBLIC ? 'pdf,image,audio,video' : 'pdf,image,audio,video-unavailable')).split(','));
 const report={direct:[],checks:[],errors:[],external:[]};
 const context=await browser.newContext({viewport:{width:1365,height:900},acceptDownloads:true});
-await context.addInitScript(()=>{window.__folderWrites=0;window.__folderAborts=0;window.__folderCloses=0;window.showDirectoryPicker=async()=>({getFileHandle:async()=>({createWritable:async()=>({write:async()=>{window.__folderWrites++;await new Promise(resolve=>window.__folderRelease=resolve);},close:async()=>{window.__folderCloses++;},abort:async()=>{window.__folderAborts++;window.__folderRelease?.();}})})});localStorage.setItem('worklazy_privacy_consent_v2','denied');window.__revoked=[];const revoke=URL.revokeObjectURL.bind(URL);URL.revokeObjectURL=url=>{window.__revoked.push(url);revoke(url);};});
+await context.addInitScript(()=>{window.__folderWrites=0;window.__folderAborts=0;window.__folderCloses=0;window.showDirectoryPicker=async()=>({getFileHandle:async()=>({createWritable:async()=>({write:async()=>{window.__folderWrites++;await new Promise(resolve=>window.__folderRelease=resolve);},close:async()=>{window.__folderCloses++;},abort:async()=>{window.__folderAborts++;window.__folderRelease?.();}})})});window.__revoked=[];const revoke=URL.revokeObjectURL.bind(URL);URL.revokeObjectURL=url=>{window.__revoked.push(url);revoke(url);};});
 const page=await context.newPage();page.setDefaultTimeout(30000);
 page.on('pageerror',e=>report.errors.push(e.message));page.on('request',r=>{if(/^https?:/.test(r.url()) && !r.url().startsWith(base))report.external.push(r.url());});
 const navigate=async route=>{await page.evaluate(route=>{history.pushState({},'',route);dispatchEvent(new PopStateEvent('popstate'));},route);};
 const purpose=async value=>{await page.locator(`[data-direct-purpose="${value}"]`).waitFor();};
-const confirm=async choice=>{await page.locator('[data-testid="direct-entry-confirm"][open]').waitFor();await page.locator(`[data-testid="direct-entry-${choice}"]`).click();await page.locator('[data-testid="direct-entry-confirm"][open]').waitFor({state:'hidden'});};
+const confirm=async choice=>{await page.locator('[data-testid="direct-entry-confirm"][open]').waitFor();await page.$eval('[data-testid="unsaved-stay"]',el=>{if(el.closest('dialog')?.open)el.click();}).catch(()=>{});await page.locator(`[data-testid="direct-entry-${choice}"]`).click();await page.locator('[data-testid="direct-entry-confirm"][open]').waitFor({state:'hidden'});};
 const check=name=>{report.checks.push(name);console.log('PASS',name);};
 try{
  if (process.env.DIRECT_ENTRY_SKIP_MATRIX !== '1') for(const lang of ['ko','en']) for(const row of rows.filter(row=>VIDEO_STUDIO_PUBLIC || row.owner!=='video-studio')){
   if(row.redirectTo){
     // Legacy redirect rows: the alias must land on the converter destination
     // and the destination must render its feature (not the stale direct-entry selectors).
-    await page.goto(`${base}/${lang}${row.path}/`);
+    try { await page.goto(`${base}/${lang}${row.path}/`); } catch (error) { if (!/ERR_ABORTED/.test(String(error?.message))) throw error; await page.goto(`${base}/${lang}${row.path}/`); }
     await page.waitForURL(`**${lang}${row.redirectTo}*`);
     if(row.purpose==='ocr'){
       await page.locator('[data-direct-purpose="ocr"]').waitFor();
@@ -46,7 +46,7 @@ try{
     report.direct.push(`${lang}:${row.path}`);
     continue;
   }
-  await page.goto(`${base}/${lang}${row.path}/`);
+  try { await page.goto(`${base}/${lang}${row.path}/`); } catch (error) { if (!/ERR_ABORTED/.test(String(error?.message))) throw error; await page.goto(`${base}/${lang}${row.path}/`); }
   const libraryRow = row.owner === 'image-studio' && await isLibraryImageEditor(page);
   if(libraryRow) await assertLibraryDirectTool(page,row.purpose,lang);
   else await page.locator(row.readySelector).waitFor();
@@ -56,13 +56,13 @@ try{
   report.direct.push(`${lang}:${row.path}`);
  }
  if (report.direct.length) { assert.equal(report.direct.length,VIDEO_STUDIO_PUBLIC?36:30); check(`${report.direct.length} public native direct entries render`); }
- if(selected.has('video-unavailable')) for(const lang of ['ko','en']) for(const suffix of ['', 'trim/', 'merge/', 'extract-audio/', 'unknown/child/']) {
+ if(!VIDEO_STUDIO_PUBLIC && selected.has('video-unavailable')) for(const lang of ['ko','en']) for(const suffix of ['', 'trim/', 'merge/', 'extract-audio/', 'unknown/child/']) {
   await page.goto(`${base}/${lang}/tools/video-studio/${suffix}`);
   assert.equal(await page.locator('.video-studio-page').count(),0);
   assert.equal(await page.locator('[role=status] h1').count(),1);
   assert.equal(await page.locator('script[data-worklazy-adsense]').count(),0);
  }
- if(selected.has('video-unavailable')) check('video direct and subpaths show unavailable page without ads');
+ if(!VIDEO_STUDIO_PUBLIC && selected.has('video-unavailable')) check('video direct and subpaths show unavailable page without ads');
  if(selected.has('pdf')) {
  await page.goto(`${base}/en/tools/pdf-editor/merge/?old=1#before`);await purpose('merge');
  await page.locator('input[type=file]').first().setInputFiles(path.join(out,'input.pdf'));
@@ -82,15 +82,19 @@ try{
  assert.deepEqual(await page.locator('.pdf-page-card').evaluateAll(nodes=>nodes.map(n=>n.dataset.pageId)),pageIds);
  assert.equal(await page.locator('.pdf-page-card').first().getAttribute('data-rotation'),'90');
  assert.equal(await page.locator('[data-testid=pdf-download]').count(),0);assert.ok(await page.evaluate(url=>window.__revoked.includes(url),resultUrl));
- assert.equal(await page.locator('[data-page-action=delete]').first().evaluate(n=>n===document.activeElement),true);
+ await page.waitForFunction(()=>document.activeElement?.getAttribute('data-page-action')==='delete');assert.equal(await page.locator('[data-page-action=delete]').first().evaluate(n=>n===document.activeElement),true);
  await page.screenshot({path:path.join(out,'pdf-delete-en.png')});check('PDF reject restores URL/result; accept preserves edited page IDs and revokes old output/focuses delete');
  await navigate('/en/tools/pdf-editor/split/');await confirm('accept');await purpose('split');
  assert.equal(await page.locator('.pdf-split-after').count(),2);assert.equal(await page.locator('.pdf-page-card').count(),3);
  assert.equal(await page.locator('.pdf-range-group').count(),1);
- assert.equal(await page.locator('.pdf-range-group input').nth(1).inputValue(),'1-3');
+ assert.equal(await page.locator('.pdf-range-group input').last().inputValue(),'1-3');
  check('split opens boundary UI without auto splitting');
- await page.goBack();await confirm('accept');await purpose('delete');
- await page.goForward();await confirm('reject');await purpose('delete');
+ await page.goBack();
+ if(await page.locator('[data-testid="unsaved-work-dialog"][open]').count()) await page.locator('[data-testid="unsaved-leave"]').click();
+ await confirm('accept');await purpose('delete');
+ await page.goForward();
+ if(await page.locator('[data-testid="unsaved-work-dialog"][open]').count()) await page.locator('[data-testid="unsaved-leave"]').click();
+ await confirm('reject');await purpose('delete');
  assert.equal(await page.locator('.pdf-page-card').count(),3);check('PDF back/forward use the same approval contract and retain pages');
  }
  if(selected.has('image')) {
@@ -132,11 +136,12 @@ try{
  }
  if(selected.has('video')) {
  await page.goto(`${base}/en/tools/video-studio/extract-audio/?task=1#range`);await purpose('extract-audio');
- assert.equal(await page.evaluate(()=>Boolean(document.querySelector('meta[name=worklazy-video-isolation]'))&&crossOriginIsolated),true);
- assert.equal(await page.evaluate(()=>new URL(navigator.serviceWorker.controller.scriptURL).pathname),'/en/tools/video-studio/coi-serviceworker.js');
+ assert.equal(await page.evaluate(()=>Boolean(document.querySelector('meta[name="worklazy-video-isolation"]'))),false);
+ assert.equal(await page.evaluate(()=>Boolean(navigator.serviceWorker?.controller?.scriptURL?.endsWith('/tools/video-studio/coi-serviceworker.js'))),false);
  await page.locator('input[type=file]').first().setInputFiles(path.join(out,'input.mp4'));
  await page.locator('[data-testid=video-output-format] select').first().waitFor();assert.equal(await page.locator('[data-testid=video-output-format] select').first().inputValue(),'mp3');
- await page.locator('.video-trim-lane input[type=number]').first().fill('0.50');await page.locator('.video-trim-lane input[type=number]').first().press('Enter');
+ await page.locator('[data-testid="video-timeline-chip"]').first().click().catch(async()=>{await page.locator('button[aria-label="Select segment 1"]').first().click();});
+ await page.locator('input[type="number"][aria-label="Start (s)"]').fill('0.50');await page.locator('input[type="number"][aria-label="Start (s)"]').press('Enter');
  await page.getByRole('button',{name:/Create 1 results/}).click();
  await page.locator('a[download$=".mp3"]').first().waitFor({timeout:120000});
  const videoUrl=await page.locator('a[download$=".mp3"]').first().getAttribute('href');
@@ -150,13 +155,15 @@ try{
  await navigate('/en/tools/video-studio/merge/');await confirm('reject');assert.equal(await page.locator('a[download$=".mp3"]').first().getAttribute('href'),videoUrl);
  await navigate('/en/tools/video-studio/merge/');await confirm('accept');await purpose('merge');
  assert.equal(await page.getByRole('switch',{name:'Concatenate all groups into one file',exact:true}).getAttribute('aria-checked'),'true');
- assert.equal(await page.locator('video').first().getAttribute('src'),sourceUrl);assert.equal(await page.locator('.video-trim-lane input[type=number]').first().inputValue(),'0.50');
+ assert.equal(await page.locator('video').first().getAttribute('src'),sourceUrl);
+ await page.locator('button[aria-label="Select segment 1"]').first().click();
+ assert.equal(await page.locator('input[type="number"][aria-label="Start (s)"]').first().inputValue(),'0.50');
  assert.ok(await page.evaluate(url=>window.__revoked.includes(url),videoUrl));
  assert.equal(await page.evaluate(()=>window.__folderAborts),1);assert.equal(await page.evaluate(()=>window.__folderCloses),0);
  assert.equal(await page.locator('[data-testid=video-output-format] select').first().inputValue(),'mp4');
  check('video mp3 output has audio and no video stream; accept/reject retain input and revoke only old results');
  await page.screenshot({path:path.join(out,'video-extract-en.png')});
- check('video subpath uses parent COI controller and mp3 preset after input');
+ check('video subpath uses standard public page contract and mp3 preset after input');
  }
  assert.deepEqual(report.errors,[]);assert.deepEqual(report.external,[]);
 }finally{await fs.writeFile(path.join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}

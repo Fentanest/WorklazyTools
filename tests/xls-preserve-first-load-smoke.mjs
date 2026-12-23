@@ -5,6 +5,7 @@ import path from "node:path";
 
 import ExcelJS from "exceljs";
 import puppeteer from "puppeteer-core";
+import { VIDEO_STUDIO_PUBLIC } from "../src/app/publicServiceConfig.mjs";
 
 const distributionRoot = path.resolve("dist");
 const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-xls-first-load-"));
@@ -160,16 +161,26 @@ try {
       };
     }
 
-    let videoUnavailable = null;
+    let videoState = null;
     let directEntry = null;
     if (firstAttempt.ready === 4) {
       const videoResponse = await page.goto(`${baseUrl}/ko/tools/video-studio/`, { waitUntil: "domcontentloaded" });
-      await page.waitForSelector('.tool-page[role="status"]');
-      videoUnavailable = {
-        status: videoResponse?.status(),
-        editorPresent: await page.$(".video-studio-page") !== null,
-        message: await page.$eval('.tool-page[role="status"] h1', (element) => element.textContent),
-      };
+      if (VIDEO_STUDIO_PUBLIC) {
+        await page.waitForSelector(".video-studio-page input[type=file]");
+        videoState = {
+          status: videoResponse?.status(),
+          editorPresent: await page.$(".video-studio-page") !== null,
+          isolationMarker: await page.$('meta[name="worklazy-video-isolation"]') !== null,
+          coiWorker: await page.evaluate(() => Boolean(navigator.serviceWorker?.controller?.scriptURL?.endsWith("/tools/video-studio/coi-serviceworker.js"))),
+        };
+      } else {
+        await page.waitForSelector('.tool-page[role="status"]');
+        videoState = {
+          status: videoResponse?.status(),
+          editorPresent: await page.$(".video-studio-page") !== null,
+          message: await page.$eval('.tool-page[role="status"] h1', (element) => element.textContent),
+        };
+      }
 
       const directContext = await browser.createBrowserContext();
       try {
@@ -195,7 +206,7 @@ try {
       firstEntry,
       firstAttempt,
       afterManualReload,
-      videoUnavailable,
+      videoState,
       directEntry,
       serverRequests: serverRequests.filter((item) => item.pathname.includes("xls-preserve") || item.pathname.includes("excel.worker") || item.pathname.includes("video-studio")),
       responseTrace,
@@ -211,9 +222,13 @@ try {
     if (firstAttempt.ready !== 4 || firstAttempt.errors.length || firstAttempt.banner) {
       throw new Error(`XLS files did not pass inspection on the first entry without a manual reload: ${JSON.stringify(evidence)}`);
     }
-    if (videoUnavailable?.status !== 404 || videoUnavailable.editorPresent
-      || !videoUnavailable.message?.includes("현재 제공하지 않는 도구")) {
-      throw new Error(`The unpublished video route unexpectedly exposed its editor: ${JSON.stringify(videoUnavailable)}`);
+    if (VIDEO_STUDIO_PUBLIC) {
+      if (videoState?.status !== 200 || !videoState.editorPresent || videoState.isolationMarker || videoState.coiWorker) {
+        throw new Error(`The published video route is not using the standard public contract: ${JSON.stringify(videoState)}`);
+      }
+    } else if (videoState?.status !== 404 || videoState.editorPresent
+      || !videoState.message?.includes("현재 제공하지 않는 도구")) {
+      throw new Error(`The unpublished video route unexpectedly exposed its editor: ${JSON.stringify(videoState)}`);
     }
     if (!directEntry?.browser.isolated
       || !directEntry.browser.controller.endsWith("/coi-serviceworker.js")

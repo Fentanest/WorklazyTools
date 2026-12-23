@@ -299,17 +299,25 @@ try {
         let injected = false;
         server.state.transform = (url, text, bytes) => {
           if (!url.includes(stage === "probe" ? "video-probe.worker-" : "/video.worker-")) return bytes;
-          const pattern = /try\{(\w+)=new (\w+)([;,])/;
+          const pattern = /(?:try\{(\w+)=new (\w+)([;,])|const (\w+)=new (\w+);return \4\.on\()/;
           assert.ok(pattern.test(text), "FFmpeg constructor injection site missing");
           injected = true;
-          return text.replace(pattern, `try{$1=(()=>{throw new Error("${rawMarker}")})()$3`);
+          return text.replace(pattern, (_match, v1, _c1, sep, v2) => (
+            v1
+              ? `try{${v1}=(()=>{throw new Error("${rawMarker}")})()${sep}`
+              : `const ${v2}=(()=>{throw new Error("${rawMarker}")})();return ${v2}.on(`
+          ));
         };
         await page.goto(`${server.url}/en/tools/video-studio/`);
-        await page.waitForFunction(() => crossOriginIsolated);
+        await page.waitForSelector('.video-studio-page input[type="file"]');
+        const probeResponse = stage === "probe" ? page.waitForResponse((response) => response.url().includes("video-probe.worker-")) : null;
         await page.locator('input[type="file"]').setInputFiles(stage === "probe" ? { name: "broken.mp4", mimeType: "video/mp4", buffer: Buffer.from("broken-video-for-probe") } : videoFile);
         if (stage === "probe") {
-          await page.getByText("Unable to read video details.", { exact: false }).first().waitFor();
+          await probeResponse;
+          await page.getByText("Video details could not be read", { exact: false }).first().waitFor();
         } else {
+          await page.locator(".video-output-format-grid select").waitFor();
+          await page.waitForFunction(() => { const button = document.querySelector('[data-testid="video-output-actions"] [data-ui-component="primary-button"]'); return button instanceof HTMLButtonElement && !button.disabled; });
           await page.locator(".video-output-format-grid select").selectOption("gif");
           await page.locator('[data-testid="video-output-actions"] [data-ui-component="primary-button"]').click();
           await page.locator(".ui-operation-progress.ui-status-error").waitFor();
@@ -320,8 +328,10 @@ try {
       await attempt("C-video-handoff", profile, async ({ page }) => {
         await page.addInitScript(() => { window.BroadcastChannel = class { constructor() { throw new Error("RAW_CONSTRUCTOR_SECRET"); } }; });
         await page.goto(`${server.url}/en/tools/video-studio/`);
-        await page.waitForFunction(() => crossOriginIsolated);
+        await page.waitForSelector('.video-studio-page input[type="file"]');
         await page.locator('input[type="file"]').setInputFiles(videoFile);
+        await page.locator(".video-output-format-grid select").waitFor();
+        await page.waitForFunction(() => { const button = document.querySelector('[data-testid="video-output-actions"] [data-ui-component="primary-button"]'); return button instanceof HTMLButtonElement && !button.disabled; });
         await page.locator(".video-output-format-grid select").selectOption("mp3");
         await page.locator('[data-testid="video-output-actions"] [data-ui-component="primary-button"]').click();
         await page.locator(".audio-handoff-button").click();

@@ -490,15 +490,24 @@ try {
   await page.mouse.move(bounds.x + 80, bounds.y + 80); await page.mouse.down(); await page.mouse.move(bounds.x + 220, bounds.y + 150, { steps: 8 }); await page.mouse.up();
   await page.waitForSelector(`${undo}:not(:disabled)`);
 
-  if (await page.$('a[href^="/ko/tools/video-studio"]')) throw new Error("Unpublished video editor remains in navigation.");
+  const videoNavLink = await page.$('a[href^="/ko/tools/video-studio"]');
+  if (VIDEO_STUDIO_PUBLIC && !videoNavLink) throw new Error("Published video editor is missing from navigation.");
+  if (!VIDEO_STUDIO_PUBLIC && videoNavLink) throw new Error("Unpublished video editor remains in navigation.");
   await leaveSyntheticWork(page, `${koBaseUrl}/tools/video-studio/`, "image drawing");
-  const unpublishedVideo = await page.evaluate(() => ({
+  if (VIDEO_STUDIO_PUBLIC) await page.waitForSelector(".video-studio-page input[type=file]");
+  else await page.waitForSelector('.tool-page[role="status"]');
+  const videoRouteState = await page.evaluate(() => ({
     editor: Boolean(document.querySelector(".video-studio-page")),
     ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
+    isolation: Boolean(document.querySelector('meta[name="worklazy-video-isolation"]')),
     unavailable: document.querySelector("[role='status'] h1")?.textContent?.includes("현재 제공하지 않는 도구") || false,
   }));
-  if (unpublishedVideo.editor || unpublishedVideo.ads || !unpublishedVideo.unavailable) {
-    throw new Error(`Unpublished video route is still available: ${JSON.stringify(unpublishedVideo)}`);
+  if (VIDEO_STUDIO_PUBLIC) {
+    if (!videoRouteState.editor || !videoRouteState.ads || videoRouteState.isolation || videoRouteState.unavailable) {
+      throw new Error(`Published video route is not a standard ad-ready page: ${JSON.stringify(videoRouteState)}`);
+    }
+  } else if (videoRouteState.editor || videoRouteState.ads || !videoRouteState.unavailable) {
+    throw new Error(`Unpublished video route is still available: ${JSON.stringify(videoRouteState)}`);
   }
   await page.goto(`${koBaseUrl}/tools/pdf-editor/`, { waitUntil: "networkidle0" });
   if (!(await page.$("script[data-worklazy-adsense]"))) throw new Error("AdSense did not load on the ready PDF page.");
@@ -529,7 +538,7 @@ try {
   if (new URL(page.url()).pathname.replace(/\/$/, "") !== "/en/tools/hwp-editor") throw new Error(`English HWP editor did not open: ${page.url()}`);
 
   if (errors.length) throw new Error(`Browser errors:\n${errors.join("\n")}`);
-  console.log(`Utility tool smoke tests passed: Korean and English routes, hreflang, categorized tools, paired editors, world map, utility tools, video unpublication and PDF page range. External HTTP(S) requests intercepted before the network: ${interceptedExternalRequests.length}.`);
+  console.log(`Utility tool smoke tests passed: Korean and English routes, hreflang, categorized tools, paired editors, world map, utility tools, video publication and PDF page range. External HTTP(S) requests intercepted before the network: ${interceptedExternalRequests.length}.`);
 } catch (error) {
   console.error(`Utility smoke failed at ${page?.url() || "unknown URL"}.`);
   throw error;

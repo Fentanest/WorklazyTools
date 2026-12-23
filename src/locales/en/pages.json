@@ -132,7 +132,7 @@
       {
         "title": "1. Information processed in your browser",
         "paragraphs": [
-          "Files selected for available document, PDF, audio and image tools are read and processed in your browser. Text, payroll, employment dates and passwords are calculated in the current page and browser memory. Video Studio is currently unavailable."
+          "Files selected for available document, PDF, audio, image and video tools are read and processed in your browser. Text, payroll, employment dates and passwords are calculated in the current page and browser memory. Video Studio also edits and converts ranges in your browser without uploading files to a server."
         ],
         "items": [
           "Input files and passwords are used only during the task",

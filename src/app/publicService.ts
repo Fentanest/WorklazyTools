@@ -9,6 +9,7 @@ import { parseCalendarSelection } from "../features/market-calendar/calendarSele
 export { VIDEO_STUDIO_PUBLIC };
 
 export function isVideoUnavailablePath(pathname: string) {
+  if (VIDEO_STUDIO_PUBLIC) return false;
   const path = stripLanguagePrefix(pathname).replace(/\/+$/, "") || "/";
   return /^\/(?:tools\/)?video-studio(?:\/|$)/.test(path);
 }
