@@ -5,6 +5,8 @@
  * parallel engine branch so Wave B can assign them 1:1 without adapters.
  */
 
+import { resolveSmartVideoBitrate } from "./videoEncoding.ts";
+
 export const MIN_TIMELINE_SEGMENT_SECONDS = 0.05;
 export const MAX_TIMELINE_HISTORY = 50;
 export const DEFAULT_REMOVE_SEGMENT_SECONDS = 2;
@@ -550,20 +552,14 @@ export const SMART_BITRATE_BASE_MBPS: Record<TimelineSmartBitratePreset, number>
   "smart-compact": 3,
 };
 
-/** Resolution/FPS proportional estimate anchored at 1080p30 = 10/6/3 Mbps. */
+/** Shares the engine's smart bitrate resolution so Step 2 estimates match encoding exactly. */
 export function estimateSmartBitrateMbps(
   preset: TimelineSmartBitratePreset,
   width = 1920,
   height = 1080,
   frameRate = 30,
 ) {
-  const safeWidth = Number.isFinite(width) && width > 0 ? width : 1920;
-  const safeHeight = Number.isFinite(height) && height > 0 ? height : 1080;
-  const safeFps = Number.isFinite(frameRate) && frameRate > 0 ? frameRate : 30;
-  const pixelRatio = (safeWidth * safeHeight) / (1920 * 1080);
-  const fpsRatio = safeFps / 30;
-  const scale = clamp(pixelRatio * fpsRatio, 0.25, 4);
-  return Math.round(SMART_BITRATE_BASE_MBPS[preset] * scale * 100) / 100;
+  return Number(resolveSmartVideoBitrate(preset, width, height, frameRate).replace(/M$/i, ""));
 }
 
 /** Estimated output bytes including a 1.1x container/muxing margin. */

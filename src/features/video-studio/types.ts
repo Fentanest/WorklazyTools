@@ -47,6 +47,11 @@ export interface VideoItem {
   frameRateProbeStatus?: VideoFrameRateProbeStatus;
   segments?: VideoSegment[];
   keyframes?: number[];
+  editMode?: VideoEditMode;
+  trackTarget?: VideoTrackTarget;
+  videoMaskStyle?: VideoMaskStyle;
+  audioMaskStyle?: VideoAudioMaskStyle;
+  multiSegmentOutput?: VideoMultiSegmentOutput;
 }
 
 export interface VideoGroupSettings {
@@ -59,7 +64,7 @@ export const VIDEO_GROUP_IDS: VideoGroupId[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 export const MAX_VIDEO_GROUP = VIDEO_GROUP_IDS[VIDEO_GROUP_IDS.length - 1];
 
 export type VideoTask =
-  | { kind: "gif"; fps: number; width: 480 | 720 | 1080 }
+  | { kind: "gif"; fps: number; width: 480 | 720 | 1080; videoMaskRanges?: VideoTimeRange[]; videoMaskStyle?: VideoMaskStyle }
   | {
       kind: "audio";
       format: "mp3" | "aac" | "wav";
@@ -105,6 +110,10 @@ export interface VideoOutputJob {
   audioModeOverride?: "remove" | "encode";
   /** Forces frame-accurate re-encoding (concat/Ripple Cut/masking cannot use stream copy). */
   forceReencode?: boolean;
+  audioMaskRanges?: VideoTimeRange[];
+  audioMaskStyle?: VideoAudioMaskStyle;
+  videoMaskRanges?: VideoTimeRange[];
+  videoMaskStyle?: VideoMaskStyle;
 }
 
 export interface VideoWorkerRequest {

@@ -65,6 +65,7 @@ export interface VideoTimelineProps {
   canUndo?: boolean;
   canRedo?: boolean;
   onSegmentsChange?: (segments: TimelineSegment[], activeSegmentId: string | null) => void;
+  onSnapshotChange?: (snapshot: TimelineSnapshot) => void;
   onSeek?: (time: number) => void;
   onUndo?: () => void;
   onRedo?: () => void;
@@ -92,6 +93,7 @@ export function VideoTimeline({
   canUndo: externalCanUndo,
   canRedo: externalCanRedo,
   onSegmentsChange,
+  onSnapshotChange,
   onSeek,
   onUndo,
   onRedo,
@@ -113,11 +115,14 @@ export function VideoTimeline({
   const [zoom, setZoom] = useState(() => clamp(controlledZoom ?? 1, 1, 16));
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [dragPreview, setDragPreview] = useState<{ start: number; end: number } | null>(null);
+  const [startDraft, setStartDraft] = useState("");
+  const [endDraft, setEndDraft] = useState("");
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const filmstripCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const draggingRef = useRef(false);
-  const lastEmittedRef = useRef<string | null>(null);
+  const lastEmittedSegmentsRef = useRef<string | null>(null);
+  const lastEmittedSnapshotRef = useRef<string | null>(null);
   const lastPropsSignatureRef = useRef<string | null>(null);
 
   const present = history.present;
@@ -153,15 +158,31 @@ export function VideoTimeline({
   }, [segments, totalDuration, editMode, trackTarget, videoMaskStyle, audioMaskStyle, activeSegmentId]);
 
   useEffect(() => {
-    const signature = JSON.stringify({ segments: present.segments, activeSegmentId: present.activeSegmentId });
-    if (lastEmittedRef.current === null) {
-      lastEmittedRef.current = signature;
+    const fullSignature = JSON.stringify({
+      segments: present.segments,
+      editMode: present.editMode,
+      trackTarget: present.trackTarget,
+      videoMaskStyle: present.videoMaskStyle,
+      audioMaskStyle: present.audioMaskStyle,
+      activeSegmentId: present.activeSegmentId,
+    });
+    const segmentsSignature = JSON.stringify({ segments: present.segments, activeSegmentId: present.activeSegmentId });
+    if (lastEmittedSnapshotRef.current === null) {
+      lastEmittedSnapshotRef.current = fullSignature;
+      lastEmittedSegmentsRef.current = segmentsSignature;
       return;
     }
-    if (lastEmittedRef.current === signature) return;
-    lastEmittedRef.current = signature;
-    onSegmentsChange?.(present.segments, present.activeSegmentId);
-  }, [present.segments, present.activeSegmentId, onSegmentsChange]);
+    if (lastEmittedSnapshotRef.current !== fullSignature) {
+      // Update the props signature first so the parent's echo cannot push a duplicate history entry and wipe Redo.
+      lastEmittedSnapshotRef.current = fullSignature;
+      lastPropsSignatureRef.current = fullSignature;
+      onSnapshotChange?.(present);
+    }
+    if (lastEmittedSegmentsRef.current !== segmentsSignature) {
+      lastEmittedSegmentsRef.current = segmentsSignature;
+      onSegmentsChange?.(present.segments, present.activeSegmentId);
+    }
+  }, [present, onSnapshotChange, onSegmentsChange]);
 
   // Low-memory filmstrip: at most 12 frames drawn on one 1280x64 canvas.
   useEffect(() => {
@@ -372,6 +393,29 @@ export function VideoTimeline({
   };
 
   const activeSegment = present.segments.find((segment) => segment.id === present.activeSegmentId) ?? null;
+
+  useEffect(() => {
+    setStartDraft(activeSegment ? activeSegment.start.toFixed(2) : "");
+    setEndDraft(activeSegment ? activeSegment.end.toFixed(2) : "");
+  }, [activeSegment?.id, activeSegment?.start, activeSegment?.end]);
+
+  const commitDraft = (edge: "start" | "end", draft: string) => {
+    if (!activeSegment) return;
+    const parsed = draft.trim() === "" ? Number.NaN : Number(draft);
+    if (!Number.isFinite(parsed)) {
+      setStartDraft(activeSegment.start.toFixed(2));
+      setEndDraft(activeSegment.end.toFixed(2));
+      return;
+    }
+    const nextSegments = updateTimelineSegmentEdge(present.segments, activeSegment.id, edge, parsed, totalDuration);
+    commit((snapshot) => ({ ...snapshot, segments: nextSegments }));
+    const updated = nextSegments.find((segment) => segment.id === activeSegment.id);
+    if (updated) {
+      if (edge === "start") setStartDraft(updated.start.toFixed(2));
+      else setEndDraft(updated.end.toFixed(2));
+    }
+  };
+
   const excludedRanges = useMemo(
     () => (present.editMode === "keep" ? computeTimelineComplement(present.segments, totalDuration) : []),
     [present.editMode, present.segments, totalDuration],
@@ -707,13 +751,15 @@ export function VideoTimeline({
                 max={totalDuration}
                 className={cn(MIN_TOUCH, "w-24 rounded-lg border border-border bg-background px-2 tabular-nums")}
                 aria-label={msg("startLabel")}
-                value={Number(activeSegment.start.toFixed(2))}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  commit((snapshot) => ({
-                    ...snapshot,
-                    segments: updateTimelineSegmentEdge(snapshot.segments, activeSegment.id, "start", value, totalDuration),
-                  }));
+                value={startDraft}
+                onChange={(event) => setStartDraft(event.target.value)}
+                onBlur={() => commitDraft("start", startDraft)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") commitDraft("start", startDraft);
+                  else if (event.key === "Escape") {
+                    setStartDraft(activeSegment.start.toFixed(2));
+                    event.currentTarget.blur();
+                  }
                 }}
               />
             </label>
@@ -726,13 +772,15 @@ export function VideoTimeline({
                 max={totalDuration}
                 className={cn(MIN_TOUCH, "w-24 rounded-lg border border-border bg-background px-2 tabular-nums")}
                 aria-label={msg("endLabel")}
-                value={Number(activeSegment.end.toFixed(2))}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  commit((snapshot) => ({
-                    ...snapshot,
-                    segments: updateTimelineSegmentEdge(snapshot.segments, activeSegment.id, "end", value, totalDuration),
-                  }));
+                value={endDraft}
+                onChange={(event) => setEndDraft(event.target.value)}
+                onBlur={() => commitDraft("end", endDraft)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") commitDraft("end", endDraft);
+                  else if (event.key === "Escape") {
+                    setEndDraft(activeSegment.end.toFixed(2));
+                    event.currentTarget.blur();
+                  }
                 }}
               />
             </label>
