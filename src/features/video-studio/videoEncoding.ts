@@ -1,4 +1,4 @@
-import type { VideoCodec, VideoSmartBitratePreset, VideoTimeRange } from "./types";
+import type { VideoCodec, VideoSmartBitratePreset, VideoTask, VideoTimeRange } from "./types";
 
 export function appendVideoRateControl(args: string[], codec: VideoCodec, bitrate: string, crf: number) {
   if (codec === "vp9") {
@@ -42,7 +42,7 @@ export function parseFfmpegFrameRateFromLogs(lines: readonly string[]): number |
   return undefined;
 }
 
-export function resolveSmartVideoBitrate(
+export function resolveSmartVideoBitrateMbps(
   preset: VideoSmartBitratePreset,
   width: number,
   height: number,
@@ -54,8 +54,84 @@ export function resolveSmartVideoBitrate(
   const areaRatio = Math.max(0.01, (safeWidth * safeHeight) / (1920 * 1080));
   const fpsScale = Number.isFinite(frameRate) && frameRate > 40 ? 1.35 : 1;
   const scaled = Math.min(45, Math.max(0.8, baseMbps * Math.pow(areaRatio, 0.75) * fpsScale));
-  const rounded = Math.round(scaled * 10) / 10;
-  return `${rounded}M`;
+  return Math.round(scaled * 10) / 10;
+}
+
+export function resolveSmartVideoBitrate(
+  preset: VideoSmartBitratePreset,
+  width: number,
+  height: number,
+  frameRate = 30,
+) {
+  return `${resolveSmartVideoBitrateMbps(preset, width, height, frameRate)}M`;
+}
+
+export function createGifFilter(
+  task: Extract<VideoTask, { kind: "gif" }>,
+  dimensions?: readonly [number, number],
+  duration?: number,
+) {
+  const scale = dimensions ? `scale=${dimensions[0]}:${dimensions[1]}:flags=lanczos` : `scale=min(${task.width}\\,iw):-2:flags=lanczos`;
+  const masks = duration && duration > 0 ? normalizeGifMaskRanges(task.videoMaskRanges ?? [], duration) : [];
+  if (!masks.length) {
+    return `fps=${task.fps},${scale},split[s0][s1];[s0]palettegen=max_colors=192[p];[s1][p]paletteuse=dither=sierra2_4a`;
+  }
+  if ((task.videoMaskStyle ?? "blackout") === "blackout") {
+    return `fps=${task.fps},${scale},${createBlackoutDrawboxFilter(masks)},split[s0][s1];[s0]palettegen=max_colors=192[p];[s1][p]paletteuse=dither=sierra2_4a`;
+  }
+  const totalDuration = duration!;
+  const keep = complementRanges(masks, totalDuration);
+  const pieces = [
+    ...keep.map((range) => ({ ...range, mask: false })),
+    ...masks.map((range) => ({ ...range, mask: true })),
+  ].sort((left, right) => left.start - right.start || left.end - right.end);
+  const filters: string[] = [];
+  filters.push(`[0:v:0]split=${pieces.length}${pieces.map((_, index) => `[vs${index}]`).join("")}`);
+  pieces.forEach((piece, index) => {
+    if (!piece.mask) {
+      filters.push(`[vs${index}]trim=start=${piece.start.toFixed(6)}:end=${piece.end.toFixed(6)},setpts=PTS-STARTPTS[vp${index}]`);
+      return;
+    }
+    const pieceDuration = Math.max(0.001, piece.end - piece.start);
+    filters.push(`[vs${index}]trim=start=${piece.start.toFixed(6)}:end=${piece.end.toFixed(6)},setpts=PTS-STARTPTS,select=eq(n\\,0),setpts=PTS-STARTPTS,loop=loop=-1:size=1:start=0,trim=duration=${pieceDuration.toFixed(6)},setpts=PTS-STARTPTS[vp${index}]`);
+  });
+  filters.push(`${pieces.map((_, index) => `[vp${index}]`).join("")}concat=n=${pieces.length}:v=1:a=0[vout]`);
+  filters.push(`[vout]fps=${task.fps},${scale},split[s0][s1]`);
+  filters.push("[s0]palettegen=max_colors=192[p]");
+  filters.push("[s1][p]paletteuse=dither=sierra2_4a");
+  return filters.join(";");
+}
+
+function normalizeGifMaskRanges(ranges: readonly VideoTimeRange[], duration: number): VideoTimeRange[] {
+  const minimumLength = Math.min(0.05, duration);
+  const cleaned = ranges
+    .map((range) => ({
+      start: Math.min(duration, Math.max(0, Number.isFinite(range.start) ? range.start : 0)),
+      end: Math.min(duration, Math.max(0, Number.isFinite(range.end) ? range.end : 0)),
+    }))
+    .filter((range) => range.end - range.start >= minimumLength)
+    .sort((left, right) => left.start - right.start || left.end - right.end);
+  const merged: VideoTimeRange[] = [];
+  for (const range of cleaned) {
+    const last = merged[merged.length - 1];
+    if (last && range.start <= last.end + 1e-9) {
+      last.end = Math.max(last.end, range.end);
+      continue;
+    }
+    merged.push({ ...range });
+  }
+  return merged;
+}
+
+function complementRanges(ranges: readonly VideoTimeRange[], duration: number): VideoTimeRange[] {
+  const complement: VideoTimeRange[] = [];
+  let cursor = 0;
+  for (const range of ranges) {
+    if (range.start - cursor >= Math.min(0.05, duration) - 1e-9) complement.push({ start: cursor, end: range.start });
+    cursor = Math.max(cursor, range.end);
+  }
+  if (duration - cursor >= Math.min(0.05, duration) - 1e-9) complement.push({ start: cursor, end: duration });
+  return complement;
 }
 
 export function createBlackoutDrawboxFilter(ranges: readonly Pick<VideoTimeRange, "start" | "end">[], baseFilter = "") {

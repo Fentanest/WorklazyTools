@@ -4,11 +4,13 @@ import test from "node:test";
 import {
   compareVideoStreamAudioProfiles,
   compareVideoStreamInputProfiles,
+  planCopiedAudioSamples,
   selectAudioStreamSamples,
   selectVideoStreamSamples,
   type VideoStreamInputProfile,
   type VideoStreamSampleInfo,
 } from "../../src/features/video-studio/videoStreamCopy.ts";
+import { quantizeRangesToFrameGrid } from "../../src/features/video-studio/videoRanges.ts";
 
 const profile: VideoStreamInputProfile = {
   codec: "h264",
@@ -59,6 +61,45 @@ test("trim selection snaps to the nearest preceding keyframe and ends by decode 
 
   const audio = Array.from({ length: 8 }, (_, index) => sample(index, index, index, true));
   assert.deepEqual(selectAudioStreamSamples(audio, selection.firstDecodeSeconds, 6.1, 0).map((item) => item.number), [3, 4, 5, 6]);
+});
+
+test("copied audio locks each concatenated range to the frame-grid video end", () => {
+  const audioSamples: VideoStreamSampleInfo[] = Array.from({ length: 800 }, (_, index) => ({
+    number: index,
+    offset: index * 100,
+    size: 100,
+    dts: index * 1024,
+    cts: index * 1024,
+    duration: 1024,
+    timescale: 48_000,
+    isSync: true,
+  }));
+  const ranges = Array.from({ length: 12 }, (_, index) => ({
+    start: index * 1.25,
+    end: index * 1.25 + 1.25,
+  }));
+  const quantized = quantizeRangesToFrameGrid(ranges, 30);
+  const sources = ranges.map((range) => ({
+    samples: audioSamples.filter((audioSample) => audioSample.dts / audioSample.timescale >= range.start - 1e-9),
+    mediaTimeOffsetSeconds: 0,
+    startSeconds: range.start,
+  }));
+  const plans = planCopiedAudioSamples(sources, quantized);
+  assert.equal(plans.length, 12);
+  let audioEndMicroseconds = 0;
+  for (const plan of plans) {
+    assert.ok(plan.length > 0);
+    for (const placement of plan) {
+      assert.equal(placement.durationMicroseconds, 21_333);
+    }
+    const last = plan[plan.length - 1];
+    audioEndMicroseconds = last.timestampMicroseconds + last.durationMicroseconds;
+  }
+  const videoEndMicroseconds = quantized[quantized.length - 1].outputEndMicroseconds;
+  assert.ok(
+    Math.abs(audioEndMicroseconds - videoEndMicroseconds) <= 10_700,
+    `audio end ${audioEndMicroseconds} vs video end ${videoEndMicroseconds}`,
+  );
 });
 
 function sample(number: number, dts: number, cts: number, isSync: boolean): VideoStreamSampleInfo {
