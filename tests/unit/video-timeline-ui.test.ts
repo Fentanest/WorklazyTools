@@ -27,8 +27,8 @@ import {
   type TimelineSegment,
 } from "../../src/features/video-studio/videoTimelineState.ts";
 
-// Node's --experimental-strip-types does not load TSX or extensionless imports;
-// compile only the TSX component modules for this JSDOM+React suite in memory.
+// Node's --experimental-strip-types does not load TSX, extensionless imports,
+// or TS parameter properties in transitive engine modules; compile TS/TSX in memory.
 const projectRoot = new URL("../../", import.meta.url);
 function resolveFile(candidate: URL): URL | null {
   const filePath = fileURLToPath(candidate);
@@ -40,6 +40,10 @@ function resolveFile(candidate: URL): URL | null {
 }
 registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier.includes("?worker&url")) {
+      const asset = specifier.split("?")[0];
+      return { url: `data:text/javascript,export default ${JSON.stringify(asset)}`, format: "module", shortCircuit: true };
+    }
     let candidate: URL | null = null;
     if (specifier.startsWith("@/")) candidate = new URL(`./src/${specifier.slice(2)}`, projectRoot);
     else if (specifier.startsWith("./") || specifier.startsWith("../")) {
@@ -53,8 +57,10 @@ registerHooks({
     if (url.endsWith(".json")) {
       return { format: "json", source: readFileSync(fileURLToPath(url), "utf8"), shortCircuit: true };
     }
-    if (url.endsWith(".tsx")) {
-      const output = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), {
+    if (url.endsWith(".tsx") || url.endsWith(".ts")) {
+      // Vite-only import.meta.env is replaced with a neutral object for Node unit loading.
+      const source = readFileSync(fileURLToPath(url), "utf8").replaceAll("import.meta.env", "({ VITE_LOCAL_QA: '' })");
+      const output = ts.transpileModule(source, {
         fileName: fileURLToPath(url),
         compilerOptions: {
           module: ts.ModuleKind.ESNext,
@@ -71,6 +77,7 @@ registerHooks({
 const { VideoTimeline } = await import("../../src/features/video-studio/VideoTimeline.tsx");
 const { VideoEditModeControls } = await import("../../src/features/video-studio/VideoEditModeControls.tsx");
 const { VideoLivePreviewPlayer } = await import("../../src/features/video-studio/VideoLivePreviewPlayer.tsx");
+const { buildWaveBOutputPlan } = await import("../../src/features/video-studio/VideoStudioPage.tsx");
 
 function snapshotSegments(segments: readonly TimelineSegment[]) {
   return segments.map(({ id, start, end }) => ({ id, start, end }));
@@ -557,6 +564,174 @@ test("audio x remove hides re-encode presets and shows lossless video copy notic
   await act(async () => root.render(render("both")));
   assert.equal(doc.querySelector('[data-testid="video-smart-bitrate-presets"]') === null, false);
   assert.equal(doc.body.textContent?.includes("재인코딩 프리셋을 선택해 주세요"), true);
+
+  await act(async () => root.unmount());
+}));
+
+function waveBItem(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "item-1",
+    file: new File(["video"], "sample.mp4", { type: "video/mp4" }),
+    url: "blob:sample",
+    duration: 10,
+    width: 1920,
+    height: 1080,
+    start: 0,
+    end: 10,
+    group: 1,
+    frameRate: 30,
+    ...overrides,
+  } as Parameters<typeof buildWaveBOutputPlan>[0]["items"][number];
+}
+
+function waveBPlan(overrides: Record<string, unknown> = {}) {
+  const item = waveBItem(overrides.item as Record<string, unknown> | undefined);
+  return buildWaveBOutputPlan({
+    items: [item],
+    groups: [{ group: 1, items: [item] }],
+    groupSettings: { 1: { sync: false, outputMode: "individual" } } as Parameters<typeof buildWaveBOutputPlan>[0]["groupSettings"],
+    allGroupsOneFile: false,
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    multiSegmentOutput: "concat",
+    task: {
+      kind: "encode",
+      container: "mp4",
+      codec: "h264",
+      resolution: "source",
+      aspect: "source",
+      crf: 23,
+      bitrate: "copy",
+      audioMode: "copy",
+      audioBitrate: "192k",
+      audioSampleRate: "source",
+      rotation: 0,
+      flipHorizontal: false,
+    },
+    language: "ko",
+    ...overrides,
+  } as Parameters<typeof buildWaveBOutputPlan>[0]);
+}
+
+test("Wave B output plan handles keep single, multi concat, multi separate and blocked states", () => {
+  const single = waveBPlan({ item: { segments: [{ id: "a", start: 2, end: 5 }] } });
+  assert.equal(single.blocked, false);
+  assert.equal(single.jobs.length, 1);
+  assert.equal(single.jobs[0].mode, "individual");
+  assert.deepEqual(single.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [{ start: 2, end: 5 }]);
+  assert.equal(single.task.kind === "encode" && single.task.bitrate, "copy");
+
+  const segments = [{ id: "a", start: 1, end: 3 }, { id: "b", start: 5, end: 8 }];
+  const joined = waveBPlan({ item: { segments } });
+  assert.equal(joined.jobs.length, 1);
+  assert.equal(joined.jobs[0].mode, "concat");
+  assert.equal(joined.jobs[0].forceReencode, true);
+  assert.equal(joined.task.kind === "encode" && joined.task.bitrate, "smart-standard");
+
+  const separate = waveBPlan({ item: { segments }, multiSegmentOutput: "separate" });
+  assert.deepEqual(separate.jobs.map((job) => job.name), ["sample-clip-1", "sample-clip-2"]);
+  assert.equal(separate.jobs.every((job) => job.mode === "individual"), true);
+
+  const threeSegments = [
+    { id: "a", start: 1, end: 2 },
+    { id: "b", start: 3, end: 4 },
+    { id: "c", start: 5, end: 6 },
+  ];
+  const threeSeparate = waveBPlan({ item: { segments: threeSegments }, multiSegmentOutput: "separate" });
+  assert.equal(threeSeparate.jobs.length, 3);
+  assert.equal(threeSeparate.entries.length, threeSeparate.jobs.length, "job entries must map 1:1 to preflight routes");
+  threeSeparate.jobs.forEach((job, index) => {
+    const entry = threeSeparate.entries[index];
+    assert.equal(entry.name, job.name);
+    assert.equal(entry.mode, job.mode);
+    assert.equal(entry.items.length, job.inputs.length);
+    assert.equal(entry.items[0].id, "item-1");
+    assert.equal(entry.items[0].file, job.inputs[0].file);
+  });
+  assert.deepEqual(threeSeparate.jobs.map((job) => job.inputs.map(({ start, end }) => ({ start, end }))), [
+    [{ start: 1, end: 2 }],
+    [{ start: 3, end: 4 }],
+    [{ start: 5, end: 6 }],
+  ]);
+
+  const blocked = waveBPlan({ item: { segments: [] } });
+  assert.equal(blocked.blocked, true);
+});
+
+test("Wave B output plan implements both/audio/video remove and audio extract modes", () => {
+  const removal = [{ id: "r", start: 4, end: 6 }];
+  const bothRemove = waveBPlan({ editMode: "remove", trackTarget: "both", item: { segments: removal } });
+  assert.equal(bothRemove.jobs[0].mode, "concat");
+  assert.equal(bothRemove.jobs[0].forceReencode, true);
+  assert.equal(bothRemove.task.kind === "encode" && bothRemove.task.bitrate, "smart-standard");
+  assert.deepEqual(bothRemove.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [
+    { start: 0, end: 4 },
+    { start: 6, end: 10 },
+  ]);
+
+  const audioExtract = waveBPlan({
+    editMode: "keep",
+    trackTarget: "audio",
+    item: { segments: [{ id: "a", start: 1, end: 3 }, { id: "b", start: 5, end: 7 }] },
+    task: { kind: "audio", format: "wav", bitrate: "0", sampleRate: "source" },
+  });
+  assert.equal(audioExtract.task.kind === "audio" && audioExtract.task.format, "wav");
+  assert.equal(audioExtract.jobs[0].mode, "concat");
+  assert.equal(audioExtract.jobs[0].inputs.length, 2);
+
+  const audioMask = waveBPlan({
+    editMode: "remove",
+    trackTarget: "audio",
+    audioMaskStyle: "bleep",
+    item: { segments: removal },
+  });
+  assert.equal(audioMask.jobs.length, 1);
+  assert.deepEqual(audioMask.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [{ start: 0, end: 10 }]);
+  assert.equal(audioMask.task.kind === "encode" && audioMask.task.bitrate, "copy");
+  assert.equal(audioMask.task.kind === "encode" && audioMask.task.audioMode, "encode");
+  assert.equal(audioMask.task.kind === "encode" && audioMask.task.audioMaskStyle, "bleep");
+  assert.deepEqual(audioMask.task.kind === "encode" && audioMask.task.audioMaskRanges, [{ start: 4, end: 6 }]);
+
+  const videoKeep = waveBPlan({ editMode: "keep", trackTarget: "video", item: { segments: [{ id: "a", start: 1, end: 4 }] } });
+  assert.equal(videoKeep.task.kind === "encode" && videoKeep.task.audioMode, "remove");
+
+  const videoMask = waveBPlan({
+    editMode: "remove",
+    trackTarget: "video",
+    videoMaskStyle: "freeze",
+    item: { segments: removal },
+  });
+  assert.deepEqual(videoMask.jobs[0].inputs.map(({ start, end }) => ({ start, end })), [{ start: 0, end: 10 }]);
+  assert.equal(videoMask.jobs[0].forceReencode, true);
+  assert.equal(videoMask.task.kind === "encode" && videoMask.task.bitrate, "smart-standard");
+  assert.equal(videoMask.task.kind === "encode" && videoMask.task.audioMode, "copy");
+  assert.equal(videoMask.task.kind === "encode" && videoMask.task.videoMaskStyle, "freeze");
+  assert.deepEqual(videoMask.task.kind === "encode" && videoMask.task.videoMaskRanges, [{ start: 4, end: 6 }]);
+});
+
+test("VideoLivePreviewPlayer forwards loadedmetadata so the focused page can populate duration and probe", () => withDom(async (dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  const metadataEvents: number[] = [];
+  await act(async () => root.render(React.createElement(VideoLivePreviewPlayer, {
+    language: "ko",
+    videoUrl: "blob:sample",
+    duration: 0,
+    segments: [],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    previewEdited: false,
+    onLoadedMetadata: (event) => metadataEvents.push(event.currentTarget.duration),
+  })));
+  const video = doc.querySelector("video")!;
+  Object.defineProperty(video, "duration", { configurable: true, value: 12.5 });
+  await act(async () => {
+    video.dispatchEvent(new dom.window.Event("loadedmetadata", { bubbles: true }));
+  });
+  assert.equal(metadataEvents.at(-1), 12.5);
 
   await act(async () => root.unmount());
 }));
