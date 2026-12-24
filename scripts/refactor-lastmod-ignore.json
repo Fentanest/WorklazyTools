@@ -71,6 +71,31 @@
       "sha": "eddf4ca8b1bd070821a5f67f8e3c12d4b266bdc2",
       "wave": "R3",
       "note": "Behavior-preserving media monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "e115a37630ae4740fa2c3d95fa2f2cc0f69f82bc",
+      "wave": "R4",
+      "note": "Behavior-preserving PDF/Excel/Compare monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "7d635881eddecba222f3eeb924f5b49125652579",
+      "wave": "R4",
+      "note": "Behavior-preserving PDF/Excel/Compare monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "412b677864fa837b54a132fc9ff9c686b9d74d94",
+      "wave": "R4",
+      "note": "Behavior-preserving PDF/Excel/Compare monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "a1083fa333ac9812312739ec0b7de4127cf3cb9f",
+      "wave": "R4",
+      "note": "Behavior-preserving PDF/Excel/Compare monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "ec32abc4959a017998419716b4659053dea126ae",
+      "wave": "R4",
+      "note": "Behavior-preserving PDF/Excel/Compare monolith refactor (Opus 5.6 PASS)"
     }
   ]
 }
