@@ -1,8 +1,10 @@
 import {isComparisonPathPublished} from "../app/publicServiceConfig.mjs";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 
 import { canonicalSeoPath, getCanonicalUrl, getSeoDefinition, getSocialImageDefinition, getSocialImageUrl, normalizeSeoPath } from "../app/seo";
+import { isLanguageReady } from "../i18n/config";
 import { defaultLanguage, languageFromPath, stripLanguagePrefix, type AppLanguage } from "../i18n/languages";
 import { isKnownPublicPath, isVideoUnavailablePath } from "../app/publicService";
 
@@ -10,6 +12,7 @@ const MANAGED_JSON_LD_ID = "worklazy-route-jsonld";
 
 export function RouteSeo({ fallbackLanguage = defaultLanguage }: { fallbackLanguage?: AppLanguage } = {}) {
   const location = useLocation();
+  const { i18n } = useTranslation("common");
 
   useEffect(() => {
     const path = normalizeSeoPath(location.pathname);
@@ -28,6 +31,7 @@ export function RouteSeo({ fallbackLanguage = defaultLanguage }: { fallbackLangu
       document.getElementById(MANAGED_JSON_LD_ID)?.remove();
       return;
     }
+    if (!isLanguageReady(language)) return;
     const baseResultPath = "/tools/document-compare";
     const seo = isUnavailableTool
       ? { title: language === "en" ? "Tool Unavailable | Worklazy Tools" : "도구 일시 중단 | Worklazy Tools", description: language === "en" ? "This tool is temporarily unavailable." : "이 도구는 현재 제공하지 않습니다.", noIndex: true }
@@ -78,7 +82,7 @@ export function RouteSeo({ fallbackLanguage = defaultLanguage }: { fallbackLangu
     setAlternate("en", getCanonicalUrl("en", canonicalPath));
     setAlternate("x-default", getCanonicalUrl("en", canonicalPath));
     setJsonLd(createStructuredData(language, canonicalPath, canonical));
-  }, [fallbackLanguage, location.pathname]);
+  }, [fallbackLanguage, i18n.resolvedLanguage, location.pathname]);
 
   return null;
 }

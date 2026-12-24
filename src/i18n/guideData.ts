@@ -1,6 +1,5 @@
-import koGuides from "../locales/ko/guides.json" with { type: "json" };
-import enGuides from "../locales/en/guides.json" with { type: "json" };
 import type { AppLanguage } from "./languages.ts";
+import { getLocaleBundleSync } from "./localeRegistry.ts";
 
 export interface ToolGuideLink {
   href: string;
@@ -36,11 +35,6 @@ export interface ToolGuideDefinition {
   pathFaqs?: Record<string, string[]>;
   pathBlocks?: Record<string, ToolGuideBlock[]>;
 }
-
-const guidesMap: Record<AppLanguage, Record<string, any>> = {
-  ko: koGuides,
-  en: enGuides,
-};
 
 /** Table rows stay in `items`; one cell per column, separated by " | ". */
 export function splitGuideTableRow(row: string): string[] {
@@ -120,7 +114,8 @@ export function validateGuideDefinition(guide: any, slug: string): void {
 }
 
 export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefinition {
-  const guide = guidesMap[language]?.[slug];
+  const guides = getLocaleBundleSync(language)?.guides as Record<string, any> | undefined;
+  const guide = guides?.[slug];
   if (!guide) {
     throw new Error(`Guide data not found for slug: ${slug}`);
   }

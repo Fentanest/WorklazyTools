@@ -4,8 +4,9 @@ import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./app/App";
 import { installRedactorNavigation, isRedactorDocument, isRedactorPath } from "./app/redactorIsolation";
-import { installChunkRecovery } from "./app/chunkRecovery";
-import "./i18n/config";
+import { installChunkRecovery, recoverChunkError } from "./app/chunkRecovery";
+import i18n, { ensureLanguageLoaded } from "./i18n/config";
+import { resolveInitialLanguages } from "./i18n/initialLanguages";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
 import "./styles/tailwind.css";
 import "./styles/global.css";
@@ -30,12 +31,26 @@ function MountedApp() {
   return <App />;
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <BrowserRouter basename={basePath}>
-      <MountedApp />
-    </BrowserRouter>
-  </StrictMode>,
-);
+async function start() {
+  const initialLanguages = resolveInitialLanguages(window.location.pathname, import.meta.env.BASE_URL);
+  try {
+    await Promise.all(initialLanguages.map((language) => ensureLanguageLoaded(language)));
+    await i18n.changeLanguage(initialLanguages[0]);
+    document.documentElement.lang = initialLanguages[0];
+  } catch (error) {
+    const recovered = await Promise.resolve(recoverChunkError(error));
+    if (!recovered) window.dispatchEvent(new Event("worklazy:startup-failed"));
+    return;
+  }
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <BrowserRouter basename={basePath}>
+        <MountedApp />
+      </BrowserRouter>
+    </StrictMode>,
+  );
+}
+
+void start();
 
 if (!isRedactorDocument() && !isRedactorPath(location.pathname, import.meta.env.BASE_URL)) registerServiceWorker();

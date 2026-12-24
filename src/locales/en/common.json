@@ -2,7 +2,9 @@
   "language": {
     "ko": "한국어",
     "en": "English",
-    "switchLabel": "Choose language"
+    "switchLabel": "Choose language",
+    "switchFailed": "Could not load the selected language. Your current work is preserved. Save what you need, then refresh the page.",
+    "reloadPage": "Refresh"
   },
   "search": {
     "label": "Search all tools",
