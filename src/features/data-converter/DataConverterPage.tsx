@@ -1,26 +1,21 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { ArrowRightLeft, ArrowUpDown, Copy, Download, FileJson, Send, Table2 } from "lucide-react";
+import { Copy, Download, Send, Table2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FileDropZone, PageHeader, PrimaryButton, ToggleRow } from "../../components/ui";
+import { PageHeader, PrimaryButton } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { acceptsFile } from "../../app/fileAccepts";
-import { MAX_HANDOFF_TEXT_BYTES } from "../../app/memoryHandoff";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
   pairedEditorClassName,
-  UtilityField,
-  UtilityInput,
-  UtilityNotice,
   UtilityPage,
   UtilitySectionCard,
-  UtilitySelect,
   UtilityTextarea,
 } from "../../components/UtilitySurface";
-import type { SpreadsheetBookData, SpreadsheetSheetData } from "../spreadsheet-core/inputAdapter";
+import type { SpreadsheetBookData } from "../spreadsheet-core/inputAdapter";
 import {
   detectTabDelimited,
   type MarkdownAlign,
@@ -29,58 +24,24 @@ import {
   type TableOutputFormat,
 } from "./dataConverterCore";
 import type { DataConverterWorkerRequest, TablePreviewPayload } from "./data-converter.worker";
-
-type TextEncoding = "auto" | "utf-8" | "euc-kr";
-type SortDirection = "ascending" | "descending" | null;
-interface SortState { column: number | null; direction: SortDirection; }
-
-const INPUT_FORMATS: TableInputFormat[] = ["csv", "tsv", "json", "jsonl", "html", "markdown", "yaml"];
-const OUTPUT_FORMATS: TableOutputFormat[] = ["csv", "tsv", "json", "jsonl", "html", "markdown", "yaml", "sql", "xlsx"];
-const PREVIEW_DEBOUNCE_MS = 180;
-const SAMPLE_CSV = "order_id,product,quantity,amount\n1001,Notebook,2,24000\n1002,Keyboard,1,59000\n1003,Mouse,3,36000\n1004,Monitor,1,210000";
-
-function formatFromExtension(name: string): TableInputFormat {
-  const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  if (extension === "tsv") return "tsv";
-  if (extension === "json") return "json";
-  if (extension === "jsonl" || extension === "ndjson") return "jsonl";
-  if (extension === "html" || extension === "htm") return "html";
-  if (extension === "md" || extension === "markdown") return "markdown";
-  if (extension === "yaml" || extension === "yml") return "yaml";
-  return "csv";
-}
-
-function defaultAlternateTarget(source: TableInputFormat): TableOutputFormat {
-  return source === "csv" ? "json" : "csv";
-}
-
-function escapeTsvCell(value: string): string {
-  if (/[\t\r\n"]/.test(value)) return `"${value.replaceAll('"', '""')}"`;
-  return value;
-}
-
-function sheetToTsv(sheet: SpreadsheetSheetData): string {
-  const rowsCount = Math.max(1, sheet.rowCount);
-  const columnsCount = Math.max(1, sheet.columnCount);
-  const matrix: string[][] = Array.from({ length: rowsCount }, () => Array.from({ length: columnsCount }, () => ""));
-  for (const cell of sheet.cells) {
-    if (cell.row < 1 || cell.row > rowsCount || cell.column < 1 || cell.column > columnsCount) continue;
-    matrix[cell.row - 1][cell.column - 1] = cell.displayValue ?? (cell.value === null || cell.value === undefined ? "" : String(cell.value));
-  }
-  const headers = matrix[0].map((value, index) => value || `Column ${index + 1}`);
-  return [headers, ...matrix.slice(1)].map((row) => row.map(escapeTsvCell).join("\t")).join("\n");
-}
-
-function selectedIndicesFrom(headers: readonly string[], hidden: ReadonlySet<number>): number[] {
-  return headers.map((_, index) => index).filter((index) => !hidden.has(index));
-}
-
-function fitsHandoffLimit(text: string): boolean {
-  if (!text) return false;
-  if (text.length > MAX_HANDOFF_TEXT_BYTES) return false;
-  if (text.length * 3 <= MAX_HANDOFF_TEXT_BYTES) return true;
-  return new TextEncoder().encode(text).byteLength <= MAX_HANDOFF_TEXT_BYTES;
-}
+import {
+  buildSelectionArgs,
+  decodeText,
+  defaultAlternateTarget,
+  fitsHandoffLimit,
+  formatFromExtension,
+  nextSortState,
+  PREVIEW_DEBOUNCE_MS,
+  resolveDownloadSpec,
+  SAMPLE_CSV,
+  selectedIndicesFrom,
+  sheetToTsv,
+  type SortDirection,
+  type SortState,
+  type TextEncoding,
+} from "./dataConverterHelpers.ts";
+import { DataConverterFormatCard } from "./DataConverterFormatCard.tsx";
+import { DataConverterPreviewCard } from "./DataConverterPreviewCard.tsx";
 
 export function DataConverterPage() {
   const { t, i18n } = useTranslation(["features", "common"]);
@@ -343,13 +304,6 @@ export function DataConverterPage() {
     setError("");
   };
 
-  const buildSelectionArgs = (nextHidden: ReadonlySet<number>, nextSort: SortState) => {
-    const selectedColumns = preview ? selectedIndicesFrom(preview.headers, nextHidden) : undefined;
-    const sortIndex = preview && nextSort.column !== null && selectedColumns ? selectedColumns.indexOf(nextSort.column) : -1;
-    const sortPayload = sortIndex >= 0 ? { column: sortIndex, direction: nextSort.direction } : undefined;
-    return { selectedColumns, sortPayload };
-  };
-
   const loadTableFromSheet = (currentBook: SpreadsheetBookData, sheetName: string) => {
     const sheet = currentBook.sheets.find((item) => item.name === sheetName) ?? currentBook.sheets[0];
     if (!sheet) return;
@@ -421,7 +375,7 @@ export function DataConverterPage() {
   };
 
   const convert = () => {
-    const { selectedColumns, sortPayload } = buildSelectionArgs(hiddenColumns, sort);
+    const { selectedColumns, sortPayload } = buildSelectionArgs(preview, hiddenColumns, sort);
     dispatchConvert({
       source,
       target,
@@ -471,7 +425,7 @@ export function DataConverterPage() {
     else nextHidden.add(index);
     setHiddenColumns(nextHidden);
     if (!input.trim()) return;
-    const { selectedColumns, sortPayload } = buildSelectionArgs(nextHidden, sort);
+    const { selectedColumns, sortPayload } = buildSelectionArgs(preview, nextHidden, sort);
     if (converted && source !== target) {
       dispatchConvert({
         source,
@@ -497,14 +451,10 @@ export function DataConverterPage() {
   };
 
   const toggleSort = (index: number) => {
-    const nextSort: SortState = sort.column !== index
-      ? { column: index, direction: "ascending" }
-      : sort.direction === "ascending"
-        ? { column: index, direction: "descending" }
-        : { column: null, direction: null };
+    const nextSort = nextSortState(sort, index);
     setSort(nextSort);
     if (!input.trim()) return;
-    const { selectedColumns, sortPayload } = buildSelectionArgs(hiddenColumns, nextSort);
+    const { selectedColumns, sortPayload } = buildSelectionArgs(preview, hiddenColumns, nextSort);
     if (converted && source !== target) {
       dispatchConvert({
         source,
@@ -537,7 +487,7 @@ export function DataConverterPage() {
   }) => {
     const nextTarget = overrides.target ?? target;
     if (!converted || !input.trim() || source === nextTarget) return;
-    const { selectedColumns, sortPayload } = buildSelectionArgs(hiddenColumns, sort);
+    const { selectedColumns, sortPayload } = buildSelectionArgs(preview, hiddenColumns, sort);
     dispatchConvert({
       source,
       target: nextTarget,
@@ -553,21 +503,11 @@ export function DataConverterPage() {
   };
 
   const download = () => {
-    if (target === "xlsx" && xlsxBytes) {
-      const url = URL.createObjectURL(new Blob([xlsxBytes as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "worklazy-table.xlsx";
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
-      return;
-    }
-    const mime = target === "json" || target === "jsonl" ? "application/json" : target === "html" ? "text/html" : target === "markdown" ? "text/markdown" : target === "yaml" ? "text/yaml" : target === "sql" ? "text/plain" : "text/csv";
-    const extension = target === "markdown" ? "md" : target;
-    const url = URL.createObjectURL(new Blob([target === "csv" ? `\uFEFF${output}` : output], { type: `${mime};charset=utf-8` }));
+    const spec = resolveDownloadSpec(target, output, xlsxBytes);
+    const url = URL.createObjectURL(spec.blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `worklazy-table.${extension}`;
+    anchor.download = spec.fileName;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
   };
@@ -640,37 +580,29 @@ export function DataConverterPage() {
 
   return <UtilityPage toolId="data-converter">
     <PageHeader intro={<ToolIntro toolId="data-converter" guideSlug="converter" />} eyebrow="DATA CONVERTER" title={t("features:converter.title")} description={t("features:converter.description")} />
-    <UtilitySectionCard title={t("features:converter.formats")}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-3 max-[620px]:grid-cols-1" data-testid="converter-route">
-        <FormatSelect label={t("features:converter.source")} value={source} options={INPUT_FORMATS} onChange={(value) => { const next = value as TableInputFormat; setSource(next); setTsvDetected(false); if (next === target) setTarget(defaultAlternateTarget(next)); resetForInputChange(); }} labelFor={(value) => formatLabel(value, t as unknown as (key: string) => string)} />
-        <ArrowRightLeft className="max-[620px]:mx-auto max-[620px]:rotate-90" size={22} />
-        <FormatSelect label={t("features:converter.target")} value={target} options={OUTPUT_FORMATS} onChange={(value) => { const next = value as TableOutputFormat; setTarget(next); setError(""); reserializeIfConverted({ target: next }); }} labelFor={(value) => formatLabel(value, t as unknown as (key: string) => string)} />
-      </div>
-      <div className="mt-3 flex items-end gap-3 max-[620px]:flex-col max-[620px]:items-stretch">
-        <div className="min-w-0 flex-1">
-          <FileDropZone
-            label={t("features:converter.loadFile")}
-            hint={t("features:converter.dropHint")}
-            accept=".csv,.tsv,.json,.jsonl,.ndjson,.html,.htm,.md,.yaml,.yml,.xlsx,.xls"
-            files={dropFiles}
-            accent="green"
-            onFiles={(files) => { const file = files[0]; if (file) void loadFile(file); }}
-          />
-        </div>
-        <Button type="button" variant="secondary" size="lg" className="h-10 shrink-0 rounded-2xl font-bold max-[620px]:w-full" onClick={loadSample}><Table2 size={16} /> {t("features:converter.sample")}</Button>
-      </div>
-      {book && book.sheets.length > 1 && <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("features:converter.sheetSelect")}>
-        <span className="text-[13px] font-bold text-muted-foreground">{t("features:converter.sheetSelect")}</span>
-        {book.sheets.map((sheet) => <Button key={sheet.name} type="button" variant={sheet.name === activeSheet ? "default" : "secondary"} size="sm" className="min-h-9 rounded-xl font-bold" aria-pressed={sheet.name === activeSheet} onClick={() => loadTableFromSheet(book, sheet.name)}>{sheet.name}</Button>)}
-      </div>}
-      {(source === "csv" || source === "tsv") && <UtilityField className="mt-3 max-w-[320px]"><span>{t("features:converter.encoding")}</span><UtilitySelect value={encoding} onChange={(event) => setEncoding(event.target.value as TextEncoding)}><option value="auto">{t("features:converter.encodingAuto")}</option><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option></UtilitySelect></UtilityField>}
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <ToggleRow label={t("features:converter.flatten")} checked={flatten} onChange={(checked) => { setFlatten(checked); resetForInputChange(); }} />
-        {target === "markdown" && <UtilityField><span>{t("features:converter.alignLabel")}</span><UtilitySelect value={markdownAlign} onChange={(event) => { const next = event.target.value as MarkdownAlign; setMarkdownAlign(next); reserializeIfConverted({ markdownAlign: next }); }}><option value="left">{t("features:converter.alignLeft")}</option><option value="center">{t("features:converter.alignCenter")}</option><option value="right">{t("features:converter.alignRight")}</option></UtilitySelect></UtilityField>}
-        {target === "sql" && <div className="grid gap-3 sm:grid-cols-2"><UtilityField><span>{t("features:converter.sqlTable")}</span><UtilityInput value={sqlTable} onChange={(event) => { const next = event.target.value; setSqlTable(next); reserializeIfConverted({ sqlTable: next }); }} placeholder="table_name" /></UtilityField><UtilityField><span>{t("features:converter.sqlDialect")}</span><UtilitySelect value={sqlDialect} onChange={(event) => { const next = event.target.value as SqlDialect; setSqlDialect(next); reserializeIfConverted({ sqlDialect: next }); }}><option value="postgresql">{t("features:converter.dialectPostgresql")}</option><option value="mysql">{t("features:converter.dialectMysql")}</option><option value="sqlite">{t("features:converter.dialectSqlite")}</option></UtilitySelect></UtilityField></div>}
-      </div>
-      {tsvDetected && <UtilityNotice kind="success" role="status" data-testid="tsv-detected" className="mt-3"><span>{t("features:converter.tsvDetected")}</span></UtilityNotice>}
-    </UtilitySectionCard>
+    <DataConverterFormatCard
+      source={source}
+      target={target}
+      encoding={encoding}
+      flatten={flatten}
+      markdownAlign={markdownAlign}
+      sqlTable={sqlTable}
+      sqlDialect={sqlDialect}
+      book={book}
+      activeSheet={activeSheet}
+      dropFiles={dropFiles}
+      tsvDetected={tsvDetected}
+      onSourceChange={(next) => { setSource(next); setTsvDetected(false); if (next === target) setTarget(defaultAlternateTarget(next)); resetForInputChange(); }}
+      onTargetChange={(next) => { setTarget(next); setError(""); reserializeIfConverted({ target: next }); }}
+      onEncodingChange={setEncoding}
+      onFlattenChange={(checked) => { setFlatten(checked); resetForInputChange(); }}
+      onMarkdownAlignChange={(next) => { setMarkdownAlign(next); reserializeIfConverted({ markdownAlign: next }); }}
+      onSqlTableChange={(next) => { setSqlTable(next); reserializeIfConverted({ sqlTable: next }); }}
+      onSqlDialectChange={(next) => { setSqlDialect(next); reserializeIfConverted({ sqlDialect: next }); }}
+      onFiles={(files) => { const file = files[0]; if (file) void loadFile(file); }}
+      onSheetSelect={loadTableFromSheet}
+      onLoadSample={loadSample}
+    />
     <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="data-converter-editors">
       <UtilitySectionCard title={t("features:converter.input")} description={t("common:format.characters", { count: input.length })} className="flex min-w-0 flex-col">
         <UtilityTextarea className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} data-testid="data-converter-input" aria-label={t("features:converter.input")} spellCheck={false} value={input} onChange={(event) => handleInputChange(event.target.value)} placeholder={t("features:converter.placeholder")} />
@@ -685,44 +617,17 @@ export function DataConverterPage() {
       </UtilitySectionCard>
     </div>
     <div className="mt-[11px]"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={convert}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
-    <UtilitySectionCard className="mt-[15px]" title={t("features:converter.previewTitle")}>
-      {previewError ? <UtilityNotice kind="error" role="alert"><span>{previewError}</span></UtilityNotice>
-        : !preview ? <p className="text-sm text-muted-foreground">{t("features:converter.previewEmpty")}</p>
-          : <>
-            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t("features:converter.columnsLabel")}>
-              {preview.headers.map((header, index) => <label key={`${header}-${index}`} className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-semibold">
-                <input type="checkbox" className="size-4" style={{ accentColor: "var(--brand-on-bg)" }} checked={!hiddenColumns.has(index)} onChange={() => toggleColumn(index)} aria-label={t("features:converter.includeColumn", { name: header || `${index + 1}` })} />
-                <span className="max-w-[180px] truncate">{header || `${index + 1}`}</span>
-              </label>)}
-            </div>
-            {previewRows.length === 0 ? <p className="text-sm text-muted-foreground">{t("features:converter.noRows")}</p>
-              : <div className="min-w-0 overflow-x-auto">
-                <table className="w-full min-w-max border-collapse text-left text-sm">
-                  <thead>
-                    <tr>
-                      {preview.previewHeaders.map((header, index) => {
-                        const originalIndex = selectedIndices[index];
-                        const activeSort = sort.column === originalIndex ? sort.direction : null;
-                        return <th key={`${header}-${index}`} scope="col" aria-sort={activeSort ?? "none"} className="border-b border-border bg-muted/50 p-0">
-                          <button type="button" className="flex min-h-10 w-full items-center gap-1.5 px-3 py-2 text-left font-bold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => toggleSort(originalIndex)} aria-label={t("features:converter.sortColumn", { name: header })}>
-                            <span>{header}</span>
-                            <ArrowUpDown size={14} className={activeSort ? "text-primary" : "text-muted-foreground"} aria-hidden="true" />
-                            {activeSort && <span className="sr-only">{activeSort === "ascending" ? t("features:converter.sortedAsc") : t("features:converter.sortedDesc")}</span>}
-                          </button>
-                        </th>;
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {previewRows.map((row, rowIndex) => <tr key={rowIndex} className="border-b border-border/60 last:border-b-0">
-                      {row.map((cell, cellIndex) => <td key={cellIndex} className="max-w-[280px] truncate px-3 py-2 align-top">{cell}</td>)}
-                    </tr>)}
-                  </tbody>
-                </table>
-              </div>}
-            <p className="mt-2 text-xs font-semibold text-muted-foreground">{t("features:converter.previewRows", { shown: previewRows.length.toLocaleString(i18n.language), total: previewTotal.toLocaleString(i18n.language) })}</p>
-          </>}
-    </UtilitySectionCard>
+    <DataConverterPreviewCard
+      preview={preview}
+      previewError={previewError}
+      hiddenColumns={hiddenColumns}
+      sort={sort}
+      selectedIndices={selectedIndices}
+      previewRows={previewRows}
+      previewTotal={previewTotal}
+      onToggleColumn={toggleColumn}
+      onToggleSort={toggleSort}
+    />
     {canSendFormatter || canSendCompare ? <UtilitySectionCard title={t("features:converter.handoffTitle")}>
       <div className="flex flex-wrap items-center gap-2">
         {canSendFormatter && <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={sendFormatter}><Send size={16} /> {t("features:converter.sendFormatter")}</Button>}
@@ -733,27 +638,4 @@ export function DataConverterPage() {
   </UtilityPage>;
 }
 
-function formatLabel(value: string, t: (key: string) => string): string {
-  if (value === "csv") return "CSV";
-  if (value === "tsv") return "TSV";
-  if (value === "json") return "JSON";
-  if (value === "jsonl") return t("features:converter.jsonl");
-  if (value === "html") return t("features:converter.html");
-  if (value === "markdown") return t("features:converter.markdown");
-  if (value === "yaml") return t("features:converter.yaml");
-  if (value === "sql") return t("features:converter.sql");
-  if (value === "xlsx") return t("features:converter.xlsx");
-  return value;
-}
 
-function FormatSelect({ label, value, options, onChange, labelFor }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void; labelFor: (value: string) => string }) {
-  return <UtilityField className="relative"><span>{label}</span><UtilitySelect className="appearance-none pr-10" value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option} value={option}>{labelFor(option)}</option>)}</UtilitySelect>{value === "json" || value === "jsonl" ? <FileJson className="pointer-events-none absolute right-[11px] bottom-[11px] text-green-700 dark:text-green-400" size={18} /> : <Table2 className="pointer-events-none absolute right-[11px] bottom-[11px] text-green-700 dark:text-green-400" size={18} />}</UtilityField>;
-}
-
-function decodeText(buffer: ArrayBuffer, encoding: TextEncoding) {
-  if (encoding !== "auto") return new TextDecoder(encoding, { fatal: true }).decode(buffer);
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(buffer); }
-  catch { return new TextDecoder("euc-kr", { fatal: true }).decode(buffer); }
-}
-
-export {};

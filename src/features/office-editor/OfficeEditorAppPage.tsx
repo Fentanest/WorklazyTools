@@ -1,44 +1,30 @@
 import { purgeExpired, PersistentHandoffError } from "../../app/persistentHandoff";
-import { FileInput } from "../../components/FileDropProvider";
 import { useFocusMode } from "../../components/AppShell";
-import { AlertCircle, Download, FileDown, FileText, FileUp, Save } from "lucide-react";
+import { FileUp } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Link } from "react-router-dom";
 
 import { OperationProgress } from "../../components/OperationProgress";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { FileDropZone, FileList } from "../../components/ui";
-import { Button } from "../../components/ui/button";
 import { UtilityNotice } from "../../components/UtilitySurface";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
 import { cn } from "../../lib/utils";
 import { prepareOfficeAssets } from "./officeAssetLoader";
 import { OFFICE_EDITOR_FONT_ASSETS } from "./officeAssets";
+import { editorError, officeDropzoneHint } from "./OfficeEditorCopy.tsx";
+import {
+  computeAssetDownloadPercent,
+  formatOfficeBytes,
+  isOfficeDropDisabled,
+  isOfficeFocusMode,
+  isSupportedOfficeFile,
+  OFFICE_ACCEPT,
+  type EditorState,
+} from "./officeEditorHelpers.ts";
+import { OfficeEditorToolbar } from "./OfficeEditorToolbar.tsx";
 import { launchOfficeRuntime, type OfficeRuntime } from "./officeRuntime";
 import { takePendingOfficeFile } from "./pendingOfficeFile";
-
-type EditorState =
-  | "idle"
-  | "downloading"
-  | "preparing"
-  | "ready"
-  | "opening"
-  | "editing"
-  | "saving"
-  | "error";
-const OFFICE_ACCEPT = ".docx,.doc,.odt,.xlsx,.xls,.ods,.pptx,.ppt,.odp";
-const OFFICE_EXTENSIONS = new Set([
-  "docx",
-  "doc",
-  "odt",
-  "xlsx",
-  "xls",
-  "ods",
-  "pptx",
-  "ppt",
-  "odp",
-]);
 
 export function OfficeEditorAppPage() {
   const language = useAppLanguage();
@@ -152,10 +138,7 @@ export function OfficeEditorAppPage() {
         throw new Error("isolation-required");
       const assetBaseUrl = await prepareOfficeAssets(
         ({ loaded, total, fileNumber, fileCount, cached }) => {
-          const percent = Math.max(
-            2,
-            Math.min(80, Math.round((loaded / Math.max(1, total)) * 80)),
-          );
+          const percent = computeAssetDownloadPercent(loaded, total);
           if (
             assetUiRef.current.fileNumber === fileNumber &&
             assetUiRef.current.percent === percent
@@ -167,8 +150,8 @@ export function OfficeEditorAppPage() {
                 `Checking saved editor files · ${fileNumber}/${fileCount}`,
               )
             : L(
-                `편집 파일 내려받는 중 · ${formatBytes(loaded)} / ${formatBytes(total)} · ${fileNumber}/${fileCount}`,
-                `Downloading editor files · ${formatBytes(loaded)} / ${formatBytes(total)} · ${fileNumber}/${fileCount}`,
+                `편집 파일 내려받는 중 · ${formatOfficeBytes(loaded)} / ${formatOfficeBytes(total)} · ${fileNumber}/${fileCount}`,
+                `Downloading editor files · ${formatOfficeBytes(loaded)} / ${formatOfficeBytes(total)} · ${fileNumber}/${fileCount}`,
               );
           if (assetUiRef.current.fileNumber !== fileNumber)
             operation.update(percent, nextMessage);
@@ -369,14 +352,17 @@ export function OfficeEditorAppPage() {
       });
   }, []);
 
-  const dropDisabled =
-    state === "opening" ||
-    state === "saving" ||
-    (state === "error" && runtimeTaintedRef.current && !runtimeRef.current);
+  const dropDisabled = isOfficeDropDisabled(state, runtimeTaintedRef.current, Boolean(runtimeRef.current));
+  const retry = () => {
+    const runtime = runtimeRef.current;
+    if (runtime && file) void openFile(file, runtime);
+    else if (runtimeTaintedRef.current) window.location.reload();
+    else void start(file);
+  };
   useEffect(() => {
     if (dropDisabled) resetDrag();
   }, [dropDisabled, resetDrag]);
-  const focusMode = state === "editing" || state === "saving";
+  const focusMode = isOfficeFocusMode(state);
   const setAppFocusMode = (mode: string) => window.dispatchEvent(new CustomEvent("worklazy-focus", { detail: mode }));
   useEffect(() => {
     setAppFocusMode(focusMode ? "editor" : "standard");
@@ -427,108 +413,22 @@ export function OfficeEditorAppPage() {
         if (!dropDisabled && event.dataTransfer.files[0]) chooseFile(event.dataTransfer.files[0]);
       }}
     >
-      <div
-        className={cn(
-          "sticky top-[var(--wl-sticky-top,80px)] z-[8] mb-[13px] flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/95 p-[11px] shadow-lg backdrop-blur-lg max-[620px]:static max-[620px]:grid max-[620px]:grid-cols-2 max-[620px]:[&>*]:w-full max-[620px]:[&>*]:justify-center",
-          focusMode &&
-            "static mb-2 min-h-[54px] shrink-0 rounded-[14px] px-[9px] py-[7px] max-[820px]:rounded-none max-[820px]:border-x-0 max-[820px]:border-t-0",
-        )}
-        data-testid="office-app-toolbar"
-      >
-        <Button
-          render={<Link to={`${landingPath}?guide=1`} />}
-          className="min-h-10 rounded-xl font-bold"
-          variant="secondary"
-        >
-          {L("편집기 안내", "Editor guide")}
-        </Button>
-        {file && (
-          <span
-            className="flex min-w-0 flex-1 items-center gap-2 text-primary max-[620px]:col-span-full max-[620px]:justify-start "
-            data-testid="office-toolbar-document"
-          >
-            <FileText className="shrink-0" size={17} />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <strong className="max-w-[420px] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-foreground">
-                {file.name}
-              </strong>
-              <small className="max-w-[520px] overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">
-                {state === "editing"
-                  ? L("브라우저에서 편집 중", "Editing in this browser")
-                  : operation.message}
-              </small>
-            </span>
-          </span>
-        )}
-        <label
-          className={cn(
-            "relative inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-secondary px-3 text-sm font-bold whitespace-nowrap text-secondary-foreground transition-colors hover:bg-muted",
-            dropDisabled && "cursor-not-allowed opacity-50",
-          )}
-        >
-          <FileUp size={15} />{" "}
-          {file
-            ? L("다른 파일 열기", "Open another file")
-            : L("파일 선택", "Choose file")}
-          <FileInput dropEnabled={state === "editing" || state === "saving"}
-            className="sr-only"
-            data-testid="office-file-picker"
-            type="file"
-            accept={OFFICE_ACCEPT}
-            disabled={dropDisabled}
-            onChange={(event) => {
-              const selected = event.target.files?.[0];
-              event.currentTarget.value = "";
-              if (selected) chooseFile(selected);
-            }}
-          />
-        </label>
-        {state === "error" ? (
-          <Button
-            className="min-h-10 rounded-xl bg-primary font-bold text-white hover:bg-primary"
-            disabled={dropDisabled}
-            onClick={() => {
-              const runtime = runtimeRef.current;
-              if (runtime && file) void openFile(file, runtime);
-              else if (runtimeTaintedRef.current) window.location.reload();
-              else void start(file);
-            }}
-          >
-            {runtimeTaintedRef.current && !runtimeRef.current
-              ? L("페이지 새로고침", "Reload Page")
-              : L("다시 시도", "Try again")}
-          </Button>
-        ) : null}
-        <Button
-          className="min-h-10 rounded-xl bg-primary font-bold text-white hover:bg-primary"
-          data-testid="office-save"
-          type="button"
-          disabled={state !== "editing" || exportingPdf}
-          onClick={() => void save()}
-        >
-          <Save size={15} /> {L("저장 및 다운로드", "Save and download")}
-        </Button>
-        <Button
-          className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
-          variant="secondary"
-          data-testid="office-export-pdf"
-          type="button"
-          disabled={state !== "editing" || exportingPdf}
-          onClick={() => void exportPdf()}
-        >
-          <FileDown size={15} /> {L("PDF로 내보내기", "Export as PDF")}
-        </Button>
-        {state === "downloading" && (
-          <Button
-            className="min-h-10 rounded-xl font-bold"
-            type="button"
-            variant="secondary"
-            onClick={() => controllerRef.current?.abort()}
-          >
-            {L("취소", "Cancel")}
-          </Button>
-        )}
-      </div>
+      <OfficeEditorToolbar
+        landingPath={landingPath}
+        file={file}
+        state={state}
+        operationMessage={operation.message}
+        dropDisabled={dropDisabled}
+        focusMode={focusMode}
+        exportingPdf={exportingPdf}
+        runtimeTainted={runtimeTaintedRef.current}
+        hasRuntime={Boolean(runtimeRef.current)}
+        onChooseFile={chooseFile}
+        onRetry={retry}
+        onSave={save}
+        onExportPdf={exportPdf}
+        onCancelDownload={() => controllerRef.current?.abort()}
+      />
 
       {state !== "editing" && state !== "saving" && (
         <div
@@ -542,27 +442,7 @@ export function OfficeEditorAppPage() {
               if (selected) chooseFile(selected);
             }}
             accept={OFFICE_ACCEPT}
-            hint={
-              state === "idle"
-                ? L(
-                    "최초 실행 시 편집 환경과 폰트를 내려받습니다. 파일을 선택하거나 놓아주세요.",
-                    "The first run downloads the editor environment. Drop or choose a file.",
-                  )
-                : state === "error"
-                  ? L(
-                      "파일을 다시 선택하거나 아래 로그의 오류를 확인해 주세요.",
-                      "Please select the file again or check the error below.",
-                    )
-                  : state === "ready"
-                    ? L(
-                        "준비가 끝났습니다. 편집할 파일을 놓거나 선택하세요.",
-                        "The editor is ready. Drop or choose a file to edit.",
-                      )
-                    : L(
-                        "편집기를 준비하고 있습니다. 파일을 미리 선택하면 준비 후 자동으로 엽니다.",
-                        "Preparing the editor. Choose a file now to open it automatically when ready.",
-                      )
-            }
+            hint={officeDropzoneHint(state, language)}
             accent="coral"
             disabled={dropDisabled}
           />
@@ -653,53 +533,3 @@ export function OfficeEditorAppPage() {
   );
 }
 
-function isSupportedOfficeFile(file: File) {
-  return OFFICE_EXTENSIONS.has(file.name.split(".").pop()?.toLowerCase() ?? "");
-}
-
-function formatBytes(bytes: number) {
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function editorError(reason: unknown, language: "ko" | "en") {
-  if (reason instanceof DOMException && reason.name === "AbortError")
-    return language === "en"
-      ? "Preparation was cancelled. Press Try again to restart."
-      : "준비를 취소했습니다. 다시 준비하려면 재시도를 눌러 주세요.";
-  const code = reason instanceof Error ? reason.message : String(reason);
-  if (code === "insecure-context")
-    return language === "en"
-      ? "The editor cannot be started in this environment. A secure connection (HTTPS or port forwarding) is required."
-      : "현재 접속 환경에서는 편집기를 실행할 수 없습니다. 신뢰 가능한 HTTPS 환경이나 서버 포트 전달이 필요합니다.";
-  if (code === "isolation-required")
-    return language === "en"
-      ? "The editor cannot be started in this environment. Cross-origin isolation headers (COOP/COEP) are required."
-      : "현재 접속 환경에서는 편집기를 실행할 수 없습니다. 브라우저 격리 헤더(COOP/COEP)가 필요합니다.";
-  if (code === "cache-unavailable")
-    return language === "en"
-      ? "Browser storage is unavailable. Allow site storage and retry."
-      : "브라우저 저장 공간을 사용할 수 없습니다. 사이트 저장을 허용한 뒤 다시 시도해 주세요.";
-  if (code === "asset-download-failed")
-    return language === "en"
-      ? "Required editor files could not be downloaded. Check the connection and available storage, then retry."
-      : "필요한 편집 파일을 내려받지 못했습니다. 인터넷 연결과 저장 공간을 확인한 뒤 다시 시도해 주세요.";
-  if (code === "office-operation-timeout")
-    return language === "en"
-      ? "Preparation took longer than expected. Keep this tab open and try again."
-      : "준비 시간이 예상보다 길어 중단했습니다. 이 탭을 유지한 채 다시 시도해 주세요.";
-  if (code === "save-failed")
-    return language === "en"
-      ? "The changes could not be saved. Keep this page open and try again."
-      : "변경 내용을 저장하지 못했습니다. 현재 페이지를 닫지 말고 다시 시도해 주세요.";
-  if (code === "office-save-verification-failed")
-    return language === "en"
-      ? "The saved file could not be verified. Keep the current page open and try saving again."
-      : "저장한 파일을 확인하지 못했습니다. 현재 페이지를 닫지 말고 다시 저장해 주세요.";
-  if (["convert-failed", "unsupported-office-format", "office-convert-verification-failed"].includes(code))
-    return language === "en"
-      ? "Could not create the PDF. Save the file and try again."
-      : "PDF를 만들지 못했습니다. 파일을 저장한 뒤 다시 시도해 주세요.";
-  return language === "en"
-    ? "The document could not be opened. Check that the format is supported and the file is not damaged."
-    : "문서를 열지 못했습니다. 지원 형식인지, 파일이 손상되지 않았는지 확인해 주세요.";
-}
