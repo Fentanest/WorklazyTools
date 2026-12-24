@@ -5,6 +5,7 @@ import {
   compareVideoStreamAudioProfiles,
   compareVideoStreamInputProfiles,
   planCopiedAudioSamples,
+  resolveStreamCopySegmentTiming,
   selectAudioStreamSamples,
   selectVideoStreamSamples,
   type VideoStreamInputProfile,
@@ -168,6 +169,25 @@ test("copied audio aligns each merged file to its quantized video start and drop
   ], quantizeRangesToFrameGrid([{ start: 0, end: 3 }, { start: 0, end: 3 }], 30));
   assert.ok(Math.abs(leadPlans[0][0].timestampMicroseconds - 300_000) <= 1_000);
   assert.ok(Math.abs(leadPlans[1][0].timestampMicroseconds - 3_200_000) <= 1_000);
+});
+
+test("resolveStreamCopySegmentTiming aligns audio origin to presentation start and ignores inflated final B-frame duration", () => {
+  const timescale = 15_360;
+  const frameTicks = 512;
+  const editOffsetSeconds = 1024 / timescale;
+  const bframeSamples: VideoStreamSampleInfo[] = [
+    { number: 0, offset: 0, size: 100, dts: 0, cts: 1024, duration: frameTicks, timescale, isSync: true },
+    { number: 1, offset: 100, size: 100, dts: 512, cts: 2560, duration: frameTicks, timescale, isSync: false },
+    { number: 2, offset: 200, size: 100, dts: 1024, cts: 1536, duration: frameTicks, timescale, isSync: false },
+    { number: 3, offset: 300, size: 100, dts: 1536, cts: 2048, duration: 1024, timescale, isSync: false },
+  ];
+  const selection = selectVideoStreamSamples(bframeSamples, 0, 1, editOffsetSeconds);
+  assert.ok(selection);
+  const timing = resolveStreamCopySegmentTiming(selection, editOffsetSeconds, 4 / 30);
+  assert.ok(Math.abs(timing.videoOriginDecodeSeconds - (-2 / 30)) <= 1e-6);
+  assert.ok(Math.abs(timing.audioOriginSeconds - 0) <= 1e-6);
+  assert.ok(Math.abs(timing.videoDurationSeconds - (4 / 30)) <= 1e-6);
+  assert.ok(Math.abs(timing.audioEndLimitSeconds - (4 / 30)) <= 1e-6);
 });
 
 function sample(number: number, dts: number, cts: number, isSync: boolean): VideoStreamSampleInfo {

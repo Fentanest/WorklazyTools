@@ -17,6 +17,7 @@ import {
   compareVideoStreamInputProfiles,
   compareVideoStreamAudioProfiles,
   planCopiedAudioSamples,
+  resolveStreamCopySegmentTiming,
   selectAudioStreamSamples,
   selectVideoStreamSamples,
   type VideoStreamCopyMetrics,
@@ -1719,15 +1720,9 @@ async function muxJob(request: VideoStreamRunRequest, inputs: ParsedInput[], tar
     }));
   }
   const firstSelection = selections[0];
-  const firstVideoRecord = firstSelection?.records.find((record) => record.kind === "video");
-  let firstVideoCtoSeconds = 0;
-  if (firstSelection && firstVideoRecord) {
-    const decodeSeconds = firstVideoRecord.sample.dts / firstVideoRecord.sample.timescale - firstVideoRecord.mediaTimeOffsetSeconds;
-    const presentationSeconds = firstVideoRecord.sample.cts / firstVideoRecord.sample.timescale - firstVideoRecord.mediaTimeOffsetSeconds;
-    const decodeMicroseconds = Math.round((decodeSeconds - firstSelection.originDecodeSeconds) * 1_000_000);
-    const presentationMicroseconds = Math.round((presentationSeconds - firstSelection.originDecodeSeconds) * 1_000_000);
-    firstVideoCtoSeconds = (presentationMicroseconds - decodeMicroseconds) / 1_000_000;
-  }
+  const firstVideoCtoSeconds = firstSelection
+    ? Math.max(0, Math.round((firstSelection.snappedPresentationSeconds - firstSelection.firstVideoDecodeSeconds) * 1_000_000)) / 1_000_000
+    : 0;
   const patchEditList = firstVideoCtoSeconds > 0;
   let ftypSize = 0;
   let moovStart: number | undefined;
@@ -1834,10 +1829,10 @@ async function muxJob(request: VideoStreamRunRequest, inputs: ParsedInput[], tar
     await readSelectedRecords(input.file, selection.records, async (record, data) => {
       const decodeSeconds = record.sample.dts / record.sample.timescale - record.mediaTimeOffsetSeconds;
       const presentationSeconds = record.sample.cts / record.sample.timescale - record.mediaTimeOffsetSeconds;
-      const decodeMicroseconds = Math.round((decodeSeconds - selection.originDecodeSeconds) * 1_000_000) + segmentOffsetMicroseconds;
-      const presentationMicroseconds = Math.round((presentationSeconds - selection.originDecodeSeconds) * 1_000_000) + segmentOffsetMicroseconds;
       const durationMicroseconds = Math.max(1, Math.round(record.sample.duration / record.sample.timescale * 1_000_000));
       if (record.kind === "video") {
+        const decodeMicroseconds = Math.max(0, Math.round((decodeSeconds - selection.videoOriginDecodeSeconds) * 1_000_000)) + segmentOffsetMicroseconds;
+        const presentationMicroseconds = Math.max(0, Math.round((presentationSeconds - selection.videoOriginDecodeSeconds) * 1_000_000)) + segmentOffsetMicroseconds;
         const metadata = sentVideoMetadata ? undefined : {
           decoderConfig: {
             codec: first.profile.video.codecName,
@@ -1857,6 +1852,7 @@ async function muxJob(request: VideoStreamRunRequest, inputs: ParsedInput[], tar
         sentVideoMetadata = true;
         drainHybridAudio(presentationMicroseconds);
       } else {
+        const presentationMicroseconds = Math.max(0, Math.round((presentationSeconds - selection.audioOriginSeconds) * 1_000_000)) + segmentOffsetMicroseconds;
         const metadata = sentAudioMetadata ? undefined : {
           decoderConfig: {
             codec: first.profile.audio!.codecName,
@@ -1911,11 +1907,12 @@ function selectInputSamples(input: ParsedInput, descriptor: VideoStreamInputDesc
     input.video.mediaTimeOffsetSeconds,
   );
   if (!video) throw reasonError("SAMPLE_TABLE_UNAVAILABLE");
+  const timing = resolveStreamCopySegmentTiming(video, input.video.mediaTimeOffsetSeconds, descriptor.end);
   const audioSamples = includeAudio && input.audio
     ? selectAudioStreamSamples(
         input.audio.samples,
-        video.firstDecodeSeconds,
-        descriptor.end,
+        timing.audioOriginSeconds,
+        timing.audioEndLimitSeconds,
         input.audio.mediaTimeOffsetSeconds,
       )
     : [];
@@ -1929,12 +1926,14 @@ function selectInputSamples(input: ParsedInput, descriptor: VideoStreamInputDesc
   const audioEndDecode = audioSamples.length
     ? (audioSamples[audioSamples.length - 1].dts + audioSamples[audioSamples.length - 1].duration) / audioSamples[audioSamples.length - 1].timescale - input.audio!.mediaTimeOffsetSeconds
     : Number.NEGATIVE_INFINITY;
-  const originDecodeSeconds = Math.min(video.firstDecodeSeconds, audioFirstDecode);
-  const endDecodeSeconds = Math.max(video.endDecodeSeconds, audioEndDecode);
+  const audioDurationSeconds = Number.isFinite(audioEndDecode)
+    ? Math.max(0, audioEndDecode - timing.audioOriginSeconds)
+    : 0;
   return {
     records,
-    originDecodeSeconds,
-    durationSeconds: endDecodeSeconds - originDecodeSeconds,
+    videoOriginDecodeSeconds: timing.videoOriginDecodeSeconds,
+    audioOriginSeconds: timing.audioOriginSeconds,
+    durationSeconds: Math.max(timing.videoDurationSeconds, audioDurationSeconds),
     snappedPresentationSeconds: video.snappedPresentationSeconds,
     firstVideoDecodeSeconds: video.firstDecodeSeconds,
     firstAudioDecodeSeconds: Number.isFinite(audioFirstDecode) ? audioFirstDecode : undefined,

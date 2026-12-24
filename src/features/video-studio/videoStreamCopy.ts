@@ -116,6 +116,43 @@ export function selectVideoStreamSamples(
   };
 }
 
+export interface VideoStreamSegmentTiming {
+  videoOriginDecodeSeconds: number;
+  audioOriginSeconds: number;
+  audioEndLimitSeconds: number;
+  videoDurationSeconds: number;
+}
+
+export function resolveStreamCopySegmentTiming(
+  video: VideoStreamSampleSelection,
+  videoMediaTimeOffsetSeconds: number,
+  requestedEndSeconds: number,
+): VideoStreamSegmentTiming {
+  let maxPresentationEndSeconds = video.snappedPresentationSeconds;
+  for (const sample of video.samples) {
+    const sampleEnd = (sample.cts + sample.duration) / sample.timescale - videoMediaTimeOffsetSeconds;
+    if (sampleEnd > maxPresentationEndSeconds) maxPresentationEndSeconds = sampleEnd;
+  }
+  const lastVideoSample = video.samples[video.samples.length - 1];
+  const lastVideoDecodeOffsetSeconds = Math.max(
+    0,
+    lastVideoSample.dts / lastVideoSample.timescale - videoMediaTimeOffsetSeconds - video.firstDecodeSeconds,
+  );
+  const videoPresentationDurationSeconds = Math.max(0, maxPresentationEndSeconds - video.snappedPresentationSeconds);
+  const videoDecodeDurationSeconds = Math.max(0, video.endDecodeSeconds - video.firstDecodeSeconds);
+  const videoDurationSeconds = videoPresentationDurationSeconds > lastVideoDecodeOffsetSeconds + 1e-6
+    ? videoPresentationDurationSeconds
+    : videoDecodeDurationSeconds;
+  const audioOriginSeconds = Math.max(video.firstDecodeSeconds, video.snappedPresentationSeconds);
+  const audioEndLimitSeconds = Math.max(requestedEndSeconds, audioOriginSeconds + videoDurationSeconds);
+  return {
+    videoOriginDecodeSeconds: video.firstDecodeSeconds,
+    audioOriginSeconds,
+    audioEndLimitSeconds,
+    videoDurationSeconds,
+  };
+}
+
 export function selectAudioStreamSamples(
   samples: readonly VideoStreamSampleInfo[],
   startDecodeSeconds: number,

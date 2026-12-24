@@ -68,6 +68,8 @@ const auditFixtures = {
   hevcAMkv: path.join(auditFixtureDirectory, "hevc-a.mkv"),
   hevcBMkv: path.join(auditFixtureDirectory, "hevc-b.mkv"),
   bframeTone: path.join(auditFixtureDirectory, "bframe-tone.mp4"),
+  bframeFlashBeepA: path.join(auditFixtureDirectory, "bframe-flash-beep-a.mp4"),
+  bframeFlashBeepB: path.join(auditFixtureDirectory, "bframe-flash-beep-b.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -169,6 +171,8 @@ try {
     await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-c", "copy", target], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
   }
   await generateBFrameFixture(auditFixtures.bframeTone, { duration: 4 });
+  await generateBFrameFlashBeepFixture(auditFixtures.bframeFlashBeepA, { duration: 8 });
+  await fs.copyFile(auditFixtures.bframeFlashBeepA, auditFixtures.bframeFlashBeepB);
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -1513,6 +1517,89 @@ async function generateBFrameFixture(filePath, { duration = 4, width = 320, heig
     "-shortest", "-movflags", "+faststart", filePath,
   ];
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateBFrameFlashBeepFixture(filePath, { duration = 8, width = 320, height = 180, frameRate = 30 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `color=c=black:s=${width}x${height}:r=${frameRate}:d=${duration},geq=lum='if(eq(mod(N,${frameRate}),0)*gt(N,0),235,16)':cb=128:cr=128`,
+    "-f", "lavfi", "-i", `aevalsrc='if(gte(t,1)*lt(mod(t,1),0.033333),0.8*sin(2*PI*1000*t),0)':s=48000:c=stereo:d=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-bf", "2",
+    "-g", String(frameRate), "-keyint_min", String(frameRate), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function measureFlashBeepSync(filePath) {
+  const { stdout: vOut, stderr: vErr } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-i", filePath, "-an",
+    "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+    "-f", "null", "-",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  const flashes = [];
+  let lastPts = null;
+  for (const line of `${vOut}\n${vErr}`.split(/\r?\n/)) {
+    const ptsMatch = /pts_time:(-?\d+(?:\.\d+)?)/.exec(line);
+    if (ptsMatch) lastPts = Number(ptsMatch[1]);
+    const yMatch = /lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/.exec(line);
+    if (yMatch && lastPts !== null) {
+      if (Number(yMatch[1]) > 120) flashes.push(lastPts);
+      lastPts = null;
+    }
+  }
+  const sampleRate = 48_000;
+  const { stdout: pcmBuf } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-i", filePath, "-vn",
+    "-af", `aresample=${sampleRate}:async=1:first_pts=0`,
+    "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
+  const samples = new Float32Array(pcmBuf.buffer, pcmBuf.byteOffset, Math.floor(pcmBuf.byteLength / 4));
+  const beeps = [];
+  const win = 96;
+  let inBeep = false;
+  let weightedSum = 0;
+  let energySum = 0;
+  for (let i = 0; i + win <= samples.length; i += 24) {
+    let energy = 0;
+    for (let j = 0; j < win; j += 1) energy += samples[i + j] * samples[i + j];
+    const rms = Math.sqrt(energy / win);
+    const t = (i + win / 2) / sampleRate;
+    if (rms > 0.12) {
+      if (!inBeep) {
+        inBeep = true;
+        weightedSum = 0;
+        energySum = 0;
+      }
+      weightedSum += t * energy;
+      energySum += energy;
+    } else if (inBeep) {
+      inBeep = false;
+      beeps.push(weightedSum / energySum);
+    }
+  }
+  if (inBeep && energySum > 0) beeps.push(weightedSum / energySum);
+  const deltasMs = [];
+  for (const beepCenter of beeps) {
+    let bestFlashCenter = null;
+    let bestDiff = Number.POSITIVE_INFINITY;
+    for (const flashPts of flashes) {
+      const flashCenter = flashPts + 1 / 60;
+      const diff = Math.abs(beepCenter - flashCenter);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestFlashCenter = flashCenter;
+      }
+    }
+    if (bestFlashCenter !== null && bestDiff < 0.35) {
+      deltasMs.push(Number(((beepCenter - bestFlashCenter) * 1000).toFixed(1)));
+    }
+  }
+  const maxAbsDeltaMs = deltasMs.length ? Math.max(...deltasMs.map(Math.abs)) : Number.POSITIVE_INFINITY;
+  return { flashCount: flashes.length, beepCount: beeps.length, deltasMs, maxAbsDeltaMs };
 }
 
 async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01, luma = 38 }) {
@@ -3078,4 +3165,70 @@ async function runAuditScenarios() {
       fullDecodeExitCode: decode.exitCode,
     };
   });
+
+  // Content-time flash+beep A/V sync regression for B-frame stream copy across trim, merge, and muted hybrid audio.
+  summary.audit.bframeContentSync = {
+    trim2to6: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.bframeFlashBeepA], 1);
+      await selectFirstTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2, 6);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".mp4"), `bframe trim 2-6 filename=${output.fileName}`);
+      const sync = await measureFlashBeepSync(output.path);
+      assert.ok(sync.deltasMs.length >= 4, `bframe trim 2-6 pairs=${JSON.stringify(sync)}`);
+      assert.ok(sync.maxAbsDeltaMs <= 25, `bframe trim 2-6 maxAbsDeltaMs=${sync.maxAbsDeltaMs} deltas=${JSON.stringify(sync.deltasMs)}`);
+      const decode = await fullDecodeCheck(output.path);
+      assert.equal(decode.exitCode, 0, `bframe trim 2-6 decode failed: ${decode.stderr}`);
+      return { fileName: output.fileName, durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)), ...sync };
+    }),
+    trim25to6: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.bframeFlashBeepA], 1);
+      await selectFirstTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2.5, 6);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".mp4"), `bframe trim 2.5-6 filename=${output.fileName}`);
+      const sync = await measureFlashBeepSync(output.path);
+      assert.ok(sync.deltasMs.length >= 4, `bframe trim 2.5-6 pairs=${JSON.stringify(sync)}`);
+      assert.ok(sync.maxAbsDeltaMs <= 25, `bframe trim 2.5-6 maxAbsDeltaMs=${sync.maxAbsDeltaMs} deltas=${JSON.stringify(sync.deltasMs)}`);
+      const decode = await fullDecodeCheck(output.path);
+      assert.equal(decode.exitCode, 0, `bframe trim 2.5-6 decode failed: ${decode.stderr}`);
+      return { fileName: output.fileName, durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)), ...sync };
+    }),
+    concat2: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.bframeFlashBeepA, auditFixtures.bframeFlashBeepB], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".mp4"), `bframe concat filename=${output.fileName}`);
+      const durationSeconds = Number((await ffprobeDuration(output.path)).toFixed(3));
+      assert.ok(Math.abs(durationSeconds - 16) <= 0.1, `bframe concat duration=${durationSeconds}`);
+      const sync = await measureFlashBeepSync(output.path);
+      assert.equal(sync.deltasMs.length, 14, `bframe concat pairs=${JSON.stringify(sync)}`);
+      assert.ok(sync.maxAbsDeltaMs <= 25, `bframe concat maxAbsDeltaMs=${sync.maxAbsDeltaMs} deltas=${JSON.stringify(sync.deltasMs)}`);
+      const decode = await fullDecodeCheck(output.path);
+      assert.equal(decode.exitCode, 0, `bframe concat decode failed: ${decode.stderr}`);
+      return { fileName: output.fileName, durationSeconds, ...sync };
+    }),
+    muteHybrid: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.bframeFlashBeepA], 1);
+      await setAuditEditMode(auditPage, "remove");
+      await setAuditTrackTarget(auditPage, "audio");
+      await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+      await addTimelineSegment(auditPage);
+      await setSegmentRange(auditPage, 2.5, 3.5);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      const output = downloads[0];
+      assert.ok(output.fileName.endsWith(".mp4"), `bframe mute filename=${output.fileName}`);
+      const sync = await measureFlashBeepSync(output.path);
+      assert.equal(sync.flashCount, 7, `bframe mute flashCount=${sync.flashCount}`);
+      assert.equal(sync.beepCount, 6, `bframe mute beepCount=${sync.beepCount}`);
+      assert.equal(sync.deltasMs.length, 6, `bframe mute pairs=${JSON.stringify(sync)}`);
+      assert.ok(sync.maxAbsDeltaMs <= 25, `bframe mute maxAbsDeltaMs=${sync.maxAbsDeltaMs} deltas=${JSON.stringify(sync.deltasMs)}`);
+      const decode = await fullDecodeCheck(output.path);
+      assert.equal(decode.exitCode, 0, `bframe mute decode failed: ${decode.stderr}`);
+      return { fileName: output.fileName, durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)), ...sync };
+    }),
+  };
 }
