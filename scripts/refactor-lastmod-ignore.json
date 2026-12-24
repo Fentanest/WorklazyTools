@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "description": "Behavior-preserving refactor/comment commits excluded from route lastmod calculation.",
+  "ignoredCommits": []
+}
