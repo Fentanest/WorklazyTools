@@ -116,6 +116,26 @@
       "sha": "bbfb742acc61febba52f2f4ed49b1d4844bb771d",
       "wave": "R5",
       "note": "Behavior-preserving FolioTrace/AppShell/Mid-tools and orphan CSS refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "6fcf29ad503b0306b5eafa8124388cf42d074cdf",
+      "wave": "R6",
+      "note": "Behavior-preserving locale bundle lazy-load split and state/chunk-failure preservation (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "f1594a5794c22b0bdd7deeb3bf60545365770107",
+      "wave": "R6",
+      "note": "Behavior-preserving locale bundle lazy-load split and state/chunk-failure preservation (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "949cb901f1ab5bcfd43b215074efcc6a5cb149c0",
+      "wave": "R6",
+      "note": "Behavior-preserving locale bundle lazy-load split and state/chunk-failure preservation (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "457ff53a8f6d6fdca07b64acc1ae22ccb142dbe0",
+      "wave": "R6",
+      "note": "Behavior-preserving locale bundle lazy-load split and state/chunk-failure preservation (Opus 5.6 PASS)"
     }
   ]
 }
