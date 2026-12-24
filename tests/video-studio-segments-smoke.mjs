@@ -62,6 +62,11 @@ const auditFixtures = {
   ea44Tone: path.join(auditFixtureDirectory, "ea-44khz-880.mp4"),
   ebSilent: path.join(auditFixtureDirectory, "eb-silent.mp4"),
   ebTone: path.join(auditFixtureDirectory, "eb-tone.mp4"),
+  hevcSingle: path.join(auditFixtureDirectory, "hevc-single.mp4"),
+  hevcA: path.join(auditFixtureDirectory, "hevc-a.mp4"),
+  hevcB: path.join(auditFixtureDirectory, "hevc-b.mp4"),
+  hevcAMkv: path.join(auditFixtureDirectory, "hevc-a.mkv"),
+  hevcBMkv: path.join(auditFixtureDirectory, "hevc-b.mkv"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -145,7 +150,7 @@ try {
   await generateF2SceneSwitchFixture(auditFixtures.f2Scene24, { frameRate: 24, switchFrame: 49, endFrame: 73, duration: 5 });
   await generateSolidLongerAudioFixture(auditFixtures.f2Lead401Dark, { videoDuration: 4.0, audioDuration: 4.01, luma: 38 });
   await generateG1H264Fixture(auditFixtures.g1H264A, { duration: 4, crf: 23, gop: 30, audioBitrate: "192k", audioRate: 48000 });
-  await generateG1H264Fixture(auditFixtures.g1H264B, { duration: 4, crf: 30, gop: 60, audioBitrate: "128k", audioRate: 44100 });
+  await generateG1H264Fixture(auditFixtures.g1H264B, { duration: 4, crf: 23, gop: 30, audioBitrate: "128k", audioRate: 44100 });
   await fs.copyFile(auditFixtures.g1H264A, auditFixtures.g1SameA);
   await fs.copyFile(auditFixtures.g1H264A, auditFixtures.g1SameB);
   await generateG1VideoCodecFixture(auditFixtures.g1Av1A, { duration: 3, codec: "av1" });
@@ -156,6 +161,12 @@ try {
   await generateToneFixture(auditFixtures.ea44Tone, { duration: 4, frequency: 880, sampleRate: 44100 });
   await generateSilentVideoFixture(auditFixtures.ebSilent, { duration: 4 });
   await generateToneFixture(auditFixtures.ebTone, { duration: 4, frequency: 997, sampleRate: 48000 });
+  await generateHevcFixture(auditFixtures.hevcSingle, { duration: 2, width: 320, height: 180, x265Params: "log-level=error:ref=4:bframes=3", withAudio: true });
+  await generateHevcFixture(auditFixtures.hevcA, { duration: 2, width: 320, height: 180, x265Params: "log-level=error:ref=1:bframes=0", withAudio: true });
+  await generateHevcFixture(auditFixtures.hevcB, { duration: 2, width: 320, height: 180, x265Params: "log-level=error:ref=4:bframes=3", withAudio: true });
+  for (const [source, target] of [[auditFixtures.hevcA, auditFixtures.hevcAMkv], [auditFixtures.hevcB, auditFixtures.hevcBMkv]]) {
+    await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-c", "copy", target], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  }
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -1469,6 +1480,26 @@ async function generateSilentVideoFixture(filePath, { duration = 4, width = 320,
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
 
+async function generateHevcFixture(filePath, { duration = 2, width = 320, height = 180, frameRate = 30, x265Params = "log-level=error", withAudio = false }) {
+  const audioInput = withAudio
+    ? ["-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`]
+    : [];
+  const audioCodec = withAudio
+    ? ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-shortest"]
+    : ["-an"];
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
+    ...audioInput,
+    "-c:v", "libx265", "-preset", "ultrafast", "-crf", "30",
+    "-x265-params", x265Params,
+    "-pix_fmt", "yuv420p", "-tag:v", "hvc1",
+    ...audioCodec,
+    "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
 async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01, luma = 38 }) {
   const args = [
     "-hide_banner", "-loglevel", "error", "-y",
@@ -1802,6 +1833,37 @@ async function seekAuditPreviewVideo(auditPage, target) {
   }), target);
   await sleep(150);
   return result;
+}
+
+async function selectHevcCodec(auditPage) {
+  await auditPage.waitForFunction(() => {
+    const select = Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] select')).find((element) => element.querySelector('option[value="hevc"]'));
+    return select instanceof HTMLSelectElement && !select.disabled;
+  }, { timeout: 5000 });
+  await auditPage.evaluate(() => {
+    const select = Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] select')).find((element) => element.querySelector('option[value="hevc"]'));
+    if (!(select instanceof HTMLSelectElement)) throw new Error("HEVC codec select is missing");
+    select.value = "hevc";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await auditPage.waitForFunction(() => {
+    const select = Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] select')).find((element) => element.querySelector('option[value="hevc"]'));
+    return select instanceof HTMLSelectElement && select.value === "hevc";
+  }, { timeout: 5000 });
+  await sleep(100);
+}
+
+async function expectBlockedOutput(auditPage, label) {
+  await clickElement(auditPage, '[data-testid="video-output-actions"] button');
+  await auditPage.waitForFunction(() => Boolean(document.querySelector(".ui-operation-progress.ui-status-error")), { timeout: PAGE_TIMEOUT_MS });
+  const state = await auditPage.evaluate(() => ({
+    message: document.querySelector(".ui-operation-current-message")?.textContent ?? "",
+    status: document.querySelector(".ui-operation-progress")?.className ?? "",
+    downloads: document.querySelectorAll('[data-testid="video-result-download"]').length,
+  }));
+  assert.ok(state.status.includes("ui-status-error"), `${label} status=${state.status}`);
+  assert.equal(state.downloads, 0, `${label} unexpectedly produced downloads`);
+  return state.message;
 }
 
 async function runAuditScenarios() {
@@ -2862,6 +2924,97 @@ async function runAuditScenarios() {
       await clickElement(auditPage, '[data-testid="video-audio-encode-suggestion"]');
       const downloads = await clickOutputAndDownload(auditPage, 1);
       return await verifySilentFirstConcat(downloads[0], { label: "eb-mp4-encode", secondStart: 4.5, secondDuration: 2.5, expectedExtension: ".mp4" });
+    }),
+  };
+
+  // E-C 1 — browser-can't-decode HEVC still resolves probe dimensions and exports from the UI.
+  const verifyHevcSingleExport = async (output, { label, expectedExtension, expectedCodec }) => {
+    assert.ok(output.fileName.endsWith(expectedExtension), `${label} filename=${output.fileName}`);
+    const probe = await ffprobeFile(output.path);
+    const video = streamOfType(probe, "video");
+    assert.equal(video.codec_name, expectedCodec, `${label} video codec=${video.codec_name}`);
+    assert.equal(Number(video.width), 320, `${label} width=${video.width}`);
+    assert.equal(Number(video.height), 180, `${label} height=${video.height}`);
+    const duration = Number(probe.format.duration);
+    assert.ok(Math.abs(duration - 2) <= 0.2, `${label} duration=${duration}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      videoCodec: video.codec_name,
+      width: Number(video.width),
+      height: Number(video.height),
+      durationSeconds: Number(duration.toFixed(3)),
+    };
+  };
+  summary.audit.ecHevcMetadataCompatibility = {
+    singleHevcMkvCopy: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.hevcSingle], 1);
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      return await verifyHevcSingleExport(downloads[0], { label: "ec1-hevc-mkv-copy", expectedExtension: ".mkv", expectedCodec: "hevc" });
+    }),
+    singleHevcH264Crf: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.hevcSingle], 1);
+      await auditPage.select(".video-bitrate-control select", "0");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      return await verifyHevcSingleExport(downloads[0], { label: "ec1-hevc-h264-crf", expectedExtension: ".mp4", expectedCodec: "h264" });
+    }),
+  };
+
+  // E-C 2 — HEVC streams with different parameter sets cannot be copy-concatenated.
+  const verifyIncompatibleHevcBlocked = async (auditPage, label) => {
+    const message = await expectBlockedOutput(auditPage, label);
+    assert.ok(message.includes("원본 복사로 합칠 수 없"), `${label} message=${message}`);
+    assert.ok(message.includes("H.264"), `${label} message=${message}`);
+    return { blockedMessage: message };
+  };
+  summary.audit.ecIncompatibleHevcConcat = {
+    mp4Copy: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.hevcA, auditFixtures.hevcB], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      return await verifyIncompatibleHevcBlocked(auditPage, "ec2-mp4-copy");
+    }),
+    mkvCopy: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.hevcAMkv, auditFixtures.hevcBMkv], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      await sleep(100);
+      return await verifyIncompatibleHevcBlocked(auditPage, "ec2-mkv-copy");
+    }),
+  };
+
+  // C3 — HEVC encodes that would require the compatibility engine are blocked before starting.
+  const verifyHevcEncodeBlocked = async (auditPage, label) => {
+    await auditPage.waitForSelector('[data-testid="video-hevc-ffmpeg-blocked"]', { timeout: 10000 });
+    const state = await auditPage.evaluate(() => ({
+      notice: document.querySelector('[data-testid="video-hevc-ffmpeg-blocked"]')?.textContent ?? "",
+      exportDisabled: document.querySelector('[data-testid="video-output-actions"] button')?.disabled === true,
+      hevcOptionDisabled: Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] option'))
+        .find((option) => option.getAttribute("value") === "hevc")?.disabled === true,
+    }));
+    assert.ok(state.notice.includes("브라우저 호환 인코딩") && state.notice.includes("HEVC") && state.notice.includes("H.264"), `${label} notice=${state.notice}`);
+    assert.equal(state.exportDisabled, true, `${label} export button must be disabled`);
+    assert.equal(state.hevcOptionDisabled, true, `${label} HEVC option must be disabled`);
+    return state;
+  };
+  summary.audit.c3HevcEncodeBlocked = {
+    crfMp4: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ebTone], 1);
+      await auditPage.select(".video-bitrate-control select", "smart-standard");
+      await sleep(100);
+      await selectHevcCodec(auditPage);
+      await auditPage.select(".video-bitrate-control select", "0");
+      return await verifyHevcEncodeBlocked(auditPage, "c3-crf-mp4");
+    }),
+    mkv: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ebTone], 1);
+      await auditPage.select(".video-bitrate-control select", "smart-standard");
+      await sleep(100);
+      await selectHevcCodec(auditPage);
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      return await verifyHevcEncodeBlocked(auditPage, "c3-mkv");
     }),
   };
 }

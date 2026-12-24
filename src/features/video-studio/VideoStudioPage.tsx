@@ -62,7 +62,7 @@ import {
   taskForVideoJob,
   type VideoProcessingJobRoute,
 } from "./videoProcessingClient";
-import { MAX_SAFE_FFMPEG_OUTPUT_BYTES, isSafeFfmpegOutputSize } from "./videoRouting";
+import { MAX_SAFE_FFMPEG_OUTPUT_BYTES, isBlockedFfmpegHevcEncode, isSafeFfmpegOutputSize } from "./videoRouting";
 import { createVideoZip } from "./videoZipClient";
 import { VIDEO_GROUP_IDS } from "./types";
 import { VideoGroupSection } from "./VideoGroupSection";
@@ -285,6 +285,10 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     return needsReencode ? "smart-standard" : bitrate;
   }, [bitrate, outputFormat, activeItem?.id, waveBPlan]);
   const bitrateChoice: TimelineBitrateChoice | null = displayedVideoBitrate === "copy" || isSmartBitratePreset(displayedVideoBitrate) ? displayedVideoBitrate : null;
+  const hevcFfmpegBlocked = isVideoOutput
+    && displayedVideoBitrate !== "copy"
+    && codec === "hevc"
+    && (outputFormat === "mkv" || displayedVideoBitrate === "0");
   const showKeyframeSnapNotice = isVideoOutput
     && bitrate === "copy"
     && activeEditMode === "keep"
@@ -416,9 +420,9 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     updateItemSegments(activeItem.id, next, activeSegments[0].id);
   }, [activeItem, activeSegments, updateItemSegments]);
 
-  const probeItem = useCallback(async (itemId: string, preserveTiming = false) => {
+  const probeItem = useCallback(async (itemId: string, preserveTiming = false, forceProbe = false) => {
     const item = itemsRef.current.find((candidate) => candidate.id === itemId);
-    if (!item || !shouldProbeVideoMetadata(item) || probeControllers.current.has(itemId)) return;
+    if (!item || (!forceProbe && !shouldProbeVideoMetadata(item)) || probeControllers.current.has(itemId)) return;
     const controller = new AbortController();
     probeControllers.current.set(itemId, controller);
     updateItem(itemId, {
@@ -443,8 +447,8 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
           ...candidate,
           ...metadata,
           duration,
-          width: keepBrowserMetadata ? candidate.width : metadata.width,
-          height: keepBrowserMetadata ? candidate.height : metadata.height,
+          width: keepBrowserMetadata && candidate.width > 0 ? candidate.width : metadata.width,
+          height: keepBrowserMetadata && candidate.height > 0 ? candidate.height : metadata.height,
           start: hasTiming ? Math.min(candidate.start, duration) : 0,
           end: hasTiming ? Math.min(candidate.end, duration) : duration,
           segments,
@@ -480,14 +484,16 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       void probeItem(activeId);
       return;
     }
+    const loadedWidth = video.videoWidth;
+    const loadedHeight = video.videoHeight;
     setItems((current) => current.map((candidate) => {
       if (candidate.id !== activeId) return candidate;
       const hasRange = candidate.end > candidate.start || candidate.segments !== undefined;
       return {
         ...candidate,
         duration,
-        width: video.videoWidth,
-        height: video.videoHeight,
+        width: loadedWidth > 0 ? loadedWidth : candidate.width,
+        height: loadedHeight > 0 ? loadedHeight : candidate.height,
         ...(hasRange ? {} : {
           start: 0,
           end: duration,
@@ -499,6 +505,10 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       };
     }));
     setCurrentTime(0);
+    if (loadedWidth <= 0 || loadedHeight <= 0) {
+      void probeItem(activeId, true, true);
+      return;
+    }
     void probeItem(activeId, true);
   }, [activeItem?.id, probeItem]);
 
@@ -728,6 +738,11 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
   const outputAction = async () => {
     if (!ready || !validateSegments(items) || passthroughConflict) return;
+    if (hevcFfmpegBlocked) {
+      progress.start(featureMessage(language, "video.messages.VideoStudioPage.checkingSourceCompatibility"));
+      progress.fail(featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked"));
+      return;
+    }
     if (outputSettingsInvalid) {
       progress.start(featureMessage(language, "video.messages.VideoStudioPage.checkingCustomValues"));
       progress.fail(featureMessage(language, "video.messages.VideoStudioPage.enterVideoBitrateFrom01200Mbps", { p0: audioSampleRateMaximum.toLocaleString() }));
@@ -746,6 +761,20 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
       audioModeOverride: audioModeOverrides.get(videoJobKey(jobEntries[index])) ?? job.audioModeOverride,
     }));
     const routePreflight = await preflightVideoProcessingRoutes({ mode: "batch", jobs, task });
+    const blockedCopyConcat = routePreflight.jobs.find((route) => route.copyConcatBlockedReason === "incompatible-video-streams");
+    if (blockedCopyConcat) {
+      progress.start(featureMessage(language, "video.messages.VideoStudioPage.checkingSourceCompatibility"));
+      progress.fail(featureMessage(language, "video.messages.VideoStudioPage.incompatibleCopyConcatVideoStreams"));
+      return;
+    }
+    const blockedHevcRoute = routePreflight.jobs.find((route) => (
+      isBlockedFfmpegHevcEncode(taskForVideoJob(task, jobs[route.jobIndex]), route.decision.route)
+    ));
+    if (blockedHevcRoute) {
+      progress.start(featureMessage(language, "video.messages.VideoStudioPage.checkingSourceCompatibility"));
+      progress.fail(featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked"));
+      return;
+    }
     const notices = routePreflight.jobs.flatMap((route) => routeNoticesForJob(route, jobEntries[route.jobIndex], jobs[route.jobIndex], task, language));
     setRouteNotices(notices);
     const suggested = routePreflight.jobs.flatMap((route) => {
@@ -1145,6 +1174,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
             />
           )}
 
+          {hevcFfmpegBlocked && <UtilityNotice kind="error" role="alert" className="mt-[13px]" data-testid="video-hevc-ffmpeg-blocked"><AlertTriangle size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked")}</span></UtilityNotice>}
           {outputFormat === "gif" && <div className="mb-3 grid grid-cols-2 gap-3 max-[620px]:grid-cols-1" data-testid="video-gif-settings"><UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.gifFrameRate")}</span><UtilitySelect value={gifFps} onChange={(event) => setGifFps(Number(event.target.value) as 10 | 12 | 15 | 20)}><option value={10}>10 fps · {featureMessage(language, "video.messages.VideoStudioPage.smaller")}</option><option value={12}>12 fps · {featureMessage(language, "video.messages.VideoStudioPage.recommended")}</option><option value={15}>15 fps</option><option value={20}>20 fps · {featureMessage(language, "video.messages.VideoStudioPage.smoother")}</option></UtilitySelect></UtilityField><UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.maximumWidth")}</span><UtilitySelect value={gifWidth} onChange={(event) => setGifWidth(Number(event.target.value) as 480 | 720 | 1080)}><option value={480}>480px</option><option value={720}>720px · {featureMessage(language, "video.messages.VideoStudioPage.recommended")}</option><option value={1080}>1080px</option></UtilitySelect></UtilityField></div>}
           {isVideoOutput && (
             <AudioTrackSettings
@@ -1204,7 +1234,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
               ? <p><strong>{featureMessage(language, "video.messages.VideoStudioPage.allGroups")}</strong><span>{featureMessage(language, "video.messages.VideoStudioPage.concatenateByGroupNumberAndCardOrder")}</span><b>1</b></p>
               : usedGroups.map(({ group, items: groupItems }) => <p key={group}><strong>{featureMessage(language, "video.messages.VideoStudioPage.group")} {group}</strong><span>{groupSettings[group].outputMode === "concat" ? featureMessage(language, "video.messages.VideoStudioPage.concatenateVideosInOrder", { p0: groupItems.length }) : featureMessage(language, "video.messages.VideoStudioPage.exportVideosIndividually", { p0: groupItems.length })}</span><b>{groupSettings[group].outputMode === "concat" ? 1 : groupItems.length}</b></p>)}
           </div>
-          <div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full" data-testid="video-output-actions"><PrimaryButton accent="pink" disabled={!ready || passthroughConflict || outputSettingsInvalid || editBlocked} loading={progress.status === "running"} onClick={() => void outputAction()}><Download size={18} /> {featureMessage(language, "video.messages.VideoStudioPage.createResults", { p0: outputCount })}</PrimaryButton></div>
+          <div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full" data-testid="video-output-actions"><PrimaryButton accent="pink" disabled={!ready || passthroughConflict || outputSettingsInvalid || editBlocked || hevcFfmpegBlocked} loading={progress.status === "running"} onClick={() => void outputAction()}><Download size={18} /> {featureMessage(language, "video.messages.VideoStudioPage.createResults", { p0: outputCount })}</PrimaryButton></div>
           {!ready && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><AlertTriangle size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.exportIsBlockedBecauseMetadataIsUnavailableFor", { p0: metadataBlockedItems.map((item) => item.file.name).join(", ") })}</span></UtilityNotice>}
         </UtilitySectionCard>
       )}
@@ -1271,10 +1301,11 @@ function EncodingSettings({ container, codec, resolution, aspect, crf, rotation,
 }) {
   const passthrough = bitrate === "copy";
   const crfMode = bitrate === "0" || codec === "vp9";
+  const hevcDisabled = container === "webm" || container === "mkv" || bitrate === "0";
   return (
     <div className="grid grid-cols-3 gap-2.5 max-[820px]:grid-cols-2 max-[620px]:grid-cols-1" data-testid="video-encoding-settings">
       <UtilityField className="video-bitrate-control"><span>{featureMessage(language, "video.messages.VideoStudioPage.videoProcessingSizeTarget")}</span><UtilitySelect value={bitrate} onChange={(event) => onBitrate(event.target.value as VideoBitrate)}><option value="copy">{featureMessage(language, "video.messages.VideoStudioPage.copySourcePassthrough")}</option><option value="smart-standard">{featureMessage(language, "video.messages.VideoStudioPage.smartStandardRecommendedGpu")}</option><option value="smart-high">{featureMessage(language, "video.messages.VideoStudioPage.smartHighQualityGpu")}</option><option value="smart-compact">{featureMessage(language, "video.messages.VideoStudioPage.smartCompactSizeGpu")}</option><option value="2M">2 Mbps</option><option value="5M">5 Mbps</option><option value="8M">8 Mbps</option><option value="custom">{featureMessage(language, "video.messages.VideoStudioPage.custom")}</option><option value="0">{featureMessage(language, "video.messages.VideoStudioPage.qualityBasedSizeCrf")}</option></UtilitySelect></UtilityField>
-      <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.videoCodec")}</span><UtilitySelect value={codec} disabled={passthrough} onChange={(event) => onCodec(event.target.value as VideoCodec)}><option value="h264" disabled={container === "webm"}>H.264</option><option value="hevc" disabled={container === "webm"}>HEVC · {featureMessage(language, "video.messages.VideoStudioPage.whenSupported")}</option><option value="vp9">VP9</option></UtilitySelect></UtilityField>
+      <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.videoCodec")}</span><UtilitySelect value={codec} disabled={passthrough} onChange={(event) => onCodec(event.target.value as VideoCodec)}><option value="h264" disabled={container === "webm"}>H.264</option><option value="hevc" disabled={hevcDisabled}>HEVC · {featureMessage(language, "video.messages.VideoStudioPage.whenSupported")}</option><option value="vp9">VP9</option></UtilitySelect></UtilityField>
       <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.resizeAllVideos")}</span><UtilitySelect value={resolution} disabled={passthrough} onChange={(event) => onResolution(event.target.value as VideoResolution)}><option value="source">{featureMessage(language, "video.messages.VideoStudioPage.keepSource")}</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></UtilitySelect></UtilityField>
       <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.aspectRatio")}</span><UtilitySelect value={aspect} disabled={passthrough} onChange={(event) => onAspect(event.target.value as VideoAspect)}><option value="source">{featureMessage(language, "video.messages.VideoStudioPage.keepSourceRatio")}</option><option value="9:16">9:16 {featureMessage(language, "video.messages.VideoStudioPage.portrait")}</option><option value="1:1">1:1 {featureMessage(language, "video.messages.VideoStudioPage.square")}</option><option value="16:9">16:9 {featureMessage(language, "video.messages.VideoStudioPage.landscape")}</option></UtilitySelect></UtilityField>
       <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.rotation")}</span><UtilitySelect value={rotation} disabled={passthrough} onChange={(event) => onRotation(Number(event.target.value) as VideoRotation)}><option value={0}>{featureMessage(language, "video.messages.VideoStudioPage.noRotation")}</option><option value={90}>90°</option><option value={180}>180°</option><option value={270}>270°</option></UtilitySelect></UtilityField>

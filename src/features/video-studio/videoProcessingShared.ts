@@ -74,6 +74,14 @@ export function normalizeVideoProcessingError(
       code: "RESULT_STORAGE_QUOTA",
     };
   }
+  if (
+    error
+    && typeof error === "object"
+    && (error as { name?: unknown }).name === "UserFacingVideoError"
+    && typeof (error as { message?: unknown }).message === "string"
+  ) {
+    return { message: (error as { message: string }).message, code: "VIDEO_PROCESSING_ERROR" };
+  }
   const code = classifyVideoProcessingFailure(error, diagnosticMessages);
   if (code === "OUT_OF_MEMORY") return { message: message("video.messages.video.theBrowserRanOutOfMemoryTryA"), code };
   if (code === "CODEC_UNAVAILABLE") return { message: message("video.messages.video.theBrowserEncodingEngineDoesNotSupportThe"), code };

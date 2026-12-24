@@ -156,6 +156,86 @@ export function analyzeConcatAudioNormalization(streams: readonly FfmpegInputStr
   };
 }
 
+export interface CopyConcatMp4VideoSignature {
+  codec: string;
+  sampleEntry: string;
+  width: number;
+  height: number;
+  avcC?: string;
+  hvcC?: string;
+}
+
+export interface CopyConcatVideoStreamDescriptor {
+  streamInfo: FfmpegInputStreamInfo;
+  mp4Signature?: CopyConcatMp4VideoSignature | null;
+  parameterSetSignature?: string;
+}
+
+export function extractVideoParameterSetSignature(lines: readonly string[]): string | undefined {
+  const signatureLines: string[] = [];
+  let collecting = false;
+  for (const rawLine of lines) {
+    const prefixed = rawLine.match(/^\[[^\]]*\]\s?(.*)$/);
+    const content = (prefixed ? prefixed[1] : rawLine).replace(/\s+$/, "");
+    const trimmed = content.trim();
+    if (!trimmed) continue;
+    if (/^[A-Za-z][A-Za-z0-9 /_-]*$/.test(trimmed)) {
+      collecting = trimmed === "Video Parameter Set"
+        || trimmed === "Sequence Parameter Set"
+        || trimmed === "Picture Parameter Set";
+      if (collecting) signatureLines.push(trimmed);
+      continue;
+    }
+    if (collecting) signatureLines.push(trimmed.replace(/\s+/g, " "));
+  }
+  return signatureLines.length ? signatureLines.join("\n") : undefined;
+}
+
+export function areCopyConcatVideoStreamsCompatible(streams: readonly CopyConcatVideoStreamDescriptor[]) {
+  if (streams.length <= 1) return true;
+  const first = streams[0];
+  const firstVideo = first.streamInfo.video;
+  if (!firstVideo) return false;
+  for (const descriptor of streams.slice(1)) {
+    const video = descriptor.streamInfo.video;
+    if (!video) return false;
+    if (
+      video.codec !== firstVideo.codec
+      || (video.profile ?? "") !== (firstVideo.profile ?? "")
+      || (video.pixelFormat ?? "") !== (firstVideo.pixelFormat ?? "")
+      || video.width !== firstVideo.width
+      || video.height !== firstVideo.height
+    ) {
+      return false;
+    }
+  }
+  const mp4Signatures = streams.map((descriptor) => descriptor.mp4Signature);
+  if (mp4Signatures.every((signature): signature is CopyConcatMp4VideoSignature => Boolean(signature))) {
+    const base = mp4Signatures[0];
+    for (const signature of mp4Signatures.slice(1)) {
+      if (
+        signature.codec !== base.codec
+        || signature.sampleEntry !== base.sampleEntry
+        || signature.width !== base.width
+        || signature.height !== base.height
+        || (signature.avcC ?? "") !== (base.avcC ?? "")
+        || (signature.hvcC ?? "") !== (base.hvcC ?? "")
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (firstVideo.codec === "hevc" || firstVideo.codec === "h264") {
+    const baseParameterSet = first.parameterSetSignature;
+    if (!baseParameterSet) return false;
+    for (const descriptor of streams.slice(1)) {
+      if (!descriptor.parameterSetSignature || descriptor.parameterSetSignature !== baseParameterSet) return false;
+    }
+  }
+  return true;
+}
+
 export function createSilentAudioInputArguments(durationSeconds: number) {
   const duration = Math.max(0.001, Number.isFinite(durationSeconds) ? durationSeconds : 0.001);
   return [

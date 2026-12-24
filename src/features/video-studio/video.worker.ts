@@ -10,15 +10,19 @@ import type {
   VideoTask,
   VideoWorkerInput,
 } from "./types";
+import { UserFacingVideoError } from "./videoErrors";
+import { probeMp4VideoTrackSignature } from "./videoMp4Probe";
 import {
   analyzeConcatAudioNormalization,
   appendVideoEncodeAudioArguments,
+  areCopyConcatVideoStreamsCompatible,
   appendVideoRateControl,
   createConcatSegmentAudioEncoderArguments,
   createGifConcatSegmentFilter,
   createGifFilter,
   createSilentAudioInputArguments,
   createVideoConcatFinalArguments,
+  extractVideoParameterSetSignature,
   createVideoMaskFilter,
   even,
   isSmartBitratePreset,
@@ -31,6 +35,7 @@ import {
   resolveSmartVideoBitrate,
   resolveVideoEncodingThreadCount,
   shouldUsePcmConcatAudio,
+  type CopyConcatMp4VideoSignature,
   type FfmpegInputStreamInfo,
   type VideoConcatSegmentFormat,
 } from "./videoEncoding";
@@ -264,6 +269,7 @@ async function processJob(
   const inputNames: string[] = [];
   const jobDirectories: string[] = [];
   const mountedInputNames = new Map<string, string>();
+  const mountedInputFiles = new Map<string, File>();
   const existingTemporaryFiles = new Set(temporaryFiles);
   try {
     for (let inputIndex = 0; inputIndex < job.inputs.length; inputIndex += 1) {
@@ -286,6 +292,7 @@ async function processJob(
       if (!mounted) throw new Error(featureMessage(currentLanguage, "video.messages.video.thisBrowserSVideoEngineCannotAttachLarge"));
       mountedDirectories.add(mountPoint);
       mountedInputNames.set(input.fileId, inputName);
+      mountedInputFiles.set(inputName, file);
       inputNames.push(inputName);
     }
 
@@ -310,7 +317,7 @@ async function processJob(
       return { name: outputName, bytes };
     }
 
-    return await processConcatJob(ffmpeg, job, task, jobIndex, inputNames, temporaryFiles, multiThreaded, setStage);
+    return await processConcatJob(ffmpeg, job, task, jobIndex, inputNames, mountedInputFiles, temporaryFiles, multiThreaded, setStage);
   } finally {
     for (const name of [...temporaryFiles]) {
       if (existingTemporaryFiles.has(name)) continue;
@@ -331,6 +338,7 @@ async function processConcatJob(
   task: VideoTask,
   jobIndex: number,
   inputNames: string[],
+  mountedInputFiles: Map<string, File>,
   temporaryFiles: Set<string>,
   multiThreaded: boolean,
   setStage: (start: number, end: number, duration: number, label: string) => void,
@@ -354,6 +362,34 @@ async function processConcatJob(
     ? inputNames.map((inputName) => inputProbes.get(inputName)!.info)
     : undefined;
   const concatAudioAnalysis = streamInfos ? analyzeConcatAudioNormalization(streamInfos) : undefined;
+  if (task.kind === "encode" && task.bitrate === "copy" && job.inputs.length > 1 && streamInfos) {
+    const mp4Signatures: Array<CopyConcatMp4VideoSignature | null> = [];
+    for (let index = 0; index < job.inputs.length; index += 1) {
+      const file = mountedInputFiles.get(inputNames[index]);
+      mp4Signatures.push(file ? await probeMp4VideoTrackSignature(file) : null);
+    }
+    const needsParameterSets = (streamInfos[0]?.video?.codec === "h264" || streamInfos[0]?.video?.codec === "hevc")
+      && mp4Signatures.some((signature) => !signature);
+    const parameterSets: Array<string | undefined> = [];
+    if (needsParameterSets) {
+      for (let index = 0; index < inputNames.length; index += 1) {
+        const lines = await probeInputLogs(ffmpeg, [
+          "-hide_banner", "-i", inputNames[index],
+          "-map", "0:v:0", "-c:v", "copy", "-bsf:v", "trace_headers",
+          "-frames:v", "1", "-f", "null", "-",
+        ]);
+        parameterSets[index] = extractVideoParameterSetSignature(lines);
+      }
+    }
+    const streams = streamInfos.map((streamInfo, index) => ({
+      streamInfo,
+      mp4Signature: mp4Signatures[index],
+      parameterSetSignature: parameterSets[index],
+    }));
+    if (!areCopyConcatVideoStreamsCompatible(streams)) {
+      throw new UserFacingVideoError(featureMessage(currentLanguage, "video.messages.video.incompatibleCopyConcatVideoStreams"));
+    }
+  }
   const needsFrameRateProbe = task.kind === "encode" && (task.bitrate !== "copy" || Boolean(task.videoMaskRanges?.length));
   if (needsFrameRateProbe) {
     for (let index = 0; index < concatFrameRateInputs.length; index += 1) {
@@ -748,6 +784,9 @@ function validateRequest(request: VideoWorkerStartRequest) {
     job.inputs.forEach(validateInput);
     const jobTask = taskForVideoJob(request.task, job as unknown as VideoOutputJob);
     if (jobTask.kind === "encode") {
+      if (jobTask.bitrate !== "copy" && jobTask.codec === "hevc") {
+        throw new UserFacingVideoError(featureMessage(currentLanguage, "video.messages.video.hevcEncodeIsNotAvailableInBrowserCompatibilityEncoding"));
+      }
       if (jobTask.container === "webm" && jobTask.codec !== "vp9" && jobTask.bitrate !== "copy") throw new Error(featureMessage(currentLanguage, "video.messages.video.exportWebmWithTheVp9Codec"));
       if (jobTask.bitrate === "copy" && (jobTask.resolution !== "source" || jobTask.aspect !== "source" || jobTask.rotation !== 0 || jobTask.flipHorizontal)) {
         throw new Error(featureMessage(currentLanguage, "video.messages.video.passthroughRequiresSourceResolutionAndAspectRatio"));
