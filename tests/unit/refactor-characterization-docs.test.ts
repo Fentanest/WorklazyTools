@@ -413,9 +413,12 @@ test("document compare computes diffs, sequence alignment, format sniffing and p
 });
 
 test("document compare file pair keys, reorder and deduplication", () => {
-  const first = new File(["a"], "a.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
-  const second = new File(["bb"], "b.hwp");
-  const duplicate = new File(["a"], "a.docx");
+  const first = new File(["a"], "a.docx", {
+    type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    lastModified: 1700000000000,
+  });
+  const second = new File(["bb"], "b.hwp", { lastModified: 1700000000001 });
+  const duplicate = new File(["a"], "a.docx", { lastModified: 1700000000000 });
   assert.equal(documentFileKey(first), `a.docx:${first.size}:${first.lastModified}`);
   assert.deepEqual(reorderDocumentFiles([first, second], 0, 1).map((file) => file.name), ["b.hwp", "a.docx"]);
   assert.deepEqual(reorderDocumentFiles([first, second], 0, 5).map((file) => file.name), ["a.docx", "b.hwp"]);
