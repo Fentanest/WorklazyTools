@@ -1,3 +1,5 @@
+import { clamp } from "../../../utils/math.ts";
+
 export interface CssRect {
   left: number;
   top: number;
@@ -103,10 +105,6 @@ export function createNormalizedStamp(input: {
     rw: input.width / input.viewportWidth,
     aspect: input.aspect,
   };
-}
-
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
 }
 
 function sameStamp(left: NormalizedStamp, right: NormalizedStamp) {

@@ -1,5 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from "react";
 
+import { clamp } from "../../utils/math.ts";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { featureMessage } from "../../i18n/featureMessages";
@@ -33,10 +34,6 @@ import {
 
 const ZOOM_LEVELS = [1, 2, 4, 8, 16];
 const MIN_TOUCH = "min-h-[44px] min-w-[44px]";
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
 
 function formatTime(seconds: number) {
   const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;

@@ -2,6 +2,7 @@
 
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
 import { calculateCollageLayout, CollageLayoutError } from "./collageLayout";
+import { clamp } from "../../utils/math.ts";
 import { createResultDownload } from "../../utils/resultDownload.ts";
 import { extractJpegExifSegment, injectJpegExifSegment } from "../image-privacy/metadataStripper.ts";
 
@@ -324,10 +325,6 @@ function normalizeError(error: unknown) {
 
 function local(korean: string, english: string) {
   return currentLanguage === "en" ? english : korean;
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
 }
 
 export {};

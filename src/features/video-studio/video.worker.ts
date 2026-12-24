@@ -2,6 +2,8 @@
 
 import { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 
+import { clamp } from "../../utils/math.ts";
+
 import type {
   VideoAudioMaskRange,
   VideoMaskRange,
@@ -914,7 +916,6 @@ function progress(value: number, message: string) {
 
 function getExtension(name: string) { return name.split(".").pop()?.toLowerCase() || ""; }
 function sanitizeExtension(value: string) { return value.replace(/[^a-z0-9]/gi, "").slice(0, 8) || "mp4"; }
-function clamp(value: number, min: number, max: number) { return Math.min(max, Math.max(min, value)); }
 function formatDuration(seconds: number) {
   if (seconds < 60) return featureMessage(currentLanguage, "video.messages.video.sec", { p0: Math.max(1, Math.round(seconds)) });
   return featureMessage(currentLanguage, "video.messages.video.minSec", { p0: Math.floor(seconds / 60), p1: Math.round(seconds % 60) });
