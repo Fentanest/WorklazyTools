@@ -136,6 +136,21 @@
       "sha": "457ff53a8f6d6fdca07b64acc1ae22ccb142dbe0",
       "wave": "R6",
       "note": "Behavior-preserving locale bundle lazy-load split and state/chunk-failure preservation (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "632f725d7f758f74ee6ae99fd9a08dbff5c939b0",
+      "wave": "R7",
+      "note": "Behavior-preserving static scripts and video-studio smoke helper extraction (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "dac9a0b58e2554777087f86aea2457b8462c339c",
+      "wave": "R7",
+      "note": "Behavior-preserving static scripts and video-studio smoke helper extraction (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "63dfc676137263e976366d7df57efc34be31392e",
+      "wave": "R7",
+      "note": "Behavior-preserving static scripts and video-studio smoke helper extraction (Opus 5.6 PASS)"
     }
   ]
 }
