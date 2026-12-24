@@ -96,6 +96,26 @@
       "sha": "ec32abc4959a017998419716b4659053dea126ae",
       "wave": "R4",
       "note": "Behavior-preserving PDF/Excel/Compare monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "be729c2aa67a79077a6b5aa32c14386454e3a881",
+      "wave": "R5",
+      "note": "Behavior-preserving FolioTrace/AppShell/Mid-tools and orphan CSS refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "33ce5d508cd61b13fa47a01e914a42d5f73caa8c",
+      "wave": "R5",
+      "note": "Behavior-preserving FolioTrace/AppShell/Mid-tools and orphan CSS refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "c0f64779f51197a7cf05331ebe79d0379190ccbf",
+      "wave": "R5",
+      "note": "Behavior-preserving FolioTrace/AppShell/Mid-tools and orphan CSS refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "bbfb742acc61febba52f2f4ed49b1d4844bb771d",
+      "wave": "R5",
+      "note": "Behavior-preserving FolioTrace/AppShell/Mid-tools and orphan CSS refactor (Opus 5.6 PASS)"
     }
   ]
 }
