@@ -1,4 +1,4 @@
-import type { WordTableLayout, WordTableLayoutCell, WordTableComparison, WordTableCell } from "../excel-merger/types";
+import type { WordTableLayout, WordTableLayoutCell, WordTableComparison, WordTableCell } from "./types";
 
 import {
   DEFAULT_UNMEASURED_COL_PX,

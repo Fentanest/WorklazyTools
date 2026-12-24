@@ -12,7 +12,7 @@ import { loadPyodide } from 'pyodide';
 import { compareDocumentModels } from '../../src/features/document-compare/documentComparison.ts';
 import { restoreModelTransport } from '../../src/features/word-compare/modelTransport.ts';
 import { buildWordReport } from '../../src/features/excel-merger/wordReport.ts';
-import type { WordCompareResult, WordExcelReportOptions } from '../../src/features/excel-merger/types.ts';
+import type { WordCompareResult, WordExcelReportOptions } from '../../src/features/word-compare/types.ts';
 
 // The 58x22 HWP/DOCX samples live in the repo so CI never reads the capture directory.
 const FIXTURES = new URL('../fixtures/document-compare/wide-table/', import.meta.url);

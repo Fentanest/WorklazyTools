@@ -1,4 +1,4 @@
-import type { WordDiffSegment, WordViewKind } from "../../excel-merger/types";
+import type { WordDiffSegment, WordViewKind } from "../../word-compare/types";
 
 export type PageViewKind = "hwp" | "docx" | "doc";
 export type PageViewSide = "before" | "after";

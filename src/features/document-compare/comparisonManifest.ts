@@ -1,7 +1,7 @@
 import type {StoryFacts,StoryProjection} from "./storyProjection.ts";
 import type { DocumentCapabilities, DocumentProvenance } from "./documentCapabilities.ts";
 import type { FormattingMask } from "./formattingMask.ts";
-import type { WordDiffSegment, WordTableAxisPair } from "../excel-merger/types";
+import type { WordDiffSegment, WordTableAxisPair } from "../word-compare/types";
 import { findSource } from "./manifestIndex.ts";
 
 /** Paths address actual XML children (including property nodes), never filtered paragraph indexes. */

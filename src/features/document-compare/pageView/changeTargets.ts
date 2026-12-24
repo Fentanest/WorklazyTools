@@ -1,4 +1,4 @@
-import type { WordDocumentViewItem, WordTableComparison, WordTableCell, WordViewKind } from "../../excel-merger/types";
+import type { WordDocumentViewItem, WordTableComparison, WordTableCell, WordViewKind } from "../../word-compare/types";
 import type { PageOverlayTarget, ParagraphSourceRef } from "./types";
 
 export interface ParsedHwpParagraphLocation {

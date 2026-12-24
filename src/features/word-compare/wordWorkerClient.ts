@@ -1,5 +1,5 @@
 import type { FormattingMask } from "../document-compare/formattingMask";
-import type { WordCompareResult } from "../excel-merger/types";
+import type { WordCompareResult } from "./types";
 import { isOutOfMemory, outOfMemoryMessage } from "../document-compare/memoryFailure.ts";
 
 export interface WordCompareOptions {

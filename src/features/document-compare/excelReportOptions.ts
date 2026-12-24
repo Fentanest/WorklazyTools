@@ -1,5 +1,5 @@
 import type { AppLanguage } from "../../i18n/languages";
-import type { WordCompareResult, WordExcelReportOptions } from "../excel-merger/types";
+import type { WordCompareResult, WordExcelReportOptions } from "../word-compare/types";
 import { createComparisonExcelReports } from "./comparisonResults";
 
 /** One place to pass the Excel table-sheet scope to the report client. The report

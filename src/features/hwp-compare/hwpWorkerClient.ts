@@ -1,4 +1,4 @@
-import type { WordCompareResult } from "../excel-merger/types";
+import type { WordCompareResult } from "../word-compare/types";
 import { isOutOfMemory, outOfMemoryMessage } from "../document-compare/memoryFailure.ts";
 
 export interface HwpCompareOptions {

@@ -15,7 +15,7 @@ import type {
   WordTableComparison,
   WordTableLayout,
   WordViewKind,
-} from "../excel-merger/types";
+} from "../word-compare/types";
 import { alignDocumentSequence, alignSequence, type SequenceGroup, type SequencePair } from "./documentAlignment.ts";
 
 import { buildMergeProjections } from "./mergeProjection.ts";

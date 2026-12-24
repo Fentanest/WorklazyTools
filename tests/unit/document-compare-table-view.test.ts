@@ -10,7 +10,7 @@ import {
   synthesizeTableLayout,
   tableNaturalWidthPx,
 } from "../../src/features/word-compare/tableFold.ts";
-import type { WordDiffItem, WordDocumentViewItem, WordTableComparison, WordTableCell } from "../../src/features/excel-merger/types.ts";
+import type { WordDiffItem, WordDocumentViewItem, WordTableComparison, WordTableCell } from "../../src/features/word-compare/types.ts";
 import {
   DEFAULT_WIDE_TABLE_LAYOUT_MODE,
   readStoredWideTableLayoutMode,

@@ -1,4 +1,4 @@
-import type { WordDiffItem, WordDocumentViewItem, WordTableComparison, WordViewKind } from "../excel-merger/types";
+import type { WordDiffItem, WordDocumentViewItem, WordTableComparison, WordViewKind } from "../word-compare/types";
 
 export interface DocumentChangeTargetMetadata {
   changeKind: WordViewKind;

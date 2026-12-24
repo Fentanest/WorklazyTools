@@ -1,7 +1,7 @@
 import { useRef } from "react";
 
 import { useAppLanguage } from "../../i18n/routing";
-import type { WordTableComparison } from "../excel-merger/types";
+import type { WordTableComparison } from "./types";
 import type { DocumentChangeTarget } from "../document-compare/documentChangeTargets";
 import { OriginalTable } from "./OriginalTable";
 import { computeHalfFitScale, tableNaturalWidthPx } from "./tableFold";

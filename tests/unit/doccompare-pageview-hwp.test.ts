@@ -22,7 +22,7 @@ import type {
   WordDocumentViewItem,
   WordTableCell,
   WordTableComparison,
-} from '../../src/features/excel-merger/types.ts';
+} from '../../src/features/word-compare/types.ts';
 
 const FIXTURE_FILE = new URL('../fixtures/document-converters/rich.hwp', import.meta.url);
 const SAMPLE_DIRECTORY = new URL('../../../_captures/opus-design-doccompare-20261210/samples/', import.meta.url);

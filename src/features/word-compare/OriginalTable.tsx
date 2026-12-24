@@ -7,7 +7,7 @@ import type {
   WordTableComparison,
   WordTableCell,
   WordViewKind,
-} from "../excel-merger/types";
+} from "./types";
 import type { DocumentCellChangeTarget, DocumentChangeTarget } from "../document-compare/documentChangeTargets";
 import {
   buildFoldedTableRows,
