@@ -79,6 +79,10 @@
             showHelp();
           }
         }, true);
+        window.addEventListener("worklazy:startup-failed", function () {
+          failed = true;
+          showHelp();
+        });
         document.addEventListener("DOMContentLoaded", showHelp);
         window.addEventListener("worklazy:mounted", function () {
           mounted = true;

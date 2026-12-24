@@ -1,7 +1,9 @@
-import enTools from "../locales/en/tools.json" with { type: "json" };
 import enSeo from "../locales/en/seo.json" with { type: "json" };
 import koSeo from "../locales/ko/seo.json" with { type: "json" };
 import { stripLanguagePrefix, type AppLanguage } from "../i18n/languages.ts";
+import { getLocaleBundleSync } from "../i18n/localeRegistry.ts";
+
+type ToolSlug = keyof (typeof import("../locales/en/tools.json"))["items"];
 
 export interface SeoDefinition {
   title: string;
@@ -370,7 +372,7 @@ export const seoByPath: Record<string, SeoDefinition> = {
   },
 };
 
-const englishToolTitles: Record<keyof typeof enTools.items, string> = {
+const englishToolTitles: Record<ToolSlug, string> = {
   "market-calendar": "Stock Market Calendar | Worklazy Tools",
   "image-compare": "Image Compare - Pixels, Alignment and Recognized Text | Worklazy Tools",
   "folder-compare": "Folder and ZIP Compare - Verify File Contents and Rename Candidates | Worklazy Tools",
@@ -477,7 +479,7 @@ for (const mode of ["image-to-pdf", "pdf-to-image"]) {
   englishPageSeo[`/tools/pdf-converter/${mode}`] = englishPageSeo[`/tools/pdf-editor/${mode}`];
 }
 
-export const toolSlugByPath: Record<string, keyof typeof enTools.items> = {
+export const toolSlugByPath: Record<string, ToolSlug> = {
   "/tools/market-calendar": "market-calendar",
   "/tools/image-compare": "image-compare",
   "/tools/folder-compare": "folder-compare",
@@ -500,7 +502,9 @@ export function getSeoDefinition(language: AppLanguage, pathname: string): SeoDe
   if (englishPageSeo[path]) return withFaq(language, path, englishPageSeo[path]);
   const slug = toolSlugByPath[path];
   if (!slug) return withFaq(language, path, englishPageSeo["/"]);
-  const tool = enTools.items[slug];
+  const tools = getLocaleBundleSync("en")?.tools;
+  if (!tools) throw new Error("English locale bundle is not loaded.");
+  const tool = tools.items[slug];
   return withFaq(language, path, {
     title: englishToolTitles[slug],
     description: tool.description,

@@ -1,12 +1,15 @@
 import { isToolPublished } from "./publicService";
 import type { PdfOrganizePreset } from "../features/pdf-editor/pdfOrganizeDirect";
 import type { PdfConvertPreset } from "../features/pdf-editor/pdfConvertDirect";
-import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useState, type ReactNode } from "react";
 import { createRoutesFromElements, matchRoutes, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { ToolReady } from "../components/RouteErrorBoundary";
+import { Button } from "../components/ui/button";
 import { setAdIneligible } from "./adEligibility";
+import { recoverChunkError } from "./chunkRecovery";
+import { withSiteBasePath } from "./siteBasePath";
 import { AppShell } from "../components/AppShell";
 import { ExcelMergerPage } from "../features/excel-merger/ExcelMergerPage";
 import { DocumentCompareSessionProvider } from "../features/document-compare/documentCompareSession";
@@ -25,7 +28,8 @@ import { UnavailableToolPage } from "../pages/UnavailableToolPage";
 import type { PdfFinishPreset, PdfToolMode } from "../features/pdf-editor/types";
 import type { QrMode } from "../features/qr-studio/QrStudioPage";
 import { InvalidLanguageRedirect, LocalizedNavigate } from "../i18n/routing";
-import { isAppLanguage } from "../i18n/languages";
+import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
+import { isAppLanguage, type AppLanguage } from "../i18n/languages";
 
 const DocumentMarkdownPage = lazy(() => import("../features/document-markdown/DocumentMarkdownPage").then(module => ({ default: module.DocumentMarkdownPage })));
 const PdfConverterPage = lazy(() => import("../features/pdf-converter/PdfConverterPage").then((module) => ({ default: module.PdfConverterPage })));
@@ -176,16 +180,86 @@ export function App() {
 
 function LanguageLayout() {
   const { lang } = useParams();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation("common");
+  const validLanguage = isAppLanguage(lang) ? lang : null;
+  const [readyLang, setReadyLang] = useState<AppLanguage | null>(() => (
+    validLanguage && isLanguageReady(validLanguage) ? validLanguage : null
+  ));
+  const [failure, setFailure] = useState<"recovering" | "failed" | null>(null);
 
   useLayoutEffect(() => {
-    if (!isAppLanguage(lang)) return;
-    void i18n.changeLanguage(lang);
-    document.documentElement.lang = lang;
-  }, [i18n, lang]);
+    if (!validLanguage) return;
+    let active = true;
+    const clearFlags = () => {
+      setAdIneligible("routePending", false);
+      setAdIneligible("routeError", false);
+    };
+    if (isLanguageReady(validLanguage)) {
+      clearFlags();
+      if (i18n.resolvedLanguage !== validLanguage) void i18n.changeLanguage(validLanguage);
+      document.documentElement.lang = validLanguage;
+      setFailure(null);
+      setReadyLang((current) => (current === validLanguage ? current : validLanguage));
+      return clearFlags;
+    }
+    setAdIneligible("routeError", false);
+    setAdIneligible("routePending", true);
+    setFailure(null);
+    ensureLanguageLoaded(validLanguage).then(async () => {
+      if (!active) return;
+      await i18n.changeLanguage(validLanguage);
+      if (!active) return;
+      document.documentElement.lang = validLanguage;
+      setReadyLang(validLanguage);
+      setFailure(null);
+      setAdIneligible("routePending", false);
+    }).catch(async (error: unknown) => {
+      if (!active) return;
+      const recovered = await Promise.resolve(recoverChunkError(error));
+      if (!active) return;
+      setAdIneligible("routePending", false);
+      if (recovered) {
+        setAdIneligible("routePending", true);
+        setFailure("recovering");
+      } else {
+        setAdIneligible("routeError", true);
+        setFailure("failed");
+      }
+    });
+    return () => {
+      active = false;
+      clearFlags();
+    };
+  }, [i18n, validLanguage]);
 
-  if (!isAppLanguage(lang)) return <InvalidLanguageRedirect isAliasPath={isAliasPath} />;
+  if (!validLanguage) return <InvalidLanguageRedirect isAliasPath={isAliasPath} />;
+  if (failure === "recovering") return <LanguageLoadFailure language={validLanguage} recovering />;
+  if (failure === "failed") return <LanguageLoadFailure language={validLanguage} recovering={false} />;
+  if (!isLanguageReady(validLanguage) || readyLang !== validLanguage) {
+    return <div className="page tool-page page-enter tool-route-loading min-h-screen" role="status">{t("status.preparing")}</div>;
+  }
   return <Outlet />;
+}
+
+function LanguageLoadFailure({ language, recovering }: { language: AppLanguage; recovering: boolean }) {
+  const { t } = useTranslation("common");
+  const goHome = () => window.location.assign(withSiteBasePath(`/${language}/`, import.meta.env.BASE_URL));
+  return (
+    <div
+      className="page tool-page tool-route-loading min-h-screen outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      role={recovering ? "status" : "alert"}
+      data-route-recovering={recovering ? true : undefined}
+      data-route-error={recovering ? undefined : true}
+    >
+      <div className="grid max-w-lg gap-4 px-4 text-center text-foreground">
+        <p>{t(recovering ? "recovery.reloading" : "recovery.toolFailed")}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button type="button" onClick={goHome}>{t("recovery.goHome")}</Button>
+          {!recovering && <Button type="button" variant="outline" onClick={() => window.location.reload()}>{t("recovery.retry")}</Button>}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 type PdfRouteProps =

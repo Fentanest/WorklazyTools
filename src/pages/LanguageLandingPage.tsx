@@ -1,7 +1,13 @@
 import { Languages } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
+import { setAdIneligible } from "../app/adEligibility";
+import { recoverChunkError } from "../app/chunkRecovery";
+import { withSiteBasePath } from "../app/siteBasePath";
+import { Button } from "../components/ui/button";
+import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
 import { browserLanguage, getStoredLanguage, localizedPath, storeLanguage, type AppLanguage } from "../i18n/languages";
 
 const introLanguages = ["en", "ko"] as const;
@@ -11,8 +17,61 @@ export function LanguageLandingPage() {
   const navigate = useNavigate();
   const storedLanguage = getStoredLanguage();
   const recommended = browserLanguage();
+  const [ready, setReady] = useState(() => isLanguageReady("en") && isLanguageReady("ko"));
+  const [failure, setFailure] = useState<"recovering" | "failed" | null>(null);
+
+  useEffect(() => {
+    if (storedLanguage || ready) return;
+    let active = true;
+    setAdIneligible("routeError", false);
+    setAdIneligible("routePending", true);
+    Promise.all([ensureLanguageLoaded("en"), ensureLanguageLoaded("ko")]).then(() => {
+      if (!active) return;
+      setAdIneligible("routePending", false);
+      setReady(true);
+    }).catch(async (error: unknown) => {
+      if (!active) return;
+      const recovered = await Promise.resolve(recoverChunkError(error));
+      if (!active) return;
+      setAdIneligible("routePending", false);
+      if (recovered) {
+        setAdIneligible("routePending", true);
+        setFailure("recovering");
+      } else {
+        setAdIneligible("routeError", true);
+        setFailure("failed");
+      }
+    });
+    return () => {
+      active = false;
+      setAdIneligible("routePending", false);
+      setAdIneligible("routeError", false);
+    };
+  }, [storedLanguage, ready]);
 
   if (storedLanguage) return <Navigate to={localizedPath(storedLanguage, "/")} replace />;
+  if (failure === "recovering" || failure === "failed") {
+    const recovering = failure === "recovering";
+    return (
+      <div
+        className="page tool-page tool-route-loading min-h-screen"
+        role={recovering ? "status" : "alert"}
+        data-route-recovering={recovering ? true : undefined}
+        data-route-error={recovering ? undefined : true}
+      >
+        <div className="grid max-w-lg gap-4 px-4 text-center text-foreground">
+          <p>{t(recovering ? "recovery.reloading" : "recovery.toolFailed")}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button type="button" onClick={() => window.location.assign(withSiteBasePath("/", import.meta.env.BASE_URL))}>{t("recovery.goHome")}</Button>
+            {!recovering && <Button type="button" variant="outline" onClick={() => window.location.reload()}>{t("recovery.retry")}</Button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (!ready) {
+    return <main className="language-landing page-enter content-start gap-6" role="status"><p>{t("status.preparing")}</p></main>;
+  }
 
   const choose = (language: AppLanguage) => {
     storeLanguage(language);

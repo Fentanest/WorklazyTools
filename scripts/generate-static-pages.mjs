@@ -11,6 +11,24 @@ import { resolveRouteLastModifiedMap } from "./route-last-modified.mjs";
 const sourceRoot = path.resolve(process.env.WORKLAZY_SOURCE_ROOT || ".");
 const outputDirectory = path.resolve(process.env.WORKLAZY_STATIC_OUTPUT_DIR || path.join(sourceRoot, "dist"));
 const sourceHtml = await fs.readFile(path.join(outputDirectory, "index.html"), "utf8");
+const localeModulePreloads = new Map();
+let assetHrefPrefix = "/assets/";
+try {
+  for (const name of await fs.readdir(path.join(outputDirectory, "assets"))) {
+    const match = /^locale-(ko|en)-[^/]+\.js$/.exec(name);
+    if (match && !localeModulePreloads.has(match[1])) localeModulePreloads.set(match[1], name);
+  }
+} catch (error) {
+  if (error?.code !== "ENOENT") throw error;
+}
+if (localeModulePreloads.size) {
+  const indexScript = sourceHtml.match(/(?:src|href)="([^"]*\/assets\/)index-[^"]+\.js"/);
+  if (indexScript) assetHrefPrefix = indexScript[1];
+}
+function languageModulePreload(language) {
+  const name = localeModulePreloads.get(language);
+  return name ? `<link rel="modulepreload" crossorigin href="${escapeHtml(`${assetHrefPrefix}${name}`)}" />` : "";
+}
 const siteUrl = ensureTrailingSlash(process.env.VITE_SITE_URL || "https://worklazy.net/");
 const languages = ["ko", "en"];
 // Single operator address shared by the about, contact and privacy pages. The
@@ -416,7 +434,8 @@ function renderPage(template, page, canonical) {
   const robotsReplacement = page.route === "error"
     ? '<meta name="robots" content="noindex" />'
     : '<meta name="robots" content="index, follow, max-image-preview:large" />';
-  return template.replace(/<html[^>]*>/, `<html lang="${page.language}">`).replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(page.description)}" />`).replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, robotsReplacement).replace("</head>", `    ${head}\n  </head>`).replace('<div id="root"></div>', `<div id="root">${staticBody(page)}</div>`);
+  const preload = languageModulePreload(page.language);
+  return template.replace(/<html[^>]*>/, `<html lang="${page.language}">`).replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(page.description)}" />`).replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, robotsReplacement).replace("</head>", `    ${head}${preload ? `\n    ${preload}` : ""}\n  </head>`).replace('<div id="root"></div>', `<div id="root">${staticBody(page)}</div>`);
 }
 
 function renderLanding(template) {
@@ -468,7 +487,8 @@ function renderOfficeApp(template, language) {
     `<meta name="worklazy-office-isolation" content="document-scope" />`,
     `<script>globalThis.coi={quiet:true};</script>`,
     `<script data-worklazy-office-isolation src="./coi-serviceworker.js"></script>`,
-  ].join("\n    ");
+    languageModulePreload(language),
+  ].filter(Boolean).join("\n    ");
   return template
     .replace(/<html[^>]*>/, `<html lang="${language}">`)
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
@@ -486,7 +506,8 @@ function renderComparePageViewApp(template, language) {
     `<meta name="worklazy-office-isolation" content="document-scope" />`,
     `<script>globalThis.coi={quiet:true};</script>`,
     `<script data-worklazy-office-isolation src="./coi-serviceworker.js"></script>`,
-  ].join("\n    ");
+    languageModulePreload(language),
+  ].filter(Boolean).join("\n    ");
   return template
     .replace(/<html[^>]*>/, `<html lang="${language}">`)
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
@@ -508,7 +529,8 @@ function renderExcelPreserveApp(template, language) {
     `<meta name="worklazy-excel-preserve-isolation" content="document-scope" />`,
     `<script>globalThis.coi={quiet:true};</script>`,
     `<script data-worklazy-excel-preserve-isolation src="./coi-serviceworker.js"></script>`,
-  ].join("\n    ");
+    languageModulePreload(language),
+  ].filter(Boolean).join("\n    ");
   return template
     .replace(/<html[^>]*>/, `<html lang="${language}">`)
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)

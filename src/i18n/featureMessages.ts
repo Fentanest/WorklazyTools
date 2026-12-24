@@ -1,7 +1,6 @@
-import enFeatures from "../locales/en/features.json";
-import koFeatures from "../locales/ko/features.json";
-import type { AppLanguage } from "./languages";
-import { FEATURE_MESSAGE_TOKEN_PREFIX } from "./workerMessages";
+import type { AppLanguage } from "./languages.ts";
+import { getLocaleBundleSync } from "./localeRegistry.ts";
+import { FEATURE_MESSAGE_TOKEN_PREFIX } from "./workerMessages.ts";
 
 type FeatureMessageValues = Record<string, unknown>;
 
@@ -23,7 +22,7 @@ export function featureMessageOrDefault(language: AppLanguage, key: string, valu
 }
 
 export function featureResource<T>(language: AppLanguage, key: string): T {
-  const resources = language === "ko" ? koFeatures : enFeatures;
+  const resources = getLocaleBundleSync(language)?.features;
   return key.split(".").reduce<unknown>((value, segment) => (
     value && typeof value === "object" ? (value as Record<string, unknown>)[segment] : undefined
   ), resources) as T;
