@@ -17,7 +17,7 @@ import { useDocumentCompareSession } from "./documentCompareSession";
 import { isWordDocumentFile } from "./documentFormat";
 import { createComparisonReportArtifact } from "./comparisonResults";
 import { callExcelReportWithOptions } from "./excelReportOptions";
-import type { WordExcelTableSheetScope } from "../excel-merger/types";
+import type { WordExcelTableSheetScope } from "../word-compare/types";
 
 export function DocumentCompareResultPage({ isolatedPageView = false }: { isolatedPageView?: boolean } = {}) {
   const language = useAppLanguage();

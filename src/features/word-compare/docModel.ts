@@ -1,7 +1,7 @@
 import { documentCapabilities } from "../document-compare/documentCapabilities";
 import docToText, { type LegacyWordModel, type LegacyWordParagraph, type LegacyWordRun } from "legacy-word-doc-reader";
 
-import type { WordCellComment, WordTableCell } from "../excel-merger/types";
+import type { WordCellComment, WordTableCell } from "./types";
 import type {
   ComparisonBlock,
   ComparisonModel,

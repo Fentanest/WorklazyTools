@@ -3,7 +3,7 @@ import { HwpDocument } from "@rhwp/core";
 import { alignDocumentSequence, alignSequence, type SequenceGroup } from "../document-compare/documentAlignment";
 import { diffText } from "../document-compare/documentComparison";
 import type { ComparisonBlock, ComparisonTable } from "../document-compare/documentComparison";
-import type { WordCompareResult } from "../excel-merger/types";
+import type { WordCompareResult } from "../word-compare/types";
 
 /**
  * The input the HWP worker keeps for the redline pass: the same models it compared, plus the

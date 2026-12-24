@@ -8,6 +8,7 @@ import { feature } from "topojson-client";
 import type { Topology } from "topojson-specification";
 import worldAtlas from "world-atlas/countries-110m.json";
 
+import { clamp } from "../../utils/math.ts";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { cityName, countryName, type WorldCity } from "./cities";
@@ -308,6 +309,3 @@ function clampPan(point: PanPoint, zoom: number): PanPoint {
   };
 }
 
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
-}

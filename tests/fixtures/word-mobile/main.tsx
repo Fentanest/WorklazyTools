@@ -1,6 +1,6 @@
 import React from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,Routes,Route}from'react-router-dom';
 import {AppShell} from '../../../src/components/AppShell';
-import i18n from'../../../src/i18n/config';import{DocumentCompareResultPage}from'../../../src/features/word-compare/WordCompareResultPage';import type{WordCompareResult,WordDocumentViewItem}from'../../../src/features/excel-merger/types';
+import i18n from'../../../src/i18n/config';import{DocumentCompareResultPage}from'../../../src/features/word-compare/WordCompareResultPage';import type{WordCompareResult,WordDocumentViewItem}from'../../../src/features/word-compare/types';
 import'../../../src/styles/tailwind.css';import'../../../src/styles/global.css';import'../../../src/styles/worklazy-theme.css';
 const item:WordDocumentViewItem={kind:'changed',section:'paragraph',blockType:'paragraph',beforeLocation:'paragraph:1',afterLocation:'paragraph:2',before:'Before body 원본',after:'After body 수정',segments:[],comments:[]};
 const cell=(text:string)=>({text,location:'table:1:R1C1',format:'',segments:[],comments:[]});

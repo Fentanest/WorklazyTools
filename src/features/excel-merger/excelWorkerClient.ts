@@ -3,9 +3,11 @@ import type {
   ExcelInspectionResult,
   ExcelMergeOptions,
   ExcelMergeResult,
+} from "./types";
+import type {
   WordCompareResult,
   WordExcelReportOptions,
-} from "./types";
+} from "../word-compare/types";
 import type { ExcelThemePalette } from "./excelThemeColors";
 import excelWorkerUrl from "./excel.worker.ts?worker&url";
 

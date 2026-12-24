@@ -10,7 +10,7 @@ import type {
   WordTableComparison,
   WordTableLayout,
   WordViewKind,
-} from "./types";
+} from "../word-compare/types";
 
 type Localizer = (ko: string, en: string) => string;
 

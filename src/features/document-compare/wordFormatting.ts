@@ -170,7 +170,7 @@ const labels: Record<string, [string, string]> = {
 export function formattingLabels(names: string[], language: "ko" | "en") { return [...new Set(names.map((name) => labels[local(name)]?.[language === "en" ? 1 : 0] ?? (language === "en" ? "Formatting" : "서식")))]; }
 export function decisionFormattingFamilies(decision: ComparisonDecision) { return [...new Set([...decision.mergeProjection?.properties.flatMap(item=>item.families) ?? [], ...decision.screenFormattingFamilies ?? [], ...decision.comparisons.flatMap((item) => [...item.formatting?.paragraphFamilies ?? [], ...item.formatting?.spans.flatMap((span) => span.families) ?? []])])]; }
 
-import type { WordDiffItem, WordDocumentViewItem, WordTableComparison } from "../excel-merger/types";
+import type { WordDiffItem, WordDocumentViewItem, WordTableComparison } from "../word-compare/types";
 export interface ManifestFormattingView extends WordDocumentViewItem { comparisonDecisionId?: string; formattingLabels?: string[] }
 export function projectWordFormatting(manifest: DocumentComparisonManifest, document: ManifestFormattingView[], headers: ManifestFormattingView[], notes: ManifestFormattingView[], changes: WordDiffItem[], tables: WordTableComparison[], language: "ko" | "en") {
   const views = [...document, ...headers, ...notes];

@@ -12,7 +12,7 @@ import { loadPyodide } from 'pyodide';
 
 import { compareDocumentModels } from '../../src/features/document-compare/documentComparison.ts';
 import { restoreModelTransport } from '../../src/features/word-compare/modelTransport.ts';
-import type { WordCompareResult, WordDiffItem, WordTableComparison } from '../../src/features/excel-merger/types.ts';
+import type { WordCompareResult, WordDiffItem, WordTableComparison } from '../../src/features/word-compare/types.ts';
 
 // The 58x22 table pair the design capture produced from the reported documents,
 // copied into the repo so CI does not depend on the capture directory.

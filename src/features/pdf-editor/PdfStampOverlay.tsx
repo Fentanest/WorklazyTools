@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import { clamp } from "../../utils/math.ts";
+
 import {
   applyNormalizedStamp,
   createNormalizedStamp,
@@ -26,10 +28,6 @@ interface PointerSession {
   startV: number;
   left: number;
   top: number;
-}
-
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(maximum, Math.max(minimum, value));
 }
 
 function fitPlacement(placement: NormalizedStamp, sourceWidth: number, sourceHeight: number) {

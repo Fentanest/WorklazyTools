@@ -20,9 +20,11 @@ import type {
   ExcelRetentionOptions,
   MergeMode,
   SheetNameRule,
+} from "./types";
+import type {
   WordCompareResult,
   WordExcelReportOptions,
-} from "./types";
+} from "../word-compare/types";
 
 // Some stream-based ExcelJS CSV paths expect the complete browser process shim.
 Object.assign(globalThis, { Buffer, process });

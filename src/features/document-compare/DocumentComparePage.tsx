@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { hasNativeHeader } from "./nativeHeader";
 import { formattingGroups, maskLabels } from "./formattingMask";
 import { AlertCircle, Download, FileText, Info, LoaderCircle, LockKeyhole, TextSearch } from "lucide-react";
-import type { WordCompareResult } from "../excel-merger/types";
+import type { WordCompareResult } from "../word-compare/types";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 

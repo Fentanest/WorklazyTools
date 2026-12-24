@@ -8,6 +8,7 @@ import { FileDropZone, PrimaryButton, SectionCard, ToggleRow, formatBytes } from
 import { Button } from "../../components/ui/button";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import type { SpreadsheetBookData } from "../spreadsheet-core/inputAdapter.ts";
+import { downloadBlob } from "../../utils/blobDownload.ts";
 import { createSafeFileName, createUniqueSafeFileName, SafeFileNameRegistry, SafeZipEntryPathRegistry, validateSafeZipEntryPath, type SafeFileName, type SafeZipEntryPath } from "../../utils/fileNameSafety.ts";
 import type { IncrementalZipArchiveWriter } from "../../utils/zipArchive.ts";
 import { createQrBulkRasterClient, QrBulkRasterError } from "./qrBulkClient.ts";
@@ -629,11 +630,3 @@ function formatDuration(milliseconds: number, language: string) {
   return language === "ko" ? `약 ${minutes}분` : `about ${minutes} min`;
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
-}

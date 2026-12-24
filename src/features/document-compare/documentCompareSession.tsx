@@ -5,7 +5,7 @@ import { defaultFormattingMask, type FormattingMask } from "./formattingMask";
 import { createContext, type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 
-import type { WordCompareResult, WordExcelTableSheetScope } from "../excel-merger/types";
+import type { WordCompareResult, WordExcelTableSheetScope } from "../word-compare/types";
 import { readStoredWideTableLayoutMode, writeStoredWideTableLayoutMode, type WideTableLayoutMode } from "../word-compare/tableViewConfig";
 import { documentFileKey } from "./filePairs";
 import { useComparisonResults } from "./useComparisonResults";

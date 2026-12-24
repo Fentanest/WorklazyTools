@@ -28,7 +28,7 @@ import type {
   WordDocumentViewItem,
   WordExcelTableSheetScope,
   WordTableComparison,
-} from "../excel-merger/types";
+} from "./types";
 import { useLocalizedPath } from "../../i18n/routing";
 import { useAppLanguage } from "../../i18n/routing";
 

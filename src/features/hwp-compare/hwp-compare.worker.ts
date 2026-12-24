@@ -5,7 +5,7 @@ import { documentCapabilities, documentProvenance } from "../document-compare/do
 import initRhwp, { HwpDocument } from "@rhwp/core";
 import rhwpWasmUrl from "@rhwp/core/rhwp_bg.wasm?url";
 
-import type { WordTableCell, WordTableCellBox, WordTableLayout, WordTableLayoutCell } from "../excel-merger/types";
+import type { WordTableCell, WordTableCellBox, WordTableLayout, WordTableLayoutCell } from "../word-compare/types";
 import {
   compareDocumentModels,
   type ComparisonBlock,

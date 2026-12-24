@@ -14,7 +14,7 @@ import { compareDocumentModels, diffText } from '../../src/features/document-com
 import { collectDocumentChangeTargets } from '../../src/features/document-compare/documentChangeTargets.ts';
 import { restoreModelTransport } from '../../src/features/word-compare/modelTransport.ts';
 import { buildWordReport } from '../../src/features/excel-merger/wordReport.ts';
-import type { WordCompareResult } from '../../src/features/excel-merger/types.ts';
+import type { WordCompareResult } from '../../src/features/word-compare/types.ts';
 
 const ROWS = 6;
 const COLUMNS = 4;
