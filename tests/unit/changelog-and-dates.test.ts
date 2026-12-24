@@ -223,3 +223,96 @@ test("a shallow clone is rejected instead of falling back to the build clock", a
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+async function writeIgnoreFile(repository: string, content: unknown) {
+  const file = path.join(repository, "scripts/refactor-lastmod-ignore.json");
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, typeof content === "string" ? content : JSON.stringify(content, null, 2));
+}
+
+test("ignored refactor commits keep route dates while unregistered commits still update them", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-ignore-"));
+  try {
+    const repository = path.join(root, "repository");
+    await fs.mkdir(repository, { recursive: true });
+    await createStubRepository(repository);
+    git(repository, ["init", "-q"]);
+    await commitAll(repository, "initial", "2026-01-01T00:00:00Z");
+    const baseline = resolveRouteLastModifiedMap(repository);
+
+    await fs.writeFile(path.join(repository, "src/pages/AboutPage.tsx"), "export const stub = \"refactor\";\n");
+    await commitAll(repository, "refactor about", "2026-02-01T00:00:00Z");
+    const aboutSha = git(repository, ["rev-parse", "HEAD"]).trim();
+
+    await fs.writeFile(path.join(repository, "src/features/hwp-editor/index.ts"), "export const stub = \"refactor 1\";\n");
+    await commitAll(repository, "refactor hwp 1", "2026-02-02T00:00:00Z");
+    const hwpSha1 = git(repository, ["rev-parse", "HEAD"]).trim();
+
+    await fs.writeFile(path.join(repository, "src/features/hwp-editor/index.ts"), "export const stub = \"refactor 2\";\n");
+    await commitAll(repository, "refactor hwp 2", "2026-02-03T00:00:00Z");
+    const hwpSha2 = git(repository, ["rev-parse", "HEAD"]).trim();
+
+    await writeIgnoreFile(repository, {
+      schemaVersion: 1,
+      description: "Behavior-preserving refactor/comment commits excluded from route lastmod calculation.",
+      ignoredCommits: [
+        aboutSha,
+        { sha: hwpSha1, wave: "R0", note: "comment cleanup" },
+        { sha: hwpSha2, wave: "R0", note: "comment cleanup 2" },
+      ],
+    });
+
+    const afterIgnored = resolveRouteLastModifiedMap(repository);
+    for (const key of ["ko:/about", "en:/about", "ko:/tools/hwp-editor", "en:/tools/hwp-editor"]) {
+      assert.equal(afterIgnored.get(key)?.epochSec, baseline.get(key)?.epochSec, `${key} epoch must stay at baseline`);
+      assert.equal(afterIgnored.get(key)?.rfc2822, baseline.get(key)?.rfc2822, `${key} rfc2822 must stay at baseline`);
+    }
+
+    await fs.writeFile(path.join(repository, "src/pages/AboutPage.tsx"), "export const stub = \"feature\";\n");
+    await commitAll(repository, "update about", "2026-03-04T05:06:07Z");
+    const updated = resolveRouteLastModifiedMap(repository);
+    const expected = new Date("2026-03-04T05:06:07Z");
+    for (const key of ["ko:/about", "en:/about"]) {
+      assert.equal(updated.get(key)?.epochSec, expected.getTime() / 1000);
+      assert.equal(updated.get(key)?.rfc2822, expected.toUTCString());
+    }
+    for (const key of ["ko:/tools/hwp-editor", "en:/tools/hwp-editor"]) {
+      assert.equal(updated.get(key)?.epochSec, baseline.get(key)?.epochSec);
+      assert.equal(updated.get(key)?.rfc2822, baseline.get(key)?.rfc2822);
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("invalid refactor-lastmod-ignore.json fails closed", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-ignore-invalid-"));
+  try {
+    const repository = path.join(root, "repository");
+    await fs.mkdir(repository, { recursive: true });
+    await createStubRepository(repository);
+    git(repository, ["init", "-q"]);
+    await commitAll(repository, "initial", "2026-01-01T00:00:00Z");
+    const sha = git(repository, ["rev-parse", "HEAD"]).trim();
+
+    await writeIgnoreFile(repository, "{ not json");
+    assert.throws(() => resolveRouteLastModifiedMap(repository), /Invalid JSON/);
+
+    await writeIgnoreFile(repository, { schemaVersion: 1, ignoredCommits: "nope" });
+    assert.throws(() => resolveRouteLastModifiedMap(repository), /ignoredCommits must be an array/);
+
+    await writeIgnoreFile(repository, { schemaVersion: 1, ignoredCommits: [sha.toUpperCase()] });
+    assert.throws(() => resolveRouteLastModifiedMap(repository), /invalid commit SHA/);
+
+    await writeIgnoreFile(repository, { schemaVersion: 1, ignoredCommits: [sha.slice(0, 12)] });
+    assert.throws(() => resolveRouteLastModifiedMap(repository), /invalid commit SHA/);
+
+    await writeIgnoreFile(repository, {
+      schemaVersion: 1,
+      ignoredCommits: [sha, { sha, wave: "R0", note: "duplicate" }],
+    });
+    assert.throws(() => resolveRouteLastModifiedMap(repository), /duplicate commit SHA/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

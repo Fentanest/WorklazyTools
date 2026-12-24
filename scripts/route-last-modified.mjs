@@ -128,12 +128,65 @@ function assertFullHistoryRepository(sourceRoot) {
   }
 }
 
-function commitEpochForFiles(sourceRoot, files, cache) {
-  const key = files.join("\u0000");
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function loadIgnoredCommits(sourceRoot) {
+  const file = path.join(sourceRoot, "scripts/refactor-lastmod-ignore.json");
+  if (!fs.existsSync(file)) return new Set();
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (error) {
+    throw new Error(`Invalid JSON in ${file}: ${error.message}`);
+  }
+  if (!isPlainObject(parsed)) throw new Error(`${file} must contain a JSON object.`);
+  if (parsed.schemaVersion !== 1) throw new Error(`${file} must use schemaVersion 1.`);
+  if (!Array.isArray(parsed.ignoredCommits)) throw new Error(`${file}: ignoredCommits must be an array.`);
+  const shas = new Set();
+  for (const entry of parsed.ignoredCommits) {
+    let sha;
+    if (typeof entry === "string") {
+      sha = entry;
+    } else if (isPlainObject(entry) && typeof entry.sha === "string") {
+      sha = entry.sha;
+    } else {
+      throw new Error(`${file}: ignored commit entries must be SHA strings or objects with a sha string.`);
+    }
+    if (!/^[0-9a-f]{40}$/.test(sha)) {
+      throw new Error(`${file}: invalid commit SHA "${sha}"; expected 40 lowercase hex characters.`);
+    }
+    if (shas.has(sha)) throw new Error(`${file}: duplicate commit SHA ${sha}.`);
+    shas.add(sha);
+  }
+  return shas;
+}
+
+function commitEpochForFiles(sourceRoot, files, cache, ignoredCommits) {
+  const key = `${files.join("\u0000")}\u0001${ignoredCommits.size ? [...ignoredCommits].sort().join(",") : ""}`;
   if (cache.has(key)) return cache.get(key);
-  const output = git(sourceRoot, ["log", "-1", "--format=%ct", "HEAD", "--", ...files]).trim();
-  const epoch = output ? Number(output) : null;
-  if (epoch !== null && !Number.isInteger(epoch)) throw new Error(`Unexpected commit time for ${files.join(", ")}: ${output}`);
+  let epoch;
+  if (ignoredCommits.size === 0) {
+    const output = git(sourceRoot, ["log", "-1", "--format=%ct", "HEAD", "--", ...files]).trim();
+    epoch = output ? Number(output) : null;
+    if (epoch !== null && !Number.isInteger(epoch)) {
+      throw new Error(`Unexpected commit time for ${files.join(", ")}: ${output}`);
+    }
+  } else {
+    const listing = git(sourceRoot, ["log", "--format=%H%x09%ct", "HEAD", "--", ...files]).trim();
+    epoch = null;
+    for (const line of listing ? listing.split("\n") : []) {
+      const [sha, rawEpoch] = line.split("\t");
+      if (ignoredCommits.has(sha)) continue;
+      const parsed = Number(rawEpoch);
+      if (!Number.isInteger(parsed)) {
+        throw new Error(`Unexpected commit time for ${files.join(", ")}: ${rawEpoch}`);
+      }
+      epoch = parsed;
+      break;
+    }
+  }
   cache.set(key, epoch);
   return epoch;
 }
@@ -222,13 +275,14 @@ export function resolveRouteLastModifiedMap(sourceRoot) {
 
   const fileEpochCache = new Map();
   const jsonHistoryCache = new Map();
+  const ignoredCommits = loadIgnoredCommits(root);
   const result = new Map();
 
   for (const { language, pathname, files, jsonKey } of definitions) {
     const epochs = [];
     let changelogUncommitted = false;
     for (const file of files) {
-      const epoch = commitEpochForFiles(root, [file], fileEpochCache);
+      const epoch = commitEpochForFiles(root, [file], fileEpochCache, ignoredCommits);
       if (epoch === null) {
         if (pathname !== "/changelog") {
           throw new Error(`No commit history for ${file}; page update dates need committed sources.`);
