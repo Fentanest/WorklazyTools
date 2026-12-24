@@ -1,7 +1,7 @@
 import { isToolPublished } from "./publicService";
 import type { PdfOrganizePreset } from "../features/pdf-editor/pdfOrganizeDirect";
 import type { PdfConvertPreset } from "../features/pdf-editor/pdfConvertDirect";
-import { lazy, Suspense, useLayoutEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createRoutesFromElements, matchRoutes, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -27,7 +27,7 @@ import { RouteErrorPage } from "../pages/RouteErrorPage";
 import { UnavailableToolPage } from "../pages/UnavailableToolPage";
 import type { PdfFinishPreset, PdfToolMode } from "../features/pdf-editor/types";
 import type { QrMode } from "../features/qr-studio/QrStudioPage";
-import { InvalidLanguageRedirect, LocalizedNavigate } from "../i18n/routing";
+import { ActiveLanguageContext, InvalidLanguageRedirect, LocalizedNavigate } from "../i18n/routing";
 import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
 import { isAppLanguage, type AppLanguage } from "../i18n/languages";
 
@@ -182,14 +182,19 @@ function LanguageLayout() {
   const { lang } = useParams();
   const { t, i18n } = useTranslation("common");
   const validLanguage = isAppLanguage(lang) ? lang : null;
-  const [readyLang, setReadyLang] = useState<AppLanguage | null>(() => (
+  const [committedLanguage, setCommittedLanguage] = useState<AppLanguage | null>(() => (
     validLanguage && isLanguageReady(validLanguage) ? validLanguage : null
   ));
-  const [failure, setFailure] = useState<"recovering" | "failed" | null>(null);
+  const [failure, setFailure] = useState<{ language: AppLanguage; kind: "recovering" | "failed" } | null>(null);
+  const requestIdRef = useRef(0);
+
+  const isTargetReady = validLanguage !== null && isLanguageReady(validLanguage);
+  const displayLanguage: AppLanguage | null = isTargetReady ? validLanguage : committedLanguage;
+  const activeFailure = failure?.language === validLanguage ? failure.kind : null;
 
   useLayoutEffect(() => {
+    const requestId = ++requestIdRef.current;
     if (!validLanguage) return;
-    let active = true;
     const clearFlags = () => {
       setAdIneligible("routePending", false);
       setAdIneligible("routeError", false);
@@ -198,47 +203,51 @@ function LanguageLayout() {
       clearFlags();
       if (i18n.resolvedLanguage !== validLanguage) void i18n.changeLanguage(validLanguage);
       document.documentElement.lang = validLanguage;
-      setFailure(null);
-      setReadyLang((current) => (current === validLanguage ? current : validLanguage));
+      setFailure((current) => (current === null ? current : null));
+      setCommittedLanguage((current) => (current === validLanguage ? current : validLanguage));
       return clearFlags;
     }
     setAdIneligible("routeError", false);
     setAdIneligible("routePending", true);
-    setFailure(null);
+    setFailure((current) => (current === null ? current : null));
     ensureLanguageLoaded(validLanguage).then(async () => {
-      if (!active) return;
+      if (requestIdRef.current !== requestId) return;
       await i18n.changeLanguage(validLanguage);
-      if (!active) return;
+      if (requestIdRef.current !== requestId) return;
       document.documentElement.lang = validLanguage;
-      setReadyLang(validLanguage);
+      setCommittedLanguage(validLanguage);
       setFailure(null);
       setAdIneligible("routePending", false);
     }).catch(async (error: unknown) => {
-      if (!active) return;
+      if (requestIdRef.current !== requestId) return;
       const recovered = await Promise.resolve(recoverChunkError(error));
-      if (!active) return;
+      if (requestIdRef.current !== requestId) return;
       setAdIneligible("routePending", false);
       if (recovered) {
         setAdIneligible("routePending", true);
-        setFailure("recovering");
+        setFailure({ language: validLanguage, kind: "recovering" });
       } else {
         setAdIneligible("routeError", true);
-        setFailure("failed");
+        setFailure({ language: validLanguage, kind: "failed" });
       }
     });
     return () => {
-      active = false;
+      if (requestIdRef.current === requestId) requestIdRef.current += 1;
       clearFlags();
     };
   }, [i18n, validLanguage]);
 
   if (!validLanguage) return <InvalidLanguageRedirect isAliasPath={isAliasPath} />;
-  if (failure === "recovering") return <LanguageLoadFailure language={validLanguage} recovering />;
-  if (failure === "failed") return <LanguageLoadFailure language={validLanguage} recovering={false} />;
-  if (!isLanguageReady(validLanguage) || readyLang !== validLanguage) {
+  if (activeFailure === "recovering") return <LanguageLoadFailure language={validLanguage} recovering />;
+  if (activeFailure === "failed") return <LanguageLoadFailure language={validLanguage} recovering={false} />;
+  if (!displayLanguage) {
     return <div className="page tool-page page-enter tool-route-loading min-h-screen" role="status">{t("status.preparing")}</div>;
   }
-  return <Outlet />;
+  return (
+    <ActiveLanguageContext.Provider value={displayLanguage}>
+      <Outlet />
+    </ActiveLanguageContext.Provider>
+  );
 }
 
 function LanguageLoadFailure({ language, recovering }: { language: AppLanguage; recovering: boolean }) {

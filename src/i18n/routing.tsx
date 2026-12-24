@@ -1,11 +1,16 @@
+import { createContext, useContext } from "react";
 import { Navigate, useLocation, useParams } from "react-router-dom";
 
 import { isKnownPublicPath } from "../app/publicService";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { browserLanguage, defaultLanguage, isAppLanguage, legacyLanguage, localizedPath, stripLanguagePrefix, type AppLanguage } from "./languages";
 
+export const ActiveLanguageContext = createContext<AppLanguage | null>(null);
+
 export function useAppLanguage(): AppLanguage {
+  const activeLanguage = useContext(ActiveLanguageContext);
   const { lang } = useParams();
+  if (activeLanguage) return activeLanguage;
   return isAppLanguage(lang) ? lang : defaultLanguage;
 }
 
@@ -14,7 +19,8 @@ export function useLocalizedPath(pathname: string) {
 }
 
 export function LocalizedNavigate({ to, replace = true }: { to: string; replace?: boolean }) {
-  const language = useAppLanguage();
+  const { lang } = useParams();
+  const language = isAppLanguage(lang) ? lang : defaultLanguage;
   return <Navigate to={localizedPath(language, to)} replace={replace} />;
 }
 
