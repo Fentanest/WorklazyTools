@@ -70,6 +70,8 @@ const auditFixtures = {
   bframeTone: path.join(auditFixtureDirectory, "bframe-tone.mp4"),
   bframeFlashBeepA: path.join(auditFixtureDirectory, "bframe-flash-beep-a.mp4"),
   bframeFlashBeepB: path.join(auditFixtureDirectory, "bframe-flash-beep-b.mp4"),
+  vfrFrozenNoB: path.join(auditFixtureDirectory, "vfr-frozen-nob.mp4"),
+  vfrFrozenB: path.join(auditFixtureDirectory, "vfr-frozen-b.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -173,6 +175,8 @@ try {
   await generateBFrameFixture(auditFixtures.bframeTone, { duration: 4 });
   await generateBFrameFlashBeepFixture(auditFixtures.bframeFlashBeepA, { duration: 8 });
   await fs.copyFile(auditFixtures.bframeFlashBeepA, auditFixtures.bframeFlashBeepB);
+  await generateVfrFrozenBeepFixture(auditFixtures.vfrFrozenNoB, { duration: 8, bFrames: 0 });
+  await generateVfrFrozenBeepFixture(auditFixtures.vfrFrozenB, { duration: 8, bFrames: 2 });
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -1528,6 +1532,21 @@ async function generateBFrameFlashBeepFixture(filePath, { duration = 8, width = 
     "-g", String(frameRate), "-keyint_min", String(frameRate), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
     "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateVfrFrozenBeepFixture(filePath, { duration = 8, width = 320, height = 180, frameRate = 30, bFrames = 0 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
+    "-f", "lavfi", "-i", `aevalsrc='if(lt(mod(t,1),0.12),0.5*sin(2*PI*1000*t),0)':s=48000:c=stereo:d=${duration}`,
+    "-vf", "select=not(gt(t\\,2.01)*lt(t\\,4.99))",
+    "-fps_mode", "vfr",
+    "-c:v", "libx264", "-preset", bFrames > 0 ? "veryfast" : "ultrafast", "-crf", "23", "-bf", String(bFrames),
+    "-g", String(frameRate), "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-movflags", "+faststart", filePath,
   ];
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
@@ -3230,5 +3249,51 @@ async function runAuditScenarios() {
       assert.equal(decode.exitCode, 0, `bframe mute decode failed: ${decode.stderr}`);
       return { fileName: output.fileName, durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)), ...sync };
     }),
+  };
+
+  // VFR frozen-frame mid-hold trim (2~5s frozen screen trimmed to 0~3s) must stop audio at ~3.0s without leaking 3.5~5.0s audio.
+  const verifyVfrFrozenTrim = async (fixturePath, label) => await withAuditPage(async (auditPage) => {
+    await uploadAuditFiles(auditPage, [fixturePath], 1);
+    await selectFirstTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 0, 3);
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    assert.ok(output.fileName.endsWith(".mp4"), `${label} filename=${output.fileName}`);
+    const probe = await ffprobeFile(output.path);
+    const audio = streamOfType(probe, "audio");
+    const audioPackets = packetsOfStream(probe, audio.index);
+    assert.ok(audioPackets.length > 0, `${label} audio packets missing`);
+    const lastAudio = audioPackets.at(-1);
+    const audioEndSeconds = Number(lastAudio.pts_time) + Number(lastAudio.duration_time);
+    assert.ok(
+      audioEndSeconds >= 2.95 && audioEndSeconds <= 3.15,
+      `${label} audioEndSeconds=${audioEndSeconds.toFixed(3)} expected ~3.0-3.1s`,
+    );
+    const formatDuration = Number(probe.format.duration);
+    assert.ok(
+      formatDuration >= 2.95 && formatDuration <= 3.15,
+      `${label} formatDuration=${formatDuration.toFixed(3)} expected ~3.0-3.1s`,
+    );
+    const keptBeep1Db = await measureAudioDb(output.path, 0.98, 0.16);
+    const keptBeep2Db = await measureAudioDb(output.path, 1.98, 0.16);
+    const leakedTailDb = await measureTimelineAudioDb(output.path, 3.5, 1.5);
+    assert.ok(keptBeep1Db > -30, `${label} 1s beep missing: ${keptBeep1Db} dB`);
+    assert.ok(keptBeep2Db > -30, `${label} 2s beep missing: ${keptBeep2Db} dB`);
+    assert.ok(leakedTailDb <= -55, `${label} leaked cut audio in 3.5~5.0s: ${leakedTailDb} dB`);
+    const decode = await fullDecodeCheck(output.path);
+    assert.equal(decode.exitCode, 0, `${label} full decode failed: ${decode.stderr}`);
+    return {
+      fileName: output.fileName,
+      formatDuration: Number(formatDuration.toFixed(3)),
+      audioEndSeconds: Number(audioEndSeconds.toFixed(3)),
+      keptBeep1Db,
+      keptBeep2Db,
+      leakedTailDb,
+      fullDecodeExitCode: decode.exitCode,
+    };
+  });
+  summary.audit.vfrFrozenTrim = {
+    nonBFrame: await verifyVfrFrozenTrim(auditFixtures.vfrFrozenNoB, "vfr-frozen-nob-0-3"),
+    withBFrames: await verifyVfrFrozenTrim(auditFixtures.vfrFrozenB, "vfr-frozen-b-0-3"),
   };
 }
