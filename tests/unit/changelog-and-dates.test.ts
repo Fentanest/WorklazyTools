@@ -283,6 +283,84 @@ test("ignored refactor commits keep route dates while unregistered commits still
   }
 });
 
+test("ignored commits keep JSON key route dates while unregistered commits update them", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-ignore-json-"));
+  try {
+    const repository = path.join(root, "repository");
+    await fs.mkdir(repository, { recursive: true });
+    await createStubRepository(repository);
+    git(repository, ["init", "-q"]);
+    await commitAll(repository, "initial", "2026-01-01T00:00:00Z");
+    const baseline = resolveRouteLastModifiedMap(repository);
+
+    for (const language of ["ko", "en"]) {
+      const file = path.join(repository, `src/locales/${language}/pages.json`);
+      const pages = JSON.parse(await fs.readFile(file, "utf8"));
+      pages.licenses = { title: `${language} licenses refactored` };
+      await fs.writeFile(file, JSON.stringify(pages, null, 2));
+    }
+    await commitAll(repository, "refactor licenses copy", "2026-02-01T00:00:00Z");
+    const ignoredSha = git(repository, ["rev-parse", "HEAD"]).trim();
+    await writeIgnoreFile(repository, {
+      schemaVersion: 1,
+      ignoredCommits: [{ sha: ignoredSha, wave: "R0", note: "comment cleanup" }],
+    });
+
+    const afterIgnored = resolveRouteLastModifiedMap(repository);
+    for (const key of ["ko:/licenses", "en:/licenses"]) {
+      assert.equal(afterIgnored.get(key)?.epochSec, baseline.get(key)?.epochSec, `${key} epoch must stay at baseline`);
+      assert.equal(afterIgnored.get(key)?.rfc2822, baseline.get(key)?.rfc2822, `${key} rfc2822 must stay at baseline`);
+    }
+
+    const koFile = path.join(repository, "src/locales/ko/pages.json");
+    const koPages = JSON.parse(await fs.readFile(koFile, "utf8"));
+    koPages.licenses = { title: "ko licenses updated" };
+    await fs.writeFile(koFile, JSON.stringify(koPages, null, 2));
+    await commitAll(repository, "update ko licenses copy", "2026-03-04T05:06:07Z");
+    const updated = resolveRouteLastModifiedMap(repository);
+    const expected = new Date("2026-03-04T05:06:07Z");
+    assert.equal(updated.get("ko:/licenses")?.epochSec, expected.getTime() / 1000);
+    assert.equal(updated.get("ko:/licenses")?.rfc2822, expected.toUTCString());
+    assert.equal(updated.get("en:/licenses")?.epochSec, baseline.get("en:/licenses")?.epochSec);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a JSON key whose every commit is ignored falls back to its oldest commit date", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-ignore-json-all-"));
+  try {
+    const repository = path.join(root, "repository");
+    await fs.mkdir(repository, { recursive: true });
+    await createStubRepository(repository);
+    await fs.rm(path.join(repository, "src/locales/ko/pages.json"));
+    git(repository, ["init", "-q"]);
+    await commitAll(repository, "initial", "2026-01-01T00:00:00Z");
+
+    const koFile = path.join(repository, "src/locales/ko/pages.json");
+    const pages = JSON.parse(await fs.readFile(path.join(repository, "src/locales/en/pages.json"), "utf8"));
+    await fs.writeFile(koFile, JSON.stringify(pages, null, 2));
+    await commitAll(repository, "add ko pages", "2026-02-01T00:00:00Z");
+    const firstSha = git(repository, ["rev-parse", "HEAD"]).trim();
+
+    pages.licenses = { title: "ko licenses refactored" };
+    await fs.writeFile(koFile, JSON.stringify(pages, null, 2));
+    await commitAll(repository, "refactor ko pages", "2026-02-02T00:00:00Z");
+    const secondSha = git(repository, ["rev-parse", "HEAD"]).trim();
+    await writeIgnoreFile(repository, {
+      schemaVersion: 1,
+      ignoredCommits: [firstSha, secondSha],
+    });
+
+    const resolved = resolveRouteLastModifiedMap(repository);
+    const expected = new Date("2026-02-01T00:00:00Z");
+    assert.equal(resolved.get("ko:/licenses")?.epochSec, expected.getTime() / 1000);
+    assert.equal(resolved.get("ko:/licenses")?.rfc2822, expected.toUTCString());
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("invalid refactor-lastmod-ignore.json fails closed", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-ignore-invalid-"));
   try {

@@ -225,7 +225,7 @@ function readFileHistory(sourceRoot, file) {
 
 // The newest commit whose JSON value for `key` differs from the commit before
 // it; falls back to the oldest commit that already carried the value.
-function jsonKeyEpoch(sourceRoot, file, key, cache) {
+function jsonKeyEpoch(sourceRoot, file, key, cache, ignoredCommits = new Set()) {
   let history = cache.get(file);
   if (!history) {
     history = readFileHistory(sourceRoot, file);
@@ -241,6 +241,7 @@ function jsonKeyEpoch(sourceRoot, file, key, cache) {
     return history.values.get(cacheKey);
   };
   for (let index = 0; index < history.commits.length; index += 1) {
+    if (ignoredCommits.has(history.commits[index].sha)) continue;
     const current = valueAt(index);
     const previous = index + 1 < history.commits.length ? valueAt(index + 1) : undefined;
     if (current !== previous) return history.commits[index].epoch;
@@ -295,7 +296,7 @@ export function resolveRouteLastModifiedMap(sourceRoot) {
 
     let jsonEpoch = null;
     if (jsonKey) {
-      jsonEpoch = jsonKeyEpoch(root, jsonKey.file, jsonKey.key, jsonHistoryCache);
+      jsonEpoch = jsonKeyEpoch(root, jsonKey.file, jsonKey.key, jsonHistoryCache, ignoredCommits);
       if (jsonEpoch === null && pathname !== "/changelog") {
         throw new Error(`No commit history for ${jsonKey.file}; page update dates need committed sources.`);
       }
