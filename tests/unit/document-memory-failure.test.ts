@@ -14,7 +14,7 @@ test("out-of-memory failures are recognised from Pyodide, WebAssembly and alloca
   for (const other of [
     new Error("BadZipFile: File is not a zip file"),
     new Error("Password-protected Word files cannot be opened."),
-    // A wasm reader reading past its memory, with memory to spare (Astra R37).
+    // A wasm reader reading past its memory, with memory to spare.
     new Error("RuntimeError: memory access out of bounds"),
     new Error("invalid sector allocation table"),
     new Error("record too large"),

@@ -20,7 +20,7 @@ walk(source);
 const { VIDEO_STUDIO_PUBLIC } = await import('../src/app/publicServiceConfig.mjs');
 for(const row of rows){
  assert.deepEqual(row.locales,['ko','en']);
- // T4: video rows assert presence/absence by publication flag.
+ // Video rows assert presence/absence by publication flag.
  // Note: App.tsx keeps video Routes textually inside a __VIDEO_STUDIO_PUBLIC__
  // conditional, so the static AST always contains them. Gate on the flag text
  // and verify real artifacts (sitemap/static) in the full section below.
@@ -32,8 +32,8 @@ for(const row of rows){
  assert.ok(routes.has(row.path),`Missing React route ${row.path}`);
  const routeText=routes.get(row.path);
  if(row.redirectTo){
-  // T4: legacy redirect rows assert the exact redirect destination, its live
-  // destination route, and the destination feature — not a purpose render.
+  // Legacy redirect rows assert the exact redirect destination, its live destination route, and the
+  // destination feature — not a purpose render.
   assert.ok(routeText.includes('LocalizedNavigate'),`Legacy redirect must use LocalizedNavigate ${row.path}`);
   assert.ok(routeText.includes(`to="${row.redirectTo}"`),`Wrong redirect destination ${row.path}`);
   assert.ok(routes.has(row.redirectTo),`Redirect destination route is missing ${row.redirectTo}`);
@@ -61,7 +61,6 @@ for(const row of rows){
  assert.equal(row.indexable,true);assert.equal(row.static,true);
 }
 if (!process.argv.includes('--core')) {
-  // D3 full SEO/static/deployment contract (Sol integration).
   // Run with: node --experimental-strip-types tests/direct-entry-contract.mjs
   const { canonicalSeoPath, getSeoDefinition, getSocialImageDefinition } = await import('../src/app/seo.ts');
   const sitemap = await fs.readFile(path.join(root, 'dist/sitemap.xml'), 'utf8');
@@ -69,7 +68,7 @@ if (!process.argv.includes('--core')) {
     if(row.videoPublic && !VIDEO_STUDIO_PUBLIC){
       const slug=row.path.slice(1);
       assert.ok(!sitemap.includes(`/ko/${slug}/`) && !sitemap.includes(`/en/${slug}/`),`Sitemap must not contain unpublished ${slug}.`);
-      // I1: unpublished video must also leave no localized static document.
+      // Unpublished video must also leave no localized static document.
       for(const language of row.locales){
         assert.ok(await fs.stat(path.join(root, 'dist', language, slug, 'index.html')).then(() => false, () => true),`Unpublished video static document remains ${language}/${slug}.`);
       }
@@ -94,7 +93,7 @@ if (!process.argv.includes('--core')) {
     if(row.sitemap){
       assert.ok(sitemap.includes(`/ko/${slug}/`) && sitemap.includes(`/en/${slug}/`), `Sitemap is missing ${slug}.`);
     } else {
-      // T4: sitemap:false asserts absence, not a skipped check.
+      // Sitemap:false asserts absence, not a skipped check.
       assert.ok(!sitemap.includes(`/ko/${slug}/`) && !sitemap.includes(`/en/${slug}/`), `Sitemap must not contain ${slug}.`);
     }
     assert.ok(await fs.stat(path.join(root, 'dist', slug, 'index.html')).then(() => true).catch(() => false), `Missing unprefixed redirect ${slug}/`);

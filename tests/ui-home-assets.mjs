@@ -1,7 +1,7 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// W3 home + hero asset contract: card census and heading/DOM rules, hero
-// copy per locale, picture source sets, slot-vs-sizes math, single initial
-// image request, family switch without remount, HOW IT WORKS kept.
+// Home + hero asset contract: card census and heading/DOM rules, hero copy per locale, picture
+// source sets, slot-vs-sizes math, single initial image request, family switch without remount,
+// HOW IT WORKS kept.
 // Dev-server fixture-free: drives the real home page. Never ships to dist.
 // Usage: node tests/ui-home-assets.mjs --out out.json
 import assert from "node:assert/strict";

@@ -5,9 +5,6 @@ import { intakeFiles, classifyFile } from "../../src/app/fileIntake.ts";
 import { acceptsFile, fileAccepts, isolatedFileAccepts } from "../../src/app/fileAccepts.ts";
 const file = (extension: string, body = "synthetic") => new File([body], `fixture.${extension}`);
 const receivers = async (files: File[]) => (await intakeFiles(files)).groups[0]?.candidates.map(item => item.receiverId) ?? [];
-// ADVISOR-2 rows 1–4 => plan 1/1b/2/3/4; row 5 => mailmerge;
-// rows 6–7 => PDF; rows 8–9 => images; row 10 => Office;
-// rows 11–12 => mixed/unsupported. Videos route to video-studio; >50 is an explicit guard.
 test("(a)(b) complete rule rows: candidates belong to receiver table and every file satisfies its accept", async () => {
   const rows: [File[], string[]][] = [
     [[file("xlsx")], ["excel-cleaner", "office"]],
@@ -129,7 +126,7 @@ test("(d) intake imports only fileAccepts, never a feature page or network/parse
   assert.deepEqual([...source.matchAll(/(?:from\s+|import\s*\()"([^"]+)"/g)].map(match=>match[1]),["./fileAccepts.ts"]);
 });
 
-// U5: only a full, same-format pair is eligible; no subset/truncation or cross-family guesses.
+// Only a full, same-format pair is eligible; no subset/truncation or cross-family guesses.
 test("U5 (a)(b)(c) comparison pairs map roles in input order and honor shared receiver definitions", async () => {
   for (const [kind, extensions, expected] of [
     ["spreadsheet", ["xlsx","xlsm","xlsb","xls","csv"], "excel-compare"],
@@ -177,7 +174,6 @@ test("H2 exact isolated recommendations and count limits preserve every input", 
   assert.equal(mixed.groups[0].candidates.find(item=>item.receiverId==="xls-preserve")!.files.length,2);
 });
 
-// HWP: route the whole single input, preserving the H2 PDF fallback and U5 pairs.
 test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/case boundaries", async () => {
   for (const ext of ["hwp", "hwpx", "hml", "HWP", "HwPx", "HML"]) {
     const input = file(ext);

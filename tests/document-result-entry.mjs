@@ -1,9 +1,9 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// U6 shared document-result entry helper: synthesize two DOCX pairs in memory
-// (pair 1: 34 body paragraphs with 12 word-level changes, a 2x2 table with one
-// changed cell, a changed header, no footnotes/endnotes/comments; pair 2 is
-// byte-identical before/after), drive the real document-compare entry flow
-// (file inputs -> compare -> result link), and hand back the result URLs.
+// Shared document-result entry helper: synthesize two DOCX pairs in memory (pair 1: 34 body
+// paragraphs with 12 word-level changes, a 2x2 table with one changed cell, a changed header, no
+// footnotes/endnotes/comments; pair 2 is byte-identical before/after), drive the real
+// document-compare entry flow (file inputs -> compare -> result link), and hand back the result
+// URLs.
 // Never navigates to a result URL directly.
 //
 // Usage as a check: node tests/document-result-entry.mjs --out out.json
@@ -198,7 +198,6 @@ export async function runEntryFlow(page, language, files, options = {}) {
     await page.locator("[data-testid='document-view-result']").nth(pairNumber - 1).click();
     await page.waitForFunction((expected) => location.pathname.endsWith(`/tools/document-compare/results/${expected}`)
       && document.querySelector("[data-testid='document-result-view']"), pairNumber, { timeout: 30_000 });
-    // Fonts, two animation frames, then the U6 3s settle.
     await page.evaluate(() => document.fonts.ready.then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
     await page.waitForTimeout(3000);
     pairUrls.push(page.url());
@@ -267,10 +266,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       assert.ok(pairUrls[1].endsWith("/tools/document-compare/results/2"), pairUrls[1]);
       passed.push("entry flow reaches both pair result URLs without direct goto");
       // Pair 1 carries changes: the change rail renders. Pair 2 is identical:
-      // U5 keeps the rail unrendered on empty changes. Client-side link
-      // navigation keeps the in-memory compare session; direct result-URL
-      // loads would discard it. The entry flow ends on pair 2's result, so
-      // step back to the entry first.
+      // keeps the rail unrendered on empty changes. Client-side link navigation keeps the in-memory
+      // compare session; direct result-URL loads would discard it. The entry flow ends on pair 2's
+      // result, so step back to the entry first.
       await page.locator("[data-testid='document-result-back']").click();
       await page.waitForFunction(() => !location.pathname.includes("/results/")
         && document.querySelectorAll("[data-testid='document-result-card']").length === 2, null, { timeout: 30_000 });

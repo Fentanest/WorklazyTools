@@ -254,7 +254,6 @@ for mutation in ['missing-image','missing-mime','duplicate-relationship','undefi
 
 
 `);
-// P2: independent package/style targets replace P1's temporary size opt-out.
 for(const [formatting,sizeEnabled,colorEnabled,sameImage,fontEnabled,styleEnabled] of [[true,true,true,false,true,true],[true,false,true,false,true,true],[false,true,true,false,true,true],[true,true,true,true,true,true],[true,false,false,true,true,true],[true,true,true,false,false,false],[true,false,false,true,false,false]]) {
  requested={fontFamily:fontEnabled,size:sizeEnabled,style:styleEnabled,color:colorEnabled,paragraph:true,numbering:true};
  py.globals.set('requested_json',JSON.stringify(requested));py.globals.set('formatting',formatting);py.globals.set('same_image',sameImage);
@@ -383,8 +382,8 @@ for formatting in [False,True]:
  assert view('/bad.docx',True)==view('/history-before.docx'),'malformed history reject view'
 
 `);
-// W1 unmatched drawing restoration: use revised text styles, never vacuous
-// "all revised drawings match" when the revised paragraph has no drawing.
+// Unmatched drawing restoration: use revised text styles, never vacuous "all revised drawings
+// match" when the revised paragraph has no drawing.
 for(const [formatting,sizeEnabled,colorEnabled] of [[false,true,true],[true,true,true],[true,false,false]]) {
  requested={fontFamily:true,size:sizeEnabled,style:true,color:colorEnabled,paragraph:true,numbering:true};
  py.globals.set('requested_json',JSON.stringify(requested));py.globals.set('formatting',formatting);

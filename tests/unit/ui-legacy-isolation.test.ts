@@ -71,7 +71,7 @@ const migratedB5aToolFiles = [
 ];
 
 const b5aOwnedGlobalClassAllowlist = new Set([
-  // U4-3 H2: nested PDF finish Suspense must participate in the shared chunk-recovery ready marker.
+  // Nested PDF finish Suspense must participate in the shared chunk-recovery ready marker.
   "src/features/pdf-editor/PdfEditorPage.tsx:tool-route-loading",
 ]);
 
@@ -159,7 +159,6 @@ test("the complete legacy stylesheet is parsed and migrated adapter collisions s
   root.walkRules((rule) => rules.push(rule));
   root.walkDecls((declaration) => declarations.push(declaration));
 
-  // S1 measures 612 - 71 removed rules = 541; five mixed rules retain live arms.
   assert.ok(rules.length >= 541, `expected the full stylesheet after S1 orphan cleanup, parsed only ${rules.length} rules`);
   assert.match(css, /button:where\(:not\(\[data-slot\]\)\)/);
 

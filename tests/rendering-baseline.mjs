@@ -135,9 +135,9 @@ export async function runRenderingBaseline() {
           const files = synthesizeDocumentPair();
           const toFiles = (entries) => entries.map((entry) => ({ name: entry.name, mimeType: entry.mimeType, buffer: entry.buffer }));
           await runEntryFlow(page, "ko", { before: toFiles(files.before), after: toFiles(files.after) }, {});
-          // The measured phase is the result mount only: step back to the
+          // The measured segment is the result mount only: step back to the
           // entry through the client-side back link (keeps the session), reset
-          // the observers so input-phase metrics do not leak in, then open
+          // the observers so input-segment metrics do not leak in, then open
           // pair 1 as the measured navigation.
           await page.locator("[data-testid='document-result-back']").click();
           await page.waitForFunction(() => !location.pathname.includes("/results/")

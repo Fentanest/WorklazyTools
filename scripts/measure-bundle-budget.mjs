@@ -26,9 +26,9 @@ const outputDirectory = path.join(repositoryRoot, "dist-measure");
 const selectedRoutes = parseCsv(process.env.BUNDLE_ROUTES);
 const baselinePath = process.env.BUNDLE_BASELINE ? path.resolve(process.env.BUNDLE_BASELINE) : null;
 const reportPath = process.env.BUNDLE_MEASURE_OUTPUT ? path.resolve(process.env.BUNDLE_MEASURE_OUTPUT) : null;
-// Size measurements remain mandatory; the 2026-09-09 decision removes default
-// size caps. Null survives JSON serialization and never pretends a large finite
-// allowance is unlimited. Explicit limits still support controlled gate checks.
+// Size measurements remain mandatory; default size caps are removed. Null survives JSON
+// serialization and never pretends a large finite allowance is unlimited. Explicit limits still
+// support controlled gate checks.
 export const budgetLimits = Object.freeze({
   entryJsGzip: null,
   affectedRouteJsGzip: null,

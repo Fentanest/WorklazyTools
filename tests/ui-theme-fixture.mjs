@@ -1,6 +1,6 @@
-// W5 shared theme fixture (N5): one serialized seed for Puppeteer
-// evaluateOnNewDocument and Playwright addInitScript, plus a pre-capture
-// assertion shared by the visual, accessibility, and rendering harnesses.
+// Shared theme fixture: one serialized seed for Puppeteer evaluateOnNewDocument and Playwright
+// addInitScript, plus a pre-capture assertion shared by the visual, accessibility, and rendering
+// harnesses.
 //
 // Sparse-suite profile themes ("light"/"dark") resolve to the default family
 // (light-coral/dark-coral). Explicit mint profile themes ("light-mint"/

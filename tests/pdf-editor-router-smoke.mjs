@@ -9,20 +9,16 @@ async function checkPage(page, url, expectedMode) {
   console.log(`Checking ${url}...`);
   await page.goto(url, { waitUntil: "networkidle2" });
   
-  // Check for route error
   const errorElement = await page.$("[data-route-error]");
   if (errorElement) throw new Error(`Found data-route-error on ${url}`);
   
-  // Wait for guide or dropzone
   await page.waitForSelector("[data-ui-component='tool-guide']", { timeout: 15000 }).catch(() => {
     throw new Error(`Guide not found on ${url}`);
   });
   
-  // Make sure it's not fallback
   const fallback = await page.evaluate(() => document.body.innerHTML.includes("설명 정보를 불러올 수 없습니다."));
   if (fallback) throw new Error(`Fallback guide shown on ${url}`);
   
-  // Make sure loading is not stuck
   const loading = await page.evaluate(() => document.body.innerHTML.includes("로딩 중"));
   if (loading) throw new Error(`Stuck loading on ${url}`);
 }
@@ -38,11 +34,9 @@ async function run() {
     const page = await browser.newPage();
     page.setDefaultTimeout(30000);
     
-    // Check main direct entry
     await checkPage(page, `${baseUrl}/ko/tools/pdf-editor/`, "organize");
     await checkPage(page, `${baseUrl}/en/tools/pdf-editor/`, "organize");
     
-    // Check all modes
     const modes = ["", "finish/", "image-to-pdf/", "pdf-to-image/", "convert/"];
     for (const mode of modes) {
       await checkPage(page, `${baseUrl}/ko/tools/pdf-editor/${mode}`, mode);

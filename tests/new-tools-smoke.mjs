@@ -2562,8 +2562,8 @@ async function getImageEditorSceneMapping(page, zoom) {
   if (bounds.width <= 0 || bounds.height <= 0) throw new Error("Image editor canvas is unavailable");
   const logical = await page.$eval(".fabric-stage .lower-canvas", (element) => {
     const canvas = window.__imageEditorFabricCanvas;
-    // P3 uses Fabric scene coordinates; a restored canvas backing store can
-    // differ from the logical dimensions after responsive CSS sizing.
+    // Uses Fabric scene coordinates; a restored canvas backing store can differ from the logical
+    // dimensions after responsive CSS sizing.
     return canvas ? { width: canvas.getWidth(), height: canvas.getHeight() }
       : { width: element.width / devicePixelRatio, height: element.height / devicePixelRatio };
   });

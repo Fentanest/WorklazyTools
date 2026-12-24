@@ -116,10 +116,9 @@ if (!/바뀜/.test(rawFootnote(noteAfter)) || !/\t/.test(rawFootnote(noteAfter))
   throw new Error("the edited HWP lost the tab or the appended text in getFootnoteInfo.");
 }
 
-// A table that spans more than one page. rhwp's page bbox list restarts its
-// `cellIdx` on every page fragment (cursor_rect.rs get_table_cell_bboxes_by_path_native),
-// so the old page-based cell list had duplicates and missed the last rows. The
-// model API (getTableDimensionsByPath + getCellInfoByPath) keeps the real rows.
+// A table that spans more than one page. rhwp's page bbox list restarts its `cellIdx` on every
+// page fragment (cursor_rect.rs get_table_cell_bboxes_by_path_native); the model API
+// (getTableDimensionsByPath + getCellInfoByPath) keeps the real rows.
 const SPAN_ROWS = 60;
 const SPAN_COLS = 2;
 const SPAN_CHANGED_ROW = 54; // 0-based; location says "55행 2열"

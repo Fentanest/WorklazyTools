@@ -29,7 +29,6 @@ import puppeteer from 'puppeteer-core';
   
   console.log("Checking Drag Overlay in Office Editor...");
   await page.waitForSelector('[data-tool-page="office-editor-app"]');
-  // Inject a file drop
   await page.evaluate(() => {
     const dt = new DataTransfer();
     dt.items.add(new File(["hello"], "test.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));

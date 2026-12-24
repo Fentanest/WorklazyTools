@@ -173,7 +173,8 @@ try {
     await page.waitForSelector('[data-testid="text-tools-input"]');
     assert.equal(await page.locator('[data-testid="text-tools-send-compare"]').isDisabled(), true);
 
-    // B1 regression: typing in textarea must keep native Ctrl+Z / Ctrl+Shift+Z undo/redo instead of wiping all typed text.
+    // Regression: typing in textarea must keep native Ctrl+Z / Ctrl+Shift+Z undo/redo instead of
+    // wiping all typed text.
     const textInput = page.locator('[data-testid="text-tools-input"]');
     await textInput.click();
     await page.keyboard.insertText("첫 문단을 길게 작성했습니다. ");

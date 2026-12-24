@@ -1,4 +1,3 @@
-// U6 synthetic browser checks. Supplier requests are intercepted, never delivered.
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs/promises";

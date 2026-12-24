@@ -271,7 +271,6 @@ test("PageView renders cancel guidance with retry button after cancellation and 
     });
     assert.equal(retried, 1);
 
-    // English copy check
     await React.act(async () => {
       root.render(React.createElement(PageView, {
         beforeName: "before.docx",

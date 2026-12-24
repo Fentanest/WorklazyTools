@@ -45,7 +45,6 @@ function baseText(rows = ROWS) {
   return Array.from({ length: rows }, (_, row) => Array.from({ length: COLUMNS }, (_, column) => BASE(row, column)));
 }
 
-// --- HWP: a real 6x4 table document pair through the real worker bundle ---
 const wasm = fs.readFileSync(new URL('../../node_modules/@rhwp/core/rhwp_bg.wasm', import.meta.url));
 (globalThis as unknown as { measureTextWidth: (font: string, text: string) => number }).measureTextWidth = (_font, text) => Array.from(String(text)).length * 8;
 await initRhwp({ module_or_path: wasm });
@@ -118,7 +117,6 @@ async function runHwpPair(before: Uint8Array, after: Uint8Array): Promise<WordCo
   return message.result[0].result;
 }
 
-// --- DOCX: a real 6x4 OOXML table pair through compare.py ---
 const py = await loadPyodide();
 py.globals.set('WORKLAZY_FORMATTING_POLICY_JSON', fs.readFileSync('src/features/word-compare/formatting-policy.json', 'utf8'));
 py.runPython(fs.readFileSync('src/features/word-compare/compare.py', 'utf8'));
@@ -233,7 +231,6 @@ async function runMergedDocxPair(): Promise<WordCompareResult> {
   return compareDocumentModels('병합-before.docx', '병합-after.docx', beforeModel, afterModel, OPTIONS, 'ko') as WordCompareResult;
 }
 
-// --- shared assertions ---
 const REPORT_LABELS = { summaryChanged: 'B6', section: 2, location: 3, before: 6, after: 7, kind: 8 };
 const SOLID_CHANGED_BEFORE = 'FFDCE6FF';
 const SOLID_CHANGED_AFTER = 'FFFFE1DE';

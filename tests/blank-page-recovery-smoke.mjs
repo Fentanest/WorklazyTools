@@ -96,7 +96,7 @@ async function navigate(page, target) {
   await page.evaluate((target) => { history.pushState({}, "", target); window.dispatchEvent(new PopStateEvent("popstate")); }, target);
 }
 async function assertBoundary(page) {
-  // S5 renders the terminal screen in a separate document outside AppShell.
+  // Renders the terminal screen in a separate document outside AppShell.
   await page.waitForURL(/\/error\/$/);
   await page.getByRole("heading", { name: "This tool could not be loaded. Refresh to try again.", exact: true }).waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /RAW_|Worker|worker|chunk|청크|런타임|runtime|Error:|TypeError|stack/);

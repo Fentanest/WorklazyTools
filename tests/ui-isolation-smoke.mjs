@@ -1,8 +1,7 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// W1b drawer isolation: controlled rejection, focusable counts, dynamic
-// removal, disabled changes, nested Escape/Tab, body overflow restore,
-// unmount cleanup, drag/pointer-cancel behavior, and the AppShell drawer's
-// route/resize ownership. Dev-only fixture, never ships.
+// B drawer isolation: controlled rejection, focusable counts, dynamic removal, disabled changes,
+// nested Escape/Tab, body overflow restore, unmount cleanup, drag/pointer-cancel behavior, and the
+// AppShell drawer's route/resize ownership. Dev-only fixture, never ships.
 // Usage: node tests/ui-isolation-smoke.mjs --out out.json
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";

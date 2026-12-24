@@ -2000,7 +2000,7 @@ async function expectBlockedOutput(auditPage, label) {
 }
 
 async function runAuditScenarios() {
-  // Condition 1 (B1) — two files with different blackout ranges.
+  // Two files with different blackout ranges.
   await runAuditScenario("b1", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b1a, auditFixtures.b1b], 2);
     await activateAuditCard(auditPage, "b1-a.mp4");
@@ -2033,7 +2033,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Condition 2 (B2) — trim end per file in a multi-file group.
+  // Trim end per file in a multi-file group.
   await runAuditScenario("b2", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b2a, auditFixtures.b2b], 2);
     await setTrimLaneEnd(auditPage, "b2-a.mp4", 4);
@@ -2052,7 +2052,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Condition 3 (B3) — audio starts 0.578s late; mute 6.5-7.5s without shifting earlier tones.
+  // Audio starts 0.578s late; mute 6.5-7.5s without shifting earlier tones.
   await runAuditScenario("b3", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b3], 1);
     await setAuditEditMode(auditPage, "remove");
@@ -2084,7 +2084,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Condition 4 (B4) — 12 kept segments concatenated with default audioMode=copy.
+  // 12 kept segments concatenated with default audioMode=copy.
   await runAuditScenario("b4", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b4], 1);
     const defaultAudioMode = await auditPage.evaluate(() => (
@@ -2128,7 +2128,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Condition 5 (B5) — switch keep -> remove, undo with Ctrl+Z, export stays at the kept range.
+  // Switch keep -> remove, undo with Ctrl+Z, export stays at the kept range.
   await runAuditScenario("b5", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b5], 1);
     await selectFirstTimelineSegment(auditPage);
@@ -2158,7 +2158,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Condition 6 (B6) — freeze preview canvas has non-black pixels.
+  // Freeze preview canvas has non-black pixels.
   await runAuditScenario("b6", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b6], 1);
     await setAuditEditMode(auditPage, "remove");
@@ -2221,7 +2221,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Condition 7 (B7) — typing "25" into the end input must not clamp after the first digit.
+  // Typing "25" into the end input must not clamp after the first digit.
   await runAuditScenario("b7", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b7], 1);
     await selectFirstTimelineSegment(auditPage);
@@ -2356,7 +2356,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // Re-audit Condition 1 (D1) — short-audio file (8s video / 7.5s audio) merged with second file trimmed to 4s.
+  // Short-audio file (8s video / 7.5s audio) merged with second file trimmed to 4s.
   await runAuditScenario("d1MergeAudioSync", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.d1Short, auditFixtures.d1Trim], 2);
     await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
@@ -2387,7 +2387,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // Re-audit Condition 2 (D2) — single silent file in a 2-file merge + per-file mixed mask styles.
+  // Single silent file in a 2-file merge + per-file mixed mask styles.
   summary.audit.d2MergeSilentAndStyles = {
     silentFirst: await withAuditPage(async (auditPage) => {
       await uploadAuditFiles(auditPage, [auditFixtures.d2a, auditFixtures.d2b], 2);
@@ -2444,7 +2444,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // Re-audit Condition 3 (D3) — GIF and FFmpeg-path MP4 (delayed audio) 2-4s freeze shows 1s scene, not 2s scene.
+  // GIF and FFmpeg-path MP4 (delayed audio) 2-4s freeze shows 1s scene, not 2s scene.
   summary.audit.d3FreezePrevFrame = {
     gif: await withAuditPage(async (auditPage) => {
       await uploadAuditFiles(auditPage, [auditFixtures.d3SteppedDelayed], 1);
@@ -2486,7 +2486,6 @@ async function runAuditScenarios() {
     }),
   };
 
-  // §3 #2 WebM regression — simple convert, ripple cut, and delayed-audio mute all succeed with VP9 + Opus.
   summary.audit.webmSimpleAndDelayed = {
     simpleConvert: await withAuditPage(async (auditPage) => {
       await uploadAuditFiles(auditPage, [auditFixtures.webmMask], 1);
@@ -2548,7 +2547,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // DELTA2 Condition 1 (E1) — untrimmed 4.01s lead file + second file freeze & blackout: zero exposed frames.
+  // Untrimmed 4.01s lead file + second file freeze & blackout: zero exposed frames.
   summary.audit.e1NonIntegerFrameMerge = {
     freeze: await withAuditPage(async (auditPage) => {
       await uploadAuditFiles(auditPage, [auditFixtures.e1Lead401, auditFixtures.e1SecondStepped], 2);
@@ -2592,7 +2591,8 @@ async function runAuditScenarios() {
     }),
   };
 
-  // DELTA2 Condition 2 (E1) — 12 x 1.25s segments in first file + silent second file: full silence through end, intact first-file tail.
+  // 12 x 1.25s segments in first file + silent second file: full silence through end, intact
+  // first-file tail.
   await runAuditScenario("e1TwelveSegmentsSilentSecond", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.e1TwelveLead, auditFixtures.e1SilentSecond], 2);
     await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
@@ -2630,7 +2630,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // DELTA2 Condition 3 (E2) — 150s 44.1kHz source -> WebM (48kHz Opus) + late mute: zero cumulative drift and zero residual sound.
+  // 150s 44.1kHz source -> WebM + late mute: zero cumulative drift and zero residual sound.
   await runAuditScenario("e2Webm441kDrift", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.e2Source441k], 1);
     await setAuditEditMode(auditPage, "remove");
@@ -2672,7 +2672,8 @@ async function runAuditScenarios() {
     };
   });
 
-  // DELTA3 Condition 1 (F1) — long-GOP (-g 240, tone only in deleted 3.2-4.8s) ripple cut 3-5s across MKV, delayed MP4, CRF MP4.
+  // Long-GOP (-g 240, tone only in deleted 3.2-4.8s) ripple cut 3-5s across MKV, delayed MP4, CRF
+  // MP4.
   const verifyF1SilentCutOutput = async (output, label) => {
     const duration = await ffprobeDuration(output.path);
     assert.ok(Math.abs(duration - 6.0) <= 0.15, `${label} duration=${duration} expected ~6.0s`);
@@ -2730,7 +2731,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // DELTA3 Condition 2 (F1) — 1.25s x 12 + 4s file MKV merge must be ~19.2s (not 22.3s).
+  // 1.25s x 12 + 4s file MKV merge must be ~19.2s (not 22.3s).
   await runAuditScenario("f1TwelveSegmentsMkvMerge", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.e1TwelveLead, auditFixtures.e1SilentSecond], 2);
     await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
@@ -2762,7 +2763,8 @@ async function runAuditScenarios() {
     };
   });
 
-  // DELTA3 Condition 3 (F2) — blackout mask before fps= resampling: zero exposed frames in single GIF, merged GIF, and 30+24fps MKV.
+  // Blackout mask before fps= resampling: zero exposed frames in single GIF, merged GIF, and
+  // 30+24fps MKV.
   const verifyF2ZeroExposedFrames = async (output, label) => {
     const frameYs = await measureAllFrameYAvgs(output.path);
     const exposed = frameYs.filter((value) => value >= 80 && value <= 140);
@@ -2833,8 +2835,6 @@ async function runAuditScenarios() {
     }),
   };
 
-  // DELTA4 Condition G1 — one muted input in a default-bitrate merge must keep both files' audio in place
-  // for MP4/MKV outputs and AV1/VP9 MP4 inputs (shared PCM intermediate audio + MKV intermediates).
   const verifyG1ConcatAudio = async (output, { label, duration, mutedStart, mutedDuration, keptWindows, expectedVideoCodec }) => {
     const probe = await ffprobeFile(output.path);
     const video = streamOfType(probe, "video");
@@ -2957,7 +2957,7 @@ async function runAuditScenarios() {
     });
   }
 
-  // E-A — 48kHz 440Hz + 44.1kHz 880Hz copy merge must normalize audio to 48kHz without pitch corruption.
+  // 48kHz 440Hz + 44.1kHz 880Hz copy merge must normalize audio to 48kHz without pitch corruption.
   const verifyToneConcat = async (output, { label, duration, firstHz, secondHz }) => {
     const probe = await ffprobeFile(output.path);
     const video = streamOfType(probe, "video");
@@ -3007,7 +3007,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // E-B — silent first input + audio second input keeps the second audio in every concat path.
+  // Silent first input + audio second input keeps the second audio in every concat path.
   const verifySilentFirstConcat = async (output, { label, secondStart, secondDuration, expectedExtension }) => {
     assert.ok(output.fileName.endsWith(expectedExtension), `${label} filename=${output.fileName}`);
     const probe = await ffprobeFile(output.path);
@@ -3060,7 +3060,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // E-C 1 — browser-can't-decode HEVC still resolves probe dimensions and exports from the UI.
+  // Browser-can't-decode HEVC still resolves probe dimensions and exports from the UI.
   const verifyHevcSingleExport = async (output, { label, expectedExtension, expectedCodec }) => {
     assert.ok(output.fileName.endsWith(expectedExtension), `${label} filename=${output.fileName}`);
     const probe = await ffprobeFile(output.path);
@@ -3096,7 +3096,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // E-C 2 — HEVC streams with different parameter sets cannot be copy-concatenated.
+  // HEVC streams with different parameter sets cannot be copy-concatenated.
   const verifyIncompatibleHevcBlocked = async (auditPage, label) => {
     const message = await expectBlockedOutput(auditPage, label);
     assert.ok(message.includes("원본 복사로 합칠 수 없"), `${label} message=${message}`);
@@ -3118,7 +3118,7 @@ async function runAuditScenarios() {
     }),
   };
 
-  // C3 — HEVC encodes that would require the compatibility engine are blocked before starting.
+  // HEVC encodes that would require the compatibility engine are blocked before starting.
   const verifyHevcEncodeBlocked = async (auditPage, label) => {
     await auditPage.waitForSelector('[data-testid="video-hevc-ffmpeg-blocked"]', { timeout: 10000 });
     const state = await auditPage.evaluate(() => ({

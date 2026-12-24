@@ -1,7 +1,4 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// U0: exercise the mounted AppShell search form -> useToolCatalog -> matcher
-// -> ToolsPage cards. The pre-U0 W2 fixture expected an unmounted combobox
-// and sidebar data attributes; those are not present in baseline 47f0678.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";

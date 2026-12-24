@@ -126,7 +126,6 @@ test('contract revision 2: year-end rows carry a null receipt number and a gener
   assert.equal(validSnapshot({ ...base, history: many }, version), false)
 })
 
-// R0 (ca-ratio plan 2026-10-26): optional holding.quantityAdjustment.
 const adjustment = {
   reportedQuantity: '1000', ratioNumerator: '5', ratioDenominator: '1',
   events: [{ receiptNo: '20260915000123', kind: 'stock-split', priceChangeDate: '2026-10-12', quantityChangeDate: '2026-10-14' }],

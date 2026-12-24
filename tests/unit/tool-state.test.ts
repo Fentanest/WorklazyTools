@@ -27,7 +27,7 @@ function toolStateHooks(): ToolStateTestHooks {
 }
 
 function reset() {
-  // chunkRecovery has no reset hook (N1); its hold test balances to zero.
+  // ChunkRecovery has no reset hook; its hold test balances to zero.
   toolStateHooks().__clearToolStateForTests();
 }
 
@@ -240,7 +240,6 @@ test("a failed perform() restores the consumed one-shot grant", () => {
 test("D4-1 handoff order never leaves both registrations false", () => {
   reset();
   const anyWork: boolean[] = [];
-  // Step 1-3: result held, finish not registered yet.
   setUnsavedWork("pdf-result", {
     hasWork: true,
     kind: "files",
@@ -261,7 +260,6 @@ test("D4-1 handoff order never leaves both registrations false", () => {
   // Organize unmounts on the move; its hook cleanup clears its entry.
   clearUnsavedWork("pdf-organize");
   anyWork.push(hasUnsavedWork());
-  // Step 5: finish registers true directly, before the ack.
   setUnsavedWork("pdf-finish", {
     hasWork: true,
     kind: "files",
@@ -269,7 +267,6 @@ test("D4-1 handoff order never leaves both registrations false", () => {
     safePaths: ["/tools/pdf-editor/finish"],
   });
   anyWork.push(hasUnsavedWork());
-  // Step 6: ack clears only the result registration.
   setUnsavedWork("pdf-result", {
     hasWork: false,
     kind: "files",
@@ -290,7 +287,7 @@ test("chunk hold suspends automatic recovery reloads", () => {
   assert.equal(isAutoReloadHeld(), true);
   // While held, even a chunk failure resolves to no-reload immediately.
   assert.equal(recoverChunkError(new Error("Failed to fetch dynamically imported module: ./x.js")), false);
-  // R1: the held CSS preload branch resolves the same way, without recovery.
+  // The held CSS preload branch resolves the same way, without recovery.
   assert.equal(recoverChunkError(new Error("Unable to preload CSS for /assets/PdfFinishPanel-x.css")), false);
   holdAutoReload();
   release();

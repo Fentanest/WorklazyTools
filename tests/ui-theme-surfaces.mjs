@@ -1,6 +1,6 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// W0 theme surfaces: the same selector must resolve identically across OS
-// brightness levels, and every theme must expose a data-theme root.
+// Theme surfaces: the same selector must resolve identically across OS brightness levels, and
+// every theme must expose a data-theme root.
 // Usage: TEST_BASE_URL=... node tests/ui-theme-surfaces.mjs --matrix tests/ui-theme-surfaces.json --out out.json
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";

@@ -1,6 +1,5 @@
-// W4 dependency termination audit: Base UI and shadcn leave no execution
-// import, CSS import, CLI residue, or package/lock/license trace. CVA stays
-// (N4 keeps class-variance-authority). Static scan only, never ships to dist.
+// Dependency termination audit: Base UI and shadcn leave no execution import, CSS import, CLI
+// residue, or package/lock/license trace. CVA stays. Static scan only, never ships to dist.
 // Usage: node tests/ui-dependency-audit.mjs --out out.json
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";

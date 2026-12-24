@@ -37,7 +37,6 @@ for (const model of selected) {
   if (!(await matches(destination, model))) throw new Error(`Vendored model mismatch: ${model.id}`);
   console.log(`Background model verified: ${model.id} ${model.bytes} bytes ${model.sha256}`);
 }
-// A person-only deployment must not accidentally retain a previously vendored product model.
 if (process.env.BG_REMOVAL_MODELS === 'person') await fs.rm(path.join(root, 'public/vendor/bg-removal/product'), { recursive: true, force: true });
 async function matches(file, expected) {
   try {

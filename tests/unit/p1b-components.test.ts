@@ -63,7 +63,6 @@ test("OperationProgress keeps W-D stage rows, active spinner, percentages, and p
   const progressSource = read("src/components/ui/progress.tsx");
   const consumers = componentFiles.filter((entry) => read(path.join("src/features", entry)).includes("<OperationProgress"));
 
-  // S1 removed two pages; U4-3, U6 and U7 add scoped consumers.
   assert.equal(consumers.length, 18);
   assert.match(source, /entry\.id === activeLogId \|\| Boolean\(entry\.stageKey && entry\.stageKey === activeStageKey\)/);
   assert.match(source, /isCurrent && status === "running" \? LoaderCircle : Circle/);

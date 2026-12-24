@@ -1,4 +1,3 @@
-// U1/U2: real localized home -> task links -> catalog; no production suppliers.
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs/promises";

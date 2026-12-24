@@ -5,7 +5,7 @@ import { loadPyodide } from "pyodide";
 
 // A batch keeps the model fields the tracked generator reads and puts them back once the two-model
 // extraction cache has moved on; the restored entry must equal the extraction (shared facts shared
-// again), serve only the generator, and never stand in for other bytes (plan step F/E).
+// again), serve only the generator, and never stand in for other bytes.
 test("saved tracked fields restore the generator's view of a model and nothing else", { timeout: 120_000 }, async () => {
   Object.assign(globalThis, { worklazyDiffJson: () => "[]", worklazyComparisonManifestJson: () => "{}" });
   const py = await loadPyodide();

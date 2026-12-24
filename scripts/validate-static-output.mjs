@@ -285,10 +285,10 @@ for (const route of routes) {
   for (const marker of required) {
     if (!html.includes(marker)) throw new Error(`${filePath} is missing ${marker}`);
   }
-  // B3: every output HTML carries exactly one robots meta.
+  // Every output HTML carries exactly one robots meta.
   const robotsCount = (html.match(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/g) || []).length;
   if (robotsCount !== 1) throw new Error(`${filePath} must contain exactly one robots meta, found ${robotsCount}.`);
-  // S6 (T5): the shared intro sentence is removed; the page description appears once.
+  // The shared intro sentence is removed; the page description appears once.
   if (html.includes("설치나 로그인 없이 브라우저에서 바로 사용하세요.") || html.includes("Use this tool directly in your browser without installing software or signing in.")) {
     throw new Error(`${filePath} still contains the removed shared intro sentence.`);
   }
@@ -308,8 +308,8 @@ for (const route of routes) {
     if (image.size < 10_000) throw new Error(`${socialPath} is missing or unexpectedly small.`);
   }
   if (["tools/video-studio", "tools/video-studio/trim", "tools/video-studio/merge", "tools/video-studio/extract-audio"].includes(route)) {
-    // Strategy A: Video Studio is a standard public tool page (AdSense/GA allowed)
-    // with no document-scoped COOP/COEP service worker or isolation markers.
+    // Video Studio is a standard public tool page (AdSense/GA allowed) with no document-scoped
+    // COOP/COEP service worker or isolation markers.
     if (html.includes('name="worklazy-video-isolation"') || html.includes('data-worklazy-video-isolation')
       || html.includes("coi-serviceworker.js") || html.includes('name="worklazy-office-isolation"')
       || html.includes('name="worklazy-excel-preserve-isolation"')) {
@@ -341,7 +341,7 @@ for (const route of routes) {
       throw new Error(`${filePath} does not point to its parent canonical ${expectedCanonical}.`);
     }
   }
-  // S7/B1: tool pages carry 2-4 related self-canonical links plus the parent hub link.
+  // Tool pages carry 2-4 related self-canonical links plus the parent hub link.
   if (route.startsWith("tools/")) {
     const fallbackMatch = html.match(/<main class="seo-static-fallback">([\s\S]*?)<\/main>/);
     const fallback = fallbackMatch ? fallbackMatch[1] : "";
@@ -352,7 +352,7 @@ for (const route of routes) {
     for (const href of relatedHrefs) {
       const targetFile = path.join("dist", href.replace(/^\//, ""), "index.html");
       if (!await fs.stat(targetFile).then(() => true, () => false)) throw new Error(`${filePath} links to missing static page ${href}.`);
-      // I4: related targets must pass the comparison publication judgment.
+      // Related targets must pass the comparison publication judgment.
       const targetRoute = href.replace(/^\/ko\/|^\/en\//, "").replace(/\/$/, "");
       if (!isComparisonPathPublished(`/${targetRoute}`)) throw new Error(`${filePath} links to unpublished comparison route ${href}.`);
       if (canonicalParents.has(targetRoute)) throw new Error(`${filePath} links to non-canonical preset ${href}.`);
@@ -393,7 +393,7 @@ for (const language of ["ko", "en"]) {
   }
 }
 
-// S1/S2 check runs after sitemap is loaded (see below).
+// Check runs after sitemap is loaded (see below).
 
 {
   const filePath = path.join("dist", "index.html");
@@ -563,13 +563,14 @@ for (const prefix of ["", "ko", "en"]) {
   }
 }
 
-// S1/S2: sitemap holds only self-canonical public pages; every loc matches its HTML canonical and is not noindex.
+// Sitemap holds only self-canonical public pages; every loc matches its HTML canonical and is not
+// noindex.
 {
   const isSelfCanonical = (route) => !canonicalParents.has(route);
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   const locSet = new Set(locs);
   if (locs.length !== locSet.size) throw new Error("sitemap.xml contains duplicate locations.");
-  // Non-canonical aliases and noindex error must be absent (T4: sitemap:false means assert absence).
+  // Non-canonical aliases and noindex error must be absent.
   for (const alias of canonicalParents.keys()) {
     for (const language of ["ko", "en"]) {
       if (locSet.has(`https://worklazy.net/${language}/${alias}/`)) throw new Error(`sitemap.xml must not contain non-canonical alias ${language}/${alias}.`);
@@ -714,8 +715,8 @@ for (const requiredWorker of ["video.worker-", "video-probe.worker-", "video-zip
     throw new Error(`Video worker is missing from the shared workers path: ${requiredWorker}`);
   }
 }
-// Strategy A: one shared worker bundle and the single-core FFmpeg runtime are shared
-// with Audio Studio. No localized runtime/worker copies or COI worker may ship.
+// One shared worker bundle and the single-core FFmpeg runtime are shared with Audio Studio. No
+// localized runtime/worker copies or COI worker may ship.
 for (const forbidden of [
   "dist/tools/video-studio/runtime",
   "dist/tools/video-studio/coi-serviceworker.js",
@@ -799,16 +800,15 @@ if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"
     const itemLinks = items.map((item) => item.querySelector("link")?.textContent?.trim() ?? "");
     if (itemLinks.some((link) => !link)) throw new Error(`${rssPath} has an item without a link.`);
     if (new Set(itemLinks).size !== itemLinks.length) throw new Error(`${rssPath} has duplicate item links.`);
-    // R2: compare against this language's sitemap loc set, not the whole sitemap.
+    // Compare against this language's sitemap loc set, not the whole sitemap.
     const langLocSet = new Set([...locSet].filter((loc) => loc.startsWith(`https://worklazy.net/${language}/`)));
     for (const link of itemLinks) {
       if (!langLocSet.has(link)) throw new Error(`${rssPath} item ${link} is not in the ${language} sitemap set.`);
     }
     const guids = items.map((item) => item.querySelector("guid")?.textContent?.trim() ?? "");
     if (guids.some((guid, index) => guid !== itemLinks[index])) throw new Error(`${rssPath} guid must equal the canonical item link.`);
-    // R1 (revised): every item carries the real commit date of its page and the
-    // channel lastBuildDate is the newest of them, so the same commit always
-    // produces byte-identical feeds.
+    // Every item carries the real commit date of its page and the channel lastBuildDate is the newest
+    // of them, so the same commit always produces byte-identical feeds.
     const pubDates = items.map((item) => item.querySelector("pubDate")?.textContent?.trim() ?? "");
     if (pubDates.some((date) => !date || Number.isNaN(Date.parse(date)))) throw new Error(`${rssPath} has an item without a valid pubDate.`);
     const epochs = [];
@@ -876,8 +876,8 @@ for (const [language, source] of [["ko", koreanPages], ["en", englishPages]]) {
     const filePath = path.join("dist", language, route, "index.html");
     assertStaticPolicySectionsHtml(await fs.readFile(filePath, "utf8"), { titles, filePath });
   }
-  // D22: the operator address is visible plain text with a mailto: link in the
-  // static fallback (no image, canvas or script obfuscation).
+  // The operator address is visible plain text with a mailto: link in the static fallback (no image,
+  // canvas or script obfuscation).
   const operatorEmail = "lazydevfenta@gmail.com";
   const operatorStart = language === "ko" ? "2026년 8월" : "August 2026";
   const privacyDate = language === "ko" ? "2026년 12월 14일" : "December 14, 2026";
