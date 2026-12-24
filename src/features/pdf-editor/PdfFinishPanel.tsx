@@ -15,222 +15,50 @@ import { useNavigate } from "react-router-dom";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
 import { PDF_FINISH_SAFE_PATHS } from "./pdfUi";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
-import { featureMessage, featureResource } from "../../i18n/featureMessages";
+import { featureResource } from "../../i18n/featureMessages";
 import { localizedPath } from "../../i18n/languages";
-import type { AppLanguage } from "../../i18n/languages";
 import { useAppLanguage } from "../../i18n/routing";
 import { cn } from "../../lib/utils";
 import { PdfThumbnail } from "./PdfThumbnail";
-import { PdfStampOverlay } from "./PdfStampOverlay";
-import { inspectPdf, isPdfDisplayLoadError, isWorkerSetupFailure, releasePdf, renderPdfThumbnail } from "./pdfPreview";
+import { inspectPdf, isWorkerSetupFailure, releasePdf } from "./pdfPreview";
 import { PdfDownloadCard, PdfError, useDownloadResults } from "./pdfUi";
 import {
   finishPdfFiles,
   preflightPdfFiles,
   PdfFinishEngineError,
   type PdfFinishPreflightError,
-  type PdfFinishProgress,
   type PdfFinishOutput,
   type PdfFinishWarningCode,
 } from "./finish/engine.ts";
-import { isThumbnailDisabled, createPageSelection, displayNumber, toggleThumbnailPage, type PageParity, type PageSelectionState } from "./finish/selection.ts";
-import { expandTokens, parseFilenameLimit, applyFilenameLimit } from "./finish/tokens.ts";
+import { isThumbnailDisabled, createPageSelection, toggleThumbnailPage, type PageParity } from "./finish/selection.ts";
+import { parseFilenameLimit } from "./finish/tokens.ts";
 import type { FinishRegion } from "./finish/geometry.ts";
-import { createWatermarkPlacements, type PdfWatermarkSettings, type WatermarkContentKind, type WatermarkLayer, type WatermarkPattern, type WatermarkRegion } from "./finish/watermark.ts";
+import type { PdfWatermarkSettings, WatermarkContentKind, WatermarkLayer, WatermarkPattern, WatermarkRegion } from "./finish/watermark.ts";
 import { commitStamp, createStampHistory, redoStamp, undoStamp, type NormalizedStamp } from "./finish/stamp.ts";
 import type { PdfFormMode, PdfStructureOptions } from "./finish/structure.ts";
 import { DEFAULT_RASTER_DPI, DEFAULT_RASTER_FORMAT, RASTER_DPI_VALUES, type RasterDpi } from "./finish/raster.ts";
 import type { RasterOutputFormat } from "./finish/canvasPolicy.ts";
 import { createLocalId, type PdfFinishPreset, type PdfFinishTab, type PdfPageItem } from "./types";
+import {
+  disposeFinishOutputs,
+  emptySelection,
+  formatFinishWarning,
+  formatPreflightError,
+  implementedTab,
+  initialStamp,
+  inspectionErrorMessage,
+  numericInput,
+  type FinishCopy,
+  type FinishFormState,
+} from "./pdfFinishHelpers.ts";
+import { FinishPreview } from "./PdfFinishPreview.tsx";
 
 type ImplementedFinishTab = PdfFinishTab;
-
-interface FinishFormState {
-  template: string;
-  region: WatermarkRegion;
-  fontSize: string;
-  color: string;
-  margin: string;
-  filenameLimit: string;
-}
 
 interface FinishSource {
   key: string;
   file: File;
   pageCount: number;
-}
-
-type FinishPreviewFormState = Omit<FinishFormState, "fontSize" | "margin" | "filenameLimit"> & {
-  fontSize: number;
-  margin: number;
-  filenamePolicy: { limit: number | null } | undefined;
-};
-
-interface FinishCopy {
-  tabsLabel: string;
-  tabs: Record<ImplementedFinishTab, string>;
-  uploadTitle: string;
-  uploadDescription: string;
-  uploadHint: string;
-  invalidFile: string;
-  inspecting: string;
-  settingsTitle: string;
-  settingsDescription: string;
-  includeDecoration: string;
-  includeShort: string;
-  excludedDraft: string;
-  includeDecorationDescription: string;
-  template: string;
-  templateHelp: string;
-  templateCount: string;
-  templatePlaceholder: Record<ImplementedFinishTab, string>;
-  position: string;
-  regions: Record<WatermarkRegion, string>;
-  fontSize: string;
-  color: string;
-  margin: string;
-  filenameLimit: string;
-  filenameLimitHelp: string;
-  filenameLimitError: string;
-  filenameLimitUnsupported: string;
-  watermark: {
-    contentType: string;
-    text: string;
-    image: string;
-    imageFile: string;
-    imageHint: string;
-    layer: string;
-    background: string;
-    foreground: string;
-    pattern: string;
-    single: string;
-    tile: string;
-    rotation: string;
-    opacity: string;
-    size: string;
-    gap: string;
-    offsetX: string;
-    offsetY: string;
-    riskTitle: string;
-    riskConsent: string;
-    riskConsentDescription: string;
-  };
-  stamp: {
-    noticeTitle: string;
-    noticeDescription: string;
-    settingsTitle: string;
-    settingsDescription: string;
-    imageFile: string;
-    imageHint: string;
-    samePosition: string;
-    historyScope: string;
-    undo: string;
-    redo: string;
-    move: string;
-    resize: string;
-    moveLeft: string;
-    moveRight: string;
-    moveUp: string;
-    moveDown: string;
-    smaller: string;
-    larger: string;
-    previewTitle: string;
-    previewDescription: string;
-    create: string;
-    complete: string;
-  };
-  structure: {
-    title: string;
-    description: string;
-    metadata: string;
-    metadataDescription: string;
-    annotations: string;
-    annotationsDescription: string;
-    attachments: string;
-    attachmentsDescription: string;
-    forms: string;
-    formOptions: Record<PdfFormMode, string>;
-    formResults: Record<PdfFormMode, string>;
-    linkNotice: string;
-    tableTitle: string;
-    structureLabel: string;
-    resultLabel: string;
-    pages: string;
-    outlines: string;
-    destinations: string;
-    embeddedFiles: string;
-    pageLabels: string;
-    viewerPreferences: string;
-    optionalContent: string;
-    taggedStructure: string;
-    xmpMetadata: string;
-    acroForm: string;
-    linkAnnotations: string;
-    markupAnnotations: string;
-    unsupported: string;
-    preserveResult: string;
-    removeResult: string;
-    pagesResult: string;
-    outlinesResult: string;
-    destinationsResult: string;
-    pageLabelsResult: string;
-    viewerPreferencesResult: string;
-    linksResult: string;
-    optionalContentResult: string;
-    taggedStructureResult: string;
-    unsupportedResult: string;
-  };
-  raster: {
-    title: string;
-    description: string;
-    enabled: string;
-    enabledDescription: string;
-    dpi: string;
-    format: string;
-    formats: Record<RasterOutputFormat, string>;
-    lossNotice: string;
-    mobileLimitNotice: string;
-  };
-  numberingTitle: string;
-  startNumber: string;
-  startPage: string;
-  excludeCover: string;
-  excludeCoverDescription: string;
-  pagesTitle: string;
-  pagesDescription: string;
-  pageRange: string;
-  pageRangeExample: string;
-  parity: string;
-  parityOptions: Record<PageParity, string>;
-  selectedPages: string;
-  previewTitle: string;
-  previewDescription: string;
-  previewDisclaimer: string;
-  previewWaiting: string;
-  previewFailed: string;
-  preflightChecking: string;
-  preflightErrors: Record<PdfFinishPreflightError["code"], string>;
-  create: string;
-  creating: string;
-  packing: string;
-  retry: string;
-  cancel: string;
-  canceled: string;
-  partialResultsAvailable: string;
-  backToOrganize: string;
-  suggestionTitle: string;
-  suggestionInsert: string;
-  suggestionHint: string;
-  progressTitle: string;
-  progress: Record<PdfFinishProgress["phase"], string>;
-  complete: string;
-  ready: string;
-  fieldErrors: Record<string, string>;
-  rangeErrors: Record<string, string>;
-  errors: Record<string, string>;
-  warnings: Record<PdfFinishWarningCode, string>;
-  outputFileName: { suffix: string; fallback: string };
-  archiveFileName: string;
 }
 
 const DEFAULT_FORMS: Record<ImplementedFinishTab, FinishFormState> = {
@@ -240,52 +68,8 @@ const DEFAULT_FORMS: Record<ImplementedFinishTab, FinishFormState> = {
   stamp: { template: "", region: "center", fontSize: "10", color: "#34343a", margin: "0", filenameLimit: "" },
 };
 
-function initialStamp(aspect = 2): NormalizedStamp {
-  return { cx: 0.75, cy: 0.78, rw: 0.28, aspect };
-}
-
 const regions: FinishRegion[] = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];
 const watermarkRegions: WatermarkRegion[] = ["top-left", "top-center", "top-right", "center", "bottom-left", "bottom-center", "bottom-right"];
-
-function implementedTab(tab: PdfFinishTab): ImplementedFinishTab {
-  return tab;
-}
-
-function emptySelection(): PageSelectionState {
-  return { totalPages: 0, exactPages: [], parity: "all", rangeText: "", canExecute: false };
-}
-
-function inspectionErrorMessage(reason: unknown, language: AppLanguage, copy: FinishCopy) {
-  if (isPdfDisplayLoadError(reason)) return reason.message;
-  const message = reason instanceof Error ? reason.message : "";
-  const protectedErrors = [
-    "pdf.messages.pdfPreview.encryptedOrPermissionRestrictedPdfsCannotBeEdited",
-    "pdf.messages.pdfPreview.thisPdfIsPasswordProtectedTryAgainWith",
-  ].map((key) => featureMessage(language, key));
-  return protectedErrors.includes(message) ? copy.errors["protected-document"] : copy.errors["unreadable-document"];
-}
-
-function numericInput(value: string) {
-  return value.trim() ? Number(value) : Number.NaN;
-}
-
-function formatPreflightError(copy: FinishCopy, error: PdfFinishPreflightError) {
-  return copy.preflightErrors[error.code]
-    .replace("{{page}}", `${error.physicalPage}`)
-    .replace("{{line}}", `${error.line ?? 1}`)
-    .replace("{{column}}", `${error.column ?? 1}`);
-}
-
-async function disposeFinishOutputs(outputs: readonly PdfFinishOutput[]) {
-  await Promise.allSettled(outputs.map((output) => output.dispose()));
-}
-
-function formatFinishWarning(copy: FinishCopy, warning: PdfFinishWarningCode, embeddedFontOutputCount: number) {
-  if (warning !== "embedded-font") return copy.warnings[warning];
-  return copy.warnings[warning]
-    .replace("{{count}}", `${embeddedFontOutputCount}`)
-    .replace("{{total}}", (embeddedFontOutputCount * 3.8).toFixed(1));
-}
 
 export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHandoffFailed, organizePath, onBackToOrganize }: {
   preset: PdfFinishPreset;
@@ -1209,158 +993,3 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   );
 }
 
-function FinishPreview({ file, pageIndex, language, form, startNumber, startPage, excludeCover, pageCount, copy, lifecycleSignal, onRenderingChange, watermark, stamp, locked }: {
-  file: File;
-  pageIndex: number;
-  language: AppLanguage;
-  form: FinishPreviewFormState;
-  startNumber: number;
-  startPage: number;
-  excludeCover: boolean;
-  pageCount: number;
-  copy: FinishCopy;
-  lifecycleSignal?: AbortSignal;
-  onRenderingChange: (rendering: boolean, owner: object) => void;
-  watermark?: Omit<PdfWatermarkSettings, "region">;
-  stamp?: { image: File; placement: NormalizedStamp; onCommit: (placement: NormalizedStamp) => void };
-  locked: boolean;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [rendering, setRendering] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [dimensions, setDimensions] = useState<{ width: number; height: number; sourceWidth: number; sourceHeight: number } | null>(null);
-  const [imageUrl, setImageUrl] = useState("");
-  const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number } | null>(null);
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const controller = new AbortController();
-    const owner = {};
-    const cancelFromLifecycle = () => controller.abort();
-    lifecycleSignal?.addEventListener("abort", cancelFromLifecycle, { once: true });
-    if (lifecycleSignal?.aborted) controller.abort();
-    setRendering(true);
-    onRenderingChange(true, owner);
-    setFailed(false);
-    setDimensions(null);
-    void renderPdfThumbnail(file, pageIndex, canvas, 520, language, controller.signal)
-      .then((nextDimensions) => {
-        canvas.style.width = "100%";
-        canvas.style.height = "auto";
-        if (!controller.signal.aborted) {
-          setDimensions(nextDimensions);
-          setRendering(false);
-          onRenderingChange(false, owner);
-        }
-      })
-      .catch((reason) => {
-        if (!(reason instanceof DOMException && reason.name === "AbortError")) {
-          if (!controller.signal.aborted) {
-            setFailed(true);
-            setRendering(false);
-            onRenderingChange(false, owner);
-          }
-        }
-      });
-    return () => {
-      lifecycleSignal?.removeEventListener("abort", cancelFromLifecycle);
-      controller.abort();
-      onRenderingChange(false, owner);
-    };
-  }, [file, language, lifecycleSignal, onRenderingChange, pageIndex]);
-  useEffect(() => {
-    const overlayImage = watermark?.image ?? stamp?.image;
-    if (!overlayImage) {
-      setImageUrl("");
-      setImageDimensions(null);
-      return;
-    }
-    const nextUrl = URL.createObjectURL(overlayImage);
-    setImageUrl(nextUrl);
-    return () => URL.revokeObjectURL(nextUrl);
-  }, [stamp?.image, watermark?.image]);
-  useEffect(() => {
-    if (!imageUrl) return;
-    const image = new Image();
-    image.onload = () => setImageDimensions({ width: image.naturalWidth, height: image.naturalHeight });
-    image.onerror = () => setImageDimensions(null);
-    image.src = imageUrl;
-    return () => {
-      image.onload = null;
-      image.onerror = null;
-    };
-  }, [imageUrl]);
-
-  const physicalPage = pageIndex + 1;
-  let page = physicalPage;
-  try { page = displayNumber(physicalPage, startNumber, { startPage, excludeCover }); } catch { /* Invalid fields are reported by the form. */ }
-  const filenameBase = file.name.replace(/\.pdf$/iu, "");
-  const previewFilename = form.filenamePolicy && form.filenamePolicy.limit !== null
-    ? (applyFilenameLimit(filenameBase, form.filenamePolicy.limit) ?? filenameBase)
-    : filenameBase;
-  const overlay = expandTokens(form.template, {
-    page,
-    pages: pageCount,
-    filename: previewFilename,
-    date: new Date(),
-    locale: language === "ko" ? "ko-KR" : "en-US",
-  }).text;
-  const [vertical, horizontal] = form.region === "center" ? ["center", "center"] as const : form.region.split("-") as ["top" | "bottom", "left" | "center" | "right"];
-  const inset = `${Math.min(22, Math.max(3, form.margin / 4))}px`;
-  const positionStyle = {
-    [vertical]: inset,
-    ...(horizontal === "center" ? { left: "50%" } : { [horizontal]: inset }),
-    transform: horizontal === "center" ? "translateX(-50%)" : undefined,
-    color: form.color,
-    fontSize: `${Math.min(24, Math.max(8, form.fontSize))}px`,
-    textAlign: horizontal,
-  } as const;
-  let watermarkPlan: ReturnType<typeof createWatermarkPlacements> | null = null;
-  if (watermark && dimensions) {
-    const { sourceWidth, sourceHeight } = dimensions;
-    const sizePercent = Number.isFinite(watermark.sizePercent) ? Math.min(100, Math.max(1, watermark.sizePercent)) : 60;
-    let objectWidth = Math.max(0, sourceWidth - form.margin * 2) * sizePercent / 100;
-    let objectHeight = 0;
-    if (watermark.content === "image") {
-      if (imageDimensions) {
-        const scale = Math.min(
-          sourceWidth * sizePercent / 100 / imageDimensions.width,
-          sourceHeight * sizePercent / 100 / imageDimensions.height,
-        );
-        objectWidth = imageDimensions.width * scale;
-        objectHeight = imageDimensions.height * scale;
-      }
-    } else {
-      const lineHeight = form.fontSize * 1.2;
-      const regionHeight = form.region === "center" ? sourceHeight - form.margin * 2 : (sourceHeight - form.margin * 2) / 2;
-      const visibleLineCount = Math.min(overlay.split("\n").length, Math.max(0, Math.floor(regionHeight / lineHeight)));
-      if (visibleLineCount > 0) objectHeight = Math.max(lineHeight, (visibleLineCount - 1) * lineHeight + form.fontSize);
-    }
-    if (objectWidth > 0 && objectHeight > 0) {
-      watermarkPlan = createWatermarkPlacements({
-        viewport: { width: sourceWidth, height: sourceHeight, rotation: 0, transform: [1, 0, 0, -1, 0, sourceHeight] },
-        width: objectWidth,
-        height: objectHeight,
-        settings: {
-          ...watermark,
-          region: form.region,
-          rotation: Number.isFinite(watermark.rotation) ? watermark.rotation : 0,
-          gap: Number.isFinite(watermark.gap) ? watermark.gap : 72,
-          offsetX: Number.isFinite(watermark.offsetX) ? watermark.offsetX : 24,
-          offsetY: Number.isFinite(watermark.offsetY) ? watermark.offsetY : 24,
-        },
-        margin: form.margin,
-      });
-    }
-  }
-  const previewPlacements = watermarkPlan?.ok ? watermarkPlan.placements : [];
-  return <div className="relative min-h-72 overflow-hidden rounded-2xl bg-[#e9e9ed] p-2 dark:bg-[#202023]" data-testid="pdf-finish-preview" data-preview-status={rendering ? "rendering" : failed ? "failed" : "ready"}>
-    {(rendering || failed) && <span className="absolute inset-0 grid place-items-center p-4 text-center text-sm font-bold text-muted-foreground">{failed ? copy.previewFailed : copy.previewWaiting}</span>}
-    <div className={cn("relative mx-auto max-w-full", rendering && "invisible")} data-testid="pdf-finish-canvas-area" style={dimensions ? { width: `${dimensions.width}px`, aspectRatio: `${dimensions.width} / ${dimensions.height}`, containerType: "inline-size" } : undefined}>
-      <canvas ref={canvasRef} className="block h-auto w-full bg-white shadow-md" style={{ width: "100%", height: "auto" }} />
-      {!failed && !rendering && stamp && imageUrl && dimensions && <PdfStampOverlay imageUrl={imageUrl} placement={stamp.placement} sourceWidth={dimensions.sourceWidth} sourceHeight={dimensions.sourceHeight} moveLabel={copy.stamp.move} resizeLabel={copy.stamp.resize} disabled={locked} onCommit={stamp.onCommit} />}
-      {!failed && !rendering && watermark && <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="pdf-finish-overlay" data-watermark-pattern={watermark.pattern} data-watermark-layer={watermark.layer} data-placement-count={previewPlacements.length} aria-hidden="true">{dimensions && previewPlacements.map((placement, index) => <div key={`${placement.centerX}-${placement.centerY}-${index}`} className="absolute flex items-end overflow-hidden" data-watermark-placement style={{ left: `${placement.centerX / dimensions.sourceWidth * 100}%`, top: `${placement.centerY / dimensions.sourceHeight * 100}%`, width: `${placement.width / dimensions.sourceWidth * 100}%`, height: `${placement.height / dimensions.sourceHeight * 100}%`, color: form.color, fontSize: `${form.fontSize / dimensions.sourceWidth * 100}cqw`, opacity: Number.isFinite(watermark.opacity) ? watermark.opacity : 0.2, textAlign: horizontal, transform: `translate(-50%, -50%) rotate(${placement.rotation}deg)`, transformOrigin: "center" }}>{watermark.content === "image" ? imageUrl && <img src={imageUrl} alt="" className="block h-full w-full object-contain" /> : <span className="block w-full min-w-0 font-semibold leading-[1.2]">{overlay.split("\n").map((line, lineIndex) => <span key={lineIndex} className="block min-h-[1.2em] overflow-hidden text-ellipsis whitespace-pre">{line || "\u00a0"}</span>)}</span>}</div>)}</div>}
-      {!failed && !rendering && !watermark && !stamp && <span className="pointer-events-none absolute max-w-[60%] whitespace-pre-wrap break-words font-medium leading-[1.2] opacity-90" data-testid="pdf-finish-overlay" aria-hidden="true" style={positionStyle}>{overlay}</span>}
-    </div>
-  </div>;
-}
