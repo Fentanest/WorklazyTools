@@ -706,6 +706,31 @@ function ffprobeJson(path) {
   ], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
 }
 
+function ffprobePackets(path) {
+  const probe = JSON.parse(execFileSync("ffprobe", [
+    "-v", "error", "-show_packets", "-show_data_hash", "md5", "-of", "json", path,
+  ], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
+  const video = [];
+  const audio = [];
+  for (const packet of probe.packets ?? []) {
+    if (packet.codec_type === "video") {
+      video.push(packet.data_hash);
+    } else if (packet.codec_type === "audio") {
+      audio.push({
+        dts: Number(packet.dts_time),
+        hash: packet.data_hash,
+      });
+    }
+  }
+  return { video, audio, audioHashes: audio.map((packet) => packet.hash) };
+}
+
+function audioHashesInRange(audioPackets, startSeconds, endSeconds) {
+  return audioPackets
+    .filter((packet) => packet.dts >= startSeconds - 1e-5 && packet.dts < endSeconds - 1e-5)
+    .map((packet) => packet.hash);
+}
+
 function describeStreams(probe) {
   return {
     streams: probe.streams.map((stream) => ({
@@ -923,6 +948,14 @@ test("videoStream.worker stream-copy preflight and end-to-end MP4 output", async
     const clipA = makeVideo(directory, "clip-a.mp4", { duration: 1.5, color: "red", audioFrequency: 440, keyframeInterval: 15 });
     const clipB = makeVideo(directory, "clip-b.mp4", { duration: 1.5, color: "blue", audioFrequency: 660, keyframeInterval: 15 });
     const wide = makeVideo(directory, "wide.mp4", { duration: 1.5, width: 320, height: 180, keyframeInterval: 15 });
+    const basePackets = ffprobePackets(base.path);
+    const clipAPackets = ffprobePackets(clipA.path);
+    const clipBPackets = ffprobePackets(clipB.path);
+    assert.equal(basePackets.video.length, 90);
+    assert.equal(clipAPackets.video.length, 45);
+    assert.equal(clipBPackets.video.length, 45);
+    assert.notDeepEqual(clipAPackets.video, clipBPackets.video);
+    assert.notDeepEqual(clipAPackets.audioHashes, clipBPackets.audioHashes);
 
     await t.test("preflight accepts compatible single and concat inputs and rejects dimension mismatch", async () => {
       const single = await runStreamWorker(
@@ -1050,6 +1083,11 @@ test("videoStream.worker stream-copy preflight and end-to-end MP4 output", async
       ]);
       assert.ok(summary.streams[1].frames > 0);
       assert.ok(Math.abs(summary.duration - 1.5) <= 0.15, `duration=${summary.duration}`);
+      const outputPackets = ffprobePackets(outputPath);
+      const expectedAudio = audioHashesInRange(basePackets.audio, 0.5, 2.0);
+      assert.ok(expectedAudio.length > 0);
+      assert.deepEqual(outputPackets.video, basePackets.video.slice(15, 60));
+      assert.deepEqual(outputPackets.audioHashes, expectedAudio);
       const metadata = await probeMp4MetadataLightweight(new File([bytes], "trim.mp4", { type: "video/mp4" }));
       assert.ok(metadata);
       assert.equal(metadata.width, 160);
@@ -1073,6 +1111,17 @@ test("videoStream.worker stream-copy preflight and end-to-end MP4 output", async
       assert.deepEqual(summary.streams.map((stream) => [stream.width, stream.height]), [[160, 90], [undefined, undefined]]);
       assert.equal(summary.streams[0].frames, 60);
       assert.ok(Math.abs(summary.duration - 2.0) <= 0.15, `duration=${summary.duration}`);
+      const outputPackets = ffprobePackets(outputPath);
+      const expectedAudio = [
+        ...audioHashesInRange(basePackets.audio, 0, 1.0),
+        ...audioHashesInRange(basePackets.audio, 1.8, 2.8),
+      ];
+      assert.ok(expectedAudio.length > 0);
+      assert.deepEqual(outputPackets.video, [
+        ...basePackets.video.slice(0, 30),
+        ...basePackets.video.slice(54, 84),
+      ]);
+      assert.deepEqual(outputPackets.audioHashes, expectedAudio);
     });
 
     await t.test("start stream-copy merges two source files in order", async () => {
@@ -1089,6 +1138,17 @@ test("videoStream.worker stream-copy preflight and end-to-end MP4 output", async
       assert.deepEqual(summary.streams.map((stream) => [stream.type, stream.codec]), [["video", "h264"], ["audio", "aac"]]);
       assert.equal(summary.streams[0].frames, 90);
       assert.ok(Math.abs(summary.duration - 3.0) <= 0.15, `duration=${summary.duration}`);
+      const outputPackets = ffprobePackets(outputPath);
+      const expectedAudio = [
+        ...audioHashesInRange(clipAPackets.audio, 0, 1.5),
+        ...audioHashesInRange(clipBPackets.audio, 0, 1.5),
+      ];
+      assert.ok(expectedAudio.length > 0);
+      assert.deepEqual(outputPackets.video, [
+        ...clipAPackets.video,
+        ...clipBPackets.video,
+      ]);
+      assert.deepEqual(outputPackets.audioHashes, expectedAudio);
     });
 
     await t.test("start stream-copy audioMode remove drops the audio track", async () => {
@@ -1104,6 +1164,9 @@ test("videoStream.worker stream-copy preflight and end-to-end MP4 output", async
         { type: "video", codec: "h264", width: 160, height: 90, frames: 45 },
       ]);
       assert.ok(Math.abs(summary.duration - 1.5) <= 0.15, `duration=${summary.duration}`);
+      const outputPackets = ffprobePackets(outputPath);
+      assert.deepEqual(outputPackets.video, basePackets.video.slice(0, 45));
+      assert.deepEqual(outputPackets.audioHashes, []);
     });
   } finally {
     rmSync(directory, { recursive: true, force: true });

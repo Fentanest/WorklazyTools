@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import initRhwp, { HwpDocument } from "@rhwp/core";
 import { build } from "esbuild";
 import ExcelJS from "exceljs";
-import { PDFDocument, PDFName } from "pdf-lib";
+import { PDFArray, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream } from "pdf-lib";
 
 import { compareDocumentModels, diffText } from "../../src/features/document-compare/documentComparison.ts";
 import { alignDocumentSequence, normalizeForMatch, textSimilarity } from "../../src/features/document-compare/documentAlignment.ts";
@@ -49,14 +49,19 @@ function toArrayBuffer(value: ArrayBuffer | Uint8Array | Buffer) {
   return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength) as ArrayBuffer;
 }
 
-function pdfFinishInput(file: File, selectionState: ReturnType<typeof selection>, template?: string): PdfFinishEngineInput {
+function pdfFinishInput(
+  file: File,
+  selectionState: ReturnType<typeof selection>,
+  pageNumberTemplate = "P{page}/{pages}",
+  watermarkText = "CONFIDENTIAL",
+): PdfFinishEngineInput {
   return {
     files: [{ key: "main", file, selection: selectionState }],
     options: {
-      template: template ?? "P{page}/{pages}",
-      region: "bottom-right",
-      fontSize: 10,
-      color: "#112233",
+      template: watermarkText,
+      region: "center",
+      fontSize: 28,
+      color: "#c02038",
       margin: 18,
       startNumber: 1,
       startPage: 1,
@@ -73,10 +78,35 @@ function pdfFinishInput(file: File, selectionState: ReturnType<typeof selection>
         offsetX: 12,
         offsetY: 18,
       },
+      textDecorations: [
+        {
+          template: pageNumberTemplate,
+          region: "bottom-right",
+          fontSize: 10,
+          color: "#112233",
+          margin: 18,
+          startNumber: 1,
+          startPage: 1,
+          excludeCover: false,
+        },
+      ],
     },
     locale: "en-US",
     clock: () => new Date(2026, 11, 24, 12),
   };
+}
+
+function decodedPageStreams(document: PDFDocument, pageIndex: number) {
+  const page = document.getPage(pageIndex);
+  const raw = page.node.get(PDFName.of("Contents"));
+  assert.ok(raw);
+  const resolved = document.context.lookup(raw);
+  const entries = resolved instanceof PDFArray ? resolved.asArray() : [raw];
+  return entries.map((entry) => {
+    const stream = document.context.lookup(entry);
+    assert.ok(stream instanceof PDFRawStream);
+    return Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+  });
 }
 
 test("pdf finish selection parses ranges, applies parity and toggles thumbnails", () => {
@@ -133,21 +163,52 @@ test("pdf finish watermark risk inspection and placement geometry", async () => 
 });
 
 test("pdf finish preflight and execution decorate a real three-page PDF with page numbers and text watermark", async () => {
-  const { bytes, file } = await samplePdfFile("quarterly.pdf");
+  const { file } = await samplePdfFile("quarterly.pdf");
   const state = selection(3, "1-3");
-  const input = pdfFinishInput(file, state, "P{page}/{pages} · {filename}");
+  const input = pdfFinishInput(file, state, "P{page}/{pages} · {filename}", "CONFIDENTIAL");
   const preflight = await preflightPdfFiles(input);
   assert.deepEqual(preflight, { errors: [], warnings: [], embeddedFontOutputCount: 0 });
   const [output] = await finishPdfFiles(input);
-  assert.equal(output.fileName, "quarterly-finished.pdf");
-  assert.equal(output.key, "main");
-  assert.deepEqual(output.warnings, []);
-  const outputBytes = await pdfFinishOutputBytes(output);
-  assert.equal(outputBytes.byteLength > bytes.byteLength, true);
-  const decorated = await PDFDocument.load(outputBytes, { updateMetadata: false });
-  assert.equal(decorated.getPageCount(), 3);
-  assert.deepEqual(decorated.getPages().map((page) => [page.getWidth(), page.getHeight()]), [[400, 600], [500, 700], [400, 600]]);
-  await output.dispose();
+  try {
+    assert.equal(output.fileName, "quarterly-finished.pdf");
+    assert.equal(output.key, "main");
+    assert.deepEqual(output.warnings, []);
+    const outputBytes = await pdfFinishOutputBytes(output);
+    const decorated = await PDFDocument.load(outputBytes, { updateMetadata: false });
+    assert.equal(decorated.getPageCount(), 3);
+    assert.deepEqual(decorated.getPages().map((page) => [page.getWidth(), page.getHeight()]), [[400, 600], [500, 700], [400, 600]]);
+    for (let pageIndex = 0; pageIndex < 3; pageIndex += 1) {
+      const streams = decodedPageStreams(decorated, pageIndex);
+      assert.ok(streams.length >= 2, `page ${pageIndex + 1} expected both text decoration and watermark streams`);
+      assert.ok(streams.some((stream) => /\/Watermark[^ ]* Do/u.test(stream)), `page ${pageIndex + 1} missing watermark XObject draw`);
+    }
+    const watermarkForms = decorated.context
+      .enumerateIndirectObjects()
+      .map(([, object]) => object)
+      .filter((object): object is PDFRawStream => object instanceof PDFRawStream && object.dict.get(PDFName.of("Subtype")) === PDFName.of("Form"));
+    assert.ok(watermarkForms.length >= 1);
+    const confidentialHex = Buffer.from("CONFIDENTIAL", "latin1").toString("hex").toLowerCase();
+    assert.ok(
+      watermarkForms.every((form) => Buffer.from(decodePDFRawStream(form).decode()).toString("latin1").toLowerCase().includes(`<${confidentialHex}>`)),
+    );
+
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const task = pdfjs.getDocument({ data: new Uint8Array(outputBytes) });
+    try {
+      const parsed = await task.promise;
+      assert.equal(parsed.numPages, 3);
+      for (let pageNumber = 1; pageNumber <= 3; pageNumber += 1) {
+        const content = await (await parsed.getPage(pageNumber)).getTextContent();
+        const text = content.items.map((item: { str?: string }) => item.str ?? "").join(" ");
+        assert.ok(text.includes("CONFIDENTIAL"), `page ${pageNumber} text missing watermark: ${text}`);
+        assert.ok(text.includes(`P${pageNumber}/3 · quarterly`), `page ${pageNumber} text missing page number: ${text}`);
+      }
+    } finally {
+      await task.destroy();
+    }
+  } finally {
+    await output.dispose();
+  }
 });
 
 test("excel csv import preserves leading zeros and reads real CSV bytes into an ExcelJS workbook", async () => {
