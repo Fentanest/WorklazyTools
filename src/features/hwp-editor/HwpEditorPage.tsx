@@ -1,3 +1,4 @@
+import { downloadBlob } from "../../utils/blobDownload.ts";
 import { ToolIntro } from "../../components/ToolIntro";
 import { hasDocumentHandoff, navigateWithDocumentHandoff, stageDocumentHandoff, takeDocumentHandoff } from "../../app/documentHandoff";
 import { hasAdScriptPresent } from "../../app/adEligibility";
@@ -533,14 +534,6 @@ function copyArrayBuffer(bytes: Uint8Array) {
   return copy.buffer;
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
-}
 
 function normalizeEditorError(error: unknown, t: ProgressTranslate, english: boolean) {
   const message = error instanceof Error ? error.message : String(error);

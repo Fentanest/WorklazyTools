@@ -9,6 +9,7 @@ import { PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
+import { downloadBlob } from "../../utils/blobDownload.ts";
 import { resolveFeatureMessage } from "../../i18n/featureMessages";
 import {
   buildQrSvg,
@@ -808,14 +809,6 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number, 
   }, type, quality));
 }
 
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
-}
 
 function dataUrlToBlob(dataUrl: string) {
   const [header, encoded] = dataUrl.split(",");

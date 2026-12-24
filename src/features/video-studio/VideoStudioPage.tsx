@@ -1,3 +1,4 @@
+import { downloadBlob } from "../../utils/blobDownload.ts";
 import { ToolIntro } from "../../components/ToolIntro";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
@@ -1804,12 +1805,6 @@ function formatTime(seconds: number) {
   const remaining = seconds % 60;
   return `${String(minutes).padStart(2, "0")}:${remaining.toFixed(1).padStart(4, "0")}`;
 }
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  triggerDownloadUrl(url, fileName);
-  window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
-}
-
 function triggerDownloadUrl(url: string, fileName: string) {
   const anchor = document.createElement("a");
   anchor.href = url;

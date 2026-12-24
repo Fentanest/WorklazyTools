@@ -56,9 +56,4 @@ export async function buildFolderManifestXlsx(rows: readonly RowView[], language
   details.columns = HEADERS.map((_, index) => ({ width: index === 1 ? 60 : 18 }));
   return new Blob([await workbook.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
-export function downloadBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url; anchor.download = name; anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+export { downloadBlob } from '../../utils/blobDownload.ts';
