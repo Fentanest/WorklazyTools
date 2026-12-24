@@ -5,7 +5,7 @@ import { documentCapabilities, documentProvenance } from "../document-compare/do
 import initRhwp, { HwpDocument } from "@rhwp/core";
 import rhwpWasmUrl from "@rhwp/core/rhwp_bg.wasm?url";
 
-import type { WordTableCell, WordTableCellBox, WordTableLayout, WordTableLayoutCell } from "../word-compare/types";
+import type { WordTableCell } from "../word-compare/types";
 import {
   compareDocumentModels,
   type ComparisonBlock,
@@ -17,6 +17,42 @@ import type { HwpCompareOptions, HwpWorkerPairResult } from "./hwpWorkerClient";
 import { buildHwpRedline } from "./hwpRedline";
 import { isOutOfMemory, outOfMemoryMessage } from "../document-compare/memoryFailure";
 import { screenResult } from "../document-compare/screenResult";
+import {
+  addressablePath,
+  addressableStep,
+  asStageError,
+  buildWalkNumbering,
+  cleanText,
+  CompareStageError,
+  containerIdentity,
+  includedByOptions,
+  isTableCaption,
+  isUnreadableTablePath,
+  noteGroupKey,
+  paragraphContextIndices,
+  parseRhwpNoteInfo,
+  representativeOffsets,
+  safeJson,
+  stableStringify,
+  stepWithDefinedAddress,
+  storyOfPath,
+  storyStepIndex,
+  StructureReadError,
+  tableIndexKey,
+  type CellPathStep,
+  type ContainerNumbering,
+  type ControlPathStep,
+  type ControlWalkEntry,
+  type TablePathStep,
+  type TableStory,
+} from "./hwpWorkerHelpers.ts";
+import {
+  buildTableLayout,
+  emptyCell,
+  flattenTable,
+  type CellProperties,
+  type TableCellBox,
+} from "./hwpTableLayout.ts";
 
 interface PairPayload {
   beforeName: string;
@@ -42,29 +78,6 @@ interface HwpTable extends ComparisonTable {
   cellsByPos: Record<string, { cellIdx: number; row: number; col: number; rawParagraphs: string[] }>;
 }
 
-/** One step of the rhwp cell path. Table-addressing steps carry only `controlIndex`; cell steps add the cell and paragraph. */
-interface TablePathStep {
-  controlIndex: number;
-  cellIndex?: number;
-  cellParaIndex?: number;
-}
-
-interface CellPathStep {
-  controlIndex: number;
-  cellIndex: number;
-  cellParaIndex: number;
-}
-
-interface TableCellBox {
-  cellIdx: number;
-  row: number;
-  col: number;
-  rowSpan?: number;
-  colSpan?: number;
-}
-
-type TableStory = "body" | "header" | "footer";
-
 interface TableAncestor {
   kind: "table" | "textbox" | "caption";
   tableNumber?: number;
@@ -83,24 +96,6 @@ interface TableReadTarget {
   ancestors: TableAncestor[];
 }
 
-/** One step of the rhwp container walk (`getControlCodes`), which also names the
- * container kind (`area`) that the step addresses. */
-interface ControlPathStep {
-  controlIndex: number;
-  cellIndex?: number;
-  cellParaIndex?: number;
-  area?: string;
-  applyTo?: number;
-}
-
-interface ControlWalkEntry {
-  kind: string;
-  section: number;
-  para: number;
-  path: ControlPathStep[];
-  control?: number;
-}
-
 /** A table found by `readTables`, addressed the same way the container walk
  * addresses it (section, body paragraph, path). */
 interface TableIndexEntry {
@@ -109,11 +104,6 @@ interface TableIndexEntry {
   section: number;
   cells: TableCellBox[];
   table: HwpTable;
-}
-
-interface ContainerNumbering {
-  textBox: Map<string, number>;
-  figureCaption: Map<string, number>;
 }
 
 interface HwpBlock extends ComparisonBlock {
@@ -130,6 +120,8 @@ const worker = self as unknown as DedicatedWorkerGlobalScope;
 let initialization: Promise<unknown> | undefined;
 let currentLanguage: "ko" | "en" = "ko";
 const L = (ko: string, english: string) => currentLanguage === "en" ? english : ko;
+const addressErrorMessage = () => L("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.", "A container address from the document walk could not be read.");
+const noteInfoErrorMessage = () => L("footnote info 응답을 해석하지 못했습니다.", "footnote info response could not be read.");
 
 worker.onmessage = async (event: MessageEvent<{ pairs: PairPayload[]; options: HwpCompareOptions; language?: "ko" | "en" }>) => {
   try {
@@ -224,7 +216,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
       const key = tableIndexKey(entry.section, entry.para, entry.path, entry.control);
       if (key) walkTableStories.set(key, storyOfPath(entry.path));
     }
-    const numbering = buildWalkNumbering(walk, walkTableStories);
+    const numbering = buildWalkNumbering(walk, walkTableStories, "문단 시작");
     const tableRead = readTables(document, walk, options);
     const tables = options.tables ? tableRead.body : [];
 
@@ -318,7 +310,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
         if (story === "body") {
           blocks.push({
             type: "paragraph",
-            nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para,cellPath: addressablePath(path)},
+            nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para,cellPath: addressablePath(path, addressErrorMessage())},
             text: read.text,
             rawText: read.rawText,
             format: read.format,
@@ -398,9 +390,9 @@ function readTables(document: HwpDocument, walk: ControlWalkEntry[], options: Hw
     const tableNumber = counters[story];
     const path: TablePathStep[] = [...entry.path.map((step) => stepWithDefinedAddress(step)), { controlIndex: entry.control }];
     const { cells } = readTableCells(document, entry.section, entry.para, path);
-    const storyStep = entry.path.findIndex((step) => step.area === "header" || step.area === "footer");
+    const storyStep = storyStepIndex(entry.path);
     const containerSteps = storyStep >= 0 ? entry.path.slice(storyStep + 1) : entry.path;
-    const cellPath = containerSteps.length ? containerSteps.map((step) => addressableStep(step)) : undefined;
+    const cellPath = containerSteps.length ? containerSteps.map((step) => addressableStep(step, addressErrorMessage())) : undefined;
     const ancestors = collectTableAncestors(entry, index);
     const table = readTable(document, {
       story,
@@ -468,27 +460,15 @@ function collectTableAncestors(entry: ControlWalkEntry, index: Map<string, Table
   return ancestors;
 }
 
-/** A table below a footnote/endnote step, or below a shape caption, has no
- * public path address; it is skipped with a visible warning instead of reading
- * some other table. */
-function isUnreadableTablePath(entry: ControlWalkEntry, path: ControlPathStep[], tableKeys: Set<string>) {
-  if (path.some((step) => step.area === "footnote" || step.area === "endnote")) return true;
-  return path.some((step, index) => {
-    if (step.area !== "caption" || step.cellIndex !== 65534) return false;
-    const owner = tableIndexKey(entry.section, entry.para, path.slice(0, index), step.controlIndex);
-    return !owner || !tableKeys.has(owner);
-  });
-}
-
 function unreadableTableLabel(document: HwpDocument, entry: ControlWalkEntry) {
   const noteIndex = entry.path.findIndex((step) => step.area === "footnote" || step.area === "endnote");
   if (noteIndex >= 0) {
     const noteStep = entry.path[noteIndex];
     const prefix = entry.path.slice(0, noteIndex);
     const response = prefix.length
-      ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), noteStep.controlIndex)
+      ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, addressErrorMessage())), noteStep.controlIndex)
       : document.getFootnoteInfo(entry.section, entry.para, noteStep.controlIndex);
-    const info = parseRhwpNoteInfo(response);
+    const info = parseRhwpNoteInfo(response, noteInfoErrorMessage());
     const number = info.ok && info.number !== undefined ? ` ${info.number}` : "";
     const kind = noteStep.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
     const inner = entry.path.slice(noteIndex + 1).map((step) => tablePathStepName(step));
@@ -508,12 +488,6 @@ function tablePathStepName(step: ControlPathStep) {
   return step.area ?? L("컨테이너", "container");
 }
 
-function addressableStep(step: ControlPathStep): CellPathStep {
-  if (![step.controlIndex, step.cellIndex, step.cellParaIndex].every((value) => typeof value === "number" && Number.isFinite(value))) {
-    throw new StructureReadError(L("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.", "A container address from the document walk could not be read."));
-  }
-  return { controlIndex: step.controlIndex, cellIndex: step.cellIndex!, cellParaIndex: step.cellParaIndex! };
-}
 function readTable(document: HwpDocument, target: TableReadTarget, index: number): HwpTable {
   const { story, section, parentPara, path, cellPath, ancestors, tableNumber } = target;
   const pathJson = JSON.stringify(path);
@@ -579,184 +553,6 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
   };
 }
 
-interface CellProperties {
-  width?: number;
-  height?: number;
-  isHeader?: boolean;
-  fillType?: string;
-  fillColor?: string;
-}
-
-interface CellBbox {
-  cellIdx?: number;
-  row?: number;
-  col?: number;
-  pageIndex?: number;
-  x?: number;
-  y?: number;
-  w?: number;
-  h?: number;
-}
-
-/** The table's original layout: column widths, row heights, header rows, master cell
- * spans/fills and page-space boxes. A caller that cannot read a fact leaves it out
- * rather than inventing one; a table whose widths cannot be solved reports unit
- * "none" so consumers never treat placeholder 1s as real widths. */
-function buildTableLayout(
-  document: HwpDocument,
-  story: TableStory,
-  section: number,
-  parentPara: number,
-  pathJson: string,
-  cells: TableCellBox[],
-  properties: Map<number, CellProperties>,
-  rowCount: number,
-  colCount: number,
-): WordTableLayout {
-  // rhwp's path-based layout API only resolves body controls; header/footer tables
-  // are flattened to headerFooter text and are never rendered as WordTableComparison,
-  // so their path lookup throws. For those stories keep the layout facts empty instead
-  // of swallowing errors on the body path.
-  const tableProperties = story === "body"
-    ? safeJson<{ repeatHeader?: boolean }>(document.getTablePropertiesByPath(section, parentPara, pathJson), {})
-    : {};
-  const bboxes = story === "body"
-    ? safeJson<CellBbox[]>(document.getTableCellBboxesByPath(section, parentPara, pathJson), [])
-    : [];
-
-  const cellsByRow = new Map<number, TableCellBox[]>();
-  for (const cell of cells) {
-    const row = cellsByRow.get(cell.row);
-    if (row) row.push(cell);
-    else cellsByRow.set(cell.row, [cell]);
-  }
-  let headerByConsecutive = 0;
-  for (let row = 0; row < rowCount; row += 1) {
-    const masters = cellsByRow.get(row);
-    if (!masters || !masters.every((cell) => properties.get(cell.cellIdx)?.isHeader === true)) break;
-    headerByConsecutive += 1;
-  }
-  const headerByRepeat = tableProperties.repeatHeader === true
-    ? Math.min(rowCount, Math.max(1, ...(cellsByRow.get(0) ?? []).map((cell) => cell.rowSpan ?? 1)))
-    : 0;
-  const headerRows = Math.max(headerByRepeat, headerByConsecutive);
-
-  const byCellIndex = new Map(cells.map((cell) => [cell.cellIdx, cell]));
-  const byRowCol = new Map(cells.map((cell) => [`${cell.row}:${cell.col}`, cell]));
-  const boxes: WordTableCellBox[] = [];
-  for (const bbox of bboxes) {
-    // The bbox list restarts `cellIdx` on every page fragment, so an index match is
-    // only valid when its row/col agree; otherwise the fragment's row/col is the address.
-    const indexed = bbox.cellIdx !== undefined ? byCellIndex.get(bbox.cellIdx) : undefined;
-    const master = indexed && indexed.row === bbox.row && indexed.col === bbox.col
-      ? indexed
-      : bbox.row !== undefined && bbox.col !== undefined ? byRowCol.get(`${bbox.row}:${bbox.col}`) : undefined;
-    if (!master) continue;
-    if (![bbox.pageIndex, bbox.x, bbox.y, bbox.w, bbox.h].every((value) => typeof value === "number" && Number.isFinite(value))) continue;
-    boxes.push({ row: master.row, col: master.col, page: bbox.pageIndex!, x: bbox.x!, y: bbox.y!, w: bbox.w!, h: bbox.h! });
-  }
-
-  const rowHeights: number[] = Array.from({ length: rowCount }, () => 0);
-  for (const box of boxes) {
-    if (box.row < 0 || box.row >= rowCount) continue;
-    if ((byRowCol.get(`${box.row}:${box.col}`)?.rowSpan ?? 1) !== 1) continue;
-    if (box.h > rowHeights[box.row]) rowHeights[box.row] = box.h;
-  }
-  const fallbackHeights: number[] = Array.from({ length: rowCount }, () => 0);
-  for (const cell of cells) {
-    if (cell.row < 0 || cell.row >= rowCount || (cell.rowSpan ?? 1) !== 1) continue;
-    const unitHeight = properties.get(cell.cellIdx)?.height;
-    if (typeof unitHeight === "number" && Number.isFinite(unitHeight) && unitHeight > 0) {
-      fallbackHeights[cell.row] = Math.max(fallbackHeights[cell.row], Math.round(unitHeight * (96 / 7200) * 10) / 10);
-    }
-  }
-  for (let row = 0; row < rowCount; row += 1) {
-    if (rowHeights[row] === 0) rowHeights[row] = fallbackHeights[row];
-  }
-
-  const measured = cells.flatMap((cell) => {
-    const width = properties.get(cell.cellIdx)?.width;
-    return typeof width === "number" && Number.isFinite(width) && width > 0 ? [{ col: cell.col, colSpan: cell.colSpan ?? 1, width }] : [];
-  });
-  const solved = solveColumnWidths(measured, colCount);
-  const widthKnown = solved !== undefined && solved.every((width) => Number.isFinite(width) && width > 0);
-  const layoutCells: WordTableLayoutCell[] = cells
-    .map((cell) => {
-      const facts = properties.get(cell.cellIdx);
-      const fill = normalizeFill(facts);
-      const header = facts?.isHeader === true || cell.row < headerRows;
-      return {
-        row: cell.row,
-        col: cell.col,
-        rowSpan: cell.rowSpan ?? 1,
-        colSpan: cell.colSpan ?? 1,
-        ...(fill ? { fill } : {}),
-        ...(header ? { header: true } : {}),
-      };
-    })
-    .sort((left, right) => left.row - right.row || left.col - right.col);
-
-  return {
-    unit: widthKnown ? "hwpunit" : "none",
-    colWidths: widthKnown ? solved! : Array.from({ length: colCount }, () => 1),
-    ...(rowHeights.some((height) => height > 0) ? { rowHeightsPx: rowHeights } : {}),
-    headerRows,
-    cells: layoutCells,
-    ...(boxes.length ? { boxes } : {}),
-  };
-}
-
-function normalizeFill(properties: CellProperties | undefined) {
-  if (!properties || properties.fillType === undefined || properties.fillType === "none") return undefined;
-  const color = properties.fillColor;
-  return typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color) ? color.toUpperCase() : undefined;
-}
-
-/** Solve the boundary array of the table grid from cells whose width is known.
- * Every cell fixes one boundary from the other; gaps between known boundaries are
- * interpolated evenly and a trailing gap is filled with the mean known column width. */
-function solveColumnWidths(cells: Array<{ col: number; colSpan: number; width: number }>, colCount: number) {
-  if (colCount <= 0) return undefined;
-  const boundaries: Array<number | null> = Array.from({ length: colCount + 1 }, () => null);
-  boundaries[0] = 0;
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const cell of cells) {
-      const start = cell.col;
-      const end = cell.col + cell.colSpan;
-      if (start < 0 || end > colCount) continue;
-      if (boundaries[start] !== null && boundaries[end] === null) {
-        boundaries[end] = boundaries[start]! + cell.width;
-        changed = true;
-      } else if (boundaries[end] !== null && boundaries[start] === null) {
-        boundaries[start] = boundaries[end]! - cell.width;
-        changed = true;
-      }
-    }
-  }
-  const known = boundaries.flatMap((value, index) => value !== null ? [index] : []);
-  let mean = 1;
-  if (known.length > 1) {
-    const widths = known.slice(1).map((index, position) => boundaries[index]! - boundaries[known[position]]!).filter((width) => width > 0);
-    if (widths.length) mean = widths.reduce((sum, width) => sum + width, 0) / widths.length;
-  }
-  for (let index = 0; index < boundaries.length; index += 1) {
-    if (boundaries[index] !== null) continue;
-    const left = [...known].reverse().find((candidate) => candidate < index);
-    const right = known.find((candidate) => candidate > index);
-    if (left !== undefined && right !== undefined) {
-      boundaries[index] = boundaries[left]! + (boundaries[right]! - boundaries[left]!) * ((index - left) / (right - left));
-    } else if (left !== undefined) {
-      boundaries[index] = boundaries[left]! + mean * (index - left);
-    } else if (right !== undefined) {
-      boundaries[index] = boundaries[right]! - mean * (right - index);
-    }
-  }
-  const widths = Array.from({ length: colCount }, (_, index) => boundaries[index + 1]! - boundaries[index]!);
-  return widths.every((width) => Number.isFinite(width) && width > 0) ? widths : undefined;
-}
-
 function bodyPageNumber(document: HwpDocument, section: number, para: number): number | undefined {
   try {
     const position = safeJson<{ ok?: boolean; page?: number }>(document.getPageOfPosition(section, para), {});
@@ -815,85 +611,6 @@ function readContainerWalk(document: HwpDocument): ControlWalkEntry[] {
     }
   }
   return entries;
-}
-
-function storyStepIndex(path: ControlPathStep[]) {
-  return path.findIndex((step) => step.area === "header" || step.area === "footer");
-}
-
-/** The story a path belongs to: the first header/footer step anywhere in it,
- * because a header/footer can also sit inside a table cell (`cell>header`). */
-function storyOfPath(path: ControlPathStep[]): TableStory {
-  const index = storyStepIndex(path);
-  if (index < 0) return "body";
-  return path[index].area === "footer" ? "footer" : "header";
-}
-
-function includedByOptions(path: ControlPathStep[], options: HwpCompareOptions) {
-  if (!options.tables && path.some((step) => step.area === "cell")) return false;
-  if (!options.metadata && path.some((step) => step.area === "header" || step.area === "footer" || step.area === "footnote" || step.area === "endnote")) return false;
-  return true;
-}
-
-/** The table address the container walk implies, using only the three address
- * values rhwp's path API keeps (controlIndex, cellIndex, cellParaIndex). */
-function tableIndexKey(section: number, para: number, path: ControlPathStep[], control: number | undefined) {
-  if (typeof control !== "number" || !Number.isFinite(control)) return undefined;
-  const steps: TablePathStep[] = path.map((step) => stepWithDefinedAddress(step));
-  return `${section}|${para}|${JSON.stringify([...steps, { controlIndex: control }])}`;
-}
-
-function stepWithDefinedAddress(step: ControlPathStep): TablePathStep {
-  const value: TablePathStep = { controlIndex: step.controlIndex };
-  if (step.cellIndex !== undefined) value.cellIndex = step.cellIndex;
-  if (step.cellParaIndex !== undefined) value.cellParaIndex = step.cellParaIndex;
-  return value;
-}
-
-function addressablePath(path: ControlPathStep[]): CellPathStep[] {
-  return path.map((step) => {
-    if (![step.controlIndex, step.cellIndex, step.cellParaIndex].every((value) => typeof value === "number" && Number.isFinite(value))) {
-      throw new StructureReadError("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.");
-    }
-    return { controlIndex: step.controlIndex, cellIndex: step.cellIndex!, cellParaIndex: step.cellParaIndex! };
-  });
-}
-
-function containerIdentity(section: number, para: number, path: ControlPathStep[], index: number) {
-  const prefix = path.slice(0, index).map((step) => stepWithDefinedAddress(step));
-  return `${section}|${para}|${JSON.stringify(prefix)}|${path[index].controlIndex}|${path[index].cellIndex ?? 0}`;
-}
-
-function buildWalkNumbering(walk: ControlWalkEntry[], walkTableStories: Map<string, TableStory>): ContainerNumbering {
-  const textBox = new Map<string, number>();
-  const figureCaption = new Map<string, number>();
-  const textBoxCounters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
-  const captionCounters: Record<TableStory, number> = { body: 0, header: 0, footer: 0 };
-  for (const entry of walk) {
-    if (entry.kind !== "문단 시작") continue;
-    const story = storyOfPath(entry.path);
-    entry.path.forEach((step, index) => {
-      if (step.area !== "textBox" && step.area !== "caption") return;
-      const identity = containerIdentity(entry.section, entry.para, entry.path, index);
-      if (step.area === "textBox") {
-        if (textBox.has(identity)) return;
-        textBoxCounters[story] += 1;
-        textBox.set(identity, textBoxCounters[story]);
-        return;
-      }
-      if (figureCaption.has(identity)) return;
-      const ownerKey = tableIndexKey(entry.section, entry.para, entry.path.slice(0, index), step.controlIndex);
-      if (ownerKey && walkTableStories.has(ownerKey)) return; // table captions are numbered by their table
-      captionCounters[story] += 1;
-      figureCaption.set(identity, captionCounters[story]);
-    });
-  }
-  return { textBox, figureCaption };
-}
-
-function isTableCaption(section: number, para: number, path: ControlPathStep[], walkTableStories: Map<string, TableStory>) {
-  const ownerKey = tableIndexKey(section, para, path.slice(0, -1), path[path.length - 1].controlIndex);
-  return Boolean(ownerKey && walkTableStories.has(ownerKey));
 }
 
 function tableCaptionBase(section: number, para: number, path: ControlPathStep[], walkTableStories: Map<string, TableStory>, tableRead: { index: Map<string, TableIndexEntry> }) {
@@ -973,18 +690,6 @@ function containerParagraphLabel(section: number, para: number, path: ControlPat
   return `${headerFooterName(section, storyStep)} ${base}${contextSuffix(section, para, path, indices, numbering, tableRead, walkTableStories, false)}`;
 }
 
-/** Every container step except the paragraph's own container (`exclude`) and the
- * story step, which the location already names. */
-function paragraphContextIndices(path: ControlPathStep[], exclude: number) {
-  const storyIndex = storyStepIndex(path);
-  const indices: number[] = [];
-  for (let index = 0; index < path.length; index += 1) {
-    if (index === exclude || index === storyIndex) continue;
-    indices.push(index);
-  }
-  return indices;
-}
-
 function contextSuffix(section: number, para: number, path: ControlPathStep[], indices: number[], numbering: ContainerNumbering, tableRead: { index: Map<string, TableIndexEntry> }, walkTableStories: Map<string, TableStory>, bodyFallback: boolean) {
   if (!indices.length) {
     if (!bodyFallback) return "";
@@ -994,61 +699,8 @@ function contextSuffix(section: number, para: number, path: ControlPathStep[], i
   return L(` (${names.join(" 안 ")} 안)`, ` (inside ${names.join(" › ")})`);
 }
 
-function noteGroupKey(entry: ControlWalkEntry, path: ControlPathStep[]) {
-  const last = path[path.length - 1];
-  return `${entry.section}|${entry.para}|${JSON.stringify(path.slice(0, -1).map((step) => stepWithDefinedAddress(step)))}|${last.controlIndex}|${last.area}`;
-}
-
-/** rhwp v0.9.2 (and main) `src/document_core/commands/footnote_ops.rs:815-818`
- * `note_info_json` escapes only `\` and `"` in this response and leaves raw
- * control characters (tab U+0009 and friends) inside the JSON strings, so a
- * plain `JSON.parse` fails with "Bad control character in string literal".
- * Repair exactly that known defect, losslessly: only raw U+0000–U+001F inside
- * string literals become \uXXXX; characters outside strings and existing
- * escapes are untouched. Once upstream escapes control characters, remove this
- * and go back to `parseJson`. Do not use it for other rhwp responses. */
-function parseRhwpNoteInfo(response: string) {
-  let repaired = "";
-  let inString = false;
-  for (let index = 0; index < response.length; index += 1) {
-    const char = response[index];
-    if (!inString) {
-      if (char === "\"") inString = true;
-      repaired += char;
-      continue;
-    }
-    if (char === "\\") {
-      // Keep an existing escape pair exactly as it is.
-      repaired += char;
-      if (index + 1 < response.length) {
-        index += 1;
-        repaired += response[index];
-      }
-      continue;
-    }
-    if (char === "\"") {
-      inString = false;
-      repaired += char;
-      continue;
-    }
-    const code = char.charCodeAt(0);
-    if (code <= 0x1f) {
-      repaired += `\\u${code.toString(16).padStart(4, "0")}`;
-      continue;
-    }
-    repaired += char;
-  }
-  let parsed: { ok?: boolean; number?: number; texts?: string[]; paraCount?: number };
-  try {
-    parsed = JSON.parse(repaired) as typeof parsed;
-  } catch {
-    throw new StructureReadError(L("footnote info 응답을 해석하지 못했습니다.", "footnote info response could not be read."));
-  }
-  return parsed;
-}
-
 function readHeaderFooterParagraph(document: HwpDocument, entry: ControlWalkEntry) {
-  const pathJson = JSON.stringify(addressablePath(entry.path));
+  const pathJson = JSON.stringify(addressablePath(entry.path, addressErrorMessage()));
   const length = document.getCellParagraphLengthByPath(entry.section, entry.para, pathJson);
   return cleanText(document.getTextInCellByPath(entry.section, entry.para, pathJson, 0, length));
 }
@@ -1101,9 +753,9 @@ function readNote(document: HwpDocument, entry: ControlWalkEntry, options: HwpCo
   const last = path[path.length - 1];
   const prefix = path.slice(0, -1);
   const response = prefix.length
-    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), last.controlIndex)
+    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, addressErrorMessage())), last.controlIndex)
     : document.getFootnoteInfo(entry.section, entry.para, last.controlIndex);
-  const info = parseRhwpNoteInfo(response);
+  const info = parseRhwpNoteInfo(response, noteInfoErrorMessage());
   if (!info.ok) throw new StructureReadError(L("각주·미주 정보를 읽지 못했습니다.", "Footnote or endnote information could not be read."));
   const text = (info.texts ?? []).map(cleanText).filter(Boolean).join("\n");
   const kind = last.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
@@ -1126,9 +778,9 @@ function unreadableLabel(document: HwpDocument, entry: ControlWalkEntry, path: C
   const noteStep = path[noteIndex];
   const prefix = path.slice(0, noteIndex);
   const response = prefix.length
-    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix)), noteStep.controlIndex)
+    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, addressErrorMessage())), noteStep.controlIndex)
     : document.getFootnoteInfo(entry.section, entry.para, noteStep.controlIndex);
-  const info = parseRhwpNoteInfo(response);
+  const info = parseRhwpNoteInfo(response, noteInfoErrorMessage());
   const number = info.ok && info.number !== undefined ? ` ${info.number}` : "";
   const kind = noteStep.area === "footnote" ? L("각주", "Footnote") : L("미주", "Endnote");
   const inner = path.slice(noteIndex + 1).map((step) => {
@@ -1161,7 +813,7 @@ function readContainerParagraph(document: HwpDocument, entry: ControlWalkEntry, 
       try { formats.push(safeJson(document.getCellProperties(section, para, last.controlIndex, last.cellIndex), {})); } catch {}
     }
   } else {
-    const pathJson = JSON.stringify(addressablePath(path));
+    const pathJson = JSON.stringify(addressablePath(path, addressErrorMessage()));
     length = document.getCellParagraphLengthByPath(section, para, pathJson);
     text = document.getTextInCellByPath(section, para, pathJson, 0, length);
     if (options.formatting) {
@@ -1185,79 +837,12 @@ function bodyFormat(document: HwpDocument, section: number, paragraph: number, l
   return stableStringify(values);
 }
 
-function cleanText(value: string) {
-  return String(value ?? "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffc]/g, "")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function representativeOffsets(length: number) {
-  if (length <= 0) return [];
-  if (length <= 64) return Array.from({ length }, (_, index) => index);
-  return Array.from(new Set(Array.from({ length: 32 }, (_, index) => Math.min(length - 1, Math.round((index / 31) * (length - 1))))));
-}
-
-function stableStringify(value: unknown) {
-  return JSON.stringify(sortValue(value));
-}
-
-function sortValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortValue);
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([left], [right]) => left.localeCompare(right)).map(([key, item]) => [key, sortValue(item)]));
-  return value;
-}
-
-function safeJson<T>(value: string, fallback: T): T {
-  try { return JSON.parse(value) as T; } catch { return fallback; }
-}
-
-function emptyCell(location: string): WordTableCell {
-  return { text: "", format: "", location, segments: [], comments: [] };
-}
-
-function flattenTable(table: HwpTable) {
-  return table.grid.map(rowText).filter(Boolean).join(" | ");
-}
-
-function rowText(row: WordTableCell[]) {
-  return row.map((cell) => cell.text).join("\u241f");
-}
-
 function progress(value: number, message: string) {
   worker.postMessage({ type: "progress", progress: Math.max(0, Math.min(100, Math.round(value))), message });
 }
 
 function yieldToWorker() {
   return new Promise<void>((resolve) => setTimeout(resolve, 0));
-}
-
-type CompareStage = "open" | "structure" | "compare";
-
-class StructureReadError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "StructureReadError";
-  }
-}
-
-class CompareStageError extends Error {
-  readonly stage: CompareStage;
-  readonly file?: string;
-  readonly original: unknown;
-  constructor(stage: CompareStage, file: string | undefined, original: unknown) {
-    super(original instanceof Error ? original.message : String(original ?? ""));
-    this.name = "CompareStageError";
-    this.stage = stage;
-    this.file = file;
-    this.original = original;
-  }
-}
-
-function asStageError(stage: CompareStage, file: string | undefined, error: unknown) {
-  return error instanceof CompareStageError ? error : new CompareStageError(stage, file, error);
 }
 
 function parseJson<T>(value: string, label: string): T {
