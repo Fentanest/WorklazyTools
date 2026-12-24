@@ -1,3 +1,5 @@
+import { isSafeFfmpegOutputSize } from "./videoRouting.ts";
+
 export type VideoParserReasonCode =
   | "NOT_ISO_BMFF"
   | "FRAGMENTED_INPUT"
@@ -52,6 +54,17 @@ export function parserProbeCause(reasonCode: VideoParserReasonCode): VideoProbeC
 
 export function capabilityProbeCause(reasonCode: VideoCapabilityReasonCode): VideoProbeCause {
   return { causeKind: "capability", reasonCode };
+}
+
+export function resolveStreamCopyAudioModeSuggestions(
+  probe: { audioAlternatives?: VideoAudioAlternativeProbes },
+  estimatedOutputBytes: number,
+  safeSize: (bytes: number) => boolean = isSafeFfmpegOutputSize,
+): Array<"remove" | "encode"> {
+  const suggestions: Array<"remove" | "encode"> = [];
+  if (probe.audioAlternatives?.encode?.compatible === true && safeSize(estimatedOutputBytes)) suggestions.push("encode");
+  if (probe.audioAlternatives?.remove?.compatible === true) suggestions.push("remove");
+  return suggestions;
 }
 
 export function resolveVideoAudioAlternatives(

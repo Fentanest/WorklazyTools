@@ -58,6 +58,10 @@ const auditFixtures = {
   g1Av1B: path.join(auditFixtureDirectory, "g1-av1-b.mp4"),
   g1Vp9A: path.join(auditFixtureDirectory, "g1-vp9-a.mp4"),
   g1Vp9B: path.join(auditFixtureDirectory, "g1-vp9-b.mp4"),
+  ea48Tone: path.join(auditFixtureDirectory, "ea-48khz-440.mp4"),
+  ea44Tone: path.join(auditFixtureDirectory, "ea-44khz-880.mp4"),
+  ebSilent: path.join(auditFixtureDirectory, "eb-silent.mp4"),
+  ebTone: path.join(auditFixtureDirectory, "eb-tone.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -148,6 +152,10 @@ try {
   await fs.copyFile(auditFixtures.g1Av1A, auditFixtures.g1Av1B);
   await generateG1VideoCodecFixture(auditFixtures.g1Vp9A, { duration: 3, codec: "vp9" });
   await fs.copyFile(auditFixtures.g1Vp9A, auditFixtures.g1Vp9B);
+  await generateToneFixture(auditFixtures.ea48Tone, { duration: 4, frequency: 440, sampleRate: 48000 });
+  await generateToneFixture(auditFixtures.ea44Tone, { duration: 4, frequency: 880, sampleRate: 44100 });
+  await generateSilentVideoFixture(auditFixtures.ebSilent, { duration: 4 });
+  await generateToneFixture(auditFixtures.ebTone, { duration: 4, frequency: 997, sampleRate: 48000 });
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -1251,6 +1259,34 @@ async function executableVersion(executable) {
   return (await execFileAsync(executable, ["--version"])).stdout.trim();
 }
 
+async function measureToneFrequencyHz(filePath, startSeconds, durationSeconds) {
+  const sampleRate = 48_000;
+  const { stdout } = await execFileAsync("ffmpeg", [
+    "-hide_banner", "-nostats", "-loglevel", "error",
+    "-ss", startSeconds.toFixed(3), "-t", durationSeconds.toFixed(3),
+    "-i", filePath,
+    "-vn", "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1",
+  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
+  const samples = new Float32Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.byteLength / 4));
+  if (samples.length < sampleRate * 0.5) throw new Error(`Not enough decoded audio to measure tone in ${filePath}`);
+  let firstCrossing = -1;
+  let lastCrossing = -1;
+  let crossings = 0;
+  for (let index = 1; index < samples.length; index += 1) {
+    if (samples[index - 1] <= 0 && samples[index] > 0) {
+      const fraction = samples[index] === samples[index - 1]
+        ? 0
+        : -samples[index - 1] / (samples[index] - samples[index - 1]);
+      const time = (index - 1 + fraction) / sampleRate;
+      if (firstCrossing < 0) firstCrossing = time;
+      if (lastCrossing >= 0) crossings += 1;
+      lastCrossing = time;
+    }
+  }
+  if (crossings < 1 || lastCrossing <= firstCrossing) throw new Error(`No tone frequency detected in ${filePath}`);
+  return crossings / (lastCrossing - firstCrossing);
+}
+
 async function generateSimpleFixture(filePath, { duration, width = 320, height = 180, frameRate = 30 }) {
   const args = [
     "-hide_banner", "-loglevel", "error", "-y",
@@ -1404,6 +1440,31 @@ async function generateG1VideoCodecFixture(filePath, { duration = 3, codec = "av
     ...videoArgs,
     "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
     "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateToneFixture(filePath, { duration = 4, frequency = 440, sampleRate = 48000, width = 320, height = 180, frameRate = 30 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
+    "-f", "lavfi", "-i", `sine=frequency=${frequency}:sample_rate=${sampleRate}:duration=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", String(sampleRate), "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function generateSilentVideoFixture(filePath, { duration = 4, width = 320, height = 180, frameRate = 30 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
+    "-an",
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-movflags", "+faststart", filePath,
   ];
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
@@ -2700,4 +2761,107 @@ async function runAuditScenarios() {
       };
     });
   }
+
+  // E-A — 48kHz 440Hz + 44.1kHz 880Hz copy merge must normalize audio to 48kHz without pitch corruption.
+  const verifyToneConcat = async (output, { label, duration, firstHz, secondHz }) => {
+    const probe = await ffprobeFile(output.path);
+    const video = streamOfType(probe, "video");
+    const audio = streamOfType(probe, "audio");
+    assert.equal(video.codec_name, "h264", `${label} video codec=${video.codec_name}`);
+    assert.equal(Number(audio.sample_rate), 48000, `${label} audio sample rate=${audio.sample_rate}`);
+    const durationSeconds = Number(probe.format.duration);
+    assert.ok(Math.abs(durationSeconds - duration) <= 0.2, `${label} duration=${durationSeconds}`);
+    const measuredFirst = await measureToneFrequencyHz(output.path, 0.5, 2.5);
+    const measuredSecond = await measureToneFrequencyHz(output.path, duration / 2 + 0.5, 2.5);
+    assert.ok(Math.abs(measuredFirst - firstHz) <= 12, `${label} first tone=${measuredFirst.toFixed(1)}Hz expected=${firstHz}Hz`);
+    assert.ok(Math.abs(measuredSecond - secondHz) <= 15, `${label} second tone=${measuredSecond.toFixed(1)}Hz expected=${secondHz}Hz`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(durationSeconds.toFixed(3)),
+      videoCodec: video.codec_name,
+      audioCodec: audio.codec_name,
+      audioSampleRate: Number(audio.sample_rate),
+      firstToneHz: Number(measuredFirst.toFixed(1)),
+      secondToneHz: Number(measuredSecond.toFixed(1)),
+    };
+  };
+  summary.audit.eaMixedSampleRateConcat = {
+    mkvCopy: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ea48Tone, auditFixtures.ea44Tone], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".mkv"), `ea mkv filename=${downloads[0].fileName}`);
+      return await verifyToneConcat(downloads[0], { label: "ea-mkv-copy", duration: 8, firstHz: 440, secondHz: 880 });
+    }),
+    mp4ConvertAndKeep: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ea48Tone, auditFixtures.ea44Tone], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await clickElement(auditPage, '[data-testid="video-output-actions"] button');
+      const suggestion = await auditPage.waitForSelector(".video-audio-mode-suggestion", { timeout: 60_000 });
+      const suggestionText = await suggestion.evaluate((element) => element.textContent ?? "");
+      assert.ok(suggestionText.includes("음향 변환") || suggestionText.includes("conversion"), `ea suggestion=${suggestionText}`);
+      const encodeButton = await auditPage.waitForSelector('[data-testid="video-audio-encode-suggestion"]', { timeout: 10_000 });
+      assert.ok(encodeButton, "ea encode suggestion button missing");
+      await clickElement(auditPage, '[data-testid="video-audio-encode-suggestion"]');
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      assert.ok(downloads[0].fileName.endsWith(".mp4"), `ea mp4 filename=${downloads[0].fileName}`);
+      return await verifyToneConcat(downloads[0], { label: "ea-mp4-encode", duration: 8, firstHz: 440, secondHz: 880 });
+    }),
+  };
+
+  // E-B — silent first input + audio second input keeps the second audio in every concat path.
+  const verifySilentFirstConcat = async (output, { label, secondStart, secondDuration, expectedExtension }) => {
+    assert.ok(output.fileName.endsWith(expectedExtension), `${label} filename=${output.fileName}`);
+    const probe = await ffprobeFile(output.path);
+    const video = streamOfType(probe, "video");
+    const audio = streamOfType(probe, "audio");
+    assert.equal(video.codec_name, "h264", `${label} video codec=${video.codec_name}`);
+    assert.equal(audio.codec_name, "aac", `${label} audio codec=${audio.codec_name}`);
+    const durationSeconds = Number(probe.format.duration);
+    assert.ok(Math.abs(durationSeconds - 8) <= 0.2, `${label} duration=${durationSeconds}`);
+    const firstSilenceDb = await measureAudioDb(output.path, 0.5, 2.5);
+    const secondToneDb = await measureAudioDb(output.path, secondStart, secondDuration);
+    assert.ok(firstSilenceDb <= -55, `${label} first segment audio dB=${firstSilenceDb}`);
+    assert.ok(secondToneDb > -30, `${label} second segment audio missing dB=${secondToneDb}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number(durationSeconds.toFixed(3)),
+      videoCodec: video.codec_name,
+      audioCodec: audio.codec_name,
+      audioSampleRate: Number(audio.sample_rate),
+      firstSilenceDb,
+      secondToneDb,
+    };
+  };
+  summary.audit.ebSilentFirstConcat = {
+    crfMp4: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ebSilent, auditFixtures.ebTone], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await auditPage.select(".video-bitrate-control select", "0");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      return await verifySilentFirstConcat(downloads[0], { label: "eb-crf-mp4", secondStart: 4.5, secondDuration: 2.5, expectedExtension: ".mp4" });
+    }),
+    mkvCopy: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ebSilent, auditFixtures.ebTone], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await auditPage.select('[data-testid="video-output-format"] select', "mkv");
+      await sleep(100);
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      return await verifySilentFirstConcat(downloads[0], { label: "eb-mkv-copy", secondStart: 4.5, secondDuration: 2.5, expectedExtension: ".mkv" });
+    }),
+    mp4ConvertAndKeep: await withAuditPage(async (auditPage) => {
+      await uploadAuditFiles(auditPage, [auditFixtures.ebSilent, auditFixtures.ebTone], 2);
+      await clickElement(auditPage, '[data-testid="video-group"] [data-tg-value="concat"]');
+      await clickElement(auditPage, '[data-testid="video-output-actions"] button');
+      await auditPage.waitForSelector(".video-audio-mode-suggestion", { timeout: 60_000 });
+      await clickElement(auditPage, '[data-testid="video-audio-encode-suggestion"]');
+      const downloads = await clickOutputAndDownload(auditPage, 1);
+      return await verifySilentFirstConcat(downloads[0], { label: "eb-mp4-encode", secondStart: 4.5, secondDuration: 2.5, expectedExtension: ".mp4" });
+    }),
+  };
 }

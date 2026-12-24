@@ -29,7 +29,7 @@ import { runFfmpegVideoTask } from "./videoWorkerClient";
 import type { VideoStreamCopyReasonCode } from "./videoStreamCopy";
 import type { VideoWebCodecsReasonCode } from "./videoWebCodecs";
 import type { VideoHybridReasonCode } from "./videoWebCodecs";
-import { parserProbeCause, resolveVideoAudioAlternatives, type VideoProbeCause } from "./videoProbe";
+import { parserProbeCause, resolveStreamCopyAudioModeSuggestions, resolveVideoAudioAlternatives, type VideoProbeCause } from "./videoProbe";
 import { runHybridAudioFfmpeg } from "./videoHybridAudioClient";
 import { estimateHybridAudioBytes, parseHybridAudioBitrate } from "./videoHybridAudio";
 import { estimateVideoJobDuration, estimateVideoJobOutputBytes, taskForVideoJob } from "./videoOutputEstimate";
@@ -112,7 +112,7 @@ export async function preflightVideoProcessingRoutes(
       streamCopyCompatible = probe.compatible;
       routeInput.codec = probe.codec ?? routeInput.codec;
       if (!probe.compatible && jobTask.audioMode === "copy") {
-        if (probe.audioAlternatives?.remove?.compatible) audioModeSuggestions.push("remove");
+        audioModeSuggestions.push(...resolveStreamCopyAudioModeSuggestions(probe, estimatedOutputBytes));
       }
     }
     if (decision.reasonCode === "WEBCODECS_PENDING") {

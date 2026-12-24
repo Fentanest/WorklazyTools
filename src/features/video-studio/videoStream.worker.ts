@@ -1401,13 +1401,18 @@ async function inspectJob(job: VideoStreamJobDescriptor, audioMode: VideoAudioMo
       inputs.push(await parseInputCached(job.inputs[index].fileId, files[index], "stream-copy", audioMode, undefined, signal));
     }
     const removeCompatible = compareVideoStreamInputProfiles(inputs.map((input) => input.profile), false);
+    const anyHasAudio = inputs.some((input) => Boolean(input.audio || input.audioReasonCode || input.sourceAudio));
+    const removeAlternative = { remove: { compatible: removeCompatible } };
+    const audioAlternatives = audioMode === "copy" && removeCompatible && anyHasAudio
+      ? { ...removeAlternative, encode: { compatible: true } }
+      : removeAlternative;
     const audioReasonCode = audioMode === "copy" ? inputs.find((input) => input.audioReasonCode)?.audioReasonCode : undefined;
     if (audioReasonCode) {
       return {
         compatible: false,
         reasonCode: audioReasonCode,
         cause: parserProbeCause(audioReasonCode),
-        audioAlternatives: { remove: { compatible: removeCompatible } },
+        audioAlternatives,
       };
     }
     if (!compareVideoStreamInputProfiles(inputs.map((input) => input.profile), audioMode === "copy")) {
@@ -1415,7 +1420,7 @@ async function inspectJob(job: VideoStreamJobDescriptor, audioMode: VideoAudioMo
         compatible: false,
         reasonCode: "CONCAT_TRACK_MISMATCH",
         cause: parserProbeCause("CONCAT_TRACK_MISMATCH"),
-        audioAlternatives: audioMode === "copy" ? { remove: { compatible: removeCompatible } } : undefined,
+        audioAlternatives,
       };
     }
     return {
