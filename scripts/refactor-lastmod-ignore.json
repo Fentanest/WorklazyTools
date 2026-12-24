@@ -1,5 +1,31 @@
 {
   "schemaVersion": 1,
   "description": "Behavior-preserving refactor/comment commits excluded from route lastmod calculation.",
-  "ignoredCommits": []
+  "ignoredCommits": [
+    {
+      "sha": "a2ad3f462a65cdf114b9122dd5f8e60fc85a0835",
+      "wave": "R1-C",
+      "note": "Behavior-preserving comment cleanup (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "645ffceb93990dfde44620ebd4df51086e9b6802",
+      "wave": "R1-C",
+      "note": "Behavior-preserving comment cleanup (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "4ffd4f3f4879df74a99364e639ed5605c3f8894e",
+      "wave": "R1-C",
+      "note": "Behavior-preserving comment cleanup (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "2e71a58f1015da37fa372e6ea6f55d60a70e5470",
+      "wave": "R1-C",
+      "note": "Behavior-preserving comment cleanup (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "fd6580867d7806f80d145680c49aefde87a6c1f1",
+      "wave": "R1-C",
+      "note": "Behavior-preserving comment cleanup (Opus 5.6 PASS)"
+    }
+  ]
 }
