@@ -26,6 +26,26 @@
       "sha": "fd6580867d7806f80d145680c49aefde87a6c1f1",
       "wave": "R1-C",
       "note": "Behavior-preserving comment cleanup (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "370ee2d5f244787aeb1091e4b34135a5acb85ae5",
+      "wave": "R2",
+      "note": "Behavior-preserving shared helper and type boundary refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "caeb4648035d35781b2280486a80bf98117cdf64",
+      "wave": "R2",
+      "note": "Behavior-preserving shared helper and type boundary refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "ad70ac1a3a7ffdb580851bcd289307f71f995a6a",
+      "wave": "R2",
+      "note": "Behavior-preserving shared helper and type boundary refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "0591c6f3402e0a841b57ed9715e99ee2811910cd",
+      "wave": "R2",
+      "note": "Behavior-preserving shared helper and type boundary refactor (Opus 5.6 PASS)"
     }
   ]
 }
