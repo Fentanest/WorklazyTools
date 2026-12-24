@@ -461,7 +461,7 @@ const legacyFileReceivers = [
 ];
 const newFileReceivers = [
   "text-tools", "text-merger", "text-compare", "text-formatter", "data-converter", "audio-studio",
-  "folder-compare", "document-markdown",
+  "video-studio", "folder-compare", "document-markdown",
 ];
 const registeredTextReceivers = ["text-tools-text", "text-compare-text"] as const;
 
@@ -487,6 +487,8 @@ test("new file receivers enforce count limits and deliver text-compare pairs in 
   assert.equal(validateHandoff(input({ receiverId: "text-merger", entryPath: "/tools/text-tools", files: Array(51).fill(before), origin: "user-input" })), "count");
   assert.equal(validateHandoff(input({ receiverId: "document-markdown", entryPath: "/tools/document-markdown", files: Array(20).fill(new File(["x"], "a.pdf")), origin: "user-input" })), null);
   assert.equal(validateHandoff(input({ receiverId: "document-markdown", entryPath: "/tools/document-markdown", files: Array(21).fill(new File(["x"], "a.pdf")), origin: "user-input" })), "count");
+  assert.equal(validateHandoff(input({ receiverId: "video-studio", entryPath: "/tools/video-studio", files: Array(50).fill(new File(["x"], "clip.mp4")), origin: "user-input" })), null);
+  assert.equal(validateHandoff(input({ receiverId: "video-studio", entryPath: "/tools/video-studio", files: Array(51).fill(new File(["x"], "clip.mp4")), origin: "user-input" })), "count");
   const token = stageHandoff(pair);
   const entry = claimHandoff(token, "text-compare", "/tools/text-compare")!;
   const record = deliverHandoff(entry, "/ko/tools/text-compare", "text-compare-pair", { kind: "selection", receive: request => accepted(request.files) });
@@ -537,7 +539,7 @@ test("registered text receivers validate, enforce size limits, deliver accepted 
 
 test("registered file receiver definitions remain file-only and their file paths/tabs validate", () => {
   assert.equal(legacyFileReceivers.length, 16);
-  assert.equal(newFileReceivers.length, 8);
+  assert.equal(newFileReceivers.length, 9);
   assert.deepEqual(Object.keys(fileAccepts).sort(), [...legacyFileReceivers, ...newFileReceivers, ...registeredTextReceivers].sort());
   for (const id of [...legacyFileReceivers, ...newFileReceivers]) {
     const definition = fileAccepts[id as keyof typeof fileAccepts] as HandoffReceiverDefinition;

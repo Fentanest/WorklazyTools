@@ -6,7 +6,7 @@
     "viewLabel": "Tool view",
     "listView": "List",
     "gridView": "Cards",
-    "fromOptions": {"pdf": "PDF", "image": "Images", "spreadsheet": "Spreadsheets", "document": "Documents", "hwp": "Hangul", "text": "Text", "audio": "Audio"},
+    "fromOptions": {"pdf": "PDF", "image": "Images", "spreadsheet": "Spreadsheets", "document": "Documents", "hwp": "Hangul", "text": "Text", "audio": "Audio", "video": "Video"},
     "doOptions": {"cut": "Cut or extract", "merge": "Merge", "convert": "Convert", "clean": "Clean", "compare": "Compare", "protect": "Protect", "create": "Create"},
     "eyebrow": "ALL TOOLS",
     "title": "All tools",

@@ -111,37 +111,12 @@ async function start(request: StartRequest) {
 }
 
 async function loadFfmpeg() {
-  let instance = new FFmpeg();
+  const instance = new FFmpeg();
   const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, scope.location.origin, scope.location.pathname);
-  try {
-    await instance.load({
-      coreURL: runtimeUrls.primary.singleCoreURL,
-      wasmURL: runtimeUrls.primary.singleWasmURL,
-      classWorkerURL: runtimeUrls.primary.classWorkerURL,
-    });
-    return instance;
-  } catch {
-    instance.terminate();
-    instance = new FFmpeg();
-  }
-  if (scope.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined" && scope.navigator.hardwareConcurrency > 1) {
-    try {
-      await instance.load({
-        coreURL: runtimeUrls.legacy.multiCoreURL,
-        wasmURL: runtimeUrls.legacy.multiWasmURL,
-        workerURL: runtimeUrls.legacy.multiWorkerURL,
-        classWorkerURL: runtimeUrls.legacy.classWorkerURL,
-      });
-      return instance;
-    } catch {
-      instance.terminate();
-      instance = new FFmpeg();
-    }
-  }
   await instance.load({
-    coreURL: runtimeUrls.legacy.singleCoreURL,
-    wasmURL: runtimeUrls.legacy.singleWasmURL,
-    classWorkerURL: runtimeUrls.legacy.classWorkerURL,
+    coreURL: runtimeUrls.singleCoreURL,
+    wasmURL: runtimeUrls.singleWasmURL,
+    classWorkerURL: runtimeUrls.classWorkerURL,
   });
   return instance;
 }

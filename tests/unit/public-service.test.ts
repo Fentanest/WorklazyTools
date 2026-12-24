@@ -70,16 +70,15 @@ test("analytics metadata accepts only known routes and fixed parameters", () => 
   assert.equal(isKnownPublicPath("/tools/unknown-tool"), false);
 });
 
-test("Video Studio is a standard public tool with ads and analytics by default", () => {
-  assert.equal(VIDEO_STUDIO_PUBLIC, true);
+test("Video Studio follows its publication flag for routes, readiness and analytics", () => {
   for (const route of [
     "/ko/tools/video-studio/", "/en/tools/video-studio/",
     "/ko/tools/video-studio/trim/", "/en/tools/video-studio/merge/",
     "/ko/tools/video-studio/extract-audio/",
   ]) {
-    assert.equal(isVideoUnavailablePath(route), false, route);
-    assert.equal(documentReadiness(route, noMarkers, false), "ready", route);
-    assert.ok(safeAnalyticsPage(route), route);
+    assert.equal(isVideoUnavailablePath(route), !VIDEO_STUDIO_PUBLIC, route);
+    assert.equal(documentReadiness(route, noMarkers, false), VIDEO_STUDIO_PUBLIC ? "ready" : "unavailable", route);
+    assert.equal(safeAnalyticsPage(route) !== null, VIDEO_STUDIO_PUBLIC, route);
   }
   assert.equal(documentReadiness("/ko/tools/video-studio/unknown/", noMarkers, false), "unavailable");
   assert.equal(safeAnalyticsPage("/ko/video-studio/other/"), null);

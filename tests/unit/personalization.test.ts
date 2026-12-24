@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPersonalizationStore, PERSONALIZATION_KEYS as keys, toolIdForPersonalization } from "../../src/app/personalization.ts";
 import { tools } from "../../src/app/toolRegistry.ts";
+import { VIDEO_STUDIO_PUBLIC } from "../../src/app/publicService.ts";
 
 function fixture(seed: Record<string, string> = {}) {
   const values = new Map(Object.entries(seed));
@@ -87,7 +88,7 @@ test("route matching uses segment boundaries and maps nested tool screens to cat
   assert.equal(toolIdForPersonalization('/tools/pdf-editor/stamp/'), 'pdf-editor');
   assert.equal(toolIdForPersonalization('/tools/excel-merger/xls-preserve'), 'excel-merger');
   for (const route of ['/', '/privacy', '/tools', '/tools/pdf-editor-secret', '/tools/video-studio-secret']) assert.equal(toolIdForPersonalization(route), undefined);
-  assert.equal(toolIdForPersonalization('/tools/video-studio'), 'video-studio');
+  assert.equal(toolIdForPersonalization('/tools/video-studio'), VIDEO_STUDIO_PUBLIC ? 'video-studio' : undefined);
 });
 
 test("writes merge remote visits and favorites before queued storage events refresh snapshots", () => {

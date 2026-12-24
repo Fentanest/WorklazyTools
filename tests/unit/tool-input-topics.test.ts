@@ -12,6 +12,7 @@ const expected: Record<string, string[]> = {
   hwp: ["hwp-editor", "document-compare", "pdf-converter"],
   text: ["text-compare", "text-tools", "text-formatter", "data-converter", "qr-studio"],
   audio: ["audio-studio"],
+  video: ["video-studio"],
 };
 
 for (const topic of toolFilterValues.from) test(`catalog ${topic} topic retains exactly the existing tool set`, () => {

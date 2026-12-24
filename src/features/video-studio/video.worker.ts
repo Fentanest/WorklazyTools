@@ -162,43 +162,18 @@ async function processRequest(request: VideoWorkerStartRequest) {
     validateRequest(request);
     progress(3, featureMessage(currentLanguage, "video.messages.video.loadingTheVideoEngineTheFirstRunMay"));
     const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
-    const multiThreadCandidate = worker.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined" && worker.navigator.hardwareConcurrency > 1;
-    let multiThreaded = false;
     try {
       await ffmpeg.load({
-        coreURL: runtimeUrls.primary.singleCoreURL,
-        wasmURL: runtimeUrls.primary.singleWasmURL,
-        classWorkerURL: runtimeUrls.primary.classWorkerURL,
+        coreURL: runtimeUrls.singleCoreURL,
+        wasmURL: runtimeUrls.singleWasmURL,
+        classWorkerURL: runtimeUrls.classWorkerURL,
       });
     } catch {
       ffmpeg.terminate();
-      ffmpeg = createFfmpeg();
-      progress(7, featureMessage(currentLanguage, "video.messages.video.multiThreadStartupFailedSwitchingToCompatibilityMode"));
-      let loadedLegacy = false;
-      if (multiThreadCandidate) {
-        try {
-          await ffmpeg.load({
-            coreURL: runtimeUrls.legacy.multiCoreURL,
-            wasmURL: runtimeUrls.legacy.multiWasmURL,
-            workerURL: runtimeUrls.legacy.multiWorkerURL,
-            classWorkerURL: runtimeUrls.legacy.classWorkerURL,
-          });
-          multiThreaded = true;
-          loadedLegacy = true;
-        } catch {
-          ffmpeg.terminate();
-          ffmpeg = createFfmpeg();
-        }
-      }
-      if (!loadedLegacy) {
-        await ffmpeg.load({
-          coreURL: runtimeUrls.legacy.singleCoreURL,
-          wasmURL: runtimeUrls.legacy.singleWasmURL,
-          classWorkerURL: runtimeUrls.legacy.classWorkerURL,
-        });
-      }
+      ffmpeg = undefined;
+      throw new UserFacingVideoError(featureMessage(currentLanguage, "video.messages.video.unableToLoadVideoEngine"));
     }
-    progress(20, featureMessage(currentLanguage, "video.messages.video.engineReadyPreparingGroupOutputs", { p0: featureMessage(currentLanguage, multiThreaded ? "video.messages.video.engineMultiThreaded" : "video.messages.video.engineSingleThreaded") }));
+    progress(20, featureMessage(currentLanguage, "video.messages.video.engineReadyPreparingGroupOutputs", { p0: featureMessage(currentLanguage, "video.messages.video.engineSingleThreaded") }));
 
     const jobDurations = request.jobs.map(jobDuration);
     const totalJobDuration = jobDurations.reduce((sum, duration) => sum + duration, 0);
@@ -208,7 +183,7 @@ async function processRequest(request: VideoWorkerStartRequest) {
       const jobTask = taskForVideoJob(request.task, job as unknown as VideoOutputJob);
       const jobStart = 23 + (completedJobDuration / totalJobDuration) * 67;
       const jobEnd = 23 + ((completedJobDuration + jobDurations[jobIndex]) / totalJobDuration) * 67;
-      const result = await processJob(ffmpeg, job, jobTask, jobIndex, temporaryFiles, mountedDirectories, multiThreaded, (ratioStart, ratioEnd, duration, label) => {
+      const result = await processJob(ffmpeg, job, jobTask, jobIndex, temporaryFiles, mountedDirectories, (ratioStart, ratioEnd, duration, label) => {
         progressStage = createProgressStage(
           jobStart + (jobEnd - jobStart) * ratioStart,
           jobStart + (jobEnd - jobStart) * ratioEnd,
@@ -263,7 +238,6 @@ async function processJob(
   jobIndex: number,
   temporaryFiles: Set<string>,
   mountedDirectories: Set<string>,
-  multiThreaded: boolean,
   setStage: (start: number, end: number, duration: number, label: string) => void,
 ) {
   const inputNames: string[] = [];
@@ -301,7 +275,7 @@ async function processJob(
       const outputName = createVideoOutputName(job.name || input.fileName, task, false, currentFileLabels);
       temporaryFiles.add(outputName);
       setStage(0.08, 0.92, input.end - input.start, featureMessage(currentLanguage, "video.messages.video.jobTask", { p0: job.name, p1: describeTask(task) }));
-      const exitCode = await ffmpeg.exec(createSingleArguments(input, inputNames[0], outputName, task, multiThreaded));
+      const exitCode = await ffmpeg.exec(createSingleArguments(input, inputNames[0], outputName, task));
       if (exitCode !== 0) throw new Error(processingFailureMessage(job.name, task));
       const bytes = await readBytes(ffmpeg, outputName);
       return { name: outputName, bytes };
@@ -317,7 +291,7 @@ async function processJob(
       return { name: outputName, bytes };
     }
 
-    return await processConcatJob(ffmpeg, job, task, jobIndex, inputNames, mountedInputFiles, temporaryFiles, multiThreaded, setStage);
+    return await processConcatJob(ffmpeg, job, task, jobIndex, inputNames, mountedInputFiles, temporaryFiles, setStage);
   } finally {
     for (const name of [...temporaryFiles]) {
       if (existingTemporaryFiles.has(name)) continue;
@@ -340,7 +314,6 @@ async function processConcatJob(
   inputNames: string[],
   mountedInputFiles: Map<string, File>,
   temporaryFiles: Set<string>,
-  multiThreaded: boolean,
   setStage: (start: number, end: number, duration: number, label: string) => void,
 ) {
   const segmentBlobs: ConcatSegmentBlob[] = [];
@@ -426,7 +399,7 @@ async function processConcatJob(
     const silentAudio = task.kind === "encode"
       && task.audioMode !== "remove"
       && Boolean(concatAudioAnalysis?.anyHasAudio && usePcmConcatAudio && !streamInfos?.[inputIndex]?.audio);
-    const exitCode = await ffmpeg.exec(createConcatSegmentArguments(input, inputNames[inputIndex], segmentName, segmentTask, multiThreaded, concatDimensions, concatFrameRate, concatSegmentFormat, silentAudio));
+    const exitCode = await ffmpeg.exec(createConcatSegmentArguments(input, inputNames[inputIndex], segmentName, segmentTask, concatDimensions, concatFrameRate, concatSegmentFormat, silentAudio));
     if (exitCode !== 0) throw new Error(processingFailureMessage(featureMessage(currentLanguage, "video.messages.video.videoIn", { p0: job.name, p1: inputIndex + 1 }), task));
     segmentBlobs.push(await offloadConcatSegment(ffmpeg, segmentName));
     temporaryFiles.delete(segmentName);
@@ -510,15 +483,15 @@ function segmentTaskForConcat(task: VideoTask, inputIndex: number, segmentStart:
   } as Extract<VideoTask, { kind: "encode" }>;
 }
 
-function createSingleArguments(input: VideoWorkerInputDescriptor, inputName: string, outputName: string, task: VideoTask, multiThreaded: boolean) {
+function createSingleArguments(input: VideoWorkerInputDescriptor, inputName: string, outputName: string, task: VideoTask) {
   const prefix = trimPrefix(input, inputName);
   if (task.kind === "gif") {
     const duration = Math.max(0.05, input.end - input.start);
     return [...prefix, "-filter_complex", createGifFilter(task, undefined, duration), "-loop", "0", outputName];
   }
   if (task.kind === "audio") return createAudioOnlyArguments(prefix, task, outputName);
-  if (task.audioMaskRanges?.length) return createAudioMaskEncodeArguments(prefix, input, task, outputName, multiThreaded);
-  if (task.videoMaskRanges?.length) return createVideoMaskEncodeArguments(prefix, input, task, outputName, false, multiThreaded);
+  if (task.audioMaskRanges?.length) return createAudioMaskEncodeArguments(prefix, input, task, outputName);
+  if (task.videoMaskRanges?.length) return createVideoMaskEncodeArguments(prefix, input, task, outputName, false);
   if (task.bitrate === "copy") {
     const args = [...prefix, "-map", "0:v:0", "-c:v", "copy"];
     appendVideoAudioArguments(args, task);
@@ -529,10 +502,10 @@ function createSingleArguments(input: VideoWorkerInputDescriptor, inputName: str
   }
   const [outputWidth, outputHeight] = outputDimensions(input, task);
   const resolvedBitrate = resolveEffectiveVideoBitrate(task, outputWidth, outputHeight, input.frameRate);
-  return createEncodeArguments(prefix, input, task, outputName, false, multiThreaded, outputDimensions(input, task), input.fileSize, undefined, resolvedBitrate);
+  return createEncodeArguments(prefix, input, task, outputName, false, outputDimensions(input, task), input.fileSize, undefined, resolvedBitrate);
 }
 
-function createConcatSegmentArguments(input: VideoWorkerInputDescriptor, inputName: string, outputName: string, task: VideoTask, multiThreaded: boolean, concatDimensions: readonly [number, number] | undefined, concatFrameRate: number | undefined, segmentFormat: VideoConcatSegmentFormat, silentAudio = false) {
+function createConcatSegmentArguments(input: VideoWorkerInputDescriptor, inputName: string, outputName: string, task: VideoTask, concatDimensions: readonly [number, number] | undefined, concatFrameRate: number | undefined, segmentFormat: VideoConcatSegmentFormat, silentAudio = false) {
   const basePrefix = trimPrefix(input, inputName);
   const silentDuration = Math.max(0.05, input.end - input.start);
   const prefix = silentAudio
@@ -552,10 +525,10 @@ function createConcatSegmentArguments(input: VideoWorkerInputDescriptor, inputNa
     return [...prefix, "-an", "-filter_complex", filterSpec.filter, "-map", "[vout]", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", outputName];
   }
   if (task.audioMaskRanges?.length) {
-    return createAudioMaskEncodeArguments(prefix, input, task, outputName, multiThreaded, true, concatDimensions, concatFrameRate, segmentFormat, audioInputLabel);
+    return createAudioMaskEncodeArguments(prefix, input, task, outputName, true, concatDimensions, concatFrameRate, segmentFormat, audioInputLabel);
   }
   if (task.videoMaskRanges?.length) {
-    return createVideoMaskEncodeArguments(prefix, input, task, outputName, true, multiThreaded, concatDimensions, concatFrameRate, segmentFormat, audioInputLabel);
+    return createVideoMaskEncodeArguments(prefix, input, task, outputName, true, concatDimensions, concatFrameRate, segmentFormat, audioInputLabel);
   }
   if (task.bitrate === "copy") {
     const args = [...prefix, "-map", "0:v:0", "-c:v", "copy"];
@@ -565,10 +538,10 @@ function createConcatSegmentArguments(input: VideoWorkerInputDescriptor, inputNa
   }
   const [outputWidth, outputHeight] = concatDimensions ?? outputDimensions(input, task);
   const resolvedBitrate = resolveEffectiveVideoBitrate(task, outputWidth, outputHeight, concatFrameRate ?? input.frameRate);
-  return createEncodeArguments(prefix, input, task, outputName, true, multiThreaded, concatDimensions, 0, concatFrameRate, resolvedBitrate, segmentFormat, audioInputLabel);
+  return createEncodeArguments(prefix, input, task, outputName, true, concatDimensions, 0, concatFrameRate, resolvedBitrate, segmentFormat, audioInputLabel);
 }
 
-function createEncodeArguments(prefix: string[], input: VideoWorkerInputDescriptor, task: Extract<VideoTask, { kind: "encode" }>, outputName: string, normalizeForConcat: boolean, multiThreaded: boolean, concatDimensions?: readonly [number, number], inputFileSize = 0, concatFrameRate?: number, resolvedBitrate?: string, concatFormat?: VideoConcatSegmentFormat, audioInputLabel = "0:a:0?") {
+function createEncodeArguments(prefix: string[], input: VideoWorkerInputDescriptor, task: Extract<VideoTask, { kind: "encode" }>, outputName: string, normalizeForConcat: boolean, concatDimensions?: readonly [number, number], inputFileSize = 0, concatFrameRate?: number, resolvedBitrate?: string, concatFormat?: VideoConcatSegmentFormat, audioInputLabel = "0:a:0?") {
   const args = [...prefix, "-map", "0:v:0"];
   const filter = createVideoFilter(task, normalizeForConcat, concatDimensions, concatFrameRate);
   if (filter) args.push("-vf", filter);
@@ -580,7 +553,7 @@ function createEncodeArguments(prefix: string[], input: VideoWorkerInputDescript
     concatFrameRate ?? 30,
   );
   appendVideoRateControl(args, task.codec, effectiveBitrate === "copy" ? "0" : effectiveBitrate, task.crf);
-  args.push("-threads", String(resolveVideoEncodingThreadCount(worker.navigator.hardwareConcurrency, multiThreaded)));
+  args.push("-threads", String(resolveVideoEncodingThreadCount(worker.navigator.hardwareConcurrency, false)));
   if (task.codec === "hevc" && task.container === "mp4") args.push("-tag:v", "hvc1");
   appendVideoEncodeAudioArguments(args, task, input, normalizeForConcat, concatFormat, audioInputLabel);
   if (task.container === "mp4" && !normalizeForConcat && inputFileSize < 512 * 1024 * 1024) args.push("-movflags", "+faststart");
@@ -606,7 +579,6 @@ function createAudioMaskEncodeArguments(
   input: VideoWorkerInputDescriptor,
   task: Extract<VideoTask, { kind: "encode" }>,
   outputName: string,
-  multiThreaded = false,
   normalizeForConcat = false,
   concatDimensions?: readonly [number, number],
   concatFrameRate?: number,
@@ -626,7 +598,7 @@ function createAudioMaskEncodeArguments(
     if (videoFilter) args.push("-vf", videoFilter);
     args.push("-c:v", codecName(task.codec));
     appendVideoRateControl(args, task.codec, resolvedBitrate === "copy" ? "0" : resolvedBitrate, task.crf);
-    args.push("-threads", String(resolveVideoEncodingThreadCount(worker.navigator.hardwareConcurrency, multiThreaded)));
+    args.push("-threads", String(resolveVideoEncodingThreadCount(worker.navigator.hardwareConcurrency, false)));
     if (task.codec === "hevc" && task.container === "mp4") args.push("-tag:v", "hvc1");
   } else {
     args.push("-c:v", "copy");
@@ -655,7 +627,6 @@ function createVideoMaskEncodeArguments(
   task: Extract<VideoTask, { kind: "encode" }>,
   outputName: string,
   normalizeForConcat: boolean,
-  multiThreaded: boolean,
   concatDimensions?: readonly [number, number],
   concatFrameRate?: number,
   concatFormat?: VideoConcatSegmentFormat,
@@ -675,7 +646,7 @@ function createVideoMaskEncodeArguments(
     spatialBaseFilter,
     normalizeForConcat ? concatFrameRate : undefined,
   );
-  const threadArgs = ["-threads", String(resolveVideoEncodingThreadCount(worker.navigator.hardwareConcurrency, multiThreaded))];
+  const threadArgs = ["-threads", String(resolveVideoEncodingThreadCount(worker.navigator.hardwareConcurrency, false))];
   const tagArgs = task.codec === "hevc" && task.container === "mp4" ? ["-tag:v", "hvc1"] : [];
   const faststartArgs = task.container === "mp4" && !normalizeForConcat && input.fileSize < 512 * 1024 * 1024 ? ["-movflags", "+faststart"] : [];
   const audioArgs: string[] = [];

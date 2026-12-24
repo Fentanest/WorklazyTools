@@ -7,7 +7,7 @@ const file = (extension: string, body = "synthetic") => new File([body], `fixtur
 const receivers = async (files: File[]) => (await intakeFiles(files)).groups[0]?.candidates.map(item => item.receiverId) ?? [];
 // ADVISOR-2 rows 1–4 => plan 1/1b/2/3/4; row 5 => mailmerge;
 // rows 6–7 => PDF; rows 8–9 => images; row 10 => Office;
-// rows 11–12 => mixed/unsupported. Videos and >50 are explicit guards.
+// rows 11–12 => mixed/unsupported. Videos route to video-studio; >50 is an explicit guard.
 test("(a)(b) complete rule rows: candidates belong to receiver table and every file satisfies its accept", async () => {
   const rows: [File[], string[]][] = [
     [[file("xlsx")], ["excel-cleaner", "office"]],
@@ -64,12 +64,16 @@ test("(c) case, WebP, extensionless magic: WAV/ZIP/CFB stay other; only no-exten
   const raw=new File(["%PDF"],"raw"); const original=raw.slice.bind(raw); let sliceArgs: unknown[]=[];
   raw.slice=(...args)=>{sliceArgs=args; return original(...args)}; await classifyFile(raw); assert.deepEqual(sliceArgs,[0,12]);
 });
-test("mixed groups forward only their own files, unsupported/video have no receiver", async () => {
+test("mixed groups forward only their own files; supported video routes to video-studio", async () => {
   const files=[file("csv"),file("pdf"),file("png"),file("mp4"),file("bin")]; const result=await intakeFiles(files);
   assert.equal(result.mixed,true); assert.equal(result.groups.length,5);
   for (const group of result.groups) for (const candidate of group.candidates) assert.deepEqual(candidate.files,group.files);
-  assert.equal(result.groups.find(group=>group.kind==="video")!.candidates.length,0);
+  assert.deepEqual(result.groups.find(group=>group.kind==="video")!.candidates.map(item=>item.receiverId),["video-studio"]);
   assert.equal(result.groups.find(group=>group.kind==="other")!.candidates.length,0);
+  for (const ext of fileAccepts["video-studio"].extensions) assert.deepEqual(await receivers([file(ext)]),["video-studio"]);
+  assert.deepEqual((await intakeFiles(Array.from({length:50},()=>file("mp4")))).groups[0].candidates.map(item=>item.receiverId),["video-studio"]);
+  for (const ext of ["mpeg","mpg","ogv"]) assert.deepEqual(await receivers([file(ext)]),[]);
+  assert.deepEqual(await receivers([file("mp4"),file("mpeg")]),[]);
 });
 test("text, code, audio, archive and PDF single intake rules route to the registered receivers", async () => {
   for (const ext of ["txt", "md", "log"]) {

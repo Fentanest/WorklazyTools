@@ -3442,6 +3442,33 @@ async function testVideoStudio(page, videoPaths, largeVideoPath, largePassThroug
       return nativeRead.call(this, blob);
     };
   });
+  const probeFixture = path.join(path.dirname(videoPaths[0]), "fps-probe.webm");
+  await execFileAsync("ffmpeg", [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", "color=c=0x159bd7:s=320x180:d=1.5",
+    "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
+    "-c:v", "libvpx-vp9", "-c:a", "libopus", "-shortest", probeFixture,
+  ]);
+  await page.evaluate(() => {
+    const NativeWorker = window.Worker;
+    window.__videoProbeRunning = false;
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        if (String(url).includes("video-probe.worker")) {
+          window.__videoProbeRunning = true;
+          this.addEventListener("message", event => { if (event.data?.type !== "progress") window.__videoProbeRunning = false; });
+          this.addEventListener("error", () => { window.__videoProbeRunning = false; }, { once: true });
+        }
+      }
+    };
+  });
+  await (await page.$(".video-studio-page input[type=file]")).uploadFile(probeFixture);
+  await page.waitForFunction(() => window.__videoProbeRunning === true, { timeout: 60_000 });
+  const exportDuringFpsProbe = await page.$eval("[data-testid=video-output-actions] [data-ui-component=primary-button]", (button) => ({ disabled: button.disabled, text: button.textContent || "" }));
+  if (exportDuringFpsProbe.disabled) throw new Error(`Supplemental FPS probing still blocks export: ${JSON.stringify(exportDuringFpsProbe)}`);
+  await page.waitForFunction(() => !window.__videoProbeRunning && document.querySelector(".video-single-file-summary")?.textContent?.includes("FPS"), { timeout: 60_000 });
+  await (await page.$('[data-testid="video-single-file-remove"]')).click();
   await (await page.$(".video-studio-page input[type=file]")).uploadFile(videoPaths[0]);
   await page.waitForSelector("[data-testid='video-timeline-viewport']", { timeout: 60_000 });
   await page.waitForFunction(() => {

@@ -797,14 +797,17 @@ export function VideoTimeline({
           {present.segments.map((segment, index) => (
             <span
               key={segment.id}
+              data-testid="video-timeline-segment-chip"
               className={cn(
                 "inline-flex min-h-[44px] items-center gap-1 rounded-full border px-2 text-[11px] font-bold tabular-nums",
-                segment.id === present.activeSegmentId ? "border-pink-600 bg-pink-600/10 text-pink-700 dark:text-pink-300" : "border-border bg-background text-foreground",
+                segment.id === present.activeSegmentId
+                  ? "border-pink-600 bg-pink-600/15 text-pink-800 dark:border-pink-400 dark:bg-pink-500/25 dark:text-pink-100"
+                  : "border-border bg-card text-foreground dark:border-zinc-500 dark:bg-zinc-800 dark:text-zinc-100",
               )}
             >
               <button
                 type="button"
-                className="min-h-[44px] px-1"
+                className="min-h-[44px] cursor-pointer border-0 bg-transparent px-1.5 text-current shadow-none"
                 aria-label={msg("selectChip", { p0: index + 1 })}
                 onClick={() => commit((snapshot) => ({ ...snapshot, activeSegmentId: segment.id }))}
               >
@@ -812,7 +815,7 @@ export function VideoTimeline({
               </button>
               <button
                 type="button"
-                className="min-h-[44px] min-w-[44px] rounded-full hover:bg-destructive/10"
+                className="min-h-[44px] min-w-[44px] cursor-pointer rounded-full border-0 bg-transparent text-current shadow-none hover:bg-destructive/15 dark:hover:bg-red-500/25"
                 aria-label={msg("removeChip", { p0: index + 1 })}
                 onClick={() => handleDeleteActive(segment.id)}
               >
@@ -822,6 +825,8 @@ export function VideoTimeline({
           ))}
         </div>
       )}
+
+      <div data-testid="video-timeline-shortcut-hint" className="mt-2 text-xs text-muted-foreground">{msg("shortcutHint")}</div>
     </Card>
   );
 }

@@ -1,4 +1,6 @@
 import { ToolIntro } from "../../components/ToolIntro";
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
   AlertTriangle,
   Archive,
@@ -196,6 +198,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
   const activeController = useRef<AbortController | undefined>(undefined);
   const probeControllers = useRef(new Map<string, AbortController>());
   const probeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const handoffGeneration = useRef(0);
   const [handoffAvailable, setHandoffAvailable] = useState("BroadcastChannel" in window);
   const audioHandoffChannels = useRef(new Set<BroadcastChannel>());
   const [editMode, setEditMode] = useState<VideoEditMode>("keep");
@@ -346,6 +349,31 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
     setLastResult(notices.join(" "));
     progress.reset();
   };
+
+  const handleFilesRef = useRef(handleFiles);
+  handleFilesRef.current = handleFiles;
+  useHandoffReceiver("video-studio", {
+    kind: "selection",
+    invalidate: () => {
+      handoffGeneration.current += 1;
+    },
+    receive: (entry, context) => {
+      const epoch = ++handoffGeneration.current;
+      const accepted = entry.files.filter((file) => acceptsFile("video-studio", file));
+      if (!accepted.length) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map((file) => ({ file, reasonCode: "format" })) };
+      }
+      if (context.signal.aborted || epoch !== handoffGeneration.current) {
+        return { status: "cancelled", accepted: [], rejected: [] };
+      }
+      handleFilesRef.current(accepted);
+      return {
+        status: accepted.length === entry.files.length ? "accepted" : "partial",
+        accepted,
+        rejected: entry.files.filter((file) => !accepted.includes(file)).map((file) => ({ file, reasonCode: "format" })),
+      };
+    },
+  });
 
   const removeItem = useCallback((itemId: string) => {
     const target = itemsRef.current.find((item) => item.id === itemId);

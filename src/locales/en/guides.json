@@ -1560,7 +1560,8 @@
       {
         "title": "Passthrough and trim accuracy",
         "paragraphs": [
-          "Passthrough is fast and lossless because it avoids re-encoding. The first audio track can be copied, removed, or converted. Incompatible source audio reports an error rather than changing quality silently. Trim starts may move to a nearby keyframe, and videos with different codecs or dimensions cannot be concatenated without re-encoding."
+          "Passthrough is fast and lossless because it avoids re-encoding. The first audio track can be copied, removed, or converted. Incompatible source audio reports an error rather than changing quality silently.",
+          "When merging videos with different sample rates or with silent clips mixed in, the video picture stays copied while the audio is normalized to 48kHz stereo and joined automatically. Default MP4 output offers “Convert and keep audio” or “Remove audio” choices. Videos with different codecs or encoding settings are blocked from passthrough merging to prevent picture corruption, so choose H.264 re-encoding. Trim starts may move slightly earlier to the nearest keyframe."
         ]
       },
       {
@@ -1588,9 +1589,17 @@
         ]
       },
       {
-        "title": "Using multiple CPU cores",
+        "title": "Browser hardware acceleration (GPU) and compatibility encoding",
         "paragraphs": [
-          "Supported browsers process videos with multiple CPU cores. When this is unavailable, the tool automatically uses a functionally equivalent single-thread compatibility mode."
+          "When you choose a smart or target bitrate for MP4 output, supported browsers process the video quickly with hardware acceleration (GPU). If you choose quality-based (CRF), MKV output, or an environment without hardware acceleration, the tool switches automatically to browser compatibility encoding.",
+          "HEVC encoding is supported only on the hardware-accelerated path with a smart or target bitrate in MP4 format. For settings handled by compatibility encoding, choose H.264. Availability depends on the browser and device environment."
+        ]
+      },
+      {
+        "title": "Timeline keyboard shortcuts",
+        "paragraphs": [
+          "With the timeline focused, Space plays or pauses and Shift+Space plays the edited result preview. ←/→ moves one frame, Shift+←/Shift+→ moves one second, and I or [ sets the start point while O or ] sets the end point.",
+          "S splits the segment at the current position and Delete/Backspace removes the selected segment. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, +/− zooms the timeline in or out, and 0 fits the whole timeline."
         ]
       }
     ],
@@ -1634,23 +1643,59 @@
         "answer": "No. When a browser cannot preview a file, the tool can often read its duration and dimensions separately, but unsupported compression combinations are not guaranteed.",
         "q": "Do MKV and AVI always work?",
         "a": "No. When a browser cannot preview a file, the tool can often read its duration and dimensions separately, but unsupported compression combinations are not guaranteed."
+      },
+      "faq_9": {
+        "q": "What is the difference between multi-range extraction and removing selected ranges?",
+        "a": "Choose several ranges at once: Keep selected ranges leaves and joins only the chosen parts or saves them separately, while Remove selected ranges cuts out only the chosen parts and joins the sides. Original files are not changed."
+      },
+      "faq_10": {
+        "q": "Does muting or 1kHz bleeping audio re-encode the video quality too?",
+        "a": "No. With the default MP4 passthrough copy, the video track is copied without re-encoding and only the audio is muted or bleeped at 1kHz, so picture quality is unchanged."
+      },
+      "faq_11": {
+        "q": "Does picture masking (blackout or frozen previous frame) also re-encode the audio?",
+        "a": "No. When the entire single-range picture is masked and audio passthrough copy is kept, the audio track remains copied without re-encoding."
+      },
+      "faq_12": {
+        "q": "What happens if removing every range leaves zero seconds?",
+        "a": "The tool warns before running, shows the edited result preview, and blocks export so an empty file cannot be created."
+      },
+      "faq_13": {
+        "q": "Are lossless WAV extraction and opening in Audio Studio supported?",
+        "a": "Yes. MP3, AAC and lossless WAV extraction are supported, and a completed audio result can be sent directly to Audio Studio in a new tab with one button."
       }
     },
     "pathFaqs": {
       "/tools/video-studio/trim": [
         "faq_0",
-        "faq_1"
+        "faq_1",
+        "faq_9",
+        "faq_10",
+        "faq_11",
+        "faq_12"
       ],
       "/tools/video-studio/merge": [
         "faq_2",
-        "faq_3"
+        "faq_3",
+        "faq_9",
+        "faq_10",
+        "faq_11"
       ],
       "/tools/video-studio/extract-audio": [
         "faq_4",
-        "faq_5"
+        "faq_5",
+        "faq_9",
+        "faq_13"
       ],
       "/tools/video-studio": [
-        "faq_6"
+        "faq_6",
+        "faq_7",
+        "faq_8",
+        "faq_9",
+        "faq_10",
+        "faq_11",
+        "faq_12",
+        "faq_13"
       ]
     },
     "title": "Browser Video Processing Guide",
@@ -1662,6 +1707,13 @@
           "paragraphs": [
             "Set the start and end times for the segment you want to keep, and play it to verify. Since speech might be cut off or an important first scene might be missed, be sure to also check the start and end of the actual saved result. Fast original copying might slightly shift the start point depending on the reference playback scene."
           ]
+        },
+        {
+          "title": "How do I keep or remove multiple ranges and apply mute or masking?",
+          "paragraphs": [
+            "Add or split ranges on the timeline, then adjust their start and end points to choose several ranges at once. Keep selected ranges leaves only the chosen parts, while Remove selected ranges cuts them out and joins the remaining sides.",
+            "Apply mute or a 1kHz bleep to audio in selected ranges, or mask the picture with blackout or a frozen previous frame, and check the edited result preview before saving. If removing every range leaves zero seconds, the tool warns and blocks export."
+          ]
         }
       ],
       "/tools/video-studio/merge": [
@@ -1670,6 +1722,13 @@
           "paragraphs": [
             "Ensure the order of the cards and groups matches your desired output sequence. Files with different sizes, aspect ratios, or audio configurations may require a re-conversion method. After saving, verify that the sound and video transition smoothly at each connection point."
           ]
+        },
+        {
+          "title": "How are merges with different sample rates or silent clips handled?",
+          "paragraphs": [
+            "When merging videos with different sample rates or with silent clips mixed in, the video picture stays copied while the audio is normalized automatically to 48kHz stereo and joined. Default MP4 output offers “Convert and keep audio” or “Remove audio” choices.",
+            "Videos with different codecs or encoding settings are blocked from passthrough merging to prevent picture corruption, and the tool guides you to switch to H.264 re-encoding in the quality settings."
+          ]
         }
       ],
       "/tools/video-studio/extract-audio": [
@@ -1677,6 +1736,13 @@
           "title": "How do I save the audio from only a specific section of a video?",
           "paragraphs": [
             "You can select the required section and save only the audio. The result will not include the video portion. For videos with multiple audio tracks, check the track information currently being processed, and listen to the saved file to ensure it contains the desired language and sound."
+          ]
+        },
+        {
+          "title": "Can I extract multiple ranges, save WAV or AAC, and send results to Audio Studio?",
+          "paragraphs": [
+            "You can extract audio from several ranges at once and save it as MP3, AAC or lossless WAV. You can also save audio after muting or 1kHz bleeping selected ranges.",
+            "A completed audio result can be sent directly to Audio Studio in a new tab with one button, and the saved file does not contain the video picture."
           ]
         }
       ]
