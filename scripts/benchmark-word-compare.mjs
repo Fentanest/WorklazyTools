@@ -1,4 +1,4 @@
-// R30: run the actual Word worker with real Pyodide/TS modules, without UI/network.
+// Run the actual Word worker with real Pyodide/TS modules, without UI/network.
 // One case per Node process keeps WASM high-water memory from prior cases out.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -15,7 +15,7 @@ import { screenResult } from "../../src/features/document-compare/screenResult.t
 // a batch saves the tracked model fields per pair and restores them before generation, so no document
 // is extracted again, and every screen result and tracked file equals the one the pair gets alone.
 // Saving, reducing or restoring may fail or exceed the budget; the batch then still delivers every
-// screen result and file, extracting again (Astra R44, R45, R47).
+// screen result and file, extracting again.
 const WORD = "src/features/word-compare";
 const script = (name: string) => fs.readFileSync(`${WORD}/${name}`, "utf8");
 const names = ["documentCapabilities", "documentProvenance", "acceptRevisionsScript", "compareScript", "trackedDocxScript", "formattingPolicy", "pyodidePackage",

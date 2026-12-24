@@ -4,7 +4,7 @@ import test from "node:test";
 import { loadPyodide } from "pyodide";
 
 // Accepting existing revisions skips only parts that are certainly UTF-8 without revision markup;
-// any other encoding or name form goes through the full accept path (Astra R31).
+// any other encoding or name form goes through the full accept path.
 test("accept fast path keeps unmarked UTF-8 parts and still accepts UTF-16 and non-ASCII prefixes", { timeout: 120_000 }, async () => {
   // compare.py imports these bridge functions; accepting does not call them.
   Object.assign(globalThis, { worklazyDiffJson: () => "[]", worklazyComparisonManifestJson: () => "{}" });
@@ -46,7 +46,7 @@ json.dumps({
   for (const key of ["ascii", "korean", "utf16", "fullPathUtf16"]) assert.deepEqual(outcome[key], [0, "New"], key);
 });
 
-// Astra R34/R35: other declared encodings, DOCTYPE entities and undecodable bytes never skip accepting.
+// Other declared encodings, DOCTYPE entities and undecodable bytes never skip accepting.
 test("accept fast path decides only for certain UTF-8 without declarations that could hide revisions", { timeout: 120_000 }, async () => {
   Object.assign(globalThis, { worklazyDiffJson: () => "[]", worklazyComparisonManifestJson: () => "{}" });
   const py = await loadPyodide();

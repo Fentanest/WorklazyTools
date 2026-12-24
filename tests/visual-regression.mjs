@@ -343,7 +343,7 @@ async function captureAndCompare(capture, browser) {
     await page.evaluateOnNewDocument((locale, consent, theme) => {
       localStorage.setItem("worklazy_privacy_consent_v2", consent);
       localStorage.setItem("worklazy_lang", locale);
-      // W5 shared theme fixture: the seed stores the resolved theme
+      // Shared theme fixture: the seed stores the resolved theme
       // (sparse light/dark resolve to the coral default, explicit mint
       // profiles to themselves). Only the theme key is seeded; locale and
       // consent stay under this harness's control.

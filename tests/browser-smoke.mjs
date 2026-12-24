@@ -996,7 +996,7 @@ async function testWordCompare(page, fixtures, tempDir) {
     const input = document.querySelector("[data-testid='document-revision-author'] input");
     return { checked: toggle?.getAttribute("aria-checked"), inputDisabled: input instanceof HTMLInputElement && input.disabled };
   });
-  // Accepting existing revisions first is the default since 2026-10-25 (user decision).
+  // Accepting existing revisions first is the default.
   if (defaultAuthorOption.checked !== "true" || defaultAuthorOption.inputDisabled) {
     throw new Error(`Revision-author rewrite was not enabled by default: ${JSON.stringify(defaultAuthorOption)}`);
   }
@@ -1089,7 +1089,7 @@ async function testWordCompare(page, fixtures, tempDir) {
     table: item.hasAttribute("data-table-block"),
     blockCount: item.querySelectorAll("[role='cell']").length,
     height: Math.round(item.getBoundingClientRect().height),
-    // Shared style definition changes follow the body as "스타일 …" / "문서 설정" format rows (D1).
+    // Shared style definition changes follow the body as "스타일 …" / "문서 설정" format rows.
     styleDefinition: item.dataset.documentKind === "format" && Array.from(item.querySelectorAll("[role='cell']")).every((cell) => /^(?:스타일 |문서 설정)/u.test((cell.textContent || "").trim())),
   })));
   const firstStyleRow = allRows.findIndex((item) => item.styleDefinition);
@@ -1195,10 +1195,9 @@ async function testWordCompare(page, fixtures, tempDir) {
 }
 
 async function testWordChangeBadgeLayout(page, tempDir) {
-  // A change-kind badge (내용 변경, 추가, …) must never cover the paragraph text
-  // it labels (user report 2026-12-14). The badge used to sit absolutely over the
-  // paragraph's top-right corner; the second paragraph below is long enough that
-  // its first line runs under that corner, which is exactly what was reported.
+  // A change-kind badge (내용 변경, 추가, …) must never cover the paragraph text it labels. The second
+  // paragraph below is long enough that its first line runs under the badge corner, which is exactly
+  // what was reported.
   const longBefore = "제8조 비밀유지 의무 발행회사와 인수인은 본 계약의 협상 과정에서 알게 된 상대방의 영업 비밀과 기술 자료를 제3자에게 공개하지 아니하며, 계약이 종료된 후에도 3년 동안 같은 의무를 부담한다.";
   const longAfter = "제8조 비밀유지 의무 발행회사와 인수인은 본 계약의 협상 과정에서 알게 된 상대방의 영업 비밀과 기술 자료를 제3자에게 공개하지 아니하며, 계약이 종료된 후에도 5년 동안 같은 의무를 부담한다.";
   const badgeBefore = path.join(tempDir, "badge-before.docx");

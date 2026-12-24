@@ -12,7 +12,7 @@ export type DisplayProduct = Readonly<{
   prices?: Readonly<{ original?: DisplayPrice; sale?: DisplayPrice }>;
   discount?: string;
 }>;
-/** T3's only input. Neither editor/session metadata nor unselected price data crosses this boundary. */
+/** The only input to the display model. Neither editor/session metadata nor unselected price data crosses this boundary. */
 export type BannerDisplayModel = Readonly<{
   settings: BannerSettings; products: readonly DisplayProduct[]; fileBasedInformation: boolean;
 }>;

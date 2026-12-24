@@ -7,7 +7,6 @@ import { loadFolioTraceSnapshot } from '../../src/features/foliotrace/data/loadS
 
 const original = JSON.parse(readFileSync(new URL('../fixtures/foliotrace/chart-snapshot-20261103.json', import.meta.url), 'utf8'));
 const series = JSON.parse(readFileSync(new URL('../fixtures/foliotrace/valuation-series-20261103.json', import.meta.url), 'utf8'));
-// Reviewer P2-1 counterexamples. All requests keep a matching manifest/hash.
 const counterexamples: Array<[string, (snapshot: any) => void]> = [
   ['reversed extension', s => { s.valuationSeries.points.reverse(); }],
   ['duplicate extension date', s => { s.valuationSeries.points[1].tradeDate = s.valuationSeries.points[0].tradeDate; }],

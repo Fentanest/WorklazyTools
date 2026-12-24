@@ -1,4 +1,4 @@
-// Repository-fixed related-tool map for static SEO bodies (S7/B1).
+// Repository-fixed related-tool map for static SEO bodies.
 // Keys and targets are self-canonical public tool paths only.
 // No unpublished (video when VIDEO_STUDIO_PUBLIC=false), alias, workspace,
 // retired-compare, or error paths.

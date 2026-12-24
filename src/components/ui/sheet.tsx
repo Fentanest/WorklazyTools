@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
-// Self-implemented modal drawer (W1b). Public import paths, export names,
+// Self-implemented modal drawer. Public import paths, export names,
 // props, classes, and data-slot attributes stay identical; only the Base UI
 // machinery underneath is replaced by a native <dialog> foundation.
 
@@ -244,7 +244,7 @@ function SheetContent({
   overlayClassName,
   ...props
 }: React.DialogHTMLAttributes<HTMLDialogElement> & {
-  // "center" is the W4 centered-modal side for former Base UI dialog
+  // "center" centers the modal for callers that used Base UI dialog
   // consumers: the dialog becomes a flex centering context and the panel
   // carries consumer sizing. Drawer sides keep their exact geometry.
   side?: "top" | "right" | "bottom" | "left" | "center";

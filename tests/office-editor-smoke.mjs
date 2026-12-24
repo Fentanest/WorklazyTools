@@ -51,7 +51,6 @@ try {
   await page.waitForSelector("[data-testid='office-app-dropzone']");
   await page.waitForFunction(() => document.querySelector("[data-testid='office-app-dropzone']").textContent.includes("준비가 끝났습니다"));
   
-  // Drop file to open it
   await dropFile(page, "[data-testid='office-app-dropzone'] [data-ui-part=drop-target]", documentPath);
   await page.waitForFunction(() => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']") && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === "office-editor-check.docx");
   console.log("Drop zone is visible in ready state and can open a dropped file.");

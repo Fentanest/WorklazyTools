@@ -1,6 +1,3 @@
-// W0 theme static contract: every product HTML sets data-theme exactly once,
-// before any module script, with native color-scheme support and a single
-// theme-color meta. Usage: node tests/ui-theme-static.mjs --dist dist [--out out.json]
 import fs from "node:fs/promises";
 import path from "node:path";
 

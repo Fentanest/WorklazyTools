@@ -12,7 +12,7 @@ export function buildSectionPairs(manifest:DocumentComparisonManifest,a:StoryFac
  if(!manifest.options.metadata&&!manifest.options.formatting)return {pairs,reasons};
  const decisions:ComparisonDecision[]=[];const visit=(items:ComparisonDecision[])=>{for(const item of items){decisions.push(item);visit(item.children??[]);}};visit(manifest.decisions);
  const blank:{before:StoryFacts['sections'];after:StoryFacts['sections']}={before:[],after:[]};
- // Indexed forms of the former linear scans (same first match: an inventory entry is the only one with its part and path).
+ // Indexed lookups (same first match: an inventory entry is the only one with its part and path).
  const sourceAt=(side:'before'|'after',part:string,path:number[])=>findSource(manifest,side,{part,path});
  const ownerOf=(side:'before'|'after',source:{part:string;path:number[]})=>{const owner=source.path.length>=2?sourceAt(side,source.part,source.path.slice(0,-2)):undefined;return owner?.kind==='p'?owner:undefined;};
  const decided={before:new Set<string>(),after:new Set<string>()},paragraphDecision={before:new Map<string,ComparisonDecision>(),after:new Map<string,ComparisonDecision>()};

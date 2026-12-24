@@ -13,7 +13,7 @@ import { cn } from "../../lib/utils";
 export { normalizeOutputName } from "./outputName.ts";
 
 /**
- * W1 result-owner protection paths (plan §4.1 T1). Registered as exact sets
+ * Result-owner protection paths. Registered as exact sets
  * (no scope-prefix OR). pdf-result covers all ten; the panels cover five each.
  */
 export const PDF_ORGANIZE_PATHS = [

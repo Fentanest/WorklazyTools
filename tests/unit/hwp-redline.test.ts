@@ -169,7 +169,6 @@ const opusBeforePath = path.join(opus, 'hwp-wide-table-before.hwp');
 const opusAfterPath = path.join(opus, 'hwp-wide-table-after.hwp');
 const opusAvailable = fs.existsSync(opusBeforePath) && fs.existsSync(opusAfterPath);
 
-// --- The worker bundle ----------------------------------------------------------------------
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hwp-redline-'));
 const bundle = path.join(directory, 'worker.mjs');
 const wasmPlugin = {
@@ -240,7 +239,6 @@ function assertNote(doc: HwpDocument, expected: string) {
   assert.ok(style.fontSize > 0, `note font size ${style.fontSize}`);
 }
 
-// --- Tests ----------------------------------------------------------------------------------
 test('an HWP pair produces a same-format HWP redline with the note, added/deleted text and original formatting kept', async () => {
   const entry = await runPair('shift-before.hwp', 'shift-after.hwp', shiftBefore, shiftAfter);
   assert.equal(entry.trackedFormat, 'hwp');
@@ -286,7 +284,6 @@ test('an HWP pair produces a same-format HWP redline with the note, added/delete
     assert.equal(untouched.strikethrough, false);
     assert.equal(untouched.fontSize, originalStyle.fontSize);
     assert.equal(tracked.getParagraphCount(0), 4, 'note + changed paragraph + added paragraph + deleted paragraph');
-    // Placement: the deleted paragraph that used to be last stays last, after the added paragraph.
     const paragraphText = (index: number) => tracked.getTextRange(0, index, 0, tracked.getParagraphLength(0, index));
     assert.ok(paragraphText(1).includes('PC에서는') && paragraphText(1).includes('컴퓨터에서는'), paragraphText(1));
     assert.equal(paragraphText(2), '새로 넣은 문단 (추가)');

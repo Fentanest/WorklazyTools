@@ -1,20 +1,10 @@
-// W1 fixed-regression smoke (PLAN-v5 §4.1 + ASTRA-W1/W1-2 R1~R6, F1~F5, N2).
+// PDF handoff regression smoke.
 //
-// Server: pass TEST_BASE_URL of a built preview. Timeout-sensitive cases
-// (F1 round trips, ack/retry timeouts) honor the __wlHandoffAckTimeoutMs
-// override, which the product only reads in dev/QA builds — so run this
-// smoke against a QA build (`VITE_LOCAL_QA=1 vite build`) or a dev server
-// for the fast timelines. A scale probe at startup measures whether the
-// injection is honored and scales all absolute timings accordingly, so the
-// same file also passes (slowly) on normal production builds.
-// Covers: delayed-chunk hold, JS chunk failure + retry, CSS preload failure,
-// ack/retry timeouts, real corrupt intake + retry, unsaved-output guard,
-// cancel preservation, stale-result invalidation, convert boundary,
-// destination/format-true messages (ko+en), ZIP card rules, retained/boundary
-// downloads with real download + pdf-lib parse, old-timer takeover (F1),
-// new-deadline arming (F1), auto-intake ack (F3; the StrictMode remount
-// itself is covered by the dev probe cited in the report), and pdfjs epoch
-// bounds (F4).
+// Server: pass TEST_BASE_URL of a built preview. Timeout-sensitive cases honor the
+// __wlHandoffAckTimeoutMs override, which the product only reads in dev/QA builds — so run this
+// smoke against a QA build (`VITE_LOCAL_QA=1 vite build`) or a dev server for the fast timelines.
+// A scale probe at startup measures whether the injection is honored and scales all absolute
+// timings accordingly, so the same file also passes (slowly) on normal production builds.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -230,7 +220,7 @@ async function run() {
     }
     const T = () => TIME_SCALE;
 
-    // R1: delayed chunk keeps the hold; leaving stays guarded; ack completes.
+    // Delayed chunk keeps the hold; leaving stays guarded; ack completes.
     if (!skipCase("R1-delayed-chunk-hold")) {
       const { page, context } = await newPage(browser, { ackTimeoutMs: 30000 * T(), timeoutMs: 120000 });
       let finishHits = 0;
@@ -274,7 +264,7 @@ async function run() {
       if (hold.available) assert.equal(hold.value, true, "R1: hold stays active through the delayed failure (dev)");
       const { bytes } = await downloadAndParse(page, () => page.locator("[data-testid='pdf-finish-load-download']").click(), "R1-delayed-hold", 2);
       assert.ok(bytes > 500, "R1: retained bytes stay downloadable after chunk failure");
-      await waitUnload(page, false); // R1: downloading the retained result counts as saved
+      await waitUnload(page, false);
       failChunk = false;
       await page.locator("[data-testid='pdf-finish-load-retry']").click();
       await page.waitForFunction(
@@ -287,8 +277,8 @@ async function run() {
       await context.close();
     }
 
-    // F1: an old timer from before the round trip must not release the new
-    // handoff's hold. Abort the chunk after the old deadline, before the new.
+    // An old timer from before the round trip must not release the new handoff's hold. Abort the chunk
+    // after the old deadline, before the new.
     if (!skipCase("F1-old-timer-takeover")) {
       const { page, context } = await newPage(browser, { ackTimeoutMs: 5000, timeoutMs: 120000 });
       let chunkMode = "hold";
@@ -320,11 +310,8 @@ async function run() {
       await page.locator("[data-testid='pdf-retained-send-to-finish']").click();
       await page.waitForFunction(() => !document.querySelector("[data-testid='pdf-retained-result']"));
       // Past the old deadline (5s*T after the first handoff), before the new one.
-      // Characterization: no premature timeout UI on the new handoff. (On
-      // unfixed code the old timer still fires, but into the unmounted
-      // instance, so no chip appears there either; the true regression
-      // signal is the hold, which is dev-only observable and covered by the
-      // dev probe cited in the report.)
+      // No premature timeout UI on the new handoff; the hold check runs when dev
+      // hooks are present because the hold state is only exposed in dev builds.
       const abortAt = t0 + 5000 * T() + 1000 * T();
       const waitMs = abortAt - Date.now();
       if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -350,7 +337,7 @@ async function run() {
       await context.close();
     }
 
-    // F1: the re-armed deadline fires (new handoff stays protected until then).
+    // The re-armed deadline fires (new handoff stays protected until then).
     if (!skipCase("F1-new-deadline-armed")) {
       const { page, context } = await newPage(browser, { ackTimeoutMs: 5000, timeoutMs: 120000 });
       await page.route("**/PdfFinishPanel*", async (route) => {
@@ -381,12 +368,11 @@ async function run() {
       await context.close();
     }
 
-    // F1/CSS failure path (reviewer mapDeps technique, single handoff).
-    // A same-URL second import cannot fail on CSS again: Vite marks the URL
-    // in its in-memory preload set on the first import, so a round-trip CSS
-    // variant is untestable by construction. Timer ownership across a round
-    // trip is covered failure-type-agnostically by F1-old-timer-takeover
-    // above (the ack timer only sees the import outcome, never its cause).
+    // CSS preload failure path (single handoff).
+    // A same-URL second import cannot fail on CSS again because Vite marks the URL
+    // in its in-memory preload set on the first import, so a round-trip CSS variant
+    // is untestable by construction. Timer ownership across a round trip is covered
+    // failure-type-agnostically by F1-old-timer-takeover above.
     if (!skipCase("F1-css-preload-failure")) {
       const { page, context } = await newPage(browser, { timeoutMs: 120000 });
       let cssPatched = false;
@@ -434,7 +420,7 @@ async function run() {
         const holdAfterAbort = await tryReadHold(page);
         if (holdAfterAbort.available) assert.equal(holdAfterAbort.value, true, "F1: hold stays set across the CSS preload failure (dev)");
         await downloadAndParse(page, () => page.locator("[data-testid='pdf-finish-load-download']").click(), "F1-css-preload", 1);
-        await waitUnload(page, false); // F1: boundary download counts as saved
+        await waitUnload(page, false);
         cssPass = true;
         await page.locator("[data-testid='pdf-finish-load-retry']").click();
         await page.waitForFunction(
@@ -448,8 +434,8 @@ async function run() {
       }
     }
 
-    // R1: injected ack timeout keeps the result; a delayed load still acks.
-    // R1: retry timeout re-arms through the same path (suggestion insert).
+    // Injected ack timeout keeps the result; a delayed load still acks.
+    // Retry timeout re-arms through the same path (suggestion insert).
     // Injection-bound: skipped on normal production (override ignored there).
     if (!skipCase("R1-ack-timeout-and-retry-timeout")) {
       const { page, context } = await newPage(browser, { ackTimeoutMs: 2000, timeoutMs: 90000 });
@@ -483,11 +469,10 @@ async function run() {
       await context.close();
     }
 
-    // R1/F4/G4-2: real corrupt intake bytes fail the inspection with a
-    // *content* failure (same byte length so the intake identity still
-    // matches, but invalid PDF magic): no epoch is minted no matter how
-    // often it retries, and no reload guidance appears. The valid result
-    // stays downloadable; un-corrupting + retry acks.
+    // Real corrupt intake bytes fail the inspection with a *content* failure (same byte length so the
+    // intake identity still matches, but invalid PDF magic): no epoch is minted no matter how often it
+    // retries, and no reload guidance appears. The valid result stays downloadable; un-corrupting +
+    // retry acks.
     if (!skipCase("R1-corrupt-intake-failure-retry")) {
       const { page, context } = await newPage(browser, { noCache: true });
       await context.addInitScript(() => { globalThis.__w1corruptIntake = true; });
@@ -530,7 +515,7 @@ async function run() {
       assert.equal(await page.locator("[data-testid='pdf-display-reload']").count(), 0, "G4-2: content failures do not read as display-files failures");
       // The retained slot bytes are still the valid merged PDF.
       await downloadAndParse(page, () => page.locator("[data-testid='pdf-handoff-download']").click(), "R1-corrupt-intake", 2);
-      await waitUnload(page, false); // R1: downloading the retained result counts as saved
+      await waitUnload(page, false);
       // Un-corrupt and retry in the same context: intake re-runs and acks.
       await page.evaluate(() => { globalThis.__w1corruptIntake = false; });
       await page.locator("[data-testid='pdf-handoff-retry']").click();
@@ -545,9 +530,9 @@ async function run() {
       await context.close();
     }
 
-    // F4/G4-1: blocked-worker retries each mint exactly one epoch (bounded,
-    // one per committed retry — no preflight, so every worker failure goes
-    // through the kind-gated reset). Single-flight pacing via epoch counts.
+    // Blocked-worker retries each mint exactly one epoch (bounded, one per committed retry — no
+    // preflight, so every worker failure goes through the kind-gated reset). Single-flight pacing via
+    // epoch counts.
     if (!skipCase("F4-no-epoch-accumulation")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 120000 });
       const cdp = await context.newCDPSession(page);
@@ -597,11 +582,6 @@ async function run() {
       await context.close();
     }
 
-    // G3-1: HEAD-blocking the worker script must not matter at all — there is
-    // no network preflight anymore; the real loader decides. The intake
-    // opens exactly as if nothing were blocked. (The offline+warmed-module
-    // variant needs a main-thread module-map warm-up that only direct
-    // module calls can do, so it lives in the dev evidence script instead.)
     if (!skipCase("G3-1-head-blocked-worker-opens")) {
       const { page, context } = await newPage(browser, { timeoutMs: 120000 });
       await produceMerged(page, [{ name: "A.pdf", buffer: onePagePdf, pages: 1 }]);
@@ -624,10 +604,9 @@ async function run() {
       await context.close();
     }
 
-    // G3-2: import-blocked worker poisons runtimes up to the cap, then the
-    // explicit reload path appears instead of a dead retry loop. Only the
-    // real worker *import* (script) is blocked, so every committed retry
-    // genuinely poisons exactly one epoch (single-flight pacing below).
+    // Import-blocked worker poisons runtimes up to the cap, then the explicit reload path appears
+    // instead of a dead retry loop. Only the real worker *import* (script) is blocked, so every
+    // committed retry genuinely poisons exactly one epoch (single-flight pacing below).
     if (!skipCase("G3-2-cap-offers-reload")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 180000 });
       let blockImport = false;
@@ -679,14 +658,11 @@ async function run() {
       await context.close();
     }
 
-    // G3-3: a navigate-action leave must not leave a skip token that swallows
-    // the next Back. Real UI plus a synthetic competing click (modal blocks
-    // pointer input, but dispatched clicks still run the capture handler).
-    // Scope note: on production builds this flow passes with and without the
-    // fix (no persistent cross-route entry exists here to arm the stale
-    // skip), so it characterizes the healthy path; the discriminating
-    // check is the dev guard-persistent probe in the report, which keeps a
-    // persistent entry exactly like the reviewer's condition.
+    // A navigate-action leave must not leave a skip token that swallows the next Back. Real UI plus a
+    // synthetic competing click (modal blocks pointer input, but dispatched clicks still run the
+    // capture handler).
+    // On production builds no persistent cross-route entry exists here, so this
+    // verifies the healthy leave-and-re-guard path without leaving a stale skip token.
     if (!skipCase("G3-3-guard-next-back-dialog")) {
       const { page, context } = await newPage(browser);
       await page.goto(`${baseUrl}/en/tools/text-tools/?tab=merge`, { waitUntil: "networkidle" });
@@ -720,13 +696,13 @@ async function run() {
       await context.close();
     }
 
-    // G4-1: a retry whose worker import is still gated must not resurrect a
-    // discarded result when the gate opens (single in-flight intake + request
-    // binding: the discard invalidates the pending inspection).
+    // A retry whose worker import is still gated must not resurrect a discarded result when the gate
+    // opens (single in-flight intake + request binding: the discard invalidates the pending
+    // inspection).
     if (!skipCase("G4-1-discard-during-retry")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 120000 });
-      // Phase 1 ("abort"): fail the auto intake fast. Phase 2 ("gate"): hold
-      // the retry's worker import mid-flight. Anything else passes through.
+      // "abort" fails the auto intake fast; "gate" holds the retry's worker import
+      // mid-flight; any other mode passes through.
       let workerMode = "pass";
       const gateWaiters = [];
       await page.route("**/pdf.worker.min*", (route) => {
@@ -779,8 +755,8 @@ async function run() {
       await context.close();
     }
 
-    // G4-1: same, but leaving to another tool mid-retry. The unmounted host
-    // must not hold the global auto-reload suppression either.
+    // Same, but leaving to another tool mid-retry. The unmounted host must not hold the global
+    // auto-reload suppression either.
     if (!skipCase("G4-1-leave-during-retry")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 120000 });
       let workerMode = "pass";
@@ -827,9 +803,9 @@ async function run() {
       await context.close();
     }
 
-    // G4-1: ten rapid retries collapse into one in-flight insert (no attempt
-    // skew, no epoch burst). Real clicks would serialize on re-renders, so
-    // the burst is dispatched synchronously to model the worst case.
+    // Ten rapid retries collapse into one in-flight insert (no attempt skew, no epoch burst). Real
+    // clicks would serialize on re-renders, so the burst is dispatched synchronously to model the
+    // worst case.
     if (!skipCase("G4-1-rapid-retries-single-flight")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 120000 });
       const epochUrls = new Set();
@@ -877,8 +853,8 @@ async function run() {
       await context.close();
     }
 
-    // G4-2: while a worker retry is still being inspected, the hold stays on;
-    // completion releases it. The epoch gate proves the insert started.
+    // While a worker retry is still being inspected, the hold stays on; completion releases it. The
+    // epoch gate proves the insert started.
     if (!skipCase("G4-2-hold-during-inspection")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 120000 });
       let workerMode = "pass";
@@ -924,7 +900,7 @@ async function run() {
       await context.close();
     }
 
-    // R2: produced-but-unsaved finish output stays guarded; saving releases it.
+    // Produced-but-unsaved finish output stays guarded; saving releases it.
     if (!skipCase("R2-unsaved-output-guarded")) {
       const { page, context } = await newPage(browser);
       await page.goto(`${baseUrl}/en/tools/pdf-editor/finish/`, { waitUntil: "networkidle" });
@@ -944,7 +920,7 @@ async function run() {
       await context.close();
     }
 
-    // R2: cancel preserves the completed output under the same guard rule.
+    // Cancel preserves the completed output under the same guard rule.
     if (!skipCase("R2-cancel-preserved-output-guarded")) {
       const { page, context } = await newPage(browser);
       const cdp = await context.newCDPSession(page);
@@ -977,7 +953,7 @@ async function run() {
       await context.close();
     }
 
-    // R3: output-setting edits and new inputs invalidate the retained result.
+    // Output-setting edits and new inputs invalidate the retained result.
     if (!skipCase("R3-setting-and-input-invalidation")) {
       const { page, context } = await newPage(browser);
       await produceMerged(page, [{ name: "A.pdf", buffer: onePagePdf, pages: 1 }]);
@@ -994,7 +970,7 @@ async function run() {
       await context.close();
     }
 
-    // R4: convert is outside the preservation boundary; slot and guard die.
+    // Convert is outside the preservation boundary; slot and guard die.
     if (!skipCase("R4-convert-boundary")) {
       const { page, context } = await newPage(browser);
       await produceMerged(page, [{ name: "A.pdf", buffer: onePagePdf, pages: 1 }]);
@@ -1020,7 +996,6 @@ async function run() {
       await context.close();
     }
 
-    // R6+N2 (ko+en): format- and destination-true messages; ZIP card rules.
     if (!skipCase("R6-zip")) for (const language of ["ko", "en"]) {
       const { page, context } = await newPage(browser);
       const dialogText = () => page.locator("[data-testid='unsaved-work-dialog'] p").innerText();
@@ -1053,7 +1028,7 @@ async function run() {
       await context.close();
     }
 
-    // F2: suggestion-chip download is a save (real download, parsed, guard off), payload kept for insert.
+    // Suggestion-chip download is a save (real download, parsed, guard off), payload kept for insert.
     if (!skipCase("F2-chip-download-is-save")) {
       const { page, context } = await newPage(browser);
       await produceMerged(page, [{ name: "C.pdf", buffer: twoPagePdf, pages: 2 }]);
@@ -1062,7 +1037,7 @@ async function run() {
       await page.locator("[data-testid='pdf-handoff-chip']").waitFor({ timeout: 60000 });
       const parsed = await downloadAndParse(page, () => page.locator("[data-testid='pdf-handoff-download']").click(), "F2-chip-download", 2);
       assert.ok(parsed.bytes > 500, "F2: chip download must fetch the full retained bytes");
-      await waitUnload(page, false); // F2: chip download counts as saved
+      await waitUnload(page, false);
       assert.equal(await page.locator("[data-testid='pdf-handoff-chip']").count(), 1, "F2: chip stays for retry/insert after save");
       await page.locator("[data-testid='pdf-handoff-retry']").click();
       await page.waitForFunction(
@@ -1075,10 +1050,6 @@ async function run() {
       await context.close();
     }
 
-    // F2+N2: retained-card download is a save (real download, parsed) that
-    // keeps the payload for reuse. The round trip drops the input files
-    // (only the result survives via the handoff slot), so after the save
-    // nothing guards and home is free.
     if (!skipCase("N2-retained-download-is-save")) {
       const { page, context } = await newPage(browser);
       await produceMerged(page, [{ name: "C.pdf", buffer: twoPagePdf, pages: 2 }]);
@@ -1094,18 +1065,16 @@ async function run() {
       await page.locator("[data-testid='unsaved-work-dialog']").waitFor({ state: "hidden", timeout: 15000 });
       await downloadAndParse(page, () => page.locator("[data-testid='pdf-retained-download']").click(), "N2-retained-download-is-save", 2);
       assert.equal(await page.locator("[data-testid='pdf-retained-result']").count(), 1, "N2: retained payload stays for reuse after save (F2)");
-      await waitUnload(page, false); // N2: retained download counts as saved
+      await waitUnload(page, false);
       await page.evaluate(() => document.querySelector("aside a[href='/en/']").click());
       await page.waitForFunction(() => location.pathname.replace(/\/+$/, "") === "/en", { timeout: 15000 });
       results.push({ case: "N2-retained-download-is-save" });
       await context.close();
     }
 
-    // F3: auto intake inserts, acks, and releases the hold.
-    // (Production builds run StrictMode without the dev double-effect, so
-    // the true remount-abort path is covered by the dev probe in the report;
-    // here the same user-visible outcome is asserted on the preview build,
-    // with registry/hold checks only where dev hooks exist.)
+    // Auto intake inserts, acks, and releases the hold.
+    // Production builds run StrictMode without dev double-effects, so preview runs
+    // assert the user-visible outcome and run registry/hold checks only where dev hooks exist.
     if (!skipCase("F3-auto-intake-acks")) {
       const { page, context } = await newPage(browser);
       await produceMerged(page, [{ name: "A.pdf", buffer: onePagePdf, pages: 1 }]);

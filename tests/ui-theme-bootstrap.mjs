@@ -1,6 +1,6 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// W0 theme bootstrap contract: pre-paint init, 4-theme cycle order, storage
-// persistence, invalid-value fallback, write-failure behavior.
+// Theme bootstrap contract: pre-paint init, 4-theme cycle order, storage persistence,
+// invalid-value fallback, write-failure behavior.
 // Usage: TEST_BASE_URL=http://127.0.0.1:4230 node tests/ui-theme-bootstrap.mjs [--out out.json]
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -54,7 +54,6 @@ try {
     assert.ok(label && label.length > 0, "cycle button exposes the next theme name");
     check("cycle button labels the next theme");
 
-    // Persistence across reload.
     await page2.locator(".theme-cycle").first().click();
     await page2.reload({ waitUntil: "domcontentloaded" });
     assert.equal(await page2.evaluate(() => document.documentElement.getAttribute("data-theme")), "dark-coral");

@@ -42,7 +42,8 @@ test("move snapping: centre and edges when axis-aligned, centre only when rotate
   // A 90° turn swaps the box: the 50-pixel-wide box's left edge snaps to 0.
   const turned = snapMove(left, right, at({ x: -22, degrees: 90 }), 8);
   assert.equal(Math.round(Math.min(...imageCorners(right, turned.transform).map(p => p.x))), 0);
-  // Astra R23: a centre never snaps to an edge (400-wide image at x=195: centre 395 is 5 from the right edge 400).
+  // A centre never snaps to an edge (400-wide image at x=195: centre 395 is 5 from the right edge
+  // 400).
   const square = { width: 400, height: 300 };
   const cross = snapMove(square, square, at({ x: 195 }), 8);
   assert.equal(cross.transform.x, 195); assert.equal(cross.guides.x, undefined);

@@ -120,7 +120,7 @@ test("copied audio aligns each merged file to its quantized video start and drop
     }));
   };
 
-  // D1 case 1: file a (8s video, 7.5s audio) + file b (8s video trimmed to 4s).
+  // File a (8s video, 7.5s audio) + file b (8s video trimmed to 4s).
   const fileASamples = makeAudio(7.5);
   const fileBSamples = makeAudio(8.0);
   const rangesAB = [{ start: 0, end: 8 }, { start: 0, end: 4 }];
@@ -148,7 +148,7 @@ test("copied audio aligns each merged file to its quantized video start and drop
     true,
   );
 
-  // D1 case 2: six 3s files each with 2.93s audio (0.07s shorter) must not accumulate drift.
+  // Six 3s files each with 2.93s audio (0.07s shorter) must not accumulate drift.
   const sixRanges = Array.from({ length: 6 }, () => ({ start: 0, end: 3 }));
   const sixQuantized = quantizeRangesToFrameGrid(sixRanges, 30);
   const sixPlans = planCopiedAudioSamples(

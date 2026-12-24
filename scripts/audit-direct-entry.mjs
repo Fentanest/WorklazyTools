@@ -1,5 +1,3 @@
-// U9 direct-entry wide audit — Sol integration (D3).
-// Contract: docs/jobs/todo/u9-direct-entry-20260909.md "광역 감사 계약".
 // Scans every executing source under repo root (tracked + untracked),
 // collects static/dynamic imports, workers, string links and JSX routes,
 // and asserts the 14-row direct-entry manifest against React/static/SEO.

@@ -3,8 +3,8 @@ import fs from "node:fs";
 import test from "node:test";
 import { loadPyodide } from "pyodide";
 
-// _next_revision_id skips parts that certainly hold no revision element; every part form below must
-// give the id the full parse gives (Astra R40: no false negatives, false positives only parse).
+// _next_revision_id skips parts that certainly hold no revision element; every part form below
+// must give the id the full parse gives.
 test("revision id scan skips only parts without revision markup", { timeout: 120_000 }, async () => {
   Object.assign(globalThis, { worklazyDiffJson: () => "[]", worklazyComparisonManifestJson: () => "{}" });
   const py = await loadPyodide();

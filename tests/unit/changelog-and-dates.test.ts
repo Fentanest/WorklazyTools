@@ -50,8 +50,6 @@ test("the market calendar v2 entry describes the switch and the removed source q
   assert.match(entry.title, /v2/u);
   assert.match(entry.summary, /공개 금융 달력 라이브러리/u);
   assert.match(entry.summary, /근거 원문 인용 표시는 없앴/u);
-  // Earlier copy advertised the source-quote footnotes as a feature; the v2
-  // release removed them, so the entry must not read as if they are present.
   assert.doesNotMatch(`${entry.title}${entry.summary}`, /원문 각주|각주 표시/u);
   const english = enChangelog.entries.find((item) => item.date === "2026-12-08");
   assert.ok(english);
@@ -103,8 +101,8 @@ test("the static generator writes byte-identical sitemap, RSS and changelog page
     const changelog = await fs.readFile(path.join(outputs[0], "ko/changelog/index.html"), "utf8");
     assert.ok(changelog.includes("업데이트 기록"));
     assert.ok(changelog.includes(koChangelog.entries[0].title));
-    // D22: the operator address is plain, visible text with a mailto: link in
-    // every generated about, contact and privacy page.
+    // The operator address is plain, visible text with a mailto: link in every generated about,
+    // contact and privacy page.
     for (const relative of ["ko/about/index.html", "en/about/index.html", "ko/contact/index.html", "en/contact/index.html", "ko/privacy/index.html", "en/privacy/index.html"]) {
       const html = await fs.readFile(path.join(outputs[0], relative), "utf8");
       assert.ok(html.includes('<a href="mailto:lazydevfenta@gmail.com">lazydevfenta@gmail.com</a>'), `${relative} must publish the operator email as visible text`);

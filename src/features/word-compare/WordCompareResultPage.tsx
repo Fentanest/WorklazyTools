@@ -880,8 +880,7 @@ function documentMetadataClasses(item: WordDocumentViewItem, inTable: boolean) {
     // The kind badge lives in the text flow so it can never cover document
     // text: paragraphs float it into the top-right corner and wrap the first
     // lines beside it; table blocks keep it on its own line above the table.
-    // Narrow viewports flow it above the text on its own line as well
-    // (a11y-contrast-20260921 C2, compare-badge-20261214).
+    // Narrow viewports flow it above the text on its own line as well.
     inTable ? "mb-1" : "float-right ml-2",
     "max-[820px]:float-none max-[820px]:static max-[820px]:mb-1",
     item.kind === "unchanged" && !item.moved && "hidden",

@@ -491,7 +491,7 @@ const allTools = [
   },
 ] satisfies Omit<ToolDefinition, "receiverIds" | "scenarios" | "actions" | "entryPoints" | "inputTopics">[];
 
-// Scenario IDs reuse the existing categories until U1 supplies dedicated copy.
+// Scenario IDs reuse the existing categories until dedicated copy is supplied.
 // Entry points are existing routes, not new handoff receivers.
 const toolMetadata: Record<string, { inputTopics: ToolInputTopic[]; actions: ToolAction[]; receiverIds?: ReceiverId[] }> = {
   "market-calendar": { inputTopics: [], actions: [] },

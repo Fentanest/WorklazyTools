@@ -952,7 +952,6 @@ test("filename truncation follows N-1/N/N+1 grapheme boundaries without normaliz
   assert.equal(truncateFilenameByGraphemes("A👨‍👩‍👧‍👦BC", 6), "A👨‍👩‍👧‍👦BC");
   assert.equal(truncateFilenameByGraphemes("가나다", 2), "가…");
   assert.equal(truncateFilenameByGraphemes("가나다", 4), "가나다");
-  // Combining jamo stays one grapheme: ᄀ + ᅡ + 나 + 다, N2 keeps the first cluster whole.
   assert.equal(truncateFilenameByGraphemes("가나다", 2), "가…");
   assert.equal(applyFilenameLimit("report", null), "report");
   assert.equal(filenameBaseName("Report.PDF"), "Report");

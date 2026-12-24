@@ -116,7 +116,6 @@ try {
     assert.equal(before.resultFiles.length, single ? 0 : 1, `${action}: the first completed output was not retained before the ownership transition`);
     if (action === "navigate") {
       await page.locator("[data-pdf-nav-mode='organize']").click();
-      // W1: unsaved finish work must ask before leaving (pdf-finish guard).
       await page.locator("[data-testid='unsaved-work-dialog']").waitFor({ state: "visible" });
       await page.locator("[data-testid='unsaved-leave']").click();
       await page.locator("[data-testid='pdf-finish-ready']").waitFor({ state: "detached" });

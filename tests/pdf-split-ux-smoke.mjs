@@ -359,7 +359,6 @@ try {
   await page.screenshot({ path: path.join(out, "ko-dark-320.png"), fullPage: true });
   console.log("ok 11 - Korean copy and dark mode render without mobile overflow");
 
-  // B1 regression: checkbox range editing must not mark movePageIds or drag unchecked range siblings.
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.evaluate(() => localStorage.removeItem("worklazy-theme"));
   await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
@@ -387,7 +386,6 @@ try {
   assert.equal(await page.locator('.pdf-range-group[data-invalid="true"]').count(), 0);
   console.log("ok 12 - dragging one card across sections after checkbox editing moves only that card");
 
-  // N1 regression: temporarily clearing or duplicating an inline filename keeps pages in their section while blocking export.
   const secondInlineName = rangeSections.nth(1).locator("input").first();
   await secondInlineName.fill("");
   assert.equal(await rangeSections.nth(1).locator(".pdf-page-card").count(), 1, "clearing inline name must keep pages in the section");

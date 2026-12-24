@@ -42,7 +42,7 @@ export function buildStoryProjection(manifest:DocumentComparisonManifest):StoryP
   const kind=facts.parts.find(item=>item.part===part)?.kind??'header';
   plan.pairs.push({id:'story:'+JSON.stringify([kind,side==='before'?part:null,side==='after'?part:null]),kind,beforePart:side==='before'?part:undefined,afterPart:side==='after'?part:undefined,representation:'section-only',decisionIds:[],coverage:{before:[],after:[]}});
  }
- // Preserve existing conventional orphan-story comparisons, scoped by part.
+ // Conventional orphan-story comparisons, scoped by part.
  for(const part of [...new Set([...a.parts,...b.parts].filter(part=>!part.active).map(part=>part.part))].sort()){
   if(plan.pairs.some(pair=>pair.beforePart===part||pair.afterPart===part))continue;
   const old=a.parts.find(item=>item.part===part&&!item.active),next=b.parts.find(item=>item.part===part&&!item.active);

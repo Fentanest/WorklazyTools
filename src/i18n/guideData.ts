@@ -120,7 +120,6 @@ export function validateGuideDefinition(guide: any, slug: string): void {
 }
 
 export function getGuideData(language: AppLanguage, slug: string): ToolGuideDefinition {
-  // we fallback to 'en' if slug doesn't exist in current lang, but for guide data we might strictly want it
   const guide = guidesMap[language]?.[slug];
   if (!guide) {
     throw new Error(`Guide data not found for slug: ${slug}`);

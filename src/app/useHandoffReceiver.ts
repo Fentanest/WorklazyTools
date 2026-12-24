@@ -72,7 +72,7 @@ export function useTextHandoffReceiver(receiverId: ReceiverId, adapter: TextHand
 }
 
 // Isolated documents use their own one-shot tab token rather than Router state.
-// H2 connects this hook to the existing parser; no tool is auto-run here.
+// Receiving tools connect this hook to their existing parser; no tool is auto-run here.
 export type PersistentHandoffAdapter = {
   receive: (files: File[], context: IntakeContext) => DeliveryResult | Promise<DeliveryResult>;
 } & ({ kind: "selection"; invalidate?: () => void } | { kind: "inspection"; invalidate: () => void });

@@ -1,6 +1,5 @@
 // Generates src/styles/theme.css from the finalized v3 palette.
-// Source of truth: docs/jobs/todo/ui-redesign-rounds/probes-r2/palette-proposed.json
-// (v3 N3 token table). Never hand-edit the generated CSS.
+// Never hand-edit the generated CSS.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +12,8 @@ const SCHEME = { "light-coral": "light", "dark-coral": "dark", "light-mint": "li
 const kebab = (name) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 // Compat aliases: existing shadcn/legacy tokens re-pointed at semantic tokens.
-// Per v3 N3: --accent keeps its "soft surface" meaning (brand primary is NOT
-// aliased over it), --ring is focus, --destructive is errorText.
+// --accent keeps its "soft surface" meaning (brand primary is NOT aliased over it), --ring is
+// focus, --destructive is errorText.
 const ALIASES = Object.freeze({
   "--background": "var(--wl-bg)",
   "--foreground": "var(--wl-text)",

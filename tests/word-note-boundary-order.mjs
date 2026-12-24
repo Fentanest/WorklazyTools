@@ -91,7 +91,6 @@ for kind in ['footnote','endnote']:
 json.dumps(results)
 `));
 assert.equal(result.filter(row=>row.status==='export-ordered-graph-pass').length,24);
-// Four previously refused source pairs now pass with ordered endpoint graphs.
 assert.equal(result.filter(row=>row.status==='incomplete-ordinal-refused').length,2);
 console.log('16 forged source-order/context/note-pair actions refused');
 assert.equal(result.filter(row=>row.status==='metadata-excluded-after-graph-pass').length,2);

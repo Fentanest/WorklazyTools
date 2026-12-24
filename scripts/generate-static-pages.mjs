@@ -88,7 +88,7 @@ for (const language of languages) {
   for (const route of localizedRoutes) {
     const page = makePage(language, route);
     const routeUrl = absolute(language, route);
-    // S1: sitemap holds only self-canonical paths. Normalize '/' + route before compare (T4).
+    // Sitemap holds only self-canonical paths. Normalize '/' + route before compare.
     const pathnameForCanon = route ? `/${route}` : "/";
     const isSelfCanonical = canonicalSeoPath(pathnameForCanon) === pathnameForCanon;
     const isNoindexRoute = route === "error";
@@ -157,9 +157,9 @@ for (const prefix of ["", ...languages]) {
 }
 
 const officeCoiSourceText = await fs.readFile(path.join(sourceRoot, "src/features/office-editor/office_coi_serviceworker.js"), "utf8");
-// Strategy A: Video Studio shares the public page contract without document-scoped
-// COOP/COEP workers; its workers and FFmpeg single core are emitted once at the
-// base-level tools/video-studio/workers and vendor/ffmpeg-audio paths.
+// Video Studio shares the public page contract without document-scoped COOP/COEP workers; its
+// workers and FFmpeg single core are emitted once at the base-level tools/video-studio/workers and
+// vendor/ffmpeg-audio paths.
 const isolatedOfficeRoutes = [
   officeAppRoute,
   excelPreserveRoute,
@@ -191,9 +191,9 @@ for (const legacy of [{ from: "privacy-policy", target: absolute("ko", "privacy"
 // self-canonical, indexable, public entries in `generated` are included, with
 // title/description taken from the same SEO source and link/guid canonical.
 // No root /rss.xml: the two languages stay separate, matching the hreflang design.
-// R1 (revised): dates come from the commit that last changed each page's own
-// source (scripts/route-last-modified.mjs); the build clock is never read, so
-// the same commit always produces byte-identical feeds.
+// Dates come from the commit that last changed each page's own source
+// (scripts/route-last-modified.mjs); the build clock is never read, so the same commit always
+// produces byte-identical feeds.
 for (const language of languages) {
   const items = generated
     .filter((entry) => entry.language === language)
@@ -324,7 +324,7 @@ function relatedLinkItems(language, pathname) {
   if (canonical !== pathname) candidates.push(...relatedToolsFor(canonical));
   const publishedCandidates = (paths) => [...new Set(paths.map(canonicalSeoPath))]
     .filter((target) => target !== pathname)
-    // I4: related links pass the same publication judgment as the static pages.
+    // Related links pass the same publication judgment as the static pages.
     .filter((target) => isComparisonPathPublished(target))
     .filter((target) => {
       if (!VIDEO_STUDIO_PUBLIC && target.startsWith("/tools/video-studio")) return false;
@@ -333,7 +333,6 @@ function relatedLinkItems(language, pathname) {
       return true;
     });
   const direct = publishedCandidates(candidates);
-  // Consolidation can leave two formerly distinct links pointing at one tool.
   const related = direct.length < 2 ? publishedCandidates([...direct, ...direct.flatMap(relatedToolsFor)]) : direct;
   return related
     .slice(0, 4)
@@ -413,7 +412,7 @@ function renderPage(template, page, canonical) {
     `<meta name="twitter:image:alt" content="${escapeHtml(page.socialImage.alt)}" />`,
     `<script id="worklazy-route-jsonld" type="application/ld+json">${JSON.stringify(structuredData)}</script>`,
   ].join("\n    ");
-  // B3: robots meta is replaced (single), not appended.
+  // Robots meta is replaced (single), not appended.
   const robotsReplacement = page.route === "error"
     ? '<meta name="robots" content="noindex" />'
     : '<meta name="robots" content="index, follow, max-image-preview:large" />';
@@ -522,7 +521,7 @@ function renderExcelPreserveApp(template, language) {
 function renderRedirect(template, target, canonical = target) {
   const scriptTarget = JSON.stringify(target);
   const redirectUrl = new URL(target).search ? scriptTarget : `${scriptTarget}+location.search+location.hash`;
-  // B3: replace the template robots meta instead of appending a second one.
+  // Replace the template robots meta instead of appending a second one.
   return template.replace(/<title>[\s\S]*?<\/title>/, "<title>Redirecting | Worklazy Tools</title>").replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex, follow" />').replace("</head>", `<link rel="canonical" href="${escapeHtml(canonical)}" /><meta http-equiv="refresh" content="0;url=${escapeHtml(target)}" /><script>location.replace(${redirectUrl});</script></head>`).replace('<div id="root"></div>', `<div id="root"><p><a href="${escapeHtml(target)}">Continue</a></p></div>`);
 }
 
@@ -534,7 +533,7 @@ function renderNotFound(template) {
 
 function staticBody(page) {
   const isKo = page.language === "ko";
-  // S6 (T5): keep the page description once; the shared intro sentence is removed.
+  // Keep the page description once; the shared intro sentence is removed.
   const sections = (page.highlights ?? []).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
   const blocks = page.blocks.map((item) => {
     const tag = item.ordered ? "ol" : "ul";
@@ -547,7 +546,7 @@ function staticBody(page) {
     return `<h2>${escapeHtml(item.title)}</h2>${paragraphs}${list}${entries}${link}`;
   }).join("");
   const faq = (page.faq ?? []).map((item) => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join("");
-  // S7/B1: tool pages end with 2-4 related tools plus the parent hub link.
+  // Tool pages end with 2-4 related tools plus the parent hub link.
   const related = (page.related?.length ? `<section><h2>${isKo ? "관련 도구" : "Related tools"}</h2><ul>${page.related.map((item) => `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a> - ${escapeHtml(item.description)}</li>`).join("")}</ul></section>` : "")
     + ((page.route && page.route !== "" && page.route !== "tools" && page.route !== "error") ? `<p><a href="/${page.language}/tools/">${isKo ? "모든 도구 보기" : "Browse all tools"}</a></p>` : "");
   return `<main class="seo-static-fallback"><nav aria-label="${isKo ? "주요 페이지" : "Primary pages"}"><a href="/${page.language}/">${isKo ? "홈" : "Home"}</a><a href="/${page.language}/tools/">${isKo ? "모든 도구" : "All tools"}</a></nav><p class="eyebrow">WORKLAZY TOOLS</p><h1>${escapeHtml(page.heading)}</h1><p>${escapeHtml(page.intro)}</p>${page.date ? `<p>${escapeHtml(page.date)}</p>` : ""}${sections ? `<ul>${sections}</ul>` : ""}${blocks}${faq ? `<section><h2>${isKo ? "자주 묻는 질문" : "Frequently asked questions"}</h2>${faq}</section>` : ""}${related}${page.hub}</main>`;

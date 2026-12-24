@@ -59,7 +59,7 @@ export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState(false);
 
-  // S9 unsaved-work guard: a selected file or any unsaved edit/output counts
+  // Unsaved-work guard: a selected file or any unsaved edit/output counts
   // as work. Copying/downloading marks it saved; any later change dirties it
   // again. Clearing empties the state so the guard turns itself off.
   const hasFileItems = items.some((item) => item.source === "file");

@@ -1,5 +1,5 @@
 /**
- * Strategy A shares one worker bundle under <base>tools/video-studio/workers/,
+ * Worker bundles are shared under <base>tools/video-studio/workers/,
  * so localized pages must not request /ko|en-scoped copies.
  */
 export function localizedVideoWorkerUrl(sourceUrl: string) {

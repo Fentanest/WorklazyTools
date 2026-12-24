@@ -48,16 +48,9 @@ const navigation = [
 ] as const;
 
 /**
- * W1 result handoff store (plan §4.1 D4-1).
- *
- * The route element remounts on organize<->finish navigation, so the retained
- * result and the pending intake live in this module slot (not component
- * state) while the ownership moves. Mapping to plan terms:
- * - `organizeResult` (upper store) == handoffSlot while retained
- * - `pendingFinishIntake` == handoffSlot with inFlight/auto
- * - `handedOff` == handoffSlot cleared by the ack
- * - `lastOrganizePath` / `acceptedPreset` restore == lastOrganizePath + route
- * - `organizeReopenFiles` == finish sources passed back to organize
+ * Module-scoped result handoff store. The route element remounts on
+ * organize<->finish navigation, so the retained result and pending intake
+ * live here instead of component state while ownership moves.
  */
 interface RetainedOrganizeResult {
   blob: Blob;
@@ -82,7 +75,7 @@ let resultGeneration = 0;
 /** Whether this page currently holds the chunk-reload suspension. */
 let w1HoldActive = false;
 
-/** Deferred unmount teardown (R1): lets StrictMode remounts cancel it. */
+/** Deferred unmount teardown: lets StrictMode remounts cancel it. */
 let teardownTimer: ReturnType<typeof setTimeout> | undefined;
 
 function acquireHold(): void {
@@ -107,7 +100,7 @@ function cancelPendingTeardown(): void {
 }
 
 /**
- * R1/R4: the only unmount teardown. Runs only after leaving the 10
+ * The only unmount teardown. Runs only after leaving the 10
  * result-host paths (organize/finish); host-to-host remounts adopt instead.
  * Release points are exactly: ack, explicit discard, this teardown, and the
  * ack timeout (hold only — the result stays for retry).
@@ -130,7 +123,7 @@ function scheduleTeardown(): void {
 }
 
 /**
- * R4: the exact preservation boundary — the ten organize/finish paths.
+ * The exact preservation boundary — the ten organize/finish paths.
  * convert and every other path are outside: leaving them discards the slot.
  */
 function isPdfResultHostPath(pathname: string): boolean {
@@ -138,14 +131,14 @@ function isPdfResultHostPath(pathname: string): boolean {
   return (PDF_EDITOR_SAFE_PATHS as readonly string[]).includes(stripped);
 }
 
-/** Test hook state reader (N1: installed on globalThis in dev/test only). */
+/** Test hook state reader, installed on globalThis in dev/test only. */
 function peekPdfHandoffSlotForTests(): { generation: number; inFlight: boolean; auto: boolean; attempt: number; outputMode: string } | null {
   return handoffSlot
     ? { generation: handoffSlot.generation, inFlight: handoffSlot.inFlight, auto: handoffSlot.auto, attempt: handoffSlot.attempt, outputMode: handoffSlot.outputMode }
     : null;
 }
 
-/** Test hook state reset (N1: installed on globalThis in dev/test only). */
+/** Test hook state reset, installed on globalThis in dev/test only. */
 function clearPdfHandoffSlotForTests(): void {
   cancelPendingTeardown();
   handoffSlot = null;
@@ -168,11 +161,10 @@ const RESULT_GUARD = {
   messageKey: "pdf.messages.PdfEditorPage.unsavedResult",
 };
 
-/** finish 로드를 지연시킨 상태에서도 보호가 유지되는지 등의 D4-1 ack 순서. */
 const HANDOFF_ACK_TIMEOUT_MS = 30_000;
 
 /**
- * Ack deadline, injectable in dev/QA only ("시간 주입 허용").
+ * Ack deadline, injectable in dev/QA only.
  * Production builds ignore the override global and use exactly 30s.
  */
 function ackTimeoutMs(): number {
@@ -264,7 +256,7 @@ function OrganizeHandoffHost({ organizePreset }: { organizePreset?: PdfOrganizeP
   }, []);
 
   const handleInvalidated = useCallback(() => {
-    // R3: every input/output edit advances the generation, even when the
+    // Every input/output edit advances the generation, even when the
     // parent holds no slot — a later produce must never reuse an old id.
     resultGeneration += 1;
     handoffSlot = null;
@@ -292,11 +284,11 @@ function OrganizeHandoffHost({ organizePreset }: { organizePreset?: PdfOrganizeP
     setReopenFiles(null);
   }, []);
 
-  // W1 pdf-result (plan §4.1 T1): the parent owns the organize result until
+  // The parent owns the organize result until
   // it is saved, explicitly discarded, or handed to finish after its ack.
   // Managed directly (not useUnsavedWorkGuard): during the handoff the route
   // element remounts, and the finish instance adopts this exact entry.
-  // R1: this effect never cleans up on updates — clearing on every
+  // This effect never cleans up on updates — clearing on every
   // re-render released the hold and flashed hasWork=false mid-handoff.
   // Real unmount teardown lives in the [] effect below.
   useEffect(() => {
@@ -307,7 +299,7 @@ function OrganizeHandoffHost({ organizePreset }: { organizePreset?: PdfOrganizeP
     }
   }, [retained, resultSaved]);
 
-  // R1/R4 unmount-only teardown: mount cancels a pending StrictMode
+  // Unmount-only teardown: mount cancels a pending StrictMode
   // simulated-unmount teardown; a real leave outside the 10 host paths
   // schedules the discard on the next macrotask (adoptions win the race).
   useEffect(() => {
@@ -399,13 +391,13 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
   const failedAttemptRef = useRef<number | null>(null);
   failedAttemptRef.current = failedAttempt;
   const failedKindRef = useRef<"worker" | "content" | null>(null);
-  // G4-1: at most one intake insert in flight. Set synchronously when an
+  // At most one intake insert in flight. Set synchronously when an
   // insert starts, cleared only when that insert settles (ack/failure/ack
   // deadline), is discarded, or its host unmounts. A second click while set is ignored
   // (and the button is disabled) so rapid retries cannot stack attempts,
   // holds, timers, or epochs on one handoff.
   const insertInFlightRef = useRef(false);
-  // G3-2: epoch cap reached — in-page recovery is impossible (the poisoned
+  // Epoch cap reached — in-page recovery is impossible (the poisoned
   // module cannot be replaced), so offer the explicit reload path instead
   // of a futile retry. The result stays guarded + downloadable throughout.
   const [reloadRequired, setReloadRequired] = useState(false);
@@ -413,11 +405,11 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
   reloadRequiredRef.current = reloadRequired;
   const [boundaryKey, setBoundaryKey] = useState(0);
   const [LazyFinish, setLazyFinish] = useState(createLazyFinishPanel);
-  // R1 flake fix: the suggestion chip must not flash while an auto intake
+  // The suggestion chip must not flash while an auto intake
   // is being adopted (mount render runs before the adopt effect commits).
   const [adoptKind, setAdoptKind] = useState<"auto" | "suggest" | null>(null);
   const ackTimerRef = useRef<number | undefined>(undefined);
-  // F1: which handoff the pending timer belongs to. The unmount cleanup
+  // Which handoff the pending timer belongs to. The unmount cleanup
   // clears the timeout but keeps this record so a StrictMode re-setup can
   // re-arm the same deadline; terminal transitions clear both.
   const armedTimerRef = useRef<{ generation: number; attempt: number } | null>(null);
@@ -432,7 +424,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     armedTimerRef.current = null;
   };
 
-  /** F1: arm the ack deadline bound to a specific handoff (generation+attempt).
+  /** Arm the ack deadline bound to a specific handoff (generation+attempt).
    * The callback only acts while that same handoff still owns the slot, so
    * an old timer can never release a newer handoff's hold. Timeout remains
    * a hold-only release: the result stays for retry/download. */
@@ -456,7 +448,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
   const retryFinishLoad = useCallback(() => {
     // A rejected lazy import is cached by React: mint a fresh handle so the
     // retry actually refetches the chunk.
-    // F1: a retry after timeout/failure re-acquires hold and a fresh deadline
+    // A retry after timeout/failure re-acquires hold and a fresh deadline
     // bound to the current handoff (ownership-checked on fire).
     if (handoffSlot) {
       acquireHold();
@@ -472,7 +464,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
   }, []);
 
   // Adopt the slot on mount: handoff (auto) or top-link arrival (suggest).
-  // F1: the unmount cleanup below always clears the armed timeout, so the
+  // The unmount cleanup below always clears the armed timeout, so the
   // mount re-runs the arm whenever the same intake is still pending
   // (StrictMode re-setup and remounts re-arm; ownership is rechecked on fire).
   useEffect(() => {
@@ -481,7 +473,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     if (!slot) return;
     slot.inFlight = false;
     // Only a single PDF result can enter finish; a ZIP stays a
-    // download in organize (R6/N2 wording matches this fact).
+    // download in organize.
     if (slot.blob.type !== "application/pdf") {
       handoffSlot = null;
       setSlotTick((tick) => tick + 1);
@@ -505,26 +497,26 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
       armedTimerRef.current.attempt === slot.attempt
     ) {
       // StrictMode re-setup cleared the first timer while the same intake
-      // is still pending: re-arm its deadline (F1). The intake is still in
+      // is still pending: re-arm its deadline. The intake is still in
       // flight, so keep the single-flight mark (the cleanup just cleared it).
       insertInFlightRef.current = true;
       armAckTimerFor(slot.generation, slot.attempt);
     }
     return () => {
-      // F1: a real unmount always cancels this instance's timer. State
-      // updates never touch it (R1), and the fire callback rechecks ownership.
+      // A real unmount always cancels this instance's timer. State
+      // updates never touch it, and the fire callback rechecks ownership.
       if (ackTimerRef.current !== undefined) {
         window.clearTimeout(ackTimerRef.current);
         ackTimerRef.current = undefined;
       }
-      // G4-1: an unmounted host cannot settle anything; drop the in-flight
+      // An unmounted host cannot settle anything; drop the in-flight
       // mark so a late completion cannot act through it.
       insertInFlightRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // R1/R4 unmount-only teardown (see OrganizeHandoffHost): updates never
+  // Unmount-only teardown (see OrganizeHandoffHost): updates never
   // touch the hold or the registry entry.
   useEffect(() => {
     return () => {
@@ -537,11 +529,11 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     };
   }, []);
 
-  // W1 pdf-result adoption (plan §4.1 D4-1 steps 3-5): while finish has not
+  // Adopting pdf-result: while finish has not
   // acked, the parent keeps hasWork so home/other/back/exit stay guarded.
-  // R1: no cleanup on updates — the entry is idempotent, and only the
+  // No cleanup on updates — the entry is idempotent, and only the
   // unmount effect above may tear down.
-  // F2: an explicit download/share marks the result saved and releases the
+  // An explicit download/share marks the result saved and releases the
   // guard, but keeps the payload (slot + blob URL) for retry/reuse.
   const [resultSaved, setResultSaved] = useState(false);
   useEffect(() => {
@@ -559,7 +551,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     if (!slot || slot.generation !== generation || slot.attempt !== attempt) return;
     insertInFlightRef.current = false;
     clearAckTimer();
-    // Order (plan §4.1): finish true (set by the panel) -> ack -> result false.
+    // Order: finish true (set by the panel) -> ack -> result false.
     setUnsavedWork("pdf-result", { hasWork: false, ...RESULT_GUARD });
     handoffSlot = null;
     setIntake(null);
@@ -580,7 +572,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     clearAckTimer();
     // The result stays; hold is released; the chip offers retry/download.
     releaseHold();
-    // G3-2: remember whether the runtime (reset-worthy) or the content
+    // Remember whether the runtime (reset-worthy) or the content
     // (reset-futile) failed, so retry spends a fresh epoch only when the
     // former could actually be poisoned.
     failedKindRef.current = isWorkerFailure ? "worker" : "content";
@@ -591,17 +583,17 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
 
   const requestInsert = useCallback(() => {
     const slot = handoffSlot;
-    // G4-1: single flight — an in-flight insert owns the handoff until it
+    // Single flight — an in-flight insert owns the handoff until it
     // settles. Synchronous check-and-set: no await between here and the
     // insert below, so rapid clicks cannot stack attempts/holds/timers.
     if (!slot || reloadRequiredRef.current || insertInFlightRef.current) return;
-    // G3-2: a failed attempt may have poisoned the pdfjs module (worker
+    // A failed attempt may have poisoned the pdfjs module (worker
     // failure disables workers page-wide); reset it before re-inspecting —
     // but only when the failure implicates the runtime. Content failures
     // (corrupt/encrypted bytes) must not burn epochs; the cap refuses a
     // fresh runtime with explicit reload guidance instead of a dead retry.
     if (failedAttemptRef.current !== null && failedKindRef.current !== "content" && !resetPdfDisplayModule()) {
-      // G3-2 cap: no fresh runtime is available in-page. Stop here with
+      // Epoch cap: no fresh runtime is available in-page. Stop here with
       // explicit reload guidance instead of a dead retry loop. The guard
       // effect below keeps the result protected until download/reload.
       clearAckTimer();
@@ -610,11 +602,11 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
       return;
     }
     insertInFlightRef.current = true;
-    // F1: bump the attempt first, then arm the deadline bound to the new
+    // Bump the attempt first, then arm the deadline bound to the new
     // attempt — an old arm must never outlive the handoff it was made for.
     slot.attempt += 1;
     slot.auto = false;
-    // R1: (re)inserting re-acquires the hold and a fresh ack deadline —
+    // (Re)inserting re-acquires the hold and a fresh ack deadline —
     // the intake window is protected again until ack / failure / timeout.
     acquireHold();
     armAckTimerFor(slot.generation, slot.attempt);
@@ -641,7 +633,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     setSlotTick((tick) => tick + 1);
   }, []);
 
-  // F2/F5: an explicit download/share is a *save signal*, not a discard.
+  // An explicit download/share is a *save signal*, not a discard.
   // The guard releases but the payload (slot + blob URL) stays alive so the
   // in-flight download cannot be canceled and retry/reuse still work.
   // The registry clear is synchronous (the state flag only drives the
@@ -753,7 +745,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
 }
 
 /**
- * W1 local error boundary for finish (plan §4.1 D4-1): catches the finish
+ * Local error boundary for finish: catches the finish
  * lazy-chunk load failure inside PdfEditorPage so the organize result
  * survives. The chunk-reload hold stays active, so no automatic reload or
  * error-document transition happens here.

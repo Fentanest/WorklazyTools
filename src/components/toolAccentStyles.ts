@@ -33,7 +33,7 @@ export function getToolIconTone(toolId: string): IconTone {
   return toneMap[toolId] || "utility";
 }
 
-// Retained for any generic fallback, but tools should use getToolIconTone and data-icon-tone
+// Generic fallback icon tone classes; getToolIconTone and data-icon-tone drive per-tool tones.
 export const toolIconAccentClasses = {
   green: "tone-icon-badge",
   blue: "tone-icon-badge",

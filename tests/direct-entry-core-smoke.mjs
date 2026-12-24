@@ -1,5 +1,4 @@
 import { isLibraryImageEditor, runLibraryImageSmoke, assertLibraryDirectTool } from './image-editor-library-smoke.mjs';
-// Core ownership evidence. D3 owns full static/SEO and 14-row navigation integration.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';

@@ -108,7 +108,7 @@ export function DocumentCompareSessionProvider() {
     setWideTableLayoutModeState(mode);
     writeStoredWideTableLayoutMode(mode);
   }, []);
-  // On by default (2026-10-25 user decision): existing revisions are accepted first, so reject-all in Word returns
+  // On by default: existing revisions are accepted first, so reject-all in Word returns
   // the original and the web view compares clean versions. The user's own files are never changed.
   const [rewriteRevisionAuthor, setRewriteRevisionAuthor] = useState(true);
   const [revisionAuthor, setRevisionAuthor] = useState("Worklazy Tools");

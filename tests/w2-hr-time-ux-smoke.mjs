@@ -162,7 +162,6 @@ test("work-calculator: leave balance, promotion deadlines, presets, golden holid
     await page.getByTestId("work-preset-parentalLeaveTwins120").click();
     assert.match(await page.getByTestId("work-preset-result").innerText(), /2026-04-30/);
 
-    // Golden holidays -> add to plan -> .ics download
     await page.getByTestId("work-golden-year").fill("2026");
     const firstGolden = page.locator("[data-testid^='work-golden-2026-']").first();
     await firstGolden.waitFor();

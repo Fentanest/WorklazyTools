@@ -145,7 +145,6 @@ test("dedicated localized tagline and scenario copy reach the search corpus", ()
   }
 });
 
-// Fixed pre-U0 alias inventory (47f0678), not derived from current synonyms.
 const legacyAliases: Record<string, string[]> = {
   "product-banner": ["알리익스프레스", "알리", "광고 배너", "배너 만들기", "배너 생성기", "제휴 마케팅", "제휴 링크", "엑셀", "aliexpress", "affiliate", "ad", "banner", "builder", "excel", "csv", "html", "iframe"],
   "market-calendar": ["증시", "휴장일", "krx", "nxt", "nyse", "nasdaq", "stock", "market", "calendar"],

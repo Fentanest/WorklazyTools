@@ -290,13 +290,13 @@ function formatFinishWarning(copy: FinishCopy, warning: PdfFinishWarningCode, em
 export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHandoffFailed, organizePath, onBackToOrganize }: {
   preset: PdfFinishPreset;
   /**
-   * W1 prepared handoff from organize (plan §4.1 D4-1). The panel inserts it
+   * Prepared handoff from organize. The panel inserts it
    * via the normal inspection path and acks only on inspection success.
    */
   handoffIntake?: { blob: Blob; name: string; generation: number; attempt: number } | null;
   onHandoffAccepted?: (generation: number, attempt: number) => void;
   /**
-   * G3-2/G4-2: reports the completed intake inspection's failure, bound to
+   * Reports the completed intake inspection's failure, bound to
    * the exact (generation, attempt) that ran it, plus whether the failure
    * implicates the shared pdfjs runtime (worker/module unloadable) as
    * opposed to bad content. Only the former can poison the module and
@@ -379,11 +379,11 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   const tabPanelId = useId();
   const form = forms[activeTab];
   const locked = inspecting || operation.status === "running";
-  // W1 pdf-finish protection (plan §4.1 T1, R2): sources present and no
+  // Finish protection: sources present and no
   // *saved* result yet. A produced result alone does not clear the guard —
   // only an actual download click / completed share does. Safe only on the
   // five finish paths (exact set, no OR).
-  // Saved state is tracked per result URL (R2); partial results and the
+  // Saved state is tracked per result URL; partial results and the
   // post-cancel preserved output use the same rule.
   const [savedResultUrls, setSavedResultUrls] = useState<ReadonlySet<string>>(new Set());
   const markResultSaved = useCallback((url: string) => {
@@ -466,7 +466,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     executionOwnerRef.current += 1;
     controllerRef.current?.abort();
     fileLifecycleControllerRef.current?.abort();
-    // G4-1: invalidate in-flight inspections so a late completion cannot
+    // Invalidate in-flight inspections so a late completion cannot
     // commit or notify after unmount (leave/discard paths rely on this).
     fileRequestRef.current += 1;
     if (fileRef.current) void releasePdf(fileRef.current);
@@ -602,7 +602,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     }
   }, []);
 
-  // G4-1/G4-2: request id of the in-flight intake inspection (null when the
+  // Request id of the in-flight intake inspection (null when the
   // latest request is not an intake or has settled). Both handoff signals are
   // emitted from the completion of exactly this request, never inferred from
   // render state, so an earlier attempt's error/inspecting cannot leak into a
@@ -662,7 +662,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
       const result: DeliveryResult = { status: rejected.length ? (inspectedSources.length ? "partial" : "rejected") : "accepted", accepted: inspectedSources.map(source => source.file), rejected };
       if (!inspectedSources.length) return result;
       const first = inspectedSources[0];
-      // G4-1: re-check ownership right before committing: a discard, leave,
+      // Re-check ownership right before committing: a discard, leave,
       // or newer request may have invalidated this run after its last await.
       if (!isCurrent()) return;
       if (context) resetForInput();
@@ -675,7 +675,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
       if (!retainPrimary) { setRangeText(`1-${first.pageCount}`); setParity("all"); }
       if (intake || context) {
         // Ack only after this exact intake request inspected successfully.
-        // Order (plan §4.1): finish protection first (direct registry write),
+        // Order: finish protection first (direct registry write),
         // then the ack, which lets the parent release the result guard.
         pendingIntakeRequestRef.current = null;
         setUnsavedWork("pdf-finish", {
@@ -692,7 +692,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     } catch (reason) {
       if (!isCurrent()) return;
       if (intake) {
-        // G4-2: the failure of this completed intake request, bound to its
+        // The failure of this completed intake request, bound to its
         // own (generation, attempt). Every completed intake inspection
         // notifies exactly once; unknown shapes classify as content (no
         // epoch), so nothing waits in silence. Structural classification
@@ -769,18 +769,18 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     setTimeout(() => handoff.dismiss(), 0);
   };
 
-  // W1 prepared handoff intake (plan §4.1 D4-1, F3): insert through the normal
+  // Prepared handoff intake: insert through the normal
   // inspection path. The ack goes out only after inspection success, and the
   // finish protection is registered first (direct setUnsavedWork, so the
   // registry — not the hook effect — defines the order).
-  // F3: no consumed-once guard. A StrictMode remount aborts the first insert
+  // No consumed-once guard. A StrictMode remount aborts the first insert
   // via the lifecycle controller, and the re-setup must start it again;
   // treating the aborted run as consumed leaves the intake empty forever.
   // Superseded runs exit silently through the fileRequestRef generation
   // check inside replaceFile, so re-running is always safe.
   useEffect(() => {
     if (!handoffIntake) {
-      // G4-1: the intake was withdrawn (discard/back/accepted). If its
+      // The intake was withdrawn (discard/back/accepted). If its
       // inspection is still in flight, invalidate it so a late completion
       // can neither commit nor notify, and drop the pending inspection flag
       // so the finish guard does not stick on. A settled request (e.g. an

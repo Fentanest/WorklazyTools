@@ -4,8 +4,7 @@ import test from "node:test";
 import { loadPyodide } from "pyodide";
 
 // The restore lookups are indexed per filter on first use; every case must end as the linear scan
-// they replace did: same entries, same errors, a malformed entry outside the filter never raising
-// (Astra R38).
+// they replace did: same entries, same errors, a malformed entry outside the filter never raising.
 test("tracked restore indexes match the linear scans they replace, errors included", { timeout: 120_000 }, async () => {
   Object.assign(globalThis, { worklazyDiffJson: () => "[]", worklazyComparisonManifestJson: () => "{}" });
   const py = await loadPyodide();

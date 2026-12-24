@@ -1,7 +1,7 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// W3 home + hero asset contract: card census and heading/DOM rules, hero
-// copy per locale, picture source sets, slot-vs-sizes math, single initial
-// image request, family switch without remount, HOW IT WORKS kept.
+// Home + hero asset contract: card census and heading/DOM rules, hero copy per locale, picture
+// source sets, slot-vs-sizes math, single initial image request, family switch without remount,
+// HOW IT WORKS kept.
 // Dev-server fixture-free: drives the real home page. Never ships to dist.
 // Usage: node tests/ui-home-assets.mjs --out out.json
 import assert from "node:assert/strict";
@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-// H1 replaces the illustration slot. Keep the earlier picture contract
-// available only for archived pre-H1 sources; current checks cover the
-// unchanged copy, card census, HOW IT WORKS and approved intake at 8 sizes/themes.
+// Default runs delegate to file-drop-smoke for current home copy, card census,
+// HOW IT WORKS, and intake checks; set LEGACY_HOME_ASSETS=1 to run the legacy
+// hero-picture contract below.
 if (!process.env.LEGACY_HOME_ASSETS) {
   const { runHomeAssets } = await import("./file-drop-smoke.mjs");
   await runHomeAssets();

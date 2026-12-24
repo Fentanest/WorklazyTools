@@ -314,7 +314,6 @@ try {
       assert.equal(await page.locator(".redactor-mask").count(), 0, "PII scan must never auto-apply masks");
       assert.equal(await page.locator('[data-testid="redactor-run"] button').isDisabled(), true, "Export must remain disabled before manual confirmation");
 
-      // Check 4 suggestions & masked previews (zero plaintext leakage in DOM!)
       const piiItems = page.locator('[data-testid="redactor-pii-list"] li');
       assert.equal(await piiItems.count(), 4);
       const listText = await page.locator('[data-testid="redactor-pii-list"]').innerText();
@@ -344,13 +343,11 @@ try {
       assert.equal(await page.locator(".redactor-mask").count(), 4, "Explicit apply must add 4 masks");
       assert.equal(await page.locator('[data-testid="redactor-apply-pii"]').isDisabled(), true, "Re-applying same suggestions must be disabled");
 
-      // Check confirm & run pixel-burn export
       await page.locator('[data-testid="redactor-confirm"]').check();
       await page.locator('[data-testid="redactor-run"] button').click();
       const downloadLink = page.locator(".redactor-download").first();
       await downloadLink.waitFor({ state: "visible", timeout: 60_000 });
 
-      // Download burned PDF via real user click and verify 0 text / 0 PII survival
       const [download] = await Promise.all([
         page.waitForEvent("download", { timeout: 30_000 }),
         downloadLink.click(),

@@ -21,13 +21,12 @@ let pdfDisplayModulePromise: Promise<PdfDisplayModule> | undefined;
 let passwordExceptionConstructor: PdfDisplayModule["PasswordException"] | undefined;
 
 /**
- * Drop the cached pdfjs display module so the next load fetches a fresh copy
- * (R1/F4). pdfjs caches a failed fake-worker setup on the module instance,
- * so a retry after a transient worker outage can never recover without this
- * reset. The per-File document cache is untouched: failed loads already
- * evict themselves. Returns false once the epoch cap is hit — callers must
- * NOT retry the dead runtime again and must offer the supported recovery
- * path instead (G3-2).
+ * Drop the cached pdfjs display module so the next load fetches a fresh copy.
+ * PDF.js caches a failed fake-worker setup on the module instance, so a retry
+ * after a transient worker outage can never recover without this reset. The
+ * per-File document cache is untouched: failed loads already evict themselves.
+ * Returns false once the epoch cap is hit — callers must NOT retry the dead
+ * runtime again and must offer the supported recovery path instead.
  */
 export function resetPdfDisplayModule(): boolean {
   if (!pdfDisplayEpoch.reset()) return false;
@@ -109,7 +108,7 @@ const thumbnailRenderQueue: Array<() => void> = [];
 const THUMBNAIL_RENDER_CONCURRENCY = 3;
 let activeThumbnailRenders = 0;
 
-// G3-1/G4-2: no network preflight. The fetch status of the worker script
+// No network preflight. The fetch status of the worker script
 // is not the same as the module runtime state (cached/ready runtimes run fine
 // offline; a passing probe does not prevent a later in-flight failure), so a
 // probe can only wrongly reject runnable PDFs or add per-file cost. Run the

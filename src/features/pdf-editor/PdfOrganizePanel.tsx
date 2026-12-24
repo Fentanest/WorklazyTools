@@ -57,7 +57,7 @@ export interface PdfOrganizeProducedResult {
 export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed, onResultProduced, onResultInvalidated, onResultSaved, onHandoffRequest }: {
   preset?: PdfOrganizePreset;
   /**
-   * W1 result ownership (plan §4.1): the parent keeps the produced Blob for
+   * Result ownership: the parent keeps the produced Blob for
    * the finish handoff and clears it on any invalidation.
    */
   onResultProduced: (result: PdfOrganizeProducedResult) => void;
@@ -121,7 +121,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const download = useDownloadResult();
   const locked = inspecting || operation.status === "running";
 
-  // W1 invalidation (plan §4.1, R3): any input/page/output edit discards the
+  // Invalidation: any input/page/output edit discards the
   // panel result AND always notifies the parent — even when the panel holds
   // no local result (e.g. after a remount that adopted the parent slot).
   // The direct-entry apply below is mount-only and stays silent on purpose:
@@ -194,7 +194,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const resultFileCount = outputMode === "merged" ? (selectedPages.length ? 1 : 0) : outputMode === "ranges" ? (rangesValid ? rangeRows.length : 0) : selectedPages.length;
   const singleFileOutput = outputMode === "merged" || resultFileCount === 1;
 
-  // W1 pdf-organize protection (plan §4.1 T1, R6): sources present. Safe only
+  // Organize protection: sources present. Safe only
   // on the five organize paths (exact set, no scope-prefix OR). The wording
   // is format-aware and true for every guarded destination: a single PDF result
   // survives only via the finish handoff, a ZIP result never does.
@@ -223,7 +223,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     if (resume.length) void inputTask.current.then(() => { if (generation === resumeGeneration.current) void inputHandler.current?.(resume); });
     setInspecting(false);
     operation.reset();
-    // R3: mount-time only (a fresh mount never holds a panel result, and
+    // Mount-time only (a fresh mount never holds a panel result, and
     // post-mount applies go through the dirty-confirm path instead), so no
     // parent notification here — an adopted slot must survive the mount.
     download.clearResult();
@@ -501,7 +501,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     setTimeout(() => handoff.dismiss(), 0);
   };
 
-  // W1 [① 정리로 돌아가기]: files handed back from finish are acquired once
+  // [① 정리로 돌아가기]: files handed back from finish are acquired once
   // through the normal input path.
   const initialFilesConsumedRef = useRef(false);
   useEffect(() => {
@@ -1158,7 +1158,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                 {download.result && <div ref={downloadResultRef}>
                   <PdfDownloadCard result={download.result} compact onSaved={onResultSaved} />
                   {singleFileOutput && <div className="mt-2 grid gap-2" data-testid="pdf-organize-send-actions"><Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={locked} data-testid="pdf-send-to-document" onClick={() => void sendResult("pdf-to-document")}>{sender.reason || sendError ? `${t("sendTo.retry")} · ` : ""}{t("sendTo.pdfDocument")}</Button><Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={locked} data-testid="pdf-send-to-images" onClick={() => void sendResult("pdf-to-image")}>{sender.reason || sendError ? `${t("sendTo.retry")} · ` : ""}{t("sendTo.pdfImages")}</Button>{(sender.reason || sendError) && <p role="alert">{t("sendTo.failed")}</p>}</div>}
-                  {/* W1 [② 마무리로 넘기기] (plan §4.1): single PDF + current result only. */}
+                  {/* [② 마무리로 넘기기]: single PDF + current result only. */}
                   <Button type="button" className="mt-2 min-h-11 w-full rounded-xl" variant="secondary" data-testid="pdf-organize-send-to-finish" disabled={locked || !singleFileOutput} onClick={onHandoffRequest}>
                     {featureMessage(language, "pdf.messages.PdfEditorPage.sendToFinish")}
                   </Button>

@@ -178,7 +178,7 @@ async function scanPdfPages(
 }
 
 /**
- * Opens Word Original Page View (C2):
+ * Opens Word Original Page View:
  * 1. Creates temporary display-copy DOCX files with unique pastel shading on each changed paragraph/cell.
  * 2. Converts both copies to PDF via the existing in-browser LibreOffice converter (`officePdfClient`).
  * 3. Scans the rendered PDF pages via `pdf.js` to recover exact per-change bounding boxes & page numbers.
@@ -417,7 +417,7 @@ export async function openWordPageView({
 
           const renderTask = page.render({ canvas, canvasContext: ctx, viewport });
           const onAbort = () => {
-            try { renderTask.cancel(); } catch { /* ignore */ }
+            try { renderTask.cancel(); } catch {}
           };
           renderSignal?.addEventListener("abort", onAbort, { once: true });
           try {

@@ -78,7 +78,7 @@ export function DocumentComparePage() {
   const comparisonControllerRef = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => comparisonControllerRef.current?.abort(), []);
 
-  // S9 unsaved-work guard: selected files count as work until a report is
+  // Unsaved-work guard: selected files count as work until a report is
   // saved, everything is removed, or the tool unmounts. Results-page links
   // stay exempt via the tool scope in AppShell.
   const [saved, setSaved] = useState(false);

@@ -511,7 +511,6 @@ export function getSeoDefinition(language: AppLanguage, pathname: string): SeoDe
 function withFaq(language: AppLanguage, path: string, definition: SeoDefinition): SeoDefinition {
   let slug = toolSlugByPath[path];
   if (!slug) {
-    // try to find by prefix
     for (const p of Object.keys(toolSlugByPath)) {
       if (path.startsWith(p + "/")) {
         slug = toolSlugByPath[p];

@@ -5,7 +5,7 @@ import { loadPyodide } from "pyodide";
 
 // The node registry replaces the per-node maps; every lookup must return what the maps returned,
 // also after the trees change (a section gains references, a body's blocks are replaced) and when
-// a part is registered again (Astra plan review: C).
+// a part is registered again.
 test("node registry answers every lookup as the per-node maps did", { timeout: 120_000 }, async () => {
   Object.assign(globalThis, { worklazyDiffJson: () => "[]", worklazyComparisonManifestJson: () => "{}" });
   const py = await loadPyodide();

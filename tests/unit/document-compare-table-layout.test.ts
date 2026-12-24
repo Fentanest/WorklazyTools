@@ -24,7 +24,6 @@ const DOCX_AFTER = new URL('docx-wide-table-after.docx', FIXTURES);
 
 const OPTIONS = { formatting: false, tables: true, metadata: false };
 
-// --- HWP through the real worker bundle ---
 const wasm = fs.readFileSync(new URL('../../node_modules/@rhwp/core/rhwp_bg.wasm', import.meta.url));
 (globalThis as unknown as { measureTextWidth: (font: string, text: string) => number }).measureTextWidth = (_font, text) => Array.from(String(text)).length * 8;
 await initRhwp({ module_or_path: wasm });
@@ -51,7 +50,6 @@ await build({
   plugins: [wasmPlugin],
 });
 
-// --- legacy DOC through the real docModel bundle ---
 const docModelBundle = path.join(temporary, 'doc-model.mjs');
 await build({
   stdin: { contents: 'export { extractLegacyDocModel } from "./src/features/word-compare/docModel.ts";', resolveDir: process.cwd(), loader: 'ts' },
@@ -74,7 +72,6 @@ test.after(() => {
   fs.rmSync(temporary, { recursive: true, force: true });
 });
 
-// --- DOCX through compare.py ---
 const py = await loadPyodide();
 py.globals.set('WORKLAZY_FORMATTING_POLICY_JSON', fs.readFileSync('src/features/word-compare/formatting-policy.json', 'utf8'));
 py.runPython(fs.readFileSync('src/features/word-compare/compare.py', 'utf8'));

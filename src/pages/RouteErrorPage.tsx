@@ -5,7 +5,7 @@ import { AnalyticsLoader } from "../components/AnalyticsLoader";
 import { withSiteBasePath } from "../app/siteBasePath";
 
 /**
- * Dedicated error page for S5 (render error recovery).
+ * Dedicated error page for render error recovery.
  * Displayed outside AppShell without ad requests. A visitor may still
  * generate one safe, fixed-title error-page view.
  */

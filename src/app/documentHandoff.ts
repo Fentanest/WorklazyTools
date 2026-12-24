@@ -132,10 +132,10 @@ export async function takeDocumentHandoff<T>(owner: DocumentHandoffOwner): Promi
   const key = tokenKey(owner);
   try {
     if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(key);
-  } catch { /* ignore */ }
+  } catch {}
   try {
     if (typeof localStorage !== "undefined") localStorage.removeItem(key);
-  } catch { /* ignore */ }
+  } catch {}
   // Claim and delete in one read/write transaction so two documents cannot
   // consume the same payload. Return it only after the delete commits.
   return transact<T | undefined>((store, result) => {
@@ -167,7 +167,7 @@ function purgeExpiredLocalStorageTokens() {
         localStorage.removeItem(key);
       }
     } catch {
-      try { localStorage.removeItem(key); } catch { /* ignore */ }
+      try { localStorage.removeItem(key); } catch {}
     }
   }
 }

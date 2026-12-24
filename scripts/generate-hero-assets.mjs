@@ -1,4 +1,4 @@
-// W3 hero asset pipeline — fixed PNG inputs -> AVIF + WebP x 3 widths.
+// Hero asset pipeline — fixed PNG inputs -> AVIF + WebP x 3 widths.
 //
 // Inputs (committed, user-provided si-an sources):
 //   scripts/assets/hero-coral.png  (1672x941, transparent)
@@ -55,8 +55,6 @@ async function encoderSignature() {
   const out = await run("convert", ["-version"]);
   const raw = out.split("\n")[0].trim();
   // Raw form: "Version: ImageMagick 6.9.12-98 Q16 x86_64 18038 https://...".
-  // The plan writes it as "ImageMagick 6.9.12-98 Q16 x86_64 (18038)"; compare
-  // the core tokens so the URL suffix and paren notation cannot mismatch.
   const core = raw.replace(/^Version:\s*/, "").replace(/\s+https?:\S+$/, "").replace(" (18038)", " 18038").trim();
   return { raw, core };
 }

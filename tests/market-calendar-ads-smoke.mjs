@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { installAdFirewall, createCounters, assertNoRealNetwork, ADSENSE_SCRIPT_URL, stubScriptBody } from './helpers/ad-stub.mjs';
 
-// Seven publication states plus Astra's other-tool -> missing-calendar residue.
 // Every provider request is stubbed or blocked; the synthetic SDK renders an iframe.
 const origin = process.env.MCAL_ORIGIN || 'http://127.0.0.1:4427';
 const output = process.env.MCAL_OUTPUT_DIR || '.review-tmp/mcal-r2';

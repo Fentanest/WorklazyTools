@@ -22,7 +22,6 @@ const DOCX_BEFORE = new URL('docx-wide-table-before.docx', FIXTURES);
 const DOCX_AFTER = new URL('docx-wide-table-after.docx', FIXTURES);
 const OPTIONS = { formatting: false, tables: true, metadata: false };
 
-// --- HWP through the real rhwp worker bundle ---
 const wasm = fs.readFileSync(new URL('../../node_modules/@rhwp/core/rhwp_bg.wasm', import.meta.url));
 (globalThis as unknown as { measureTextWidth: (font: string, text: string) => number }).measureTextWidth = (_font, text) => Array.from(String(text)).length * 8;
 await initRhwp({ module_or_path: wasm });
@@ -55,7 +54,6 @@ const worker = { postMessage: (message: any) => messages.push(message), onmessag
 (globalThis as any).self = worker;
 await import(pathToFileURL(workerBundle).href);
 
-// --- DOCX through the real compare.py bridge ---
 const py = await loadPyodide();
 py.globals.set('WORKLAZY_FORMATTING_POLICY_JSON', fs.readFileSync('src/features/word-compare/formatting-policy.json', 'utf8'));
 py.runPython(fs.readFileSync('src/features/word-compare/compare.py', 'utf8'));

@@ -65,27 +65,27 @@ test("repo-wide executable ad references stay inside the explicit runtime and ve
   assert.match(resultDropTest, /script\.type='application\/json'/);
   assert.doesNotMatch(resultDropTest, /script\.src\s*=/);
   const allowlist = [
-    "scripts/validate-static-output.mjs", // Owner: static isolation-page absence assertions.
-    "src/components/AdSenseLoader.tsx", // Owner: the sole script creator.
-    "src/components/AppShell.tsx", // Owner: the shared route-level render gate.
-    "src/pages/NotFoundPage.tsx", // Owner: terminal 404 transition outside the language shell.
-    "tests/ad-eligibility-smoke.mjs", // Owner: WU2 ad-eligibility smoke — exact-URL stub and fail-closed external blocking assertions.
-    "tests/analytics-policy-smoke.mjs", // Owner: mocked provider lifecycle and page-view assertions; never sends live events.
-    "tests/direct-entry-core-smoke.mjs", // Owner: public video direct-entry standard-route assertions.
-    "tests/excel-cleaner-smoke.mjs", // Owner: standard-route presence assertion.
-    "tests/excel-compare-smoke.mjs", // Owner: standard-route presence assertion.
-    "tests/file-drop-result-smoke.mjs", // Owner: inert JSON ad marker for result-navigation/session regression; no provider request.
-    "tests/helpers/ad-stub.mjs", // Owner: WU2 ad-eligibility smoke — exact-URL stub and fail-closed external blocking assertions.
-    "tests/market-calendar-ads-smoke.mjs", // Owner: seven publication states; local provider stub and external-request firewall.
-    "tests/market-calendar-held-smoke.mjs", // Owner: SDK-active held selection, residue removal and fixed public URL state; external-request firewall.
-    "tests/office-editor-smoke.mjs", // Owner: office-isolation absence assertion.
-    "tests/product-banner/t5b.browser.test.ts", // Owner: banner generator mock-provider and exported tracking-absence assertions.
-    "tests/control-geometry-smoke.mjs", // Owner: local QA control-geometry and tracking-absence assertions.
-    "tests/ui-migration-layout-smoke.mjs", // Owner: local QA tracking-absence assertion.
-    "tests/unit/app-shell.test.ts", // Owner: this explicit repository-wide allowlist audit.
-    "tests/unit/local-qa-tracking.test.ts", // Owner: local QA build-gate source assertion.
-    "tests/utility-tools-smoke.mjs", // Owner: video-isolation absence and standard-route restoration assertions.
-    "tests/xls-preserve-smoke.mjs", // Owner: XLS-isolation absence assertion.
+    "scripts/validate-static-output.mjs",
+    "src/components/AdSenseLoader.tsx",
+    "src/components/AppShell.tsx",
+    "src/pages/NotFoundPage.tsx",
+    "tests/ad-eligibility-smoke.mjs",
+    "tests/analytics-policy-smoke.mjs",
+    "tests/direct-entry-core-smoke.mjs",
+    "tests/excel-cleaner-smoke.mjs",
+    "tests/excel-compare-smoke.mjs",
+    "tests/file-drop-result-smoke.mjs",
+    "tests/helpers/ad-stub.mjs",
+    "tests/market-calendar-ads-smoke.mjs",
+    "tests/market-calendar-held-smoke.mjs",
+    "tests/office-editor-smoke.mjs",
+    "tests/product-banner/t5b.browser.test.ts",
+    "tests/control-geometry-smoke.mjs",
+    "tests/ui-migration-layout-smoke.mjs",
+    "tests/unit/app-shell.test.ts",
+    "tests/unit/local-qa-tracking.test.ts",
+    "tests/utility-tools-smoke.mjs",
+    "tests/xls-preserve-smoke.mjs",
   ].sort();
   assert.deepEqual(matches, allowlist);
 });

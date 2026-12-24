@@ -1,5 +1,4 @@
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
-// W1a primitive contract verification against the real public components.
 // Dev-only fixture (tests/ui-primitives-fixture.html) served by vite dev;
 // never ships to dist. Matrix: 4 themes x ko/en x desktop/mobile.
 // Usage: node tests/ui-primitives-browser.mjs [--out out.json]

@@ -91,7 +91,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
       candidates.push(candidate(receiverId, files, { roles: ["before", "after"] }));
     }
   }
-  // H2: append isolated choices without changing the existing primary choices.
+  // Append isolated choices without changing the existing primary choices.
   for (const receiverId of Object.keys(isolatedFileAccepts) as IsolatedReceiverId[]) {
     const definition = isolatedFileAccepts[receiverId];
     if (receiverId === "xls-preserve" && !files.some(file => extension(file) === "xls")) continue;

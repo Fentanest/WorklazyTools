@@ -13,7 +13,6 @@ import {
   installAdFirewall,
 } from "./helpers/ad-stub.mjs";
 
-// WU2 (adsense-recheck-20260919): AdSense eligibility state-transition smoke.
 // Fail-closed: every external HTTP(S) request except the exact production
 // AdSense script URL is aborted. The exact URL is answered with a local stub.
 // Real ad requests / clicks never happen; "allowedExternal" must stay 0.
@@ -120,8 +119,8 @@ async function newTrackedContext(browser, server, {
   page.setDefaultTimeout(30_000);
   // Document commits: CDP loaderId changes on the main frame. Playwright's
   // framenavigated also fires for same-document history updates, so it must
-  // not be used for the S6 "exactly one new document" count. Full loaderIds
-  // are compared; only the display is shortened.
+  // not be used to count new documents. Full loaderIds are compared; only
+  // the display is shortened.
   const docCommits = [];
   let mainFrameId = "";
   let cdp = null;
@@ -239,9 +238,9 @@ async function buildProvenance() {
   return { runHead, distMtime };
 }
 
-// Case status vocabulary (PLAN §8): "pass" / "not-applicable" / "unverified" /
-// "not-reproduced" / "recorded" / "fail". Only "fail" fails the run; the other
-// non-pass states are reported separately and never summed as passes.
+// Case status vocabulary: "pass" / "not-applicable" / "unverified" / "not-reproduced" / "recorded" /
+// "fail". Only "fail" fails the run; the other non-pass states are reported separately and never
+// summed as passes.
 async function runCase(name, fn) {
   const started = now();
   const unexpectedStart = unexpectedDialogEvents.length;
@@ -382,8 +381,6 @@ async function scenarioS4(browser, server) {
     });
     try {
       await tracked.page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
-      // S4: After chunk fails → recovery reload fails → error boundary navigates to /error
-      // Wait for either: [data-route-error] on same page OR URL change to /error page
       try {
         await Promise.race([
           tracked.page.waitForSelector("[data-route-error]", { timeout: 40_000 }),
@@ -409,7 +406,6 @@ async function scenarioS4(browser, server) {
       const chunk404 = requests.filter((entry) => entry.pathname.includes(TEXT_TOOLS_CHUNK_PREFIX) && entry.status === 404).length;
       // Contract: chunk must fail on initial load AND after the single recovery reload
       assert.ok(chunk404 >= 2, `S4: chunk must fail on initial load and after the single recovery reload (got ${chunk404})`);
-      // Verify recovery reload happened (docCommits shows document reloads)
       const docCount = tracked.docCommits.length;
       const shot = await screenshot(tracked.page, "S4-error");
       return {
@@ -488,11 +484,6 @@ async function scenarioS6S7(browser, server) {
     { lang: "en", target: "/tools/document-compare", tag: "S6-en-doccompare" },
     { lang: "en", target: "/tools/pdf-editor", tag: "S6-en-pdf-root" },
   ];
-  // Only the exact /tools/pdf-editor/merge route lacks an SPA link (sidebar
-  // catalog, /{lang}/tools/ index, text-tools page, and the pdf-editor
-  // internal nav all lack it). The PDF path family IS reachable via the
-  // /tools/pdf-editor root NavLink, covered by S6-ko/en-pdf-root below.
-  // Direct entry is covered by S8 (KO root/ocr, EN merge).
   results.push(await runCase("S6-ko-merge", async () => {
     resetServer(server);
     const tracked = await newTrackedContext(browser, server, { consent: "granted" });
@@ -531,7 +522,7 @@ async function scenarioS6S7(browser, server) {
       s7Session = null;
     }
   }
-  // S7: back navigation is a normal SPA revisit, not an exclusion reload.
+  // Back navigation is a normal SPA revisit, not an exclusion reload.
   results.push(await runCase("S7-back", async () => {
     assert.ok(s7Session, "S7 requires the S6-ko-hwp session");
     const { page, counters, docCommits } = s7Session;
@@ -900,7 +891,7 @@ async function scenarioS9(browser, server) {
 }
 
 async function scenarioS5(browser, server) {
-  // S5: Render error in an already-initialized ad context (same-document error).
+  // Render error in an already-initialized ad context (same-document error).
   // Contract: Route to dedicated /error page (ad-free, RouteErrorBoundary-free).
   // Verification:
   // - Error triggers navigation to /ko/error (new document, not same-document)
@@ -919,7 +910,6 @@ async function scenarioS5(browser, server) {
     const tracked = await newTrackedContext(browser, server, { consent: "granted" });
     const mark = server.state.requests.length;
     try {
-      // Start at qr-studio to initialize ads, then trigger error.
       await tracked.page.goto(`${server.url}/ko/tools/qr-studio/`, { waitUntil: "domcontentloaded" });
       await waitReady(tracked.page);
       const settled = await tracked.page.waitForSelector('[data-testid="qr-preview"][data-ready="true"]', { timeout: 20_000 }).then(() => true).catch(() => false);
@@ -929,7 +919,6 @@ async function scenarioS5(browser, server) {
       assert.equal(before.loads, 1, "S5-setup: stub loaded once");
       assert.equal(tracked.docCommits.length, 1, "S5-setup: single initial document");
 
-      // Inject render error into QrBulkPanel chunk.
       server.state.asset = CHUNK_PREFIX;
       server.state.transform = (pathname, text) => (
         pathname.includes(CHUNK_PREFIX) ? text.split(ANCHOR).join(`"data-testid":${THROW_EXPR}`) : text
@@ -937,7 +926,6 @@ async function scenarioS5(browser, server) {
       await tracked.page.evaluate(() => { window.__wlForceRenderError = true; });
       await tracked.page.locator('[data-testid="qr-mode"] button').nth(1).click();
 
-      // Wait for automatic navigation to /error page.
       try {
         await tracked.page.waitForURL((url) => url.pathname === "/ko/error/" || url.pathname === "/ko/error", { timeout: 30_000 });
       } catch (error) {
@@ -958,7 +946,6 @@ async function scenarioS5(browser, server) {
         };
       }
 
-      // Verify final state.
       await tracked.page.waitForLoadState("load", { timeout: 30_000 }).catch(() => {});
       await sleep(500);
 
@@ -999,7 +986,6 @@ async function scenarioS5(browser, server) {
 }
 
 async function scenarioD4(browser, server) {
-  // D4: Loop guard - verify error navigation happens exactly once (no infinite loop)
   // Test: first render error → /error page → confirm no repeat navigation
   const CHUNK_PREFIX = "QrBulkPanel-";
   const ANCHOR = '"data-testid":"qr-bulk-page"';  // Must match actual chunk content
@@ -1014,24 +1000,20 @@ async function scenarioD4(browser, server) {
     const tracked = await newTrackedContext(browser, server, { consent: "granted" });
     const mark = server.state.requests.length;
     try {
-      // Initialize: navigate to qr-studio with working chunks
       await tracked.page.goto(`${server.url}/ko/tools/qr-studio/`, { waitUntil: "domcontentloaded" });
       await waitReady(tracked.page);
       const settled = await tracked.page.waitForSelector('[data-testid="qr-preview"][data-ready="true"]', { timeout: 20_000 }).then(() => true).catch(() => false);
       if (!settled) await sleep(3000);
       const initialDocs = tracked.docCommits.length;
 
-      // Inject render error into QrBulkPanel chunk
       server.state.asset = CHUNK_PREFIX;
       server.state.transform = (pathname, text) => (
         pathname.includes(CHUNK_PREFIX) ? text.split(ANCHOR).join(`"data-testid":${THROW_EXPR}`) : text
       );
 
-      // Trigger first render error
       await tracked.page.evaluate(() => { window.__wlForceRenderError = true; });
       await tracked.page.locator('[data-testid="qr-mode"] button').nth(1).click();
 
-      // Wait for automatic navigation to /error page
       try {
         await tracked.page.waitForURL((url) => url.pathname === "/ko/error/" || url.pathname === "/ko/error", { timeout: 30_000 });
       } catch (error) {
@@ -1054,7 +1036,6 @@ async function scenarioD4(browser, server) {
       const docsAfterWait = tracked.docCommits.length;
       assert.equal(docsAfterWait, docsAfterFirstError, "D4: loop guard - no repeat navigation after error");
 
-      // Verify final state
       await tracked.page.waitForLoadState("load", { timeout: 30_000 }).catch(() => {});
       const obs = await observe(tracked.page);
       assert.equal(obs.scripts, 0, "D4: /error page must have 0 ad scripts");
@@ -1396,8 +1377,6 @@ async function main() {
   });
   try {
     if (DISCRIMINATE) {
-      // Checker self-validation: with the stub disabled (blocking kept), the
-      // S2 expectation (stub 1) must FAIL. A failure here proves discrimination.
       resetServer(server);
       const tracked = await newTrackedContext(browser, server, { consent: "granted", stub: false });
       let discriminated = false;

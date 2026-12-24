@@ -4,9 +4,6 @@ import { loadPyodide } from "pyodide";
 import { compareDocumentModels, diffText } from "../src/features/document-compare/documentComparison.ts";
 import { serializeManifestForTracked } from "../src/features/document-compare/manifestWire.ts";
 
-// D2: text inserted right before a footnote reference keeps the unchanged note paired (no
-// deleted + added note on screen, no cloned note in the tracked file). D3: a table cell whose
-// text is wholly replaced keeps one paragraph per cell after Accept All.
 globalThis.worklazyDiffJson = (before, after) => JSON.stringify(diffText(before, after));
 let screen = null;
 globalThis.worklazyWireManifestJson = (before, after) => {

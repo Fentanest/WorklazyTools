@@ -24,7 +24,7 @@ export function buildRestoreStyleProjections(manifest: DocumentComparisonManifes
         comparison.sourceSlices = slices;
         const styles: Array<DocumentSourceReference | undefined> = [];
         for (const slice of slices.after) {
-          // First run (in source order) covering each position, as `runs.find` did per position.
+          // First run (in source order) covering each position.
           const [start, end] = slice.range;
           const covering = new Array<DocumentSourceReference | undefined>(Math.max(0, end - start));
           for (const ref of paragraphSources(manifest, "after", slice.source.part, slice.source.path)) {

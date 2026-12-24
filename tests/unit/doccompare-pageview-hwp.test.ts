@@ -97,7 +97,6 @@ const TABLE: WordTableComparison = {
   afterKinds: [['unchanged', 'changed'], ['unchanged', 'unchanged']],
 };
 
-// --- Always-run core tests: repository fixture, no external sample needed ---
 test('Original Page View C1 core: fixture pages, labels, headers and cell targets', async (t) => {
   assert.ok(fs.existsSync(FIXTURE_FILE), 'repository fixture rich.hwp must exist');
   const document = new HwpDocument(new Uint8Array(fs.readFileSync(FIXTURE_FILE)));
@@ -162,7 +161,6 @@ test('Original Page View C1 core: fixture pages, labels, headers and cell target
   }
 });
 
-// --- Optional sample tests: only when the design capture samples are present ---
 let sampleTemporary: string | undefined;
 let previousSelf: unknown;
 let sampleWorker: { postMessage: (message: any) => void; onmessage: (event: { data: any }) => Promise<void> } | undefined;

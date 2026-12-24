@@ -174,7 +174,7 @@ export function layoutTextLinesPreserve(input: {
   // Keeps the configured size when the original lines fit; otherwise finds
   // a smaller finite positive size fitting the whole original text.
   // Already-truncated runs are never remeasured as success, and no
-  // arbitrary minimum size is re-truncated. Existing calls are unchanged.
+  // arbitrary minimum size is re-truncated.
   const { lines, size, region, alignment, vertical, font } = input;
   const values = [size, region.x, region.y, region.width, region.height];
   if (values.some((value) => !Number.isFinite(value)) || size <= 0 || region.width <= 0 || region.height < 0) {

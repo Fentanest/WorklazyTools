@@ -116,7 +116,7 @@ export async function inspectGeneratorTemplateWithFormat(bytes: Uint8Array): Pro
   catch (error) { throw templateError(error); }
 }
 
-/** Backward-compatible synchronous DOCX/HWPX helper for existing callers and tests. */
+/** Inspects a DOCX/HWPX template and returns its variable names synchronously. */
 export function inspectGeneratorTemplate(bytes: Uint8Array): string[] {
   if (hasOleCompoundSignature(bytes)) throw new GeneratorError('ENCRYPTED_TEMPLATE');
   if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {

@@ -34,7 +34,7 @@ type TextReceiverDefinition = { paths: readonly string[]; payload?: "text" };
 
 const TEXT_TARGET_IDS = ["text-tools-text", "text-compare-text"] as const;
 
-/** Runtime check so Wave 1B text receivers activate immediately once registered in fileAccepts. */
+/** Runtime check so text receivers activate immediately once registered in fileAccepts. */
 export function getAvailableMarkdownTextTargets(): MarkdownTextTarget[] {
   const accepts = fileAccepts as unknown as Record<string, TextReceiverDefinition | undefined>;
   return TEXT_TARGET_IDS
