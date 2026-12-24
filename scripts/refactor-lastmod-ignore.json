@@ -46,6 +46,31 @@
       "sha": "0591c6f3402e0a841b57ed9715e99ee2811910cd",
       "wave": "R2",
       "note": "Behavior-preserving shared helper and type boundary refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "8e0dd540a809f0aacbb336f25616429668f944e6",
+      "wave": "R3",
+      "note": "Behavior-preserving media monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "ab0c00af02681b9e3fe40638f16853e11bfe2c95",
+      "wave": "R3",
+      "note": "Behavior-preserving media monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "575fccd3389bd061968db55b11bf3f9191d120c7",
+      "wave": "R3",
+      "note": "Behavior-preserving media monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "4999f5a600a38dbed633fc601d91c93d8385e750",
+      "wave": "R3",
+      "note": "Behavior-preserving media monolith refactor (Opus 5.6 PASS)"
+    },
+    {
+      "sha": "eddf4ca8b1bd070821a5f67f8e3c12d4b266bdc2",
+      "wave": "R3",
+      "note": "Behavior-preserving media monolith refactor (Opus 5.6 PASS)"
     }
   ]
 }
