@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { WordCellComment } from "../../src/features/word-compare/types.ts";
-import type { ComparisonModel, ComparisonRecord } from "../../src/features/document-compare/documentComparison.ts";
+import {
+  compareDocumentModels,
+  type ComparisonModel,
+  type ComparisonRecord,
+} from "../../src/features/document-compare/documentComparison.ts";
 import type { DocumentSourceReference } from "../../src/features/document-compare/comparisonManifest.ts";
 import {
   combineRecords,
@@ -114,4 +118,27 @@ test("markReplacedParagraphShapes marks multi-paragraph groups as replacements",
   markReplacedParagraphShapes(manifest, decisions);
   assert.equal(decisions[0].trackedRepresentation, "replace");
   assert.equal(decisions[0].trackedReason, "paragraph-shape");
+});
+
+test("compareDocumentModels throws exact Korean and English errors when formatting mask is disabled without DOCX source inventory", () => {
+  const model: ComparisonModel = {
+    blocks: [{ type: "paragraph", ...record("Body") }],
+    headerFooter: [],
+    notes: [],
+    warnings: [],
+  };
+  const options = {
+    formatting: true,
+    tables: true,
+    metadata: true,
+    formattingMask: { numbering: false },
+  };
+  assert.throws(
+    () => compareDocumentModels("before", "after", model, model, options, "ko"),
+    (error: unknown) => error instanceof Error && error.message === "세부 서식 선택은 두 파일 모두 DOCX일 때 사용할 수 있습니다.",
+  );
+  assert.throws(
+    () => compareDocumentModels("before", "after", model, model, options, "en"),
+    (error: unknown) => error instanceof Error && error.message === "Detailed formatting groups require two DOCX files.",
+  );
 });

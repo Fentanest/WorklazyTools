@@ -1,5 +1,6 @@
 export type TableStory = "body" | "header" | "footer";
 
+/** One step of the rhwp cell path. Table-addressing steps carry only `controlIndex`; cell steps add the cell and paragraph. */
 export interface TablePathStep {
   controlIndex: number;
   cellIndex?: number;
@@ -12,6 +13,8 @@ export interface CellPathStep {
   cellParaIndex: number;
 }
 
+/** One step of the rhwp container walk (`getControlCodes`), which also names the
+ * container kind (`area`) that the step addresses. */
 export interface ControlPathStep {
   controlIndex: number;
   cellIndex?: number;
@@ -92,6 +95,8 @@ export function storyStepIndex(path: ControlPathStep[]) {
   return path.findIndex((step) => step.area === "header" || step.area === "footer");
 }
 
+/** The story a path belongs to: the first header/footer step anywhere in it,
+ * because a header/footer can also sit inside a table cell (`cell>header`). */
 export function storyOfPath(path: ControlPathStep[]): TableStory {
   const index = storyStepIndex(path);
   if (index < 0) return "body";
@@ -111,6 +116,8 @@ export function stepWithDefinedAddress(step: ControlPathStep): TablePathStep {
   return value;
 }
 
+/** The table address the container walk implies, using only the three address
+ * values rhwp's path API keeps (controlIndex, cellIndex, cellParaIndex). */
 export function tableIndexKey(section: number, para: number, path: ControlPathStep[], control: number | undefined) {
   if (typeof control !== "number" || !Number.isFinite(control)) return undefined;
   const steps: TablePathStep[] = path.map((step) => stepWithDefinedAddress(step));
@@ -133,6 +140,8 @@ export function containerIdentity(section: number, para: number, path: ControlPa
   return `${section}|${para}|${JSON.stringify(prefix)}|${path[index].controlIndex}|${path[index].cellIndex ?? 0}`;
 }
 
+/** Every container step except the paragraph's own container (`exclude`) and the
+ * story step, which the location already names. */
 export function paragraphContextIndices(path: ControlPathStep[], exclude: number) {
   const storyIndex = storyStepIndex(path);
   const indices: number[] = [];
@@ -148,6 +157,9 @@ export function noteGroupKey(entry: ControlWalkEntry, path: ControlPathStep[]) {
   return `${entry.section}|${entry.para}|${JSON.stringify(path.slice(0, -1).map((step) => stepWithDefinedAddress(step)))}|${last.controlIndex}|${last.area}`;
 }
 
+/** A table below a footnote/endnote step, or below a shape caption, has no
+ * public path address; it is skipped with a visible warning instead of reading
+ * some other table. */
 export function isUnreadableTablePath(entry: ControlWalkEntry, path: ControlPathStep[], tableKeys: Set<string>) {
   if (path.some((step) => step.area === "footnote" || step.area === "endnote")) return true;
   return path.some((step, index) => {

@@ -120,6 +120,7 @@ const worker = self as unknown as DedicatedWorkerGlobalScope;
 let initialization: Promise<unknown> | undefined;
 let currentLanguage: "ko" | "en" = "ko";
 const L = (ko: string, english: string) => currentLanguage === "en" ? english : ko;
+const pathAddressErrorMessage = "문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.";
 const addressErrorMessage = () => L("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.", "A container address from the document walk could not be read.");
 const noteInfoErrorMessage = () => L("footnote info 응답을 해석하지 못했습니다.", "footnote info response could not be read.");
 
@@ -310,7 +311,7 @@ function parseDocument(name: string, buffer: ArrayBuffer, password: string | und
         if (story === "body") {
           blocks.push({
             type: "paragraph",
-            nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para,cellPath: addressablePath(path, addressErrorMessage())},
+            nativeSource: {format:"hwp",story:"body",section:entry.section,paragraph:entry.para,cellPath: addressablePath(path, pathAddressErrorMessage)},
             text: read.text,
             rawText: read.rawText,
             format: read.format,
@@ -466,7 +467,7 @@ function unreadableTableLabel(document: HwpDocument, entry: ControlWalkEntry) {
     const noteStep = entry.path[noteIndex];
     const prefix = entry.path.slice(0, noteIndex);
     const response = prefix.length
-      ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, addressErrorMessage())), noteStep.controlIndex)
+      ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, pathAddressErrorMessage)), noteStep.controlIndex)
       : document.getFootnoteInfo(entry.section, entry.para, noteStep.controlIndex);
     const info = parseRhwpNoteInfo(response, noteInfoErrorMessage());
     const number = info.ok && info.number !== undefined ? ` ${info.number}` : "";
@@ -700,7 +701,7 @@ function contextSuffix(section: number, para: number, path: ControlPathStep[], i
 }
 
 function readHeaderFooterParagraph(document: HwpDocument, entry: ControlWalkEntry) {
-  const pathJson = JSON.stringify(addressablePath(entry.path, addressErrorMessage()));
+  const pathJson = JSON.stringify(addressablePath(entry.path, pathAddressErrorMessage));
   const length = document.getCellParagraphLengthByPath(entry.section, entry.para, pathJson);
   return cleanText(document.getTextInCellByPath(entry.section, entry.para, pathJson, 0, length));
 }
@@ -753,7 +754,7 @@ function readNote(document: HwpDocument, entry: ControlWalkEntry, options: HwpCo
   const last = path[path.length - 1];
   const prefix = path.slice(0, -1);
   const response = prefix.length
-    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, addressErrorMessage())), last.controlIndex)
+    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, pathAddressErrorMessage)), last.controlIndex)
     : document.getFootnoteInfo(entry.section, entry.para, last.controlIndex);
   const info = parseRhwpNoteInfo(response, noteInfoErrorMessage());
   if (!info.ok) throw new StructureReadError(L("각주·미주 정보를 읽지 못했습니다.", "Footnote or endnote information could not be read."));
@@ -778,7 +779,7 @@ function unreadableLabel(document: HwpDocument, entry: ControlWalkEntry, path: C
   const noteStep = path[noteIndex];
   const prefix = path.slice(0, noteIndex);
   const response = prefix.length
-    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, addressErrorMessage())), noteStep.controlIndex)
+    ? document.getFootnoteInfoByPath(entry.section, entry.para, JSON.stringify(addressablePath(prefix, pathAddressErrorMessage)), noteStep.controlIndex)
     : document.getFootnoteInfo(entry.section, entry.para, noteStep.controlIndex);
   const info = parseRhwpNoteInfo(response, noteInfoErrorMessage());
   const number = info.ok && info.number !== undefined ? ` ${info.number}` : "";
@@ -813,7 +814,7 @@ function readContainerParagraph(document: HwpDocument, entry: ControlWalkEntry, 
       try { formats.push(safeJson(document.getCellProperties(section, para, last.controlIndex, last.cellIndex), {})); } catch {}
     }
   } else {
-    const pathJson = JSON.stringify(addressablePath(path, addressErrorMessage()));
+    const pathJson = JSON.stringify(addressablePath(path, pathAddressErrorMessage));
     length = document.getCellParagraphLengthByPath(section, para, pathJson);
     text = document.getTextInCellByPath(section, para, pathJson, 0, length);
     if (options.formatting) {

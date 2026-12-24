@@ -101,7 +101,7 @@ export function compareDocumentModels(
   language: "ko" | "en",
 ): WordCompareResult & { manifest: DocumentComparisonManifest } {
   const requested = normalizeFormattingMask(options.formattingMask);
-  if ((!before.sourceInventory || !after.sourceInventory) && Object.values(requested).some(enabled => !enabled)) throw new Error(language === "en" ? "Detailed formatting groups require two DOCX files." : "세부 서식 선택은 두 파일 모두 DOCX일 때 사용할 수 없습니다.");
+  if ((!before.sourceInventory || !after.sourceInventory) && Object.values(requested).some(enabled => !enabled)) throw new Error(language === "en" ? "Detailed formatting groups require two DOCX files." : "세부 서식 선택은 두 파일 모두 DOCX일 때 사용할 수 있습니다.");
   const effective = Object.fromEntries(Object.entries(requested).map(([group, enabled]) => [group, options.formatting && enabled])) as FormattingMask;
   const rawBefore = before, rawAfter = after;
   before = scopedComparisonModel(before, options);
