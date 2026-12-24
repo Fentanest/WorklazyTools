@@ -2,13 +2,11 @@
 
 import { Buffer } from "buffer";
 import ExcelJS from "exceljs";
-import JSZip from "jszip";
 import officeCrypto from "officecrypto-tool";
 import process from "process";
 import * as XLSX from "xlsx";
 
-import { readCsvWorkbook } from "./csvImport";
-import { bakeThemeColorsInStyle, parseThemePalette, type ExcelThemePalette } from "./excelThemeColors";
+import { bakeThemeColorsInStyle, type ExcelThemePalette } from "./excelThemeColors";
 import { buildIncomingSheetReferenceIndex, hasIncomingSheetReference, type IncomingSheetReferenceIndex } from "./sheetReferences";
 import { hasSpreadsheetMlSignature } from "./xlsPreserve";
 import { buildWordReport } from "./wordReport";
@@ -18,13 +16,32 @@ import type {
   ExcelMergeOptions,
   ExcelMergeResult,
   ExcelRetentionOptions,
-  MergeMode,
-  SheetNameRule,
 } from "./types";
 import type {
   WordCompareResult,
   WordExcelReportOptions,
 } from "../word-compare/types";
+import {
+  buildSheetTrimBlocks,
+  cloneCellValue,
+  cloneData,
+  createSheetName,
+  getExtension,
+  getSheetBounds,
+  hasCellMetadata,
+  hasCellStyle,
+  isEncryptedFile,
+  isSheetTrimValueEmpty,
+  parsedSheetOptions,
+  planKey,
+  readConvertedWorkbook,
+  readCsv,
+  readSpreadsheetMlWorkbook,
+  readThemePalette,
+  toArrayBuffer,
+  type SheetPlan,
+} from "./excelWorkerHelpers.ts";
+import { translateFormula } from "./excelSheetCopy.ts";
 
 // Some stream-based ExcelJS CSV paths expect the complete browser process shim.
 Object.assign(globalThis, { Buffer, process });
@@ -37,24 +54,6 @@ interface ParsedInput {
   styleCache: WeakMap<object, Partial<ExcelJS.Style>>;
   selectedWorksheets?: ExcelJS.Worksheet[];
   incomingSheetReferences?: IncomingSheetReferenceIndex;
-}
-
-interface SheetBounds {
-  rows: number;
-  columns: number;
-}
-
-interface SheetPlan {
-  fileIndex: number;
-  source: ExcelJS.Worksheet;
-  target: ExcelJS.Worksheet;
-  rowOffset: number;
-  columnOffset: number;
-  bounds: SheetBounds;
-  skipRows: number;
-  retention: ExcelRetentionOptions;
-  themePalette?: ExcelThemePalette;
-  styleCache: WeakMap<object, Partial<ExcelJS.Style>>;
 }
 
 interface SheetTrimStats {
@@ -366,87 +365,11 @@ async function parseInput(file: ExcelInputPayload, suppliedThemePalette?: ExcelT
   throw new ExcelWorkerError(local(`${extension || "알 수 없는"} 형식은 지원하지 않습니다.`, `${extension || "Unknown"} format is not supported.`), "UNSUPPORTED_FORMAT", displayName);
 }
 
-async function readCsv(fileName: string, data: Uint8Array, encoding: ExcelInputPayload["csvEncoding"] = "auto") {
-  const sheetName = createSafeUniqueName(stripExtension(fileName) || "CSV", new Set());
-  return readCsvWorkbook(decodeCsv(data, encoding), sheetName);
-}
 
-function readConvertedWorkbook(data: Uint8Array) {
-  const source = XLSX.read(data, {
-    type: "array",
-    cellDates: true,
-    cellFormula: true,
-    cellNF: true,
-    cellStyles: true,
-  });
-  return convertSheetJsWorkbook(source);
-}
 
-function readSpreadsheetMlWorkbook(data: Uint8Array) {
-  const raw = expandSpreadsheetMlCdata(new TextDecoder("utf-8").decode(data));
-  const source = XLSX.read(raw, {
-    type: "string",
-    cellDates: true,
-    cellFormula: true,
-    cellNF: true,
-    cellStyles: true,
-  });
-  return convertSheetJsWorkbook(source);
-}
 
-function convertSheetJsWorkbook(source: XLSX.WorkBook) {
-  const workbook = new ExcelJS.Workbook();
-  const usedNames = new Set<string>();
 
-  source.SheetNames.forEach((name) => {
-    const sourceSheet = source.Sheets[name];
-    const worksheet = workbook.addWorksheet(createSafeUniqueName(name, usedNames));
-    if (!sourceSheet["!ref"]) return;
 
-    const range = XLSX.utils.decode_range(sourceSheet["!ref"]);
-    for (let row = range.s.r; row <= range.e.r; row += 1) {
-      for (let column = range.s.c; column <= range.e.c; column += 1) {
-        const sourceCell = sourceSheet[XLSX.utils.encode_cell({ r: row, c: column })];
-        if (!sourceCell) continue;
-        const targetCell = worksheet.getCell(row + 1, column + 1);
-
-        targetCell.value = sourceCell.f
-          ? { formula: sourceCell.f, result: normalizeSheetJsValue(sourceCell.v) } as ExcelJS.CellFormulaValue
-          : normalizeSheetJsValue(sourceCell.v) as ExcelJS.CellValue;
-        if (sourceCell.z) targetCell.numFmt = sourceCell.z;
-      }
-    }
-
-    const merges = sourceSheet["!merges"] || [];
-    merges.forEach((merge) => worksheet.mergeCells(merge.s.r + 1, merge.s.c + 1, merge.e.r + 1, merge.e.c + 1));
-
-    const columns = sourceSheet["!cols"] || [];
-    columns.forEach((column, index) => {
-      if (column?.wch) worksheet.getColumn(index + 1).width = column.wch;
-      if (column?.hidden) worksheet.getColumn(index + 1).hidden = true;
-    });
-    const rows = sourceSheet["!rows"] || [];
-    rows.forEach((row, index) => {
-      if (row?.hpt) worksheet.getRow(index + 1).height = row.hpt;
-      if (row?.hidden) worksheet.getRow(index + 1).hidden = true;
-    });
-  });
-
-  return workbook;
-}
-
-function expandSpreadsheetMlCdata(raw: string) {
-  return raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_section, content: string) => content
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;"));
-}
-
-function normalizeSheetJsValue(value: unknown) {
-  if (value === undefined || value === null) return null;
-  if (value instanceof Date || ["string", "number", "boolean"].includes(typeof value)) return value;
-  return String(value);
-}
 
 function copyWorksheet(
   plan: SheetPlan,
@@ -516,7 +439,7 @@ function copyCell(
       }
     } else {
       target.value = {
-        formula: translateFormula(source.formula, plan, planLookup, options.mergeMode, warnings),
+        formula: translateFormula(source.formula, plan, planLookup, options.mergeMode, (sheetName) => warnings.add(local(`병합에서 제외된 '${sheetName}' 시트를 참조하는 수식은 원래 참조를 유지했습니다.`, `A formula referencing excluded sheet '${sheetName}' kept its original reference.`))),
         result: cloneCellValue(source.result),
       } as ExcelJS.CellFormulaValue;
     }
@@ -538,79 +461,9 @@ function copyCell(
   if (source.protection) target.protection = cloneData(source.protection);
 }
 
-function translateFormula(
-  formula: string,
-  currentPlan: SheetPlan,
-  planLookup: Map<string, SheetPlan>,
-  mode: MergeMode,
-  warnings: Set<string>,
-) {
-  const parts = formula.split(/("(?:[^"]|"")*")/g);
-  const qualifier = "(?:(?:'((?:[^']|'')+)'|([A-Za-z_가-힣][A-Za-z0-9_.가-힣]*))!)?";
-  const cell = "(\\$?)([A-Z]{1,3})(\\$?)(\\d+)";
-  const referencePattern = new RegExp(`(?<![A-Za-z0-9_.])${qualifier}${cell}(?:\\s*:\\s*${qualifier}${cell})?(?![A-Za-z0-9_(])`, "g");
 
-  return parts.map((part, index) => {
-    if (index % 2 === 1) return part;
-    return part.replace(referencePattern, (match, quotedSheet, plainSheet, absoluteColumn, letters, absoluteRow, digits, quotedSheet2, plainSheet2, absoluteColumn2, letters2, absoluteRow2, digits2) => {
-      const firstSheet = (quotedSheet || plainSheet)?.replace(/''/g, "'");
-      const first = translateReference({ absoluteColumn, letters, absoluteRow, digits, referencedSheet: firstSheet }, currentPlan, planLookup, mode, warnings);
-      if (!first || !letters2) return first || match;
-      const secondSheet = (quotedSheet2 || plainSheet2)?.replace(/''/g, "'") || firstSheet;
-      const second = translateReference({ absoluteColumn: absoluteColumn2, letters: letters2, absoluteRow: absoluteRow2, digits: digits2, referencedSheet: secondSheet, omitInheritedQualifier: !quotedSheet2 && !plainSheet2 }, currentPlan, planLookup, mode, warnings);
-      return second ? `${first}:${second}` : match;
-    });
-  }).join("");
-}
 
-function translateReference(reference: { absoluteColumn: string; letters: string; absoluteRow: string; digits: string; referencedSheet?: string; omitInheritedQualifier?: boolean }, currentPlan: SheetPlan, planLookup: Map<string, SheetPlan>, mode: MergeMode, warnings: Set<string>) {
-  let referencePlan = currentPlan;
-  if (reference.referencedSheet) {
-    const found = findPlan(planLookup, currentPlan.fileIndex, reference.referencedSheet);
-    if (!found) {
-      warnings.add(local(`병합에서 제외된 '${reference.referencedSheet}' 시트를 참조하는 수식은 원래 참조를 유지했습니다.`, `A formula referencing excluded sheet '${reference.referencedSheet}' kept its original reference.`));
-      return undefined;
-    }
-    referencePlan = found;
-  }
-  const rowOffset = mode === "sheets" ? 0 : referencePlan.rowOffset - referencePlan.skipRows;
-  const columnOffset = mode === "sheets" ? 0 : referencePlan.columnOffset;
-  const row = Number(reference.digits) + rowOffset;
-  const column = columnLettersToNumber(reference.letters) + columnOffset;
-  const sheetQualifier = reference.referencedSheet && !reference.omitInheritedQualifier ? `${quoteSheetName(referencePlan.target.name)}!` : "";
-  return `${sheetQualifier}${reference.absoluteColumn}${columnNumberToLetters(column)}${reference.absoluteRow}${row}`;
-}
 
-function findPlan(planLookup: Map<string, SheetPlan>, fileIndex: number, sheetName: string) {
-  const exact = planLookup.get(planKey(fileIndex, sheetName));
-  if (exact) return exact;
-  for (const plan of planLookup.values()) {
-    if (plan.fileIndex === fileIndex && plan.source.name.toLowerCase() === sheetName.toLowerCase()) return plan;
-  }
-  return undefined;
-}
-
-function getSheetBounds(sheet: ExcelJS.Worksheet, trim: boolean, retainFormatting = true): SheetBounds {
-  if (!trim && retainFormatting) return { rows: sheet.rowCount, columns: sheet.columnCount };
-  let rows = 0;
-  let columns = 0;
-
-  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-    row.eachCell({ includeEmpty: true }, (cell, columnNumber) => {
-      if ((cell.value !== null && cell.value !== "") || hasCellMetadata(cell)) {
-        rows = Math.max(rows, rowNumber);
-        columns = Math.max(columns, columnNumber);
-      }
-    });
-  });
-
-  for (const mergeRange of retainFormatting ? sheet.model.merges || [] : []) {
-    const merge = XLSX.utils.decode_range(mergeRange);
-    rows = Math.max(rows, merge.e.r + 1);
-    columns = Math.max(columns, merge.e.c + 1);
-  }
-  return { rows, columns };
-}
 
 function performSheetTrim(workbook: ExcelJS.Workbook, options: ExcelMergeOptions, warnings: Set<string>): SheetTrimStats {
   const threshold = Math.max(1, Math.floor(Number(options.sheetTrimThreshold) || 1));
@@ -658,148 +511,24 @@ function performSheetTrim(workbook: ExcelJS.Workbook, options: ExcelMergeOptions
   return stats;
 }
 
-function isSheetTrimValueEmpty(value: ExcelJS.CellValue) {
-  return value === null || value === undefined || (typeof value === "string" && value.trim() === "");
-}
 
-function decodeCsv(data: Uint8Array, encoding: ExcelInputPayload["csvEncoding"]) {
-  if (encoding && encoding !== "auto") return new TextDecoder(encoding, { fatal: true }).decode(data);
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(data); }
-  catch { return new TextDecoder("euc-kr", { fatal: true }).decode(data); }
-}
 
-async function readThemePalette(data: Uint8Array) {
-  try {
-    const archive = await JSZip.loadAsync(data);
-    const theme = archive.file("xl/theme/theme1.xml");
-    return theme ? parseThemePalette(await theme.async("string")) : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
-function buildSheetTrimBlocks(indexes: number[], threshold: number): Array<[number, number]> {
-  if (!indexes.length) return [];
-  const blocks: Array<[number, number]> = [];
-  let start = indexes[0];
-  let previous = indexes[0];
 
-  for (let index = 1; index < indexes.length; index += 1) {
-    const current = indexes[index];
-    if (current !== previous + 1) {
-      const count = previous - start + 1;
-      if (count >= threshold) blocks.push([start, count]);
-      start = current;
-    }
-    previous = current;
-  }
 
-  const count = previous - start + 1;
-  if (count >= threshold) blocks.push([start, count]);
-  return blocks;
-}
 
-function hasCellStyle(cell: ExcelJS.Cell) {
-  return Boolean(cell.style && Object.keys(cell.style).length);
-}
 
-function hasCellMetadata(cell: ExcelJS.Cell) {
-  return Boolean(cell.note || (cell.dataValidation && Object.keys(cell.dataValidation).length) || cell.protection);
-}
 
-function parsedSheetOptions(source: ExcelJS.Worksheet, retention: ExcelRetentionOptions) {
-  if (!retention.formatting) return undefined;
-  return {
-    properties: cloneData(source.properties),
-    pageSetup: cloneData(source.pageSetup),
-    views: cloneData(source.views),
-  };
-}
 
-function cloneCellValue(value: ExcelJS.CellValue | undefined): ExcelJS.CellValue {
-  if (value === undefined || value === null) return null;
-  return cloneData(value);
-}
 
-function cloneData<T>(value: T): T {
-  return structuredClone(value);
-}
 
-function isEncryptedFile(fileName: string, data: Uint8Array) {
-  const extension = getExtension(fileName);
-  if (extension === "csv") return false;
-  const isCompoundFile = data.length >= 8
-    && data[0] === 0xd0 && data[1] === 0xcf && data[2] === 0x11 && data[3] === 0xe0
-    && data[4] === 0xa1 && data[5] === 0xb1 && data[6] === 0x1a && data[7] === 0xe1;
-  if (["xlsx", "xlsb", "xlsm"].includes(extension)) return isCompoundFile;
-  if (extension === "xls" && isCompoundFile) {
-    try { return officeCrypto.isEncrypted(Buffer.from(data)); }
-    catch { return false; }
-  }
-  return false;
-}
 
-function createSheetName(fileName: string, sheetName: string, rule: SheetNameRule, used: Set<string>) {
-  const baseFileName = stripExtension(fileName);
-  const candidate = rule === "file-sheet"
-    ? `${baseFileName}_${sheetName}`
-    : rule === "sheet-file"
-      ? `${sheetName}_${baseFileName}`
-      : sheetName;
-  return createSafeUniqueName(candidate, used);
-}
 
-function createSafeUniqueName(candidate: string, used: Set<string>) {
-  let sanitized = candidate.replace(/[\\/*?:[\]]/g, "_").replace(/^'+|'+$/g, "").trim() || "Sheet";
-  if (sanitized.toLowerCase() === "history") sanitized = "History_";
-  let name = sanitized.slice(0, 31);
-  let suffix = 2;
-  while (used.has(name.toLowerCase())) {
-    const postfix = ` (${suffix})`;
-    name = `${sanitized.slice(0, 31 - postfix.length)}${postfix}`;
-    suffix += 1;
-  }
-  used.add(name.toLowerCase());
-  return name;
-}
 
-function quoteSheetName(name: string) {
-  return `'${name.replace(/'/g, "''")}'`;
-}
 
-function columnLettersToNumber(letters: string) {
-  return letters.split("").reduce((value, letter) => value * 26 + letter.charCodeAt(0) - 64, 0);
-}
 
-function columnNumberToLetters(column: number) {
-  let value = column;
-  let result = "";
-  while (value > 0) {
-    value -= 1;
-    result = String.fromCharCode(65 + (value % 26)) + result;
-    value = Math.floor(value / 26);
-  }
-  return result;
-}
 
-function planKey(fileIndex: number, sheetName: string) {
-  return `${fileIndex}:${sheetName}`;
-}
 
-function getExtension(fileName: string) {
-  return fileName.split(".").pop()?.toLowerCase() || "";
-}
-
-function stripExtension(fileName: string) {
-  return fileName.replace(/\.[^.]+$/, "");
-}
-
-function toArrayBuffer(value: Uint8Array | ArrayBuffer) {
-  if (value instanceof ArrayBuffer) return value;
-  const copy = new Uint8Array(value.byteLength);
-  copy.set(value);
-  return copy.buffer;
-}
 
 function normalizeError(error: unknown) {
   if (error instanceof ExcelWorkerError) {

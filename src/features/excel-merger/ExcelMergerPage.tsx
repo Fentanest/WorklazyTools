@@ -1,47 +1,24 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver, usePersistentHandoffReceiver } from "../../app/useHandoffReceiver";
-import { grantOneShotSafeTarget, setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
-import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
-import {
-  AlertCircle,
-  ArrowDown,
-  ArrowUp,
-  CheckCircle2,
-  Download,
-  Eye,
-  EyeOff,
-  FileLock2,
-  FileSpreadsheet,
-  Info,
-  LoaderCircle,
-  LockKeyhole,
-  LockOpen,
-  ShieldCheck,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
+import type { IntakeContext } from "../../app/memoryHandoff";
+import { FileSpreadsheet, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { useLocation } from "react-router-dom";
 import { withSiteBasePath } from "../../app/siteBasePath";
-
 import { useMemoryHandoff } from "../../components/AppShell";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
-import { FileShareButton } from "../../components/FileShareButton";
 import { OperationProgress } from "../../components/OperationProgress";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
-import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySelect } from "../../components/UtilitySurface";
+import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
 import {
   FileDropZone,
   formatBytes,
   PageHeader,
   PrimaryButton,
-  ResultCard,
   SegmentedControl,
-  ToggleRow,
 } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -51,33 +28,21 @@ import { stripLanguagePrefix } from "../../i18n/languages";
 import { useLocalizedPath } from "../../i18n/routing";
 import { prepareOfficeAssets } from "../office-editor/officeAssetLoader";
 import { launchOfficeRuntime, type OfficeRuntime } from "../office-editor/officeRuntime";
-import type { ExcelInspectionResult, ExcelMergeResult, MergeMode, SheetNameRule, SheetSelectionMode } from "./types";
-import type { ExcelThemePalette } from "./excelThemeColors";
+import type { ExcelInspectionResult, MergeMode, SheetNameRule, SheetSelectionMode } from "./types";
 import { requiresLegacySpreadsheetConversion, xlsPreserveError } from "./xlsPreserve";
-
-type InspectionState = "checking" | "ready" | "degradedLegacy" | "error";
-
-interface ExcelFileEntry {
-  id: string;
-  file: File;
-  processingFile?: File;
-  preservedLegacy?: boolean;
-  degradedLegacy?: boolean;
-  themePalette?: ExcelThemePalette;
-  inspection: InspectionState;
-  encrypted: boolean;
-  password: string;
-  sheetNames: string[];
-  selectedSheetNames: string[];
-  error?: string;
-}
-
-interface DownloadResult extends Omit<ExcelMergeResult, "buffer"> {
-  file: File;
-  url: string;
-  fileName: string;
-  size: number;
-}
+import {
+  createPreserveUrl,
+  normalizeOutputName,
+  parseSheetPositions,
+  retentionForFile,
+  type DownloadResult,
+  type ExcelFileEntry,
+} from "./excelMergerHelpers.ts";
+import { ExcelFileList } from "./ExcelMergerFileList.tsx";
+import { ExcelSheetSelector } from "./ExcelMergerSheetSelector.tsx";
+import { ExcelOutputSettingsSection } from "./ExcelMergerSettingsSection.tsx";
+import { ExcelOutputProtectSection } from "./ExcelMergerProtectSection.tsx";
+import { ExcelResultSection } from "./ExcelMergerResultSection.tsx";
 
 const SUPPORTED_EXTENSIONS = new Set(["xlsx", "xls", "xlsb", "xlsm", "csv"]);
 let fileIdSequence = 0;
@@ -642,7 +607,7 @@ export function ExcelMergerPage() {
             <ExcelSheetSelector
               entries={entries}
               mode={sheetSelectionMode}
-              pattern={sheetPositionPattern}
+              resolveNames={(entry) => resolveSelectedSheetNames(entry, sheetSelectionMode, sheetPositionPattern)}
               onToggle={toggleSheet}
               onSetAll={setAllSheetsForFile}
               t={t}
@@ -666,143 +631,50 @@ export function ExcelMergerPage() {
             <UtilityNotice className="mt-3" kind="info">{t(`excel.modeHelp.${mergeMode}`)}</UtilityNotice>
           </UtilitySectionCard>
 
-          <UtilitySectionCard step={4} title={t("excel.steps.output.title")} description={t("excel.steps.output.description")}>
-            <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1" data-testid="excel-settings-categories">
-              <Card as="section" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-settings-category">
-                <h3 className="mb-1 font-heading text-base font-medium">{t("excel.output.categories.xlsxInput")}</h3>
-                <div className="divide-y divide-border">
-                  <ToggleRow
-                    label={t("excel.output.xlsxFormulas")}
-                    description={t(xlsxFormulas ? "excel.output.xlsxFormulasOn" : "excel.output.xlsxFormulasOff")}
-                    checked={xlsxFormulas}
-                    onChange={(checked) => { setXlsxFormulas(checked); clearResult(); }}
-                  />
-                  <ToggleRow
-                    label={t("excel.output.xlsxFormatting")}
-                    description={t(xlsxFormatting ? "excel.output.xlsxFormattingOn" : "excel.output.xlsxFormattingOff")}
-                    checked={xlsxFormatting}
-                    onChange={(checked) => { setXlsxFormatting(checked); clearResult(); }}
-                  />
-                </div>
-              </Card>
+          <ExcelOutputSettingsSection
+            t={t}
+            mergeMode={mergeMode}
+            sheetNameRule={sheetNameRule}
+            setSheetNameRule={setSheetNameRule}
+            xlsxFormulas={xlsxFormulas}
+            setXlsxFormulas={setXlsxFormulas}
+            xlsxFormatting={xlsxFormatting}
+            setXlsxFormatting={setXlsxFormatting}
+            xlsFormulas={xlsFormulas}
+            xlsFormatting={xlsFormatting}
+            changeXlsRetention={changeXlsRetention}
+            precisionPreparing={precisionPreparing}
+            loading={loading}
+            csvEncoding={csvEncoding}
+            setCsvEncoding={setCsvEncoding}
+            clearResult={clearResult}
+            trimEmptyEdges={trimEmptyEdges}
+            setTrimEmptyEdges={setTrimEmptyEdges}
+            sheetTrimRows={sheetTrimRows}
+            setSheetTrimRows={setSheetTrimRows}
+            sheetTrimColumns={sheetTrimColumns}
+            setSheetTrimColumns={setSheetTrimColumns}
+            sheetTrimThreshold={sheetTrimThreshold}
+            setSheetTrimThreshold={setSheetTrimThreshold}
+            skipHeaderRows={skipHeaderRows}
+            setSkipHeaderRows={setSkipHeaderRows}
+            outputName={outputName}
+            setOutputName={setOutputName}
+          />
 
-              <Card as="section" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-settings-category">
-                <h3 className="mb-1 font-heading text-base font-medium">{t("excel.output.categories.xlsInput")}</h3>
-                <div className="divide-y divide-border">
-                  <ToggleRow
-                    label={t("excel.xlsPreserve.formulasLabel")}
-                    description={t(xlsFormulas ? "excel.xlsPreserve.formulasOn" : "excel.xlsPreserve.formulasOff")}
-                    checked={xlsFormulas}
-                    onChange={(checked) => changeXlsRetention("formulas", checked)}
-                    disabled={precisionPreparing || loading}
-                  />
-                  <ToggleRow
-                    label={t("excel.xlsPreserve.formattingLabel")}
-                    description={t(xlsFormatting ? "excel.xlsPreserve.formattingOn" : "excel.xlsPreserve.formattingOff")}
-                    checked={xlsFormatting}
-                    onChange={(checked) => changeXlsRetention("formatting", checked)}
-                    disabled={precisionPreparing || loading}
-                  />
-                </div>
-                <UtilityNotice className="mt-2" kind="warning">{t("excel.xlsPreserve.reloadNotice")}</UtilityNotice>
-              </Card>
-
-              <Card as="section" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-settings-category">
-                <h3 className="mb-3 font-heading text-base font-medium">{t("excel.output.categories.csvInput")}</h3>
-                <UtilityField><span>{t("excel.output.csvEncoding")}</span><small className="font-normal text-muted-foreground">{t("excel.output.csvEncodingHelp")}</small><UtilitySelect value={csvEncoding} onChange={(event) => { setCsvEncoding(event.target.value as "auto" | "utf-8" | "euc-kr"); clearResult(); }}><option value="auto">{t("excel.output.csvAuto")}</option><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option></UtilitySelect></UtilityField>
-              </Card>
-
-              <Card as="section" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-settings-category">
-                <h3 className="mb-1 font-heading text-base font-medium">{t("excel.output.categories.emptyAreas")}</h3>
-                <div className="divide-y divide-border">
-                  <ToggleRow
-                    label={t("excel.output.trimEdges")}
-                    description={t("excel.output.trimEdgesHelp")}
-                    checked={trimEmptyEdges}
-                    onChange={(checked) => { setTrimEmptyEdges(checked); clearResult(); }}
-                  />
-                  <ToggleRow
-                    label={t("excel.output.trimRows")}
-                    description={t("excel.output.trimRowsHelp")}
-                    checked={sheetTrimRows}
-                    onChange={(checked) => { setSheetTrimRows(checked); clearResult(); }}
-                  />
-                  <ToggleRow
-                    label={t("excel.output.trimColumns")}
-                    description={t("excel.output.trimColumnsHelp")}
-                    checked={sheetTrimColumns}
-                    onChange={(checked) => { setSheetTrimColumns(checked); clearResult(); }}
-                  />
-                  <UtilityField className="border-t border-border pt-2.5" data-testid="excel-sheet-trim-threshold">
-                    <span>{t("excel.output.trimThreshold")}</span><small className="font-normal text-muted-foreground">{t("excel.output.trimThresholdHelp")}</small>
-                    <span className="flex items-center gap-2">
-                      <UtilityInput
-                        type="number"
-                        min={1}
-                        step={1}
-                        inputMode="numeric"
-                        value={sheetTrimThreshold}
-                        disabled={!sheetTrimRows && !sheetTrimColumns}
-                        onChange={(event) => {
-                          const next = Number(event.target.value);
-                          if (Number.isFinite(next)) setSheetTrimThreshold(Math.max(1, Math.floor(next)));
-                          clearResult();
-                        }}
-                        aria-label={t("excel.output.trimThresholdAria")}
-                      />
-                      <small className="shrink-0 font-normal text-muted-foreground">{t("excel.output.orMore")}</small>
-                    </span>
-                  </UtilityField>
-                </div>
-              </Card>
-
-              <Card as="section" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-settings-category">
-                <h3 className="mb-3 font-heading text-base font-medium">{t("excel.output.categories.mergeDetails")}</h3>
-                <div className="grid gap-3">
-                  <UtilityField>
-                    <span>{t("excel.output.skipHeaders")}</span><small className="font-normal text-muted-foreground">{t("excel.output.skipHeadersHelp")}</small>
-                    <span className="flex items-center gap-2"><UtilityInput type="number" min={0} step={1} inputMode="numeric" value={skipHeaderRows} disabled={mergeMode !== "vertical"} onChange={(event) => { setSkipHeaderRows(Math.max(0, Math.floor(Number(event.target.value) || 0))); clearResult(); }} /><small className="shrink-0 font-normal text-muted-foreground">{t("excel.output.rows")}</small></span>
-                  </UtilityField>
-                  <UtilityField>
-                    <span>{t("excel.output.sheetNameRule")}</span><small className="font-normal text-muted-foreground">{t("excel.output.sheetNameRuleHelp")}</small>
-                    <UtilitySelect value={sheetNameRule} disabled={mergeMode !== "sheets"} onChange={(event) => setSheetNameRule(event.target.value as SheetNameRule)}>
-                      <option value="file-sheet">{t("excel.output.fileSheet")}</option>
-                      <option value="sheet-file">{t("excel.output.sheetFile")}</option>
-                      <option value="sheet">{t("excel.output.originalSheet")}</option>
-                    </UtilitySelect>
-                  </UtilityField>
-                </div>
-              </Card>
-            </div>
-
-            <UtilityField className="mt-3"><span>{t("excel.output.fileName")}</span><span className="flex h-10 items-center gap-2 rounded-xl border border-input bg-background px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20"><FileSpreadsheet className="shrink-0 text-green-700 dark:text-green-300" size={17} /><input className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none max-[620px]:text-base" id="output-file-name" value={outputName} onChange={(event) => setOutputName(event.target.value)} /></span></UtilityField>
-          </UtilitySectionCard>
-
-          <UtilitySectionCard step={5} title={t("excel.steps.protect.title")} description={t("excel.steps.protect.description")}>
-            <div>
-              <ToggleRow
-                label={t("excel.protect.label")}
-                description={t("excel.protect.help")}
-                checked={protectOutput}
-                onChange={(checked) => {
-                  setProtectOutput(checked);
-                  if (!checked) {
-                    setOutputPassword("");
-                    setOutputPasswordConfirm("");
-                  }
-                  clearResult();
-                }}
-              />
-            </div>
-            {protectOutput && (
-              <div className="mt-3 grid grid-cols-2 gap-3 max-[620px]:grid-cols-1" data-testid="excel-output-password-form">
-                <PasswordField label={t("excel.protect.password")} value={outputPassword} onChange={setOutputPassword} visible={showOutputPassword} onVisibilityChange={setShowOutputPassword} toggleLabel={t("excel.protect.toggle")} />
-                <PasswordField label={t("excel.protect.confirm")} value={outputPasswordConfirm} onChange={setOutputPasswordConfirm} visible={showOutputPassword} toggleLabel={t("excel.protect.toggle")} />
-                {outputPasswordConfirm && outputPasswordMismatch && <p className="col-span-full text-sm font-bold text-destructive">{t("excel.protect.mismatch")}</p>}
-                <p className="col-span-full flex items-start gap-1.5 text-xs text-muted-foreground"><LockKeyhole className="mt-0.5 shrink-0" size={13} /> {t("excel.protect.warning")} <ToolGuideLink /></p>
-              </div>
-            )}
-          </UtilitySectionCard>
+          <ExcelOutputProtectSection
+            t={t}
+            protectOutput={protectOutput}
+            setProtectOutput={setProtectOutput}
+            setOutputPassword={setOutputPassword}
+            setOutputPasswordConfirm={setOutputPasswordConfirm}
+            clearResult={clearResult}
+            outputPassword={outputPassword}
+            outputPasswordConfirm={outputPasswordConfirm}
+            showOutputPassword={showOutputPassword}
+            setShowOutputPassword={setShowOutputPassword}
+            outputPasswordMismatch={outputPasswordMismatch}
+          />
         </div>
 
         <aside className="sticky top-24 max-[900px]:static" data-testid="excel-merge-summary">
@@ -844,25 +716,7 @@ export function ExcelMergerPage() {
 
       {error && <UtilityNotice className="mt-4" data-testid="excel-merge-error" kind="error" role="alert"><div className="flex flex-col"><strong>{t("excel.failed")}</strong><span>{error}</span></div></UtilityNotice>}
 
-      {result && (
-        <ResultCard
-          title={t("excel.result.title")}
-          message={t("excel.result.message", { fileCount: result.fileCount, sheetCount: result.sheetCount, outputCount: result.outputSheetCount, encrypted: result.encrypted ? t("excel.result.encrypted") : "" })}
-        >
-          <div className="flex flex-wrap items-center gap-2" data-testid="excel-result-actions"><Button render={<a href={result.url} download={result.fileName} data-testid="excel-result-download" />} className="h-auto min-h-11 rounded-xl" variant="secondary"><Download size={17} /><span className="min-w-0 overflow-hidden text-ellipsis">{result.fileName}</span><small className="text-xs text-muted-foreground">{formatBytes(result.size)}</small></Button><FileShareButton url={result.url} fileName={result.fileName} mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" /></div>
-          {preserveLegacyXls ? <p className="mt-2 text-sm text-muted-foreground">{t("excel.result.cleanerIsolated")}</p> : <div className="mt-3 grid justify-items-start gap-2" data-testid="excel-cleaner-handoff">
-            <Button type="button" variant="outline" onClick={() => {
-              grantOneShotSafeTarget("excel-merger", "/tools/excel-cleaner");
-              sender.send({ receiverId: "excel-cleaner", entryPath: "/tools/excel-cleaner", files: [result.file], origin: "generated", source: "excel-merger" });
-            }}>{t(sender.reason ? "excel.result.cleanerRetry" : "excel.result.sendToCleaner")}</Button>
-            <p className="text-sm text-muted-foreground">{t("excel.result.cleanerInputNotice")}</p>
-            {sender.reason && <p role="alert" className="text-sm text-destructive">{t("excel.result.cleanerFailed")}</p>}
-          </div>}
-          {result.warnings.length > 0 && (
-            <div className="mt-2 grid gap-1" data-testid="excel-result-warnings">{result.warnings.map((warning) => <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300" key={warning}><Info className="mt-0.5 shrink-0" size={13} /> {warning}</p>)}</div>
-          )}
-        </ResultCard>
-      )}
+      {result && <ExcelResultSection result={result} preserveLegacyXls={preserveLegacyXls} sender={sender} t={t} />}
 
       <ToolGuideWrapper slug="excel" />
       {preserveLegacyXls && <canvas ref={converterCanvasRef} id="qtcanvas" className="pointer-events-none fixed size-px opacity-0" aria-hidden="true" />}
@@ -885,166 +739,8 @@ function applyInspectionResult(entry: ExcelFileEntry, result: ExcelInspectionRes
   };
 }
 
-function ExcelSheetSelector({ entries, mode, pattern, onToggle, onSetAll, t }: {
-  entries: ExcelFileEntry[];
-  mode: SheetSelectionMode;
-  pattern: string;
-  onToggle: (id: string, sheetName: string) => void;
-  onSetAll: (id: string, selected: boolean) => void;
-  t: TFunction<"features">;
-}) {
-  if (!entries.length) return <div className="mt-3 rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground" data-testid="excel-sheet-selector-empty">{t("excel.sheetList.empty")}</div>;
 
-  return (
-    <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] items-start gap-[9px] max-[900px]:grid-cols-1" data-testid="excel-sheet-selector">
-      {entries.map((entry) => {
-        const selectedNames = new Set(resolveSelectedSheetNames(entry, mode, pattern));
-        const headingId = `sheet-file-heading-${entry.id}`;
-        return (
-          <Card as="section" className="gap-0 overflow-visible rounded-2xl border border-border p-3 shadow-sm" data-testid="excel-sheet-file-group" key={entry.id} aria-labelledby={headingId}>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" data-testid="excel-sheet-file-heading">
-              <span className="min-w-0"><h3 className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-bold" id={headingId} title={entry.file.name} aria-label={entry.file.name}>{entry.file.name}</h3><small className="mt-0.5 block text-xs text-muted-foreground">{entry.sheetNames.length ? t("excel.sheetList.included", { selected: selectedNames.size, total: entry.sheetNames.length }) : t("excel.sheetList.needsCheck")}</small></span>
-              {mode === "custom" && entry.sheetNames.length > 0 && (
-                <span className="flex items-center gap-1" data-testid="excel-sheet-select-actions">
-                  <Button size="xs" variant="ghost" type="button" onClick={() => onSetAll(entry.id, true)}>{t("excel.sheetList.all")}</Button>
-                  <Button size="xs" variant="ghost" type="button" onClick={() => onSetAll(entry.id, false)}>{t("excel.sheetList.clear")}</Button>
-                </span>
-              )}
-            </div>
-            {entry.inspection === "checking" ? (
-              <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground"><LoaderCircle className="animate-spin" size={14} /> {t("excel.sheetList.loading")}</div>
-            ) : entry.encrypted && !entry.sheetNames.length && !entry.error ? (
-              <div className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground"><FileLock2 size={14} /> {t("excel.sheetList.password")}</div>
-            ) : entry.error ? (
-              <div className="mt-3 flex items-center gap-1.5 text-sm font-bold text-destructive"><AlertCircle size={14} /> {entry.error}</div>
-            ) : (
-              <ol className="mt-3 flex max-h-[204px] flex-wrap content-start gap-1.5 overflow-y-auto overscroll-contain rounded-xl bg-muted/35 p-2" data-testid="excel-sheet-name-list" data-mode={mode}>
-                {entry.sheetNames.map((sheetName, index) => {
-                  const selected = selectedNames.has(sheetName);
-                  return (
-                    <li className="min-w-0 max-w-full" data-selected={selected || undefined} key={sheetName} aria-label={mode === "custom" ? undefined : sheetName}>
-                      {mode === "custom" ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className={`min-h-9 max-w-[180px] justify-start rounded-lg px-2 max-[620px]:min-h-11 ${selected ? "border-green-700 bg-green-500/10 dark:border-green-300" : "opacity-65"}`}
-                          data-testid="excel-sheet-name-chip"
-                          aria-pressed={selected}
-                          aria-label={sheetName}
-                          title={sheetName}
-                          onClick={() => onToggle(entry.id, sheetName)}
-                        >
-                          <b className="grid size-5 shrink-0 place-items-center rounded bg-green-500/15 text-[11px]" aria-hidden="true">{index + 1}</b><span className="min-w-0 overflow-hidden text-ellipsis">{sheetName}</span>
-                        </Button>
-                      ) : (
-                        <span className={`inline-flex min-h-9 max-w-[180px] items-center gap-1.5 rounded-lg border px-2 text-xs max-[620px]:min-h-11 ${selected ? "border-green-700/50 bg-green-500/10" : "border-border opacity-55"}`} data-testid="excel-sheet-name-chip" title={sheetName}>
-                          <b className="grid size-5 shrink-0 place-items-center rounded bg-green-500/15 text-[11px]" aria-hidden="true">{index + 1}</b><span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{sheetName}</span>{selected && <small className="shrink-0 font-bold text-green-800 dark:text-green-300">{t("excel.sheetList.include")}</small>}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
 
-function ExcelFileList({ entries, onRemove, onMove, onPasswordChange, onPasswordInspect, t }: {
-  entries: ExcelFileEntry[];
-  onRemove: (id: string) => void;
-  onMove: (index: number, direction: -1 | 1) => void;
-  onPasswordChange: (id: string, password: string) => void;
-  onPasswordInspect: (id: string, password: string) => void;
-  t: TFunction<"features">;
-}) {
-  const [visiblePasswords, setVisiblePasswords] = useState<Set<string>>(new Set());
-  if (!entries.length) return null;
-
-  const togglePassword = (id: string) => setVisiblePasswords((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
-
-  return (
-    <div className="mt-3 grid gap-2.5" data-testid="excel-file-list">
-      {entries.map((entry, index) => (
-        <Card className={`gap-0 overflow-visible rounded-2xl border p-3 shadow-sm ${entry.encrypted ? "border-amber-500/40" : "border-border"}`} data-testid="excel-file-item" data-inspection={entry.inspection} data-encrypted={entry.encrypted || undefined} key={entry.id}>
-          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-2 max-[620px]:grid-cols-[auto_minmax(0,1fr)_auto]">
-            <span className="grid h-8 min-w-10 place-items-center rounded-lg bg-green-500/15 px-1.5 text-[10px] font-extrabold text-green-800 dark:text-green-300">{entry.file.name.split(".").pop()?.slice(0, 4).toUpperCase()}</span>
-            <span className="min-w-0" data-testid="excel-file-meta"><strong className="block overflow-hidden text-ellipsis whitespace-nowrap text-sm">{entry.file.name}</strong><small className="block text-xs text-muted-foreground">{formatBytes(entry.file.size)}</small></span>
-            <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground max-[620px]:col-span-2 max-[620px]:col-start-1" data-testid="excel-file-status" data-state={entry.inspection}>
-              {entry.inspection === "checking"
-                ? <><LoaderCircle className="animate-spin" size={14} /> {t("excel.fileList.checking")}</>
-                : entry.encrypted
-                  ? <><FileLock2 size={14} /> {t("excel.fileList.encrypted")}</>
-                  : entry.inspection === "error"
-                    ? <><AlertCircle size={14} /> {t("excel.fileList.needsCheck")}</>
-                    : entry.inspection === "degradedLegacy"
-                      ? <><AlertCircle size={14} /> {t("excel.fileList.degradedLegacy")}</>
-                    : <><CheckCircle2 size={14} /> {t("excel.fileList.available")}</>}
-            </span>
-            <span className="flex items-center gap-0.5 max-[620px]:col-start-3 max-[620px]:row-start-1">
-              <Button variant="ghost" size="icon-sm" className="rounded-lg" type="button" onClick={() => onMove(index, -1)} disabled={index === 0} aria-label={t("excel.fileList.moveUp", { name: entry.file.name })}><ArrowUp size={15} /></Button>
-              <Button variant="ghost" size="icon-sm" className="rounded-lg" type="button" onClick={() => onMove(index, 1)} disabled={index === entries.length - 1} aria-label={t("excel.fileList.moveDown", { name: entry.file.name })}><ArrowDown size={15} /></Button>
-            </span>
-            <Button className="rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive max-[620px]:col-start-3 max-[620px]:row-start-2" variant="ghost" size="icon-sm" type="button" onClick={() => onRemove(entry.id)} aria-label={t("excel.fileList.remove", { name: entry.file.name })}><X size={17} /></Button>
-          </div>
-          {entry.encrypted && (
-            <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-xl bg-amber-500/10 p-2.5" data-testid="excel-input-password">
-              <LockKeyhole className="text-amber-800 dark:text-amber-300" size={16} />
-              <label className="text-xs font-bold text-muted-foreground" htmlFor={`password-${entry.id}`}>{t("excel.protect.password")}</label>
-              <div className="col-span-full flex h-10 items-center rounded-xl border border-input bg-background pl-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
-                <input className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none max-[620px]:text-base"
-                  id={`password-${entry.id}`}
-                  type={visiblePasswords.has(entry.id) ? "text" : "password"}
-                  value={entry.password}
-                  onChange={(event) => onPasswordChange(entry.id, event.target.value)}
-                  onBlur={(event) => onPasswordInspect(entry.id, event.target.value)}
-                  onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
-                  placeholder={t("excel.fileList.passwordPlaceholder")}
-                  autoComplete="off"
-                />
-                <Button className="rounded-xl" variant="ghost" size="icon-sm" type="button" onClick={() => togglePassword(entry.id)} aria-label={t("excel.protect.toggle")}>
-                  {visiblePasswords.has(entry.id) ? <EyeOff size={16} /> : <Eye size={16} />}
-                </Button>
-              </div>
-              <small className="col-span-full text-xs text-muted-foreground">{t("excel.fileList.passwordHelp")}</small>
-            </div>
-          )}
-          {entry.degradedLegacy && !entry.error && <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300" data-testid="excel-file-warning"><AlertCircle className="mt-0.5 shrink-0" size={13} /> {t("excel.fileList.degradedLegacyHelp")}</p>}
-          {entry.error && <p className="mt-2 flex items-start gap-1.5 text-xs font-bold text-destructive" data-testid="excel-file-error"><AlertCircle className="mt-0.5 shrink-0" size={13} /> {entry.error}</p>}
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function PasswordField({ label, value, onChange, visible, onVisibilityChange, toggleLabel }: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  visible: boolean;
-  onVisibilityChange?: (visible: boolean) => void;
-  toggleLabel: string;
-}) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1.5 text-xs font-bold text-muted-foreground">
-      <span>{label}</span>
-      <div className="flex h-10 items-center rounded-xl border border-input bg-background pl-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20">
-        {value ? <ShieldCheck className="shrink-0 text-green-700 dark:text-green-300" size={17} /> : <LockOpen className="shrink-0" size={17} />}
-        <input className="min-w-0 flex-1 bg-transparent px-2 text-sm text-foreground outline-none max-[620px]:text-base" type={visible ? "text" : "password"} value={value} onChange={(event) => onChange(event.target.value)} autoComplete="new-password" />
-        {onVisibilityChange && <Button className="rounded-xl" variant="ghost" size="icon-sm" type="button" onClick={() => onVisibilityChange(!visible)} aria-label={toggleLabel}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</Button>}
-      </div>
-    </label>
-  );
-}
 
 function fileKey(file: File) {
   return `${file.name}:${file.size}:${file.lastModified}`;
@@ -1064,23 +760,7 @@ function getInitialXlsRetention(preserveRoute: boolean, search: string) {
   };
 }
 
-function createPreserveUrl(path: string, retention: { formulas: boolean; formatting: boolean }) {
-  const target = new URL(withSiteBasePath(path, import.meta.env.BASE_URL), window.location.origin);
-  target.searchParams.set("formula", retention.formulas ? "1" : "0");
-  target.searchParams.set("format", retention.formatting ? "1" : "0");
-  return `${target.pathname}${target.search}`;
-}
 
-function retentionForFile(fileName: string, retention: {
-  xlsx: { formulas: boolean; formatting: boolean };
-  xls: { formulas: boolean; formatting: boolean };
-}) {
-  const extension = getExtension(fileName);
-  if (extension === "xlsx") return retention.xlsx;
-  if (extension === "xls") return retention.xls;
-  if (extension === "csv") return { formulas: false, formatting: false };
-  return { formulas: true, formatting: true };
-}
 
 function resolveSelectedSheetNames(entry: ExcelFileEntry, mode: SheetSelectionMode, pattern: string) {
   if (mode === "all") return entry.sheetNames;
@@ -1088,45 +768,9 @@ function resolveSelectedSheetNames(entry: ExcelFileEntry, mode: SheetSelectionMo
   return parseSheetPositions(pattern, entry.sheetNames.length).map((index) => entry.sheetNames[index]);
 }
 
-function parseSheetPositions(value: string, sheetCount: number) {
-  const positions: number[] = [];
-  const add = (oneBasedIndex: number) => {
-    const index = oneBasedIndex - 1;
-    if (index >= 0 && index < sheetCount && !positions.includes(index)) positions.push(index);
-  };
-
-  value.split(",").map((token) => token.trim()).filter(Boolean).forEach((token) => {
-    if (/^\d+$/.test(token)) {
-      add(Number(token));
-      return;
-    }
-    const until = token.match(/^-(\d+)$/);
-    if (until) {
-      for (let index = 1; index <= Math.min(sheetCount, Number(until[1])); index += 1) add(index);
-      return;
-    }
-    const from = token.match(/^(\d+)-$/);
-    if (from) {
-      for (let index = Number(from[1]); index <= sheetCount; index += 1) add(index);
-      return;
-    }
-    const range = token.match(/^(\d+)-(\d+)$/);
-    if (range) {
-      const start = Math.max(1, Math.min(sheetCount, Number(range[1])));
-      const end = Math.max(1, Math.min(sheetCount, Number(range[2])));
-      const direction = start <= end ? 1 : -1;
-      for (let index = start; direction > 0 ? index <= end : index >= end; index += direction) add(index);
-    }
-  });
-  return positions;
-}
 
 function createFileId() {
   fileIdSequence += 1;
   return `excel-file-${Date.now().toString(36)}-${fileIdSequence.toString(36)}`;
 }
 
-function normalizeOutputName(name: string, fallback: string) {
-  const sanitized = name.trim().replace(/[\\/:*?"<>|]/g, "_") || fallback;
-  return sanitized.toLowerCase().endsWith(".xlsx") ? sanitized : `${sanitized}.xlsx`;
-}
