@@ -27,7 +27,7 @@ function toolStateHooks(): ToolStateTestHooks {
 }
 
 function reset() {
-  // ChunkRecovery has no reset hook; its hold test balances to zero.
+  // chunkRecovery has no reset hook; its hold test balances to zero.
   toolStateHooks().__clearToolStateForTests();
 }
 

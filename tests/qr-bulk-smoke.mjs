@@ -232,8 +232,8 @@ try {
   assert.deepEqual(await readChunkRetryKeys(page), []);
   const exportCancelReport = { staleDownloads: 0, exportingReleased: !releasedState.disabled, fontRequests: canceledFontRequests };
 
-  // A real built lazy chunk 404 is the positive control for S0: unlike an OTF
-  // 404, it consumes exactly one navigation reload.
+  // Positive control: unlike an OTF 404, a real built lazy chunk 404 consumes
+  // exactly one navigation reload.
   fontServer.setScenario("chunk404");
   await page.goto(`${baseUrl}/ko/tools/qr-studio/bulk`, { waitUntil: "networkidle0" });
   await page.waitForSelector('[data-testid="qr-bulk-page"]');

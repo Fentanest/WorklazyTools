@@ -266,9 +266,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       assert.ok(pairUrls[1].endsWith("/tools/document-compare/results/2"), pairUrls[1]);
       passed.push("entry flow reaches both pair result URLs without direct goto");
       // Pair 1 carries changes: the change rail renders. Pair 2 is identical:
-      // keeps the rail unrendered on empty changes. Client-side link navigation keeps the in-memory
-      // compare session; direct result-URL loads would discard it. The entry flow ends on pair 2's
-      // result, so step back to the entry first.
+      // the result view keeps the rail unrendered on empty changes. Client-side link navigation
+      // keeps the in-memory compare session; direct result-URL loads would discard it. The entry
+      // flow ends on pair 2's result, so step back to the entry first.
       await page.locator("[data-testid='document-result-back']").click();
       await page.waitForFunction(() => !location.pathname.includes("/results/")
         && document.querySelectorAll("[data-testid='document-result-card']").length === 2, null, { timeout: 30_000 });

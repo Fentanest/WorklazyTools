@@ -664,7 +664,7 @@ try {
     summary.ui.screenshots = screenshots;
   }
 
-  // Audit conditions 1-8: real VideoStudioPage UI -> export -> downloaded file verification.
+  // End-to-end VideoStudioPage UI -> export -> downloaded file verification scenarios.
   await runAuditScenarios();
 
   assert.equal(summary.pageErrors.length, 0, `page errors: ${JSON.stringify(summary.pageErrors)}`);
@@ -2630,7 +2630,7 @@ async function runAuditScenarios() {
     };
   });
 
-  // 150s 44.1kHz source -> WebM + late mute: zero cumulative drift and zero residual sound.
+  // 150s 44.1kHz source -> WebM (48kHz Opus) + late mute: zero cumulative drift and zero residual sound.
   await runAuditScenario("e2Webm441kDrift", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.e2Source441k], 1);
     await setAuditEditMode(auditPage, "remove");

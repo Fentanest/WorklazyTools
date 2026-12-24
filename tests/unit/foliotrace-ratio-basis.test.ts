@@ -368,7 +368,7 @@ test("the 5% tracking rule skips only rows with a recomputed preferred basis", a
     preferredCombined: true, ratioBasisKind: "preferred_combined",
   });
   assert.equal(isBelowFivePercent(combined), false);
-  // 연말 목록 우선주 줄(새 비율 없음)은 종전대로: 5% 미만이면 라벨·필터 대상.
+  // 연말 목록 우선주 줄(새 비율 없음)은 5% 미만이면 라벨·필터 대상.
   // 실제 공개 스냅샷 행: 한화3우B 1.924496%, 코오롱우 0.456207%.
   const ye1 = holding({ stockCode: "00088K", name: "한화3우B", securityKind: "preferred", quantity: "285347", companyOwnershipPercent: "1.924496", ratioBasisKind: "year_end", receiptNo: null, receiptDate: "2025-12-31", holdingDate: "2025-12-31", evidence: "legacy-import" });
   const ye2 = holding({ stockCode: "002025", name: "코오롱우", securityKind: "preferred", quantity: "5294", companyOwnershipPercent: "0.456207", ratioBasisKind: undefined, receiptNo: null, receiptDate: "2025-12-31", holdingDate: "2025-12-31", evidence: "legacy-import" });

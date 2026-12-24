@@ -117,6 +117,10 @@ async function newTrackedContext(browser, server, {
   }, consent);
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
+  // Document commits: CDP loaderId changes on the main frame. Playwright's
+  // framenavigated also fires for same-document history updates, so it must
+  // not be used to count new documents. Full loaderIds are compared; only
+  // the display is shortened.
   const docCommits = [];
   let mainFrameId = "";
   let cdp = null;

@@ -1,3 +1,4 @@
+// Hero asset pipeline — fixed PNG inputs -> AVIF + WebP x 3 widths.
 //
 // Inputs (committed, user-provided si-an sources):
 //   scripts/assets/hero-coral.png  (1672x941, transparent)

@@ -996,7 +996,7 @@ async function testWordCompare(page, fixtures, tempDir) {
     const input = document.querySelector("[data-testid='document-revision-author'] input");
     return { checked: toggle?.getAttribute("aria-checked"), inputDisabled: input instanceof HTMLInputElement && input.disabled };
   });
-  // Accepting existing revisions first is the default since 2026-10-25 (user decision).
+  // Accepting existing revisions first is the default.
   if (defaultAuthorOption.checked !== "true" || defaultAuthorOption.inputDisabled) {
     throw new Error(`Revision-author rewrite was not enabled by default: ${JSON.stringify(defaultAuthorOption)}`);
   }

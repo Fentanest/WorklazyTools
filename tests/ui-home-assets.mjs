@@ -11,9 +11,9 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 
-// H1 replaces the illustration slot. Keep the earlier picture contract
-// available only for archived pre-H1 sources; current checks cover the
-// unchanged copy, card census, HOW IT WORKS and approved intake at 8 sizes/themes.
+// Default runs delegate to file-drop-smoke for current home copy, card census,
+// HOW IT WORKS, and intake checks; set LEGACY_HOME_ASSETS=1 to run the legacy
+// hero-picture contract below.
 if (!process.env.LEGACY_HOME_ASSETS) {
   const { runHomeAssets } = await import("./file-drop-smoke.mjs");
   await runHomeAssets();

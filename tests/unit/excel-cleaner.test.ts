@@ -284,7 +284,7 @@ for (const consumeSource of [false, true]) for (const downgradeFormulas of [fals
       assert.equal(cleaned.getCell(`B${row}`).value, error);
       for (const [column, formula] of [["C", "1/0"], ["D", `\"${error}\"`]]) {
         const cell = cleaned.getCell(`${column}${row}`);
-        // Latest user decision: only consented, degraded error caches become text.
+        // Only consented, degraded error caches become text.
         const errorValue = column === "C" && !confirmFormulaDowngrade;
         assert.equal(cell.type, downgradeFormulas ? errorValue ? ExcelJS.ValueType.Error : ExcelJS.ValueType.String : ExcelJS.ValueType.Formula);
         if (downgradeFormulas) assert.deepEqual(cell.value, errorValue ? { error } : error);

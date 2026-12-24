@@ -155,7 +155,6 @@ for (const fault of ['add', 'token', 'commit', 'none']) test(`P3E pending replac
  } finally {await p.close();}
 });
 
-// P3E review follow-up: two tabs replace their own pending case concurrently.
 test('P3F two tabs replace the same receiver at capacity without stealing files or quota', async () => {
  // Navigation interception is part of this IDB-only fixture. A controlling
  // production service worker can handle the request before page.route sees it.

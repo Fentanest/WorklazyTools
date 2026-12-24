@@ -93,7 +93,7 @@ if (!process.argv.includes('--core')) {
     if(row.sitemap){
       assert.ok(sitemap.includes(`/ko/${slug}/`) && sitemap.includes(`/en/${slug}/`), `Sitemap is missing ${slug}.`);
     } else {
-      // Sitemap:false asserts absence, not a skipped check.
+      // sitemap:false asserts absence, not a skipped check.
       assert.ok(!sitemap.includes(`/ko/${slug}/`) && !sitemap.includes(`/en/${slug}/`), `Sitemap must not contain ${slug}.`);
     }
     assert.ok(await fs.stat(path.join(root, 'dist', slug, 'index.html')).then(() => true).catch(() => false), `Missing unprefixed redirect ${slug}/`);

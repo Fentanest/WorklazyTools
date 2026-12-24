@@ -1,3 +1,4 @@
+// PDF handoff regression smoke.
 //
 // Server: pass TEST_BASE_URL of a built preview. Timeout-sensitive cases honor the
 // __wlHandoffAckTimeoutMs override, which the product only reads in dev/QA builds — so run this
@@ -309,11 +310,8 @@ async function run() {
       await page.locator("[data-testid='pdf-retained-send-to-finish']").click();
       await page.waitForFunction(() => !document.querySelector("[data-testid='pdf-retained-result']"));
       // Past the old deadline (5s*T after the first handoff), before the new one.
-      // Characterization: no premature timeout UI on the new handoff. (On
-      // unfixed code the old timer still fires, but into the unmounted
-      // instance, so no chip appears there either; the true regression
-      // signal is the hold, which is dev-only observable and covered by the
-      // dev probe cited in the report.)
+      // No premature timeout UI on the new handoff; the hold check runs when dev
+      // hooks are present because the hold state is only exposed in dev builds.
       const abortAt = t0 + 5000 * T() + 1000 * T();
       const waitMs = abortAt - Date.now();
       if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
@@ -370,6 +368,11 @@ async function run() {
       await context.close();
     }
 
+    // CSS preload failure path (single handoff).
+    // A same-URL second import cannot fail on CSS again because Vite marks the URL
+    // in its in-memory preload set on the first import, so a round-trip CSS variant
+    // is untestable by construction. Timer ownership across a round trip is covered
+    // failure-type-agnostically by F1-old-timer-takeover above.
     if (!skipCase("F1-css-preload-failure")) {
       const { page, context } = await newPage(browser, { timeoutMs: 120000 });
       let cssPatched = false;
@@ -658,11 +661,8 @@ async function run() {
     // A navigate-action leave must not leave a skip token that swallows the next Back. Real UI plus a
     // synthetic competing click (modal blocks pointer input, but dispatched clicks still run the
     // capture handler).
-    // Scope note: on production builds this flow passes with and without the
-    // fix (no persistent cross-route entry exists here to arm the stale
-    // skip), so it characterizes the healthy path; the discriminating
-    // check is the dev guard-persistent probe in the report, which keeps a
-    // persistent entry exactly like the reviewer's condition.
+    // On production builds no persistent cross-route entry exists here, so this
+    // verifies the healthy leave-and-re-guard path without leaving a stale skip token.
     if (!skipCase("G3-3-guard-next-back-dialog")) {
       const { page, context } = await newPage(browser);
       await page.goto(`${baseUrl}/en/tools/text-tools/?tab=merge`, { waitUntil: "networkidle" });
@@ -701,8 +701,8 @@ async function run() {
     // inspection).
     if (!skipCase("G4-1-discard-during-retry")) {
       const { page, context } = await newPage(browser, { noCache: true, timeoutMs: 120000 });
-      // Fail the auto intake fast. Hold the retry's worker import mid-flight. Anything else passes
-      // through.
+      // "abort" fails the auto intake fast; "gate" holds the retry's worker import
+      // mid-flight; any other mode passes through.
       let workerMode = "pass";
       const gateWaiters = [];
       await page.route("**/pdf.worker.min*", (route) => {
@@ -1073,10 +1073,8 @@ async function run() {
     }
 
     // Auto intake inserts, acks, and releases the hold.
-    // (Production builds run StrictMode without the dev double-effect, so
-    // the true remount-abort path is covered by the dev probe in the report;
-    // here the same user-visible outcome is asserted on the preview build,
-    // with registry/hold checks only where dev hooks exist.)
+    // Production builds run StrictMode without dev double-effects, so preview runs
+    // assert the user-visible outcome and run registry/hold checks only where dev hooks exist.
     if (!skipCase("F3-auto-intake-acks")) {
       const { page, context } = await newPage(browser);
       await produceMerged(page, [{ name: "A.pdf", buffer: onePagePdf, pages: 1 }]);
