@@ -3,6 +3,7 @@
 import { createFile, type ISOFile, type MP4BoxBuffer, type Movie, type Sample, type Track } from "mp4box";
 import { Muxer, StreamTarget } from "mp4-muxer";
 import { WebMMuxer } from "./videoWebmMuxer.ts";
+import { insertVideoEditListInMoov } from "./videoMp4EditList.ts";
 
 import { workerMessage } from "../../i18n/workerMessages.ts";
 import { createVideoWorkerResult, createVideoOutputName, type VideoFileLabels } from "./videoProcessingShared.ts";
@@ -1707,15 +1708,80 @@ async function muxJob(request: VideoStreamRunRequest, inputs: ParsedInput[], tar
     : undefined;
   if (request.hybridAudioBuffer) request.hybridAudioBuffer = undefined;
   const includeAudio = !hybridAudio && request.task.audioMode === "copy" && Boolean(first.audio && first.profile.audio);
+  const selections = inputs.map((input, inputIndex) => selectInputSamples(input, request.job.inputs[inputIndex], includeAudio));
+  if (activeCopyMetrics) {
+    activeCopyMetrics.segments = selections.map((selection, index) => ({
+      requestedStartSeconds: request.job.inputs[index].start,
+      requestedEndSeconds: request.job.inputs[index].end,
+      snappedPresentationSeconds: selection.snappedPresentationSeconds,
+      firstVideoDecodeSeconds: selection.firstVideoDecodeSeconds,
+      firstAudioDecodeSeconds: selection.firstAudioDecodeSeconds,
+    }));
+  }
+  const firstSelection = selections[0];
+  const firstVideoRecord = firstSelection?.records.find((record) => record.kind === "video");
+  let firstVideoCtoSeconds = 0;
+  if (firstSelection && firstVideoRecord) {
+    const decodeSeconds = firstVideoRecord.sample.dts / firstVideoRecord.sample.timescale - firstVideoRecord.mediaTimeOffsetSeconds;
+    const presentationSeconds = firstVideoRecord.sample.cts / firstVideoRecord.sample.timescale - firstVideoRecord.mediaTimeOffsetSeconds;
+    const decodeMicroseconds = Math.round((decodeSeconds - firstSelection.originDecodeSeconds) * 1_000_000);
+    const presentationMicroseconds = Math.round((presentationSeconds - firstSelection.originDecodeSeconds) * 1_000_000);
+    firstVideoCtoSeconds = (presentationMicroseconds - decodeMicroseconds) / 1_000_000;
+  }
+  const patchEditList = firstVideoCtoSeconds > 0;
+  let ftypSize = 0;
+  let moovStart: number | undefined;
+  let moovEnd = 0;
+  const moovChunks: Array<{ position: number; data: Uint8Array }> = [];
+  const writeTarget = (data: Uint8Array, position: number) => {
+    try {
+      target.write(data, position);
+    } catch (error) {
+      throw new VideoStreamingStageError(isQuotaError(error) ? "quota" : "mux-write");
+    }
+  };
   const streamTarget = new StreamTarget({
     chunked: true,
     chunkSize: OUTPUT_CHUNK_BYTES,
     onData(data, position) {
-      try {
-        target.write(data, position);
-      } catch (error) {
-        throw new VideoStreamingStageError(isQuotaError(error) ? "quota" : "mux-write");
+      if (!patchEditList) {
+        writeTarget(data, position);
+        return;
       }
+      if (position === 0 && data.byteLength >= 8) {
+        const type = String.fromCharCode(data[4], data[5], data[6], data[7]);
+        if (type === "ftyp") {
+          const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+          const size = view.getUint32(0, false);
+          if (size >= 8 && size <= data.byteLength) ftypSize = size;
+        }
+      }
+      if (ftypSize > 0 && moovStart === undefined && position <= ftypSize && position + data.byteLength >= ftypSize + 8) {
+        const offset = ftypSize - position;
+        if (String.fromCharCode(data[offset + 4], data[offset + 5], data[offset + 6], data[offset + 7]) === "mdat") {
+          const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+          let mdatSize = view.getUint32(offset, false);
+          let headerSize = 8;
+          if (mdatSize === 1 && offset + 16 <= data.byteLength) {
+            mdatSize = view.getUint32(offset + 8, false) * 4294967296 + view.getUint32(offset + 12, false);
+            headerSize = 16;
+          }
+          if (mdatSize > headerSize) moovStart = ftypSize + mdatSize;
+        }
+      }
+      if (moovStart !== undefined && position + data.byteLength > moovStart) {
+        if (position < moovStart) {
+          const prefixLength = Math.min(data.byteLength, moovStart - position);
+          writeTarget(data.subarray(0, prefixLength), position);
+        }
+        const moovOffset = Math.max(0, moovStart - position);
+        if (moovOffset < data.byteLength) {
+          moovChunks.push({ position: position + moovOffset, data: data.slice(moovOffset) });
+          moovEnd = Math.max(moovEnd, position + data.byteLength);
+        }
+        return;
+      }
+      writeTarget(data, position);
     },
   });
   const muxer = new Muxer({
@@ -1737,17 +1803,6 @@ async function muxJob(request: VideoStreamRunRequest, inputs: ParsedInput[], tar
     fastStart: false,
     firstTimestampBehavior: "cross-track-offset",
   });
-
-  const selections = inputs.map((input, inputIndex) => selectInputSamples(input, request.job.inputs[inputIndex], includeAudio));
-  if (activeCopyMetrics) {
-    activeCopyMetrics.segments = selections.map((selection, index) => ({
-      requestedStartSeconds: request.job.inputs[index].start,
-      requestedEndSeconds: request.job.inputs[index].end,
-      snappedPresentationSeconds: selection.snappedPresentationSeconds,
-      firstVideoDecodeSeconds: selection.firstVideoDecodeSeconds,
-      firstAudioDecodeSeconds: selection.firstAudioDecodeSeconds,
-    }));
-  }
   const selectedBytes = selections.reduce((total, selection) => total + selection.records.reduce((sum, record) => sum + record.sample.size, 0), 0);
   let copiedBytes = 0;
   let segmentOffsetMicroseconds = 0;
@@ -1829,6 +1884,17 @@ async function muxJob(request: VideoStreamRunRequest, inputs: ParsedInput[], tar
     hybridAudio.packets.length = 0;
   }
   muxer.finalize();
+  if (patchEditList && moovStart !== undefined && moovChunks.length) {
+    const moovBytes = new Uint8Array(moovEnd - moovStart);
+    for (const chunk of moovChunks) {
+      const offset = chunk.position - moovStart;
+      if (offset >= 0 && offset + chunk.data.byteLength <= moovBytes.byteLength) {
+        moovBytes.set(chunk.data, offset);
+      }
+    }
+    const patchedMoov = insertVideoEditListInMoov(moovBytes, firstVideoCtoSeconds);
+    writeTarget(patchedMoov, moovStart);
+  }
   await target.flush();
   reportProgress("mux", selectedBytes, Math.max(1, selectedBytes), workerMessage(request.language, "video.messages.video.finalizingCompletedVideo"), true);
   const outputName = createVideoOutputName(request.job.name, request.task, request.job.mode === "concat", request.fileLabels as VideoFileLabels);

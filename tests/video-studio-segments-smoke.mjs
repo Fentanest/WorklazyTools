@@ -67,6 +67,7 @@ const auditFixtures = {
   hevcB: path.join(auditFixtureDirectory, "hevc-b.mp4"),
   hevcAMkv: path.join(auditFixtureDirectory, "hevc-a.mkv"),
   hevcBMkv: path.join(auditFixtureDirectory, "hevc-b.mkv"),
+  bframeTone: path.join(auditFixtureDirectory, "bframe-tone.mp4"),
 };
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
@@ -167,6 +168,7 @@ try {
   for (const [source, target] of [[auditFixtures.hevcA, auditFixtures.hevcAMkv], [auditFixtures.hevcB, auditFixtures.hevcBMkv]]) {
     await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-c", "copy", target], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
   }
+  await generateBFrameFixture(auditFixtures.bframeTone, { duration: 4 });
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -1500,6 +1502,19 @@ async function generateHevcFixture(filePath, { duration = 2, width = 320, height
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
 }
 
+async function generateBFrameFixture(filePath, { duration = 4, width = 320, height = 180, frameRate = 30 }) {
+  const args = [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
+    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-bf", "2",
+    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+    "-shortest", "-movflags", "+faststart", filePath,
+  ];
+  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
 async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01, luma = 38 }) {
   const args = [
     "-hide_banner", "-loglevel", "error", "-y",
@@ -1511,6 +1526,18 @@ async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, 
     "-movflags", "+faststart", filePath,
   ];
   await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function ffprobeStreamStartTimes(filePath) {
+  const { stdout } = await execFileAsync("ffprobe", [
+    "-v", "error", "-show_entries", "stream=codec_type,start_time",
+    "-of", "json", filePath,
+  ], { timeout: FFMPEG_TIMEOUT_MS });
+  const streams = JSON.parse(stdout).streams ?? [];
+  const video = streams.find((stream) => stream.codec_type === "video");
+  const audio = streams.find((stream) => stream.codec_type === "audio");
+  if (!video || !audio) throw new Error(`Missing video or audio stream in ${filePath}`);
+  return { video: Number(video.start_time), audio: Number(audio.start_time) };
 }
 
 async function ffprobeDuration(filePath) {
@@ -3017,4 +3044,38 @@ async function runAuditScenarios() {
       return await verifyHevcEncodeBlocked(auditPage, "c3-mkv");
     }),
   };
+
+  // B-frame H.264 stream copy with a muted audio mask must align audio and video start times.
+  summary.audit.bframeCopyMux = await withAuditPage(async (auditPage) => {
+    await uploadAuditFiles(auditPage, [auditFixtures.bframeTone], 1);
+    await setAuditEditMode(auditPage, "remove");
+    await setAuditTrackTarget(auditPage, "audio");
+    await clickButtonByText(auditPage, ".video-edit-mode-controls", "Silence");
+    await addTimelineSegment(auditPage);
+    await setSegmentRange(auditPage, 1, 2);
+    const downloads = await clickOutputAndDownload(auditPage, 1);
+    const output = downloads[0];
+    assert.ok(output.fileName.endsWith(".mp4"), `bframe filename=${output.fileName}`);
+    const startTimes = await ffprobeStreamStartTimes(output.path);
+    assert.ok(Math.abs(startTimes.video - startTimes.audio) <= 0.01, `bframe start times video=${startTimes.video} audio=${startTimes.audio}`);
+    const beforeDb = await measureAudioDb(output.path, 0.15, 0.6);
+    const mutedDb = await measureAudioDb(output.path, 1.2, 0.6);
+    const afterDb = await measureAudioDb(output.path, 2.3, 1.1);
+    assert.ok(beforeDb > -30, `bframe before-mute audio dB=${beforeDb}`);
+    assert.ok(mutedDb <= -60, `bframe muted audio dB=${mutedDb}`);
+    assert.ok(afterDb > -30, `bframe after-mute audio dB=${afterDb}`);
+    const decode = await fullDecodeCheck(output.path);
+    assert.equal(decode.exitCode, 0, `bframe full decode failed: ${decode.stderr}`);
+    return {
+      fileName: output.fileName,
+      bytes: output.bytes,
+      durationSeconds: Number((await ffprobeDuration(output.path)).toFixed(3)),
+      videoStartTime: startTimes.video,
+      audioStartTime: startTimes.audio,
+      beforeDb,
+      mutedDb,
+      afterDb,
+      fullDecodeExitCode: decode.exitCode,
+    };
+  });
 }
