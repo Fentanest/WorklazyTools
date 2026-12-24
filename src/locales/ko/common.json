@@ -2,7 +2,9 @@
   "language": {
     "ko": "한국어",
     "en": "English",
-    "switchLabel": "언어 선택"
+    "switchLabel": "언어 선택",
+    "switchFailed": "언어 데이터를 불러오지 못했습니다. 현재 작업은 유지됩니다. 필요한 내용을 저장한 뒤 새로고침해 주세요.",
+    "reloadPage": "새로고침"
   },
   "search": {
     "label": "전체 도구 검색",

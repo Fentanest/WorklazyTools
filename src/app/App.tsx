@@ -6,9 +6,10 @@ import { createRoutesFromElements, matchRoutes, Outlet, Route, Routes, useParams
 import { useTranslation } from "react-i18next";
 
 import { ToolReady } from "../components/RouteErrorBoundary";
+import { LocaleSwitchErrorAlert } from "../components/LanguageSwitcher";
 import { Button } from "../components/ui/button";
 import { setAdIneligible } from "./adEligibility";
-import { recoverChunkError } from "./chunkRecovery";
+import { holdAutoReload, recoverChunkError, release } from "./chunkRecovery";
 import { withSiteBasePath } from "./siteBasePath";
 import { AppShell } from "../components/AppShell";
 import { ExcelMergerPage } from "../features/excel-merger/ExcelMergerPage";
@@ -185,12 +186,14 @@ function LanguageLayout() {
   const [committedLanguage, setCommittedLanguage] = useState<AppLanguage | null>(() => (
     validLanguage && isLanguageReady(validLanguage) ? validLanguage : null
   ));
-  const [failure, setFailure] = useState<{ language: AppLanguage; kind: "recovering" | "failed" } | null>(null);
+  const [failure, setFailure] = useState<{ language: AppLanguage; kind: "recovering" | "failed" | "inline" } | null>(null);
   const requestIdRef = useRef(0);
+  const hasMountedRef = useRef(committedLanguage !== null);
+  if (committedLanguage !== null) hasMountedRef.current = true;
 
   const isTargetReady = validLanguage !== null && isLanguageReady(validLanguage);
   const displayLanguage: AppLanguage | null = isTargetReady ? validLanguage : committedLanguage;
-  const activeFailure = failure?.language === validLanguage ? failure.kind : null;
+  const activeFailure = !isTargetReady && failure?.language === validLanguage ? failure.kind : null;
 
   useLayoutEffect(() => {
     const requestId = ++requestIdRef.current;
@@ -210,7 +213,10 @@ function LanguageLayout() {
     setAdIneligible("routeError", false);
     setAdIneligible("routePending", true);
     setFailure((current) => (current === null ? current : null));
+    const mounted = hasMountedRef.current;
+    if (mounted) holdAutoReload();
     ensureLanguageLoaded(validLanguage).then(async () => {
+      if (mounted) release();
       if (requestIdRef.current !== requestId) return;
       await i18n.changeLanguage(validLanguage);
       if (requestIdRef.current !== requestId) return;
@@ -219,6 +225,13 @@ function LanguageLayout() {
       setFailure(null);
       setAdIneligible("routePending", false);
     }).catch(async (error: unknown) => {
+      if (mounted) {
+        release();
+        if (requestIdRef.current !== requestId) return;
+        setAdIneligible("routePending", false);
+        setFailure({ language: validLanguage, kind: "inline" });
+        return;
+      }
       if (requestIdRef.current !== requestId) return;
       const recovered = await Promise.resolve(recoverChunkError(error));
       if (requestIdRef.current !== requestId) return;
@@ -235,7 +248,7 @@ function LanguageLayout() {
       if (requestIdRef.current === requestId) requestIdRef.current += 1;
       clearFlags();
     };
-  }, [i18n, validLanguage]);
+  }, [i18n, isTargetReady, validLanguage]);
 
   if (!validLanguage) return <InvalidLanguageRedirect isAliasPath={isAliasPath} />;
   if (activeFailure === "recovering") return <LanguageLoadFailure language={validLanguage} recovering />;
@@ -246,6 +259,7 @@ function LanguageLayout() {
   return (
     <ActiveLanguageContext.Provider value={displayLanguage}>
       <Outlet />
+      {activeFailure === "inline" && <LocaleSwitchErrorAlert onDismiss={() => setFailure(null)} />}
     </ActiveLanguageContext.Provider>
   );
 }

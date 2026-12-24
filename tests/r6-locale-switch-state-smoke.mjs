@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 import { startRecoveryServer } from "./recovery-server.mjs";
 
-const RAW_KEY_RE = /\b(?:common|tools|features|pages|seo):[a-zA-Z0-9_.-]+|\bstatus\.preparing\b|\btextTools\.[a-zA-Z0-9_.-]+|\blanguage\.switchLabel\b/;
+const RAW_KEY_RE = /\b(?:common|tools|features|pages|seo):[a-zA-Z0-9_.-]+|\bstatus\.preparing\b|\btextTools\.[a-zA-Z0-9_.-]+|\blanguage\.(?:switchLabel|switchFailed|reloadPage)\b/;
 
 const koGuides = JSON.parse(await fs.readFile("src/locales/ko/guides.json", "utf8"));
 const enGuides = JSON.parse(await fs.readFile("src/locales/en/guides.json", "utf8"));
@@ -53,7 +53,7 @@ async function openContext() {
 
 async function attachRawKeyObserver(page) {
   await page.evaluate(() => {
-    const rawRe = /\b(?:common|tools|features|pages|seo):[a-zA-Z0-9_.-]+|\bstatus\.preparing\b|\btextTools\.[a-zA-Z0-9_.-]+|\blanguage\.switchLabel\b/;
+    const rawRe = /\b(?:common|tools|features|pages|seo):[a-zA-Z0-9_.-]+|\bstatus\.preparing\b|\btextTools\.[a-zA-Z0-9_.-]+|\blanguage\.(?:switchLabel|switchFailed|reloadPage)\b/;
     window.__r6RawKeys = [];
     const scan = () => {
       const text = document.body?.innerText || "";
@@ -406,28 +406,267 @@ try {
     assert.equal(pageErrors.length, 0);
   });
 
-  await runCase("recovery-spa-switch-404-en", async ({ page, requestStart }) => {
+  await runCase("recovery-spa-switch-404-en", async ({ page, pageErrors }) => {
+    let docLoads = 0;
     let mainNavs = 0;
+    page.on("domcontentloaded", () => { docLoads += 1; });
     page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) mainNavs += 1; });
     await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
     await page.locator('[data-testid="text-tools-input"]').waitFor();
+    await attachRawKeyObserver(page);
+
+    const sampleText = "R6-chunk-404-must-keep-this-text\n두 번째 줄도 유지";
+    await page.locator('[data-testid="text-tools-input"]').fill(sampleText);
+    const storedBefore = await page.evaluate(() => {
+      window.__r6DocAlive = true;
+      window.__r6Textarea = document.querySelector('[data-testid="text-tools-input"]');
+      return localStorage.getItem("worklazy_lang");
+    });
+    const navsBefore = mainNavs;
+
+    const switcher = page.locator('.wl-topbar select[data-ui-component="language-switcher"]');
+    server.state.asset = "locale-en-";
+    server.state.fault = "404";
+    await switcher.selectOption("en");
+
+    const alert = page.locator('[data-testid="locale-switch-error"][role="alert"]');
+    await alert.waitFor({ state: "visible" });
+    await page.waitForTimeout(1500);
+
+    const after404 = await page.evaluate(() => ({
+      docAlive: window.__r6DocAlive === true,
+      pathname: location.pathname,
+      lang: document.documentElement.lang,
+      selectValue: document.querySelector('.wl-topbar select[data-ui-component="language-switcher"]')?.value,
+      storedLang: localStorage.getItem("worklazy_lang"),
+      value: document.querySelector('[data-testid="text-tools-input"]')?.value,
+      sameNode: document.querySelector('[data-testid="text-tools-input"]') === window.__r6Textarea,
+      alertText: document.querySelector('[data-testid="locale-switch-error"]')?.innerText || "",
+      hasReloadBtn: Boolean(document.querySelector('[data-testid="locale-switch-reload"]')),
+      hasDismissBtn: Boolean(document.querySelector('[data-testid="locale-switch-dismiss"]')),
+      startupHelpHidden: document.querySelector("#startup-help")?.hidden ?? true,
+      rawKeys: window.__r6RawKeys,
+    }));
+    assert.equal(docLoads, 1, "SPA switch 404 must trigger 0 automatic reloads");
+    assert.equal(mainNavs, navsBefore, "SPA switch 404 must not navigate");
+    assert.equal(after404.docAlive, true, "SPA switch 404 must keep the same document instance");
+    assert.match(after404.pathname, /^\/ko\/tools\/text-tools\/?$/);
+    assert.equal(after404.lang, "ko");
+    assert.equal(after404.selectValue, "ko", "language select must stay on ko");
+    assert.equal(after404.storedLang, storedBefore, "stored language must not change on chunk failure");
+    assert.equal(after404.value, sampleText, "textarea text must be preserved on 404");
+    assert.equal(after404.sameNode, true, "textarea DOM node must stay mounted on 404");
+    assert.equal(after404.hasReloadBtn, true, "reload button must be visible in alert");
+    assert.equal(after404.hasDismissBtn, true, "dismiss button must be visible in alert");
+    assert.equal(after404.startupHelpHidden, true, "#startup-help must stay hidden on mounted failure");
+    assert.match(after404.alertText, /불러오지 못했습니다|새로고침/);
+    assert.doesNotMatch(after404.alertText, RAW_KEY_RE);
+    assert.equal(after404.rawKeys.length, 0);
+
+    await page.locator('[data-testid="locale-switch-dismiss"]').click();
+    await alert.waitFor({ state: "detached" });
+    assert.equal(await page.locator('[data-testid="text-tools-input"]').inputValue(), sampleText);
+
+    // Offline disconnect fault on switcher also preserves state and shows alert
+    server.state.fault = "disconnect";
+    await switcher.selectOption("en");
+    await alert.waitFor({ state: "visible" });
+    assert.equal(docLoads, 1, "SPA switch disconnect must trigger 0 automatic reloads");
+    assert.equal(mainNavs, navsBefore, "SPA switch disconnect must not navigate");
+    assert.equal(await page.locator('[data-testid="text-tools-input"]').inputValue(), sampleText);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-testid="text-tools-input"]') === window.__r6Textarea), true);
+    assert.match(await page.evaluate(() => location.pathname), /^\/ko\/tools\/text-tools\/?$/);
+
+    // Manual reload button reloads the page cleanly
+    resetServer();
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+      page.locator('[data-testid="locale-switch-reload"]').click(),
+    ]);
+    await page.locator('[data-testid="text-tools-input"]').waitFor();
+    assert.equal(docLoads, 2, "manual reload button must reload the page once");
+    assert.equal(await page.evaluate(() => window.__r6DocAlive === undefined), true, "manual reload must create a fresh document");
+    assert.match(await page.evaluate(() => location.pathname), /^\/ko\/tools\/text-tools\/?$/);
+    assert.equal(pageErrors.length, 0, `pageerrors during spa switch 404/reload: ${pageErrors.join("; ")}`);
+  });
+
+  await runCase("recovery-spa-switch-offline-retry-clears-alert", async ({ page, context, pageErrors }) => {
+    let docLoads = 0;
+    page.on("domcontentloaded", () => { docLoads += 1; });
+    await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="text-tools-input"]').waitFor();
+    await attachRawKeyObserver(page);
+
+    const sampleText = "R6-offline-retry-preserved-text";
+    await page.locator('[data-testid="text-tools-input"]').fill(sampleText);
+    await page.evaluate(() => {
+      window.__r6Textarea = document.querySelector('[data-testid="text-tools-input"]');
+    });
+
+    const switcher = page.locator('.wl-topbar select[data-ui-component="language-switcher"]');
+    const alert = page.locator('[data-testid="locale-switch-error"][role="alert"]');
+
+    await context.setOffline(true);
+    await switcher.selectOption("en");
+    await alert.waitFor({ state: "visible" });
+    await page.waitForTimeout(800);
+    assert.equal(docLoads, 1, "offline switch must trigger 0 automatic reloads");
+    assert.equal(await page.locator('[data-testid="text-tools-input"]').inputValue(), sampleText);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-testid="text-tools-input"]') === window.__r6Textarea), true);
+    assert.equal(await switcher.inputValue(), "ko");
+
+    // Going back online and switching again clears the alert and keeps the mounted work
+    await context.setOffline(false);
+    await switcher.selectOption("en");
+    await page.waitForURL(/\/en\/tools\/text-tools\/?$/);
+    await page.waitForFunction(
+      (expectedTitle) =>
+        document.documentElement.lang === "en" &&
+        document.querySelector("#tool-guide-title")?.textContent === expectedTitle,
+      enGuides.textTools.title,
+    );
+    assert.equal(await alert.count(), 0, "successful switch must automatically dismiss the error alert");
+    assert.equal(await page.locator('[data-testid="text-tools-input"]').inputValue(), sampleText);
+    assert.equal(await page.evaluate(() => document.querySelector('[data-testid="text-tools-input"]') === window.__r6Textarea), true);
+    assert.equal(docLoads, 1);
+    assert.equal(pageErrors.length, 0);
+  });
+
+  await runCase("recovery-spa-switch-pdf-404-and-offline-preserves-file", async ({ page, context, pageErrors }) => {
+    let docLoads = 0;
+    const dialogs = [];
+    page.on("domcontentloaded", () => { docLoads += 1; });
+    page.on("dialog", async (dialog) => {
+      dialogs.push(dialog.type());
+      await dialog.dismiss();
+    });
+
+    const pdfBuffer = await createSamplePdfBuffer(2);
+    await page.goto(`${server.url}/ko/tools/pdf-editor/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-tool-page="pdf-editor"]').waitFor();
+    await attachRawKeyObserver(page);
+
+    await page.locator('[data-tool-page="pdf-editor"] input[type="file"]').first().setInputFiles({
+      name: "r6-preserve-sample.pdf",
+      mimeType: "application/pdf",
+      buffer: pdfBuffer,
+    });
+    await page.waitForFunction(() => document.querySelectorAll(".pdf-page-card").length === 2);
+    const storedBefore = await page.evaluate(() => {
+      window.__r6DocAlive = true;
+      window.__r6FirstPdfCard = document.querySelector(".pdf-page-card");
+      return localStorage.getItem("worklazy_lang");
+    });
+
+    const switcher = page.locator('.wl-topbar select[data-ui-component="language-switcher"]');
+    const alert = page.locator('[data-testid="locale-switch-error"][role="alert"]');
+
+    // 404 failure
+    server.state.asset = "locale-en-";
+    server.state.fault = "404";
+    await switcher.selectOption("en");
+    await alert.waitFor({ state: "visible" });
+    await page.waitForTimeout(1000);
+
+    const after404 = await page.evaluate(() => ({
+      docAlive: window.__r6DocAlive === true,
+      pathname: location.pathname,
+      selectValue: document.querySelector('.wl-topbar select[data-ui-component="language-switcher"]')?.value,
+      storedLang: localStorage.getItem("worklazy_lang"),
+      cardCount: document.querySelectorAll(".pdf-page-card").length,
+      sameFirstCard: document.querySelector(".pdf-page-card") === window.__r6FirstPdfCard,
+      hasFileName: Boolean(document.querySelector('.pdf-page-source[title="r6-preserve-sample.pdf"]')),
+      rawKeys: window.__r6RawKeys,
+    }));
+    assert.equal(docLoads, 1, "pdf-editor 404 must trigger 0 automatic reloads");
+    assert.equal(after404.docAlive, true);
+    assert.equal(dialogs.length, 0, "pdf-editor 404 must not trigger beforeunload dialog");
+    assert.match(after404.pathname, /^\/ko\/tools\/pdf-editor\/?$/);
+    assert.equal(after404.selectValue, "ko");
+    assert.equal(after404.storedLang, storedBefore);
+    assert.equal(after404.cardCount, 2, "pdf-editor 404 must preserve uploaded 2 PDF pages");
+    assert.equal(after404.sameFirstCard, true, "pdf-editor 404 must keep mounted PDF card DOM");
+    assert.equal(after404.hasFileName, true, "pdf-editor 404 must preserve uploaded PDF filename");
+    assert.equal(after404.rawKeys.length, 0);
+
+    await page.locator('[data-testid="locale-switch-dismiss"]').click();
+    await alert.waitFor({ state: "detached" });
+
+    // Offline failure
+    resetServer();
+    await context.setOffline(true);
+    await switcher.selectOption("en");
+    await alert.waitFor({ state: "visible" });
+    await page.waitForTimeout(1000);
+
+    const afterOffline = await page.evaluate(() => ({
+      docAlive: window.__r6DocAlive === true,
+      pathname: location.pathname,
+      selectValue: document.querySelector('.wl-topbar select[data-ui-component="language-switcher"]')?.value,
+      cardCount: document.querySelectorAll(".pdf-page-card").length,
+      sameFirstCard: document.querySelector(".pdf-page-card") === window.__r6FirstPdfCard,
+      hasFileName: Boolean(document.querySelector('.pdf-page-source[title="r6-preserve-sample.pdf"]')),
+    }));
+    await context.setOffline(false);
+    assert.equal(docLoads, 1, "pdf-editor offline must trigger 0 automatic reloads");
+    assert.equal(afterOffline.docAlive, true);
+    assert.equal(dialogs.length, 0, "pdf-editor offline must not trigger beforeunload dialog");
+    assert.match(afterOffline.pathname, /^\/ko\/tools\/pdf-editor\/?$/);
+    assert.equal(afterOffline.selectValue, "ko");
+    assert.equal(afterOffline.cardCount, 2);
+    assert.equal(afterOffline.sameFirstCard, true);
+    assert.equal(afterOffline.hasFileName, true);
+    assert.equal(pageErrors.length, 0);
+  });
+
+  await runCase("recovery-non-switcher-popstate-404-preserves-state", async ({ page, pageErrors }) => {
+    let docLoads = 0;
+    page.on("domcontentloaded", () => { docLoads += 1; });
+    await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="text-tools-input"]').waitFor();
+    await attachRawKeyObserver(page);
+
+    const sampleText = "R6-popstate-404-mounted-state-intact";
+    await page.locator('[data-testid="text-tools-input"]').fill(sampleText);
+    await page.evaluate(() => {
+      window.__r6DocAlive = true;
+      window.__r6Textarea = document.querySelector('[data-testid="text-tools-input"]');
+    });
 
     server.state.asset = "locale-en-";
     server.state.fault = "404";
-    await page.locator('.wl-topbar select[data-ui-component="language-switcher"]').selectOption("en");
-    await page.locator("#startup-help:not([hidden])").waitFor();
-    const helpText = await page.locator("#startup-help").innerText();
-    assert.match(helpText, /could not|Refresh|Home/i);
-    const navsAtHelp = mainNavs;
-    await page.waitForTimeout(2000);
-    assert.equal(mainNavs, navsAtHelp, "SPA switch 404 en must not loop reloads");
-    const enDocReloads = server.state.requests
-      .slice(requestStart)
-      .filter((req) => req.pathname === "/en/tools/text-tools/" && req.status === 200).length;
-    assert.equal(enDocReloads, 1, "SPA switch 404 en should reload the target locale document exactly once");
+    await page.evaluate(() => {
+      history.pushState({}, "", "/en/tools/text-tools/");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+
+    const alert = page.locator('[data-testid="locale-switch-error"][role="alert"]');
+    await alert.waitFor({ state: "visible" });
+    await page.waitForTimeout(1500);
+
+    const state = await page.evaluate(() => ({
+      docAlive: window.__r6DocAlive === true,
+      lang: document.documentElement.lang,
+      value: document.querySelector('[data-testid="text-tools-input"]')?.value,
+      sameNode: document.querySelector('[data-testid="text-tools-input"]') === window.__r6Textarea,
+      alertText: document.querySelector('[data-testid="locale-switch-error"]')?.innerText || "",
+      hasReloadBtn: Boolean(document.querySelector('[data-testid="locale-switch-reload"]')),
+      startupHelpHidden: document.querySelector("#startup-help")?.hidden ?? true,
+      rawKeys: window.__r6RawKeys,
+    }));
+    assert.equal(docLoads, 1, "mounted non-switcher 404 must trigger 0 automatic reloads");
+    assert.equal(state.docAlive, true);
+    assert.equal(state.lang, "ko");
+    assert.equal(state.value, sampleText);
+    assert.equal(state.sameNode, true, "mounted non-switcher 404 must not unmount Outlet");
+    assert.equal(state.hasReloadBtn, true);
+    assert.equal(state.startupHelpHidden, true);
+    assert.match(state.alertText, /불러오지 못했습니다|새로고침/);
+    assert.equal(state.rawKeys.length, 0);
+    assert.equal(pageErrors.length, 0);
   });
 
-  console.log("ALL R6 LOCALE SWITCH STATE & RECOVERY CASES PASSED (9/9)");
+  console.log("ALL R6 LOCALE SWITCH STATE & RECOVERY CASES PASSED (12/12)");
 } finally {
   await browser.close();
   await server.close();
