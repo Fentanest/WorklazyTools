@@ -1,38 +1,17 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import {
-  ClipboardCopy,
-  ClipboardPaste,
-  Copy,
-  FileAudio2,
-  LoaderCircle,
-  Pause,
-  Play,
-  Redo2,
-  Repeat2,
-  Scissors,
-  SlidersHorizontal,
-  SkipBack,
-  Sparkles,
-  Trash2,
-  Undo2,
-  VolumeX,
-  Waves,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { FileAudio2, LoaderCircle, Sparkles } from "lucide-react";
 import { useAppliedTheme, getSemanticColors } from "../../theme";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import WaveSurfer from "wavesurfer.js";
-import RegionsPlugin, { type Region } from "wavesurfer.js/dist/plugins/regions.esm.js";
+import RegionsPlugin from "wavesurfer.js/dist/plugins/regions.esm.js";
 import TimelinePlugin from "wavesurfer.js/dist/plugins/timeline.esm.js";
 
 import { OperationProgress } from "../../components/OperationProgress";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
-import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
-import { FileDropZone, PageHeader, ToggleRow, formatBytes } from "../../components/ui";
+import { UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
+import { FileDropZone, PageHeader, formatBytes } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
@@ -41,19 +20,38 @@ import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { AudioExportPanel, VoiceEffectPanel, type AudioExportFormat, type VoicePreset } from "./AudioStudioPanels";
 import { AudioClipPanel, AudioRecordPanel, AudioSilencePanel, AudioSpeedPanel, type AudioRecordMode } from "./AudioStudioW3Panels";
+import {
+  AudioClipboardStatus,
+  AudioEditToolbar,
+  AudioGainControl,
+  AudioSelectionPanel,
+  AudioTransport,
+  AudioWaveformToolbar,
+} from "./AudioWaveformControls";
 import { computeWaveformPeaks, createSampleAudioDocument, detectSilenceRegions, isEntirelySilent, mergeAudioClips } from "./audioPcm";
 import { runAudioProcessor, terminateAudioProcessorSession } from "./audioProcessorClient";
-import type { AudioClipItem, AudioClipboardData, AudioDocumentData, AudioEditCommand, AudioProcessorResult, AudioVoiceEffectSettings } from "./types";
+import type { AudioClipItem, AudioClipboardData, AudioDocumentData, AudioEditCommand, AudioVoiceEffectSettings } from "./types";
 import { useAudioDocument } from "./useAudioDocument";
-
-interface AudioSelection {
-  start: number;
-  end: number;
-}
-
-const MIN_SELECTION_SECONDS = 0.01;
-const ZOOM_LEVELS = [12, 24, 48, 96, 180, 300] as const;
-const VOICE_PRESET_PITCH: Record<Exclude<VoicePreset, "robot" | "custom">, number> = { low: -4, high: 4, child: 7 };
+import {
+  MIN_SELECTION_SECONDS,
+  VOICE_PRESET_PITCH,
+  ZOOM_LEVELS,
+  clampSelection,
+  decodeAudioBlob,
+  defaultSelection,
+  downloadAudio,
+  editLabel,
+  formatTimelineLabel,
+  getWebAudioMedia,
+  isEditableKeyboardTarget,
+  isExpectedMediaAbort,
+  isSupportedAudio,
+  regionSelection,
+  resultDocument,
+  selectionAfterEdit,
+  toAudioError,
+  type AudioSelection,
+} from "./audioStudioUtils";
 
 import { DirectEntryConfirmation, DirectEntryNotice } from "../../components/DirectEntryNotice";
 import { audioDirectDirty, type AudioDirectPreset } from "./audioDirect";
@@ -1170,44 +1168,17 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
 
       {document && (
         <UtilitySectionCard step={2} title={t("audio.waveTitle")} description={t("audio.waveHelp")} className="">
-          <div className="audio-waveform-toolbar mb-2 flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 text-primary dark:text-primary"><Waves size={18} /><strong className="text-[15px] text-foreground">{t("audio.highResolution")}</strong><small className="text-[13px] text-muted-foreground">{t("audio.pxSecond", { count: ZOOM_LEVELS[zoomIndex] })}</small></span>
-            <div className="flex gap-1">
-              <Button className="size-9 rounded-xl bg-primary/10 text-primary hover:bg-primary/10 dark:text-primary" variant="ghost" size="icon" type="button" aria-label={t("audio.zoomOut")} disabled={zoomIndex === 0} onClick={() => updateZoom(-1)}><ZoomOut size={18} /></Button>
-              <Button className="size-9 rounded-xl bg-primary/10 text-primary hover:bg-primary/10 dark:text-primary" variant="ghost" size="icon" type="button" aria-label={t("audio.zoomIn")} disabled={zoomIndex === ZOOM_LEVELS.length - 1} onClick={() => updateZoom(1)}><ZoomIn size={18} /></Button>
-            </div>
-          </div>
+          <AudioWaveformToolbar zoomIndex={zoomIndex} onZoom={updateZoom} />
           <div className="audio-waveform-shell overflow-hidden rounded-2xl border border-border bg-muted p-[11px_11px_5px] shadow-inner">
             <div className="audio-waveform min-h-[218px] max-[620px]:min-h-[190px] [&_::part(cursor)]:[filter:drop-shadow(0_0_3px_rgba(255,55,95,.4))] [&_::part(region)]:rounded-md [&_::part(region)]:border-x-2 [&_::part(region)]:border-primary/20 [&_::part(scroll)]:[scrollbar-color:var(--brand)_transparent] [&_::part(scroll)]:[scrollbar-width:thin]" ref={waveformContainerRef} />
           </div>
 
-          <div className="audio-selection-panel mt-3 grid grid-cols-[minmax(160px,1fr)_minmax(180px,auto)_minmax(160px,1fr)] items-end gap-2.5 max-[620px]:grid-cols-2">
-            <UtilityField><span>{t("audio.start")}</span><AudioSelectionInput value={selection?.start || 0} min={0} max={(selection?.end || document.duration) - MIN_SELECTION_SECONDS} onCommit={(value) => updateSelectionNumber("start", value)} /></UtilityField>
-            <div className="flex min-h-[58px] flex-col items-center justify-center rounded-xl bg-primary/10 px-3 py-2 text-primary max-[620px]:col-span-2 max-[620px]:row-start-1 max-[620px]:min-h-[50px] dark:text-primary"><small className="text-xs text-muted-foreground">{t("audio.duration")}</small><strong className="mt-1 text-[15px] text-foreground tabular-nums">{formatAudioTime(selectionDuration)}</strong></div>
-            <UtilityField><span>{t("audio.end")}</span><AudioSelectionInput value={selection?.end || 0} min={(selection?.start || 0) + MIN_SELECTION_SECONDS} max={document.duration} onCommit={(value) => updateSelectionNumber("end", value)} /></UtilityField>
-          </div>
+          <AudioSelectionPanel selection={selection} duration={document.duration} selectionDuration={selectionDuration} onCommit={updateSelectionNumber} />
 
-          <div className="audio-transport mt-3 grid grid-cols-[42px_52px_minmax(260px,1fr)_minmax(230px,auto)] items-center gap-2 rounded-2xl border border-border bg-muted p-2 max-[620px]:grid-cols-[42px_52px_minmax(0,1fr)]">
-            <Button className="size-[42px] rounded-full border-border bg-card text-primary dark:text-primary" variant="outline" size="icon-lg" type="button" aria-label={t("audio.rewind")} onClick={() => wavesurferRef.current?.setTime(0)}><SkipBack size={20} /></Button>
-            <Button className="audio-play-button size-[50px] rounded-full bg-primary text-white shadow-lg shadow-primary/20 hover:bg-primary/90" size="icon-lg" type="button" aria-label={isPlaying ? t("audio.pause") : t("audio.play")} aria-keyshortcuts="Space" onClick={() => void togglePlayback()}>{isPlaying ? <Pause size={22} /> : <Play size={22} />}</Button>
-            <div className="audio-timecode flex min-w-0 items-baseline justify-center gap-2 tabular-nums max-[620px]:flex-col max-[620px]:items-end max-[620px]:gap-0.5"><strong className="text-lg tracking-wide text-foreground max-[620px]:text-base">{formatAudioTime(currentTime)}</strong><span className="text-sm text-muted-foreground max-[620px]:hidden">/</span><small className="text-sm text-muted-foreground max-[620px]:text-xs">{formatAudioTime(document.duration)}</small></div>
-            <div className="audio-loop-control flex items-center gap-1 text-primary max-[620px]:col-span-3 dark:text-primary"><Repeat2 className="shrink-0" size={17} /><ToggleRow label={t("audio.loop")} checked={loop} onChange={setLoop} /></div>
-          </div>
+          <AudioTransport isPlaying={isPlaying} currentTime={currentTime} duration={document.duration} loop={loop} onRewind={() => wavesurferRef.current?.setTime(0)} onTogglePlay={() => void togglePlayback()} onLoop={setLoop} />
 
-          <div className="audio-edit-toolbar mt-3 grid grid-cols-4 gap-2 max-[620px]:grid-cols-2" aria-label={t("audio.toolbar")}>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("MUTE")}><VolumeX size={18} /><span>{t("audio.mute")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("CUT")}><Scissors size={18} /><span>{t("audio.cut")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("COPY")}><Copy size={18} /><span>{t("audio.copy")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !clipboard} onClick={() => void applyEdit("PASTE")}><ClipboardPaste size={18} /><span>{t("audio.paste")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("DELETE")}><Trash2 size={18} /><span>{t("audio.delete")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("FADE_IN")}><Waves size={18} /><span>{t("audio.edit.FADE_IN")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("FADE_OUT")}><Waves size={18} /><span>{t("audio.edit.FADE_OUT")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("NORMALIZE")}><SlidersHorizontal size={18} /><span>{t("audio.edit.NORMALIZE")}</span></AudioToolButton>
-            <AudioToolButton disabled={busy || !selection} onClick={() => void applyEdit("TRIM")}><Scissors size={18} /><span>{t("audio.edit.TRIM")}</span></AudioToolButton>
-            <AudioToolButton aria-keyshortcuts="Control+Z Meta+Z" disabled={busy || !undoHistory.length} onClick={() => void restoreHistory("undo")}><Undo2 size={18} /><span>{t("audio.undo")}</span><small className="absolute top-1 right-2 grid size-[17px] place-items-center rounded-full bg-primary text-[10px] text-primary-foreground">{undoHistory.length}</small></AudioToolButton>
-            <AudioToolButton aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y" disabled={busy || !redoHistory.length} onClick={() => void restoreHistory("redo")}><Redo2 size={18} /><span>{t("audio.redo")}</span><small className="absolute top-1 right-2 grid size-[17px] place-items-center rounded-full bg-primary text-[10px] text-primary-foreground">{redoHistory.length}</small></AudioToolButton>
-          </div>
-          <div className="audio-gain-control mt-3 flex items-center gap-3 rounded-xl bg-muted p-3 max-[620px]:flex-col max-[620px]:items-stretch"><label className="grid min-w-0 flex-1 grid-cols-[auto_minmax(100px,1fr)_46px] items-center gap-3 text-[13px] font-bold text-muted-foreground"><span>{t("audio.selectionGain")}</span><input className="w-full [accent-color:var(--brand)]" type="range" min={0} max={2} step={0.05} value={gain} onChange={(event) => setGain(Number(event.target.value))} /><b className="text-right text-primary tabular-nums dark:text-primary">{gain.toFixed(2)}×</b></label><Button type="button" className="rounded-xl" variant="secondary" disabled={busy || !selection} onClick={() => void applyEdit("GAIN")}>{t("audio.edit.GAIN")}</Button></div>
+          <AudioEditToolbar busy={busy} hasSelection={Boolean(selection)} hasClipboard={Boolean(clipboard)} undoCount={undoHistory.length} redoCount={redoHistory.length} onEdit={(command) => void applyEdit(command)} onUndo={() => void restoreHistory("undo")} onRedo={() => void restoreHistory("redo")} />
+          <AudioGainControl gain={gain} busy={busy} hasSelection={Boolean(selection)} onGain={(value) => setGain(value)} onApply={() => void applyEdit("GAIN")} />
 
           <AudioSpeedPanel
             speed={speed}
@@ -1245,7 +1216,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
             previewUrl={effectPreviewUrl}
             audioRef={effectPreviewAudioRef}
           />
-          <div className={`audio-clipboard-status mt-2 flex items-center gap-2 rounded-xl px-2.5 py-2 text-[13px] ${clipboard ? "bg-primary/10 text-primary dark:text-primary" : "bg-muted text-muted-foreground"}`} data-has-clip={clipboard ? "true" : "false"}><ClipboardCopy size={17} /><span>{clipboard ? t("audio.clipboard", { duration: formatAudioTime(clipboard.duration), channels: clipboard.channels.length }) : t("audio.clipboardEmpty")}</span></div>
+          <AudioClipboardStatus hasClip={Boolean(clipboard)} message={clipboard ? t("audio.clipboard", { duration: formatAudioTime(clipboard.duration), channels: clipboard.channels.length }) : t("audio.clipboardEmpty")} />
         </UtilitySectionCard>
       )}
 
@@ -1261,117 +1232,3 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
   );
 }
 
-function regionSelection(region: Region): AudioSelection {
-  return { start: region.start, end: region.end };
-}
-
-function AudioSelectionInput({ value, min, max, onCommit }: { value: number; min: number; max: number; onCommit: (value: number) => void }) {
-  const [draft, setDraft] = useState(() => value.toFixed(3));
-  useEffect(() => setDraft(value.toFixed(3)), [value]);
-  const commit = () => {
-    const parsed = Number(draft);
-    const next = Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : value;
-    setDraft(next.toFixed(3));
-    onCommit(next);
-  };
-  return <UtilityInput className="tabular-nums" type="number" min={min} max={max} step="0.001" value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setDraft(value.toFixed(3)); event.currentTarget.blur(); } }} />;
-}
-
-function AudioToolButton({ children, ...props }: React.ComponentProps<typeof Button>) {
-  return <Button {...props} type="button" variant="outline" className="relative min-h-[58px] flex-col gap-1 rounded-xl border-primary/20 bg-primary/10 p-2 text-[13px] font-bold text-primary hover:-translate-y-px hover:bg-primary/10 hover:shadow-md disabled:border-border disabled:bg-muted disabled:text-muted-foreground  dark:text-primary">{children}</Button>;
-}
-
-function defaultSelection(duration: number): AudioSelection | undefined {
-  if (duration < MIN_SELECTION_SECONDS) return undefined;
-  return { start: 0, end: Math.min(duration, Math.max(0.1, Math.min(5, duration / 4))) };
-}
-
-function clampSelection(selection: AudioSelection | undefined, duration: number) {
-  if (!selection || duration < MIN_SELECTION_SECONDS) return undefined;
-  const start = Math.max(0, Math.min(selection.start, duration - MIN_SELECTION_SECONDS));
-  const end = Math.max(start + MIN_SELECTION_SECONDS, Math.min(selection.end, duration));
-  return { start, end };
-}
-
-function resultDocument(current: AudioDocumentData, result: AudioProcessorResult): AudioDocumentData {
-  if (!result.channels) throw new Error("Edited audio channels are missing.");
-  return { ...current, channels: result.channels, length: result.length, duration: result.duration };
-}
-
-function selectionAfterEdit(
-  command: AudioEditCommand,
-  selection: AudioSelection | undefined,
-  clipboard: AudioClipboardData | undefined,
-  duration: number,
-  cursor: number,
-) {
-  if (["MUTE", "FADE_IN", "FADE_OUT", "GAIN", "NORMALIZE"].includes(command)) return clampSelection(selection, duration);
-  if (command === "TRIM") return duration >= MIN_SELECTION_SECONDS ? { start: 0, end: duration } : undefined;
-  if (command === "PASTE") return clampSelection({ start: cursor, end: cursor + (clipboard?.duration || 0) }, duration);
-  const start = Math.min(selection?.start || 0, Math.max(0, duration - MIN_SELECTION_SECONDS));
-  return clampSelection({ start, end: Math.min(duration, start + 1) }, duration);
-}
-
-function editLabel(command: AudioEditCommand, t: TFunction<"features">) {
-  const keys = {
-    MUTE: "audio.edit.MUTE", CUT: "audio.edit.CUT", COPY: "audio.edit.COPY", PASTE: "audio.edit.PASTE", DELETE: "audio.edit.DELETE", PREVIEW: "audio.edit.PREVIEW",
-    FADE_IN: "audio.edit.FADE_IN", FADE_OUT: "audio.edit.FADE_OUT", GAIN: "audio.edit.GAIN", NORMALIZE: "audio.edit.NORMALIZE", TRIM: "audio.edit.TRIM",
-    APPLY_SPEED: "audio.edit.APPLY_SPEED", REMOVE_SILENCE: "audio.edit.REMOVE_SILENCE",
-  } as const satisfies Record<AudioEditCommand, string>;
-  return t(keys[command]);
-}
-
-function isSupportedAudio(file: File) {
-  return file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name);
-}
-
-interface WebAudioMediaElement extends HTMLMediaElement {
-  buffer?: AudioBuffer | null;
-  audioContext?: AudioContext;
-}
-
-function getWebAudioMedia(wavesurfer: WaveSurfer) {
-  return (wavesurfer.getMediaElement() as unknown as WebAudioMediaElement | null | undefined) || undefined;
-}
-
-async function decodeAudioBlob(blob: Blob): Promise<AudioDocumentData> {
-  const bytes = await blob.arrayBuffer();
-  const context = new AudioContext();
-  try {
-    const decoded = await context.decodeAudioData(bytes);
-    return audioBufferToDocument(decoded, "microphone-recording.webm");
-  } finally {
-    await context.close().catch(() => undefined);
-  }
-}
-
-function isEditableKeyboardTarget(target: EventTarget | null) {
-  return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true'], [role='textbox']"));
-}
-
-function isExpectedMediaAbort(error: unknown) {
-  return (error instanceof DOMException && error.name === "AbortError") || /(?:user aborted|request was aborted)/i.test(error instanceof Error ? error.message : String(error));
-}
-
-function formatTimelineLabel(seconds: number) {
-  if (seconds >= 3600) return formatAudioTime(seconds).slice(0, 8);
-  const minutes = Math.floor(seconds / 60);
-  const remaining = Math.floor(seconds % 60);
-  return `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
-}
-
-function toAudioError(error: unknown, t: TFunction<"features">) {
-  const message = error instanceof Error ? error.message : String(error);
-  if (/decodeAudioData|Unable to decode|EncodingError/i.test(message)) return t("audio.errors.decode");
-  if (/memory|allocation|out of bounds|Array buffer/i.test(message)) return t("audio.errors.memory");
-  return message || t("audio.errors.generic");
-}
-
-function downloadAudio(buffer: ArrayBuffer, mimeType: string, fileName: string) {
-  const url = URL.createObjectURL(new Blob([buffer], { type: mimeType }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-}
