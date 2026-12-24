@@ -1,16 +1,61 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 
 import puppeteer from "puppeteer-core";
-import { createServer } from "vite";
 import { createTempOutputDir } from "./helpers/temp-output.mjs";
+import {
+  DURATION_SECONDS,
+  FRAME_RATE,
+  HEIGHT,
+  WIDTH,
+  createAuditFixturePaths,
+  generateAllAuditFixtures,
+  generateMainFixture,
+} from "./helpers/video-studio-smoke/fixtures.mjs";
+import { createSmokeViteServer } from "./helpers/video-studio-smoke/harness.mjs";
+import {
+  executableVersion,
+  ffprobeDuration,
+  ffprobeFile,
+  ffprobeStreamStartTimes,
+  fullDecodeCheck,
+  measureAllFrameYAvgs,
+  measureAudioDb,
+  measureFlashBeepSync,
+  measureFrameYAvgs,
+  measureRawDecodedAudio,
+  measureTimelineAudioDb,
+  measureToneFrequencyHz,
+  measureToneOnsetSeconds,
+  measureYAvg,
+  monotonicDts,
+  packetSizes,
+  packetsOfStream,
+  readPngSize,
+  sleep,
+  streamOfType,
+  syncMetrics,
+} from "./helpers/video-studio-smoke/media-probe.mjs";
+import {
+  createAuditPageRunner,
+  dragTimelineStartHandle,
+  focusTimelineCard,
+  pressCombination,
+  readPlayhead,
+  readTimelineSegments,
+  waitForPlayhead,
+  waitForSegmentCount,
+  waitForUiFixtureLoaded,
+} from "./helpers/video-studio-smoke/ui-driver.mjs";
 
-const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(new URL("..", import.meta.url).pathname);
+
+function argumentValue(name) {
+  const index = process.argv.indexOf(name);
+  return index >= 0 ? process.argv[index + 1] : undefined;
+}
+
 const tempOutput = createTempOutputDir({
   explicitPath: argumentValue("--output-dir"),
   cliFlag: "--output-dir",
@@ -19,78 +64,11 @@ const tempOutput = createTempOutputDir({
 const outputDirectory = tempOutput.path;
 const fixturePath = path.join(outputDirectory, "segment-fixture-640x360-8s.mp4");
 const auditFixtureDirectory = path.join(outputDirectory, "audit-fixtures");
-const auditFixtures = {
-  b1a: path.join(auditFixtureDirectory, "b1-a.mp4"),
-  b1b: path.join(auditFixtureDirectory, "b1-b.mp4"),
-  b2a: path.join(auditFixtureDirectory, "b2-a.mp4"),
-  b2b: path.join(auditFixtureDirectory, "b2-b.mp4"),
-  b3: path.join(auditFixtureDirectory, "b3-delayed.mp4"),
-  b4: path.join(auditFixtureDirectory, "b4-12seg.mp4"),
-  b5: path.join(auditFixtureDirectory, "b5-undo.mp4"),
-  b6: path.join(auditFixtureDirectory, "b6-freeze.mp4"),
-  b7: path.join(auditFixtureDirectory, "b7-30s.mp4"),
-  gifMask: path.join(auditFixtureDirectory, "gif-mask.mp4"),
-  freeze0: path.join(auditFixtureDirectory, "freeze-0s.mp4"),
-  webmMask: path.join(auditFixtureDirectory, "webm-mask.mp4"),
-  d1Short: path.join(auditFixtureDirectory, "d1-short-audio.mp4"),
-  d1Trim: path.join(auditFixtureDirectory, "d1-trimmed.mp4"),
-  d2a: path.join(auditFixtureDirectory, "d2-a.mp4"),
-  d2b: path.join(auditFixtureDirectory, "d2-b.mp4"),
-  d2StyleA: path.join(auditFixtureDirectory, "d2-style-a.mp4"),
-  d2StyleB: path.join(auditFixtureDirectory, "d2-style-b.mp4"),
-  d3SteppedDelayed: path.join(auditFixtureDirectory, "d3-stepped-delayed.mp4"),
-  webmCut: path.join(auditFixtureDirectory, "webm-cut.mp4"),
-  e1Lead401: path.join(auditFixtureDirectory, "e1-lead-401.mp4"),
-  e1SecondStepped: path.join(auditFixtureDirectory, "e1-second-stepped.mp4"),
-  e1TwelveLead: path.join(auditFixtureDirectory, "e1-twelve-lead.mp4"),
-  e1SilentSecond: path.join(auditFixtureDirectory, "e1-silent-second.mp4"),
-  e2Source441k: path.join(auditFixtureDirectory, "e2-source-441k-150s.mp4"),
-  f1LongGop: path.join(auditFixtureDirectory, "f1-long-gop.mp4"),
-  f1LongGopDelayed: path.join(auditFixtureDirectory, "f1-long-gop-delayed.mp4"),
-  f2Scene30: path.join(auditFixtureDirectory, "f2-scene-30.mp4"),
-  f2Scene24: path.join(auditFixtureDirectory, "f2-scene-24.mp4"),
-  f2Lead401Dark: path.join(auditFixtureDirectory, "f2-lead-401-dark.mp4"),
-  g1H264A: path.join(auditFixtureDirectory, "g1-h264-a.mp4"),
-  g1H264B: path.join(auditFixtureDirectory, "g1-h264-b.mp4"),
-  g1SameA: path.join(auditFixtureDirectory, "g1-same-a.mp4"),
-  g1SameB: path.join(auditFixtureDirectory, "g1-same-b.mp4"),
-  g1Av1A: path.join(auditFixtureDirectory, "g1-av1-a.mp4"),
-  g1Av1B: path.join(auditFixtureDirectory, "g1-av1-b.mp4"),
-  g1Vp9A: path.join(auditFixtureDirectory, "g1-vp9-a.mp4"),
-  g1Vp9B: path.join(auditFixtureDirectory, "g1-vp9-b.mp4"),
-  ea48Tone: path.join(auditFixtureDirectory, "ea-48khz-440.mp4"),
-  ea44Tone: path.join(auditFixtureDirectory, "ea-44khz-880.mp4"),
-  ebSilent: path.join(auditFixtureDirectory, "eb-silent.mp4"),
-  ebTone: path.join(auditFixtureDirectory, "eb-tone.mp4"),
-  hevcSingle: path.join(auditFixtureDirectory, "hevc-single.mp4"),
-  hevcA: path.join(auditFixtureDirectory, "hevc-a.mp4"),
-  hevcB: path.join(auditFixtureDirectory, "hevc-b.mp4"),
-  hevcAMkv: path.join(auditFixtureDirectory, "hevc-a.mkv"),
-  hevcBMkv: path.join(auditFixtureDirectory, "hevc-b.mkv"),
-  bframeTone: path.join(auditFixtureDirectory, "bframe-tone.mp4"),
-  bframeFlashBeepA: path.join(auditFixtureDirectory, "bframe-flash-beep-a.mp4"),
-  bframeFlashBeepB: path.join(auditFixtureDirectory, "bframe-flash-beep-b.mp4"),
-  vfrFrozenNoB: path.join(auditFixtureDirectory, "vfr-frozen-nob.mp4"),
-  vfrFrozenB: path.join(auditFixtureDirectory, "vfr-frozen-b.mp4"),
-};
+const auditFixtures = createAuditFixturePaths(auditFixtureDirectory);
 const captureDirectoryArgument = argumentValue("--capture-dir");
 const captureDirectory = captureDirectoryArgument ? path.resolve(captureDirectoryArgument) : undefined;
 const chromePath = process.env.CHROME_PATH || "/usr/bin/google-chrome";
-const DURATION_SECONDS = 8;
-const WIDTH = 640;
-const HEIGHT = 360;
-const FRAME_RATE = 30;
 const PAGE_TIMEOUT_MS = 600_000;
-const FFMPEG_TIMEOUT_MS = 300_000;
-const FIXTURE_ARGUMENTS = [
-  "-hide_banner", "-loglevel", "error", "-y",
-  "-f", "lavfi", "-i", `testsrc2=size=${WIDTH}x${HEIGHT}:rate=${FRAME_RATE}:duration=${DURATION_SECONDS}`,
-  "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${DURATION_SECONDS}`,
-  "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-  "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-  "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-  "-shortest", "-movflags", "+faststart", fixturePath,
-];
 
 const summary = {
   fixture: {},
@@ -110,7 +88,7 @@ let cdp;
 let baseUrl;
 try {
   await fs.mkdir(outputDirectory, { recursive: true });
-  await execFileAsync("ffmpeg", FIXTURE_ARGUMENTS, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
+  const fixtureArguments = await generateMainFixture(fixturePath);
   summary.fixture = {
     path: fixturePath,
     bytes: (await fs.stat(fixturePath)).size,
@@ -120,63 +98,11 @@ try {
     durationSeconds: DURATION_SECONDS,
     baselineVolumeDb: await measureAudioDb(fixturePath, 0, 2),
     baselineBrightnessYAvg: await measureYAvg(fixturePath, 0.5, 1),
-    generationCommand: ["ffmpeg", ...FIXTURE_ARGUMENTS],
+    generationCommand: ["ffmpeg", ...fixtureArguments],
   };
 
   await fs.mkdir(auditFixtureDirectory, { recursive: true });
-  await generateSimpleFixture(auditFixtures.b1a, { duration: 8 });
-  await generateSimpleFixture(auditFixtures.b1b, { duration: 8 });
-  await generateSimpleFixture(auditFixtures.b2a, { duration: 8 });
-  await generateSimpleFixture(auditFixtures.b2b, { duration: 8 });
-  await generateDelayedAudioFixture(auditFixtures.b3);
-  await generateSimpleFixture(auditFixtures.b4, { duration: 20 });
-  await generateSimpleFixture(auditFixtures.b5, { duration: 8 });
-  await generateSimpleFixture(auditFixtures.b6, { duration: 8 });
-  await generateSimpleFixture(auditFixtures.b7, { duration: 30 });
-  await generateSimpleFixture(auditFixtures.gifMask, { duration: 3 });
-  await generateSimpleFixture(auditFixtures.freeze0, { duration: 3 });
-  await generateSimpleFixture(auditFixtures.webmMask, { duration: 2 });
-  await generateShortAudioFixture(auditFixtures.d1Short, { videoDuration: 8, audioDuration: 7.5 });
-  await generateTwoToneFixture(auditFixtures.d1Trim, { duration: 8 });
-  await generateSimpleFixture(auditFixtures.d2a, { duration: 4 });
-  await generateSimpleFixture(auditFixtures.d2b, { duration: 4 });
-  await generateSteppedBrightnessFixture(auditFixtures.d2StyleA, { duration: 4 });
-  await generateSteppedBrightnessFixture(auditFixtures.d2StyleB, { duration: 4 });
-  await generateSteppedBrightnessFixture(auditFixtures.d3SteppedDelayed, { duration: 6, audioDelaySeconds: 0.578 });
-  await generateSimpleFixture(auditFixtures.webmCut, { duration: 4 });
-  await generateLongerAudioFixture(auditFixtures.e1Lead401, { videoDuration: 4.0, audioDuration: 4.01 });
-  await generateSteppedBrightnessFixture(auditFixtures.e1SecondStepped, { duration: 6 });
-  await generateSimpleFixture(auditFixtures.e1TwelveLead, { duration: 20 });
-  await generateSimpleFixture(auditFixtures.e1SilentSecond, { duration: 4 });
-  await generateLong441kToneFixture(auditFixtures.e2Source441k, { duration: 150 });
-  await generateLongGopDeletedToneFixture(auditFixtures.f1LongGop, { duration: 8, audioDelaySeconds: 0 });
-  await generateLongGopDeletedToneFixture(auditFixtures.f1LongGopDelayed, { duration: 8, audioDelaySeconds: 0.578 });
-  await generateF2SceneSwitchFixture(auditFixtures.f2Scene30, { frameRate: 30, switchFrame: 61, endFrame: 92, duration: 5 });
-  await generateF2SceneSwitchFixture(auditFixtures.f2Scene24, { frameRate: 24, switchFrame: 49, endFrame: 73, duration: 5 });
-  await generateSolidLongerAudioFixture(auditFixtures.f2Lead401Dark, { videoDuration: 4.0, audioDuration: 4.01, luma: 38 });
-  await generateG1H264Fixture(auditFixtures.g1H264A, { duration: 4, crf: 23, gop: 30, audioBitrate: "192k", audioRate: 48000 });
-  await generateG1H264Fixture(auditFixtures.g1H264B, { duration: 4, crf: 23, gop: 30, audioBitrate: "128k", audioRate: 44100 });
-  await fs.copyFile(auditFixtures.g1H264A, auditFixtures.g1SameA);
-  await fs.copyFile(auditFixtures.g1H264A, auditFixtures.g1SameB);
-  await generateG1VideoCodecFixture(auditFixtures.g1Av1A, { duration: 3, codec: "av1" });
-  await fs.copyFile(auditFixtures.g1Av1A, auditFixtures.g1Av1B);
-  await generateG1VideoCodecFixture(auditFixtures.g1Vp9A, { duration: 3, codec: "vp9" });
-  await fs.copyFile(auditFixtures.g1Vp9A, auditFixtures.g1Vp9B);
-  await generateToneFixture(auditFixtures.ea48Tone, { duration: 4, frequency: 440, sampleRate: 48000 });
-  await generateToneFixture(auditFixtures.ea44Tone, { duration: 4, frequency: 880, sampleRate: 44100 });
-  await generateSilentVideoFixture(auditFixtures.ebSilent, { duration: 4 });
-  await generateToneFixture(auditFixtures.ebTone, { duration: 4, frequency: 997, sampleRate: 48000 });
-  await generateHevcFixture(auditFixtures.hevcSingle, { duration: 2, width: 320, height: 180, x265Params: "log-level=error:ref=4:bframes=3", withAudio: true });
-  await generateHevcFixture(auditFixtures.hevcA, { duration: 2, width: 320, height: 180, x265Params: "log-level=error:ref=1:bframes=0", withAudio: true });
-  await generateHevcFixture(auditFixtures.hevcB, { duration: 2, width: 320, height: 180, x265Params: "log-level=error:ref=4:bframes=3", withAudio: true });
-  for (const [source, target] of [[auditFixtures.hevcA, auditFixtures.hevcAMkv], [auditFixtures.hevcB, auditFixtures.hevcBMkv]]) {
-    await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", source, "-c", "copy", target], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  }
-  await generateBFrameFixture(auditFixtures.bframeTone, { duration: 4 });
-  await generateBFrameFlashBeepFixture(auditFixtures.bframeFlashBeepA, { duration: 8 });
-  await fs.copyFile(auditFixtures.bframeFlashBeepA, auditFixtures.bframeFlashBeepB);
-  await generateVfrFrozenBeepFixture(auditFixtures.vfrFrozenNoB, { duration: 8, bFrames: 0 });
-  await generateVfrFrozenBeepFixture(auditFixtures.vfrFrozenB, { duration: 8, bFrames: 2 });
+  await generateAllAuditFixtures(auditFixtures);
   for (const [key, filePath] of Object.entries(auditFixtures)) {
     summary.auditFixtures[key] = {
       path: filePath,
@@ -185,53 +111,9 @@ try {
     };
   }
 
-  server = await createServer({
-    root: projectRoot,
-    logLevel: "error",
-    server: { host: "127.0.0.1", port: 0 },
-    plugins: [{
-      name: "video-studio-segments-smoke-harness",
-      resolveId(id) {
-        if (id === "/__virtual-video-studio-ui-harness.tsx" || id === "\0video-studio-ui-harness") {
-          return "/__virtual-video-studio-ui-harness.tsx";
-        }
-        return null;
-      },
-      load(id) {
-        if (id === "/__virtual-video-studio-ui-harness.tsx") return uiHarnessModuleSource();
-        return null;
-      },
-      configureServer(viteServer) {
-        viteServer.middlewares.use(async (request, response, next) => {
-          try {
-            if (request.url?.startsWith("/__video-studio-segments-smoke")) {
-              response.setHeader("Content-Type", "text/html; charset=utf-8");
-              response.end(harnessHtml());
-              return;
-            }
-            if (request.url?.startsWith("/__video-studio-ui")) {
-              const html = `<!doctype html>
-<meta charset="utf-8">
-<link rel="icon" href="data:,">
-<div id="root"></div>
-<script type="module" src="/__virtual-video-studio-ui-harness.tsx"></script>`;
-              const transformed = await viteServer.transformIndexHtml(request.url, html);
-              response.setHeader("Content-Type", "text/html; charset=utf-8");
-              response.end(transformed);
-              return;
-            }
-            next();
-          } catch (error) {
-            next(error);
-          }
-        });
-      },
-    }],
-  });
-  await server.listen();
-  const address = server.httpServer?.address();
-  if (!address || typeof address === "string") throw new Error("Vite did not bind a TCP port");
-  baseUrl = `http://127.0.0.1:${address.port}`;
+  const smokeServer = await createSmokeViteServer(projectRoot);
+  server = smokeServer.server;
+  baseUrl = smokeServer.baseUrl;
   browser = await puppeteer.launch({
     executablePath: chromePath,
     headless: true,
@@ -258,6 +140,61 @@ try {
   assert.equal(isolated, false, "This smoke test must run in a non-cross-origin-isolated browser context");
   summary.environment.crossOriginIsolated = isolated;
 
+  await runCoreScenarios({ page, outputDirectory, fixturePath, summary });
+  await runUiScenarios({ page, baseUrl, fixturePath, summary });
+  if (captureDirectory) {
+    await captureUiScreenshots({ browser, baseUrl, fixturePath, captureDirectory, summary });
+  }
+
+  const auditDriver = createAuditPageRunner({
+    browser,
+    baseUrl,
+    outputDirectory,
+    pageTimeoutMs: PAGE_TIMEOUT_MS,
+    pageErrors: summary.pageErrors,
+    consoleErrors: summary.consoleErrors,
+    audit: summary.audit,
+  });
+  await runAuditScenarios({ auditFixtures, auditDriver });
+
+  assert.equal(summary.pageErrors.length, 0, `page errors: ${JSON.stringify(summary.pageErrors)}`);
+  assert.equal(summary.consoleErrors.length, 0, `console errors: ${JSON.stringify(summary.consoleErrors)}`);
+  console.log(JSON.stringify(summary, null, 2));
+  console.log("video-studio segments smoke passed.");
+} finally {
+  await page?.evaluate(() => window.__videoSegmentsSmoke?.cleanup?.()).catch(() => undefined);
+  await cdp?.detach().catch(() => undefined);
+  await browser?.close().catch(() => undefined);
+  await server?.close().catch(() => undefined);
+  await tempOutput.cleanup().catch(() => tempOutput.cleanupSync());
+}
+
+async function runBrowserScenario(id) {
+  const result = await page.evaluate((scenarioId) => window.__videoSegmentsSmoke.runScenario(scenarioId), id);
+  if (!result || typeof result !== "object") throw new Error(`Browser scenario ${id} returned no result`);
+  return result;
+}
+
+async function downloadScenarioOutput(id, fileName) {
+  await page.evaluate(({ scenarioId, downloadName }) => window.__videoSegmentsSmoke.download(scenarioId, downloadName), {
+    scenarioId: id,
+    downloadName: fileName,
+  });
+  const destination = path.join(outputDirectory, fileName);
+  const deadline = Date.now() + 120_000;
+  let prior = -1;
+  let stable = 0;
+  while (Date.now() < deadline) {
+    const size = await fs.stat(destination).then((stat) => stat.size, () => -1);
+    stable = size > 0 && size === prior ? stable + 1 : 0;
+    if (stable >= 3) return;
+    prior = size;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`Timed out downloading ${fileName}`);
+}
+
+async function runCoreScenarios({ page, outputDirectory, fixturePath, summary }) {
   // Scenario 1 — 3 segments both x remove (Ripple Cut).
   const s1 = await runBrowserScenario("scenario1");
   await downloadScenarioOutput("scenario1", s1.outputFileName);
@@ -456,7 +393,9 @@ try {
     duration: metadata.duration,
     rotation: metadata.rotation,
   };
+}
 
+async function runUiScenarios({ page, baseUrl, fixturePath, summary }) {
   // Scenario 5 — real VideoStudioPage UI interactions (mouse + keyboard + responsive).
   summary.ui = {};
   await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
@@ -595,1411 +534,99 @@ try {
     `nested vertical scroll containers: ${JSON.stringify(responsiveMetrics.internalVerticalScroll)}`,
   );
   summary.ui.responsive = responsiveMetrics;
+}
 
-  if (captureDirectory) {
-    await fs.mkdir(captureDirectory, { recursive: true });
-    const screenshots = [];
-    for (const lang of ["ko", "en"]) {
-      for (const theme of ["light", "dark"]) {
-        for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-          const capturePage = await browser.newPage();
-          capturePage.setDefaultTimeout(PAGE_TIMEOUT_MS);
-          capturePage.on("pageerror", (error) => summary.pageErrors.push(`[capture ${lang}-${theme}-${viewport.width}] ${error.message}`));
-          capturePage.on("console", (message) => {
-            if (message.type() === "error") summary.consoleErrors.push(`[capture ${lang}-${theme}-${viewport.width}] ${message.text()}`);
+async function captureUiScreenshots({ browser, baseUrl, fixturePath, captureDirectory, summary }) {
+  await fs.mkdir(captureDirectory, { recursive: true });
+  const screenshots = [];
+  for (const lang of ["ko", "en"]) {
+    for (const theme of ["light", "dark"]) {
+      for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+        const capturePage = await browser.newPage();
+        capturePage.setDefaultTimeout(PAGE_TIMEOUT_MS);
+        capturePage.on("pageerror", (error) => summary.pageErrors.push(`[capture ${lang}-${theme}-${viewport.width}] ${error.message}`));
+        capturePage.on("console", (message) => {
+          if (message.type() === "error") summary.consoleErrors.push(`[capture ${lang}-${theme}-${viewport.width}] ${message.text()}`);
+        });
+        try {
+          await capturePage.setViewport({ ...viewport, deviceScaleFactor: 1 });
+          await capturePage.goto(`${baseUrl}/__video-studio-ui?lang=${lang}&theme=${theme}`, { waitUntil: "domcontentloaded" });
+          await capturePage.waitForSelector("#root");
+          const captureInput = await capturePage.$('input[type="file"]');
+          assert.ok(captureInput, `capture file input missing for ${lang}-${theme}-${viewport.width}`);
+          await captureInput.uploadFile(fixturePath);
+          await waitForUiFixtureLoaded(capturePage);
+          await focusTimelineCard(capturePage);
+          await pressCombination(capturePage, ["Shift"], "ArrowRight");
+          await waitForPlayhead(capturePage, 1);
+          await capturePage.keyboard.press("s");
+          await waitForSegmentCount(capturePage, 2);
+          await capturePage.evaluate(() => {
+            window.scrollTo({ top: 0, behavior: "instant" });
           });
-          try {
-            await capturePage.setViewport({ ...viewport, deviceScaleFactor: 1 });
-            await capturePage.goto(`${baseUrl}/__video-studio-ui?lang=${lang}&theme=${theme}`, { waitUntil: "domcontentloaded" });
-            await capturePage.waitForSelector("#root");
-            const captureInput = await capturePage.$('input[type="file"]');
-            assert.ok(captureInput, `capture file input missing for ${lang}-${theme}-${viewport.width}`);
-            await captureInput.uploadFile(fixturePath);
-            await waitForUiFixtureLoaded(capturePage);
-            await focusTimelineCard(capturePage);
-            await pressCombination(capturePage, ["Shift"], "ArrowRight");
-            await waitForPlayhead(capturePage, 1);
-            await capturePage.keyboard.press("s");
-            await waitForSegmentCount(capturePage, 2);
-            await capturePage.evaluate(() => {
-              window.scrollTo({ top: 0, behavior: "instant" });
-            });
-            await sleep(200);
-            const captureSegments = await readTimelineSegments(capturePage);
-            assert.equal(captureSegments.length, 2, `capture ${lang}-${theme}-${viewport.width} is not in a 2-segment state`);
-            const captureThemeState = await capturePage.evaluate(() => ({
-              darkClass: document.documentElement.classList.contains("dark"),
-              datasetTheme: document.documentElement.dataset.theme,
-              storageTheme: window.localStorage.getItem("worklazy-theme"),
-              pathnameSearch: window.location.search,
-            }));
-            assert.equal(captureThemeState.darkClass, theme === "dark");
-            assert.equal(captureThemeState.datasetTheme, theme === "dark" ? "dark-coral" : "light-coral");
-            assert.equal(captureThemeState.storageTheme, theme === "dark" ? "dark-coral" : "light-coral");
-            const fileName = `${lang}-${theme}-${viewport.width}.png`;
-            const targetPath = path.join(captureDirectory, fileName);
-            await capturePage.screenshot({ path: targetPath, fullPage: true });
-            const screenshotBytes = await fs.readFile(targetPath);
-            const imageSize = readPngSize(screenshotBytes);
-            assert.equal(imageSize.width, viewport.width, `capture ${fileName} width`);
-            assert.ok(imageSize.height >= viewport.height, `capture ${fileName} height=${imageSize.height}`);
-            screenshots.push({
-              fileName,
-              path: targetPath,
-              bytes: screenshotBytes.byteLength,
-              width: imageSize.width,
-              height: imageSize.height,
-              lang,
-              theme,
-              viewport,
-              segmentCount: captureSegments.length,
-            });
-          } finally {
-            await capturePage.close().catch(() => undefined);
-          }
+          await sleep(200);
+          const captureSegments = await readTimelineSegments(capturePage);
+          assert.equal(captureSegments.length, 2, `capture ${lang}-${theme}-${viewport.width} is not in a 2-segment state`);
+          const captureThemeState = await capturePage.evaluate(() => ({
+            darkClass: document.documentElement.classList.contains("dark"),
+            datasetTheme: document.documentElement.dataset.theme,
+            storageTheme: window.localStorage.getItem("worklazy-theme"),
+            pathnameSearch: window.location.search,
+          }));
+          assert.equal(captureThemeState.darkClass, theme === "dark");
+          assert.equal(captureThemeState.datasetTheme, theme === "dark" ? "dark-coral" : "light-coral");
+          assert.equal(captureThemeState.storageTheme, theme === "dark" ? "dark-coral" : "light-coral");
+          const fileName = `${lang}-${theme}-${viewport.width}.png`;
+          const targetPath = path.join(captureDirectory, fileName);
+          await capturePage.screenshot({ path: targetPath, fullPage: true });
+          const screenshotBytes = await fs.readFile(targetPath);
+          const imageSize = readPngSize(screenshotBytes);
+          assert.equal(imageSize.width, viewport.width, `capture ${fileName} width`);
+          assert.ok(imageSize.height >= viewport.height, `capture ${fileName} height=${imageSize.height}`);
+          screenshots.push({
+            fileName,
+            path: targetPath,
+            bytes: screenshotBytes.byteLength,
+            width: imageSize.width,
+            height: imageSize.height,
+            lang,
+            theme,
+            viewport,
+            segmentCount: captureSegments.length,
+          });
+        } finally {
+          await capturePage.close().catch(() => undefined);
         }
       }
     }
-    assert.equal(screenshots.length, 8);
-    summary.ui.screenshots = screenshots;
   }
+  assert.equal(screenshots.length, 8);
+  summary.ui.screenshots = screenshots;
+}
+
+async function runAuditScenarios({ auditFixtures, auditDriver }) {
+  const {
+    withAuditPage,
+    runAuditScenario,
+    uploadAuditFiles,
+    clickElement,
+    clickButtonByText,
+    setAuditEditMode,
+    setAuditTrackTarget,
+    activateAuditCard,
+    seekTimelineByRuler,
+    addTimelineSegment,
+    selectFirstTimelineSegment,
+    replaceTimelineInputValue,
+    setTimelineEdge,
+    setSegmentRange,
+    setTrimLaneEnd,
+    clickOutputAndDownload,
+    seekAuditPreviewVideo,
+    selectHevcCodec,
+    expectBlockedOutput,
+  } = auditDriver;
 
-  // End-to-end VideoStudioPage UI -> export -> downloaded file verification scenarios.
-  await runAuditScenarios();
-
-  assert.equal(summary.pageErrors.length, 0, `page errors: ${JSON.stringify(summary.pageErrors)}`);
-  assert.equal(summary.consoleErrors.length, 0, `console errors: ${JSON.stringify(summary.consoleErrors)}`);
-  console.log(JSON.stringify(summary, null, 2));
-  console.log("video-studio segments smoke passed.");
-} finally {
-  await page?.evaluate(() => window.__videoSegmentsSmoke?.cleanup?.()).catch(() => undefined);
-  await cdp?.detach().catch(() => undefined);
-  await browser?.close().catch(() => undefined);
-  await server?.close().catch(() => undefined);
-  await tempOutput.cleanup().catch(() => tempOutput.cleanupSync());
-}
-
-async function runBrowserScenario(id) {
-  const result = await page.evaluate((scenarioId) => window.__videoSegmentsSmoke.runScenario(scenarioId), id);
-  if (!result || typeof result !== "object") throw new Error(`Browser scenario ${id} returned no result`);
-  return result;
-}
-
-async function downloadScenarioOutput(id, fileName) {
-  await page.evaluate(({ scenarioId, downloadName }) => window.__videoSegmentsSmoke.download(scenarioId, downloadName), {
-    scenarioId: id,
-    downloadName: fileName,
-  });
-  const destination = path.join(outputDirectory, fileName);
-  const deadline = Date.now() + 120_000;
-  let prior = -1;
-  let stable = 0;
-  while (Date.now() < deadline) {
-    const size = await fs.stat(destination).then((stat) => stat.size, () => -1);
-    stable = size > 0 && size === prior ? stable + 1 : 0;
-    if (stable >= 3) return;
-    prior = size;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error(`Timed out downloading ${fileName}`);
-}
-
-async function ffprobeFile(filePath) {
-  const { stdout } = await execFileAsync("ffprobe", [
-    "-v", "error",
-    "-show_format", "-show_streams", "-show_packets",
-    "-show_entries", "stream=index,codec_type,codec_name,width,height,r_frame_rate,sample_rate,duration:format=duration:packet=stream_index,pts_time,dts_time,duration_time,size,flags",
-    "-of", "json", filePath,
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 128 * 1024 * 1024 });
-  return JSON.parse(stdout);
-}
-
-function streamOfType(probe, codecType) {
-  const stream = probe.streams.find((candidate) => candidate.codec_type === codecType);
-  if (!stream) throw new Error(`Missing ${codecType} stream`);
-  return stream;
-}
-
-function packetsOfStream(probe, streamIndex) {
-  return probe.packets.filter((packet) => Number(packet.stream_index) === Number(streamIndex));
-}
-
-function packetSizes(packets) {
-  return packets.map((packet) => Number(packet.size));
-}
-
-function syncMetrics(videoPackets, audioPackets, sampleRate) {
-  if (!videoPackets.length || !audioPackets.length || !Number.isFinite(sampleRate) || sampleRate <= 0) {
-    throw new Error("Incomplete packet data");
-  }
-  const firstVideo = videoPackets[0];
-  const firstAudio = audioPackets[0];
-  const lastVideo = videoPackets.at(-1);
-  const lastAudio = audioPackets.at(-1);
-  const deltaStartSeconds = Number(firstAudio.pts_time) - Number(firstVideo.pts_time);
-  const deltaEndSeconds = Number(lastAudio.pts_time) + Number(lastAudio.duration_time)
-    - Number(lastVideo.pts_time) - Number(lastVideo.duration_time);
-  return {
-    deltaStartSeconds,
-    deltaEndSeconds,
-    driftSeconds: deltaEndSeconds - deltaStartSeconds,
-    driftLimitSeconds: 1024 / sampleRate,
-  };
-}
-
-function monotonicDts(packets) {
-  return packets.every((packet, index) => {
-    const current = Number(packet.dts_time);
-    if (!Number.isFinite(current)) return false;
-    if (index === 0) return true;
-    const previous = Number(packets[index - 1].dts_time);
-    return current >= previous;
-  });
-}
-
-async function fullDecodeCheck(filePath) {
-  try {
-    const { stderr } = await execFileAsync("ffmpeg", [
-      "-hide_banner", "-loglevel", "error", "-i", filePath, "-f", "null", "-",
-    ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-    return { exitCode: 0, stderr };
-  } catch (error) {
-    return { exitCode: error.code ?? 1, stderr: String(error.stderr || error.message) };
-  }
-}
-
-async function measureTimelineAudioDb(filePath, startSeconds, durationSeconds) {
-  const { stderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "info",
-    "-i", filePath,
-    "-vn",
-    "-af", `aresample=48000:async=1:first_pts=0,apad=whole_dur=${(startSeconds + durationSeconds + 0.5).toFixed(3)},atrim=start=${startSeconds.toFixed(3)}:duration=${durationSeconds.toFixed(3)},volumedetect`,
-    "-f", "null", "-",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const match = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
-  if (!match) throw new Error(`timeline volumedetect mean_volume missing for ${filePath}`);
-  return Number(match[1]);
-}
-
-async function measureAudioDb(filePath, startSeconds, durationSeconds) {
-  const { stderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "info",
-    "-ss", startSeconds.toFixed(3), "-t", durationSeconds.toFixed(3), "-i", filePath,
-    "-vn", "-af", "volumedetect", "-f", "null", "-",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const match = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/);
-  if (!match) throw new Error(`volumedetect mean_volume missing for ${filePath}`);
-  return Number(match[1]);
-}
-
-async function measureYAvg(filePath, startSeconds, durationSeconds) {
-  const { stdout, stderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-ss", startSeconds.toFixed(3), "-t", durationSeconds.toFixed(3), "-i", filePath,
-    "-an", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-", "-f", "null", "-",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const values = [...`${stdout}\n${stderr}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
-  if (!values.length) throw new Error(`signalstats YAVG missing for ${filePath}`);
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
-
-async function measureFrameYAvgs(filePath, startSeconds, endSeconds) {
-  const { stdout, stderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-i", filePath,
-    "-an",
-    "-vf", `trim=start=${startSeconds.toFixed(6)}:end=${endSeconds.toFixed(6)},signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-`,
-    "-f", "null", "-",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const values = [...`${stdout}\n${stderr}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
-  if (!values.length) throw new Error(`frame signalstats YAVG missing for ${filePath} [${startSeconds}, ${endSeconds}]`);
-  return values;
-}
-
-async function measureAllFrameYAvgs(filePath) {
-  const { stdout, stderr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-i", filePath,
-    "-an",
-    "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
-    "-f", "null", "-",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const values = [...`${stdout}\n${stderr}`.matchAll(/lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
-  if (!values.length) throw new Error(`all-frame signalstats YAVG missing for ${filePath}`);
-  return values;
-}
-
-async function measureRawDecodedAudio(filePath) {
-  const sampleRate = 48_000;
-  const { stdout: packetJson } = await execFileAsync("ffprobe", [
-    "-v", "error", "-select_streams", "a:0",
-    "-show_packets", "-show_entries", "packet=pts_time,dts_time,duration_time",
-    "-of", "json", filePath,
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const packets = JSON.parse(packetJson).packets ?? [];
-  let closePackets = 0;
-  for (let index = 1; index < packets.length; index += 1) {
-    const prev = Number(packets[index - 1].pts_time);
-    const curr = Number(packets[index].pts_time);
-    if (Number.isFinite(prev) && Number.isFinite(curr) && curr - prev < 0.005) {
-      closePackets += 1;
-    }
-  }
-  // Decode every audio packet sequentially to raw PCM (without timeline async dropping/resampling).
-  const { stdout: pcmBuf } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-i", filePath,
-    "-vn", "-ac", "1", "-ar", String(sampleRate),
-    "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
-  const samples = new Float32Array(pcmBuf.buffer, pcmBuf.byteOffset, Math.floor(pcmBuf.byteLength / 4));
-  let maxAbs = 0;
-  let activeWindows = 0;
-  const windowSize = 480; // 10ms at 48kHz
-  for (let offset = 0; offset < samples.length; offset += windowSize) {
-    let windowMax = 0;
-    const end = Math.min(samples.length, offset + windowSize);
-    for (let index = offset; index < end; index += 1) {
-      const value = Math.abs(samples[index]);
-      if (value > windowMax) windowMax = value;
-      if (value > maxAbs) maxAbs = value;
-    }
-    if (windowMax > 0.02) activeWindows += 1;
-  }
-  return {
-    packetCount: packets.length,
-    closePackets,
-    decodedDurationSeconds: Number((samples.length / sampleRate).toFixed(3)),
-    maxAbs: Number(maxAbs.toFixed(6)),
-    activeSeconds: Number((activeWindows * 0.01).toFixed(3)),
-  };
-}
-
-async function measureToneOnsetSeconds(filePath, searchStartSeconds, searchDurationSeconds, threshold = 0.05) {
-  const sampleRate = 48_000;
-  const { stdout } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-i", filePath,
-    "-vn",
-    "-af", `aresample=${sampleRate}:async=1:first_pts=0,atrim=start=${searchStartSeconds.toFixed(6)}:duration=${searchDurationSeconds.toFixed(6)}`,
-    "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
-  const samples = new Float32Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.byteLength / 4));
-  const windowSize = 96; // 2ms RMS window at 48kHz
-  for (let offset = 0; offset + windowSize <= samples.length; offset += 24) {
-    let sumSq = 0;
-    for (let index = 0; index < windowSize; index += 1) {
-      const value = samples[offset + index];
-      sumSq += value * value;
-    }
-    if (Math.sqrt(sumSq / windowSize) >= threshold) {
-      return searchStartSeconds + offset / sampleRate;
-    }
-  }
-  throw new Error(`No tone onset detected in ${filePath} [${searchStartSeconds}, ${searchStartSeconds + searchDurationSeconds}]`);
-}
-
-function uiHarnessModuleSource() {
-  return `
-import i18n from "/src/i18n/config.ts";
-import "/src/styles/tailwind.css";
-import "/src/styles/global.css";
-import "/src/styles/worklazy-theme.css";
-import React from "react";
-import { createRoot } from "react-dom/client";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { VideoStudioPage } from "/src/features/video-studio/VideoStudioPage.tsx";
-
-const params = new URLSearchParams(window.location.search);
-const lang = params.get("lang") === "en" ? "en" : "ko";
-const theme = params.get("theme") === "dark" ? "dark" : "light";
-const resolvedTheme = theme === "dark" ? "dark-coral" : "light-coral";
-document.documentElement.classList.toggle("dark", theme === "dark");
-document.documentElement.dataset.theme = resolvedTheme;
-window.localStorage.setItem("worklazy-theme", resolvedTheme);
-const renderApp = () => {
-  createRoot(document.getElementById("root")).render(
-    <MemoryRouter initialEntries={["/" + lang + "/tools/video-studio"]}>
-      <Routes>
-        <Route path="/:lang/tools/video-studio" element={<VideoStudioPage />} />
-      </Routes>
-    </MemoryRouter>
-  );
-};
-i18n.changeLanguage(lang).catch(() => undefined).then(renderApp);
-`;
-}
-
-async function waitForUiFixtureLoaded(targetPage) {
-  try {
-    await targetPage.waitForFunction(() => {
-      const summary = document.querySelector(".video-single-file-summary");
-      const summaryText = summary?.textContent ?? "";
-      return Boolean(document.querySelector(".video-focus-editor"))
-        && Boolean(document.querySelector('[data-testid="video-live-preview-toggle"]'))
-        && Boolean(document.querySelector('[data-testid="video-timeline-viewport"]'))
-        && summaryText.includes("00:08.0")
-        && document.querySelectorAll('[data-testid="video-timeline-keyframe"]').length >= 8;
-    }, { timeout: 60_000 });
-  } catch (error) {
-    const state = await targetPage.evaluate(() => ({
-      url: window.location.href,
-      rootChildren: document.getElementById("root")?.childElementCount,
-      bodyText: document.body.innerText.slice(0, 600),
-      summaryText: document.querySelector(".video-single-file-summary")?.textContent ?? null,
-      focusEditor: Boolean(document.querySelector(".video-focus-editor")),
-      timeline: Boolean(document.querySelector('[data-testid="video-timeline-viewport"]')),
-      keyframes: document.querySelectorAll('[data-testid="video-timeline-keyframe"]').length,
-      fileInputs: document.querySelectorAll('input[type="file"]').length,
-      videos: Array.from(document.querySelectorAll("video")).map((video) => ({ src: video.src.slice(0, 40), readyState: video.readyState, duration: video.duration, error: video.error?.message })),
-    })).catch((evaluationError) => ({ evaluationError: String(evaluationError) }));
-    throw new Error(`UI fixture did not become ready: ${JSON.stringify(state)}`);
-  }
-}
-
-async function focusTimelineCard(targetPage) {
-  const focused = await targetPage.evaluate(() => {
-    const viewport = document.querySelector('[data-testid="video-timeline-viewport"]');
-    const card = viewport?.closest('[tabindex="0"]');
-    if (!card) return false;
-    card.focus({ preventScroll: true });
-    return document.activeElement === card;
-  });
-  assert.equal(focused, true, "timeline card could not be focused");
-}
-
-async function dragTimelineStartHandle(targetPage, seconds) {
-  const before = await targetPage.evaluate(() => Number(
-    document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
-  ));
-  await targetPage.evaluate(() => {
-    const handle = document.querySelector('[data-testid="video-timeline-handle-start"]');
-    if (!handle) return;
-    const rect = handle.getBoundingClientRect();
-    window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - window.innerHeight / 2), behavior: "instant" });
-  });
-  await sleep(120);
-  const metrics = await targetPage.evaluate(() => {
-    const handle = document.querySelector('[data-testid="video-timeline-handle-start"]');
-    const viewport = document.querySelector('[data-testid="video-timeline-viewport"]');
-    if (!handle || !viewport) return null;
-    const handleRect = handle.getBoundingClientRect();
-    const viewportRect = viewport.getBoundingClientRect();
-    return {
-      handleX: handleRect.left + Math.min(handleRect.width / 2, 22),
-      handleY: handleRect.top + handleRect.height / 2,
-      pixelsPerSecond: viewportRect.width / 8,
-    };
-  });
-  if (!metrics) throw new Error("Timeline start handle is unavailable");
-  const deltaX = Math.max(20, metrics.pixelsPerSecond * seconds);
-  await targetPage.mouse.move(metrics.handleX, metrics.handleY);
-  await sleep(30);
-  await targetPage.mouse.down();
-  await sleep(30);
-  const moveSteps = 12;
-  for (let step = 1; step <= moveSteps; step += 1) {
-    await targetPage.mouse.move(metrics.handleX + (deltaX * step) / moveSteps, metrics.handleY);
-    await sleep(16);
-  }
-  await targetPage.mouse.up();
-  await sleep(200);
-  try {
-    await targetPage.waitForFunction((initial) => {
-      const value = Number(document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"));
-      return Number.isFinite(value) && value > initial + 0.05;
-    }, { timeout: 5000 }, before);
-  } catch (error) {
-    const diagnostic = await targetPage.evaluate(({ x, y }) => {
-      const hit = document.elementFromPoint(x, y);
-      return {
-        hitTestId: hit?.closest("[data-testid]")?.getAttribute("data-testid") ?? null,
-        hitTag: hit?.tagName ?? null,
-        startValue: document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
-        segments: document.querySelectorAll('[data-testid="video-timeline-segment"]').length,
-        viewport: { width: window.innerWidth, height: window.innerHeight, scrollY: window.scrollY },
-      };
-    }, { x: metrics.handleX, y: metrics.handleY });
-    throw new Error(`Handle drag did not change start: metrics=${JSON.stringify(metrics)} diagnostic=${JSON.stringify(diagnostic)}`);
-  }
-  const after = await targetPage.evaluate(() => Number(
-    document.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
-  ));
-  return { before, after };
-}
-
-async function pressCombination(targetPage, modifiers, key) {
-  for (const modifier of modifiers) await targetPage.keyboard.down(modifier);
-  try {
-    await targetPage.keyboard.press(key);
-  } finally {
-    for (const modifier of [...modifiers].reverse()) await targetPage.keyboard.up(modifier);
-  }
-}
-
-async function waitForPlayhead(targetPage, expected) {
-  await targetPage.waitForFunction((value) => {
-    const playhead = document.querySelector('[data-testid="video-timeline-playhead"]');
-    if (!playhead) return false;
-    const current = Number(playhead.getAttribute("aria-valuenow"));
-    return Number.isFinite(current) && Math.abs(current - value) <= 0.08;
-  }, { timeout: 5000 }, expected);
-}
-
-async function readPlayhead(targetPage) {
-  return Number(await targetPage.$eval(
-    '[data-testid="video-timeline-playhead"]',
-    (element) => element.getAttribute("aria-valuenow"),
-  ));
-}
-
-async function waitForSegmentCount(targetPage, count) {
-  await targetPage.waitForFunction((expected) => (
-    document.querySelectorAll('[data-testid="video-timeline-segment"]').length === expected
-  ), { timeout: 5000 }, count);
-}
-
-async function readTimelineSegments(targetPage) {
-  return await targetPage.evaluate(() => Array.from(document.querySelectorAll('[data-testid="video-timeline-segment"]')).map((segment) => ({
-    start: Number(segment.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow")),
-    end: Number(segment.querySelector('[data-testid="video-timeline-handle-end"]')?.getAttribute("aria-valuenow")),
-    active: segment.hasAttribute("data-active"),
-  })));
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function readPngSize(bytes) {
-  if (bytes.length < 24 || bytes[0] !== 0x89 || bytes[1] !== 0x50 || bytes[2] !== 0x4e || bytes[3] !== 0x47) {
-    throw new Error("Expected a PNG screenshot");
-  }
-  return {
-    width: bytes.readUInt32BE(16),
-    height: bytes.readUInt32BE(20),
-  };
-}
-
-function harnessHtml() {
-  return `<!doctype html>
-<meta charset="utf-8">
-<link rel="icon" href="data:,">
-<input id="fixture" type="file">
-<script type="module">
-  import { preflightVideoProcessingRoutes, runVideoProcessingTask } from "/src/features/video-studio/videoProcessingClient.ts";
-  import { resolveEffectiveEditRanges } from "/src/features/video-studio/videoRanges.ts";
-  import {
-    createVideoResultStorageSession,
-    releaseVideoResultStorageSession,
-    resolveVideoResultFile,
-  } from "/src/features/video-studio/videoResultStorage.ts";
-  import { probeVideoMetadata } from "/src/features/video-studio/videoWorkerClient.ts";
-
-  const DURATION = ${DURATION_SECONDS};
-  const WIDTH = ${WIDTH};
-  const HEIGHT = ${HEIGHT};
-  const FRAME_RATE = ${FRAME_RATE};
-  const outputs = new Map();
-
-  function encodeTask(overrides) {
-    return {
-      kind: "encode",
-      container: "mp4",
-      codec: "h264",
-      resolution: "source",
-      aspect: "source",
-      crf: 23,
-      bitrate: "smart-standard",
-      audioMode: "encode",
-      audioBitrate: "192k",
-      audioSampleRate: 48000,
-      rotation: 0,
-      flipHorizontal: false,
-      ...overrides,
-    };
-  }
-
-  function descriptor(baseInput, start, end) {
-    return { ...baseInput, start, end };
-  }
-
-  async function runJob(id, jobDefinition) {
-    const file = document.querySelector("#fixture").files[0];
-    if (!(file instanceof File) || !file.size) throw new Error("Fixture file is missing");
-    const baseInput = {
-      fileName: file.name,
-      file,
-      fileSize: file.size,
-      duration: DURATION,
-      width: WIDTH,
-      height: HEIGHT,
-      frameRate: FRAME_RATE,
-      start: 0,
-      end: DURATION,
-    };
-    const built = jobDefinition(baseInput);
-    const session = await createVideoResultStorageSession();
-    if (session.mode !== "opfs") throw new Error("OPFS result storage is unavailable");
-    try {
-      const job = {
-        name: id,
-        mode: built.mode,
-        inputs: built.inputs,
-        ...(built.forceReencode ? { forceReencode: true } : {}),
-      };
-      const request = { mode: "batch", jobs: [job], task: built.task, resultStorage: session };
-      const preflight = await preflightVideoProcessingRoutes(request);
-      const jobRoute = preflight.jobs[0];
-      const progress = [];
-      let output;
-      const startedAt = performance.now();
-      const result = await runVideoProcessingTask(
-        request,
-        (value) => { progress.push(value); },
-        (value) => { output = value; },
-        undefined,
-        "en",
-        preflight,
-      );
-      const elapsedMs = performance.now() - startedAt;
-      if (!output) throw new Error("No video output was produced");
-      const resultFile = await resolveVideoResultFile(output);
-      const bytes = await resultFile.arrayBuffer();
-      const copy = new File([bytes], resultFile.name || output.fileName, { type: resultFile.type || output.mimeType });
-      const url = URL.createObjectURL(copy);
-      outputs.set(id, url);
-      return {
-        route: jobRoute.decision.route,
-        reasonCode: jobRoute.decision.reasonCode,
-        plannedStreamingRoute: jobRoute.decision.plannedStreamingRoute,
-        outputFileName: output.fileName,
-        outputSize: copy.size,
-        elapsedMs,
-        outputCount: result.outputCount,
-        progressFinal: progress.at(-1),
-        progressMonotonic: progress.every((value, index) => index === 0 || value >= progress[index - 1]),
-        ...(built.extraResult ? built.extraResult() : {}),
-      };
-    } finally {
-      await releaseVideoResultStorageSession(session).catch(() => undefined);
-    }
-  }
-
-  window.__videoSegmentsSmoke = {
-    async runScenario(id) {
-      if (id === "probe") {
-        const file = document.querySelector("#fixture").files[0];
-        return await probeVideoMetadata(file, undefined, "en");
-      }
-      if (id === "scenario1") {
-        return await runJob(id, (baseInput) => {
-          const effective = resolveEffectiveEditRanges(
-            [{ start: 1, end: 2 }, { start: 3.5, end: 4.5 }, { start: 6, end: 7 }],
-            DURATION,
-            "remove",
-            "both",
-          );
-          if (effective.blocked || effective.kind !== "cut") throw new Error("Ripple cut ranges are blocked");
-          return {
-            mode: "concat",
-            forceReencode: true,
-            inputs: effective.ranges.map((range) => descriptor(baseInput, range.start, range.end)),
-            task: encodeTask({ bitrate: "smart-standard", audioMode: "encode", audioBitrate: "192k", audioSampleRate: 48000 }),
-            extraResult: () => ({ ranges: effective.ranges }),
-          };
-        });
-      }
-      if (id === "scenario2") {
-        return await runJob(id, (baseInput) => ({
-          mode: "individual",
-          inputs: [descriptor(baseInput, 0, DURATION)],
-          task: encodeTask({
-            bitrate: "copy",
-            audioMode: "encode",
-            audioBitrate: "192k",
-            audioSampleRate: 48000,
-            audioMaskRanges: [{ start: 2, end: 4 }],
-            audioMaskStyle: "mute",
-          }),
-        }));
-      }
-      if (id === "scenario3") {
-        return await runJob(id, (baseInput) => ({
-          mode: "individual",
-          inputs: [descriptor(baseInput, 0, DURATION)],
-          task: encodeTask({
-            bitrate: "smart-standard",
-            audioMode: "copy",
-            videoMaskRanges: [{ start: 2, end: 4 }],
-            videoMaskStyle: "blackout",
-          }),
-        }));
-      }
-      if (id === "scenario4-wav" || id === "scenario4-mp3") {
-        const format = id === "scenario4-wav" ? "wav" : "mp3";
-        return await runJob(id, (baseInput) => ({
-          mode: "concat",
-          inputs: [descriptor(baseInput, 1, 2.5), descriptor(baseInput, 4, 5.5)],
-          task: { kind: "audio", format, bitrate: "192k", sampleRate: 48000 },
-        }));
-      }
-      if (id === "scenario4-video") {
-        return await runJob(id, (baseInput) => ({
-          mode: "concat",
-          inputs: [descriptor(baseInput, 1, 2.5), descriptor(baseInput, 4, 5.5)],
-          task: encodeTask({ bitrate: "smart-standard", audioMode: "remove", audioBitrate: "192k", audioSampleRate: 48000 }),
-        }));
-      }
-      throw new Error("Unknown scenario: " + id);
-    },
-    download(id, name) {
-      const url = outputs.get(id);
-      if (!url) throw new Error("Missing output URL for " + id);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = name;
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-    },
-    cleanup() {
-      for (const url of outputs.values()) URL.revokeObjectURL(url);
-      outputs.clear();
-    },
-  };
-</script>`;
-}
-
-function argumentValue(name) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
-}
-
-async function executableVersion(executable) {
-  return (await execFileAsync(executable, ["--version"])).stdout.trim();
-}
-
-async function measureToneFrequencyHz(filePath, startSeconds, durationSeconds) {
-  const sampleRate = 48_000;
-  const { stdout } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-ss", startSeconds.toFixed(3), "-t", durationSeconds.toFixed(3),
-    "-i", filePath,
-    "-vn", "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
-  const samples = new Float32Array(stdout.buffer, stdout.byteOffset, Math.floor(stdout.byteLength / 4));
-  if (samples.length < sampleRate * 0.5) throw new Error(`Not enough decoded audio to measure tone in ${filePath}`);
-  let firstCrossing = -1;
-  let lastCrossing = -1;
-  let crossings = 0;
-  for (let index = 1; index < samples.length; index += 1) {
-    if (samples[index - 1] <= 0 && samples[index] > 0) {
-      const fraction = samples[index] === samples[index - 1]
-        ? 0
-        : -samples[index - 1] / (samples[index] - samples[index - 1]);
-      const time = (index - 1 + fraction) / sampleRate;
-      if (firstCrossing < 0) firstCrossing = time;
-      if (lastCrossing >= 0) crossings += 1;
-      lastCrossing = time;
-    }
-  }
-  if (crossings < 1 || lastCrossing <= firstCrossing) throw new Error(`No tone frequency detected in ${filePath}`);
-  return crossings / (lastCrossing - firstCrossing);
-}
-
-async function generateSimpleFixture(filePath, { duration, width = 320, height = 180, frameRate = 30 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateDelayedAudioFixture(filePath) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30:duration=9",
-    "-itsoffset", "0.578",
-    "-f", "lavfi", "-i", "aevalsrc='if(between(t,0.422,0.922)+between(t,6.222,6.722),0.5*sin(2*PI*1000*t),0)':s=48000:d=9",
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateShortAudioFixture(filePath, { videoDuration = 8, audioDuration = 7.5 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${videoDuration}`,
-    "-f", "lavfi", "-i", `aevalsrc='if(between(t,0.3,0.6),0.5*sin(2*PI*1000*t),0)':s=48000:d=${audioDuration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateTwoToneFixture(filePath, { duration = 8 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
-    "-f", "lavfi", "-i", `aevalsrc='if(between(t,0.3,0.6)+between(t,4.3,4.6),0.5*sin(2*PI*1000*t),0)':s=48000:d=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateSteppedBrightnessFixture(filePath, { duration = 6, audioDelaySeconds = 0 }) {
-  const lumExpr = "if(lt(T,1),18,if(lt(T,2),42,if(lt(T,3),95,if(lt(T,4),145,if(lt(T,5),185,215)))))";
-  const audioInputs = audioDelaySeconds > 0
-    ? ["-itsoffset", String(audioDelaySeconds), "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${Math.max(1, duration - audioDelaySeconds)}`]
-    : ["-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`];
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `color=c=black:s=320x180:r=30:d=${duration},geq=lum='${lumExpr}':cb=128:cr=128`,
-    ...audioInputs,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${videoDuration}`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${audioDuration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateLong441kToneFixture(filePath, { duration = 150 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `color=c=0x224466:s=160x90:r=10:d=${duration}`,
-    "-f", "lavfi", "-i", `aevalsrc='if(between(t,15.0,15.4)+between(t,135.0,135.4)+between(t,140.0,140.3),0.5*sin(2*PI*1000*t),0)':s=44100:d=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
-    "-g", "50", "-keyint_min", "50", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateLongGopDeletedToneFixture(filePath, { duration = 8, audioDelaySeconds = 0 }) {
-  const toneStart = (3.2 - audioDelaySeconds).toFixed(3);
-  const toneEnd = (4.8 - audioDelaySeconds).toFixed(3);
-  const audioDur = (duration - audioDelaySeconds).toFixed(3);
-  const audioArgs = audioDelaySeconds > 0
-    ? ["-itsoffset", String(audioDelaySeconds), "-f", "lavfi", "-i", `aevalsrc='if(between(t,${toneStart},${toneEnd}),0.5*sin(2*PI*1000*t),0)':s=48000:d=${audioDur}`]
-    : ["-f", "lavfi", "-i", `aevalsrc='if(between(t,${toneStart},${toneEnd}),0.5*sin(2*PI*1000*t),0)':s=48000:d=${audioDur}`];
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
-    ...audioArgs,
-    "-map", "0:v:0", "-map", "1:a:0",
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "240", "-keyint_min", "240", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateF2SceneSwitchFixture(filePath, { frameRate = 30, switchFrame = 61, endFrame = 92, duration = 5 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `color=c=black:s=320x180:r=${frameRate}:d=${duration},geq=lum='if(lt(N,${switchFrame}),38,if(lt(N,${endFrame}),109,180))':cb=128:cr=128`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
-    "-g", String(frameRate), "-keyint_min", String(frameRate), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateG1H264Fixture(filePath, { duration = 4, crf = 23, gop = 30, audioBitrate = "192k", audioRate = 48000 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=${audioRate}:duration=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(crf),
-    "-g", String(gop), "-keyint_min", String(gop), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", audioBitrate, "-ar", String(audioRate), "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateG1VideoCodecFixture(filePath, { duration = 3, codec = "av1" }) {
-  const videoArgs = codec === "av1"
-    ? ["-c:v", "libsvtav1", "-preset", "12", "-crf", "50", "-pix_fmt", "yuv420p", "-g", "30"]
-    : ["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-b:v", "400k", "-pix_fmt", "yuv420p", "-g", "30"];
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=320x180:rate=30:duration=${duration}`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
-    ...videoArgs,
-    "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateToneFixture(filePath, { duration = 4, frequency = 440, sampleRate = 48000, width = 320, height = 180, frameRate = 30 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
-    "-f", "lavfi", "-i", `sine=frequency=${frequency}:sample_rate=${sampleRate}:duration=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", String(sampleRate), "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateSilentVideoFixture(filePath, { duration = 4, width = 320, height = 180, frameRate = 30 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
-    "-an",
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateHevcFixture(filePath, { duration = 2, width = 320, height = 180, frameRate = 30, x265Params = "log-level=error", withAudio = false }) {
-  const audioInput = withAudio
-    ? ["-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`]
-    : [];
-  const audioCodec = withAudio
-    ? ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2", "-shortest"]
-    : ["-an"];
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
-    ...audioInput,
-    "-c:v", "libx265", "-preset", "ultrafast", "-crf", "30",
-    "-x265-params", x265Params,
-    "-pix_fmt", "yuv420p", "-tag:v", "hvc1",
-    ...audioCodec,
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateBFrameFixture(filePath, { duration = 4, width = 320, height = 180, frameRate = 30 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23", "-bf", "2",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateBFrameFlashBeepFixture(filePath, { duration = 8, width = 320, height = 180, frameRate = 30 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `color=c=black:s=${width}x${height}:r=${frameRate}:d=${duration},geq=lum='if(eq(mod(N,${frameRate}),0)*gt(N,0),235,16)':cb=128:cr=128`,
-    "-f", "lavfi", "-i", `aevalsrc='if(gte(t,1)*lt(mod(t,1),0.033333),0.8*sin(2*PI*1000*t),0)':s=48000:c=stereo:d=${duration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-bf", "2",
-    "-g", String(frameRate), "-keyint_min", String(frameRate), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-shortest", "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function generateVfrFrozenBeepFixture(filePath, { duration = 8, width = 320, height = 180, frameRate = 30, bFrames = 0 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `testsrc2=size=${width}x${height}:rate=${frameRate}:duration=${duration}`,
-    "-f", "lavfi", "-i", `aevalsrc='if(lt(mod(t,1),0.12),0.5*sin(2*PI*1000*t),0)':s=48000:c=stereo:d=${duration}`,
-    "-vf", "select=not(gt(t\\,2.01)*lt(t\\,4.99))",
-    "-fps_mode", "vfr",
-    "-c:v", "libx264", "-preset", bFrames > 0 ? "veryfast" : "ultrafast", "-crf", "23", "-bf", String(bFrames),
-    "-g", String(frameRate), "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function measureFlashBeepSync(filePath) {
-  const { stdout: vOut, stderr: vErr } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-i", filePath, "-an",
-    "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
-    "-f", "null", "-",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-  const flashes = [];
-  let lastPts = null;
-  for (const line of `${vOut}\n${vErr}`.split(/\r?\n/)) {
-    const ptsMatch = /pts_time:(-?\d+(?:\.\d+)?)/.exec(line);
-    if (ptsMatch) lastPts = Number(ptsMatch[1]);
-    const yMatch = /lavfi\.signalstats\.YAVG=(\d+(?:\.\d+)?)/.exec(line);
-    if (yMatch && lastPts !== null) {
-      if (Number(yMatch[1]) > 120) flashes.push(lastPts);
-      lastPts = null;
-    }
-  }
-  const sampleRate = 48_000;
-  const { stdout: pcmBuf } = await execFileAsync("ffmpeg", [
-    "-hide_banner", "-nostats", "-loglevel", "error",
-    "-i", filePath, "-vn",
-    "-af", `aresample=${sampleRate}:async=1:first_pts=0`,
-    "-ac", "1", "-ar", String(sampleRate), "-f", "f32le", "pipe:1",
-  ], { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: "buffer" });
-  const samples = new Float32Array(pcmBuf.buffer, pcmBuf.byteOffset, Math.floor(pcmBuf.byteLength / 4));
-  const beeps = [];
-  const win = 96;
-  let inBeep = false;
-  let weightedSum = 0;
-  let energySum = 0;
-  for (let i = 0; i + win <= samples.length; i += 24) {
-    let energy = 0;
-    for (let j = 0; j < win; j += 1) energy += samples[i + j] * samples[i + j];
-    const rms = Math.sqrt(energy / win);
-    const t = (i + win / 2) / sampleRate;
-    if (rms > 0.12) {
-      if (!inBeep) {
-        inBeep = true;
-        weightedSum = 0;
-        energySum = 0;
-      }
-      weightedSum += t * energy;
-      energySum += energy;
-    } else if (inBeep) {
-      inBeep = false;
-      beeps.push(weightedSum / energySum);
-    }
-  }
-  if (inBeep && energySum > 0) beeps.push(weightedSum / energySum);
-  const deltasMs = [];
-  for (const beepCenter of beeps) {
-    let bestFlashCenter = null;
-    let bestDiff = Number.POSITIVE_INFINITY;
-    for (const flashPts of flashes) {
-      const flashCenter = flashPts + 1 / 60;
-      const diff = Math.abs(beepCenter - flashCenter);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestFlashCenter = flashCenter;
-      }
-    }
-    if (bestFlashCenter !== null && bestDiff < 0.35) {
-      deltasMs.push(Number(((beepCenter - bestFlashCenter) * 1000).toFixed(1)));
-    }
-  }
-  const maxAbsDeltaMs = deltasMs.length ? Math.max(...deltasMs.map(Math.abs)) : Number.POSITIVE_INFINITY;
-  return { flashCount: flashes.length, beepCount: beeps.length, deltasMs, maxAbsDeltaMs };
-}
-
-async function generateSolidLongerAudioFixture(filePath, { videoDuration = 4.0, audioDuration = 4.01, luma = 38 }) {
-  const args = [
-    "-hide_banner", "-loglevel", "error", "-y",
-    "-f", "lavfi", "-i", `color=c=black:s=320x180:r=30:d=${videoDuration},geq=lum='${luma}':cb=128:cr=128`,
-    "-f", "lavfi", "-i", `sine=frequency=997:sample_rate=48000:duration=${audioDuration}`,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-    "-g", "30", "-keyint_min", "30", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-    "-movflags", "+faststart", filePath,
-  ];
-  await execFileAsync("ffmpeg", args, { timeout: FFMPEG_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 });
-}
-
-async function ffprobeStreamStartTimes(filePath) {
-  const { stdout } = await execFileAsync("ffprobe", [
-    "-v", "error", "-show_entries", "stream=codec_type,start_time",
-    "-of", "json", filePath,
-  ], { timeout: FFMPEG_TIMEOUT_MS });
-  const streams = JSON.parse(stdout).streams ?? [];
-  const video = streams.find((stream) => stream.codec_type === "video");
-  const audio = streams.find((stream) => stream.codec_type === "audio");
-  if (!video || !audio) throw new Error(`Missing video or audio stream in ${filePath}`);
-  return { video: Number(video.start_time), audio: Number(audio.start_time) };
-}
-
-async function ffprobeDuration(filePath) {
-  const { stdout } = await execFileAsync("ffprobe", [
-    "-v", "error", "-show_entries", "format=duration",
-    "-of", "default=nokey=1:noprint_wrappers=1", filePath,
-  ], { timeout: FFMPEG_TIMEOUT_MS });
-  return Number(stdout.trim());
-}
-
-async function openAuditPage() {
-  const auditPage = await browser.newPage();
-  auditPage.setDefaultTimeout(PAGE_TIMEOUT_MS);
-  await auditPage.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 });
-  auditPage.on("pageerror", (error) => summary.pageErrors.push(`[audit] ${error.message}`));
-  auditPage.on("console", (message) => {
-    if (message.type() === "error") summary.consoleErrors.push(`[audit] ${message.text()}`);
-  });
-  const client = await auditPage.createCDPSession();
-  await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: outputDirectory, eventsEnabled: true });
-  await auditPage.goto(`${baseUrl}/__video-studio-ui?lang=ko&theme=light`, { waitUntil: "domcontentloaded" });
-  await auditPage.waitForSelector("#root");
-  await auditPage.waitForSelector('input[type="file"]');
-  const isolated = await auditPage.evaluate(() => window.crossOriginIsolated);
-  assert.equal(isolated, false, "Audit UI must run in a non-cross-origin-isolated context");
-  return auditPage;
-}
-
-async function withAuditPage(fn) {
-  const auditPage = await openAuditPage();
-  try {
-    return await fn(auditPage);
-  } finally {
-    await auditPage.close().catch(() => undefined);
-  }
-}
-
-async function runAuditScenario(name, fn) {
-  summary.audit[name] = await withAuditPage(fn);
-}
-
-async function uploadAuditFiles(auditPage, filePaths, expectedCount) {
-  const input = await auditPage.waitForSelector('input[type="file"]');
-  await input.uploadFile(...filePaths);
-  try {
-    await auditPage.waitForFunction((expected) => {
-      const button = document.querySelector('[data-testid="video-output-actions"] button');
-      if (!button || button.disabled) return false;
-      if (expected === 1) {
-        return Boolean(document.querySelector(".video-focus-editor"))
-          && Boolean(document.querySelector('[data-testid="video-timeline-viewport"]'))
-          && Boolean(document.querySelector(".video-single-file-summary")?.textContent?.trim());
-      }
-      const lanes = document.querySelectorAll(".video-trim-lane").length;
-      const articles = document.querySelectorAll('[data-testid="video-group"] article').length;
-      return document.querySelectorAll('[data-testid="video-group"]').length >= 1
-        && articles === expected
-        && lanes === expected
-        && !document.querySelector(".video-trim-loading");
-    }, { timeout: 60_000 }, expectedCount);
-  } catch (error) {
-    const state = await auditPage.evaluate(() => ({
-      files: Array.from(document.querySelectorAll('input[type="file"]')).map((element) => element.files?.length ?? 0),
-      groups: document.querySelectorAll('[data-testid="video-group"]').length,
-      articles: document.querySelectorAll('[data-testid="video-group"] article').length,
-      lanes: document.querySelectorAll(".video-trim-lane").length,
-      loading: document.querySelectorAll(".video-trim-loading").length,
-      buttonDisabled: document.querySelector('[data-testid="video-output-actions"] button')?.disabled,
-      bodyText: document.body.innerText.slice(0, 1200),
-      videos: Array.from(document.querySelectorAll("video")).map((video) => ({ readyState: video.readyState, duration: video.duration, error: video.error?.message })),
-    })).catch((evaluationError) => ({ evaluationError: String(evaluationError) }));
-    throw new Error(`Audit UI did not become ready: ${JSON.stringify(state)}`);
-  }
-}
-
-async function clickElement(auditPage, selector, index = 0) {
-  await auditPage.waitForSelector(selector, { timeout: 15_000 });
-  const handles = await auditPage.$$(selector);
-  const handle = handles[index];
-  if (!handle) throw new Error(`Missing UI element ${selector}[${index}]`);
-  await handle.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-  await sleep(40);
-  await handle.click();
-  await sleep(60);
-}
-
-async function clickButtonByText(auditPage, containerSelector, text) {
-  await auditPage.waitForFunction(({ selector, needle }) => {
-    const container = document.querySelector(selector);
-    if (!container) return false;
-    return Array.from(container.querySelectorAll("button")).some((button) => (button.textContent ?? "").includes(needle));
-  }, { timeout: 10_000 }, { selector: containerSelector, needle: text });
-  const buttons = await auditPage.$$(`${containerSelector} button`);
-  for (const button of buttons) {
-    const label = await button.evaluate((element) => element.textContent ?? "");
-    if (!label.includes(text)) continue;
-    await button.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-    await sleep(30);
-    await button.click();
-    await sleep(80);
-    return;
-  }
-  throw new Error(`Button containing "${text}" was not found in ${containerSelector}`);
-}
-
-async function setAuditEditMode(auditPage, mode) {
-  const selector = `[data-testid="video-edit-mode"] [data-value="${mode}"]`;
-  await clickElement(auditPage, selector);
-  await auditPage.waitForFunction(({ selector: target, expected }) => (
-    document.querySelector(target)?.getAttribute("aria-pressed") === expected
-  ), { timeout: 5000 }, { selector, expected: "true" });
-}
-
-async function setAuditTrackTarget(auditPage, target) {
-  const selector = `[data-testid="video-track-target"] [data-value="${target}"]`;
-  await clickElement(auditPage, selector);
-  await auditPage.waitForFunction(({ selector: targetSelector }) => (
-    document.querySelector(targetSelector)?.getAttribute("aria-pressed") === "true"
-  ), { timeout: 5000 }, { selector });
-}
-
-async function activateAuditCard(auditPage, fileName) {
-  await auditPage.waitForFunction((name) => (
-    Array.from(document.querySelectorAll('[data-testid="video-group"] article')).some((article) => (article.textContent ?? "").includes(name))
-  ), { timeout: 15_000 }, fileName);
-  const articles = await auditPage.$$('[data-testid="video-group"] article');
-  let target = null;
-  for (const article of articles) {
-    const text = await article.evaluate((element) => element.textContent ?? "");
-    if (text.includes(fileName)) { target = article; break; }
-  }
-  if (!target) throw new Error(`Card not found for ${fileName}`);
-  await target.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-  await sleep(50);
-  const footer = await target.$(".video-card-footer strong");
-  await (footer ?? target).click();
-  await auditPage.waitForFunction((name) => {
-    const activeCard = document.querySelector('[data-testid="video-group"] article[data-active]');
-    const activeLane = document.querySelector(".video-trim-lane[data-active]");
-    return Boolean(activeCard?.textContent?.includes(name)) && Boolean(activeLane?.textContent?.includes(name));
-  }, { timeout: 5000 }, fileName);
-  await sleep(120);
-}
-
-async function seekTimelineByRuler(auditPage, time) {
-  const metrics = await auditPage.evaluate((targetTime) => {
-    const ruler = document.querySelector('.video-timeline [role="slider"][aria-label="시간 눈금자"]');
-    if (!ruler) return null;
-    ruler.scrollIntoView({ block: "center", behavior: "instant" });
-    const rect = ruler.getBoundingClientRect();
-    const max = Number(ruler.getAttribute("aria-valuemax")) || 0;
-    if (!(rect.width > 0) || !(max > 0)) return null;
-    const ratio = Math.min(1, Math.max(0, targetTime / max));
-    return { x: rect.left + Math.min(rect.width - 1, ratio * rect.width), y: rect.top + rect.height / 2 };
-  }, time);
-  if (!metrics) throw new Error(`Timeline ruler is unavailable for seek ${time}`);
-  await auditPage.mouse.click(metrics.x, metrics.y);
-  await auditPage.waitForFunction((expected) => {
-    const playhead = document.querySelector('[data-testid="video-timeline-playhead"]');
-    return playhead && Math.abs(Number(playhead.getAttribute("aria-valuenow")) - expected) <= 0.12;
-  }, { timeout: 5000 }, time);
-  await sleep(80);
-}
-
-async function addTimelineSegment(auditPage) {
-  const before = await readTimelineSegments(auditPage);
-  await clickElement(auditPage, '[data-testid="video-timeline-add-segment"]');
-  await auditPage.waitForFunction((expected) => (
-    document.querySelectorAll('[data-testid="video-timeline-segment"]').length === expected
-  ), { timeout: 5000 }, before.length + 1);
-  await auditPage.waitForFunction(() => (
-    document.querySelectorAll(".video-timeline input[type='number']").length >= 2
-  ), { timeout: 5000 });
-}
-
-async function selectFirstTimelineSegment(auditPage) {
-  await auditPage.waitForSelector('.video-timeline button[aria-label^="구간 "][aria-label$=" 선택"]', { timeout: 10_000 });
-  const chips = await auditPage.$$('.video-timeline button[aria-label^="구간 "][aria-label$=" 선택"]');
-  if (!chips.length) throw new Error("Timeline segment chip is missing");
-  await chips[0].evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-  await chips[0].click();
-  await auditPage.waitForFunction(() => (
-    document.querySelectorAll(".video-timeline input[type='number']").length >= 2
-  ), { timeout: 5000 });
-  await sleep(60);
-}
-
-async function replaceTimelineInputValue(auditPage, inputIndex, text, { pressEnter = true } = {}) {
-  const inputs = await auditPage.$$(".video-timeline input[type='number']");
-  const input = inputs[inputIndex];
-  if (!input) throw new Error(`Timeline number input ${inputIndex} is missing`);
-  await input.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-  await input.click();
-  await auditPage.keyboard.down("Control");
-  await auditPage.keyboard.press("a");
-  await auditPage.keyboard.up("Control");
-  await auditPage.keyboard.press("Backspace");
-  await auditPage.keyboard.type(String(text));
-  if (pressEnter) await auditPage.keyboard.press("Enter");
-  await sleep(60);
-}
-
-async function setTimelineEdge(auditPage, edge, value) {
-  await replaceTimelineInputValue(auditPage, edge === "start" ? 0 : 1, value);
-  try {
-    await auditPage.waitForFunction(({ edge: targetEdge, expected }) => {
-      const segment = document.querySelector('[data-testid="video-timeline-segment"][data-active]')
-        ?? document.querySelector('[data-testid="video-timeline-segment"]');
-      const handle = segment?.querySelector(`[data-testid="video-timeline-handle-${targetEdge}"]`);
-      if (!handle) return false;
-      return Math.abs(Number(handle.getAttribute("aria-valuenow")) - expected) <= 0.011;
-    }, { timeout: 5000 }, { edge, expected: Number(value) });
-  } catch (error) {
-    const state = await auditPage.evaluate(() => ({
-      segments: Array.from(document.querySelectorAll('[data-testid="video-timeline-segment"]')).map((segment) => ({
-        active: segment.hasAttribute("data-active"),
-        start: segment.querySelector('[data-testid="video-timeline-handle-start"]')?.getAttribute("aria-valuenow"),
-        end: segment.querySelector('[data-testid="video-timeline-handle-end"]')?.getAttribute("aria-valuenow"),
-      })),
-      inputs: Array.from(document.querySelectorAll(".video-timeline input[type='number']")).map((input) => input.value),
-    }));
-    throw new Error(`setTimelineEdge(${edge}, ${value}) failed: ${JSON.stringify(state)}`);
-  }
-}
-
-async function setSegmentRange(auditPage, start, end) {
-  await setTimelineEdge(auditPage, "end", end);
-  await setTimelineEdge(auditPage, "start", start);
-}
-
-async function setTrimLaneEnd(auditPage, fileName, value) {
-  const lanes = await auditPage.$$(".video-trim-lane");
-  let target = null;
-  for (const lane of lanes) {
-    const text = await lane.evaluate((element) => element.textContent ?? "");
-    if (text.includes(fileName)) { target = lane; break; }
-  }
-  if (!target) throw new Error(`Trim lane not found for ${fileName}`);
-  const input = await target.$('[data-trim-boundary="end"] input');
-  if (!input) throw new Error(`Trim end input not found for ${fileName}`);
-  await input.evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-  await input.click();
-  await auditPage.keyboard.down("Control");
-  await auditPage.keyboard.press("a");
-  await auditPage.keyboard.up("Control");
-  await auditPage.keyboard.press("Backspace");
-  await auditPage.keyboard.type(String(value));
-  await auditPage.keyboard.press("Enter");
-  await auditPage.waitForFunction(({ name, expected }) => {
-    const lane = Array.from(document.querySelectorAll(".video-trim-lane")).find((element) => (element.textContent ?? "").includes(name));
-    const endInput = lane?.querySelector('[data-trim-boundary="end"] input');
-    return endInput?.value === expected;
-  }, { timeout: 5000 }, { name: fileName, expected: Number(value).toFixed(2) });
-  await sleep(60);
-}
-
-async function clickOutputAndDownload(auditPage, expectedCount) {
-  await clickElement(auditPage, '[data-testid="video-output-actions"] button');
-  await auditPage.waitForFunction((expected) => {
-    const progress = document.querySelector(".ui-operation-progress");
-    if (progress?.classList.contains("ui-status-error")) return true;
-    if (!progress?.classList.contains("ui-status-success")) return false;
-    return document.querySelectorAll('[data-testid="video-result-download"]').length === expected;
-  }, { timeout: PAGE_TIMEOUT_MS }, expectedCount);
-  const state = await auditPage.evaluate(() => ({
-    status: document.querySelector(".ui-operation-progress")?.className ?? "",
-    message: document.querySelector(".ui-operation-current-message")?.textContent ?? "",
-    links: Array.from(document.querySelectorAll('[data-testid="video-result-download"]')).map((anchor) => anchor.getAttribute("download") ?? ""),
-  }));
-  if (state.status.includes("ui-status-error")) throw new Error(`Export failed: ${state.message}`);
-  assert.equal(state.links.length, expectedCount, `result download count: ${JSON.stringify(state.links)}`);
-  const linkHandles = await auditPage.$$('[data-testid="video-result-download"]');
-  const results = [];
-  for (let index = 0; index < state.links.length; index += 1) {
-    const fileName = state.links[index];
-    assert.ok(fileName, `result download ${index} has no download filename`);
-    const destination = path.join(outputDirectory, fileName);
-    await fs.rm(destination, { force: true });
-    await linkHandles[index].evaluate((element) => element.scrollIntoView({ block: "center", behavior: "instant" }));
-    await sleep(30);
-    await linkHandles[index].click();
-    await waitForDownloadedFile(destination);
-    results.push({ fileName, path: destination, bytes: (await fs.stat(destination)).size });
-  }
-  return results;
-}
-
-async function waitForDownloadedFile(filePath) {
-  const deadline = Date.now() + 120_000;
-  let prior = -1;
-  let stable = 0;
-  while (Date.now() < deadline) {
-    const size = await fs.stat(filePath).then((stat) => stat.size, () => -1);
-    stable = size > 0 && size === prior ? stable + 1 : 0;
-    if (stable >= 3) return;
-    prior = size;
-    await sleep(250);
-  }
-  throw new Error(`Timed out downloading ${path.basename(filePath)}`);
-}
-
-async function seekAuditPreviewVideo(auditPage, target) {
-  const result = await auditPage.evaluate((time) => new Promise((resolve) => {
-    const video = document.querySelector(".video-live-preview-player video");
-    if (!(video instanceof HTMLVideoElement)) { resolve({ ok: false, reason: "missing-video" }); return; }
-    let resolved = false;
-    const finish = (reason) => {
-      if (resolved) return;
-      resolved = true;
-      video.removeEventListener("seeked", onSeeked);
-      video.removeEventListener("timeupdate", onTimeUpdate);
-      resolve({ ok: true, reason, currentTime: video.currentTime, readyState: video.readyState, videoWidth: video.videoWidth });
-    };
-    const onSeeked = () => finish("seeked");
-    const onTimeUpdate = () => { if (Math.abs(video.currentTime - time) <= 0.35) finish("timeupdate"); };
-    video.addEventListener("seeked", onSeeked);
-    video.addEventListener("timeupdate", onTimeUpdate);
-    video.currentTime = time;
-    window.setTimeout(() => finish("timeout"), 3000);
-  }), target);
-  await sleep(150);
-  return result;
-}
-
-async function selectHevcCodec(auditPage) {
-  await auditPage.waitForFunction(() => {
-    const select = Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] select')).find((element) => element.querySelector('option[value="hevc"]'));
-    return select instanceof HTMLSelectElement && !select.disabled;
-  }, { timeout: 5000 });
-  await auditPage.evaluate(() => {
-    const select = Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] select')).find((element) => element.querySelector('option[value="hevc"]'));
-    if (!(select instanceof HTMLSelectElement)) throw new Error("HEVC codec select is missing");
-    select.value = "hevc";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await auditPage.waitForFunction(() => {
-    const select = Array.from(document.querySelectorAll('[data-testid="video-encoding-settings"] select')).find((element) => element.querySelector('option[value="hevc"]'));
-    return select instanceof HTMLSelectElement && select.value === "hevc";
-  }, { timeout: 5000 });
-  await sleep(100);
-}
-
-async function expectBlockedOutput(auditPage, label) {
-  await clickElement(auditPage, '[data-testid="video-output-actions"] button');
-  await auditPage.waitForFunction(() => Boolean(document.querySelector(".ui-operation-progress.ui-status-error")), { timeout: PAGE_TIMEOUT_MS });
-  const state = await auditPage.evaluate(() => ({
-    message: document.querySelector(".ui-operation-current-message")?.textContent ?? "",
-    status: document.querySelector(".ui-operation-progress")?.className ?? "",
-    downloads: document.querySelectorAll('[data-testid="video-result-download"]').length,
-  }));
-  assert.ok(state.status.includes("ui-status-error"), `${label} status=${state.status}`);
-  assert.equal(state.downloads, 0, `${label} unexpectedly produced downloads`);
-  return state.message;
-}
-
-async function runAuditScenarios() {
   // Two files with different blackout ranges.
   await runAuditScenario("b1", async (auditPage) => {
     await uploadAuditFiles(auditPage, [auditFixtures.b1a, auditFixtures.b1b], 2);
