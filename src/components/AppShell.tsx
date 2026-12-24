@@ -13,21 +13,8 @@ import {
 } from "../app/redactorIsolation";
 import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
-import { stripSiteBasePath, withSiteBasePath } from "../app/siteBasePath";
-import {
-  CircleHelp,
-  Github,
-  Grid2X2,
-  Home,
-  LockKeyhole,
-  Menu,
-  MessageSquarePlus,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-  SunMoon,
-  X,
-} from "lucide-react";
+import { withSiteBasePath } from "../app/siteBasePath";
+import { Menu, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export const FocusModeContext = createContext<(mode: "standard" | "editor") => void>(() => {});
@@ -83,10 +70,9 @@ export function useMemoryHandoff() {
 }
 
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import { GITHUB_ISSUES_URL } from "../constants/links";
-import { localizedPath, stripLanguagePrefix } from "../i18n/languages";
+import { localizedPath } from "../i18n/languages";
 import { useAppLanguage } from "../i18n/routing";
 import { useToolCatalog } from "../i18n/useToolCatalog";
 import { useWorklazyTheme } from "../hooks/useWorklazyTheme";
@@ -94,7 +80,7 @@ import { cn } from "../lib/utils";
 import { AdSenseLoader } from "./AdSenseLoader";
 import { CoupangBanner } from "./CoupangBanner";
 
-import { AnalyticsLoader, trackToolOpen } from "./AnalyticsLoader";
+import { AnalyticsLoader } from "./AnalyticsLoader";
 import { AppInstallControl } from "./AppInstallControl";
 import { BrandWordmark } from "./BrandWordmark";
 import { LanguageSwitcher } from "./LanguageSwitcher";
@@ -107,17 +93,11 @@ import { getUnsavedWorkKind, getUnsavedWorkMessageKey, hasUnsavedWork, isGuarded
 import { featureMessage } from "../i18n/featureMessages";
 import { UnsavedWorkDialog } from "./UnsavedWorkDialog";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "./ui/sheet";
-import { getToolIconTone } from "./toolAccentStyles";
 import { DocumentRedactorFallback } from "../features/document-redactor/DocumentRedactorFallback";
+import { isGuardableAnchorHref, normalizeAppRoutePath, resolveGuardedDestination, resolveSameOriginRoute, shouldShowCoupangBanner } from "./appShellPaths";
+import { TopBar } from "./AppShellTopBar";
+import { AppShellFooter, AppShellMobileSheetBody, AppShellSidebarBody, primaryNavigation } from "./AppShellNavigation";
 
-
-const GITHUB_REPO_URL = GITHUB_ISSUES_URL.replace(/\/issues\/?$/, "");
-
-const primaryNavigation = [
-  { to: "/", labelKey: "navigation.home", icon: Home, end: true },
-  { to: "/tools", labelKey: "navigation.allTools", icon: Grid2X2, end: true },
-  { to: "/about", labelKey: "navigation.about", icon: CircleHelp, end: true },
-];
 export function AppShell() {
   useEffect(() => {
     void purgeExpiredDocumentHandoffs().catch(() => {});
@@ -234,13 +214,9 @@ export function AppShell() {
 
   const requestGuardedNavigate = useCallback((to: string, perform: GuardedPerform) => {
     const run = () => runGuardedPerform(perform);
-    let target: URL;
-    try { target = new URL(to, window.location.href); } catch { run(); return; }
-    if (target.origin !== window.location.origin) { run(); return; }
-    const targetRoute = stripSiteBasePath(target.pathname, import.meta.env.BASE_URL) ?? target.pathname;
-    const currentRoute = stripSiteBasePath(window.location.pathname, import.meta.env.BASE_URL) ?? window.location.pathname;
-    const targetStripped = stripLanguagePrefix(targetRoute).replace(/\/+$/, "") || "/";
-    const currentStripped = stripLanguagePrefix(currentRoute).replace(/\/+$/, "") || "/";
+    const resolved = resolveSameOriginRoute(to, window.location.href, import.meta.env.BASE_URL);
+    if (!resolved) { run(); return; }
+    const { targetStripped, currentStripped } = resolved;
     if (targetStripped === currentStripped || !hasUnsavedWork() || !isGuardedTarget(targetStripped)) { run(); return; }
     pendingActionRef.current = run;
     pendingIsBackRef.current = false;
@@ -253,27 +229,16 @@ export function AppShell() {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null | undefined;
       if (!anchor) return;
-      if (anchor.hasAttribute("download")) return;
-      if (anchor.getAttribute("target") === "_blank") return;
-      const href = anchor.getAttribute("href");
-      if (!href || href.startsWith("#")) return;
-      if (/^(mailto|tel|sms|blob|data|javascript):/i.test(href)) return;
-      let url: URL;
-      try {
-        url = new URL(href, window.location.href);
-      } catch {
-        return;
-      }
-      if (url.origin !== window.location.origin) return;
-      const targetRoute = stripSiteBasePath(url.pathname, import.meta.env.BASE_URL) ?? url.pathname;
-      const currentRoute = stripSiteBasePath(window.location.pathname, import.meta.env.BASE_URL) ?? window.location.pathname;
-      const targetStripped = stripLanguagePrefix(targetRoute).replace(/\/+$/, "") || "/";
-      const currentStripped = stripLanguagePrefix(currentRoute).replace(/\/+$/, "") || "/";
+      const href = isGuardableAnchorHref(anchor);
+      if (!href) return;
+      const resolved = resolveSameOriginRoute(href, window.location.href, import.meta.env.BASE_URL);
+      if (!resolved) return;
+      const { targetStripped, currentStripped } = resolved;
       if (targetStripped === currentStripped) return;
       if (!hasUnsavedWork() || !isGuardedTarget(targetStripped)) return;
       event.preventDefault();
       event.stopPropagation();
-      const destination = `${targetRoute}${url.search}${url.hash}`;
+      const destination = resolveGuardedDestination(resolved.target, import.meta.env.BASE_URL);
       pendingActionRef.current = () => navigate(destination);
       pendingIsBackRef.current = false;
       setGuardOpen(true);
@@ -351,7 +316,7 @@ export function AppShell() {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
-  const normalizedPath = stripLanguagePrefix(location.pathname).replace(/\/+$/, "") || "/";
+  const normalizedPath = normalizeAppRoutePath(location.pathname);
   const recentToolId = toolIdForPersonalization(normalizedPath);
   useEffect(() => { if (recentToolId) personalization.record(recentToolId); }, [recentToolId]);
   useEffect(() => {
@@ -452,49 +417,7 @@ export function AppShell() {
       <AnalyticsLoader ready={pageReady} />
       <AdSenseLoader ready={adReady} terminalIneligible={terminalAdState} />
       <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")}>
-        <NavLink className="brand-slot" to={localizedPath(language, "/")} aria-label={`Worklazy Tools ${t("navigation.home")}`}>
-          <BrandWordmark />
-        </NavLink>
-
-        <nav className="sidebar-nav">
-          <div className="nav-group">
-            <p className="nav-caption">{t("navigation.browse")}</p>
-            {primaryNavigation.slice(0, 2).map((item) => (
-              <NavItem key={item.to} {...item} language={language} label={t(item.labelKey as never)} />
-            ))}
-          </div>
-
-          {toolCategories.map((category) => {
-            const categoryTools = tools.filter((tool) => tool.category === category.id);
-            if (!categoryTools.length) return null;
-            return (
-              <div className="nav-group" key={category.id}>
-                <p className="nav-caption">{category.shortLabel}</p>
-                {categoryTools.map((tool) => {
-                  const Icon = tool.icon;
-                  return (
-                    <NavLink className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`} key={tool.id} to={tool.path} onClick={() => trackToolOpen(tool.id, "sidebar", language)}>
-                      <span className={cn("nav-icon tone-icon-badge")} data-icon-tone={getToolIconTone(tool.id)}><Icon size={17} /></span>
-                      <span>{tool.shortTitle}</span>
-                    </NavLink>
-                  );
-                })}
-              </div>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-assure">
-            <LockKeyhole size={16} />
-            <span>{t("privacy.mini").split("\n").map((line, index) => <span key={line}>{index > 0 && <br />}{line}</span>)}</span>
-          </div>
-          <NavItem {...primaryNavigation[2]} language={language} label={t(primaryNavigation[2].labelKey as never)} />
-          <a className="sidebar-link" href={GITHUB_ISSUES_URL} target="_blank" rel="noreferrer">
-            <span className={cn("nav-icon tone-icon-badge")} data-icon-tone="utility"><MessageSquarePlus size={17} /></span>
-            <span>{t("footer.feedback")}</span>
-          </a>
-        </div>
+        <AppShellSidebarBody language={language} toolCategories={toolCategories} tools={tools} />
       </aside>
 
       <header className="mobile-header glass-bar">
@@ -521,18 +444,8 @@ export function AppShell() {
           {(!redactorActive || redactorDocument) && <Outlet />}
           {redactorActive && !redactorDocument && <DocumentRedactorFallback />}
         </RouteErrorBoundary>
-        {adReady && (normalizedPath === "/" || normalizedPath === "/tools" || normalizedPath.startsWith("/tools/")) && <CoupangBanner routeKey={normalizedPath} />}
-        <footer className="global-footer">
-          <span>© {new Date().getFullYear()} Worklazy Tools</span>
-          <nav aria-label={t("footer.policyLabel")}>
-            <NavLink to={localizedPath(language, "/about")}>{t("footer.service")}</NavLink>
-            <NavLink to={localizedPath(language, "/changelog")}>{t("footer.changelog")}</NavLink>
-            <NavLink to={localizedPath(language, "/privacy")}>{t("footer.privacy")}</NavLink>
-            <NavLink to={localizedPath(language, "/terms")}>{t("footer.terms")}</NavLink>
-            <NavLink to={localizedPath(language, "/licenses")}>{t("footer.licenses")}</NavLink>
-            <NavLink to={localizedPath(language, "/contact")}>{t("footer.contact")}</NavLink>
-          </nav>
-        </footer>
+        {adReady && shouldShowCoupangBanner(normalizedPath) && <CoupangBanner routeKey={normalizedPath} />}
+        <AppShellFooter language={language} />
       </main>
       <UnsavedWorkDialog
         open={guardOpen}
@@ -577,99 +490,13 @@ export function AppShell() {
             <X size={20} />
           </SheetClose>
         </div>
-        <div className="sheet-tool-list min-h-0 flex-1 overflow-y-auto">
-          {tools.map((tool) => {
-            const Icon = tool.icon;
-            return (
-              <NavLink className="sheet-tool-item" to={tool.path} key={tool.id} onClick={() => trackToolOpen(tool.id, "mobile_sheet", language)}>
-                <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone={getToolIconTone(tool.id)}><Icon size={22} /></span>
-                <span><strong>{tool.title}</strong><small>{tool.description}</small></span>
-              </NavLink>
-            );
-          })}
-          <a className="sheet-tool-item" href={GITHUB_ISSUES_URL} target="_blank" rel="noreferrer">
-            <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone="utility"><MessageSquarePlus size={22} /></span>
-            <span><strong>{t("footer.feedback")}</strong><small>{t("footer.feedbackDescription")}</small></span>
-          </a>
-        </div>
+        <AppShellMobileSheetBody language={language} tools={tools} />
       </SheetContent>
       </div>
     </Sheet>
     </FileDropProvider>
     </GuardedNavigateContext.Provider>
     </FocusModeContext.Provider>
-  );
-}
-
-function TopBar({ theme, onCycleTheme, onToggleSidebar, sidebarCollapsed, onGuardedNavigate }: {
-  theme: string;
-  onCycleTheme: () => void;
-  onToggleSidebar: () => void;
-  sidebarCollapsed: boolean;
-  onGuardedNavigate: (to: string, perform: GuardedPerform) => void;
-}) {
-  const { t } = useTranslation("common");
-  const language = useAppLanguage();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const [query, setQuery] = useState<string>(() => typeof location.state?.worklazySearchQuery === "string" ? location.state.worklazySearchQuery : searchParams.get("q") ?? "");
-  const searchRef = useRef<HTMLInputElement>(null);
-  const CollapseIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose;
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const submitSearch = (event: React.FormEvent) => {
-    event.preventDefault();
-    // Search terms are free text. Keep them out of History URLs because GA's
-    // account-level enhanced measurement can emit its own history page_view.
-    const to = localizedPath(language, "/tools");
-    onGuardedNavigate(to, () => {
-      navigate(to, { state: { worklazySearchQuery: query.trim() } });
-      trackToolOpen("topbar-search", "topbar", language);
-    });
-  };
-
-  return (
-    <div className="wl-topbar" role="region" aria-label={t("topbar.regionLabel")}>
-      <button type="button" className="wl-icon-button" onClick={onToggleSidebar} aria-label={t("topbar.toggleSidebar")}>
-        <CollapseIcon size={20} />
-      </button>
-      <form className="wl-search" role="search" onSubmit={submitSearch}>
-        <Search size={18} aria-hidden="true" />
-        <input
-          ref={searchRef}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("topbar.searchPlaceholder")}
-          aria-label={t("topbar.searchLabel")}
-        />
-        <kbd>Ctrl + K</kbd>
-      </form>
-      <LanguageSwitcher compact />
-      <button
-        type="button"
-        className="wl-icon-button wl-theme-button"
-        onClick={onCycleTheme}
-        aria-label={t("theme.label")}
-        title={`${t("theme.label")}: ${t(`theme.${theme}` as never)}`}
-      >
-        <SunMoon size={19} />
-        <span className="wl-theme-dot" aria-hidden="true" />
-      </button>
-      <a className="wl-icon-button wl-github-button" href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" aria-label={t("topbar.githubLabel")}>
-        <Github size={19} />
-      </a>
-    </div>
   );
 }
 
@@ -701,25 +528,4 @@ function ExcelPreserveIsolationBoundary({ active, isolationDocument, language }:
   }, [active, isolationDocument, language]);
 
   return null;
-}
-
-interface NavItemProps {
-  to: string;
-  label: string;
-  labelKey?: string;
-  icon: typeof Home;
-  end: boolean;
-  language: "ko" | "en";
-}
-
-function NavItem({ to, label, icon: Icon, language }: NavItemProps) {
-  const location = useLocation();
-  const currentPath = stripLanguagePrefix(location.pathname).replace(/\/+$/, "") || "/";
-  const active = currentPath === to;
-  return (
-    <Link className={`sidebar-link${active ? " active" : ""}`} aria-current={active ? "page" : undefined} to={localizedPath(language, to)}>
-      <span className="nav-icon nav-icon-plain"><Icon size={17} /></span>
-      <span>{label}</span>
-    </Link>
-  );
 }

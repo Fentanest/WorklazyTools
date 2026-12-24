@@ -1,4 +1,20 @@
-import type { FilingEvent, Holding, Quote, RatioBasisKind } from "../contracts";
+import type { Holding, Quote, RatioBasisKind } from "../contracts";
+import {
+  formatKrw,
+  formatQty,
+  groupInt,
+  isNonZeroDecimal,
+  parseDecimal,
+  renderAmount,
+  renderRoundedTwo,
+  roundAbsToTwo,
+} from "./holdingsDecimal.ts";
+import { holdingStatus, isBelowFivePercent } from "./holdingsComparison.ts";
+
+export { parseDecimal, groupInt, renderExact, renderAmount, formatKrw, sumPercentText, formatCount, isNonZeroDecimal, roundAbsToTwo, renderRoundedTwo, formatQty, compareParsed, reportedDelta } from "./holdingsDecimal.ts";
+export type { ParsedDecimal } from "./holdingsDecimal.ts";
+export { compareFilingOrder, holdingKeyOf, selectionKeyForEvent, figureBasisKind, sameRatioBasis, ratioBasisChanged, reportedIsCombinedBasis, filingChangesForEvents, filingBasisChangesForEvents, filingChangesForHoldings, filingBasisChangesForHoldings, hasReceiptNo, isBelowFivePercent, holdingStatus, sortHoldings, topHoldings, latestFilingsByStock, isLateFilingWithOlderBasis, eventRangeOf, assumptionSummary } from "./holdingsComparison.ts";
+export type { FilingChangeDirection, FilingValueChanges, EventRange } from "./holdingsComparison.ts";
 
 export type SortKey = "value" | "weight" | "ownership" | "receipt";
 export type QualityFilter = "all" | "priced" | "unpriced" | "below-5" | "ratio-adjusted" | "assumed";
@@ -28,55 +44,11 @@ export function formatKstTimestamp(value: string | null, lang: Lang): string | n
  * weight bars. It must never feed financial text or ordering.
  */
 
-const DECIMAL_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
-
-interface ParsedDecimal {
-  neg: boolean;
-  int: string;
-  frac: string;
-}
-
-function parseDecimal(value: string | null): ParsedDecimal | null {
-  if (value === null) return null;
-  const trimmed = value.trim();
-  if (!DECIMAL_RE.test(trimmed)) return null;
-  let rest = trimmed;
-  let neg = false;
-  if (rest[0] === "+" || rest[0] === "-") {
-    neg = rest[0] === "-";
-    rest = rest.slice(1);
-  }
-  const dot = rest.indexOf(".");
-  let int = dot === -1 ? rest : rest.slice(0, dot);
-  const frac = dot === -1 ? "" : rest.slice(dot + 1);
-  if (int === "") int = "0";
-  int = int.replace(/^0+(?=\d)/, "");
-  return { neg, int, frac };
-}
-
 /** Approximate Number for visual bar sizing ONLY. Never for text or ordering. */
 export function approxNumber(value: string | null): number {
   if (value === null) return 0;
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
-}
-
-function groupInt(int: string): string {
-  return int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
-
-function renderExact(parsed: ParsedDecimal): string {
-  return `${parsed.neg ? "-" : ""}${groupInt(parsed.int)}${parsed.frac ? `.${parsed.frac}` : ""}`;
-}
-
-function renderAmount(parsed: ParsedDecimal): string {
-  return renderExact(parsed.frac && /^0+$/.test(parsed.frac) ? { ...parsed, frac: "" } : parsed);
-}
-
-export function formatKrw(value: string | null, _lang: "ko" | "en"): string {
-  const parsed = parseDecimal(value);
-  if (parsed === null) return "—";
-  return `₩${renderAmount(parsed)}`;
 }
 
 /**
@@ -112,41 +84,6 @@ export function compactKrw(
   const frac = decimals > 0 ? `.${tail.slice(0, decimals).padEnd(decimals, "0")}` : "";
   const num = `${groupInt(head)}${frac}`;
   return { num, unit, text: lang === "ko" ? `${num}${unit}` : `₩${num}${unit}` };
-}
-
-/** Exact sum of percent strings (4 decimals, BigInt), rendered with 1 decimal (rounded half up). Null if any is missing. */
-export function sumPercentText(values: Array<string | null>): string | null {
-  let total = 0n;
-  for (const value of values) {
-    const parsed = parseDecimal(value);
-    if (parsed === null || parsed.neg) return null;
-    total += BigInt(parsed.int + parsed.frac.padEnd(4, "0").slice(0, 4));
-  }
-  const tenths = (total + 500n) / 1000n;
-  const whole = tenths / 10n;
-  return `${whole}.${tenths % 10n}%`;
-}
-
-/** Integer count with thousands separators. */
-export function formatCount(value: number): string {
-  return groupInt(String(Math.trunc(value)));
-}
-
-/** True when the parsed decimal is not exactly zero (any nonzero digit). */
-function isNonZeroDecimal(parsed: ParsedDecimal): boolean {
-  return /[1-9]/.test(parsed.int) || /[1-9]/.test(parsed.frac);
-}
-
-/** Absolute value scaled by 100, rounded half up on the decimal string. */
-function roundAbsToTwo(parsed: ParsedDecimal): string {
-  const digits = BigInt(parsed.int + parsed.frac.padEnd(2, "0").slice(0, 2));
-  const roundUp = parsed.frac.length > 2 && parsed.frac.charCodeAt(2) >= 53;
-  return (roundUp ? digits + 1n : digits).toString();
-}
-
-function renderRoundedTwo(scaled: string): string {
-  const padded = scaled.padStart(3, "0");
-  return `${groupInt(padded.slice(0, -2))}.${padded.slice(-2)}`;
 }
 
 /**
@@ -191,57 +128,6 @@ export function formatPercentagePoint(value: string | null, lang: Lang): string 
   return parsed.neg ? `−${text}` : text;
 }
 
-export function formatQty(value: string | null): string {
-  const parsed = parseDecimal(value);
-  if (parsed === null) return "—";
-  return renderAmount(parsed);
-}
-
-/** Exact comparison of two parsed decimals: -1 | 0 | 1. */
-function compareParsed(a: ParsedDecimal, b: ParsedDecimal): number {
-  if (a.neg !== b.neg) return a.neg ? -1 : 1;
-  const sign = a.neg ? -1 : 1;
-  if (a.int.length !== b.int.length) return (a.int.length < b.int.length ? -1 : 1) * sign;
-  if (a.int !== b.int) return (a.int < b.int ? -1 : 1) * sign;
-  const len = Math.max(a.frac.length, b.frac.length);
-  const af = a.frac.padEnd(len, "0");
-  const bf = b.frac.padEnd(len, "0");
-  if (af !== bf) return (af < bf ? -1 : 1) * sign;
-  return 0;
-}
-
-export type FilingChangeDirection = "up" | "down" | null;
-export interface FilingValueChanges {
-  quantity: FilingChangeDirection;
-  ownership: FilingChangeDirection;
-  quantityDelta: string | null;
-  ownershipDelta: string | null;
-}
-
-const DIRECT_EVENT_SOURCES = new Set<FilingEvent["source"]>([
-  "legacy-import", "dart-structured", "dart-document",
-]);
-const DIRECT_HOLDING_EVIDENCE = new Set<Holding["evidence"]>([
-  "legacy-import", "dart-structured", "dart-document",
-]);
-
-/** Exact decimal subtraction, including quantities above Number.MAX_SAFE_INTEGER. */
-export function reportedDelta(current: string | null, previous: string | null): string | null {
-  const currentValue = parseDecimal(current);
-  const previousValue = parseDecimal(previous);
-  if (currentValue === null || previousValue === null) return null;
-  const scale = Math.max(currentValue.frac.length, previousValue.frac.length);
-  const scaled = (value: ParsedDecimal) => BigInt(value.int + value.frac.padEnd(scale, "0")) * (value.neg ? -1n : 1n);
-  const difference = scaled(currentValue) - scaled(previousValue);
-  const digits = (difference < 0n ? -difference : difference).toString().padStart(scale + 1, "0");
-  const fraction = scale ? digits.slice(-scale).replace(/0+$/, "") : "";
-  return `${difference < 0n ? "-" : ""}${scale ? digits.slice(0, -scale) : digits}${fraction ? `.${fraction}` : ""}`;
-}
-
-function deltaDirection(delta: string | null): FilingChangeDirection {
-  return delta === null || delta === "0" ? null : delta.startsWith("-") ? "down" : "up";
-}
-
 export function formatFilingDelta(delta: string, metric: "quantity" | "ownership", lang: Lang): string {
   if (metric === "quantity") {
     const sign = delta.startsWith("-") ? "−" : delta === "0" ? "" : "+";
@@ -264,89 +150,6 @@ export function formatFilingDelta(delta: string, metric: "quantity" | "ownership
 export function filingDeltaLabel(delta: string, metric: "quantity" | "ownership", lang: Lang): string {
   const label = metric === "quantity" ? (lang === "ko" ? "수량" : "Quantity") : (lang === "ko" ? "지분율" : "Ownership");
   return `${label} ${formatFilingDelta(delta, metric, lang)}`;
-}
-
-/** Pipeline observation order: basis date → receipt date → receipt number.
- * Older snapshots without a basis date fall back to their receipt date. */
-export function compareFilingOrder(a: FilingEvent, b: FilingEvent): number {
-  return (a.basisDate ?? a.receiptDate).localeCompare(b.basisDate ?? b.receiptDate) ||
-    a.receiptDate.localeCompare(b.receiptDate) || a.receiptNo.localeCompare(b.receiptNo);
-}
-
-/** Stable identity of one holding row: the combined-preferred aggregate reuses the
- * common code's company, so a bare stock code no longer identifies one row. */
-export function holdingKeyOf(h: Pick<Holding, "stockCode" | "securityKind" | "receiptNo">): string {
-  return `${h.stockCode}:${h.securityKind}:${h.receiptNo ?? "ye"}`;
-}
-
-/** Selection key for an event's name button: the common-share holding when one exists,
- * otherwise the event's own key (history-only sheet). */
-export function selectionKeyForEvent(event: FilingEvent, holdings: Holding[]): string {
-  const rows = holdings.filter((h) => event.stockCode != null && h.stockCode === event.stockCode);
-  const common = rows.find((h) => h.securityKind === "common") ?? rows[0];
-  return common ? holdingKeyOf(common) : (event.stockCode ?? `corp:${event.corpCode}`);
-}
-
-/** Ratio basis of one figure: null/undefined means an older snapshot without basis info. */
-export function figureBasisKind(figure: Pick<FilingEvent, "ratioBasisKind"> | Pick<Holding, "ratioBasisKind">): RatioBasisKind | null {
-  return figure.ratioBasisKind ?? null;
-}
-
-/**
- * Common-share basis group. An A1 voting-rights figure and a recomputed common-only
- * figure share the same denominator kind (보통주): A1 의결권 총수가 DART 보통주 발행수와
- * 같음이 실제 자료로 확인됐다(2026H2 근접 49쌍 중 48 일치, 1건은 빙그레 소각 시점차로
- * A1=보통주 일치). Only a combined-basis (합산) figure stands apart.
- */
-const COMMON_BASIS: ReadonlySet<RatioBasisKind> = new Set(["voting_rights", "common_only"]);
-
-function basisGroup(kind: RatioBasisKind | null): string | null {
-  if (kind === null) return null;
-  return COMMON_BASIS.has(kind) ? "common" : kind;
-}
-
-/**
- * Whether two reported ownership figures may be subtracted. Only figures with
- * equal *known* bases compare; a basis change (or an unknown side against a known
- * one) never produces a numeric delta. A1 voting-rights and recomputed common-only
- * figures share the 보통주 group. Figures from snapshots without any basis
- * info keep the legacy behavior (they cannot be told apart).
- */
-export function sameRatioBasis(
-  current: Pick<FilingEvent, "ratioBasisKind"> | Pick<Holding, "ratioBasisKind">,
-  previous: Pick<FilingEvent, "ratioBasisKind"> | Pick<Holding, "ratioBasisKind">,
-): boolean {
-  const left = figureBasisKind(current);
-  const right = figureBasisKind(previous);
-  if (left === null && right === null) return true;
-  if (left === null || right === null) return false;
-  return basisGroup(left) === basisGroup(right);
-}
-
-/** True when both figures carry a known basis and the basis groups differ: show "basis change", not a delta. */
-export function ratioBasisChanged(
-  current: Pick<FilingEvent, "ratioBasisKind"> | Pick<Holding, "ratioBasisKind">,
-  previous: Pick<FilingEvent, "ratioBasisKind"> | Pick<Holding, "ratioBasisKind">,
-): boolean {
-  const left = figureBasisKind(current);
-  const right = figureBasisKind(previous);
-  return left !== null && right !== null && basisGroup(left) !== basisGroup(right);
-}
-
-/**
- * Whether a preserved filing percentage (`reportedCompanyOwnershipPercent`) uses the
- * combined (보통주+우선주 합산) basis. Unverified A2 figures and preferred-kind rows
- * always quote the combined filing ratio; a common-only figure does so only when its
- * denominator came from a quarterly report rather than the filing itself.
- */
-export function reportedIsCombinedBasis(
-  kind: RatioBasisKind | null | undefined,
-  denReport: string | null | undefined,
-  isPreferredRow: boolean,
-): boolean {
-  if (kind === "unverified") return true;
-  if (isPreferredRow) return true;
-  return kind === "common_only" && denReport != null && denReport !== "A2";
 }
 
 /**
@@ -410,162 +213,6 @@ export function titleFiguresText(
   const ratio = parseDecimal(figure.titleCompanyOwnershipPercent);
   if (qty === null || ratio === null) return null;   // malformed strings never render
   return `${TITLE_FILING_FIGURES[lang]} ${renderAmount(qty)}${lang === "ko" ? "주" : " shares"}·${formatPct(figure.titleCompanyOwnershipPercent, lang)}`;
-}
-
-/** Raw reported events only; corrections, first reports and indirect estimates stay neutral. */
-export function filingChangesForEvents(events: FilingEvent[]): Map<FilingEvent, FilingValueChanges> {
-  const bySecurity = new Map<string, FilingEvent[]>();
-  for (const event of events) {
-    if (!event.stockCode || !DIRECT_EVENT_SOURCES.has(event.source)) continue;
-    const key = `${event.corpCode}:${event.stockCode}`;
-    const filings = bySecurity.get(key) ?? [];
-    filings.push(event);
-    bySecurity.set(key, filings);
-  }
-  const changes = new Map<FilingEvent, FilingValueChanges>();
-  for (const filings of bySecurity.values()) {
-    filings.sort(compareFilingOrder);
-    for (let index = 1; index < filings.length; index++) {
-      const current = filings[index], previous = filings[index - 1];
-      if (current.isCorrectionOrWithdrawal !== false || previous.isCorrectionOrWithdrawal !== false ||
-          current.correctionOf || previous.correctionOf ||
-          current.kind === "new-report" || current.kind === "tracking-reentry") continue;
-      const quantityDelta = reportedDelta(current.quantity, previous.quantity);
-      const exactOwnership = (current.numericKind == null || current.numericKind === "exact") &&
-        (previous.numericKind == null || previous.numericKind === "exact");
-      // Ownership compares only within the same basis kind (보통주만의 비율끼리 등).
-      // A cross-basis pair (e.g. A1 의결권 기준 → A2 합산 기준) shows a basis change instead.
-      const ownershipDelta = exactOwnership && sameRatioBasis(current, previous)
-        ? reportedDelta(current.companyOwnershipPercent, previous.companyOwnershipPercent) : null;
-      changes.set(current, { quantity: deltaDirection(quantityDelta), ownership: deltaDirection(ownershipDelta), quantityDelta, ownershipDelta });
-    }
-  }
-  return changes;
-}
-
-/**
- * Per-event basis-change flags for the same pairs `filingChangesForEvents` walks:
- * true when the current and previous figures carry different known bases.
- */
-export function filingBasisChangesForEvents(events: FilingEvent[]): Map<FilingEvent, boolean> {
-  const bySecurity = new Map<string, FilingEvent[]>();
-  for (const event of events) {
-    if (!event.stockCode || !DIRECT_EVENT_SOURCES.has(event.source)) continue;
-    const key = `${event.corpCode}:${event.stockCode}`;
-    const filings = bySecurity.get(key) ?? [];
-    filings.push(event);
-    bySecurity.set(key, filings);
-  }
-  const changed = new Map<FilingEvent, boolean>();
-  for (const filings of bySecurity.values()) {
-    filings.sort(compareFilingOrder);
-    for (let index = 1; index < filings.length; index++) {
-      const current = filings[index], previous = filings[index - 1];
-      if (current.isCorrectionOrWithdrawal !== false || previous.isCorrectionOrWithdrawal !== false ||
-          current.correctionOf || previous.correctionOf ||
-          current.kind === "new-report" || current.kind === "tracking-reentry") continue;
-      changed.set(current, ratioBasisChanged(current, previous));
-    }
-  }
-  return changed;
-}
-
-function sameReportedValue(left: string | null, right: string | null): boolean {
-  const leftValue = parseDecimal(left);
-  const rightValue = parseDecimal(right);
-  return leftValue !== null && rightValue !== null && compareParsed(leftValue, rightValue) === 0;
-}
-
-/**
- * Compare the table's two reported numbers with the immediately preceding
- * filing for the same security. This describes the reported numbers only;
- * it does not infer trades or compare third-party ownership observations.
- */
-export function filingChangesForHoldings(
-  holdings: Holding[], events: FilingEvent[],
-): Map<Holding, FilingValueChanges> {
-  const latestBySecurity = new Map<string, FilingEvent>();
-  for (const event of events) {
-    if (!event.stockCode || !DIRECT_EVENT_SOURCES.has(event.source)) continue;
-    const key = `${event.corpCode}:${event.stockCode}`;
-    const prior = latestBySecurity.get(key);
-    if (!prior || compareFilingOrder(event, prior) > 0) latestBySecurity.set(key, event);
-  }
-  const eventChanges = filingChangesForEvents(events);
-  const changes = new Map<Holding, FilingValueChanges>();
-  for (const holding of holdings) {
-    if (!DIRECT_HOLDING_EVIDENCE.has(holding.evidence)) continue;
-    // The combined-preferred aggregate has no per-filing event series: never colour it.
-    if (holding.preferredCombined) continue;
-    const current = latestBySecurity.get(`${holding.corpCode}:${holding.stockCode}`);
-    if (!current || current.receiptNo !== holding.receiptNo) continue;
-    // Ratio-adjusted quantities are estimates, not reported figures: never colour them as a trade.
-    if (holding.quantityAdjustment || holding.quantityAssumption) continue;
-    const change = eventChanges.get(current);
-    if (!change) continue;
-    const quantityDelta = sameReportedValue(holding.quantity, current.quantity) ? change.quantityDelta : null;
-    const exactOwnership = (holding.ownershipNumericKind == null || holding.ownershipNumericKind === "exact") &&
-      sameReportedValue(holding.companyOwnershipPercent, current.companyOwnershipPercent);
-    const ownershipDelta = exactOwnership && sameRatioBasis(holding, current) ? change.ownershipDelta : null;
-    const quantity = deltaDirection(quantityDelta), ownership = deltaDirection(ownershipDelta);
-    if (quantity || ownership) changes.set(holding, { quantity, ownership, quantityDelta, ownershipDelta });
-  }
-  return changes;
-}
-
-/** Holdings whose latest filing pair carries different known bases (show "basis change"). */
-export function filingBasisChangesForHoldings(
-  holdings: Holding[], events: FilingEvent[],
-): Map<Holding, boolean> {
-  const latestBySecurity = new Map<string, FilingEvent>();
-  for (const event of events) {
-    if (!event.stockCode || !DIRECT_EVENT_SOURCES.has(event.source)) continue;
-    const key = `${event.corpCode}:${event.stockCode}`;
-    const prior = latestBySecurity.get(key);
-    if (!prior || compareFilingOrder(event, prior) > 0) latestBySecurity.set(key, event);
-  }
-  const eventBasisChanges = filingBasisChangesForEvents(events);
-  const changed = new Map<Holding, boolean>();
-  for (const holding of holdings) {
-    if (!DIRECT_HOLDING_EVIDENCE.has(holding.evidence)) continue;
-    if (holding.preferredCombined) continue;
-    const current = latestBySecurity.get(`${holding.corpCode}:${holding.stockCode}`);
-    if (!current || current.receiptNo !== holding.receiptNo) continue;
-    if (eventBasisChanges.get(current) === true &&
-        sameReportedValue(holding.companyOwnershipPercent, current.companyOwnershipPercent)) {
-      changed.set(holding, true);
-    }
-  }
-  return changed;
-}
-
-/** Year-end list rows carry no receipt (null; the all-zero placeholder of early dry-runs counts as none). */
-export function hasReceiptNo(receiptNo: string | null): receiptNo is string {
-  return receiptNo !== null && !/^0{14}$/.test(receiptNo);
-}
-
-/**
- * True when the reported ownership is a decimal below 5 (rows kept in the list but
- * outside the 5% filing threshold). The 5% tracking rule is company-level and runs on
- * the 보통주 (voting-rights) basis, so the per-class ratios newly attached in this
- * fix (preferred_only·preferred_combined) never read as "below 5%": the same company's
- * common row carries the status separately, and the combined aggregate is outside
- * tracking by construction. All other rows — common rows and year-end preferred rows
- * without a recomputed basis — keep the previous behavior unchanged.
- */
-export function isBelowFivePercent(h: Holding): boolean {
-  if (h.ratioBasisKind === "preferred_only" || h.ratioBasisKind === "preferred_combined") return false;
-  const ownership = parseDecimal(h.companyOwnershipPercent);
-  const threshold = parseDecimal("5");
-  return ownership !== null && threshold !== null && compareParsed(ownership, threshold) < 0;
-}
-
-export function holdingStatus(h: Holding): HoldingStatus {
-  if (h.quantityAssumption && h.quote !== null && h.estimatedValue !== null) return "assumed";
-  if (h.tracking === "below-5-percent") return "exit";
-  if (h.evidence === "unresolved-latest") return "unresolved";
-  if (h.quote === null || h.estimatedValue === null) return "excluded";
-  return "included";
 }
 
 /**
@@ -722,91 +369,12 @@ export function filterHoldings(holdings: Holding[], query: string, quality: Qual
   });
 }
 
-function sortField(h: Holding, sortKey: SortKey): string | null {
-  if (sortKey === "value") return h.estimatedValue;
-  if (sortKey === "weight") return h.portfolioWeightPercent;
-  if (sortKey === "ownership") return h.companyOwnershipPercent;
-  return null;
-}
-
-export function sortHoldings(holdings: Holding[], sortKey: SortKey): Holding[] {
-  return [...holdings].sort((a, b) => {
-    if (sortKey === "receipt") return b.receiptDate.localeCompare(a.receiptDate);
-    // Exact decimal ordering; null/invalid strings sort last, never via Number.
-    const pa = parseDecimal(sortField(a, sortKey));
-    const pb = parseDecimal(sortField(b, sortKey));
-    if (pa === null && pb === null) return 0;
-    if (pa === null) return 1;
-    if (pb === null) return -1;
-    return -compareParsed(pa, pb);
-  });
-}
-
-export function topHoldings(holdings: Holding[], limit = 8): Holding[] {
-  return holdings
-    .filter((h) => parseDecimal(h.portfolioWeightPercent) !== null)
-    .sort((a, b) =>
-      -compareParsed(
-        parseDecimal(a.portfolioWeightPercent)!,
-        parseDecimal(b.portfolioWeightPercent)!,
-      ),
-    )
-    .slice(0, limit);
-}
-
-export interface EventRange {
-  from: string;
-  to: string;
-  count: number;
-}
-
-/**
- * A display-only projection in pipeline observation order (basis date,
- * receipt date, receipt number), per security; company fallback for unknown codes.
- * Corrections and withdrawals participate normally in the same order.
- * Keep the original objects/array for the complete disclosure history.
- */
-export function latestFilingsByStock(events: readonly FilingEvent[]): FilingEvent[] {
-  const latest = new Map<string, FilingEvent>();
-  for (const event of events) {
-    const key = event.stockCode ? `stock:${event.stockCode}` : `corp:${event.corpCode}`;
-    const prior = latest.get(key);
-    if (!prior || compareFilingOrder(event, prior) > 0) {
-      latest.set(key, event);
-    }
-  }
-  return [...latest.values()].sort((a, b) => compareFilingOrder(b, a));
-}
-
-/** A later receipt can describe an earlier holding date; this does not change the selected filing. */
-export function isLateFilingWithOlderBasis(event: FilingEvent, holding: Holding | undefined): boolean {
-  return !!(holding?.holdingDate && event.basisDate && event.receiptDate > holding.receiptDate &&
-    event.basisDate < holding.holdingDate);
-}
-
-export function eventRangeOf(events: FilingEvent[]): EventRange | null {
-  if (!events.length) return null;
-  const dates = events.map((e) => e.receiptDate).sort();
-  return { from: dates[0], to: dates[dates.length - 1], count: events.length };
-}
-
 /** Never echo a producer's unknown assumption code. */
 export function quantityAssumptionLabel(code: string, lang: Lang): string {
   if (code === 'rights_offering_not_subscribed') return lang === 'ko'
     ? '증자 뒤 수량 미확인 — 청약하지 않은 것으로 보고 기존 수량으로 평가(확정 비율 보정은 반영)'
     : 'Quantity after rights offering unconfirmed — assumed not subscribed; existing quantity valued (confirmed ratio adjustments applied)';
   return lang === 'ko' ? '수량 가정을 적용해 평가 — 상세 사유 미확인' : 'Valued using a quantity assumption — details unconfirmed';
-}
-
-/** Exact decimal sum for the included assumption subset, never floating-point money. */
-export function assumptionSummary(holdings: Holding[]): { count: number; value: string } {
-  let count = 0, total = '0';
-  for (const holding of holdings) {
-    if (!holding.quantityAssumption || holding.estimatedValue === null) continue;
-    count++;
-    total = reportedDelta(total, reportedDelta('0', holding.estimatedValue))!;
-  }
-  return { count, value: total };
 }
 
 export function quantityAssumptionTitle(code: string, lang: Lang): string {
