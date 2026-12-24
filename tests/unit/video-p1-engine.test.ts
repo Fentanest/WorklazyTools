@@ -502,13 +502,13 @@ test("F7 FPS log parsing, lightweight MP4 probe, and shared runtime URLs work", 
   assert.equal(parseFfmpegFrameRateFromLogs(["  Stream #0:1: Audio: aac, 48000 Hz, stereo, 128 kb/s"]), undefined);
 
   const urls = resolveVideoFfmpegRuntimeUrls("/", "https://example.test", "/ko/tools/video-studio/");
-  assert.equal(urls.primary.singleCoreURL, "https://example.test/vendor/ffmpeg-audio/single/ffmpeg-core.js");
-  assert.equal(urls.primary.singleWasmURL, "https://example.test/vendor/ffmpeg-audio/single/ffmpeg-core.wasm");
-  assert.equal(urls.primary.classWorkerURL, "https://example.test/vendor/ffmpeg-audio/ffmpeg-worker.js");
-  assert.equal(urls.legacy.singleCoreURL, "https://example.test/ko/tools/video-studio/runtime/single/ffmpeg-core.js");
+  assert.equal(urls.singleCoreURL, "https://example.test/vendor/ffmpeg-audio/single/ffmpeg-core.js");
+  assert.equal(urls.singleWasmURL, "https://example.test/vendor/ffmpeg-audio/single/ffmpeg-core.wasm");
+  assert.equal(urls.classWorkerURL, "https://example.test/vendor/ffmpeg-audio/ffmpeg-worker.js");
+  assert.equal(urls.baseURL, "https://example.test/vendor/ffmpeg-audio/");
   assert.equal(
-    resolveVideoFfmpegRuntimeUrls("/", "https://example.test", "/en/tools/video-studio/").legacy.singleCoreURL,
-    "https://example.test/en/tools/video-studio/runtime/single/ffmpeg-core.js",
+    resolveVideoFfmpegRuntimeUrls("/", "https://example.test", "/en/tools/video-studio/").singleCoreURL,
+    "https://example.test/vendor/ffmpeg-audio/single/ffmpeg-core.js",
   );
 
   const fixtureDir = mkdtempSync(join(tmpdir(), "video-p1-engine-"));

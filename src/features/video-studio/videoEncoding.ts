@@ -42,6 +42,209 @@ export function parseFfmpegFrameRateFromLogs(lines: readonly string[]): number |
   return undefined;
 }
 
+export interface FfmpegVideoStreamInfo {
+  codec: string;
+  profile?: string;
+  pixelFormat?: string;
+  width: number;
+  height: number;
+  frameRate?: number;
+}
+
+export interface FfmpegAudioStreamInfo {
+  codec: string;
+  profile?: string;
+  sampleRate?: number;
+  channels?: number;
+  channelLayout?: string;
+}
+
+export interface FfmpegInputStreamInfo {
+  video?: FfmpegVideoStreamInfo;
+  audio?: FfmpegAudioStreamInfo;
+}
+
+export interface ConcatAudioNormalizationAnalysis {
+  anyHasAudio: boolean;
+  hasSilentInput: boolean;
+  hasMismatchedAudio: boolean;
+  requiresNormalization: boolean;
+}
+
+const CHANNEL_COUNTS_BY_LAYOUT: Record<string, number> = {
+  mono: 1,
+  stereo: 2,
+  "2.1": 3,
+  "3.0": 3,
+  "4.0": 4,
+  quad: 4,
+  "5.0": 5,
+  "5.1": 6,
+  "5.1(side)": 6,
+  "5.1(back)": 6,
+  "6.1": 7,
+  "7.1": 8,
+};
+
+export function parseFfmpegInputStreamInfo(lines: readonly string[]): FfmpegInputStreamInfo {
+  const result: FfmpegInputStreamInfo = {};
+  for (const line of lines) {
+    if (!result.video && /Video:/i.test(line)) {
+      const codecMatch = line.match(/Video:\s*([A-Za-z0-9_+-]+)(?:\s*\(([^)]*)\))?/i);
+      if (codecMatch) {
+        const dimensions = line.match(/(\d{2,5})x(\d{2,5})/);
+        if (dimensions) {
+          const beforeDimensions = line.slice(0, dimensions.index ?? 0);
+          const pixelMatch = beforeDimensions.match(/\b(yuvj?[a-z0-9_]+|nv\d+[a-z0-9_]*|p010[a-z0-9_]*|p016[a-z0-9_]*|rgb[a-z0-9_]*|bgr[a-z0-9_]*|gray[a-z0-9_]*)\b/i);
+          result.video = {
+            codec: codecMatch[1].toLowerCase(),
+            ...(codecMatch[2] ? { profile: codecMatch[2].trim() } : {}),
+            ...(pixelMatch ? { pixelFormat: pixelMatch[1].toLowerCase() } : {}),
+            width: Number(dimensions[1]),
+            height: Number(dimensions[2]),
+            ...(parseFfmpegFrameRateFromLogs([line]) !== undefined ? { frameRate: parseFfmpegFrameRateFromLogs([line]) } : {}),
+          };
+        }
+      }
+      continue;
+    }
+    if (!result.audio && /Audio:/i.test(line)) {
+      const codecMatch = line.match(/Audio:\s*([A-Za-z0-9_+-]+)(?:\s*\(([^)]*)\))?/i);
+      if (!codecMatch) continue;
+      const sampleRateMatch = line.match(/(\d+)\s*Hz/i);
+      const layoutMatch = line.match(/,\s*(\d+)\s*Hz,\s*([^,]+)/i);
+      const layout = layoutMatch ? layoutMatch[2].trim().replace(/\s+/g, " ") : undefined;
+      const channelsMatch = layout ? layout.match(/(\d+)\s*channels?/i) : null;
+      const channelCount = channelsMatch ? Number(channelsMatch[1]) : layout ? CHANNEL_COUNTS_BY_LAYOUT[layout.toLowerCase()] : undefined;
+      result.audio = {
+        codec: codecMatch[1].toLowerCase(),
+        ...(codecMatch[2] ? { profile: codecMatch[2].trim() } : {}),
+        ...(sampleRateMatch ? { sampleRate: Number(sampleRateMatch[1]) } : {}),
+        ...(Number.isFinite(channelCount) && (channelCount ?? 0) > 0 ? { channels: channelCount } : {}),
+        ...(layout ? { channelLayout: layout } : {}),
+      };
+    }
+  }
+  return result;
+}
+
+export function analyzeConcatAudioNormalization(streams: readonly FfmpegInputStreamInfo[]): ConcatAudioNormalizationAnalysis {
+  const audioStreams = streams.map((stream) => stream.audio).filter((audio): audio is FfmpegAudioStreamInfo => Boolean(audio));
+  const anyHasAudio = audioStreams.length > 0;
+  const hasSilentInput = anyHasAudio && audioStreams.length < streams.length;
+  let hasMismatchedAudio = false;
+  if (audioStreams.length > 0) {
+    const first = audioStreams[0];
+    if (!(first.sampleRate && first.sampleRate > 0) || !(first.channels && first.channels > 0)) hasMismatchedAudio = true;
+    for (const audio of audioStreams.slice(1)) {
+      if (
+        !(audio.sampleRate && audio.sampleRate > 0)
+        || !(audio.channels && audio.channels > 0)
+        || audio.codec !== first.codec
+        || audio.sampleRate !== first.sampleRate
+        || audio.channels !== first.channels
+      ) {
+        hasMismatchedAudio = true;
+      }
+    }
+  }
+  return {
+    anyHasAudio,
+    hasSilentInput,
+    hasMismatchedAudio,
+    requiresNormalization: anyHasAudio && (hasSilentInput || hasMismatchedAudio),
+  };
+}
+
+export interface CopyConcatMp4VideoSignature {
+  codec: string;
+  sampleEntry: string;
+  width: number;
+  height: number;
+  avcC?: string;
+  hvcC?: string;
+}
+
+export interface CopyConcatVideoStreamDescriptor {
+  streamInfo: FfmpegInputStreamInfo;
+  mp4Signature?: CopyConcatMp4VideoSignature | null;
+  parameterSetSignature?: string;
+}
+
+export function extractVideoParameterSetSignature(lines: readonly string[]): string | undefined {
+  const signatureLines: string[] = [];
+  let collecting = false;
+  for (const rawLine of lines) {
+    const prefixed = rawLine.match(/^\[[^\]]*\]\s?(.*)$/);
+    const content = (prefixed ? prefixed[1] : rawLine).replace(/\s+$/, "");
+    const trimmed = content.trim();
+    if (!trimmed) continue;
+    if (/^[A-Za-z][A-Za-z0-9 /_-]*$/.test(trimmed)) {
+      collecting = trimmed === "Video Parameter Set"
+        || trimmed === "Sequence Parameter Set"
+        || trimmed === "Picture Parameter Set";
+      if (collecting) signatureLines.push(trimmed);
+      continue;
+    }
+    if (collecting) signatureLines.push(trimmed.replace(/\s+/g, " "));
+  }
+  return signatureLines.length ? signatureLines.join("\n") : undefined;
+}
+
+export function areCopyConcatVideoStreamsCompatible(streams: readonly CopyConcatVideoStreamDescriptor[]) {
+  if (streams.length <= 1) return true;
+  const first = streams[0];
+  const firstVideo = first.streamInfo.video;
+  if (!firstVideo) return false;
+  for (const descriptor of streams.slice(1)) {
+    const video = descriptor.streamInfo.video;
+    if (!video) return false;
+    if (
+      video.codec !== firstVideo.codec
+      || (video.profile ?? "") !== (firstVideo.profile ?? "")
+      || (video.pixelFormat ?? "") !== (firstVideo.pixelFormat ?? "")
+      || video.width !== firstVideo.width
+      || video.height !== firstVideo.height
+    ) {
+      return false;
+    }
+  }
+  const mp4Signatures = streams.map((descriptor) => descriptor.mp4Signature);
+  if (mp4Signatures.every((signature): signature is CopyConcatMp4VideoSignature => Boolean(signature))) {
+    const base = mp4Signatures[0];
+    for (const signature of mp4Signatures.slice(1)) {
+      if (
+        signature.codec !== base.codec
+        || signature.sampleEntry !== base.sampleEntry
+        || signature.width !== base.width
+        || signature.height !== base.height
+        || (signature.avcC ?? "") !== (base.avcC ?? "")
+        || (signature.hvcC ?? "") !== (base.hvcC ?? "")
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (firstVideo.codec === "hevc" || firstVideo.codec === "h264") {
+    const baseParameterSet = first.parameterSetSignature;
+    if (!baseParameterSet) return false;
+    for (const descriptor of streams.slice(1)) {
+      if (!descriptor.parameterSetSignature || descriptor.parameterSetSignature !== baseParameterSet) return false;
+    }
+  }
+  return true;
+}
+
+export function createSilentAudioInputArguments(durationSeconds: number) {
+  const duration = Math.max(0.001, Number.isFinite(durationSeconds) ? durationSeconds : 0.001);
+  return [
+    "-f", "lavfi",
+    "-t", duration.toFixed(6),
+    "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+  ];
+}
+
 export function resolveSmartVideoBitrateMbps(
   preset: VideoSmartBitratePreset,
   width: number,
@@ -339,6 +542,7 @@ export function appendVideoEncodeAudioArguments(
   input: { start: number; end: number; duration: number },
   normalizeForConcat = false,
   concatFormat?: VideoConcatSegmentFormat,
+  audioInputLabel = "0:a:0?",
 ) {
   if (task.audioMode === "remove") {
     args.push("-an");
@@ -359,7 +563,7 @@ export function appendVideoEncodeAudioArguments(
       args.push(...VIDEO_MASK_AUDIO_COPY_ARGS);
       return;
     }
-    args.push("-map", "0:a:0?");
+    args.push("-map", audioInputLabel);
     if (format.audioCodec === "pcm_s16le") args.push("-af", "aresample=48000:async=1:first_pts=0");
     args.push(...createConcatSegmentAudioEncoderArguments(format, task));
     return;
@@ -371,7 +575,7 @@ export function appendVideoEncodeAudioArguments(
     ? "aresample=async=1:first_pts=0"
     : `aresample=${sampleRate}:async=1:first_pts=0`;
   args.push(
-    "-map", "0:a:0?",
+    "-map", audioInputLabel,
     "-af", aresample,
     "-c:a", audioCodec === "opus" ? "libopus" : "aac",
     "-b:a", audioBitrate,

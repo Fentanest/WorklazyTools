@@ -1,6 +1,27 @@
 import { createFile, type ISOFile, type MP4BoxBuffer, type Movie, type Sample, type Track } from "mp4box";
 import { parsedVideoTrackFrameRate } from "./videoWebCodecs.ts";
 
+export interface Mp4VideoTrackSignature {
+  codec: string;
+  sampleEntry: string;
+  width: number;
+  height: number;
+  avcC?: string;
+  hvcC?: string;
+}
+
+interface SampleEntryBoxes {
+  type?: string;
+  avcC?: BoxPosition;
+  hvcC?: BoxPosition;
+}
+
+interface BoxPosition {
+  start?: number;
+  size?: number;
+  hdr_size?: number;
+}
+
 export interface LightweightMp4Metadata {
   duration: number;
   width: number;
@@ -88,6 +109,69 @@ export async function probeMp4MetadataLightweight(
   }
 }
 
+export async function probeMp4VideoTrackSignature(
+  file: File,
+  signal?: AbortSignal,
+): Promise<Mp4VideoTrackSignature | null> {
+  if (!file.size || !isMp4FamilyName(file.name)) return null;
+  try {
+    throwIfAborted(signal);
+    const parser = createFile(false) as ISOFile<unknown, unknown>;
+    let info: Movie | undefined;
+    let parserFailed = false;
+    parser.onReady = (movie) => { info = movie; };
+    parser.onError = () => { parserFailed = true; };
+    let offset = 0;
+    while (!info && offset < file.size) {
+      throwIfAborted(signal);
+      const end = Math.min(file.size, offset + LIGHTWEIGHT_PROBE_CHUNK_BYTES);
+      const buffer = await readSlice(file, offset, end, signal) as MP4BoxBuffer;
+      buffer.fileStart = offset;
+      const nextOffset = parser.appendBuffer(buffer, end === file.size);
+      if (parserFailed && !info) break;
+      offset = Number.isFinite(nextOffset) && nextOffset > offset ? Math.min(file.size, nextOffset) : end;
+    }
+    if (!info) {
+      parser.flush();
+      if (!info) return null;
+    }
+    const videoTrack = info.videoTracks?.[0];
+    if (!videoTrack) return null;
+    const videoInfo = (videoTrack as unknown as { video?: VideoInfoLike }).video;
+    const width = Number(videoInfo?.width ?? videoTrack.track_width ?? 0);
+    const height = Number(videoInfo?.height ?? videoTrack.track_height ?? 0);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+    const sampleEntry = safeTrackSamples(parser, videoTrack)[0]?.description as SampleEntryBoxes | undefined;
+    if (!sampleEntry?.type) return null;
+    const trackCodec = videoTrack.codec ?? "";
+    const codec = trackCodec.startsWith("avc1") || trackCodec.startsWith("avc3")
+      ? "h264"
+      : trackCodec.startsWith("hvc1") || trackCodec.startsWith("hev1") || trackCodec.startsWith("dvh1") || trackCodec.startsWith("dvhe")
+        ? "hevc"
+        : trackCodec;
+    let avcC: string | undefined;
+    let hvcC: string | undefined;
+    if (codec === "h264") {
+      if (!sampleEntry.avcC) return null;
+      avcC = bytesToHex(await readMp4BoxPayload(file, sampleEntry.avcC, signal));
+    } else if (codec === "hevc") {
+      if (!sampleEntry.hvcC) return null;
+      hvcC = bytesToHex(await readMp4BoxPayload(file, sampleEntry.hvcC, signal));
+    }
+    return {
+      codec,
+      sampleEntry: sampleEntry.type,
+      width,
+      height,
+      ...(avcC ? { avcC } : {}),
+      ...(hvcC ? { hvcC } : {}),
+    };
+  } catch (error) {
+    if (isAbortError(error)) throw error;
+    return null;
+  }
+}
+
 export function parseRotationFromMatrix(matrix: ArrayLike<number> | undefined): 0 | 90 | 180 | 270 {
   if (!matrix || matrix.length < 2) return 0;
   const a = Number(matrix[0]);
@@ -118,6 +202,22 @@ function safeMediaTimeOffsetSeconds(track: Track) {
 function isMp4FamilyName(name: string) {
   const extension = name.split(".").pop()?.toLowerCase();
   return extension === "mp4" || extension === "mov" || extension === "m4v";
+}
+
+async function readMp4BoxPayload(file: File, box: BoxPosition, signal?: AbortSignal) {
+  const start = box.start;
+  const size = box.size;
+  const headerSize = box.hdr_size ?? 8;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(size) || start! < 0 || size! <= headerSize || start! + size! > file.size) {
+    throw new Error("Unavailable MP4 box payload");
+  }
+  return new Uint8Array(await readSlice(file, start! + headerSize, start! + size!, signal));
+}
+
+function bytesToHex(bytes: Uint8Array) {
+  let output = "";
+  for (const byte of bytes) output += byte.toString(16).padStart(2, "0");
+  return output;
 }
 
 async function readSlice(file: File, start: number, end: number, signal?: AbortSignal) {

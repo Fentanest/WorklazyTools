@@ -2341,7 +2341,6 @@
         "progressWithEta": "{{p0}}… {{p1}}%{{p2}}",
         "jobTask": "[{{p0}}] {{p1}}",
         "loadingTheVideoEngineTheFirstRunMay": "Preparing video processing… (the first time may take a little longer)",
-        "multiThreadStartupFailedSwitchingToCompatibilityMode": "Multi-thread processing is unavailable; switching to compatibility mode…",
         "engineReadyPreparingGroupOutputs": "{{p0}} processing ready · preparing group results…",
         "preparing": "{{p0}}… preparing",
         "resultReadyCheckingTheNextJob": "{{p0}}/{{p1}} result ready · checking the next job…",
@@ -2393,7 +2392,6 @@
         "theInputFormatOrCodecMayNotBe": "The selected video format or compression could not be processed. Choose different output settings or convert the source to MP4, MOV, or WebM and try again.",
         "sec": "{{p0}} sec",
         "minSec": "{{p0}} min {{p1}} sec",
-        "engineMultiThreaded": "multi-threaded",
         "engineSingleThreaded": "single-thread compatibility",
         "thereIsNotEnoughBrowserStorageForThisResult": "There is not enough browser storage to keep this completed result safely. Shorten the output range, lower the resolution, or clear unneeded browser data and try again.",
         "checkingSourceForDirectCopy": "Checking source {{p0}}/{{p1}} for lossless copying…",
@@ -2405,7 +2403,10 @@
         "savingCompletedVideoProgressively": "Saving the completed video as it is produced…",
         "finalizingCompletedVideo": "Finalizing the completed video…",
         "preparingAudioForVideo": "Preparing the audio for the video first…",
-        "audioReadyForVideo": "Audio ready · processing the picture…"
+        "audioReadyForVideo": "Audio ready · processing the picture…",
+        "incompatibleCopyConcatVideoStreams": "Videos with different codec or encoding settings cannot be joined by copying the originals. Change the video codec to H.264 re-encoding in the quality settings.",
+        "hevcEncodeIsNotAvailableInBrowserCompatibilityEncoding": "HEVC encoding is not supported in browser compatibility encoding. Use hardware-accelerated encoding with a smart or target bitrate in MP4 format, or choose H.264.",
+        "unableToLoadVideoEngine": "Could not load the video processing engine. Refresh the browser or try again in another browser."
       },
       "videoWorkerClient": {
         "videoMetadataInspectionWasCanceled": "Reading video details was canceled.",
@@ -2595,7 +2596,9 @@
         "smartStandardRecommendedGpu": "Smart standard · Recommended · GPU",
         "smartHighQualityGpu": "Smart high quality · GPU",
         "smartCompactSizeGpu": "Smart compact size · GPU",
-        "wavLossless": "WAV · Lossless"
+        "wavLossless": "WAV · Lossless",
+        "incompatibleCopyConcatVideoStreams": "Videos with different codec or encoding settings cannot be joined by copying the originals. Change the video codec to H.264 re-encoding in the quality settings.",
+        "hevcFfmpegEncodeBlocked": "HEVC encoding is not supported in browser compatibility encoding. Use hardware-accelerated encoding with a smart or target bitrate in MP4 format, or choose H.264."
       },
       "VideoEditModeControls": {
         "editPurposeLabel": "Edit purpose",
@@ -2673,7 +2676,8 @@
         "segmentListLabel": "Segment list",
         "segmentCount": "Segment {{p0}}",
         "selectChip": "Select segment {{p0}}",
-        "removeChip": "Remove segment {{p0}}"
+        "removeChip": "Remove segment {{p0}}",
+        "shortcutHint": "Shortcuts: Space play · ←/→ frame · I/O bounds · S split · Del delete · Ctrl+Z undo · +/- zoom"
       }
     },
     "page": {

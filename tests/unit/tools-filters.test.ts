@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { normalizeToolsSearch, safeAnalyticsPage, toolFilterValues } from "../../src/app/publicService.ts";
 import { stripSiteBasePath } from "../../src/app/siteBasePath.ts";
-test("R9 accepts all 512 fixed filter combinations, with fixed order and query-free analytics", () => {
+const combinations = (1 + toolFilterValues.category.length) * (1 + toolFilterValues.from.length) * (1 + toolFilterValues.do.length);
+test(`R9 accepts all ${combinations} fixed filter combinations, with fixed order and query-free analytics`, () => {
   for (const category of ["", ...toolFilterValues.category]) for (const from of ["", ...toolFilterValues.from]) for (const action of ["", ...toolFilterValues.do]) {
     const params = new URLSearchParams();
     if (action) params.set("do", action); if (from) params.set("from", from); if (category) params.set("category", category);

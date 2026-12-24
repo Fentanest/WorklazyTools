@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { matchTools, normalizeSearchText } from "../../src/app/toolSearch.ts";
 import { tools as registry, toolCategories } from "../../src/app/toolRegistry.ts";
 import { fileAccepts } from "../../src/app/fileAccepts.ts";
+import { VIDEO_STUDIO_PUBLIC } from "../../src/app/publicService.ts";
 
 const catalog = (language: string) => {
   const locale = JSON.parse(readFileSync(new URL(`../../src/locales/${language}/tools.json`, import.meta.url), "utf8"));
@@ -118,13 +119,14 @@ test("receiver IDs are valid and belong to the advertised tool; no accepts dupli
     assert.ok(tool.entryPoints.includes(tool.path));
     assert.ok(Array.isArray(tool.actions));
     for (const id of tool.receiverIds) {
+      const toolPath = tool.path.replace(/\/+$/, "");
       assert.ok(id in fileAccepts, `${tool.id}: ${id}`);
-      assert.ok(fileAccepts[id].paths.some((path) => path === tool.path || path.startsWith(`${tool.path}/`)));
+      assert.ok(fileAccepts[id].paths.some((path) => path === toolPath || path.startsWith(`${toolPath}/`)));
       assert.equal(seen.has(id), false, `${id} has one catalog owner`);
       seen.add(id);
     }
   }
-  assert.deepEqual([...seen].sort(), Object.keys(fileAccepts).sort());
+  assert.deepEqual([...seen].sort(), Object.keys(fileAccepts).filter((id) => VIDEO_STUDIO_PUBLIC || id !== "video-studio").sort());
 });
 
 test("matcher consumes caller-localized tagline, scenario labels and synonyms without mutation", () => {

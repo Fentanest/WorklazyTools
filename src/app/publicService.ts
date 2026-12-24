@@ -54,7 +54,7 @@ const ordinaryPages = new Set(["/", "/tools", "/about", "/changelog", "/privacy"
 const workspacePages = new Set(["/tools/office-editor/app", "/tools/excel-merger/xls-preserve", "/tools/document-compare/page-view"]);
 export const toolFilterValues = {
   category: ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"],
-  from: ["pdf", "image", "spreadsheet", "document", "hwp", "text", "audio"],
+  from: ["pdf", "image", "spreadsheet", "document", "hwp", "text", "audio", ...(VIDEO_STUDIO_PUBLIC ? (["video"] as const) : [])],
   do: ["cut", "merge", "convert", "clean", "compare", "protect", "create"],
 } as const;
 

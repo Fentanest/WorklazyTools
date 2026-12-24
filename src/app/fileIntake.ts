@@ -10,6 +10,7 @@ const textFiles = fileAccepts["text-tools"].extensions as readonly string[];
 const formattedCodeFiles = fileAccepts["text-formatter"].extensions as readonly string[];
 const codeFiles = (fileAccepts["text-compare"].extensions as readonly string[]).filter(ext => !textFiles.includes(ext));
 const audioFiles = fileAccepts["audio-studio"].extensions as readonly string[];
+const videoFiles = fileAccepts["video-studio"].extensions as readonly string[];
 const zipFiles = fileAccepts["folder-compare"].extensions as readonly string[];
 const office = ["docx", "doc", "odt", "pptx", "ppt", "odp", "ods", "xlsx", "xls"];
 const extension = (file: File) => file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
@@ -30,7 +31,7 @@ export async function classifyFile(file: File): Promise<{ file: File; kind: File
   const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : images.includes(ext) ? "image"
     : [...office, ...fileAccepts["document-compare"].extensions, ...fileAccepts["hwp-editor"].extensions].includes(ext) ? "office"
     : textFiles.includes(ext) ? "text" : codeFiles.includes(ext) ? "code" : audioFiles.includes(ext) ? "audio" : zipFiles.includes(ext) ? "archive"
-    : /^(mp4|webm|mov|avi|mkv|m4v|mpeg|mpg|ogv)$/.test(ext) ? "video" : "other";
+    : videoFiles.includes(ext) || /^(mpeg|mpg|ogv)$/.test(ext) ? "video" : "other";
   return { file, kind };
 }
 function candidate(receiverId: ReceiverId, files: File[], extra: Partial<IntakeCandidate> = {}): IntakeCandidate {
@@ -69,6 +70,8 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     if (files.length === 1) candidates.push(candidate("audio-studio", files));
   } else if (kind === "archive") {
     if (files.length === 2) candidates.push(candidate("folder-compare", files, { roles: ["before", "after"] }));
+  } else if (kind === "video") {
+    if (files.every(file => videoFiles.includes(extension(file)))) candidates.push(candidate("video-studio", files));
   } else if (kind === "image") {
     candidates.push(candidate(files.length === 1 ? "image-edit" : "image-batch", files, { tab: files.length === 1 ? "edit" : "batch" }), candidate("image-privacy", files));
     if (files.length === 1) { candidates.push(candidate("image-batch", files, { tab: "batch" })); hint = "image"; }

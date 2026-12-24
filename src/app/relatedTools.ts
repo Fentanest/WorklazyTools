@@ -42,7 +42,7 @@ export const RELATED_TOOLS: Record<string, string[]> = {
   "/tools/video-studio/trim": ["/tools/video-studio/merge", "/tools/video-studio/extract-audio", "/tools/audio-studio/trim"],
   "/tools/video-studio/merge": ["/tools/video-studio/trim", "/tools/video-studio/extract-audio", "/tools/audio-studio"],
   "/tools/video-studio/extract-audio": ["/tools/video-studio/trim", "/tools/audio-studio/trim", "/tools/audio-studio"],
-  "/tools/audio-studio": ["/tools/audio-studio/trim", "/tools/image-studio", "/tools/image-studio/resize"],
+  "/tools/audio-studio": ["/tools/audio-studio/trim", "/tools/image-studio", "/tools/video-studio"],
   "/tools/audio-studio/trim": ["/tools/audio-studio", "/tools/image-studio", "/tools/image-studio/resize"],
   "/tools/image-studio": ["/tools/image-privacy", "/tools/pdf-converter/image-to-pdf", "/tools/document-redactor"],
   "/tools/image-studio/resize": ["/tools/image-studio", "/tools/image-studio/mosaic", "/tools/image-studio/watermark"],

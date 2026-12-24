@@ -22,21 +22,11 @@ worker.onmessage = async (event: MessageEvent<{ file: File; language?: "ko" | "e
     const file = event.data.file;
     if (!(file instanceof File) || !file.size) throw new Error(featureMessage(language, "video.messages.videoProbe.unableToReadTheVideoFile"));
     worker.postMessage({ type: "progress", message: featureMessage(language, "video.messages.videoProbe.browserPreviewIsUnavailableInspectingVideoMetadataDirectly") });
-    try {
-      await ffmpeg.load({
-        coreURL: runtimeUrls.primary.singleCoreURL,
-        wasmURL: runtimeUrls.primary.singleWasmURL,
-        classWorkerURL: runtimeUrls.primary.classWorkerURL,
-      });
-    } catch {
-      ffmpeg.terminate();
-      ffmpeg = createFfmpeg();
-      await ffmpeg.load({
-        coreURL: runtimeUrls.legacy.singleCoreURL,
-        wasmURL: runtimeUrls.legacy.singleWasmURL,
-        classWorkerURL: runtimeUrls.legacy.classWorkerURL,
-      });
-    }
+    await ffmpeg.load({
+      coreURL: runtimeUrls.singleCoreURL,
+      wasmURL: runtimeUrls.singleWasmURL,
+      classWorkerURL: runtimeUrls.classWorkerURL,
+    });
     await ffmpeg.createDir(mountPoint);
     const extension = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "").toLowerCase() || "video";
     const sourceName = `source.${extension}`;

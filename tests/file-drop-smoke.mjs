@@ -7,11 +7,13 @@ import { chromium } from "playwright";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { PDFDocument } from "pdf-lib";
+import { VIDEO_STUDIO_PUBLIC } from "../src/app/publicServiceConfig.mjs";
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
 import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
 let output;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jP1sAAAAASUVORK5CYII=", "base64");
+const VIDEO_MP4_BASE64 = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMsbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAAMgAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAld0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAAMgAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAADIAAAAAAABAAAAAAHPbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAACABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABem1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATpzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2Mi4xMS4xMDAgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwAraCjfkwEQAAAMABAAAAwBQPEiagAEABWjOAlyAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAZoAAAAAAAAAAGHN0dHMAAAAAAAAAAQAAAAIAAAQAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAIAAAABAAAAHHN0c3oAAAAAAAAAAAAAAAIAAAKGAAAACgAAABRzdGNvAAAAAAAAAAEAAANcAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2Mi4zLjEwMAAAAAhmcmVlAAACmG1kYXQAAAJGBgX//0LcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY1IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyNSAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTEgZGVibG9jaz0wOjA6MCBhbmFseXNlPTA6MCBtZT1kaWEgc3VibWU9MCBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MCA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9MyBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0xMCBzY2VuZWN1dD0wIGludHJhX3JlZnJlc2g9MCByYz1jcmYgbWJ0cmVlPTAgY3JmPTM1LjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MACAAAAAOGWIhDomKAAINMnJycnJycnJyddddddddddddddddddddddddddddddddddddddddddddddddddeAAAABkGaID6B7A==";
 const payload = (name, buffer, mimeType = "application/octet-stream") => ({ name, buffer: Buffer.from(buffer), mimeType });
 export async function dropFiles(page, files) {
   await page.evaluate(items => {
@@ -119,11 +121,33 @@ async function runDropSmoke() {
     await test("51 files refused; video/unknown browse; append/remove recompute rules; clipboard image",async()=>{
       const {context,page}=await home(env);try{
         await dropFiles(page,Array.from({length:51},(_,i)=>payload(`f${i}.csv`,"a\n1")));assert.ok((await page.locator('[role="alert"]').innerText()).includes("50"));assert.equal(await page.locator('[data-receiver]').count(),0);
-        await dropFiles(page,[payload("movie.mp4","video"),payload("other.bin","unknown")]);assert.equal(await page.locator('.home-drop-actions a').count(),2);assert.ok((await page.locator('[data-intake-kind="video"]').innerText()).includes("현재 제공하지"));
+        await dropFiles(page,[payload("movie.mp4","video"),payload("other.bin","unknown")]);
+        assert.equal(await page.locator('[data-receiver="video-studio"]').count(),VIDEO_STUDIO_PUBLIC?1:0);
+        assert.equal(await page.locator('[data-intake-kind="video"] .home-drop-actions a').count(),VIDEO_STUDIO_PUBLIC?0:1);
+        assert.equal(await page.locator('.home-drop-actions a').count(),VIDEO_STUDIO_PUBLIC?1:2);
         await page.locator('.home-drop-summary button').click();await dropFiles(page,[xlsx]);await page.locator('input[type="file"]').setInputFiles([payload("next.csv","name\nA")]);await page.locator('[data-receiver="excel-merger"]').waitFor();
         await page.getByRole("button",{name:"next.csv 제거",exact:true}).click();assert.equal(await page.locator('[data-receiver="office"]').count(),1);
         await page.locator('.home-drop-summary button').click();
         await page.evaluate(bytes=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],"pasted.png",{type:"image/png"}));document.body.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:dt}));},[...png]);await page.locator('[data-receiver="image-edit"]').waitFor();
+      }finally{await context.close();}
+    });
+    if (VIDEO_STUDIO_PUBLIC) await test("home drop → video studio receives every dropped video",async()=>{
+      const {context,page,requests,errors}=await home(env);try{
+        const first=payload("home-dropped-video.mp4",Buffer.from(VIDEO_MP4_BASE64,"base64"),"video/mp4");
+        const second=payload("home-dropped-second.mp4",Buffer.from(VIDEO_MP4_BASE64,"base64"),"video/mp4");
+        await dropFiles(page,[first,second]);
+        const receiver=page.locator('[data-receiver="video-studio"]');
+        await receiver.waitFor({timeout:15000});
+        const start=requests.length;
+        await receiver.click();
+        await page.waitForURL(/\/tools\/video-studio/);
+        await page.locator('.video-studio-page').waitFor();
+        await page.waitForFunction((names)=>names.every(name=>(document.querySelector('.video-studio-page')?.textContent??'').includes(name)),[first.name,second.name],{timeout:30000});
+        const shown=await page.locator('.video-studio-page').innerText();
+        assert.ok(shown.includes(first.name)&&shown.includes(second.name),`video studio did not show both dropped files: ${shown.slice(0,400)}`);
+        assert.deepEqual(errors,[]);
+        const leaked=requests.slice(start).filter(request=>JSON.stringify(request).includes(first.name)||JSON.stringify(request).includes(second.name));
+        assert.deepEqual(leaked,[]);
       }finally{await context.close();}
     });
     await test("Office uses persistent handoff and file-free URL",async()=>{

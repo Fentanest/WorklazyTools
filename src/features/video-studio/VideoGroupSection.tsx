@@ -309,16 +309,22 @@ export const VideoGroupSection = memo(function VideoGroupSection({
                     onProbeItem(item.id);
                     return;
                   }
+                  const loadedWidth = event.currentTarget.videoWidth;
+                  const loadedHeight = event.currentTarget.videoHeight;
                   onUpdateItem(item.id, {
                     duration,
-                    width: event.currentTarget.videoWidth,
-                    height: event.currentTarget.videoHeight,
+                    width: loadedWidth > 0 ? loadedWidth : item.width,
+                    height: loadedHeight > 0 ? loadedHeight : item.height,
                     ...(item.end > item.start ? {} : { end: duration }),
                     metadataSource: "browser",
                     probing: false,
                     metadataError: undefined,
                   });
                   if (activeItem.id === item.id) updatePlayhead(event.currentTarget.currentTime);
+                  if (loadedWidth <= 0 || loadedHeight <= 0) {
+                    onProbeItem(item.id, true);
+                    return;
+                  }
                   if (!(item.frameRate && item.frameRate > 0)) onProbeItem(item.id, true);
                 }}
                 onError={() => onProbeItem(item.id)}

@@ -116,6 +116,135 @@ export function selectVideoStreamSamples(
   };
 }
 
+const MAX_NORMAL_FRAME_DURATION_SECONDS = 0.25;
+const MAX_NORMAL_BFRAME_REORDER_FRAMES = 16;
+
+export interface VideoStreamSegmentTiming {
+  videoOriginDecodeSeconds: number;
+  audioOriginSeconds: number;
+  audioEndLimitSeconds: number;
+  videoDurationSeconds: number;
+}
+
+export function resolveStreamCopySegmentTiming(
+  video: VideoStreamSampleSelection,
+  videoMediaTimeOffsetSeconds: number,
+  requestedEndSeconds: number,
+): VideoStreamSegmentTiming {
+  const durations: number[] = [];
+  for (const sample of video.samples) {
+    const sampleDuration = sample.duration / sample.timescale;
+    if (Number.isFinite(sampleDuration) && sampleDuration > 0) {
+      durations.push(sampleDuration);
+    }
+  }
+  const recentDurations = durations.slice(-30).sort((left, right) => left - right);
+  const medianFrameDuration = recentDurations.length
+    ? recentDurations[Math.floor(recentDurations.length / 2)]
+    : 0;
+  const normalFrameDuration = medianFrameDuration > 0 && medianFrameDuration <= MAX_NORMAL_FRAME_DURATION_SECONDS
+    ? medianFrameDuration
+    : 0;
+  const maxNormalSampleDuration = normalFrameDuration > 0
+    ? Math.min(MAX_NORMAL_FRAME_DURATION_SECONDS, normalFrameDuration * 2.5)
+    : 0;
+
+  let maxPresentationEndSeconds = video.snappedPresentationSeconds;
+  for (const sample of video.samples) {
+    const decode = sample.dts / sample.timescale - videoMediaTimeOffsetSeconds;
+    const presentation = sample.cts / sample.timescale - videoMediaTimeOffsetSeconds;
+    const sampleDuration = sample.duration / sample.timescale;
+    const presentationDuration = presentation > decode + 1e-6
+      && normalFrameDuration > 0
+      && sampleDuration > maxNormalSampleDuration + 1e-6
+      ? normalFrameDuration
+      : sampleDuration;
+    const sampleEnd = presentation + presentationDuration;
+    if (sampleEnd > maxPresentationEndSeconds) maxPresentationEndSeconds = sampleEnd;
+  }
+  const lastVideoSample = video.samples[video.samples.length - 1];
+  const lastVideoDecodeOffsetSeconds = Math.max(
+    0,
+    lastVideoSample.dts / lastVideoSample.timescale - videoMediaTimeOffsetSeconds - video.firstDecodeSeconds,
+  );
+  const videoPresentationDurationSeconds = Math.max(0, maxPresentationEndSeconds - video.snappedPresentationSeconds);
+  const videoDecodeDurationSeconds = Math.max(0, video.endDecodeSeconds - video.firstDecodeSeconds);
+  const videoDurationSeconds = videoPresentationDurationSeconds > lastVideoDecodeOffsetSeconds + 1e-6
+    ? videoPresentationDurationSeconds
+    : videoDecodeDurationSeconds;
+  const audioOriginSeconds = Math.max(video.firstDecodeSeconds, video.snappedPresentationSeconds);
+  const audioEndLimitSeconds = resolveAudioEndLimitSeconds(
+    video,
+    videoMediaTimeOffsetSeconds,
+    requestedEndSeconds,
+    normalFrameDuration,
+    maxNormalSampleDuration,
+  );
+  return {
+    videoOriginDecodeSeconds: video.firstDecodeSeconds,
+    audioOriginSeconds,
+    audioEndLimitSeconds,
+    videoDurationSeconds,
+  };
+}
+
+function resolveAudioEndLimitSeconds(
+  video: VideoStreamSampleSelection,
+  videoMediaTimeOffsetSeconds: number,
+  requestedEndSeconds: number,
+  normalFrameDuration: number,
+  maxNormalSampleDuration: number,
+): number {
+  if (!(normalFrameDuration > 0)) return requestedEndSeconds;
+
+  const firstVideoCto = Math.max(0, video.snappedPresentationSeconds - video.firstDecodeSeconds);
+  const maxSpecCto = normalFrameDuration * MAX_NORMAL_BFRAME_REORDER_FRAMES;
+  const inRangeCtos: number[] = [];
+  let maxInRangePresentation = video.snappedPresentationSeconds;
+  let audioEndLimitSeconds = requestedEndSeconds;
+  const overhangSamples: Array<{ presentation: number; cto: number; duration: number }> = [];
+
+  for (const sample of video.samples) {
+    const decode = sample.dts / sample.timescale - videoMediaTimeOffsetSeconds;
+    const presentation = sample.cts / sample.timescale - videoMediaTimeOffsetSeconds;
+    const cto = Math.max(0, presentation - decode);
+    const duration = sample.duration / sample.timescale;
+    if (presentation <= requestedEndSeconds + 1e-9) {
+      if (presentation > maxInRangePresentation) maxInRangePresentation = presentation;
+      if (cto <= maxSpecCto + 1e-6) inRangeCtos.push(cto);
+      if (duration > 0 && duration <= maxNormalSampleDuration + 1e-6) {
+        const normalEnd = presentation + Math.min(duration, normalFrameDuration);
+        if (normalEnd > audioEndLimitSeconds) audioEndLimitSeconds = normalEnd;
+      }
+    } else {
+      overhangSamples.push({ presentation, cto, duration });
+    }
+  }
+
+  if (!overhangSamples.length) return audioEndLimitSeconds;
+
+  const recentInRangeCtos = inRangeCtos.slice(-30);
+  let observedNormalCto = firstVideoCto <= maxSpecCto + 1e-6 ? firstVideoCto : 0;
+  for (const cto of recentInRangeCtos) {
+    if (cto > observedNormalCto) observedNormalCto = cto;
+  }
+  const maxAllowedCto = Math.min(
+    maxSpecCto,
+    Math.max(observedNormalCto, firstVideoCto * 2) + normalFrameDuration,
+  ) + 1e-6;
+  overhangSamples.sort((left, right) => left.presentation - right.presentation);
+  let previousPresentation = maxInRangePresentation;
+  for (const sample of overhangSamples) {
+    if (sample.cto > maxAllowedCto) break;
+    if (sample.presentation - previousPresentation > maxAllowedCto) break;
+    const frameDuration = sample.duration > 0 ? Math.min(sample.duration, normalFrameDuration) : normalFrameDuration;
+    const candidateEnd = sample.presentation + frameDuration;
+    if (candidateEnd > audioEndLimitSeconds) audioEndLimitSeconds = candidateEnd;
+    previousPresentation = sample.presentation;
+  }
+  return audioEndLimitSeconds;
+}
+
 export function selectAudioStreamSamples(
   samples: readonly VideoStreamSampleInfo[],
   startDecodeSeconds: number,

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { availableToolRoutes, expectedToolIds } from "../tool-registry-routes.mjs";
 import { visualRegressionConfig } from "../visual-regression.config.mjs";
+import { VIDEO_STUDIO_PUBLIC } from "../../src/app/publicService.ts";
 import {
   interactionCoveredToolIds,
   interactionNotApplicableReasons,
@@ -14,7 +15,7 @@ test("visual regression scenario manifest covers every available tool and state 
   assert.equal(availableToolRoutes.length, expectedToolIds.length);
   const availableToolIds = new Set(availableToolRoutes.map(({ toolId }) => toolId));
   assert.equal(availableToolIds.size, expectedToolIds.length);
-  assert.ok(availableToolIds.has("video-studio"), "published Video Studio must be a public visual route");
+  assert.equal(availableToolIds.has("video-studio"), VIDEO_STUDIO_PUBLIC, "Video Studio visual route must follow its publication flag");
 
   const requiredFields = [
     "scenarioId",
@@ -92,7 +93,7 @@ test("visual regression scenario manifest covers every available tool and state 
   )));
   assert.equal(new Set(names).size, names.length, "stateId must prevent scenario captures from overwriting each other");
   // Measured merged scenarios: calendar +6, comparison tools +21, HWP English net +3.
-  assert.equal(names.length, 328);
+  assert.equal(names.length, VIDEO_STUDIO_PUBLIC ? 328 : 320);
   const calendarScenarios = toolScenarios.filter(({ toolId }) => toolId === "market-calendar");
   assert.deepEqual(calendarScenarios.map(({ stateType }) => stateType), ["initial", "bottom"]);
   assert.ok(calendarScenarios.every(({ readySelector, assertSelector }) => (
@@ -116,8 +117,8 @@ test("visual regression scenario manifest covers every available tool and state 
     ].filter((name) => !names.includes(name)),
     [],
   );
-  assert.equal(qaCaptureScenarios.length, 111);
-  assert.equal(qaCaptureScenarios.flatMap(({ profiles }) => profiles).length, 888);
+  assert.equal(qaCaptureScenarios.length, VIDEO_STUDIO_PUBLIC ? 111 : 107);
+  assert.equal(qaCaptureScenarios.flatMap(({ profiles }) => profiles).length, VIDEO_STUDIO_PUBLIC ? 888 : 856);
   for (const toolId of ["image-compare", "folder-compare"]) assert.deepEqual(qaCaptureScenarios.filter(item => item.toolId === toolId).map(({ stateType }) => stateType), ["initial", "bottom", "interaction"]);
   assert.deepEqual(qaCaptureScenarios.filter(({ toolId }) => toolId === "text-compare").map(({ stateType }) => stateType), ["initial", "bottom", "interaction"]);
   const b1QaScenarios = qaCaptureScenarios.filter(({ toolId, path }) => [
@@ -182,10 +183,10 @@ test("visual regression scenario manifest covers every available tool and state 
   assert.deepEqual(new Set(finishScenarios.flatMap(({ profiles }) => profiles.map(({ viewport }) => viewport))), new Set(["desktop", "desktop-1920", "mobile", "mobile-320"]));
   assert.ok(finishScenarios.filter(({ stateType }) => stateType === "finish-navigation").every(({ profiles }) => profiles.every(({ theme }) => theme === "light")));
   const b5bQaScenarios = qaCaptureScenarios.filter(({ toolId }) => toolId === "video-studio");
-  assert.equal(b5bQaScenarios.length, 4);
-  assert.equal(b5bQaScenarios.flatMap(({ profiles }) => profiles).length, 32);
-  assert.deepEqual(new Set(b5bQaScenarios.map(({ stateType }) => stateType)), new Set(["initial", "bottom", "interaction"]));
-  assert.deepEqual(new Set(b5bQaScenarios.filter(({ stateType }) => stateType === "interaction").map(({ stateId }) => stateId)), new Set(["interaction-group-editing", "interaction-trim-range"]));
+  assert.equal(b5bQaScenarios.length, VIDEO_STUDIO_PUBLIC ? 4 : 0);
+  assert.equal(b5bQaScenarios.flatMap(({ profiles }) => profiles).length, VIDEO_STUDIO_PUBLIC ? 32 : 0);
+  assert.deepEqual(new Set(b5bQaScenarios.map(({ stateType }) => stateType)), new Set(VIDEO_STUDIO_PUBLIC ? ["initial", "bottom", "interaction"] : []));
+  assert.deepEqual(new Set(b5bQaScenarios.filter(({ stateType }) => stateType === "interaction").map(({ stateId }) => stateId)), new Set(VIDEO_STUDIO_PUBLIC ? ["interaction-group-editing", "interaction-trim-range"] : []));
   assert.equal(visualRegressionConfig.scenarios, visualRegressionScenarios);
   assert.equal(visualRegressionConfig.environment.maxCapturesPerBrowser, 12);
   assert.equal(visualRegressionConfig.environment.settleTimeMs, 200);

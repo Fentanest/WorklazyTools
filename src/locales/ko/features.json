@@ -2334,7 +2334,6 @@
         "progressWithEta": "{{p0}}… {{p1}}%{{p2}}",
         "jobTask": "[{{p0}}] {{p1}}",
         "loadingTheVideoEngineTheFirstRunMay": "영상 처리 기능을 준비하는 중… (처음에는 시간이 조금 걸릴 수 있어요)",
-        "multiThreadStartupFailedSwitchingToCompatibilityMode": "멀티스레드 처리를 사용할 수 없어 호환 모드로 전환하는 중…",
         "engineReadyPreparingGroupOutputs": "{{p0}} 처리 준비 완료 · 그룹별 결과를 준비하는 중…",
         "preparing": "{{p0}}… 준비 중",
         "resultReadyCheckingTheNextJob": "{{p0}}/{{p1}} 결과 준비 완료 · 다음 작업을 확인하는 중…",
@@ -2386,7 +2385,6 @@
         "theInputFormatOrCodecMayNotBe": "선택한 영상 형식이나 압축 방식을 처리하지 못했습니다. 다른 출력 설정을 고르거나 MP4·MOV·WebM으로 바꾼 뒤 다시 시도해 주세요.",
         "sec": "{{p0}}초",
         "minSec": "{{p0}}분 {{p1}}초",
-        "engineMultiThreaded": "멀티스레드",
         "engineSingleThreaded": "단일 스레드 호환",
         "thereIsNotEnoughBrowserStorageForThisResult": "완성된 결과를 안전하게 보관할 브라우저 저장 공간이 부족합니다. 출력 구간·해상도를 줄이거나 불필요한 브라우저 데이터를 정리한 뒤 다시 시도해 주세요.",
         "checkingSourceForDirectCopy": "원본 {{p0}}/{{p1}}의 무손실 복사 가능 여부를 확인하는 중…",
@@ -2398,7 +2396,10 @@
         "savingCompletedVideoProgressively": "완성되는 영상을 순서대로 저장하는 중…",
         "finalizingCompletedVideo": "완성된 영상을 마무리하는 중…",
         "preparingAudioForVideo": "영상에 넣을 음향을 먼저 준비하는 중…",
-        "audioReadyForVideo": "음향 준비 완료 · 영상을 처리하는 중…"
+        "audioReadyForVideo": "음향 준비 완료 · 영상을 처리하는 중…",
+        "incompatibleCopyConcatVideoStreams": "코덱·인코딩 설정이 다른 영상은 원본 복사로 합칠 수 없습니다. 화질 설정에서 H.264 재인코딩으로 변경해 주세요.",
+        "hevcEncodeIsNotAvailableInBrowserCompatibilityEncoding": "브라우저 호환 인코딩에서는 HEVC 인코딩이 지원되지 않습니다. MP4 형식에서 스마트 비트레이트 또는 목표 비트레이트의 하드웨어 가속 인코딩을 사용하거나 H.264를 선택해 주세요.",
+        "unableToLoadVideoEngine": "영상 처리 엔진을 불러오지 못했습니다. 브라우저를 새로고침하거나 다른 브라우저에서 다시 시도해 주세요."
       },
       "videoWorkerClient": {
         "videoMetadataInspectionWasCanceled": "영상 정보 확인을 취소했습니다.",
@@ -2588,7 +2589,9 @@
         "smartStandardRecommendedGpu": "스마트 표준 · 권장 · GPU 가속",
         "smartHighQualityGpu": "스마트 고화질 · GPU 가속",
         "smartCompactSizeGpu": "스마트 용량 절약 · GPU 가속",
-        "wavLossless": "WAV · 무손실"
+        "wavLossless": "WAV · 무손실",
+        "incompatibleCopyConcatVideoStreams": "코덱·인코딩 설정이 다른 영상은 원본 복사로 합칠 수 없습니다. 화질 설정에서 H.264 재인코딩으로 변경해 주세요.",
+        "hevcFfmpegEncodeBlocked": "브라우저 호환 인코딩에서는 HEVC 인코딩이 지원되지 않습니다. MP4 형식에서 스마트 비트레이트 또는 목표 비트레이트의 하드웨어 가속 인코딩을 사용하거나 H.264를 선택해 주세요."
       },
       "VideoEditModeControls": {
         "editPurposeLabel": "편집 목적",
@@ -2666,7 +2669,8 @@
         "segmentListLabel": "구간 목록",
         "segmentCount": "구간 {{p0}}",
         "selectChip": "구간 {{p0}} 선택",
-        "removeChip": "구간 {{p0}} 삭제"
+        "removeChip": "구간 {{p0}} 삭제",
+        "shortcutHint": "단축키: Space 재생 · ←/→ 프레임 · I/O 구간 · S 분할 · Del 삭제 · Ctrl+Z 실행 취소 · +/- 확대"
       }
     },
     "page": {

@@ -121,7 +121,7 @@ const summary = {
   },
   procedure: {
     command: ["node", "scripts/benchmark-video-concat-memory.mjs", ...process.argv.slice(2)],
-    browserCore: "production @ffmpeg/core-mt 0.12.10 runtime with its fixed 1 GiB wasm heap",
+    browserCore: "production @ffmpeg/core 0.12.10 single-core runtime shared with Audio Studio",
     warmupRuns: 1,
     measuredRuns,
     medianRule: "middle value after ascending sort",
@@ -348,10 +348,9 @@ async function createBenchmarkServer(servedFixturePath, fixtureBytes) {
       });
       try {
         await ffmpeg.load({
-          coreURL: "/tools/video-studio/runtime/multi/ffmpeg-core.js",
-          wasmURL: "/tools/video-studio/runtime/multi/ffmpeg-core.wasm",
-          workerURL: "/tools/video-studio/runtime/multi/ffmpeg-core.worker.js",
-          classWorkerURL: "/tools/video-studio/runtime/ffmpeg-worker.js",
+          coreURL: "/vendor/ffmpeg-audio/single/ffmpeg-core.js",
+          wasmURL: "/vendor/ffmpeg-audio/single/ffmpeg-core.wasm",
+          classWorkerURL: "/vendor/ffmpeg-audio/ffmpeg-worker.js",
         });
         phase = "fixture";
         const response = await fetch("/__video-concat-memory-fixture.mp4");

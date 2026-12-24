@@ -30,6 +30,7 @@ export const fileAccepts = {
   "text-formatter": { paths: ["/tools/text-formatter"], extensions: ["json", "sql", "xml", "yaml", "yml"], max: 1, kind: "inspection" },
   "data-converter": { paths: ["/tools/data-converter"], extensions: ["json", "csv", "html", "htm"], max: 1, kind: "inspection" },
   "audio-studio": { paths: ["/tools/audio-studio"], extensions: ["mp3", "wav", "m4a", "flac", "ogg", "aac"], max: 1, kind: "inspection" },
+  "video-studio": { paths: ["/tools/video-studio", "/tools/video-studio/trim", "/tools/video-studio/merge", "/tools/video-studio/extract-audio"], extensions: ["mp4", "mov", "m4v", "webm", "mkv", "avi"], max: 50, kind: "selection" },
   "folder-compare": { paths: ["/tools/folder-compare"], extensions: ["zip"], max: 2, kind: "inspection" },
   "document-markdown": { paths: ["/tools/document-markdown"], extensions: ["pdf", "docx", "xlsx", "xls", "pptx", "hwp", "hwpx"], max: 20, kind: "selection" },
   "text-tools-text": { paths: ["/tools/text-tools"], extensions: [], max: 1, kind: "selection", payload: "text" },

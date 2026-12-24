@@ -11,6 +11,7 @@ import { createVideoProcessingProgressController } from "./videoProcessingProgre
 import {
   decideFfmpegOnlyRoute,
   decideVideoProcessingRoute,
+  isBlockedFfmpegHevcEncode,
   type VideoRouteContainer,
   type VideoRouteDecision,
 } from "./videoRouting";
@@ -29,7 +30,7 @@ import { runFfmpegVideoTask } from "./videoWorkerClient";
 import type { VideoStreamCopyReasonCode } from "./videoStreamCopy";
 import type { VideoWebCodecsReasonCode } from "./videoWebCodecs";
 import type { VideoHybridReasonCode } from "./videoWebCodecs";
-import { parserProbeCause, resolveVideoAudioAlternatives, type VideoProbeCause } from "./videoProbe";
+import { parserProbeCause, resolveStreamCopyAudioModeSuggestions, resolveVideoAudioAlternatives, type VideoProbeCause } from "./videoProbe";
 import { runHybridAudioFfmpeg } from "./videoHybridAudioClient";
 import { estimateHybridAudioBytes, parseHybridAudioBitrate } from "./videoHybridAudio";
 import { estimateVideoJobDuration, estimateVideoJobOutputBytes, taskForVideoJob } from "./videoOutputEstimate";
@@ -48,6 +49,7 @@ export interface VideoProcessingJobRoute {
   decision: VideoRouteDecision;
   probeDetails: VideoProcessingProbeDetail[];
   audioModeSuggestions: Array<"remove" | "encode">;
+  copyConcatBlockedReason?: "incompatible-video-streams";
   dvBaseLayer?: { compatIds: number[] };
 }
 
@@ -97,6 +99,7 @@ export async function preflightVideoProcessingRoutes(
     const probeDetails: VideoProcessingProbeDetail[] = [];
     const audioModeSuggestions: Array<"remove" | "encode"> = [];
     let dvBaseLayer: VideoProcessingJobRoute["dvBaseLayer"];
+    let copyConcatBlockedReason: VideoProcessingJobRoute["copyConcatBlockedReason"];
     let streamCopyCompatible: boolean | undefined;
     let webCodecsCompatible: boolean | undefined;
     let hybridCompatible: boolean | undefined;
@@ -111,8 +114,11 @@ export async function preflightVideoProcessingRoutes(
       probeDetails.push({ operation: "stream-copy", audioMode: streamCopyAudioMode === "remove" ? "remove" : "copy", reasonCode: probe.reasonCode, cause: probe.cause });
       streamCopyCompatible = probe.compatible;
       routeInput.codec = probe.codec ?? routeInput.codec;
+      if (!probe.compatible && probe.reasonCode === "CONCAT_TRACK_MISMATCH" && probe.audioAlternatives?.remove?.compatible === false) {
+        copyConcatBlockedReason = "incompatible-video-streams";
+      }
       if (!probe.compatible && jobTask.audioMode === "copy") {
-        if (probe.audioAlternatives?.remove?.compatible) audioModeSuggestions.push("remove");
+        audioModeSuggestions.push(...resolveStreamCopyAudioModeSuggestions(probe, estimatedOutputBytes));
       }
     }
     if (decision.reasonCode === "WEBCODECS_PENDING") {
@@ -156,6 +162,7 @@ export async function preflightVideoProcessingRoutes(
       decision,
       probeDetails,
       audioModeSuggestions,
+      copyConcatBlockedReason,
       dvBaseLayer,
     });
   }
@@ -240,6 +247,9 @@ export async function runVideoProcessingTask(
           if (error instanceof DOMException && error.name === "AbortError") throw error;
           if (routeJob.decision.failureFallbacks.audio.route === "reject") {
             throw new UserFacingVideoError(featureMessage(language, "video.messages.videoWorkerClient.largeStreamingEncodeCouldNotBeCompletedSafely"));
+          }
+          if (isBlockedFfmpegHevcEncode(jobTask, "ffmpeg")) {
+            throw new UserFacingVideoError(featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked"));
           }
           const result = await runFfmpegVideoTask(subRequest, (value, message) => progress.reportJobOverall(routeJob.jobIndex, value, message), onOutput, signal, language);
           outputCounts.push(result.outputCount);
@@ -342,6 +352,9 @@ export async function runVideoProcessingTask(
         } catch (error) {
           if (error instanceof DOMException && error.name === "AbortError") throw error;
         }
+      }
+      if (isBlockedFfmpegHevcEncode(jobTask, "ffmpeg")) {
+        throw new UserFacingVideoError(featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked"));
       }
       const result = await runFfmpegVideoTask(
         subRequest,

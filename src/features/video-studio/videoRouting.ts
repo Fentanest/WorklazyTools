@@ -1,4 +1,4 @@
-import type { VideoAudioMode, VideoCodec } from "./types";
+import type { VideoAudioMode, VideoCodec, VideoTask } from "./types";
 import type { VideoStorageQuotaState } from "./videoResultStorage";
 
 export const MAX_SAFE_FFMPEG_OUTPUT_BYTES = 1.5 * 1024 * 1024 * 1024;
@@ -107,6 +107,10 @@ export function decideVideoProcessingRoute(input: VideoRouteInput): VideoRouteDe
     reasonCode: plannedStreamingRoute === "stream-copy" ? "STREAM_COPY_PENDING" : "WEBCODECS_PENDING",
     failureFallbacks,
   };
+}
+
+export function isBlockedFfmpegHevcEncode(task: VideoTask, route: VideoProcessingRoute) {
+  return route === "ffmpeg" && task.kind === "encode" && task.bitrate !== "copy" && task.codec === "hevc";
 }
 
 export function decideFfmpegOnlyRoute(estimatedOutputBytes: number): VideoRouteDecision {

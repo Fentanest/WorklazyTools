@@ -127,7 +127,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.equal(pdfFaq?.length, 4);
     assert.ok(pdfFaq?.every((item) => item.question && item.answer));
     const videoFaq = getSeoDefinition(language, "/tools/video-studio").faq;
-    assert.equal(videoFaq?.length, 1);
+    assert.equal(videoFaq?.length, 8);
     assert.ok(videoFaq?.every((item) => item.question && item.answer));
     assert.ok(getSeoDefinition(language, "/tools/video-studio").application?.featureList.some((feature) => /구간 일괄|ranges across groups/i.test(feature)));
     const qrBulkFaq = getSeoDefinition(language, "/tools/qr-studio/bulk").faq;

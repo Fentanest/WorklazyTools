@@ -4010,12 +4010,6 @@ Homepage: https://github.com/ffmpegwasm/ffmpeg.wasm#readme
 No top-level license/notice text was present in the installed package. Consult the package source and metadata above.
 
 ==============================================================================
-@ffmpeg/core-mt 0.12.10
-Declared license: GPL-2.0-or-later
-Homepage: https://github.com/ffmpegwasm/ffmpeg.wasm#readme
-No top-level license/notice text was present in the installed package. Consult the package source and metadata above.
-
-==============================================================================
 @ffmpeg/ffmpeg 0.12.15
 Declared license: MIT
 Homepage: https://github.com/ffmpegwasm/ffmpeg.wasm#readme

@@ -70,18 +70,14 @@ for (const resolution of resolutions) {
   });
 }
 
-const multiCorePath = path.join(projectRoot, "public/tools/video-studio/runtime/multi/ffmpeg-core.js");
-const multiWasmPath = path.join(projectRoot, "public/tools/video-studio/runtime/multi/ffmpeg-core.wasm");
-const multiWorkerPath = path.join(projectRoot, "public/tools/video-studio/runtime/multi/ffmpeg-core.worker.js");
-const [multiCoreBytes, multiWasmBytes, multiWorkerBytes] = await Promise.all([
-  fs.readFile(multiCorePath),
-  fs.readFile(multiWasmPath),
-  fs.readFile(multiWorkerPath),
+const corePath = path.join(projectRoot, "public/vendor/ffmpeg-audio/single/ffmpeg-core.js");
+const wasmPath = path.join(projectRoot, "public/vendor/ffmpeg-audio/single/ffmpeg-core.wasm");
+const workerPath = path.join(projectRoot, "public/vendor/ffmpeg-audio/ffmpeg-worker.js");
+const [coreBytes, wasmBytes, workerBytes] = await Promise.all([
+  fs.readFile(corePath),
+  fs.readFile(wasmPath),
+  fs.readFile(workerPath),
 ]);
-const multiCoreSource = multiCoreBytes.toString("utf8");
-if (!multiCoreSource.includes('INITIAL_MEMORY=Module["INITIAL_MEMORY"]||1073741824')) {
-  throw new Error("The browser MT core no longer declares the expected fixed 1 GiB initial heap");
-}
 
 const server = await createBenchmarkServer(fixtureRecords);
 await server.listen();
@@ -112,7 +108,7 @@ try {
   }));
   await environmentPage.close();
   if (!browserEnvironment.crossOriginIsolated || !browserEnvironment.sharedArrayBufferAvailable) {
-    throw new Error("The benchmark page did not establish the production multi-thread prerequisites");
+    throw new Error("The benchmark page did not establish the production FFmpeg prerequisites");
   }
 
   const currentThreads = resolveVideoEncodingThreadCount(browserEnvironment.hardwareConcurrency, false);
@@ -202,16 +198,15 @@ const result = {
     cpu: `${os.cpus()[0]?.model || "unknown"} (${os.cpus().length} logical CPUs)`,
     ramBytes: os.totalmem(),
     ffmpeg: ffmpegVersion,
-    mtRuntime: {
-      fixedHeapBytes: 1024 * 1024 * 1024,
-      core: { path: path.relative(projectRoot, multiCorePath), bytes: multiCoreBytes.byteLength, sha256: sha256(multiCoreBytes) },
-      wasm: { path: path.relative(projectRoot, multiWasmPath), bytes: multiWasmBytes.byteLength, sha256: sha256(multiWasmBytes) },
-      pthreadWorker: { path: path.relative(projectRoot, multiWorkerPath), bytes: multiWorkerBytes.byteLength, sha256: sha256(multiWorkerBytes) },
+    ffmpegRuntime: {
+      core: { path: path.relative(projectRoot, corePath), bytes: coreBytes.byteLength, sha256: sha256(coreBytes) },
+      wasm: { path: path.relative(projectRoot, wasmPath), bytes: wasmBytes.byteLength, sha256: sha256(wasmBytes) },
+      worker: { path: path.relative(projectRoot, workerPath), bytes: workerBytes.byteLength, sha256: sha256(workerBytes) },
     },
   },
   procedure: {
     command: ["node", "--experimental-strip-types", "scripts/benchmark-video-threads.mjs", ...process.argv.slice(2)],
-    browserCore: "production @ffmpeg/core-mt 0.12.10 runtime served with COOP same-origin and COEP require-corp",
+    browserCore: "production @ffmpeg/core 0.12.10 single-core runtime shared with Audio Studio, served with COOP same-origin and COEP require-corp",
     warmupRuns: 1,
     measuredRuns,
     medianRule: "middle value after ascending sort",
@@ -262,10 +257,9 @@ async function createBenchmarkServer(fixtures) {
       let cleanable = false;
       try {
         await withTimeout(ffmpeg.load({
-          coreURL: "/tools/video-studio/runtime/multi/ffmpeg-core.js",
-          wasmURL: "/tools/video-studio/runtime/multi/ffmpeg-core.wasm",
-          workerURL: "/tools/video-studio/runtime/multi/ffmpeg-core.worker.js",
-          classWorkerURL: "/tools/video-studio/runtime/ffmpeg-worker.js",
+          coreURL: "/vendor/ffmpeg-audio/single/ffmpeg-core.js",
+          wasmURL: "/vendor/ffmpeg-audio/single/ffmpeg-core.wasm",
+          classWorkerURL: "/vendor/ffmpeg-audio/ffmpeg-worker.js",
         }), timeoutMs, "core load");
         phase = "fixture";
         const response = await fetch(fixtureEndpoint);

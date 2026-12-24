@@ -376,6 +376,54 @@ test("VideoTimeline renders keep/remove styles, 44px hit targets and keyframe sn
   await act(async () => root.unmount());
 }));
 
+test("VideoTimeline segment chips keep dark contrast and show the shortcut hint", () => withDom(async (_dom, doc) => {
+  const root = createRoot(doc.getElementById("root")!);
+  await act(async () => root.render(React.createElement(VideoTimeline, {
+    language: "ko",
+    duration: 10,
+    segments: [{ id: "s1", start: 1, end: 3 }, { id: "s2", start: 4, end: 6 }],
+    editMode: "keep",
+    trackTarget: "both",
+    videoMaskStyle: "blackout",
+    audioMaskStyle: "mute",
+    activeSegmentId: "s1",
+    canExtractThumbnails: false,
+  })));
+
+  const chips = [...doc.querySelectorAll('[data-testid="video-timeline-segment-chip"]')];
+  assert.equal(chips.length, 2);
+  assert.equal(chips[0].className.includes("border-pink-600"), true);
+  assert.equal(chips[0].className.includes("bg-pink-600/15"), true);
+  assert.equal(chips[0].className.includes("text-pink-800"), true);
+  assert.equal(chips[0].className.includes("dark:border-pink-400"), true);
+  assert.equal(chips[0].className.includes("dark:bg-pink-500/25"), true);
+  assert.equal(chips[0].className.includes("dark:text-pink-100"), true);
+  assert.equal(chips[1].className.includes("border-border"), true);
+  assert.equal(chips[1].className.includes("bg-card"), true);
+  assert.equal(chips[1].className.includes("text-foreground"), true);
+  assert.equal(chips[1].className.includes("dark:border-zinc-500"), true);
+  assert.equal(chips[1].className.includes("dark:bg-zinc-800"), true);
+  assert.equal(chips[1].className.includes("dark:text-zinc-100"), true);
+  const selectChip = chips[0].querySelectorAll("button")[0];
+  assert.equal(selectChip?.className.includes("border-0"), true);
+  assert.equal(selectChip?.className.includes("bg-transparent"), true);
+  assert.equal(selectChip?.className.includes("text-current"), true);
+  const removeChip = chips[0].querySelectorAll("button")[1];
+  assert.equal(removeChip?.className.includes("border-0"), true);
+  assert.equal(removeChip?.className.includes("bg-transparent"), true);
+  assert.equal(removeChip?.className.includes("text-current"), true);
+  assert.equal(removeChip?.className.includes("hover:bg-destructive/15"), true);
+  assert.equal(removeChip?.className.includes("dark:hover:bg-red-500/25"), true);
+  const hint = doc.querySelector('[data-testid="video-timeline-shortcut-hint"]');
+  assert.equal(hint === null, false);
+  assert.equal(hint?.className.includes("text-xs"), true);
+  assert.equal(hint?.className.includes("text-muted-foreground"), true);
+  assert.ok(hint?.textContent?.includes("Space 재생"));
+  assert.ok(hint?.textContent?.includes("Ctrl+Z 실행 취소"));
+
+  await act(async () => root.unmount());
+}));
+
 test("VideoEditModeControls switches modes, disables copy and shows blocked warning", () => withDom(async (_dom, doc) => {
   const root = createRoot(doc.getElementById("root")!);
   const modeChanges: string[] = [];

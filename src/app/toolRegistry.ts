@@ -512,7 +512,7 @@ const toolMetadata: Record<string, { inputTopics: ToolInputTopic[]; actions: Too
   "product-banner": { inputTopics: ["spreadsheet"], actions: ["create"] },
   "hwp-editor": { inputTopics: ["document", "hwp"], actions: ["create"], receiverIds: ["hwp-editor"] },
   "office-editor": { inputTopics: ["spreadsheet", "document"], actions: ["create"] },
-  "video-studio": { inputTopics: [], actions: ["cut", "merge", "convert"] },
+  "video-studio": { inputTopics: ["video"], actions: ["cut", "merge", "convert"], receiverIds: ["video-studio"] },
   "audio-studio": { inputTopics: ["audio"], actions: ["cut", "merge", "convert"], receiverIds: ["audio-studio"] },
   "image-studio": { inputTopics: ["image"], actions: ["cut", "convert", "protect"], receiverIds: ["image-edit", "image-batch"] },
   "image-privacy": { inputTopics: ["image"], actions: ["protect"], receiverIds: ["image-privacy"] },
