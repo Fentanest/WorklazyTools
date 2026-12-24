@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-// Unsaved-work registry (S9/WU3B). Tools report whether the user currently
+// Unsaved-work registry. Tools report whether the user currently
 // holds work that SPA navigation would destroy (selected files, unsaved
 // edits, unsaved results). AppShell reads this registry *before* the route
 // changes and shows an in-app confirmation dialog instead of navigating.
@@ -15,14 +15,14 @@ export interface UnsavedWorkRegistration {
   /** Stripped (language-prefix-free) path prefix of the owning tool. */
   scopePath: string;
   /**
-   * Exact set of normalized absolute paths treated as safe (W1).
+   * Exact set of normalized absolute paths treated as safe.
    * When registered, the scope-prefix rule is NOT applied (no OR).
    * Entries must be full paths with at least two segments
    * (e.g. "/tools/pdf-editor/merge"); relative notations and
    * root-level guesses like "/merge" are rejected at registration.
    */
   safePaths?: string[];
-  /** Localization key for the guard dialog description (W1). */
+  /** Localization key for the guard dialog description. */
   messageKey?: string;
 }
 
@@ -120,7 +120,7 @@ function withinScope(strippedTargetPath: string, scopePath: string): boolean {
  */
 export function isGuardedTarget(strippedTargetPath: string): boolean {
   const normalizedTarget = normalizeTargetPath(strippedTargetPath);
-  // R5: the pending grant is settled once per evaluation, before and
+  // The pending grant is settled once per evaluation, before and
   // separately from the registration loop. Any evaluated path consumes it:
   // a match grants its tool one pass, anything else (or TTL/route expiry)
   // drops it.
@@ -174,7 +174,7 @@ function normalizeTargetPath(strippedTargetPath: string): string {
 }
 
 /**
- * R5: an absent safePaths (legacy scope-prefix rule) and an explicitly empty
+ * An absent safePaths (legacy scope-prefix rule) and an explicitly empty
  * set (nothing is safe) are different registrations.
  */
 function safePathsEqual(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
@@ -183,7 +183,7 @@ function safePathsEqual(a: readonly string[] | undefined, b: readonly string[] |
   return a.every((path, index) => path === b[index]);
 }
 
-/** N1: dev/test-only hooks live on globalThis, never as module exports. */
+/** Dev/test-only hooks live on globalThis, never as module exports. */
 export function isDevTestEnvironment(): boolean {
   const metaEnv = (import.meta as unknown as { env?: Record<string, string | boolean | undefined> }).env;
   if (metaEnv) return metaEnv["DEV"] === true || metaEnv["MODE"] === "test";
@@ -193,7 +193,7 @@ export function isDevTestEnvironment(): boolean {
   return false;
 }
 
-/** N1: test-only reset. Not exported; installed on globalThis in dev/test. */
+/** Test-only reset. Not exported; installed on globalThis in dev/test. */
 function clearToolStateForTests(): void {
   entries.clear();
   oneShotSafeTarget = null;
@@ -202,12 +202,12 @@ function clearToolStateForTests(): void {
   for (const listener of [...listeners]) listener();
 }
 
-/** N1: test-only inspect. Not exported; installed on globalThis in dev/test. */
+/** Test-only inspect. Not exported; installed on globalThis in dev/test. */
 function peekOneShotSafeTargetForTests(): { toolId: string; path: string } | null {
   return oneShotSafeTarget ? { toolId: oneShotSafeTarget.toolId, path: oneShotSafeTarget.path } : null;
 }
 
-/** N1: dev/test-only hooks live on globalThis, never as module exports. */
+/** Dev/test-only hooks live on globalThis, never as module exports. */
 if (isDevTestEnvironment()) {
   (globalThis as unknown as Record<string, unknown>).__wlToolStateTestHooks = {
     __clearToolStateForTests: clearToolStateForTests,
@@ -222,7 +222,7 @@ interface OneShotSafeTarget {
   href: string;
 }
 
-/** One-shot allowances live outside registrations (W1, plan §4.1). */
+/** One-shot allowances live outside registrations. */
 let oneShotSafeTarget: OneShotSafeTarget | null = null;
 let lastConsumedOneShot: OneShotSafeTarget | null = null;
 
@@ -273,7 +273,7 @@ export function restoreLastOneShotSafeTarget(): void {
 }
 
 /**
- * Settle the pending one-shot grant for this single evaluation (R5).
+ * Settle the pending one-shot grant for this single evaluation.
  * Always clears the pending grant: a path match banks it for the granting
  * tool, while another path, a route change, or TTL expiry drops it.
  * Only a matched consumption is restorable via restoreLastOneShotSafeTarget.
@@ -310,8 +310,8 @@ export function useUnsavedWorkGuard(
   options: { kind: UnsavedWorkKind; scopePath: string; safePaths?: string[]; messageKey?: string },
 ): void {
   const { kind, scopePath, safePaths, messageKey } = options;
-  // Join for the dep: a fresh-but-equal array must not re-register (N5-1).
-  // R5: absent and [] are different keys.
+  // Join for the dep: a fresh-but-equal array must not re-register.
+  // Absent and [] are different keys.
   const safePathsKey = safePaths === undefined ? "\0absent" : safePaths.join("\n");
   useEffect(() => {
     setUnsavedWork(toolId, {

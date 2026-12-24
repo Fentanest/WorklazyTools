@@ -6,7 +6,7 @@ declare global {
   }
 }
 
-// W1 handoff hold (plan §4.1 D4-1): while a generated result is mid-handoff,
+// While a generated result is mid-handoff,
 // automatic chunk-recovery reloads are suspended so the result is not lost.
 let autoReloadHoldCount = 0;
 
@@ -25,7 +25,7 @@ export function isAutoReloadHeld(): boolean {
   return autoReloadHoldCount > 0;
 }
 
-// N1: no test hooks in this module at all (it is also evaluated in a bare
+// No test hooks in this module at all (it is also evaluated in a bare
 // vm context by unit tests). Tests balance hold/release instead of resetting.
 
 // Vite and React receive the same rejection. Only that failure may share a

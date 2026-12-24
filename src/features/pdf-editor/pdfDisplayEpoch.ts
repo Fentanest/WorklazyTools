@@ -1,11 +1,11 @@
 /**
- * pdfjs display-module epoch + worker-failure classification (G3-1/G3-2).
+ * pdfjs display-module epoch + worker-failure classification.
  *
  * Dependency-free on purpose: unit tests exercise these real functions in
  * plain node (no Vite `?url` imports, no DOM, no pdfjs).
  */
 
-/** Hard cap on fresh pdfjs module instances per document (F4/G3-2). */
+/** Hard cap on fresh pdfjs module instances per document. */
 export const MAX_PDF_DISPLAY_EPOCHS = 8;
 
 export interface DisplayEpochCounter {
@@ -44,7 +44,7 @@ export const pdfDisplayEpoch = createDisplayEpochCounter();
  * True when a PDF load failure means the shared pdfjs runtime itself cannot
  * run (worker/module unloadable) rather than the content being bad
  * (corrupt/encrypted file). Only the former can poison the module, so only
- * the former justifies spending a fresh epoch on retry (G3-2): content
+ * the former justifies spending a fresh epoch on retry: content
  * failures must never accumulate module instances.
  */
 export function isWorkerSetupFailure(error: unknown): boolean {

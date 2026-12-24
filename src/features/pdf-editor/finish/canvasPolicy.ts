@@ -68,7 +68,7 @@ export interface BatchResourceMetrics {
 export type RasterOutputFormat = "png" | "jpeg";
 
 /**
- * Locked U4-7 benchmark maxima for photo-scan final PDF bytes per selected
+ * Benchmark maxima for photo-scan final PDF bytes per selected
  * pixel (1/4/16 pages, desktop/Pixel 7 emulation, three recorded runs).
  */
 export const RASTER_OUTPUT_BYTES_PER_PIXEL: Readonly<Record<`${150 | 200 | 300}-${RasterOutputFormat}`, number>> = Object.freeze({

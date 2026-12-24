@@ -544,14 +544,14 @@ function readTable(document: HwpDocument, target: TableReadTarget, index: number
       paragraphs.push(cleanText(raw));
       try { formats.push(safeJson(document.getCellParaPropertiesAtByPath(section, parentPara, paragraphPath), {})); } catch { /* 지원되지 않는 셀 서식은 건너뜁니다. */ }
       if (length > 0) {
-        try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, parentPara, paragraphPath, 0), {})); } catch { /* 동일 */ }
+        try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, parentPara, paragraphPath, 0), {})); } catch {}
       }
     }
     let properties: CellProperties = {};
     try {
       properties = safeJson<CellProperties>(document.getCellPropertiesByPath(section, parentPara, cellParagraphPath(cell.cellIdx, 0), cell.cellIdx), {});
       formats.push(properties);
-    } catch { /* 동일 */ }
+    } catch {}
     cellProperties.set(cell.cellIdx, properties);
     const merged = (cell.rowSpan ?? 1) > 1 || (cell.colSpan ?? 1) > 1;
     const location = L(`${baseLocation} ${cell.row + 1}행 ${cell.col + 1}열${merged ? " (병합 셀)" : ""}`, `${baseLocation}, row ${cell.row + 1}, column ${cell.col + 1}${merged ? " (merged cell)" : ""}`);
@@ -1156,9 +1156,9 @@ function readContainerParagraph(document: HwpDocument, entry: ControlWalkEntry, 
     if (options.formatting) {
       try { formats.push(safeJson(document.getCellParaPropertiesAt(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex), {})); } catch { /* 지원되지 않는 컨테이너 서식은 건너뜁니다. */ }
       if (length > 0) {
-        try { formats.push(safeJson(document.getCellCharPropertiesAt(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex, 0), {})); } catch { /* 동일 */ }
+        try { formats.push(safeJson(document.getCellCharPropertiesAt(section, para, last.controlIndex, last.cellIndex, last.cellParaIndex, 0), {})); } catch {}
       }
-      try { formats.push(safeJson(document.getCellProperties(section, para, last.controlIndex, last.cellIndex), {})); } catch { /* 동일 */ }
+      try { formats.push(safeJson(document.getCellProperties(section, para, last.controlIndex, last.cellIndex), {})); } catch {}
     }
   } else {
     const pathJson = JSON.stringify(addressablePath(path));
@@ -1167,9 +1167,9 @@ function readContainerParagraph(document: HwpDocument, entry: ControlWalkEntry, 
     if (options.formatting) {
       try { formats.push(safeJson(document.getCellParaPropertiesAtByPath(section, para, pathJson), {})); } catch { /* 지원되지 않는 컨테이너 서식은 건너뜁니다. */ }
       if (length > 0) {
-        try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, para, pathJson, 0), {})); } catch { /* 동일 */ }
+        try { formats.push(safeJson(document.getCellCharPropertiesAtByPath(section, para, pathJson, 0), {})); } catch {}
       }
-      try { formats.push(safeJson(document.getCellPropertiesByPath(section, para, pathJson, last.cellIndex ?? 0), {})); } catch { /* 동일 */ }
+      try { formats.push(safeJson(document.getCellPropertiesByPath(section, para, pathJson, last.cellIndex ?? 0), {})); } catch {}
     }
   }
   return { text: cleanText(text), rawText: text, format: options.formatting ? stableStringify(formats) : "" };
@@ -1180,7 +1180,7 @@ function bodyFormat(document: HwpDocument, section: number, paragraph: number, l
   const values: unknown[] = [safeJson(document.getParaPropertiesAt(section, paragraph), {})];
   const offsets = representativeOffsets(length);
   for (const offset of offsets) {
-    try { values.push(safeJson(document.getCharPropertiesAt(section, paragraph, offset), {})); } catch { /* 빈 문단 등 */ }
+    try { values.push(safeJson(document.getCharPropertiesAt(section, paragraph, offset), {})); } catch {}
   }
   return stableStringify(values);
 }

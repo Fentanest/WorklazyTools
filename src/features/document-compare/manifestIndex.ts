@@ -5,9 +5,7 @@ export const sourceKey = (ref: Pick<DocumentSourceReference, "part" | "path">) =
 // Index keys: one-to-one with `sourceKey` (part names hold no NUL; paths are integers), cheaper to build.
 const pathKey = (part: string, path: readonly number[] | undefined) => part + "\u0000" + (path ? path.join(",") : "-");
 
-/** Lookups that were linear scans over every XML node per decision. Every list keeps
- * the original array order and every single lookup keeps the first match, so results
- * are identical to the `find`/`filter` calls they replace. */
+/** Lookups over every XML node per decision. Every list keeps the original array order and every single lookup keeps the first match. */
 interface SideIndex {
   length: number;
   byKey: Map<string, DocumentSourceReference>;
@@ -48,7 +46,6 @@ function comparePaths(a: number[], b: number[]) {
   return a.length - b.length;
 }
 
-/** `sources[side].find((ref) => sourceKey(ref) === sourceKey(target))` */
 export function findSource(manifest: DocumentComparisonManifest, side: Side, target: Pick<DocumentSourceReference, "part" | "path">) {
   const index = sideIndex(manifest, side);
   // An inventory entry is the only entry with its (part, path).

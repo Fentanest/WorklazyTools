@@ -9,7 +9,7 @@ export interface HolidayInfo {
 export interface BusinessResult {
   total: number; business: number; excludedCount: number; holidayInfo: HolidayInfo;
   breakdown: { weekend: number; publicHoliday: number; customHoliday: number };
-  /** Compatibility accessor, materialized only when requested. Prefer excludedPage for UI. */
+  /** Accessor materialized only when requested. Prefer excludedPage for UI. */
   readonly excluded: ExcludedDay[];
   excludedPage: (page?: number, pageSize?: number) => { items: ExcludedDay[]; page: number; pageCount: number };
 }

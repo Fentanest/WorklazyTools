@@ -89,14 +89,14 @@ export interface PageViewProgress {
   message: string;
 }
 
-/** Unified data source produced by both C1 (HWP rhwp worker) and C2 (Word LibreOffice + pdf.js). */
+/** Unified data source produced by both HWP rhwp worker and Word LibreOffice + pdf.js. */
 export interface PageViewDocumentData {
   kind: PageViewKind;
   beforePages: PageDimension[];
   afterPages: PageDimension[];
   boxes: PageOverlayBoxes;
   pageNumbers: PageNumberMap;
-  /** True when overlays are intentionally unavailable (e.g. legacy binary .doc without OOXML). */
+  /** True when overlays are unavailable (e.g. legacy binary .doc without OOXML). */
   overlaysUnavailableReason?: string;
   /** Lazily renders a single page on demand. Implementations cache recent pages and revoke evicted URLs. */
   renderPage: (side: PageViewSide, pageIndex: number, signal?: AbortSignal) => Promise<RenderedPageAsset>;

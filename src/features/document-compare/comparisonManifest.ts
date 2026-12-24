@@ -118,7 +118,7 @@ export function completeManifestCoverage(manifest: DocumentComparisonManifest) {
   for (const side of ["before", "after"] as const) {
     const sources = manifest.sources[side];
     const tables = sources.filter((source) => source.kind === "tbl");
-    // First decision (in visit order) that owns each source, as `decisions.find` did per source.
+    // First decision (in visit order) that owns each source.
     const owners = new Map<string, ComparisonDecision>();
     for (const item of decisions) for (const ref of item[side]) { const id = key(ref); if (!owners.has(id)) owners.set(id, item); }
     manifest.coverage[side] = sources.filter((source) => source.kind === "p" || source.kind === "tbl").map((source) => {
@@ -177,7 +177,7 @@ export function freezeComparisonManifest<T extends DocumentComparisonManifest>(m
     if (Array.isArray(value)) { for (let index = 0; index < value.length; index++) { const child: unknown = value[index]; if (child && typeof child === "object") stack.push(child); } }
     else for (const key of Object.keys(value)) { const child = (value as Record<string, unknown>)[key]; if (child && typeof child === "object") stack.push(child); }
   }
-  // Children first, as before: an object is frozen only after everything below it.
+  // Children first: an object is frozen only after everything below it.
   for (let index = pending.length - 1; index >= 0; index--) Object.freeze(pending[index]);
   return manifest;
 }

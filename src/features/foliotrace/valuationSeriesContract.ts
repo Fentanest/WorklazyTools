@@ -1,4 +1,4 @@
-// F6 valuationSeries contract. Existing Snapshot.history remains unchanged.
+// Valuation series contract. Existing Snapshot.history remains unchanged.
 export type ReconstructedValuationPoint = {
   tradeDate: string
   estimatedValue: string | null

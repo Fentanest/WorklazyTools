@@ -34,7 +34,7 @@ export const FocusModeContext = createContext<(mode: "standard" | "editor") => v
 export function useFocusMode() { return useContext(FocusModeContext); }
 
 /**
- * Programmatic guarded navigation (W1): consult the unsaved-work registry
+ * Programmatic guarded navigation: consult the unsaved-work registry
  * before leaving. `perform` runs only when the target needs no confirmation
  * and may return false to report that the navigation did not happen (the
  * consumed one-shot allowance is then restored).
@@ -137,7 +137,7 @@ export function AppShell() {
   const { theme, cycleTheme } = useWorklazyTheme();
   const location = useLocation();
   const navigate = useNavigate();
-  // S9 unsaved-work guard. The registry is consulted *before* the route
+  // Unsaved-work guard. The registry is consulted *before* the route
   // changes so "stay" keeps the tool state untouched. Works for sidebar
   // links, mobile tabs/sheet, home/tool cards, and in-body links because all
   // of them render plain anchors.
@@ -162,7 +162,7 @@ export function AppShell() {
   // Whether the pending guard action performs a history.back() (whose popstate
   // must be swallowed) as opposed to a navigate()/arbitrary perform (whose
   // completion produces no popstate, so no skip token may be left behind —
-  // a stale skip would silently eat the user's next Back, G3-3). Valid only
+  // a stale skip would silently eat the user's next Back). Valid only
   // while pendingActionRef is non-null; cleared together with it.
   const pendingIsBackRef = useRef(false);
 
@@ -431,7 +431,7 @@ export function AppShell() {
     else setSidebarCollapsed((collapsed) => !collapsed);
   };
 
-  // W1 custom guard message: the first hasWork registration carrying a
+  // Custom guard message: the first hasWork registration carrying a
   // messageKey wins; otherwise the kind-based message is used.
   // Recomputed on every registry-notified render (guardTick above).
   const guardMessageKey = getUnsavedWorkMessageKey();

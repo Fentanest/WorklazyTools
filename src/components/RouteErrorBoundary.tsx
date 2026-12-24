@@ -42,12 +42,10 @@ export function RouteErrorBoundary({ children }: { children: ReactNode }) {
     // An unrecoverable route failure moves to a separate error document.
     // Auto Ads can outlive a React unmount, so a full document transition is
     // needed to keep that empty failure screen free of ad activity.
-    // D4: Loop guard - prevent re-navigation if already on error page.
     const pathSegments = location.pathname.split("/").filter(Boolean);
     const lang = pathSegments[0] || "en";
     // If we're already on the error page and get another error, don't navigate again.
     if (pathSegments[1] === "error") {
-      // Second error in same session - show error in-place without navigation
       return;
     }
     const assign = () => window.location.assign(withSiteBasePath(`/${lang}/error/`, import.meta.env.BASE_URL));
@@ -65,7 +63,7 @@ function RouteFailure({ recovering }: { recovering: boolean }) {
     return () => setAdIneligible("routeError", false);
   }, []);
   const goHome = () => {
-    // D3: Don't reload. Return to home (clear state).
+    // Don't reload. Return to home (clear state).
     const lang = document.documentElement.lang || "en";
     window.location.assign(withSiteBasePath(`/${lang}/`, import.meta.env.BASE_URL));
   };

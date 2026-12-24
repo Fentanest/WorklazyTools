@@ -1,7 +1,7 @@
 import {sanitizeXlsxText,writeXlsxReport,type XlsxReportDefinition} from '../../utils/xlsxReport.ts';
 export const COMPARISON_XLSX_TEXT_UNSUPPORTED='COMPARISON_XLSX_TEXT_UNSUPPORTED';
 export const XLSX_CELL_UNITS=32767;
-/** RAW comparison-consumer strings only. V snapshots already have their own codec: never wrap them.
+/** RAW comparison-consumer strings only. Already-encoded snapshots have their own codec: never wrap them.
  * ST_Xstring requires CR and escape-start underscore protection (MS-OE376 2.1.1127).
  * Bound original UTF16 units conservatively to32767; encoded XML wire length is NOT cell length.
  * Tab/LF stay literal in text nodes; DEL is shielded from ExcelJS XmlStream stripping.

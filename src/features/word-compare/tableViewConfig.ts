@@ -1,4 +1,4 @@
-/** Shared numbers for the table view (A2). Keep every threshold here so the
+/** Shared numbers for the table view. Keep every threshold here so the
  *  half-width stacking rule and zoom limits can be tuned in one place. */
 export const WIDE_TABLE_STACK_THRESHOLD = 0.7;
 

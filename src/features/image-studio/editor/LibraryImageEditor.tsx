@@ -415,7 +415,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
             const request = version.current;
             const ready = () => {
               if (generation !== latestGeneration.current || request !== version.current) return;
-              // Clear the fork's sample text before exposing readiness or H1 ack.
+              // Clear the fork's sample text before exposing readiness or resolving the handoff.
               // Otherwise a fast edit can race the next-frame initialization.
               if (selectedPreset?.purpose === 'watermark') clearWatermarkDraft();
               setJpegTransparencyNotice(false); lastStableSource.current = source; bg.current?.onImageReplaced(); setLoaded(true); setResult(undefined); setDirty(false);

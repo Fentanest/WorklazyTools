@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import {encodeSourceXlsxText,truncationMarker,XLSX_CELL_UNITS} from '../comparison-report/sourceXlsxText.ts';
-/** Final pass over this RAW Word/HWP report only. Never run over V-encoded cells. */
+/** Final pass over this RAW Word/HWP report only. Never run over already-encoded cells. */
 export function encodeWordReportCells(workbook:ExcelJS.Workbook){
  workbook.eachSheet(sheet=>sheet.eachRow(row=>row.eachCell(cell=>{
   // Merged slaves delegate writes to their master; revisiting would double-encode it.

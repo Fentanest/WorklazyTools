@@ -16,7 +16,7 @@ export class BoundedZipReader extends BlobReader {
 export function decodeLegacyName(value: Uint8Array, _encoding: string, type: "filename" | "comment") {
   if (type !== "filename") return undefined;
   for (const label of ["utf-8", "euc-kr"]) {
-    try { return new TextDecoder(label, { fatal: true }).decode(value); } catch { /* next */ }
+    try { return new TextDecoder(label, { fatal: true }).decode(value); } catch {}
   }
   return undefined;
 }

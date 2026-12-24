@@ -385,7 +385,6 @@ export async function createMarkedDocxCopy(
   }
   const usedColors = collectUsedHexColors(extraXmlParts);
 
-  // Build lookup tables for targets that exist on this side
   const paragraphTargetIds = new Map<number, string>();
   const cellTargetIds = new Map<string, string>();
   const activeTargetIds: string[] = [];

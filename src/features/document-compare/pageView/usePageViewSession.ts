@@ -79,7 +79,6 @@ export function usePageViewSession({
     loadedPairKeyRef.current = null;
   }, []);
 
-  // Reset and dispose whenever the compared file pair changes or component unmounts
   useEffect(() => {
     if (loadedPairKeyRef.current && loadedPairKeyRef.current !== pairKey) {
       disposeCurrent();

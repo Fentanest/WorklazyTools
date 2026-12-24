@@ -56,7 +56,7 @@ async function handle(request: Request) {
     try{const reportBytes=await buildExcelCompareReport(compared,{leftName:request.leftName,rightName:request.rightName,leftSheet:request.options.left.sheetName,rightSheet:request.options.right.sheetName});reportBuffer=transferableArrayBuffer(reportBytes);await assertGeneratedXlsxReport(reportBuffer);}
     catch(error){
       // A key the report cannot hold is a pair-level input problem: fail the pair
-      // with its guidance code so the other pairs still bundle (R2-01 contract).
+      // with its guidance code so the other pairs still bundle.
       if(error instanceof Error&&error.message===DUPLICATE_KEY_TOO_LONG)throw error;
       reportBuffer=new ArrayBuffer(0);reportError=error instanceof Error&&error.message==='COMPARISON_XLSX_TEXT_UNSUPPORTED'?'COMPARISON_XLSX_TEXT_UNSUPPORTED':'REPORT_GENERATION_FAILED';
     }

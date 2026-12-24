@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-// Shared internals for the self-implemented primitives (W1a). Public import
+// Shared internals for the self-implemented primitives. Public import
 // paths, export names, and consumed props stay identical; only the Base UI
 // machinery underneath is replaced.
 

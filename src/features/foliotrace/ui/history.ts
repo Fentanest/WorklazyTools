@@ -40,7 +40,7 @@ export function chartHistory(history: Snapshot['history'], extension?: Reconstru
       } : {}),
     };
   });
-  // Latest user decision: public dates win. Keep the full extension unchanged;
+  // Public dates win. Keep the full extension unchanged;
   // only its 12 non-overlapping dates enter the display projection.
   const reconstructed: ChartHistoryPoint[] = (extension?.points ?? []).filter(point => !publicDays.has(point.tradeDate)).map(point => ({
     tradeDate: point.tradeDate, estimatedValue: point.estimatedValue, origin: 'reconstructed', plotValue: chartCoordinate(point.estimatedValue),

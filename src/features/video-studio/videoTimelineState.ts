@@ -1,8 +1,8 @@
 /**
- * Pure timeline model for the video-studio Phase 1 UI.
+ * Pure timeline model for the video-studio UI.
  *
- * The structural types intentionally mirror the engine contract added on the
- * parallel engine branch so Wave B can assign them 1:1 without adapters.
+ * The structural types mirror the engine contract so engine values assign
+ * 1:1 without adapters.
  */
 
 import { resolveSmartVideoBitrate } from "./videoEncoding.ts";

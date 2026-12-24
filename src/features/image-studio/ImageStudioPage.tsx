@@ -158,7 +158,7 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
     receive: async (entry, context) => {
       setTab("editor");
       const file = entry.files[0];
-      // The library chunk can still be loading when H1 first delivers its token.
+      // The library chunk can still be loading when the first handoff delivers its token.
       while (!editorHandle.current && !context.signal.aborted) {
         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       }

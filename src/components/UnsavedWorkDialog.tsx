@@ -5,7 +5,7 @@ import { ConfirmationDialog } from "./ConfirmationDialog";
 interface UnsavedWorkDialogProps {
   open: boolean;
   kind: UnsavedWorkKind;
-  /** W1: registration-provided description; falls back to the kind message. */
+  /** Registration-provided description; falls back to the kind message. */
   message?: string;
   onStay: () => void;
   onLeave: () => void;

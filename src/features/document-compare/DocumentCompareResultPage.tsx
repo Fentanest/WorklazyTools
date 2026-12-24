@@ -52,7 +52,7 @@ export function DocumentCompareResultPage({ isolatedPageView = false }: { isolat
     accept: ".docx,.doc,.hwp,.hwpx", disabled: false, scopeSelector: '[data-document-side="before"]', receive: files => receive(files, "before") });
   useFileDropTarget({ element: () => dropRef.current, label: () => language === "en" ? "After" : "수정 후",
     accept: ".docx,.doc,.hwp,.hwpx", disabled: false, scopeSelector: '[data-document-side="after"]', receive: files => receive(files, "after") });
-  // S9 unsaved-work guard: leaving this page drops the in-memory session
+  // Unsaved-work guard: leaving this page drops the in-memory session
   // files. Report downloads (rendered by the shared page below) mark the
   // work saved; the guard clears itself when the session is empty.
   const [saved, setSaved] = useState(false);

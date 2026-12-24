@@ -171,7 +171,7 @@ export interface PdfFinishTextDecorationOptions {
   // { limit: 1..1000 } = grapheme truncation, then width fit.
   // Only the header decoration carries it; base inheritance, fallback and
   // watermark copies never propagate it, so page-number and watermark
-  // filename tokens keep their existing behavior.
+  // filename tokens are unaffected.
   filenamePolicy?: { limit: number | null };
 }
 

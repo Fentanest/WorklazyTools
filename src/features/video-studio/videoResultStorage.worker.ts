@@ -109,13 +109,13 @@ export async function createVideoResultWritableTarget(
       discard: async () => {
         if (discarded) return;
         discarded = true;
-        try { syncAccessHandle?.close(); } catch { /* already closed */ }
+        try { syncAccessHandle?.close(); } catch {}
         syncAccessHandle = undefined;
         await sessionDirectory.removeEntry(entryName).catch(() => undefined);
       },
     };
   } catch (error) {
-    try { syncAccessHandle?.close(); } catch { /* already closed */ }
+    try { syncAccessHandle?.close(); } catch {}
     await sessionDirectory.removeEntry(entryName).catch(() => undefined);
     throw error;
   }
@@ -167,7 +167,7 @@ export async function createVideoResultRandomAccessTarget(
         syncAccessHandle = await createSyncAccessHandle.call(fileHandle);
         syncAccessHandle.truncate(0);
       } catch (error) {
-        try { syncAccessHandle?.close(); } catch { /* cleanup continues below */ }
+        try { syncAccessHandle?.close(); } catch {}
         syncAccessHandle = undefined;
         if (isStorageQuotaError(error)) throw error;
       }
@@ -219,7 +219,7 @@ export async function createVideoResultRandomAccessTarget(
         if (discarded) return;
         discarded = true;
         await pendingWrites.catch(() => undefined);
-        try { syncAccessHandle?.close(); } catch { /* already closed */ }
+        try { syncAccessHandle?.close(); } catch {}
         syncAccessHandle = undefined;
         if (asyncWritable) await asyncWritable.abort().catch(() => undefined);
         asyncWritable = undefined;
@@ -227,7 +227,7 @@ export async function createVideoResultRandomAccessTarget(
       },
     };
   } catch (error) {
-    try { syncAccessHandle?.close(); } catch { /* already closed */ }
+    try { syncAccessHandle?.close(); } catch {}
     if (asyncWritable) await asyncWritable.abort().catch(() => undefined);
     await sessionDirectory.removeEntry(entryName).catch(() => undefined);
     throw error;
@@ -252,7 +252,7 @@ async function createSyncWritableStream(createSyncAccessHandle: () => Promise<Sy
   try {
     accessHandle.truncate(0);
   } catch (error) {
-    try { accessHandle.close(); } catch { /* already closed */ }
+    try { accessHandle.close(); } catch {}
     throw error;
   }
   let position = 0;
@@ -275,7 +275,7 @@ async function createSyncWritableStream(createSyncAccessHandle: () => Promise<Sy
     },
     close,
     abort() {
-      try { close(); } catch { /* cleanup continues below */ }
+      try { close(); } catch {}
     },
   });
   return { writable, accessHandle };

@@ -1,5 +1,5 @@
 export interface RawSearchMatch {start:number;end:number}
-/** Whole-string locale lowercase keeps the previous search behavior. Only offset
+/** Whole-string locale lowercase for query and raw text. Only offset
  * mapping uses code points; expansions such as İ map back to the complete raw span. */
 export function rawSearchMatches(raw:string,query:string,baseOffset=0,limit=2500){
  const needle=query.toLocaleLowerCase(),haystack=raw.toLocaleLowerCase();

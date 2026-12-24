@@ -365,12 +365,10 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     const colors = getSemanticColors();
     wavesurfer.setOptions({ waveColor: colors.wave, progressColor: colors.progress, cursorColor: colors.cursor });
     
-    // Update existing regions
     regions.getRegions().forEach(region => {
       region.setOptions({ color: colors.region });
     });
     
-    // Update drag selection color
     dragSelectionCleanupRef.current?.();
     dragSelectionCleanupRef.current = regions.enableDragSelection({
       color: colors.region,
@@ -514,7 +512,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
     const recorder = mediaRecorderRef.current;
     if (recorder && recorder.state !== "inactive") {
       recorder.onstop = null;
-      try { recorder.stop(); } catch { /* ignore */ }
+      try { recorder.stop(); } catch {}
     }
     clearRecordTimer();
     const stream = mediaStreamRef.current;
