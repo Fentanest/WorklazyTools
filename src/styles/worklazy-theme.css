@@ -274,7 +274,6 @@
 .sidebar-assure small { display: block; margin-top: 3px; color: var(--label-secondary); font-weight: 600; }
 
 /* ---------- Top utility bar ---------- */
-.desktop-language-switcher { display: none; }
 .wl-topbar {
   position: fixed;
   top: 0;
@@ -531,11 +530,6 @@
 .ui-tool-card-copy :is(h2, h3) { font-size: 17px; font-weight: 800; }
 .ui-tool-card-copy > p:last-child { min-height: 0; font-size: 13.5px; }
 .ui-tool-highlights span { background: var(--bg-muted); font-size: 12px; }
-.wl-local-card {
-  border-color: var(--brand-border);
-  background: linear-gradient(140deg, var(--brand-soft), transparent 70%), var(--bg-elevated);
-}
-.wl-local-card .ui-tool-card-copy :is(h2, h3) { color: var(--brand-on-bg); }
 
 /* ---------- Shared accent touch-ups ---------- */
 .ui-operation-progress.ui-accent-coral .ui-operation-state-icon { color: #d63a1f; background: rgba(232, 80, 47, 0.12); }
@@ -546,15 +540,6 @@
 :root[data-theme="dark-mint"] .ui-result-card.ui-accent-coral {
   background: linear-gradient(120deg, rgba(80, 28, 16, 0.82), rgba(24, 28, 34, 0.73));
 }
-.primary-link { color: var(--brand-ink); background: linear-gradient(135deg, var(--brand), var(--brand-strong)); box-shadow: 0 10px 22px var(--brand-glow); }
-:root[data-theme="dark-coral"] .primary-link,
-:root[data-theme="dark-mint"] .primary-link {
-  background: var(--brand);
-}
-.hero-feedback { color: var(--label-secondary); background: var(--brand-soft); border: 1px solid var(--brand-border); }
-.hero-feedback > svg { color: var(--brand-on-bg); }
-.hero-feedback a { color: var(--brand-on-bg); }
-.local-processing-mini { color: var(--brand-on-bg); background: var(--brand-soft); }
 .tool-search:focus-within { border-color: var(--brand-border); }
 .tool-search-count { color: var(--brand-on-bg); background: var(--brand-soft); }
 .tool-category-filter button small { color: inherit; }
@@ -566,7 +551,6 @@ a:focus-visible,
 input:focus-visible {
   outline-color: var(--brand-border);
 }
-.footer-link-button:hover { color: var(--brand-on-bg); }
 .global-footer a:hover { color: var(--brand-on-bg); }
 .ui-language-switcher button.ui-selected { color: var(--brand-on-bg); }
 .privacy-banner { border-color: var(--brand-border); }
