@@ -1,4 +1,5 @@
 import { ToolIntro } from "../../components/ToolIntro";
+import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver, usePersistentHandoffReceiver } from "../../app/useHandoffReceiver";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
@@ -546,10 +547,16 @@ export function ExcelMergerPage() {
       </UtilityNotice>}
 
       <div className="contents" data-testid="excel-merger-page">
-      <PageHeader intro={!preserveLegacyXls && <ToolIntro toolId="excel-merger" guideSlug="excel" />} eyebrow="SPREADSHEET TOOL" title={t("excel.title")} description={t("excel.description")}>
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-green-500/10 px-3 py-1.5 text-xs font-bold text-green-800 dark:text-green-300"><span className="size-2 rounded-full bg-green-600 dark:bg-green-300" /> {t("excel.ready")}</div>
+      <PageHeader
+        intro={preserveLegacyXls
+          ? <div className="mt-2 flex items-center"><ToolGuideLink className="inline-flex min-h-8 items-center py-1 text-sm font-bold text-[var(--brand-on-bg)] hover:underline" /></div>
+          : <ToolIntro toolId="excel-merger" guideSlug="excel" />}
+        eyebrow="SPREADSHEET TOOL"
+        title={t("excel.title")}
+        description={t("excel.description")}
+      >
+        <div className="max-[620px]:-mb-[10px]"><PrivacyBanner compact /></div>
       </PageHeader>
-      <PrivacyBanner compact />
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_280px] items-start gap-5 max-[900px]:grid-cols-1">
         <div className="min-w-0">
