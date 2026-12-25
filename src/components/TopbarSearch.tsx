@@ -119,6 +119,7 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
   }, [showPopup]);
 
   const runSubmitSearch = () => {
+    inputRef.current?.blur();
     const to = localizedPath(language, "/tools");
     onGuardedNavigate(to, () => {
       navigate(to, { state: { worklazySearchQuery: query.trim() } });
@@ -135,6 +136,7 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
   };
 
   const moveTo = (tool: (typeof searchableTools)[number]) => {
+    inputRef.current?.blur();
     setOpen(false);
     setActive(-1);
     if (normalizeAppRoutePath(tool.path) === currentRoute) return;
