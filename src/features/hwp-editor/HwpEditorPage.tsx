@@ -483,7 +483,7 @@ export function HwpEditorPage() {
           )}
         </SectionCard>
 
-        <OperationProgress {...progress} message={localizeProgress(progress.message)} logs={progress.logs.map((entry) => ({ ...entry, message: localizeProgress(entry.message) }))} accent="blue" title={t("hwpEditor.logTitle")} />
+        <OperationProgress {...progress} message={localizeProgress(progress.message)} logs={progress.logs.map((entry) => ({ ...entry, message: localizeProgress(entry.message) }))} accent="blue" title={t("hwpEditor.logTitle")} compact={!file} quietSuccess={!file && progress.status === "success"} />
       </>}
 
       <SectionCard step={2} title={t("hwpEditor.editorTitle")} description={documentOpen ? t("hwpEditor.documentSummary", { name: documentName || t("hwpEditor.document"), count: pageCount }) : t("hwpEditor.editorHint")} className={documentOpen ? "!m-0 flex h-full flex-col !gap-0 overflow-hidden !rounded-2xl !border-0 !bg-card !p-0 shadow-xl [backdrop-filter:none] [&>.ui-section-heading]:hidden max-[820px]:!rounded-none" : "!mt-0 mb-[15px]"}>
@@ -494,7 +494,7 @@ export function HwpEditorPage() {
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-1.5" data-testid="hwp-focus-actions">
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" onClick={() => setDocumentOpen(false)}><X size={16} /> {t("hwpEditor.toolScreen")}</Button>
-            <label className="relative inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-secondary px-[11px] text-[13px] font-bold whitespace-nowrap text-secondary-foreground transition-colors hover:bg-muted"><FolderOpen size={16} /> {t("hwpEditor.anotherDocument")}
+            <label className="relative inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-secondary px-[11px] text-[13px] font-bold whitespace-nowrap text-secondary-foreground transition-colors hover:bg-muted has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40"><FolderOpen size={16} /> {t("hwpEditor.anotherDocument")}
               <FileInput className="sr-only" data-testid="hwp-focus-open" type="file" accept=".hwp,.hwpx,.hml,application/x-hwp,application/xml,text/xml" onChange={(event) => { const next = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; selectFiles(next); }} />
             </label>
             <Button className="h-9 rounded-xl bg-orange-700 px-[11px] text-[13px] font-bold text-white shadow-md shadow-orange-700/20 hover:bg-orange-800" data-testid="hwp-save" type="button" disabled={Boolean(exporting)} onClick={() => void exportDocument("hwp")}><Download size={16} /> {exporting === "hwp" ? t("hwpEditor.saving") : t("hwpEditor.saveHwp")}</Button>
