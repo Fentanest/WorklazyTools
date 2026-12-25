@@ -132,12 +132,14 @@ test("tools catalog wraps all desktop categories and keeps mobile horizontal scr
         const controls = document.querySelector(".tool-catalog-controls").getBoundingClientRect();
         const viewButtons = [...document.querySelectorAll(".tool-view-switch button")].map((button) => {
           const rect = button.getBoundingClientRect();
-          return { height: rect.height, text: button.textContent?.trim() ?? "" };
+          return { left: rect.left, height: rect.height, text: button.textContent?.trim() ?? "" };
         });
+        const doSelect = document.querySelector('[data-testid="tools-do-filter"]')?.getBoundingClientRect();
         return {
           container: { left: container.left, right: container.right },
           buttons,
           viewButtons,
+          doSelectRight: doSelect?.right ?? 0,
           sameBar: Math.abs(search.top - controls.top) < 24 && search.right <= controls.left + 2,
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         };
@@ -145,6 +147,7 @@ test("tools catalog wraps all desktop categories and keeps mobile horizontal scr
       assert.equal(layout.buttons.length, 8);
       assert.equal(layout.viewButtons.length, 2);
       assert.ok(layout.viewButtons.every((button) => button.height <= 48), `view switch buttons wrapped at ${viewport.width}: ${JSON.stringify(layout)}`);
+      assert.ok(layout.doSelectRight <= layout.viewButtons[0].left + 0.5, `tools do-filter overlaps view switch at ${viewport.width}: ${JSON.stringify(layout)}`);
       assert.ok(layout.buttons.every((button) => button.right <= layout.container.right + 1), `category clipped at ${viewport.width}: ${JSON.stringify(layout)}`);
       assert.ok(layout.buttons.some((button) => button.label.includes("투자·공시")));
       assert.ok(layout.sameBar, `desktop search and catalog controls must share one row: ${JSON.stringify(layout)}`);
@@ -420,6 +423,201 @@ test("topbar search blurs the input after navigating by candidate or submit", as
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => location.pathname.replace(/\/$/, "") === "/ko/tools");
     assert.equal(await page.evaluate(() => Boolean(document.activeElement?.matches(".wl-search input"))), false, "search submit navigation must blur the search input");
+  } finally {
+    await context.close();
+  }
+});
+
+test("narrow desktop 834px and 960px keep headings below topbar and converter format selects readable", async () => {
+  for (const width of [834, 960]) {
+    for (const language of ["ko", "en"]) {
+      const { context, page } = await openPage({ viewport: { width, height: 900 } });
+      try {
+        for (const tool of ["data-converter", "text-formatter"]) {
+          await page.goto(`${server.url}/${language}/tools/${tool}/`, { waitUntil: "domcontentloaded" });
+          await page.locator("h1").waitFor();
+          await ready(page);
+          const clearance = await page.evaluate(() => {
+            const topbar = document.querySelector(".wl-topbar")?.getBoundingClientRect();
+            const heading = document.querySelector("h1")?.getBoundingClientRect();
+            return {
+              topbarBottom: topbar?.bottom ?? 0,
+              headingTop: heading?.top ?? -1,
+              overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            };
+          });
+          assert.ok(
+            clearance.headingTop >= clearance.topbarBottom,
+            `${language}/${tool} heading covered by topbar at ${width}px: ${JSON.stringify(clearance)}`,
+          );
+          assert.ok(clearance.overflow <= 1, `${language}/${tool} overflows horizontally at ${width}px: ${clearance.overflow}px`);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  for (const width of [834, 900]) {
+    for (const language of ["ko", "en"]) {
+      const { context, page } = await openPage({ viewport: { width, height: 900 } });
+      try {
+        await page.goto(`${server.url}/${language}/tools/data-converter/`, { waitUntil: "domcontentloaded" });
+        await page.locator('[data-testid="converter-route"]').waitFor();
+        await ready(page);
+        const selects = await page.locator('[data-testid="converter-route"] select').evaluateAll((elements) => {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          return elements.map((element) => {
+            const style = getComputedStyle(element);
+            const rect = element.getBoundingClientRect();
+            const text = element.selectedOptions[0]?.textContent?.trim() ?? "";
+            ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const textWidth = ctx.measureText(text).width;
+            const innerWidth = rect.width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+            return { text, width: rect.width, innerWidth, textWidth };
+          });
+        });
+        assert.equal(selects.length, 2);
+        for (const item of selects) {
+          assert.ok(
+            item.innerWidth >= Math.max(48, item.textWidth + 8),
+            `${language} converter format select crushed at ${width}px: ${JSON.stringify(item)}`,
+          );
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  }
+});
+
+test("english 1280x800 editors stay above the fold, selects do not clip, and text-tools copy does not shift layout", async () => {
+  const { context, page } = await openPage({ viewport: { width: 1280, height: 800 } });
+  try {
+    const measureSelect = (locator) => locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const text = element.selectedOptions[0]?.textContent?.trim() ?? "";
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const textWidth = ctx.measureText(text).width;
+      const innerWidth = rect.width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+      return { text, width: rect.width, innerWidth, textWidth };
+    });
+
+    await page.goto(`${server.url}/en/tools/data-converter/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="data-converter-input"]').waitFor();
+    await ready(page);
+    const converter = await inputRect(page, '[data-testid="data-converter-input"]');
+    assert.ok(converter.top < 450 && converter.top >= 0, `en data-converter input must be above 450px at 1280x800: ${JSON.stringify(converter)}`);
+    const encodingSelect = await measureSelect(page.locator('[data-tool-page="data-converter"] select').nth(2));
+    assert.ok(encodingSelect.innerWidth >= encodingSelect.textWidth + 16, `en data-converter encoding select clips: ${JSON.stringify(encodingSelect)}`);
+
+    await page.goto(`${server.url}/en/tools/text-formatter/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="formatter-input"]').waitFor();
+    await ready(page);
+    const formatter = await inputRect(page, '[data-testid="formatter-input"]');
+    assert.ok(formatter.top < 450 && formatter.top >= 0, `en text-formatter input must be above 450px at 1280x800: ${JSON.stringify(formatter)}`);
+    const indentSelect = await measureSelect(page.locator('[data-testid="formatter-settings"] select').first());
+    assert.ok(indentSelect.innerWidth >= indentSelect.textWidth + 16, `en formatter indent select clips: ${JSON.stringify(indentSelect)}`);
+
+    await page.locator('[data-testid="formatter-settings"] button', { hasText: "SQL" }).click();
+    const dialectSelectLocator = page.locator('[data-testid="formatter-settings"] select').first();
+    await dialectSelectLocator.selectOption("transactsql");
+    await ready(page);
+    const dialectSelect = await measureSelect(dialectSelectLocator);
+    assert.ok(dialectSelect.innerWidth >= dialectSelect.textWidth + 16, `en formatter SQL dialect select clips: ${JSON.stringify(dialectSelect)}`);
+
+    await page.goto(`${server.url}/ko/tools/text-formatter/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="formatter-settings"]').waitFor();
+    await page.locator('[data-testid="formatter-settings"] button', { hasText: "SQL" }).click();
+    const koDialectSelectLocator = page.locator('[data-testid="formatter-settings"] select').first();
+    await koDialectSelectLocator.selectOption("transactsql");
+    await ready(page);
+    const koDialectSelect = await measureSelect(koDialectSelectLocator);
+    assert.ok(koDialectSelect.innerWidth >= koDialectSelect.textWidth + 16, `ko formatter SQL dialect select clips: ${JSON.stringify(koDialectSelect)}`);
+
+    await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="text-tools-input"]').waitFor();
+    await ready(page);
+    await page.locator('[data-testid="text-tools-input"]').fill("  hello world  ");
+    await page.locator('[data-testid="text-tools-input"]').focus();
+    await page.keyboard.press("Control+Enter");
+    await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-output"]')?.value === "hello world");
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+    const topsBefore = await page.evaluate(() => ({
+      input: document.querySelector('[data-testid="text-tools-input"]').getBoundingClientRect().top + window.scrollY,
+      metrics: document.querySelector('[data-testid="text-metrics-bar"]').getBoundingClientRect().top + window.scrollY,
+    }));
+    await page.locator('[data-testid="text-tools-editors"] button').filter({ hasText: "복사" }).click();
+    await page.waitForFunction(() => (document.querySelector('[data-tool-page="text-tools"] [role="status"]')?.textContent?.trim().length ?? 0) > 0);
+    const topsAfter = await page.evaluate(() => ({
+      input: document.querySelector('[data-testid="text-tools-input"]').getBoundingClientRect().top + window.scrollY,
+      metrics: document.querySelector('[data-testid="text-metrics-bar"]').getBoundingClientRect().top + window.scrollY,
+    }));
+    assert.ok(Math.abs(topsAfter.input - topsBefore.input) <= 1, `text-tools copy shifted input by ${topsAfter.input - topsBefore.input}px`);
+    assert.ok(Math.abs(topsAfter.metrics - topsBefore.metrics) <= 1, `text-tools copy shifted metrics bar by ${topsAfter.metrics - topsBefore.metrics}px`);
+  } finally {
+    await context.close();
+  }
+});
+
+test("desktop sticky action bars never cover keyboard Tab focus on excel-cleaner and document-compare", async () => {
+  const { context, page } = await openPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    for (const [tool, actionId] of [["excel-cleaner", "excel-cleaner-actions"], ["document-compare", "document-action-bar"]]) {
+      await page.goto(`${server.url}/ko/tools/${tool}/`, { waitUntil: "domcontentloaded" });
+      await page.locator(`[data-testid="${actionId}"]`).waitFor();
+      await ready(page);
+      await page.evaluate(() => {
+        document.documentElement.style.scrollBehavior = "auto";
+        window.scrollTo(0, 0);
+      });
+      await page.locator("main h1").evaluate((el) => {
+        el.setAttribute("tabindex", "-1");
+        el.focus();
+      });
+
+      const covered = [];
+      const seen = new Set();
+      for (let step = 0; step < 80; step += 1) {
+        await page.keyboard.press("Tab");
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const info = await page.evaluate((id) => {
+          const active = document.activeElement;
+          const main = document.querySelector("main");
+          const bar = document.querySelector(`[data-testid="${id}"]`);
+          if (!active || !main || !bar || !main.contains(active) || bar.contains(active)) {
+            return { inScope: false, inFooter: Boolean(active?.closest("footer")) };
+          }
+          const a = active.getBoundingClientRect();
+          const b = bar.getBoundingClientRect();
+          const barStyle = getComputedStyle(bar);
+          const overlapX = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+          const overlapY = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          return {
+            inScope: true,
+            inFooter: false,
+            key: `${active.tagName}:${active.getAttribute("data-testid") || ""}:${(active.textContent || "").trim().slice(0, 30)}:${Math.round(a.top)}`,
+            tag: active.tagName,
+            text: (active.textContent || active.getAttribute("aria-label") || "").trim().slice(0, 40),
+            barPosition: barStyle.position,
+            overlapX,
+            overlapY,
+            activeRect: { top: Math.round(a.top), bottom: Math.round(a.bottom) },
+            barRect: { top: Math.round(b.top), bottom: Math.round(b.bottom) },
+          };
+        }, actionId);
+        if (info.inFooter) break;
+        if (!info.inScope) continue;
+        if (seen.has(info.key)) continue;
+        seen.add(info.key);
+        if (info.overlapX > 0 && info.overlapY > 0) covered.push(info);
+      }
+      assert.equal(covered.length, 0, `${tool} sticky action bar covered focused elements during Tab traversal: ${JSON.stringify(covered)}`);
+    }
   } finally {
     await context.close();
   }

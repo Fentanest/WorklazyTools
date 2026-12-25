@@ -49,7 +49,7 @@ export function formatLabel(value: string, t: (key: string) => string): string {
 }
 
 export function FormatSelect({ label, value, options, onChange, labelFor }: { label: string; value: string; options: readonly string[]; onChange: (value: string) => void; labelFor: (value: string) => string }) {
-  return <label className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-muted-foreground"><span className="shrink-0">{label}</span><span className="relative min-w-0 flex-1"><UtilitySelect className="appearance-none pr-9" value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option} value={option}>{labelFor(option)}</option>)}</UtilitySelect>{value === "json" || value === "jsonl" ? <FileJson className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-green-700 dark:text-green-400" size={17} /> : <Table2 className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-green-700 dark:text-green-400" size={17} />}</span></label>;
+  return <label className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-muted-foreground"><span className="shrink-0">{label}</span><span className="relative min-w-[140px] flex-1 max-[620px]:min-w-0"><UtilitySelect className="appearance-none pr-9" value={value} onChange={(event) => onChange(event.target.value)}>{options.map((option) => <option key={option} value={option}>{labelFor(option)}</option>)}</UtilitySelect>{value === "json" || value === "jsonl" ? <FileJson className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-green-700 dark:text-green-400" size={17} /> : <Table2 className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-green-700 dark:text-green-400" size={17} />}</span></label>;
 }
 
 export function DataConverterFormatCard({
@@ -81,7 +81,7 @@ export function DataConverterFormatCard({
     <UtilitySectionCard title={t("features:converter.formats")} className="p-2 [&_.ui-section-heading]:sr-only">
       <div className="grid gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-[620px]:grid-cols-1" data-testid="converter-route">
+          <div className="grid min-w-[min(100%,460px)] flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 max-[620px]:min-w-0 max-[620px]:grid-cols-1" data-testid="converter-route">
             <FormatSelect label={t("features:converter.source")} value={source} options={INPUT_FORMATS} onChange={(value) => onSourceChange(value as TableInputFormat)} labelFor={labelFor} />
             <ArrowRightLeft className="max-[620px]:mx-auto max-[620px]:rotate-90" size={20} />
             <FormatSelect label={t("features:converter.target")} value={target} options={OUTPUT_FORMATS} onChange={(value) => onTargetChange(value as TableOutputFormat)} labelFor={labelFor} />
@@ -93,7 +93,7 @@ export function DataConverterFormatCard({
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          {(source === "csv" || source === "tsv") && <UtilityField className="w-[320px] max-w-full flex-row items-center gap-2 max-[620px]:w-full"><span className="shrink-0">{t("features:converter.encoding")}</span><UtilitySelect className="min-w-0 flex-1" value={encoding} onChange={(event) => onEncodingChange(event.target.value as TextEncoding)}><option value="auto">{t("features:converter.encodingAuto")}</option><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option></UtilitySelect></UtilityField>}
+          {(source === "csv" || source === "tsv") && <UtilityField className="w-auto max-w-full flex-row items-center gap-2 max-[620px]:w-full max-[620px]:flex-col max-[620px]:items-stretch"><span className="shrink-0">{t("features:converter.encoding")}</span><UtilitySelect className="w-auto max-w-full max-[620px]:w-full" value={encoding} onChange={(event) => onEncodingChange(event.target.value as TextEncoding)}><option value="auto">{t("features:converter.encodingAuto")}</option><option value="utf-8">UTF-8</option><option value="euc-kr">CP949 / EUC-KR</option></UtilitySelect></UtilityField>}
           <div className="min-w-[220px] flex-1 overflow-hidden rounded-xl border border-border bg-background [&_[data-ui-component=toggle-row]]:min-h-10 [&_[data-ui-component=toggle-row]]:px-3 [&_[data-ui-component=toggle-row]]:py-1">
             <ToggleRow label={t("features:converter.flatten")} checked={flatten} onChange={onFlattenChange} />
           </div>

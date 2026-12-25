@@ -587,7 +587,7 @@ export function DataConverterPage() {
   const canSendFormatter = Boolean(output) && !error && (target === "json" || target === "sql" || target === "yaml");
   const canSendCompare = Boolean(output) && !error && fitsHandoffLimit(output);
 
-  return <UtilityPage toolId="data-converter" className="pt-2 [&_.ui-page-header]:mb-1">
+  return <UtilityPage toolId="data-converter" className="min-[1021px]:pt-2 [&_.ui-page-header]:mb-1">
     <PageHeader intro={<ToolIntro toolId="data-converter" guideSlug="converter" />} eyebrow="DATA CONVERTER" title={t("features:converter.title")} description={t("features:converter.description")} />
     <DataConverterFormatCard
       source={source}

@@ -839,6 +839,11 @@ html:has(.app-shell) {
   scroll-padding-block-start: var(--wl-focus-clearance-start);
   scroll-padding-block-end: var(--wl-focus-clearance-end);
 }
+@media (min-width: 821px) {
+  html:has(.app-shell):has([data-sticky-action-bar="true"]) {
+    --wl-focus-clearance-end: 120px;
+  }
+}
 @media (max-width: 820px) {
   html:has(.app-shell) {
     --wl-focus-clearance-end: calc(72px + max(9px, env(safe-area-inset-bottom)) + 8px);
