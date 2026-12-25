@@ -96,7 +96,7 @@ export function OperationProgress({
   const logToggle = (
     <Button
       className={isQuietSuccess
-        ? "ui-operation-log-toggle mt-0 h-auto w-auto min-h-0 shrink-0 gap-1 border-t-0 px-2 py-1 text-xs text-muted-foreground"
+        ? "ui-operation-log-toggle mt-0 h-auto w-auto min-h-0 shrink-0 gap-1 border-t-0 px-2 py-1 text-xs text-muted-foreground max-[620px]:min-h-11"
         : "ui-operation-log-toggle h-auto rounded-none text-muted-foreground max-[620px]:min-h-11"}
       variant="ghost"
       type="button"
@@ -113,17 +113,17 @@ export function OperationProgress({
       as="section"
       data-ui-component="operation-progress"
       data-quiet-success={isQuietSuccess ? "true" : undefined}
-      className={`ui-operation-progress ui-accent-${accent} ui-status-${status}${isQuietSuccess ? " relative mt-0 mb-[15px] gap-0 rounded-2xl border px-3.5 py-2 shadow-none ring-0" : `${compact ? " ui-compact" : ""} gap-0 rounded-3xl border p-4 py-4 shadow-md ring-0`}`}
+      className={`ui-operation-progress ui-accent-${accent} ui-status-${status}${isQuietSuccess ? " relative mt-3 mb-[15px] gap-0 rounded-2xl border px-3.5 py-2 shadow-none ring-0" : `${compact ? " ui-compact" : ""} gap-0 rounded-3xl border p-4 py-4 shadow-md ring-0`}`}
       aria-label={displayTitle}
     >
       {isQuietSuccess ? (
         <>
-          <div className="flex min-h-0 min-w-0 items-center gap-2.5">
+          <div className="flex min-h-0 min-w-0 items-center gap-2.5 max-[620px]:flex-wrap max-[620px]:items-start">
             <span className={cn("ui-operation-state-icon flex size-7 shrink-0 items-center justify-center", progressStateClasses[accent])}><StateIcon size={16} /></span>
-            <div className="flex min-h-0 min-w-0 flex-1 items-center gap-1.5">
+            <div className="flex min-h-0 min-w-0 flex-1 items-center gap-1.5 max-[620px]:items-start">
               <strong className="shrink-0 text-xs text-foreground">{stateLabel}</strong>
               <span aria-hidden="true" className="text-muted-foreground">·</span>
-              <p className="ui-operation-current-message m-0 block h-auto min-h-0 min-w-0 flex-1 truncate text-xs leading-5 text-muted-foreground" aria-live="polite">{message}</p>
+              <p className="ui-operation-current-message m-0 block h-auto min-h-0 min-w-0 flex-1 whitespace-normal text-xs leading-5 text-muted-foreground min-[621px]:truncate" aria-live="polite">{message}</p>
             </div>
             {logToggle}
           </div>

@@ -3,7 +3,6 @@ import { navigateWithDocumentHandoff, stageDocumentHandoff } from "../../app/doc
 import { withSiteBasePath } from "../../app/siteBasePath";
 import { hasAdScriptPresent } from "../../app/adEligibility";
 import { comparisonPair, createDocumentCompareSnapshot, documentCompareOptions, trackedArtifact } from "./documentCompareHandoff";
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
@@ -288,9 +287,8 @@ export function DocumentComparePage() {
     </UtilityNotice>}
     {hasFiles && <UtilityNotice kind="info" className="mb-3" data-handoff-order>{ht("u5CompareHandoff.order")}</UtilityNotice>}
       <PageHeader intro={<ToolIntro toolId="document-compare" guideSlug="documentCompare" />} eyebrow="DOCUMENT TOOL" title={L("문서 비교", "Document Compare")} description={L("DOCX·DOC 또는 HWP·HWPX 문서 쌍을 같은 메뉴에서 정확히 비교하세요.", "Compare DOCX/DOC or HWP/HWPX document pairs accurately from one tool.")}>
-        <div className="mb-1 flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-sm font-bold text-green-700 shadow-sm dark:text-green-300"><span className="size-2 rounded-full bg-green-600 shadow-[0_0_0_3px_rgba(34,197,94,.13)]" /> {L("서버 전송 없이 비교", "Compare without server uploads")}</div>
+        <PrivacyBanner compact />
       </PageHeader>
-      <PrivacyBanner compact />
 
       <UtilitySectionCard step={1} title={L("비교할 문서", "Documents to compare")} description={L("같은 번호의 파일끼리 비교합니다. Word와 HWP는 서로 짝지을 수 없습니다.", "Files at the same position are paired. Word and HWP documents cannot be paired together.")}>
         <div className="grid grid-cols-2 gap-3.5 max-[720px]:grid-cols-1" data-testid="document-file-grid">
@@ -378,7 +376,7 @@ export function DocumentComparePage() {
       </div>
 
       <UtilityNotice className="mt-4" kind="info"><span className="flex min-w-0 flex-col"><strong>{L("파일 형식에 맞는 비교 기능을 자동으로 준비합니다.", "The appropriate comparison support is prepared automatically.")}</strong><small className="mt-1 text-[13px] text-muted-foreground">{L("처음 필요한 파일을 받는 동안에도 진행률과 현재 단계를 표시하며, 문서는 브라우저 안에서 처리합니다.", "Progress and the current step remain visible during the first download, and documents are processed in your browser.")}</small></span></UtilityNotice>
-      <Card className="mt-4 flex-row items-center justify-between gap-5 overflow-visible rounded-3xl border border-border p-4 shadow-md max-[620px]:flex-col max-[620px]:items-stretch" data-testid="document-action-bar">
+      <Card className="mt-4 flex-row items-center justify-between gap-5 overflow-visible rounded-3xl border border-border p-4 shadow-md min-[821px]:sticky min-[821px]:bottom-3 min-[821px]:z-20 min-[821px]:bg-card/95 min-[821px]:backdrop-blur-md max-[620px]:flex-col max-[620px]:items-stretch" data-sticky-action-bar="true" data-testid="document-action-bar">
         <div className="flex min-w-0 flex-1 items-center gap-2.5"><TextSearch className="shrink-0 text-primary" size={20} /><span className="flex min-w-0 flex-1 flex-col [writing-mode:horizontal-tb]" data-testid="document-action-copy"><strong className="text-sm [writing-mode:horizontal-tb]">{ready ? L(`${session.beforeFiles.length}개 문서 쌍을 비교할 준비가 됐어요.`, `${session.beforeFiles.length} document pairs are ready.`) : pairingError ? L("양쪽 파일 개수를 맞춰 주세요.", "Use the same number of files on both sides.") : !hasOutput ? L("결과 형식을 하나 이상 선택해 주세요.", "Select at least one output format.") : L("수정 전·후 문서를 선택해 주세요.", "Choose before and after documents.")}</strong><small className="mt-1 text-[13px] text-muted-foreground [writing-mode:horizontal-tb]">{L("HWP 암호는 해당 파일 아래 입력란에서만 사용됩니다.", "HWP passwords are used only for their selected files.")}</small></span></div>
         <div className="flex w-[190px] shrink-0 flex-col gap-2 [&_[data-ui-component=primary-button]]:w-full max-[620px]:w-full"><PrimaryButton accent="blue" disabled={!ready || Boolean(pairingError)} loading={loading} onClick={() => void runComparison()}>{loading ? L(`${operation.progress}% 비교 중`, `Comparing ${operation.progress}%`) : session.beforeFiles.length ? L(`${session.beforeFiles.length}개 문서 쌍 비교`, `Compare ${session.beforeFiles.length} document pairs`) : L("문서 쌍 비교", "Compare document pairs")}</PrimaryButton>
           {loading && <Button type="button" variant="secondary" className="h-11 rounded-xl font-bold" onClick={() => comparisonControllerRef.current?.abort()}>{L("비교 취소", "Cancel comparison")}</Button>}
@@ -388,7 +386,7 @@ export function DocumentComparePage() {
       {error && !pairingError && <UtilityNotice className="mt-3" kind="error" role="alert"><span className="flex flex-col"><strong>{L("비교하지 못했습니다.", "Comparison failed.")}</strong><span>{error}</span></span></UtilityNotice>}
 
       {session.results.length > 0 && <section className="mt-6" data-testid="document-results" aria-live="polite">
-        <div className="mb-3"><p className="text-xs font-extrabold tracking-[.08em] text-green-700 uppercase dark:text-green-300">{L("작업 완료", "Complete")}</p><h2 className="mt-1 font-heading text-2xl font-medium">{L(`${session.results.length}개 문서 쌍의 결과`, `Results for ${session.results.length} document pairs`)}</h2><p className="mt-2 text-sm text-muted-foreground">{L("지원되는 결과를 문서 쌍별로 열 수 있습니다.", "Open the supported outputs for each document pair.")} <ToolGuideLink /></p></div>
+        <div className="mb-3"><p className="text-xs font-extrabold tracking-[.08em] text-green-700 uppercase dark:text-green-300">{L("작업 완료", "Complete")}</p><h2 className="mt-1 font-heading text-2xl font-medium">{L(`${session.results.length}개 문서 쌍의 결과`, `Results for ${session.results.length} document pairs`)}</h2><p className="mt-2 text-sm text-muted-foreground">{L("지원되는 결과를 문서 쌍별로 열 수 있습니다.", "Open the supported outputs for each document pair.")}</p></div>
         <div className="flex flex-col gap-2.5">{session.results.map((item) => <Card as="article" className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 overflow-visible rounded-3xl border border-border p-4 shadow-sm max-[720px]:grid-cols-[auto_minmax(0,1fr)]" data-testid="document-result-card" data-tracked-status={item.trackedStatus ?? "none"} key={item.pairNumber}>
           <span className="grid size-9 place-items-center rounded-xl bg-primary text-sm font-extrabold text-primary-foreground">{item.pairNumber}</span>
           <div className="grid min-w-0 grid-cols-[minmax(0,auto)_auto_minmax(0,auto)] items-center justify-start gap-2 max-[720px]:grid-cols-1 max-[720px]:gap-1"><strong className="max-w-52 overflow-hidden text-ellipsis whitespace-nowrap text-sm">{item.result.beforeName}</strong><span className="text-muted-foreground max-[720px]:hidden">→</span><strong className="max-w-52 overflow-hidden text-ellipsis whitespace-nowrap text-sm">{item.result.afterName}</strong><small className="col-span-full text-xs text-muted-foreground max-[720px]:col-span-1">{item.result.changes.length ? L(`${item.result.changes.length}개 변경 발견`, `${item.result.changes.length} changes found`) : L("변경 없음", "No changes")}</small></div>

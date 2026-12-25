@@ -1,5 +1,4 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { FileInput } from "../../components/FileDropProvider";
 import {
   ArrowDownAZ,
@@ -327,6 +326,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   };
 
   const onTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key === "enter" && !event.shiftKey) {
@@ -447,10 +447,19 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   return (
     <>
       {error && <UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
-      <p className="mb-[15px] min-h-[20px] text-[13px] font-bold text-green-700 dark:text-green-300" role="status" aria-live="polite">{feedback}</p>
+
+      <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="text-tools-editors">
+        <UtilitySectionCard title={t("features:textTools.original")} description={t("features:textTools.originalDescription")} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0"><UtilityTextarea data-testid="text-tools-input" className={pairedEditorClassName} aria-label={t("features:textTools.original")} value={input} onChange={(event) => handleInputChange(event.target.value)} onKeyDown={onTextareaKeyDown} placeholder={t("features:textTools.inputPlaceholder")} /><div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2">{active && <><FileInput disabled={busy} tabIndex={-1} aria-label={t("features:textTools.openFile")} ref={fileInputRef} className="sr-only" type="file" accept={CLEAN_FILE_ACCEPT} onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void loadFile(file);
+        }} /><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={() => fileInputRef.current?.click()}><FileUp size={16} /> {t("features:textTools.openFile")}</Button></>}<Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!historyCount} onClick={undo}><Undo2 size={16} /> {t("features:textTools.undo")}</Button></div></UtilitySectionCard>
+        <UtilitySectionCard title={t("features:textTools.result")} description={t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0"><UtilityTextarea data-testid="text-tools-output" className={pairedEditorClassName} aria-label={t("features:textTools.result")} value={output} onChange={(event) => setOutput(event.target.value)} placeholder={t("features:textTools.resultPlaceholder")} /><div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2"><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} onClick={() => void copyOutput()}><Copy size={16} /> {t("common:actions.copy")}</Button><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} onClick={downloadOutput}><Download size={16} /> {t("features:textTools.downloadResult")}</Button><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={clearAll}><Eraser size={16} /> {t("features:textTools.clear")}</Button></div></UtilitySectionCard>
+      </div>
+      <p className="mb-2 min-h-[20px] text-[13px] font-bold leading-5 text-green-700 dark:text-green-300" role="status" aria-live="polite">{feedback}</p>
 
       <UtilitySectionCard title={t("features:textTools.metrics.title")} data-testid="text-metrics-bar">
-        <div className="grid grid-cols-3 gap-2 max-[620px]:grid-cols-2">
+        <div className="grid grid-cols-6 gap-2 max-[900px]:grid-cols-3 max-[620px]:grid-cols-2">
           <Metric label={t("features:textTools.metrics.charsWithSpaces")} value={metrics.charsWithSpaces} />
           <Metric label={t("features:textTools.metrics.charsWithoutSpaces")} value={metrics.charsWithoutSpaces} />
           <Metric label={t("features:textTools.metrics.bytes")} value={metrics.bytes} />
@@ -493,15 +502,6 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
         </div>
       </UtilitySectionCard>
 
-      <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="text-tools-editors">
-        <UtilitySectionCard title={t("features:textTools.original")} description={t("features:textTools.originalDescription")} className="flex min-w-0 flex-col"><UtilityTextarea data-testid="text-tools-input" className={pairedEditorClassName} aria-label={t("features:textTools.original")} value={input} onChange={(event) => handleInputChange(event.target.value)} onKeyDown={onTextareaKeyDown} placeholder={t("features:textTools.inputPlaceholder")} /><div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2">{active && <><FileInput disabled={busy} aria-label={t("features:textTools.openFile")} ref={fileInputRef} className="sr-only" type="file" accept={CLEAN_FILE_ACCEPT} onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) void loadFile(file);
-        }} /><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={() => fileInputRef.current?.click()}><FileUp size={16} /> {t("features:textTools.openFile")}</Button></>}<Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!historyCount} onClick={undo}><Undo2 size={16} /> {t("features:textTools.undo")}</Button></div></UtilitySectionCard>
-        <UtilitySectionCard title={t("features:textTools.result")} description={t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col"><UtilityTextarea data-testid="text-tools-output" className={pairedEditorClassName} aria-label={t("features:textTools.result")} value={output} onChange={(event) => setOutput(event.target.value)} placeholder={t("features:textTools.resultPlaceholder")} /><div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2"><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} onClick={() => void copyOutput()}><Copy size={16} /> {t("common:actions.copy")}</Button><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} onClick={downloadOutput}><Download size={16} /> {t("features:textTools.downloadResult")}</Button><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={clearAll}><Eraser size={16} /> {t("features:textTools.clear")}</Button></div></UtilitySectionCard>
-      </div>
-
       <UtilitySectionCard title={t("features:textTools.actionsTitle")} description={t("features:textTools.actionsDescription")}>
         <div className="grid grid-cols-4 gap-2 max-[620px]:grid-cols-2" data-testid="text-actions">{QUICK_TEXT_ACTIONS.map((action) => <Button variant="secondary" className="h-auto min-h-[58px] justify-start whitespace-normal rounded-xl p-2.5 text-left font-bold text-primary hover:-translate-y-px" type="button" key={action} disabled={!input || busy} onClick={() => { const request: LastRequest = { type: "transform", action }; run({ type: "transform", text: input, action }, request); }}><LetterText size={17} /><span>{t(`features:textTools.actions.${action}` as never)}</span></Button>)}</div>
         <div className="mt-2 grid grid-cols-3 gap-2 max-[620px]:grid-cols-1" data-testid="text-line-actions">{LINE_TEXT_ACTIONS.map((action) => <Button variant="secondary" className="min-h-[46px] justify-start whitespace-normal rounded-xl p-2.5 text-left font-bold text-primary hover:-translate-y-px" type="button" key={action} disabled={!input || busy} onClick={() => { const request: LastRequest = { type: "transform", action }; run({ type: "transform", text: input, action }, request); }}>{action === "sort-asc" ? <ArrowDownAZ size={17} /> : action === "sort-desc" ? <ArrowDownZA size={17} /> : <ListOrdered size={17} />}<span>{t(`features:textTools.actions.${action}` as never)}</span></Button>)}</div>
@@ -509,7 +509,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} data-testid="text-tools-apply-to-input" onClick={applyToInput}><CheckCheck size={16} /> {t("features:textTools.applyToInput")}</Button>
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input && !output} data-testid="text-tools-send-compare" onClick={sendToCompare}><FileSearch2 size={16} /> {t("features:textTools.sendToCompare")}</Button>
         </div>
-        <p className="mt-3 text-[13px] font-medium leading-relaxed text-muted-foreground">{t("features:textTools.caseHelp")} {t("features:textTools.shortcutHint")} <ToolGuideLink className="inline-block text-sm font-medium text-[var(--brand,var(--brand))] hover:underline dark:text-[var(--brand,var(--brand))]" /></p>
+        <p className="mt-3 text-[13px] font-medium leading-relaxed text-muted-foreground">{t("features:textTools.caseHelp")} {t("features:textTools.shortcutHint")}</p>
       </UtilitySectionCard>
 
       <UtilitySectionCard title={t("features:textTools.affix.title")} description={t("features:textTools.affix.description")}>

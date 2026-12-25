@@ -50,6 +50,7 @@ export function HomePage() {
   const featuredTools = targetIds
     .map((id) => tools.find((tool) => tool.id === id))
     .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
+  const showPersonalization = personal.favorites.length > 0 || personal.recent.length > 0 || !personal.favoritesEnabled || !personal.recentEnabled;
 
   return (
     <div className="page home-page page-enter" data-ad-content-ready="true">
@@ -84,7 +85,7 @@ export function HomePage() {
         })}</div>
       </nav>
 
-      <section className="home-section grid gap-4 md:grid-cols-2" aria-label={t("personalization.title")} data-testid="home-personalization">
+      {showPersonalization && <section className="home-section grid gap-4 md:grid-cols-2" aria-label={t("personalization.title")} data-testid="home-personalization">
         {(["favorites", "recent"] as const).map(kind => <div key={kind} className="min-w-0 rounded-2xl border border-[var(--separator)] bg-card p-4">
           <div className="flex min-h-11 items-center justify-between gap-2">
             <h2 className="m-0 text-base font-bold">{t(`personalization.${kind}`)}</h2>
@@ -99,7 +100,7 @@ export function HomePage() {
             </ul>}
           </div>
         </div>)}
-      </section>
+      </section>}
 
       <section className="home-section">
         <div className="home-section-head">

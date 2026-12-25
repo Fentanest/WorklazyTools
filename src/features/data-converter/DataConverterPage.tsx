@@ -1,6 +1,6 @@
 import { ToolIntro } from "../../components/ToolIntro";
 import { Copy, Download, Send, Table2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader, PrimaryButton } from "../../components/ui";
@@ -64,7 +64,7 @@ export function DataConverterPage() {
   const [converted, setConverted] = useState(false);
   const [xlsxBytes, setXlsxBytes] = useState<Uint8Array | null>(null);
   const [tsvDetected, setTsvDetected] = useState(false);
-  const [dropFiles, setDropFiles] = useState<File[]>([]);
+  const [shortcut, setShortcut] = useState("Ctrl + Enter");
   const [book, setBook] = useState<SpreadsheetBookData | null>(null);
   const [activeSheet, setActiveSheet] = useState("");
   const [initializationError, setInitializationError] = useState<unknown>();
@@ -93,6 +93,10 @@ export function DataConverterPage() {
     if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
     terminateWorker();
   }, [terminateWorker]);
+
+  useEffect(() => {
+    if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) setShortcut("⌘ + Enter");
+  }, []);
 
   const ensureWorker = useCallback((abortIfBusy: boolean, fatalOnInitError: boolean): Worker | null => {
     if (abortIfBusy && (previewInFlightRef.current || convertInFlightRef.current)) {
@@ -326,7 +330,6 @@ export function DataConverterPage() {
         const parsedBook = await parseSpreadsheetInput(file.name, buffer, { csvEncoding: encoding });
         if (!current()) return false;
         setBook(parsedBook);
-        setDropFiles([file]);
         const first = parsedBook.sheets[0];
         if (first) {
           const text = sheetToTsv(first);
@@ -344,7 +347,6 @@ export function DataConverterPage() {
       const nextSource = formatFromExtension(file.name);
       setBook(null);
       setActiveSheet("");
-      setDropFiles([file]);
       setSource(nextSource);
       setTarget((previous) => previous === nextSource ? defaultAlternateTarget(nextSource) : previous);
       setInput(decoded);
@@ -391,11 +393,18 @@ export function DataConverterPage() {
     });
   };
 
+  const onInputKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "Enter") {
+      event.preventDefault();
+      if (input && source !== target && !busy) convert();
+    }
+  };
+
   const loadSample = () => {
     skipPreviewKeyRef.current = `csv\0false\0${SAMPLE_CSV}`;
     setBook(null);
     setActiveSheet("");
-    setDropFiles([]);
     setFlatten(false);
     setHiddenColumns(new Set());
     setSort({ column: null, direction: null });
@@ -578,7 +587,7 @@ export function DataConverterPage() {
   const canSendFormatter = Boolean(output) && !error && (target === "json" || target === "sql" || target === "yaml");
   const canSendCompare = Boolean(output) && !error && fitsHandoffLimit(output);
 
-  return <UtilityPage toolId="data-converter">
+  return <UtilityPage toolId="data-converter" className="min-[1021px]:pt-2 [&_.ui-page-header]:mb-1">
     <PageHeader intro={<ToolIntro toolId="data-converter" guideSlug="converter" />} eyebrow="DATA CONVERTER" title={t("features:converter.title")} description={t("features:converter.description")} />
     <DataConverterFormatCard
       source={source}
@@ -590,7 +599,6 @@ export function DataConverterPage() {
       sqlDialect={sqlDialect}
       book={book}
       activeSheet={activeSheet}
-      dropFiles={dropFiles}
       tsvDetected={tsvDetected}
       onSourceChange={(next) => { setSource(next); setTsvDetected(false); if (next === target) setTarget(defaultAlternateTarget(next)); resetForInputChange(); }}
       onTargetChange={(next) => { setTarget(next); setError(""); reserializeIfConverted({ target: next }); }}
@@ -604,11 +612,11 @@ export function DataConverterPage() {
       onLoadSample={loadSample}
     />
     <div className="grid grid-cols-2 items-stretch gap-[15px] max-[620px]:grid-cols-1" data-testid="data-converter-editors">
-      <UtilitySectionCard title={t("features:converter.input")} description={t("common:format.characters", { count: input.length })} className="flex min-w-0 flex-col">
-        <UtilityTextarea className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} data-testid="data-converter-input" aria-label={t("features:converter.input")} spellCheck={false} value={input} onChange={(event) => handleInputChange(event.target.value)} placeholder={t("features:converter.placeholder")} />
+      <UtilitySectionCard title={t("features:converter.input")} description={t("common:format.characters", { count: input.length })} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0">
+        <UtilityTextarea className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} data-testid="data-converter-input" aria-label={t("features:converter.input")} spellCheck={false} value={input} onChange={(event) => handleInputChange(event.target.value)} onKeyDown={onInputKeyDown} placeholder={t("features:converter.placeholder")} />
         <div className="invisible mt-[11px] min-h-[40px]" aria-hidden="true" />
       </UtilitySectionCard>
-      <UtilitySectionCard title={t("features:converter.result")} description={error || summary} className="flex min-w-0 flex-col">
+      <UtilitySectionCard title={t("features:converter.result")} description={error || summary} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0">
         <UtilityTextarea className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} data-testid="data-converter-output" aria-label={t("features:converter.result")} aria-invalid={Boolean(error)} spellCheck={false} readOnly value={error || output || (xlsxBytes ? t("features:converter.xlsxReady") : "")} />
         <div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2">
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canCopy} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /> {t("features:converter.copy")}</Button>
@@ -616,7 +624,10 @@ export function DataConverterPage() {
         </div>
       </UtilitySectionCard>
     </div>
-    <div className="mt-[11px]"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={convert}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
+    <div className="mt-[11px] flex flex-wrap items-center gap-2">
+      <div className="w-[220px] max-w-full shrink-0"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={convert}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
+      <span className="text-[13px] font-medium text-muted-foreground">{t("features:converter.shortcutHint", { shortcut })}</span>
+    </div>
     <DataConverterPreviewCard
       preview={preview}
       previewError={previewError}
