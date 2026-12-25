@@ -17,6 +17,13 @@
   "theme": {
     "label": "Change theme",
     "switchTo": "Next theme: {{theme}}",
+    "toggleDark": "Switch to dark mode",
+    "toggleLight": "Switch to light mode",
+    "toggleAccent": "Change accent color (current: {{accent}})",
+    "accents": {
+      "coral": "Coral",
+      "mint": "Mint"
+    },
     "names": {
       "light-coral": "Light Coral",
       "dark-coral": "Dark Coral",
@@ -56,6 +63,7 @@
   },
   "navigation": {
     "browse": "Explore",
+    "favorites": "Favorites",
     "brandTagline": "Complex work, made simpler and smarter.",
     "tools": "Tools",
     "home": "Home",

@@ -17,6 +17,13 @@
   "theme": {
     "label": "테마 변경",
     "switchTo": "다음 테마: {{theme}}",
+    "toggleDark": "다크 모드로 전환",
+    "toggleLight": "라이트 모드로 전환",
+    "toggleAccent": "강조 색상 변경 (현재: {{accent}})",
+    "accents": {
+      "coral": "코랄",
+      "mint": "민트"
+    },
     "names": {
       "light-coral": "라이트 코랄",
       "dark-coral": "다크 코랄",
@@ -56,6 +63,7 @@
   },
   "navigation": {
     "browse": "둘러보기",
+    "favorites": "즐겨찾기",
     "brandTagline": "복잡한 작업을 더 간단하게, 더 스마트하게.",
     "tools": "도구",
     "home": "홈",

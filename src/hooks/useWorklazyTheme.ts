@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 export const WORKLAZY_THEME_STORAGE_KEY = "worklazy-theme";
 
 export type WorklazyTheme = "light-coral" | "dark-coral" | "light-mint" | "dark-mint";
+export type WorklazyAccent = "coral" | "mint";
 
 export const WORKLAZY_THEMES: readonly WorklazyTheme[] = [
   "light-coral",
@@ -69,5 +70,22 @@ export function useWorklazyTheme() {
     setTheme((current) => nextWorklazyTheme(current));
   }, []);
 
-  return { theme, setTheme, cycleTheme, isDark: theme.startsWith("dark-") };
+  const toggleColorScheme = useCallback(() => {
+    setTheme((current) =>
+      current === "light-coral" ? "dark-coral"
+        : current === "dark-coral" ? "light-coral"
+          : current === "light-mint" ? "dark-mint" : "light-mint",
+    );
+  }, []);
+
+  const toggleAccentFamily = useCallback(() => {
+    setTheme((current) =>
+      current === "light-coral" ? "light-mint"
+        : current === "light-mint" ? "light-coral"
+          : current === "dark-coral" ? "dark-mint" : "dark-coral",
+    );
+  }, []);
+
+  const accent: WorklazyAccent = theme === "light-coral" || theme === "dark-coral" ? "coral" : "mint";
+  return { theme, setTheme, cycleTheme, isDark: theme.startsWith("dark-"), accent, toggleColorScheme, toggleAccentFamily };
 }

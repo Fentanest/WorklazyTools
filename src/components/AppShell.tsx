@@ -110,11 +110,18 @@ export function AppShell() {
     window.addEventListener("worklazy-focus", onFocus);
     return () => window.removeEventListener("worklazy-focus", onFocus);
   }, []);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("worklazy:sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const { t } = useTranslation("common");
   const language = useAppLanguage();
   const { toolCategories, tools } = useToolCatalog();
-  const { theme, cycleTheme } = useWorklazyTheme();
+  const { isDark, accent, toggleColorScheme, toggleAccentFamily } = useWorklazyTheme();
   const location = useLocation();
   const navigate = useNavigate();
   // Unsaved-work guard. The registry is consulted *before* the route
@@ -392,8 +399,19 @@ export function AppShell() {
   }, []);
 
   const toggleSidebar = () => {
-    if (window.matchMedia("(max-width: 820px)").matches) setMobileMenuOpen(true);
-    else setSidebarCollapsed((collapsed) => !collapsed);
+    if (window.matchMedia("(max-width: 820px)").matches) {
+      setMobileMenuOpen(true);
+      return;
+    }
+    setSidebarCollapsed((collapsed) => {
+      const next = !collapsed;
+      try {
+        window.localStorage.setItem("worklazy:sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // Storage may be unavailable; the sidebar still toggles for this session.
+      }
+      return next;
+    });
   };
 
   const focusMainContent = (event: ReactMouseEvent<HTMLAnchorElement>) => {
@@ -442,7 +460,7 @@ export function AppShell() {
         </div>
       </header>
 
-      {focusMode !== "editor" && <TopBar theme={theme} onCycleTheme={cycleTheme} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
+      {focusMode !== "editor" && <TopBar isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
 
       <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content" tabIndex={-1}>
         <HandoffRecoveryHost />

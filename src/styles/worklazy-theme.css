@@ -306,6 +306,7 @@
 .wl-icon-button:focus-visible { outline: 3px solid var(--brand-border); outline-offset: 2px; }
 .wl-theme-button { position: relative; width: auto; min-width: 42px; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; justify-content: center; }
 .wl-theme-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.wl-accent-button { padding: 0; }
 .wl-search {
   position: relative;
   flex: 1 1 auto;

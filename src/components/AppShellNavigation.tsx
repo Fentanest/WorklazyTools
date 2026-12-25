@@ -2,6 +2,7 @@ import { CircleHelp, Grid2X2, Home, LockKeyhole, MessageSquarePlus } from "lucid
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router-dom";
 
+import { usePersonalization } from "../app/personalization";
 import type { ToolCategoryDefinition } from "../app/toolRegistry";
 import { GITHUB_ISSUES_URL } from "../constants/links";
 import { localizedPath } from "../i18n/languages";
@@ -45,6 +46,10 @@ export function AppShellSidebarBody({ language, toolCategories, tools }: {
   tools: LocalizedTool[];
 }) {
   const { t } = useTranslation("common");
+  const { favorites } = usePersonalization();
+  const favoriteTools = favorites
+    .map((id) => tools.find((tool) => tool.id === id))
+    .filter((tool): tool is LocalizedTool => Boolean(tool));
   return (
     <>
       <NavLink className="brand-slot" to={localizedPath(language, "/")} aria-label={`Worklazy Tools ${t("navigation.home")}`}>
@@ -58,6 +63,21 @@ export function AppShellSidebarBody({ language, toolCategories, tools }: {
             <NavItem key={item.to} {...item} language={language} label={t(item.labelKey as never)} />
           ))}
         </div>
+
+        {favoriteTools.length > 0 && (
+          <div className="nav-group" data-testid="sidebar-favorites">
+            <p className="nav-caption">{t("navigation.favorites")}</p>
+            {favoriteTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <NavLink className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`} key={`favorite-${tool.id}`} to={tool.path} onClick={() => trackToolOpen(tool.id, "sidebar", language)}>
+                  <span className={cn("nav-icon tone-icon-badge")} data-icon-tone={getToolIconTone(tool.id)}><Icon size={17} /></span>
+                  <span>{tool.shortTitle}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        )}
 
         {toolCategories.map((category) => {
           const categoryTools = tools.filter((tool) => tool.category === category.id);
