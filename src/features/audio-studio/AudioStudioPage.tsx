@@ -1224,7 +1224,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
 
       <OperationProgress {...progress} accent="orange" title={t("audio.log")} />
       {busy && <div className="mt-2 flex justify-end"><Button type="button" className="rounded-xl" variant="secondary" onClick={() => { cancelDecode(); activeControllerRef.current?.abort(); progress.fail(t("audio.status.cancelled")); }}><LoaderCircle size={16} /> {t("audio.cancel")}</Button></div>}
-      {lastResult && <UtilityNotice className="mt-3" kind="success" role="status" data-testid="audio-result"><FileAudio2 className="mt-0.5 shrink-0" size={18} /><span>{lastResult}</span></UtilityNotice>}
+      {lastResult && <UtilityNotice className="mt-3" kind="success" role="status" data-testid="audio-result" icon={<FileAudio2 size={18} />}><span>{lastResult}</span></UtilityNotice>}
 
       <ToolGuideWrapper slug="audio" />
       </div>

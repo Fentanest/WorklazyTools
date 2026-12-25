@@ -3,7 +3,6 @@ import { ToolIntro } from "../../components/ToolIntro";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import {
-  AlertTriangle,
   Cpu,
   Download,
   Gauge,
@@ -1068,8 +1067,8 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
         data-testid="video-runtime-status"
         tone={webCodecsReady ? "success" : "info"}
         className="mb-[15px] border border-current/15 px-3.5 py-3"
+        icon={<Cpu size={18} />}
       >
-        <Cpu size={19} />
         <span className="min-w-0">
           <strong className="block text-[15px] text-foreground">{webCodecsReady ? featureMessage(language, "video.messages.VideoStudioPage.webCodecsPrimaryRuntimeTitle") : featureMessage(language, "video.messages.VideoStudioPage.singleThreadCompatibilityMode")}</strong>
           <small className="mt-1 block text-sm leading-relaxed text-muted-foreground">{webCodecsReady
@@ -1080,8 +1079,8 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
       <UtilitySectionCard step={1} title={featureMessage(language, "video.messages.VideoStudioPage.chooseVideos")} description={featureMessage(language, "video.messages.VideoStudioPage.addFilesInMultipleRoundsWithNoFile")}>
         <FileDropZone files={files} onFiles={handleFiles} accept="video/*,.mkv,.avi" multiple hint={featureMessage(language, "video.messages.VideoStudioPage.mp4MovWebmMkvAviAddMoreAt")} accent="pink" />
-        <UtilityNotice kind="warning" className="mt-3"><AlertTriangle size={16} /><span>{featureMessage(language, "video.messages.VideoStudioPage.mkvAndAviCompatibilityDependsOnTheirInternal")}</span></UtilityNotice>
-        {mobileDevice && <UtilityNotice kind="warning" className="mt-2"><Gauge size={16} /><span>{featureMessage(language, "video.messages.VideoStudioPage.mobileDefaultsAre1080pAnd480PxGif")}</span></UtilityNotice>}
+        <UtilityNotice kind="warning" className="mt-3"><span>{featureMessage(language, "video.messages.VideoStudioPage.mkvAndAviCompatibilityDependsOnTheirInternal")}</span></UtilityNotice>
+        {mobileDevice && <UtilityNotice kind="warning" className="mt-2" icon={<Gauge size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.mobileDefaultsAre1080pAnd480PxGif")}</span></UtilityNotice>}
       </UtilitySectionCard>
 
       {items.length > 0 && focusMode && activeItem && (
@@ -1148,7 +1147,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
             <UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.outputFormat")}</span><UtilitySelect value={outputFormat} onChange={(event) => changeOutputFormat(event.target.value as VideoOutputFormat)}><option value="mp4">MP4 {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="mkv">MKV {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="webm">WebM {featureMessage(language, "video.messages.VideoStudioPage.video")}</option><option value="gif">GIF {featureMessage(language, "video.messages.VideoStudioPage.animation")}</option><option value="mp3">MP3 {featureMessage(language, "video.messages.VideoStudioPage.audio")}</option><option value="aac">AAC {featureMessage(language, "video.messages.VideoStudioPage.audio")}</option><option value="wav">{featureMessage(language, "video.messages.VideoStudioPage.wavLossless")}</option></UtilitySelect></UtilityField>
             <div className="video-output-count flex min-h-[51px] items-center gap-2.5 rounded-xl bg-pink-600/10 px-[11px] py-[9px] text-pink-700 dark:text-pink-300"><ListVideo size={18} /><span className="flex min-w-0 flex-col"><strong className="text-sm text-foreground">{featureMessage(language, "video.messages.VideoStudioPage.outputFiles", { p0: outputCount })}</strong><small className="mt-[3px] text-[13px] text-muted-foreground">{featureMessage(language, "video.messages.VideoStudioPage.completedFilesAppearInTheIndividualDownloadList")}</small></span></div>
           </div>
-          <UtilityNotice kind="warning" className="mb-[13px]"><Gauge size={17} /><span className="min-w-0"><strong className="block text-sm text-foreground">{featureMessage(language, "video.messages.VideoStudioPage.browserRecommendationUnder1GbPerOutput")}</strong><small className="mt-[3px] block text-[13px] leading-relaxed text-muted-foreground">{featureMessage(language, "video.messages.VideoStudioPage.theCurrentSafetyLimitIs15Gb")}</small></span></UtilityNotice>
+          <UtilityNotice kind="warning" className="mb-[13px]" icon={<Gauge size={18} />}><span className="min-w-0"><strong className="block text-sm text-foreground">{featureMessage(language, "video.messages.VideoStudioPage.browserRecommendationUnder1GbPerOutput")}</strong><small className="mt-[3px] block text-[13px] leading-relaxed text-muted-foreground">{featureMessage(language, "video.messages.VideoStudioPage.theCurrentSafetyLimitIs15Gb")}</small></span></UtilityNotice>
 
           {isVideoOutput && (
             <EncodingSettings
@@ -1173,7 +1172,7 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
             />
           )}
 
-          {hevcFfmpegBlocked && <UtilityNotice kind="error" role="alert" className="mt-[13px]" data-testid="video-hevc-ffmpeg-blocked"><AlertTriangle size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked")}</span></UtilityNotice>}
+          {hevcFfmpegBlocked && <UtilityNotice kind="error" role="alert" className="mt-[13px]" data-testid="video-hevc-ffmpeg-blocked"><span>{featureMessage(language, "video.messages.VideoStudioPage.hevcFfmpegEncodeBlocked")}</span></UtilityNotice>}
           {outputFormat === "gif" && <div className="mb-3 grid grid-cols-2 gap-3 max-[620px]:grid-cols-1" data-testid="video-gif-settings"><UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.gifFrameRate")}</span><UtilitySelect value={gifFps} onChange={(event) => setGifFps(Number(event.target.value) as 10 | 12 | 15 | 20)}><option value={10}>10 fps · {featureMessage(language, "video.messages.VideoStudioPage.smaller")}</option><option value={12}>12 fps · {featureMessage(language, "video.messages.VideoStudioPage.recommended")}</option><option value={15}>15 fps</option><option value={20}>20 fps · {featureMessage(language, "video.messages.VideoStudioPage.smoother")}</option></UtilitySelect></UtilityField><UtilityField><span>{featureMessage(language, "video.messages.VideoStudioPage.maximumWidth")}</span><UtilitySelect value={gifWidth} onChange={(event) => setGifWidth(Number(event.target.value) as 480 | 720 | 1080)}><option value={480}>480px</option><option value={720}>720px · {featureMessage(language, "video.messages.VideoStudioPage.recommended")}</option><option value={1080}>1080px</option></UtilitySelect></UtilityField></div>}
           {isVideoOutput && (
             <AudioTrackSettings
@@ -1208,13 +1207,12 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
 
           <div className="video-global-output-toggle my-[13px] overflow-hidden rounded-[13px] border border-border"><ToggleRow label={featureMessage(language, "video.messages.VideoStudioPage.concatenateAllGroupsIntoOneFile")} description={featureMessage(language, "video.messages.VideoStudioPage.connectGroupsByGroupNumberAndCardOrder")} checked={allGroupsOneFile} onChange={setAllGroupsOneFile} /></div>
 
-          {isVideoOutput && displayedVideoBitrate === "copy" && outputFormat !== "webm" && !passthroughConflict && <UtilityNotice kind="warning" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.passthroughAvoidsReEncodingSoItIsFast")}</span></UtilityNotice>}
-          {outputFormat === "webm" && displayedVideoBitrate === "copy" && <UtilityNotice kind="error" role="alert" className="webm-passthrough-warning mt-[13px]"><AlertTriangle size={17} /><span><strong>{featureMessage(language, "video.messages.VideoStudioPage.typicalMp4VideoAndAudioCannotBeCopied")}</strong> {featureMessage(language, "video.messages.VideoStudioPage.reEncodeH264VideoUsingCrfOr")}</span></UtilityNotice>}
-          {isVideoOutput && audioMode === "copy" && <UtilityNotice kind="warning" className="mt-[13px]"><Volume2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.onlyTheFirstAudioTrackIsCopiedWithout")}</span></UtilityNotice>}
-          {isVideoOutput && audioMode === "remove" && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Volume2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.audioWillBeRemovedFromTheOutputVideo")}</span></UtilityNotice>}
+          {isVideoOutput && displayedVideoBitrate === "copy" && outputFormat !== "webm" && !passthroughConflict && <UtilityNotice kind="warning" className="mt-[13px]" icon={<Gauge size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.passthroughAvoidsReEncodingSoItIsFast")}</span></UtilityNotice>}
+          {outputFormat === "webm" && displayedVideoBitrate === "copy" && <UtilityNotice kind="error" role="alert" className="webm-passthrough-warning mt-[13px]"><span><strong>{featureMessage(language, "video.messages.VideoStudioPage.typicalMp4VideoAndAudioCannotBeCopied")}</strong> {featureMessage(language, "video.messages.VideoStudioPage.reEncodeH264VideoUsingCrfOr")}</span></UtilityNotice>}
+          {isVideoOutput && audioMode === "copy" && <UtilityNotice kind="warning" className="mt-[13px]" icon={<Volume2 size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.onlyTheFirstAudioTrackIsCopiedWithout")}</span></UtilityNotice>}
+          {isVideoOutput && audioMode === "remove" && <UtilityNotice kind="warning" className="video-output-note mt-[13px]" icon={<Volume2 size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.audioWillBeRemovedFromTheOutputVideo")}</span></UtilityNotice>}
           {audioModeSuggestions.map((suggestion) => (
             <UtilityNotice kind="error" role="alert" className="video-audio-mode-suggestion mt-[13px] flex-wrap" data-removal-only={suggestion.modes.length === 1 && suggestion.modes[0] === "remove" || undefined} key={suggestion.jobKey}>
-              <AlertTriangle size={17} />
               <span className="min-w-0 flex-1"><strong>{suggestion.jobName}</strong> {suggestion.message}</span>
               <span className="video-audio-suggestion-actions flex flex-wrap gap-[7px]" data-testid="video-audio-suggestion-actions">
                 {suggestion.modes.includes("encode") && <Button type="button" className="video-audio-encode-suggestion min-h-9 bg-pink-700 px-3 text-white hover:bg-pink-800 focus-visible:ring-pink-700/30" data-testid="video-audio-encode-suggestion" onClick={() => acceptAudioModeSuggestion(suggestion, "encode")}>{featureMessage(language, "video.messages.VideoStudioPage.convertAndKeepAudio")}</Button>}
@@ -1222,11 +1220,11 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
               </span>
             </UtilityNotice>
           ))}
-          {routeNotices.map((notice) => <UtilityNotice kind="warning" className="video-route-guidance mt-[13px]" key={`${notice.jobKey}:${notice.message}`}><Gauge size={17} /><span><strong>{notice.jobName}</strong> {notice.message}</span></UtilityNotice>)}
-          {passthroughTransformConflict && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.changingAspectRatioOrResolutionRequiresReEncoding")}</span></UtilityNotice>}
-          {!passthroughTransformConflict && passthroughConcatConflict && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><Gauge size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.videosWithDifferentDimensionsOrAspectRatiosCannot")}</span></UtilityNotice>}
-          {outputFormat === "gif" && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Sparkles size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.createsGifsFromEachGroupSSelectedRanges")}</span></UtilityNotice>}
-          {(outputFormat === "mp3" || outputFormat === "aac" || outputFormat === "wav") && <UtilityNotice kind="warning" className="video-output-note mt-[13px]"><Music2 size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.extractsOnlyAudioFromEachGroupSSelected")}</span></UtilityNotice>}
+          {routeNotices.map((notice) => <UtilityNotice kind="warning" className="video-route-guidance mt-[13px]" key={`${notice.jobKey}:${notice.message}`} icon={<Gauge size={18} />}><span><strong>{notice.jobName}</strong> {notice.message}</span></UtilityNotice>)}
+          {passthroughTransformConflict && <UtilityNotice kind="error" role="alert" className="mt-[13px]" icon={<Gauge size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.changingAspectRatioOrResolutionRequiresReEncoding")}</span></UtilityNotice>}
+          {!passthroughTransformConflict && passthroughConcatConflict && <UtilityNotice kind="error" role="alert" className="mt-[13px]" icon={<Gauge size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.videosWithDifferentDimensionsOrAspectRatiosCannot")}</span></UtilityNotice>}
+          {outputFormat === "gif" && <UtilityNotice kind="warning" className="video-output-note mt-[13px]" icon={<Sparkles size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.createsGifsFromEachGroupSSelectedRanges")}</span></UtilityNotice>}
+          {(outputFormat === "mp3" || outputFormat === "aac" || outputFormat === "wav") && <UtilityNotice kind="warning" className="video-output-note mt-[13px]" icon={<Music2 size={18} />}><span>{featureMessage(language, "video.messages.VideoStudioPage.extractsOnlyAudioFromEachGroupSSelected")}</span></UtilityNotice>}
 
           <div className="video-output-summary mt-[13px] overflow-hidden rounded-[13px] border border-border bg-muted/60 [&_p+_p]:border-t [&_p+_p]:border-border [&_p]:m-0 [&_p]:grid [&_p]:min-h-[42px] [&_p]:grid-cols-[72px_minmax(0,1fr)_auto] [&_p]:items-center [&_p]:gap-2.5 [&_p]:px-[11px] [&_p]:py-[7px] max-[620px]:[&_p]:grid-cols-[58px_minmax(0,1fr)_auto] [&_strong]:text-sm [&_span]:text-[13px] [&_span]:text-muted-foreground [&_b]:text-sm [&_b]:text-pink-700 dark:[&_b]:text-pink-300">
             {allGroupsOneFile
@@ -1234,13 +1232,13 @@ export function VideoStudioPage({ preset }: { preset?: VideoDirectPreset }) {
               : usedGroups.map(({ group, items: groupItems }) => <p key={group}><strong>{featureMessage(language, "video.messages.VideoStudioPage.group")} {group}</strong><span>{groupSettings[group].outputMode === "concat" ? featureMessage(language, "video.messages.VideoStudioPage.concatenateVideosInOrder", { p0: groupItems.length }) : featureMessage(language, "video.messages.VideoStudioPage.exportVideosIndividually", { p0: groupItems.length })}</span><b>{groupSettings[group].outputMode === "concat" ? 1 : groupItems.length}</b></p>)}
           </div>
           <div className="mt-4 flex justify-end max-[620px]:[&_[data-ui-component=primary-button]]:w-full" data-testid="video-output-actions"><PrimaryButton accent="pink" disabled={!ready || passthroughConflict || outputSettingsInvalid || editBlocked || hevcFfmpegBlocked} loading={progress.status === "running"} onClick={() => void outputAction()}><Download size={18} /> {featureMessage(language, "video.messages.VideoStudioPage.createResults", { p0: outputCount })}</PrimaryButton></div>
-          {!ready && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><AlertTriangle size={17} /><span>{featureMessage(language, "video.messages.VideoStudioPage.exportIsBlockedBecauseMetadataIsUnavailableFor", { p0: metadataBlockedItems.map((item) => item.file.name).join(", ") })}</span></UtilityNotice>}
+          {!ready && <UtilityNotice kind="error" role="alert" className="mt-[13px]"><span>{featureMessage(language, "video.messages.VideoStudioPage.exportIsBlockedBecauseMetadataIsUnavailableFor", { p0: metadataBlockedItems.map((item) => item.file.name).join(", ") })}</span></UtilityNotice>}
         </UtilitySectionCard>
       )}
 
       <OperationProgress {...progress} accent="pink" title={featureMessage(language, "video.messages.VideoStudioPage.videoProcessingLog")} />
       {progress.status === "running" && <div className="mt-2 flex justify-end"><Button type="button" variant="secondary" onClick={() => activeController.current?.abort()}>{featureMessage(language, "video.messages.VideoStudioPage.cancel")}</Button></div>}
-      {lastResult && <UtilityNotice kind="success" role="status" className="mt-[13px]" data-testid="video-result-status"><Download size={18} /><span>{lastResult}</span></UtilityNotice>}
+      {lastResult && <UtilityNotice kind="success" role="status" className="mt-[13px]" data-testid="video-result-status" icon={<Download size={18} />}><span>{lastResult}</span></UtilityNotice>}
 
       <VideoResultsSection
         language={language}

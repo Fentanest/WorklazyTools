@@ -145,7 +145,7 @@ export function DocumentPdfPanel() {
       <FileDropZone disabled={!crossOriginIsolated || loading || needsReload} multiple files={file ? [file] : []} accept=".hwp,.hwpx,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onFiles={choose} accent="coral" hint={L("여러 파일 선택 가능 · 파일당 최대 50 MiB", "Choose one or more files · up to 50 MiB each")} />
       {file && <FileList files={[file]} accent="coral" onRemove={() => choose([])} />}
     </SectionCard>
-    {!isHwp && <UtilityNotice kind="info" className="my-4"><FileText className="shrink-0" size={18} /><span>{L(
+    {!isHwp && <UtilityNotice kind="info" className="my-4" icon={<FileText size={18} />}><span>{L(
       "첫 변환에는 파일을 내려받아 준비하므로 시간이 걸릴 수 있습니다. 워드·엑셀·PPT는 PDF를 바로 내려받을 수 있고, HWP·HWPX는 브라우저 인쇄에서 PDF로 저장해야 합니다. 암호 파일은 지원하지 않습니다.",
       "The first conversion downloads files needed in your browser and may take longer. Word, Excel and PowerPoint produce a downloadable PDF; HWP and HWPX require Save as PDF in the browser print dialog. Password-protected files are not supported.")}</span></UtilityNotice>}
     {!isHwp && <div className="my-4 flex flex-wrap gap-2">
