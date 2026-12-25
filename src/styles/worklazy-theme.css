@@ -322,7 +322,7 @@
   border-radius: 13px;
   transition: border-color 0.18s ease, background 0.18s ease;
 }
-.wl-search:focus-within { border-color: var(--brand-border); background: var(--bg-solid); }
+.wl-search:focus-within { border-color: var(--brand-border); background: var(--bg-solid); outline: 3px solid var(--brand-border); outline-offset: 2px; }
 .wl-search input {
   flex: 1;
   min-width: 0;
@@ -356,6 +356,36 @@
   background: rgba(24, 27, 32, 0.72);
 }
 .wl-github-button { text-decoration: none; }
+.wl-skip-link {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-140%);
+  background: var(--bg-solid);
+  color: var(--label);
+  border: 2px solid var(--brand-border);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: var(--card-shadow);
+}
+.wl-skip-link:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  outline: 3px solid var(--brand-border);
+  outline-offset: 2px;
+}
+#main-content:focus { outline: none; }
+[data-ui-component="file-drop-zone"]:has(> input:focus-visible) [data-ui-part="drop-target"] {
+  outline: 3px solid var(--brand-border);
+  outline-offset: 2px;
+  border-color: var(--brand-border);
+}
 
 /* Collapsed sidebar (desktop hamburger) */
 .app-shell .sidebar { transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease; }
@@ -540,7 +570,7 @@
 :root[data-theme="dark-mint"] .ui-result-card.ui-accent-coral {
   background: linear-gradient(120deg, rgba(80, 28, 16, 0.82), rgba(24, 28, 34, 0.73));
 }
-.tool-search:focus-within { border-color: var(--brand-border); }
+.tool-search:focus-within { border-color: var(--brand-border); outline: 3px solid var(--brand-border); outline-offset: 2px; }
 .tool-search-count { color: var(--brand-on-bg); background: var(--brand-soft); }
 .tool-category-filter button small { color: inherit; }
 .secondary-button { color: var(--brand-on-bg); background: var(--brand-soft); }

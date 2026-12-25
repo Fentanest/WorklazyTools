@@ -233,7 +233,7 @@ export function FileDropZone({ label, hint, accept, multiple = false, files, onF
       <Card
         data-ui-part="drop-target"
         className={cn(
-          "relative min-h-28 flex-row items-center gap-3 overflow-visible rounded-4xl border border-dashed border-border bg-muted/40 p-4 shadow-none ring-0 transition-[border-color,background-color,transform] max-[620px]:flex-wrap max-[620px]:items-start",
+          "relative min-h-28 flex-row items-center gap-3 overflow-visible rounded-4xl border border-dashed border-border bg-muted/40 p-4 shadow-none ring-0 transition-[border-color,background-color,transform] max-[620px]:flex-wrap max-[620px]:items-start [:where(.ui-drop-zone-wrap:has(>input:focus-visible))_&]:ring-3 [:where(.ui-drop-zone-wrap:has(>input:focus-visible))_&]:ring-ring/35 [:where(.ui-drop-zone-wrap:has(>input:focus-visible))_&]:border-ring",
           dragging && ["scale-[.995]", accentDraggingClasses[accent]],
           blocked && "cursor-not-allowed opacity-50",
         )}

@@ -15,7 +15,7 @@ import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { withSiteBasePath } from "../app/siteBasePath";
 import { Menu, X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 
 export const FocusModeContext = createContext<(mode: "standard" | "editor") => void>(() => {});
 export function useFocusMode() { return useContext(FocusModeContext); }
@@ -396,6 +396,11 @@ export function AppShell() {
     else setSidebarCollapsed((collapsed) => !collapsed);
   };
 
+  const focusMainContent = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    document.getElementById("main-content")?.focus();
+  };
+
   // Custom guard message: the first hasWork registration carrying a
   // messageKey wins; otherwise the kind-based message is used.
   // Recomputed on every registry-notified render (guardTick above).
@@ -416,7 +421,8 @@ export function AppShell() {
       <ExcelPreserveIsolationBoundary active={excelPreserveActive} isolationDocument={excelIsolationDocument} language={language} />
       <AnalyticsLoader ready={pageReady} />
       <AdSenseLoader ready={adReady} terminalIneligible={terminalAdState} />
-      <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")}>
+      <a href="#main-content" className="wl-skip-link" onClick={focusMainContent}>{t("navigation.skipToContent")}</a>
+      <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")} inert={sidebarCollapsed || undefined}>
         <AppShellSidebarBody language={language} toolCategories={toolCategories} tools={tools} />
       </aside>
 
@@ -438,7 +444,7 @@ export function AppShell() {
 
       {focusMode !== "editor" && <TopBar theme={theme} onCycleTheme={cycleTheme} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
 
-      <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content">
+      <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content" tabIndex={-1}>
         <HandoffRecoveryHost />
         <RouteErrorBoundary>
           {(!redactorActive || redactorDocument) && <Outlet />}
