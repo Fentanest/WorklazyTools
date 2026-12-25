@@ -145,7 +145,8 @@
     "unescapePlaceholder": "{\"name\":\"Worklazy\"}",
     "sqlPlaceholder": "select * from tools where enabled = true",
     "xmlPlaceholder": "<tools><tool id=\"1\" /></tools>",
-    "yamlPlaceholder": "name: Worklazy"
+    "yamlPlaceholder": "name: Worklazy",
+    "shortcutHint": "입력창에서 {{shortcut}} 키로 바로 정돈할 수 있습니다."
   },
   "converter": {
     "title": "표 데이터 변환기",
@@ -199,7 +200,8 @@
     "sheetSelect": "시트 선택",
     "handoffTitle": "다른 도구로 보내기",
     "sendFormatter": "코드 포맷터로 보내기",
-    "sendCompare": "텍스트 비교로 보내기"
+    "sendCompare": "텍스트 비교로 보내기",
+    "shortcutHint": "입력창에서 {{shortcut}} 키로 바로 변환할 수 있습니다."
   },
   "textMerger": {
     "sourcesTitle": "병합할 텍스트",
