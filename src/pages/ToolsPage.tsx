@@ -90,13 +90,23 @@ export function ToolsPage() {
       data-ad-unavailable={visibleToolCount === 0 && !normalizedQuery ? "true" : undefined}
     >
       <PageHeader eyebrow={t("tools:index.eyebrow")} title={t("tools:index.title")} description={t("tools:index.description")} />
-      <div className="tool-search">
-        <Search size={19} />
-        <input ref={searchInput} data-testid="tools-search-input" value={query} onChange={(event) => setSearchDraft({ routeKey: location.key, query: event.target.value })} placeholder={t("tools:index.searchPlaceholder")} aria-label={t("tools:index.searchLabel")} />
-        {normalizedQuery && <span className="tool-search-count" data-testid="tools-search-status" role="status" aria-atomic="true">{t("common:format.tools", { count: visibleToolCount })}</span>}
+      <div className="min-[821px]:mt-7 min-[821px]:mb-3 min-[821px]:flex min-[821px]:flex-wrap min-[821px]:items-end min-[821px]:gap-3">
+        <div className="tool-search min-[821px]:m-0 min-[821px]:min-w-[180px] min-[821px]:flex-1">
+          <Search size={19} />
+          <input ref={searchInput} data-testid="tools-search-input" value={query} onChange={(event) => setSearchDraft({ routeKey: location.key, query: event.target.value })} placeholder={t("tools:index.searchPlaceholder")} aria-label={t("tools:index.searchLabel")} />
+          {normalizedQuery && <span className="tool-search-count" data-testid="tools-search-status" role="status" aria-atomic="true">{t("common:format.tools", { count: visibleToolCount })}</span>}
+        </div>
+
+        <div className="tool-catalog-controls min-[821px]:m-0! min-[821px]:min-w-0! min-[821px]:max-w-full min-[821px]:flex-nowrap! min-[821px]:gap-2!">
+          {(["from", "do"] as const).map((key) => <label key={key} className="min-w-0 min-[821px]:min-w-0! min-[821px]:flex-[0_1_160px]!">{t(`tools:index.${key}Label`)}<select data-testid={`tools-${key}-filter`} value={key === "from" ? from : action} onChange={(event) => selectFilter(key, event.target.value)}><option value="">{t("tools:index.any")}</option>{toolFilterValues[key].map((value) => <option key={value} value={value}>{t(`tools:index.${key}Options.${value}` as never)}</option>)}</select></label>)}
+          <div className="tool-view-switch shrink-0" role="group" aria-label={t("tools:index.viewLabel")}>
+            <button type="button" data-testid="tools-view-list" className="shrink-0 whitespace-nowrap" aria-pressed={view === "list"} onClick={() => selectView("list")}><List size={17} aria-hidden="true" />{t("tools:index.listView")}</button>
+            <button type="button" data-testid="tools-view-grid" className="shrink-0 whitespace-nowrap" aria-pressed={view === "grid"} onClick={() => selectView("grid")}><LayoutGrid size={17} aria-hidden="true" />{t("tools:index.gridView")}</button>
+          </div>
+        </div>
       </div>
 
-      <div className="tool-category-filter" role="group" aria-label={t("tools:index.categoryLabel")}>
+      <div className="tool-category-filter min-[821px]:overflow-x-visible min-[821px]:flex-wrap" role="group" aria-label={t("tools:index.categoryLabel")}>
         <button type="button" className={cn(activeCategory === "all" && "bg-foreground text-background shadow-lg [&_small]:bg-background/20 [&_small]:text-inherit")} aria-pressed={activeCategory === "all"} onClick={() => selectCategory("all")}>
           <LayoutGrid size={17} /><span>{t("tools:index.all")}</span><small>{tools.length}</small>
         </button>
@@ -116,14 +126,6 @@ export function ToolsPage() {
             </button>
           );
         })}
-      </div>
-
-      <div className="tool-catalog-controls">
-        {(["from", "do"] as const).map((key) => <label key={key}>{t(`tools:index.${key}Label`)}<select data-testid={`tools-${key}-filter`} value={key === "from" ? from : action} onChange={(event) => selectFilter(key, event.target.value)}><option value="">{t("tools:index.any")}</option>{toolFilterValues[key].map((value) => <option key={value} value={value}>{t(`tools:index.${key}Options.${value}` as never)}</option>)}</select></label>)}
-        <div className="tool-view-switch" role="group" aria-label={t("tools:index.viewLabel")}>
-          <button type="button" data-testid="tools-view-list" aria-pressed={view === "list"} onClick={() => selectView("list")}><List size={17} aria-hidden="true" />{t("tools:index.listView")}</button>
-          <button type="button" data-testid="tools-view-grid" aria-pressed={view === "grid"} onClick={() => selectView("grid")}><LayoutGrid size={17} aria-hidden="true" />{t("tools:index.gridView")}</button>
-        </div>
       </div>
 
       <PrivacyBanner compact />
