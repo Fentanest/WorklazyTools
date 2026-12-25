@@ -307,6 +307,7 @@
 .wl-theme-button { position: relative; width: auto; min-width: 42px; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; justify-content: center; }
 .wl-theme-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 .wl-search {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   max-width: 660px;
@@ -345,6 +346,41 @@
   font-weight: 700;
   white-space: nowrap;
 }
+.wl-search .topbar-search-popup {
+  z-index: 60;
+  background: var(--bg-solid);
+  border: 1px solid var(--separator);
+  box-shadow: var(--card-shadow);
+}
+.topbar-search-popup li {
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.topbar-search-popup li:hover { background: var(--bg-muted); }
+.topbar-search-current-badge {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  color: var(--brand-on-bg);
+  background: var(--brand-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+.topbar-search-view-all {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--separator);
+  color: var(--brand-on-bg);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.topbar-search-view-all:hover { background: var(--bg-muted); }
 .wl-topbar .ui-language-switcher {
   flex: 0 0 auto;
   padding: 2px;

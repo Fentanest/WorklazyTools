@@ -10,7 +10,9 @@
     "label": "Search all tools",
     "placeholder": "Search tools. (e.g., PDF, Excel, merge)",
     "shortcut": "Ctrl + K",
-    "results": "{{count}} tools"
+    "results": "{{count}} tools",
+    "currentTool": "Current",
+    "viewAllResults": "View all search results (Enter)"
   },
   "theme": {
     "label": "Change theme",

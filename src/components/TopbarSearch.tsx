@@ -1,51 +1,73 @@
 import { Search } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
+import { usePersonalization } from "../app/personalization";
 import { matchTools } from "../app/toolSearch";
+import { localizedPath } from "../i18n/languages";
 import { useAppLanguage } from "../i18n/routing";
 import { useToolCatalog } from "../i18n/useToolCatalog";
+import { trackToolOpen } from "./AnalyticsLoader";
+import type { GuardedPerform } from "./AppShell";
+import { normalizeAppRoutePath } from "./appShellPaths";
 
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  const tag = target.tagName.toLowerCase();
-  if (tag === "textarea" || tag === "select") return true;
-  return tag === "input" && (target as HTMLInputElement).type !== "button";
-}
-
-export function TopbarSearch({ id }: { id?: string }) {
+export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuardedNavigate: (to: string, perform: GuardedPerform) => void }) {
   const { t } = useTranslation("common");
   const language = useAppLanguage();
   const { toolCategories, tools } = useToolCatalog();
   const navigate = useNavigate();
   const location = useLocation();
-  const [query, setQuery] = useState("");
+  const [searchParams] = useSearchParams();
+  const personal = usePersonalization();
+  const [query, setQuery] = useState<string>(() => typeof location.state?.worklazySearchQuery === "string" ? location.state.worklazySearchQuery : searchParams.get("q") ?? "");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [composing, setComposing] = useState(false);
+  const [shortcut, setShortcut] = useState("Ctrl + K");
   const inputRef = useRef<HTMLInputElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLFormElement>(null);
   const listId = useId();
   const statusId = useId();
 
-  const results = useMemo(() => {
+  const searchableTools = useMemo(() => {
     const categoryById = new Map(toolCategories.map((category) => [category.id, category]));
-    return matchTools(
-      tools.map((tool) => ({
-        ...tool,
-        categoryLabel: categoryById.get(tool.category)?.label ?? "",
-        categoryShortLabel: categoryById.get(tool.category)?.shortLabel ?? "",
-      })),
-      query,
-    );
-  }, [toolCategories, tools, query]);
-  // Focus alone never opens the list; arrows, typing, or a stored query do.
-  const showPopup = open;
+    return tools.map((tool) => ({
+      ...tool,
+      categoryLabel: categoryById.get(tool.category)?.label ?? "",
+      categoryShortLabel: categoryById.get(tool.category)?.shortLabel ?? "",
+    }));
+  }, [toolCategories, tools]);
 
-  // Route or language change closes the popup and clears the active option.
-  // The query itself is kept.
+  const matched = useMemo(() => matchTools(searchableTools, query), [searchableTools, query]);
+
+  const displayedResults = useMemo(() => {
+    if (query.trim()) return matched.slice(0, 8);
+    const byId = new Map(searchableTools.map((tool) => [tool.id, tool]));
+    const seen = new Set<string>();
+    const ordered: typeof searchableTools = [];
+    for (const toolId of [...personal.favorites, ...personal.recent]) {
+      const tool = byId.get(toolId);
+      if (!tool || seen.has(toolId)) continue;
+      seen.add(toolId);
+      ordered.push(tool);
+    }
+    for (const tool of searchableTools) {
+      if (ordered.length >= 8) break;
+      if (seen.has(tool.id)) continue;
+      seen.add(tool.id);
+      ordered.push(tool);
+    }
+    return ordered.slice(0, 8);
+  }, [query, matched, searchableTools, personal.favorites, personal.recent]);
+
+  const showPopup = open && !composing;
+  const currentRoute = normalizeAppRoutePath(location.pathname);
+
+  useEffect(() => {
+    if (/Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) setShortcut("⌘ K");
+  }, []);
+
   useEffect(() => {
     setOpen(false);
     setActive(-1);
@@ -65,21 +87,20 @@ export function TopbarSearch({ id }: { id?: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
-      if (event.altKey || event.shiftKey || event.defaultPrevented) return;
-      const target = event.target as EventTarget | null;
-      if (event.isComposing) return;
-      if (target instanceof HTMLElement) {
-        if (isEditableTarget(target) || target.closest("[role='dialog']")) return;
-      }
+      if (event.altKey || event.shiftKey || event.defaultPrevented || event.isComposing) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest("dialog[open], [role='dialog']")) return;
+      if (document.querySelector("dialog[open]")) return;
       if (document.querySelector("[data-testid='pdf-finish-ready'] input:focus")) return;
       event.preventDefault();
       inputRef.current?.focus();
+      setOpen(true);
+      setActive(-1);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  // Mobile popup height follows the visual viewport above the soft keyboard.
   useEffect(() => {
     if (!showPopup || !window.visualViewport) return;
     const box = boxRef.current;
@@ -96,45 +117,69 @@ export function TopbarSearch({ id }: { id?: string }) {
     return () => window.visualViewport?.removeEventListener("resize", update);
   }, [showPopup]);
 
-  const moveTo = (toolPath: string) => {
+  const runSubmitSearch = () => {
+    const to = localizedPath(language, "/tools");
+    onGuardedNavigate(to, () => {
+      navigate(to, { state: { worklazySearchQuery: query.trim() } });
+      trackToolOpen("topbar-search", "topbar", language);
+    });
     setOpen(false);
     setActive(-1);
-    navigate(toolPath);
+  };
+
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    runSubmitSearch();
+  };
+
+  const moveTo = (tool: (typeof searchableTools)[number]) => {
+    setOpen(false);
+    setActive(-1);
+    if (normalizeAppRoutePath(tool.path) === currentRoute) return;
+    onGuardedNavigate(tool.path, () => {
+      navigate(tool.path);
+      trackToolOpen(tool.id, "topbar", language);
+    });
   };
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (!results.length) return;
+      if (!displayedResults.length) return;
       setOpen(true);
       setActive((current) => {
-        if (current === -1) return event.key === "ArrowDown" ? 0 : results.length - 1;
+        if (current === -1) return event.key === "ArrowDown" ? 0 : displayedResults.length - 1;
         const next = current + (event.key === "ArrowDown" ? 1 : -1);
-        if (next < 0) return results.length - 1;
-        if (next >= results.length) return 0;
+        if (next < 0) return displayedResults.length - 1;
+        if (next >= displayedResults.length) return 0;
         return next;
       });
       return;
     }
     if (event.key === "Enter") {
-      if (open && active >= 0 && active < results.length) {
+      if (open && active >= 0 && active < displayedResults.length) {
         event.preventDefault();
-        moveTo(results[active].path);
+        moveTo(displayedResults[active]);
       }
       return;
     }
     if (event.key === "Escape") {
-      setOpen(false);
-      setActive(-1);
+      if (open) {
+        setOpen(false);
+        setActive(-1);
+      } else {
+        inputRef.current?.blur();
+      }
     }
   };
 
-  const activeId = active >= 0 && active < results.length ? `global-search-option-${results[active].id}` : undefined;
+  const activeId = active >= 0 && active < displayedResults.length ? `global-search-option-${displayedResults[active].id}` : undefined;
+  const resultCount = query.trim() ? matched.length : displayedResults.length;
 
   return (
-    <div ref={boxRef} className="topbar-search" data-testid="global-tool-search">
-      <Search size={17} aria-hidden="true" />
+    <form ref={boxRef} className="wl-search topbar-search" role="search" data-testid="global-tool-search" onSubmit={submitSearch}>
+      <Search size={18} aria-hidden="true" />
       <input
         ref={inputRef}
         id={id}
@@ -172,44 +217,62 @@ export function TopbarSearch({ id }: { id?: string }) {
         }}
         onKeyDown={onInputKeyDown}
       />
-      {!query && <kbd className="topbar-search-kbd" aria-hidden="true">{t("search.shortcut")}</kbd>}
-      {showPopup && !composing && (
+      {!query && <kbd className="topbar-search-kbd" aria-hidden="true">{shortcut}</kbd>}
+      {showPopup && (
         <div className="topbar-search-popup" role="presentation">
           <ul role="listbox" id={listId} aria-label={t("search.label")}>
-            {results.map((tool, index) => (
-              <li
-                key={tool.id}
-                id={`global-search-option-${tool.id}`}
-                role="option"
-                aria-selected={index === active}
-                data-active={index === active || undefined}
-                onMouseDown={(event) => {
-                  // Select on mousedown so blur never steals the click;
-                  // touch scrolls are filtered by movement below.
-                  event.preventDefault();
-                  moveTo(tool.path);
-                }}
-                onTouchStart={(event) => {
-                  const touch = event.touches[0];
-                  (event.currentTarget as HTMLElement).dataset.touchX = `${touch.clientX}`;
-                  (event.currentTarget as HTMLElement).dataset.touchY = `${touch.clientY}`;
-                }}
-                onTouchEnd={(event) => {
-                  const element = event.currentTarget as HTMLElement;
-                  const touch = event.changedTouches[0];
-                  const dx = touch.clientX - Number(element.dataset.touchX ?? touch.clientX);
-                  const dy = touch.clientY - Number(element.dataset.touchY ?? touch.clientY);
-                  if (Math.hypot(dx, dy) > 10) return;
-                  moveTo(tool.path);
-                }}
-              >
-                <span className="topbar-search-option-title">{tool.title}</span>
-                <span className="topbar-search-option-desc">{tool.shortTitle}</span>
-              </li>
-            ))}
+            {displayedResults.map((tool, index) => {
+              const isCurrent = normalizeAppRoutePath(tool.path) === currentRoute;
+              return (
+                <li
+                  key={tool.id}
+                  id={`global-search-option-${tool.id}`}
+                  role="option"
+                  aria-selected={index === active}
+                  data-active={index === active || undefined}
+                  onMouseDown={(event) => {
+                    // Select on mousedown so blur never steals the click;
+                    // touch scrolls are filtered by movement below.
+                    event.preventDefault();
+                    moveTo(tool);
+                  }}
+                  onTouchStart={(event) => {
+                    const touch = event.touches[0];
+                    (event.currentTarget as HTMLElement).dataset.touchX = `${touch.clientX}`;
+                    (event.currentTarget as HTMLElement).dataset.touchY = `${touch.clientY}`;
+                  }}
+                  onTouchEnd={(event) => {
+                    const element = event.currentTarget as HTMLElement;
+                    const touch = event.changedTouches[0];
+                    const dx = touch.clientX - Number(element.dataset.touchX ?? touch.clientX);
+                    const dy = touch.clientY - Number(element.dataset.touchY ?? touch.clientY);
+                    if (Math.hypot(dx, dy) > 10) return;
+                    moveTo(tool);
+                  }}
+                >
+                  <span className="topbar-search-option-title">
+                    {tool.title}
+                    {isCurrent && <span className="topbar-search-current-badge">{t("search.currentTool")}</span>}
+                  </span>
+                  <span className="topbar-search-option-desc">{query.trim() ? (tool.categoryShortLabel || tool.shortTitle) : tool.shortTitle}</span>
+                </li>
+              );
+            })}
           </ul>
+          {query.trim() !== "" && (
+            <button
+              type="button"
+              className="topbar-search-view-all"
+              onMouseDown={(event) => {
+                event.preventDefault();
+                runSubmitSearch();
+              }}
+            >
+              {t("search.viewAllResults")}
+            </button>
+          )}
           <p id={statusId} role="status" aria-atomic="true" className="topbar-search-status">
-            {t("search.results", { count: results.length })}
+            {t("search.results", { count: resultCount })}
           </p>
         </div>
       )}
@@ -218,6 +281,6 @@ export function TopbarSearch({ id }: { id?: string }) {
           {query.trim() ? t("search.results", { count: 0 }) : ""}
         </span>
       )}
-    </div>
+    </form>
   );
 }

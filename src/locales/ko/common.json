@@ -10,7 +10,9 @@
     "label": "전체 도구 검색",
     "placeholder": "도구를 검색해보세요. (예: PDF, Excel, 병합)",
     "shortcut": "Ctrl + K",
-    "results": "{{count}}개의 도구"
+    "results": "{{count}}개의 도구",
+    "currentTool": "현재 도구",
+    "viewAllResults": "전체 검색 결과 보기 (Enter)"
   },
   "theme": {
     "label": "테마 변경",
