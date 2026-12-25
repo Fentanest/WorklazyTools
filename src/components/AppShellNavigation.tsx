@@ -1,8 +1,10 @@
-import { CircleHelp, Grid2X2, Home, LockKeyhole, MessageSquarePlus } from "lucide-react";
+import { CircleHelp, Grid2X2, Home, LockKeyhole, MessageSquarePlus, Search } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router-dom";
 
 import { usePersonalization } from "../app/personalization";
+import { matchTools } from "../app/toolSearch";
 import type { ToolCategoryDefinition } from "../app/toolRegistry";
 import { GITHUB_ISSUES_URL } from "../constants/links";
 import { localizedPath } from "../i18n/languages";
@@ -114,27 +116,78 @@ export function AppShellSidebarBody({ language, toolCategories, tools }: {
   );
 }
 
-export function AppShellMobileSheetBody({ language, tools }: {
+export function AppShellMobileSheetBody({ language, toolCategories, tools }: {
   language: "ko" | "en";
+  toolCategories: ToolCategoryDefinition[];
   tools: LocalizedTool[];
 }) {
   const { t } = useTranslation("common");
+  const { favorites } = usePersonalization();
+  const [query, setQuery] = useState("");
+  const searchableTools = useMemo(() => {
+    const categoryById = new Map(toolCategories.map((category) => [category.id, category]));
+    return tools.map((tool) => ({
+      ...tool,
+      categoryLabel: categoryById.get(tool.category)?.label ?? "",
+      categoryShortLabel: categoryById.get(tool.category)?.shortLabel ?? "",
+    }));
+  }, [toolCategories, tools]);
+  const trimmed = query.trim();
+  const matched = useMemo(() => matchTools(searchableTools, query), [searchableTools, query]);
+  const favoriteTools = trimmed ? [] : favorites
+    .map((id) => searchableTools.find((tool) => tool.id === id))
+    .filter((tool): tool is (typeof searchableTools)[number] => Boolean(tool));
+  const groups = toolCategories
+    .map((category) => ({
+      category,
+      tools: (trimmed ? matched : searchableTools).filter((tool) => tool.category === category.id),
+    }))
+    .filter((group) => group.tools.length > 0);
+
+  const renderTool = (tool: (typeof searchableTools)[number], extraClass = "") => {
+    const Icon = tool.icon;
+    return (
+      <NavLink className={`sheet-tool-item${extraClass ? ` ${extraClass}` : ""}`} to={tool.path} key={tool.id} onClick={() => trackToolOpen(tool.id, "mobile_sheet", language)}>
+        <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone={getToolIconTone(tool.id)}><Icon size={22} /></span>
+        <span><strong>{tool.title}</strong><small>{tool.description}</small></span>
+      </NavLink>
+    );
+  };
+
   return (
-    <div className="sheet-tool-list min-h-0 flex-1 overflow-y-auto">
-      {tools.map((tool) => {
-        const Icon = tool.icon;
-        return (
-          <NavLink className="sheet-tool-item" to={tool.path} key={tool.id} onClick={() => trackToolOpen(tool.id, "mobile_sheet", language)}>
-            <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone={getToolIconTone(tool.id)}><Icon size={22} /></span>
-            <span><strong>{tool.title}</strong><small>{tool.description}</small></span>
-          </NavLink>
-        );
-      })}
-      <a className="sheet-tool-item" href={GITHUB_ISSUES_URL} target="_blank" rel="noreferrer">
-        <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone="utility"><MessageSquarePlus size={22} /></span>
-        <span><strong>{t("footer.feedback")}</strong><small>{t("footer.feedbackDescription")}</small></span>
-      </a>
-    </div>
+    <>
+      <div className="sheet-search">
+        <Search size={17} aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t("navigation.sheetSearchPlaceholder")}
+          aria-label={t("navigation.sheetSearchPlaceholder")}
+        />
+      </div>
+      <div className="sheet-tool-list min-h-0 flex-1 overflow-y-auto">
+        {favoriteTools.length > 0 && (
+          <>
+            <p className="sheet-category-heading">{t("navigation.favorites")}</p>
+            {favoriteTools.map((tool) => (
+              <Fragment key={`favorite-${tool.id}`}>{renderTool(tool, "sheet-tool-favorite-item")}</Fragment>
+            ))}
+          </>
+        )}
+        {groups.map(({ category, tools: categoryTools }) => (
+          <Fragment key={category.id}>
+            <p className="sheet-category-heading">{category.shortLabel}</p>
+            {categoryTools.map((tool) => <Fragment key={tool.id}>{renderTool(tool)}</Fragment>)}
+          </Fragment>
+        ))}
+        {trimmed !== "" && matched.length === 0 && <p className="sheet-empty">{t("navigation.sheetEmpty")}</p>}
+        <a className="sheet-tool-item" href={GITHUB_ISSUES_URL} target="_blank" rel="noreferrer">
+          <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone="utility"><MessageSquarePlus size={22} /></span>
+          <span><strong>{t("footer.feedback")}</strong><small>{t("footer.feedbackDescription")}</small></span>
+        </a>
+      </div>
+    </>
   );
 }
 

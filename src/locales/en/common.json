@@ -64,6 +64,8 @@
   "navigation": {
     "browse": "Explore",
     "favorites": "Favorites",
+    "sheetSearchPlaceholder": "Search tools or tasks",
+    "sheetEmpty": "No matching tools.",
     "brandTagline": "Complex work, made simpler and smarter.",
     "tools": "Tools",
     "home": "Home",

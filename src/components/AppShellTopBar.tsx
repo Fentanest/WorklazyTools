@@ -9,7 +9,8 @@ import { TopbarSearch } from "./TopbarSearch";
 
 export const GITHUB_REPO_URL = GITHUB_ISSUES_URL.replace(/\/issues\/?$/, "");
 
-export function TopBar({ isDark, accent, onToggleColorScheme, onToggleAccent, onToggleSidebar, sidebarCollapsed, onGuardedNavigate }: {
+export function TopBar({ isMobileViewport, isDark, accent, onToggleColorScheme, onToggleAccent, onToggleSidebar, sidebarCollapsed, onGuardedNavigate }: {
+  isMobileViewport: boolean;
   isDark: boolean;
   accent: WorklazyAccent;
   onToggleColorScheme: () => void;
@@ -24,38 +25,44 @@ export function TopBar({ isDark, accent, onToggleColorScheme, onToggleAccent, on
 
   return (
     <div className="wl-topbar" role="region" aria-label={t("topbar.regionLabel")}>
-      <button
-        type="button"
-        className="wl-icon-button"
-        onClick={onToggleSidebar}
-        aria-expanded={!sidebarCollapsed}
-        aria-label={t(sidebarCollapsed ? "navigation.expandSidebar" : "navigation.collapseSidebar")}
-      >
-        <CollapseIcon size={20} />
-      </button>
+      {!isMobileViewport && (
+        <button
+          type="button"
+          className="wl-icon-button"
+          onClick={onToggleSidebar}
+          aria-expanded={!sidebarCollapsed}
+          aria-label={t(sidebarCollapsed ? "navigation.expandSidebar" : "navigation.collapseSidebar")}
+        >
+          <CollapseIcon size={20} />
+        </button>
+      )}
       <TopbarSearch onGuardedNavigate={onGuardedNavigate} />
-      <LanguageSwitcher compact />
-      <button
-        type="button"
-        className="wl-icon-button wl-theme-button"
-        onClick={onToggleColorScheme}
-        aria-label={colorLabel}
-        title={colorLabel}
-      >
-        {isDark ? <Sun size={19} /> : <Moon size={19} />}
-      </button>
-      <button
-        type="button"
-        className="wl-icon-button wl-accent-button"
-        onClick={onToggleAccent}
-        aria-label={t("theme.toggleAccent", { accent: t(`theme.accents.${accent}` as never) })}
-        title={t(`theme.accents.${accent}` as never)}
-      >
-        <span className="wl-theme-dot" aria-hidden="true" />
-      </button>
-      <a className="wl-icon-button wl-github-button" href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" aria-label={t("topbar.githubLabel")}>
-        <Github size={19} />
-      </a>
+      {!isMobileViewport && (
+        <>
+          <LanguageSwitcher compact />
+          <button
+            type="button"
+            className="wl-icon-button wl-theme-button"
+            onClick={onToggleColorScheme}
+            aria-label={colorLabel}
+            title={colorLabel}
+          >
+            {isDark ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
+          <button
+            type="button"
+            className="wl-icon-button wl-accent-button"
+            onClick={onToggleAccent}
+            aria-label={t("theme.toggleAccent", { accent: t(`theme.accents.${accent}` as never) })}
+            title={t(`theme.accents.${accent}` as never)}
+          >
+            <span className="wl-theme-dot" aria-hidden="true" />
+          </button>
+          <a className="wl-icon-button wl-github-button" href={GITHUB_REPO_URL} target="_blank" rel="noreferrer" aria-label={t("topbar.githubLabel")}>
+            <Github size={19} />
+          </a>
+        </>
+      )}
     </div>
   );
 }

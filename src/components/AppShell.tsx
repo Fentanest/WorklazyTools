@@ -14,7 +14,7 @@ import {
 import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { withSiteBasePath } from "../app/siteBasePath";
-import { Menu, X } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 
 export const FocusModeContext = createContext<(mode: "standard" | "editor") => void>(() => {});
@@ -104,6 +104,7 @@ export function AppShell() {
     void purgeExpired().catch(() => undefined);
   }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches);
   const [focusMode, setFocusMode] = useState<"standard" | "editor">("standard");
   useEffect(() => {
     const onFocus = (e: any) => setFocusMode(e.detail);
@@ -391,11 +392,17 @@ export function AppShell() {
 
   useEffect(() => {
     const mobileViewport = window.matchMedia("(max-width: 820px)");
+    const syncViewport = (event: MediaQueryList | MediaQueryListEvent) => setIsMobileViewport(event.matches);
+    syncViewport(mobileViewport);
     const closeAtDesktop = (event: MediaQueryListEvent) => {
       if (!event.matches) setMobileMenuOpen(false);
     };
+    mobileViewport.addEventListener("change", syncViewport);
     mobileViewport.addEventListener("change", closeAtDesktop);
-    return () => mobileViewport.removeEventListener("change", closeAtDesktop);
+    return () => {
+      mobileViewport.removeEventListener("change", syncViewport);
+      mobileViewport.removeEventListener("change", closeAtDesktop);
+    };
   }, []);
 
   const toggleSidebar = () => {
@@ -449,6 +456,17 @@ export function AppShell() {
           <BrandWordmark variant="mobile" />
         </NavLink>
         <div className="mobile-header-actions">
+          {isMobileViewport && (
+            <button
+              type="button"
+              className="wl-icon-button wl-theme-button"
+              onClick={toggleColorScheme}
+              aria-label={t(isDark ? "theme.toggleLight" : "theme.toggleDark")}
+              title={t(isDark ? "theme.toggleLight" : "theme.toggleDark")}
+            >
+              {isDark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
+          )}
           <AppInstallControl />
           <SheetTrigger
             id="mobile-navigation-trigger"
@@ -460,7 +478,7 @@ export function AppShell() {
         </div>
       </header>
 
-      {focusMode !== "editor" && <TopBar isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
+      {focusMode !== "editor" && <TopBar isMobileViewport={isMobileViewport} isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
 
       <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content" tabIndex={-1}>
         <HandoffRecoveryHost />
@@ -514,7 +532,7 @@ export function AppShell() {
             <X size={20} />
           </SheetClose>
         </div>
-        <AppShellMobileSheetBody language={language} tools={tools} />
+        <AppShellMobileSheetBody language={language} toolCategories={toolCategories} tools={tools} />
       </SheetContent>
       </div>
     </Sheet>

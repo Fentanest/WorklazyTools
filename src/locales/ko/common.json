@@ -64,6 +64,8 @@
   "navigation": {
     "browse": "둘러보기",
     "favorites": "즐겨찾기",
+    "sheetSearchPlaceholder": "도구 이름이나 작업 검색",
+    "sheetEmpty": "일치하는 도구가 없습니다.",
     "brandTagline": "복잡한 작업을 더 간단하게, 더 스마트하게.",
     "tools": "도구",
     "home": "홈",
