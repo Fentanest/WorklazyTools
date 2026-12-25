@@ -247,7 +247,7 @@ export function FolderComparePage() {
   };
   return <UtilityPage toolId="folder-compare">
     <PageHeader intro={<ToolIntro toolId="folder-compare" guideSlug="folderCompare" />} eyebrow={tr('eyebrow')} title={tr('title')} description={tr('description')}><PrivacyBanner compact /></PageHeader>
-    <UtilityNotice>{tr('privacy')}</UtilityNotice><p className="my-2 text-sm">{tr('limits')}</p><p className="my-2 text-sm">{tr('snapshot')}</p>
+    <p className="my-2 text-sm">{tr('limits')}</p><p className="my-2 text-sm">{tr('snapshot')}</p>
     {error && <UtilityNotice kind="error" role="alert">{error}</UtilityNotice>}
     <div className="grid gap-4 md:grid-cols-2">{(['left', 'right'] as const).map(side => {
       const sideCount = view?.rows.reduce((sum, row) => sum + row[side].filter(entry => !entry.directory).length, 0);

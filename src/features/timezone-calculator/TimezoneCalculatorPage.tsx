@@ -1,5 +1,4 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { Check, Clock3, Copy, Globe2, Link2, LocateFixed, Moon, Search, Sun, X } from "lucide-react";
 import { DateTime } from "luxon";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -315,7 +314,7 @@ export function TimezoneCalculatorPage() {
                 variant="secondary" type="button" role="option" aria-selected={isSelected} key={entry.id}
                 onClick={() => chooseSearchResult(entry)}
               ><Globe2 size={16} /><span className="min-w-0 flex-1"><strong className="block min-w-0 text-sm text-foreground">{cityName(entry, language)}</strong><small className="mt-0.5 block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{countryName(entry, language)} · {entry.zone}</small></span>{isSelected && <Check size={16} />}</Button>;
-            }) : <p className="col-span-full m-0 p-3.5 text-center text-[13px] text-muted-foreground">{t("timezone.none")} <ToolGuideLink /></p>}
+            }) : <p className="col-span-full m-0 p-3.5 text-center text-[13px] text-muted-foreground">{t("timezone.none")}</p>}
           </div>
         )}
 

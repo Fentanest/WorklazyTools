@@ -1,5 +1,4 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { acceptsFile } from "../../app/fileAccepts";
 import { openInIsolatedTool } from "../../app/openInIsolatedTool";
@@ -443,7 +442,7 @@ export function ImagePrivacyPage() {
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("imagePrivacy.beforeAfter", { before: item.foundCount ?? item.metadata.foundCount, after: item.orientationKept ? 1 : 0 })}{item.orientationKept ? ` · ${t("imagePrivacy.orientationKeptBadge")}` : ""}{item.keptIcc ? ` · ${t("imagePrivacy.iccKeptBadge")}` : ""}</p>
         </div>)}
       </div>
-      <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-green-500/10 p-3 text-green-700 dark:text-green-300" data-testid="image-privacy-result"><ShieldCheck className="shrink-0" size={22} /><div><strong className="text-sm text-foreground">{t(result.allLossless ? "imagePrivacy.cleanTitle" : "imagePrivacy.transcodedTitle")}</strong><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(result.allLossless ? "imagePrivacy.cleanDescription" : "imagePrivacy.transcodedDescription")} <ToolGuideLink /></p></div></div>
+      <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-green-500/10 p-3 text-green-700 dark:text-green-300" data-testid="image-privacy-result"><ShieldCheck className="shrink-0" size={22} /><div><strong className="text-sm text-foreground">{t(result.allLossless ? "imagePrivacy.cleanTitle" : "imagePrivacy.transcodedTitle")}</strong><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(result.allLossless ? "imagePrivacy.cleanDescription" : "imagePrivacy.transcodedDescription")}</p></div></div>
       <div className="mt-3 flex flex-wrap items-stretch gap-2"><a className={buttonVariants({ size: "lg", className: "h-10 flex-1 basis-[260px] rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90" })} href={result.url} download={result.fileName}><Download size={17} /> {result.items.length > 1 ? t("imagePrivacy.downloadZip") : t("imagePrivacy.download")}</a>{result.items.length === 1 && <FileShareButton shadcn className="rounded-xl font-bold" url={result.url} fileName={result.fileName} mimeType={result.mimeType} />}</div>
     </UtilitySectionCard>}
     <ToolGuideWrapper slug="imagePrivacy" />
