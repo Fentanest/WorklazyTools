@@ -62,9 +62,8 @@ export function OfficeEditorPage() {
  };
  return <UtilityPage toolId="office-editor">
   <PageHeader intro={<ToolIntro toolId="office-editor" guideSlug="officeEditor" />} eyebrow="OFFICE TOOL" title={L("브라우저 오피스 편집기", "Browser Office Editor")} description={L("LibreOffice 기반 편집 화면에서 문서·스프레드시트·프레젠테이션을 열고 저장하세요.", "Open and save documents, spreadsheets, and presentations in a LibreOffice-based editor.")}>
-   <div className="inline-flex min-h-8 items-center gap-2 rounded-full bg-primary/10 px-3 text-xs font-bold text-primary dark:text-primary"><span className="size-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,.12)]" /> {L("파일 업로드 없이 편집", "Edit without file uploads")}</div>
+   <PrivacyBanner compact />
   </PageHeader>
-  <PrivacyBanner compact />
 
   <UtilityNotice className="my-3" kind="info" data-testid="office-size-notice">
    <span>{L(`첫 실행 시 약 264MB(${downloadSize})의 편집 자산을 내려받습니다. 안정적인 인터넷과 충분한 저장 공간이 필요하며, 데스크톱(1280px 이상 권장) 브라우저 사용을 권장합니다.`, `Initial setup downloads about 264 MB (${downloadSize}) of editor assets. A stable connection and enough storage are required; desktop browsers (1280px or wider) are recommended.`)}</span>

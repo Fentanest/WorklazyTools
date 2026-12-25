@@ -219,7 +219,7 @@ export function TextMergerPanel({ active = true, incomingMergeFiles }: { active?
   return (
     <>
       <UtilitySectionCard title={t("features:textMerger.sourcesTitle")} description={t("features:textMerger.sourcesDescription")}>
-        {active && <FileInput disabled={readingFiles} aria-label={t("features:textMerger.loadTxt")} ref={fileInputRef} className="sr-only" type="file" accept={MERGE_FILE_ACCEPT} multiple onChange={(event) => void loadFiles(event)} />}
+        {active && <FileInput disabled={readingFiles} aria-label={t("features:textMerger.loadTxt")} ref={fileInputRef} className="sr-only" type="file" accept={MERGE_FILE_ACCEPT} multiple tabIndex={-1} onChange={(event) => void loadFiles(event)} />}
         <div className="flex flex-wrap items-center gap-2" data-testid="text-merger-add-actions">
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={addDirect}><Plus size={17} /> {t("features:textMerger.addDirect")}</Button>
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={readingFiles} onClick={() => fileInputRef.current?.click()}><Upload size={17} /> {readingFiles ? t("features:textMerger.readingFiles") : t("features:textMerger.loadTxt")}</Button>

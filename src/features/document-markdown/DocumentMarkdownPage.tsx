@@ -220,8 +220,8 @@ export function DocumentMarkdownPage() {
         </Button>
       </div>
     </SectionCard>
-    <UtilityNotice className="my-4" kind="info">
-      <FileText className="shrink-0" size={18} /><span>{L(
+    <UtilityNotice className="my-4" kind="info" icon={<FileText size={18} />}>
+      <span>{L(
         "문서의 글자와 표를 Markdown으로 옮깁니다. HWP·HWPX는 브라우저 안에서 바로 변환합니다. 원본의 화면 모양·수식은 남지 않습니다. 스캔 PDF의 글자를 읽으려면 PDF → 문서에서 OCR을 사용하세요.",
         "Move text and tables into Markdown. HWP and HWPX convert locally inside your browser. The original layout and formulas are not kept. To read text in scanned PDFs, use OCR in PDF → Document.")}</span>
     </UtilityNotice>

@@ -40,6 +40,7 @@ export function OperationProgress({
   accent,
   title,
   compact = false,
+  quietSuccess = false,
 }: {
   status: OperationStatus;
   progress: number;
@@ -50,11 +51,17 @@ export function OperationProgress({
   accent: ToolAccent;
   title?: string;
   compact?: boolean;
+  quietSuccess?: boolean;
 }) {
   const { t } = useTranslation("common");
   const displayTitle = title ?? t("progress.title");
   const [expanded, setExpanded] = useState(!compact);
   const logRef = useRef<HTMLOListElement>(null);
+  const isQuietSuccess = quietSuccess && status === "success";
+
+  useEffect(() => {
+    if (isQuietSuccess) setExpanded(false);
+  }, [isQuietSuccess]);
 
   useEffect(() => {
     if ((status === "running" || status === "waiting") && !compact) setExpanded(true);
@@ -71,22 +78,8 @@ export function OperationProgress({
   const stateLabel = status === "running" ? t("progress.running") : status === "waiting" ? t("progress.waiting") : status === "success" ? t("progress.success") : t("progress.needsAttention");
   const StateIcon = status === "running" ? LoaderCircle : status === "waiting" ? Clock : status === "success" ? CheckCircle2 : AlertCircle;
 
-  return (
-    <Card
-      as="section"
-      data-ui-component="operation-progress"
-      className={`ui-operation-progress ui-accent-${accent} ui-status-${status}${compact ? " ui-compact" : ""} gap-0 rounded-3xl border p-4 py-4 shadow-md ring-0`}
-      aria-label={displayTitle}
-    >
-      <div className="ui-operation-progress-heading">
-        <span className={cn("ui-operation-state-icon", status === "error" ? "bg-red-50 text-red-700 dark:bg-red-950/70 dark:text-red-300" : progressStateClasses[accent])}><StateIcon className={status === "running" ? "animate-spin" : ""} size={17} /></span>
-        <div>
-          <small className="text-muted-foreground">{displayTitle}</small>
-          <strong>{stateLabel}</strong>
-        </div>
-        <b>{progress}%</b>
-      </div>
-
+  const progressTrack = (
+    <div className={isQuietSuccess ? "sr-only [&_.ui-operation-progress-track]:h-px" : undefined}>
       <Progress
         className="ui-operation-progress-track block h-2 gap-0"
         value={progress}
@@ -97,12 +90,62 @@ export function OperationProgress({
           className={cn("block h-full rounded-full", status === "error" ? "bg-red-700" : progressIndicatorClasses[accent])}
         />
       </Progress>
-      <p className="ui-operation-current-message" aria-live="polite">{message}</p>
+    </div>
+  );
 
-      <Button className="ui-operation-log-toggle h-auto rounded-none text-muted-foreground max-[620px]:min-h-11" variant="ghost" type="button" onClick={() => setExpanded((current) => !current)} aria-expanded={expanded}>
-        {t("progress.logs", { count: logs.length })}
-        {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-      </Button>
+  const logToggle = (
+    <Button
+      className={isQuietSuccess
+        ? "ui-operation-log-toggle mt-0 h-auto w-auto min-h-0 shrink-0 gap-1 border-t-0 px-2 py-1 text-xs text-muted-foreground"
+        : "ui-operation-log-toggle h-auto rounded-none text-muted-foreground max-[620px]:min-h-11"}
+      variant="ghost"
+      type="button"
+      onClick={() => setExpanded((current) => !current)}
+      aria-expanded={expanded}
+    >
+      {t("progress.logs", { count: logs.length })}
+      {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+    </Button>
+  );
+
+  return (
+    <Card
+      as="section"
+      data-ui-component="operation-progress"
+      data-quiet-success={isQuietSuccess ? "true" : undefined}
+      className={`ui-operation-progress ui-accent-${accent} ui-status-${status}${isQuietSuccess ? " relative mt-0 mb-[15px] gap-0 rounded-2xl border px-3.5 py-2 shadow-none ring-0" : `${compact ? " ui-compact" : ""} gap-0 rounded-3xl border p-4 py-4 shadow-md ring-0`}`}
+      aria-label={displayTitle}
+    >
+      {isQuietSuccess ? (
+        <>
+          <div className="flex min-h-0 min-w-0 items-center gap-2.5">
+            <span className={cn("ui-operation-state-icon flex size-7 shrink-0 items-center justify-center", progressStateClasses[accent])}><StateIcon size={16} /></span>
+            <div className="flex min-h-0 min-w-0 flex-1 items-center gap-1.5">
+              <strong className="shrink-0 text-xs text-foreground">{stateLabel}</strong>
+              <span aria-hidden="true" className="text-muted-foreground">·</span>
+              <p className="ui-operation-current-message m-0 block h-auto min-h-0 min-w-0 flex-1 truncate text-xs leading-5 text-muted-foreground" aria-live="polite">{message}</p>
+            </div>
+            {logToggle}
+          </div>
+          {progressTrack}
+        </>
+      ) : (
+        <>
+          <div className="ui-operation-progress-heading">
+            <span className={cn("ui-operation-state-icon", status === "error" ? "bg-red-50 text-red-700 dark:bg-red-950/70 dark:text-red-300" : progressStateClasses[accent])}><StateIcon className={status === "running" ? "animate-spin" : ""} size={17} /></span>
+            <div>
+              <small className="text-muted-foreground">{displayTitle}</small>
+              <strong>{stateLabel}</strong>
+            </div>
+            <b>{progress}%</b>
+          </div>
+
+          {progressTrack}
+          <p className="ui-operation-current-message" aria-live="polite">{message}</p>
+
+          {logToggle}
+        </>
+      )}
 
       {expanded && (
         <ol ref={logRef} className="ui-operation-log" aria-label={`${displayTitle} · ${t("progress.logs", { count: logs.length })}`} aria-live="polite" aria-relevant="additions text" tabIndex={0}>

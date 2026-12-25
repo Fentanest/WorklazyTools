@@ -7,7 +7,6 @@ import { PageHeader, SegmentedControl } from "../../components/ui";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolIntro } from "../../components/ToolIntro";
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import {
   UtilityField,
   UtilityInput,
@@ -181,7 +180,7 @@ function PayrollHero({ icon, value, label }: { icon: React.ReactNode; value: str
     {icon}
     <div className="min-w-0">
       <strong className="block break-words text-3xl tracking-[-.045em] text-foreground">{value}</strong>
-      <p className="mt-1 text-sm text-muted-foreground">{label} <ToolGuideLink /></p>
+      <p className="mt-1 text-sm text-muted-foreground">{label}</p>
     </div>
   </div>;
 }

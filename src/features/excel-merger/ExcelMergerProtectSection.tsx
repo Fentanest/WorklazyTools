@@ -1,7 +1,6 @@
 import { Eye, EyeOff, LockKeyhole, LockOpen, ShieldCheck } from "lucide-react";
 import type { TFunction } from "i18next";
 
-import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { UtilitySectionCard } from "../../components/UtilitySurface";
 import { ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -53,7 +52,7 @@ export function ExcelOutputProtectSection({
           <PasswordField label={t("excel.protect.password")} value={outputPassword} onChange={setOutputPassword} visible={showOutputPassword} onVisibilityChange={setShowOutputPassword} toggleLabel={t("excel.protect.toggle")} />
           <PasswordField label={t("excel.protect.confirm")} value={outputPasswordConfirm} onChange={setOutputPasswordConfirm} visible={showOutputPassword} toggleLabel={t("excel.protect.toggle")} />
           {outputPasswordConfirm && outputPasswordMismatch && <p className="col-span-full text-sm font-bold text-destructive">{t("excel.protect.mismatch")}</p>}
-          <p className="col-span-full flex items-start gap-1.5 text-xs text-muted-foreground"><LockKeyhole className="mt-0.5 shrink-0" size={13} /> {t("excel.protect.warning")} <ToolGuideLink /></p>
+          <p className="col-span-full flex items-start gap-1.5 text-xs text-muted-foreground"><LockKeyhole className="mt-0.5 shrink-0" size={13} /> {t("excel.protect.warning")}</p>
         </div>
       )}
     </UtilitySectionCard>

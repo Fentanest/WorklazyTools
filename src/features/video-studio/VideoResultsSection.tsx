@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   Archive,
   Download,
   Film,
@@ -72,10 +71,9 @@ export function VideoResultsSection({
         <Button type="button" variant="destructive" className="ml-auto min-h-[39px] max-[620px]:ml-0 max-[620px]:w-full" disabled={running} onClick={onClearResults}><Trash2 size={17} /> {featureMessage(language, "video.messages.VideoStudioPage.clearResults")}</Button>
       </div>
       <UtilityNotice kind="warning" className="video-download-guidance mt-[11px]">
-        <AlertTriangle size={16} />
         <span><strong>{downloadGuidanceLabel}</strong>{downloadGuidance}</span>
       </UtilityNotice>
-      {routeNotices.map((notice) => <UtilityNotice kind="warning" className="video-route-result-guidance mt-[13px]" key={`result:${notice.jobKey}:${notice.message}`}><Gauge size={17} /><span><strong>{notice.jobName}</strong> {notice.message}</span></UtilityNotice>)}
+      {routeNotices.map((notice) => <UtilityNotice kind="warning" className="video-route-result-guidance mt-[13px]" key={`result:${notice.jobKey}:${notice.message}`} icon={<Gauge size={18} />}><span><strong>{notice.jobName}</strong> {notice.message}</span></UtilityNotice>)}
     </UtilitySectionCard>
   );
 }
