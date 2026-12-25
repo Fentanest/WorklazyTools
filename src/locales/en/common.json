@@ -10,11 +10,20 @@
     "label": "Search all tools",
     "placeholder": "Search tools. (e.g., PDF, Excel, merge)",
     "shortcut": "Ctrl + K",
-    "results": "{{count}} tools"
+    "results": "{{count}} tools",
+    "currentTool": "Current",
+    "viewAllResults": "View all search results (Enter)"
   },
   "theme": {
     "label": "Change theme",
     "switchTo": "Next theme: {{theme}}",
+    "toggleDark": "Switch to dark mode",
+    "toggleLight": "Switch to light mode",
+    "toggleAccent": "Change accent color (current: {{accent}})",
+    "accents": {
+      "coral": "Coral",
+      "mint": "Mint"
+    },
     "names": {
       "light-coral": "Light Coral",
       "dark-coral": "Dark Coral",
@@ -54,6 +63,9 @@
   },
   "navigation": {
     "browse": "Explore",
+    "favorites": "Favorites",
+    "sheetSearchPlaceholder": "Search tools or tasks",
+    "sheetEmpty": "No matching tools.",
     "brandTagline": "Complex work, made simpler and smarter.",
     "tools": "Tools",
     "home": "Home",
@@ -64,6 +76,7 @@
     "chooseTask": "What would you like to do?",
     "close": "Close",
     "primaryLabel": "Primary navigation",
+    "skipToContent": "Skip to main content",
     "mobileLabel": "Mobile navigation",
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar",

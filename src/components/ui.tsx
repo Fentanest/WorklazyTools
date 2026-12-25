@@ -66,11 +66,11 @@ export function PageHeader({ eyebrow, title, description, children, intro }: {
   intro?: ReactNode;
 }) {
   return (
-    <header data-ui-component="page-header" className={cn("ui-page-header mb-6 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6", intro && "min-[821px]:flex-wrap min-[821px]:gap-y-0!")}>
+    <header data-ui-component="page-header" className={cn("ui-page-header mb-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-6", intro && "min-[821px]:flex-wrap min-[821px]:gap-y-0!")}>
       <div className={cn("min-w-0", intro && "min-[821px]:basis-0 min-[821px]:grow")}>
         <p className="mb-2 text-sm font-extrabold tracking-[.14em] text-muted-foreground">{eyebrow}</p>
-        <h1 className="font-heading text-4xl font-medium tracking-tight sm:text-5xl">{title}</h1>
-        <p className="ui-page-description mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground">{description}</p>
+        <h1 className="font-heading text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>
+        <p className="ui-page-description mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">{description}</p>
       </div>
       {children}
       {intro && <div className="w-full basis-full empty:hidden">{intro}</div>}
@@ -233,7 +233,7 @@ export function FileDropZone({ label, hint, accept, multiple = false, files, onF
       <Card
         data-ui-part="drop-target"
         className={cn(
-          "relative min-h-28 flex-row items-center gap-3 overflow-visible rounded-4xl border border-dashed border-border bg-muted/40 p-4 shadow-none ring-0 transition-[border-color,background-color,transform] max-[620px]:flex-wrap max-[620px]:items-start",
+          "relative min-h-28 flex-row items-center gap-3 overflow-visible rounded-4xl border border-dashed border-border bg-muted/40 p-4 shadow-none ring-0 transition-[border-color,background-color,transform] max-[620px]:flex-wrap max-[620px]:items-start [:where(.ui-drop-zone-wrap:has(>input:focus-visible))_&]:ring-3 [:where(.ui-drop-zone-wrap:has(>input:focus-visible))_&]:ring-ring/35 [:where(.ui-drop-zone-wrap:has(>input:focus-visible))_&]:border-ring",
           dragging && ["scale-[.995]", accentDraggingClasses[accent]],
           blocked && "cursor-not-allowed opacity-50",
         )}

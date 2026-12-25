@@ -14,8 +14,8 @@ import {
 import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
 import { withSiteBasePath } from "../app/siteBasePath";
-import { Menu, X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Menu, Moon, Sun, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 
 export const FocusModeContext = createContext<(mode: "standard" | "editor") => void>(() => {});
 export function useFocusMode() { return useContext(FocusModeContext); }
@@ -104,17 +104,25 @@ export function AppShell() {
     void purgeExpired().catch(() => undefined);
   }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches);
   const [focusMode, setFocusMode] = useState<"standard" | "editor">("standard");
   useEffect(() => {
     const onFocus = (e: any) => setFocusMode(e.detail);
     window.addEventListener("worklazy-focus", onFocus);
     return () => window.removeEventListener("worklazy-focus", onFocus);
   }, []);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("worklazy:sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
   const { t } = useTranslation("common");
   const language = useAppLanguage();
   const { toolCategories, tools } = useToolCatalog();
-  const { theme, cycleTheme } = useWorklazyTheme();
+  const { isDark, accent, toggleColorScheme, toggleAccentFamily } = useWorklazyTheme();
   const location = useLocation();
   const navigate = useNavigate();
   // Unsaved-work guard. The registry is consulted *before* the route
@@ -384,16 +392,38 @@ export function AppShell() {
 
   useEffect(() => {
     const mobileViewport = window.matchMedia("(max-width: 820px)");
+    const syncViewport = (event: MediaQueryList | MediaQueryListEvent) => setIsMobileViewport(event.matches);
+    syncViewport(mobileViewport);
     const closeAtDesktop = (event: MediaQueryListEvent) => {
       if (!event.matches) setMobileMenuOpen(false);
     };
+    mobileViewport.addEventListener("change", syncViewport);
     mobileViewport.addEventListener("change", closeAtDesktop);
-    return () => mobileViewport.removeEventListener("change", closeAtDesktop);
+    return () => {
+      mobileViewport.removeEventListener("change", syncViewport);
+      mobileViewport.removeEventListener("change", closeAtDesktop);
+    };
   }, []);
 
   const toggleSidebar = () => {
-    if (window.matchMedia("(max-width: 820px)").matches) setMobileMenuOpen(true);
-    else setSidebarCollapsed((collapsed) => !collapsed);
+    if (window.matchMedia("(max-width: 820px)").matches) {
+      setMobileMenuOpen(true);
+      return;
+    }
+    setSidebarCollapsed((collapsed) => {
+      const next = !collapsed;
+      try {
+        window.localStorage.setItem("worklazy:sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // Storage may be unavailable; the sidebar still toggles for this session.
+      }
+      return next;
+    });
+  };
+
+  const focusMainContent = (event: ReactMouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    document.getElementById("main-content")?.focus();
   };
 
   // Custom guard message: the first hasWork registration carrying a
@@ -416,7 +446,8 @@ export function AppShell() {
       <ExcelPreserveIsolationBoundary active={excelPreserveActive} isolationDocument={excelIsolationDocument} language={language} />
       <AnalyticsLoader ready={pageReady} />
       <AdSenseLoader ready={adReady} terminalIneligible={terminalAdState} />
-      <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")}>
+      <a href="#main-content" className="wl-skip-link" onClick={focusMainContent}>{t("navigation.skipToContent")}</a>
+      <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")} inert={sidebarCollapsed || undefined}>
         <AppShellSidebarBody language={language} toolCategories={toolCategories} tools={tools} />
       </aside>
 
@@ -425,6 +456,17 @@ export function AppShell() {
           <BrandWordmark variant="mobile" />
         </NavLink>
         <div className="mobile-header-actions">
+          {isMobileViewport && (
+            <button
+              type="button"
+              className="wl-icon-button wl-theme-button"
+              onClick={toggleColorScheme}
+              aria-label={t(isDark ? "theme.toggleLight" : "theme.toggleDark")}
+              title={t(isDark ? "theme.toggleLight" : "theme.toggleDark")}
+            >
+              {isDark ? <Sun size={19} /> : <Moon size={19} />}
+            </button>
+          )}
           <AppInstallControl />
           <SheetTrigger
             id="mobile-navigation-trigger"
@@ -436,9 +478,9 @@ export function AppShell() {
         </div>
       </header>
 
-      {focusMode !== "editor" && <TopBar theme={theme} onCycleTheme={cycleTheme} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
+      {focusMode !== "editor" && <TopBar isMobileViewport={isMobileViewport} isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
 
-      <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content">
+      <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content" tabIndex={-1}>
         <HandoffRecoveryHost />
         <RouteErrorBoundary>
           {(!redactorActive || redactorDocument) && <Outlet />}
@@ -490,7 +532,7 @@ export function AppShell() {
             <X size={20} />
           </SheetClose>
         </div>
-        <AppShellMobileSheetBody language={language} tools={tools} />
+        <AppShellMobileSheetBody language={language} toolCategories={toolCategories} tools={tools} />
       </SheetContent>
       </div>
     </Sheet>

@@ -10,11 +10,20 @@
     "label": "전체 도구 검색",
     "placeholder": "도구를 검색해보세요. (예: PDF, Excel, 병합)",
     "shortcut": "Ctrl + K",
-    "results": "{{count}}개의 도구"
+    "results": "{{count}}개의 도구",
+    "currentTool": "현재 도구",
+    "viewAllResults": "전체 검색 결과 보기 (Enter)"
   },
   "theme": {
     "label": "테마 변경",
     "switchTo": "다음 테마: {{theme}}",
+    "toggleDark": "다크 모드로 전환",
+    "toggleLight": "라이트 모드로 전환",
+    "toggleAccent": "강조 색상 변경 (현재: {{accent}})",
+    "accents": {
+      "coral": "코랄",
+      "mint": "민트"
+    },
     "names": {
       "light-coral": "라이트 코랄",
       "dark-coral": "다크 코랄",
@@ -54,6 +63,9 @@
   },
   "navigation": {
     "browse": "둘러보기",
+    "favorites": "즐겨찾기",
+    "sheetSearchPlaceholder": "도구 이름이나 작업 검색",
+    "sheetEmpty": "일치하는 도구가 없습니다.",
     "brandTagline": "복잡한 작업을 더 간단하게, 더 스마트하게.",
     "tools": "도구",
     "home": "홈",
@@ -64,6 +76,7 @@
     "chooseTask": "어떤 작업을 할까요?",
     "close": "닫기",
     "primaryLabel": "주요 내비게이션",
+    "skipToContent": "본문으로 건너뛰기",
     "mobileLabel": "모바일 내비게이션",
     "collapseSidebar": "사이드바 접기",
     "expandSidebar": "사이드바 펼치기",

@@ -1,33 +1,22 @@
-import { Moon, Palette, Sun } from "lucide-react";
-import { useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { applyTheme, nextTheme, readAppliedTheme, type WorklazyTheme } from "../theme";
-
-function themeIcon(theme: WorklazyTheme) {
-  if (theme === "dark-coral" || theme === "dark-mint") return Moon;
-  if (theme === "light-mint") return Palette;
-  return Sun;
-}
+import { useWorklazyTheme } from "../hooks/useWorklazyTheme";
 
 export function ThemeCycleButton({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation("common");
-  const [theme, setTheme] = useState<WorklazyTheme>(() => readAppliedTheme());
-  const upcoming = nextTheme(theme);
-  const Icon = themeIcon(theme);
+  const { theme, isDark, toggleColorScheme } = useWorklazyTheme();
+  const Icon = isDark ? Sun : Moon;
   return (
     <button
       type="button"
       className={`icon-button theme-cycle${compact ? " theme-cycle-compact" : ""}`}
-      aria-label={t("theme.switchTo", { theme: t(`theme.names.${upcoming}`) })}
-      title={t(`theme.names.${theme}`)}
-      onClick={() => {
-        applyTheme(upcoming);
-        setTheme(upcoming);
-      }}
+      aria-label={t(isDark ? "theme.toggleLight" : "theme.toggleDark")}
+      title={t(`theme.names.${theme}` as never)}
+      onClick={toggleColorScheme}
     >
       <Icon size={compact ? 18 : 20} aria-hidden="true" />
-      {!compact && <span className="theme-cycle-label">{t(`theme.names.${theme}`)}</span>}
+      {!compact && <span className="theme-cycle-label">{t(`theme.names.${theme}` as never)}</span>}
     </button>
   );
 }
