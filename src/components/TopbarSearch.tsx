@@ -23,10 +23,11 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
   const [query, setQuery] = useState<string>(() => typeof location.state?.worklazySearchQuery === "string" ? location.state.worklazySearchQuery : searchParams.get("q") ?? "");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [composing, setComposing] = useState(false);
   const [shortcut, setShortcut] = useState("Ctrl + K");
+  const composingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLFormElement>(null);
+  const optionRefs = useRef<(HTMLLIElement | null)[]>([]);
   const listId = useId();
   const statusId = useId();
 
@@ -61,7 +62,7 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
     return ordered.slice(0, 8);
   }, [query, matched, searchableTools, personal.favorites, personal.recent]);
 
-  const showPopup = open && !composing;
+  const showPopup = open;
   const currentRoute = normalizeAppRoutePath(location.pathname);
 
   useEffect(() => {
@@ -129,6 +130,7 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
 
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (composingRef.current) return;
     runSubmitSearch();
   };
 
@@ -143,7 +145,10 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
   };
 
   const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.nativeEvent.isComposing || composingRef.current || event.keyCode === 229) {
+      if (event.key === "Enter") event.preventDefault();
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (!displayedResults.length) return;
@@ -177,6 +182,11 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
   const activeId = active >= 0 && active < displayedResults.length ? `global-search-option-${displayedResults[active].id}` : undefined;
   const resultCount = query.trim() ? matched.length : displayedResults.length;
 
+  useEffect(() => {
+    if (!showPopup || active < 0) return;
+    optionRefs.current[active]?.scrollIntoView({ block: "nearest" });
+  }, [showPopup, active, displayedResults]);
+
   return (
     <form ref={boxRef} className="wl-search topbar-search" role="search" data-testid="global-tool-search" onSubmit={submitSearch}>
       <Search size={18} aria-hidden="true" />
@@ -202,16 +212,16 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
           if (query.trim()) setOpen(true);
         }}
         onBlur={() => {
+          composingRef.current = false;
           setOpen(false);
           setActive(-1);
         }}
         onCompositionStart={() => {
-          setComposing(true);
-          setOpen(false);
+          composingRef.current = true;
           setActive(-1);
         }}
         onCompositionEnd={(event) => {
-          setComposing(false);
+          composingRef.current = false;
           setQuery(event.currentTarget.value);
           setActive(-1);
         }}
@@ -226,27 +236,17 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
               return (
                 <li
                   key={tool.id}
+                  ref={(element) => {
+                    optionRefs.current[index] = element;
+                  }}
                   id={`global-search-option-${tool.id}`}
                   role="option"
                   aria-selected={index === active}
                   data-active={index === active || undefined}
                   onMouseDown={(event) => {
-                    // Select on mousedown so blur never steals the click;
-                    // touch scrolls are filtered by movement below.
                     event.preventDefault();
-                    moveTo(tool);
                   }}
-                  onTouchStart={(event) => {
-                    const touch = event.touches[0];
-                    (event.currentTarget as HTMLElement).dataset.touchX = `${touch.clientX}`;
-                    (event.currentTarget as HTMLElement).dataset.touchY = `${touch.clientY}`;
-                  }}
-                  onTouchEnd={(event) => {
-                    const element = event.currentTarget as HTMLElement;
-                    const touch = event.changedTouches[0];
-                    const dx = touch.clientX - Number(element.dataset.touchX ?? touch.clientX);
-                    const dy = touch.clientY - Number(element.dataset.touchY ?? touch.clientY);
-                    if (Math.hypot(dx, dy) > 10) return;
+                  onClick={() => {
                     moveTo(tool);
                   }}
                 >
@@ -265,6 +265,8 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
               className="topbar-search-view-all"
               onMouseDown={(event) => {
                 event.preventDefault();
+              }}
+              onClick={() => {
                 runSubmitSearch();
               }}
             >

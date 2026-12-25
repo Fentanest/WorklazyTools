@@ -349,6 +349,7 @@
 }
 .wl-search .topbar-search-popup {
   z-index: 60;
+  color: var(--label);
   background: var(--bg-solid);
   border: 1px solid var(--separator);
   box-shadow: var(--card-shadow);
@@ -651,7 +652,7 @@ input:focus-visible {
   .wl-hero-art img { width: min(400px, 78vw); max-height: 280px; }
 }
 @media (max-width: 820px) {
-  .wl-topbar { position: static; left: 0; margin: 0; padding: calc(70px + env(safe-area-inset-top)) 16px 10px; }
+  .wl-topbar { position: relative; left: 0; margin: 0; padding: calc(70px + env(safe-area-inset-top)) 16px 10px; }
   .wl-topbar .ui-language-switcher { display: none; }
   .page { padding-top: 8px; }
   .wl-search kbd { display: none; }

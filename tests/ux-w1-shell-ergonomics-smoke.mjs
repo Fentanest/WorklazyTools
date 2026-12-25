@@ -300,3 +300,228 @@ test("mobile 390x844 uses one action theme button, keeps the home dropzone above
     await context.close();
   }
 });
+
+test("mobile 390px and tablet 768px search palette stack above page content on home and tool pages", async () => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+    const { context, page } = await openPage({
+      viewport,
+      isMobile: true,
+      hasTouch: true,
+    });
+    try {
+      for (const route of ["/ko/", "/ko/tools/", "/ko/tools/excel-merger/"]) {
+        await page.goto(`${server.url}${route}`, { waitUntil: "domcontentloaded" });
+        const input = page.locator(".wl-search input");
+        await input.waitFor();
+        await ready(page);
+        await input.fill("문서");
+        const popup = page.locator(".topbar-search-popup");
+        await popup.waitFor({ state: "visible" });
+        await popup.locator("[role='option']").first().waitFor();
+        await ready(page);
+
+        const hitResult = await page.evaluate(() => {
+          const popupEl = document.querySelector(".topbar-search-popup");
+          const popupRect = popupEl.getBoundingClientRect();
+          const options = [...popupEl.querySelectorAll("[role='option']")];
+          const checked = [];
+          for (const option of options) {
+            const rect = option.getBoundingClientRect();
+            if (rect.height <= 0 || rect.top < popupRect.top || rect.bottom > popupRect.bottom) continue;
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const hit = document.elementFromPoint(cx, cy);
+            checked.push({
+              id: option.id,
+              topmost: Boolean(hit && option.contains(hit)),
+              hitTag: hit ? `${hit.tagName.toLowerCase()}.${hit.className}` : "null",
+            });
+          }
+          return checked;
+        });
+
+        assert.ok(hitResult.length > 0, `${viewport.width}px ${route}: expected visible palette options`);
+        assert.ok(
+          hitResult.every((item) => item.topmost),
+          `${viewport.width}px ${route}: every visible option must be topmost under elementFromPoint, got ${JSON.stringify(hitResult)}`,
+        );
+      }
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("mobile 390px tap on palette option navigates cleanly without ghost-clicking behind elements", async () => {
+  const { context, page } = await openPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const cases = [
+      { route: "/ko/", behindSelector: "a.wl-cta[href='/ko/tools']" },
+      { route: "/ko/tools/excel-merger/", behindSelector: "a[href='#tool-guide-title']" },
+    ];
+    for (const { route, behindSelector } of cases) {
+      await page.goto(`${server.url}${route}`, { waitUntil: "domcontentloaded" });
+      const input = page.locator(".wl-search input");
+      await input.waitFor();
+      await ready(page);
+      await input.fill("문서");
+      await page.locator(".topbar-search-popup").waitFor({ state: "visible" });
+      const targetOption = page.locator("#global-search-option-document-generator");
+      await targetOption.waitFor({ state: "visible" });
+      await ready(page);
+
+      const overlap = await page.evaluate(({ selector }) => {
+        const option = document.querySelector("#global-search-option-document-generator");
+        const behind = document.querySelector(selector);
+        if (!option || !behind) return null;
+        const optRect = option.getBoundingClientRect();
+        const behindRect = behind.getBoundingClientRect();
+        const left = Math.max(optRect.left, behindRect.left);
+        const right = Math.min(optRect.right, behindRect.right);
+        const top = Math.max(optRect.top, behindRect.top);
+        const bottom = Math.min(optRect.bottom, behindRect.bottom);
+        if (right <= left || bottom <= top) return { overlaps: false };
+        const tapX = (left + right) / 2;
+        const tapY = (top + bottom) / 2;
+        const hit = document.elementFromPoint(tapX, tapY);
+        return {
+          overlaps: true,
+          topmost: Boolean(hit && option.contains(hit)),
+          relX: tapX - optRect.left,
+          relY: tapY - optRect.top,
+        };
+      }, { selector: behindSelector });
+
+      assert.ok(overlap && overlap.overlaps, `${route}: expected document-generator option to overlap ${behindSelector}`);
+      assert.equal(overlap.topmost, true, `${route}: option must be topmost over ${behindSelector}`);
+
+      await targetOption.tap({ position: { x: overlap.relX, y: overlap.relY } });
+      await page.waitForURL((url) => url.pathname.replace(/\/$/, "") === "/ko/tools/document-generator");
+      await page.waitForTimeout(350);
+      await ready(page);
+
+      const finalUrl = new URL(page.url());
+      assert.equal(finalUrl.pathname.replace(/\/$/, ""), "/ko/tools/document-generator", `${route}: unexpected path ${finalUrl.href}`);
+      assert.equal(finalUrl.hash, "", `${route}: ghost click triggered hash navigation ${finalUrl.href}`);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test("palette stays open and filters during Korean IME composition without premature Enter navigation", async () => {
+  const { context, page } = await openPage();
+  const cdp = await context.newCDPSession(page);
+  try {
+    await page.goto(`${server.url}/ko/`, { waitUntil: "domcontentloaded" });
+    const input = page.locator(".wl-search input");
+    await input.waitFor();
+    await ready(page);
+    await page.keyboard.press("Control+k");
+    const popup = page.locator(".topbar-search-popup");
+    await popup.waitFor({ state: "visible" });
+
+    await cdp.send("Input.imeSetComposition", { text: "병", selectionStart: 1, selectionEnd: 1 });
+    await page.waitForFunction(() => document.querySelector(".wl-search input")?.value === "병");
+    assert.equal(await popup.isVisible(), true, "popup remains open while composing first syllable");
+    const firstCount = await popup.locator("[role='option']").count();
+    assert.ok(firstCount > 0 && firstCount < 8, `expected filtered results for '병', got ${firstCount}`);
+
+    await cdp.send("Input.imeSetComposition", { text: "병합", selectionStart: 2, selectionEnd: 2 });
+    await page.waitForFunction(() => document.querySelector(".wl-search input")?.value === "병합");
+    assert.equal(await popup.isVisible(), true, "popup remains open while composing '병합'");
+    const composingTitles = await popup.locator(".topbar-search-option-title").allInnerTexts();
+    assert.ok(composingTitles.length > 0 && composingTitles.length < 8, `expected filtered results for '병합', got ${JSON.stringify(composingTitles)}`);
+    assert.ok(composingTitles.some((title) => title.includes("병합")), `expected merge tool in composing results: ${JSON.stringify(composingTitles)}`);
+
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    assert.equal(new URL(page.url()).pathname.replace(/\/$/, ""), "/ko", "Enter during IME composition must not navigate");
+    assert.equal(await popup.isVisible(), true, "popup remains open after guarded Enter during composition");
+
+    await cdp.send("Input.insertText", { text: "병합" });
+    await ready(page);
+    assert.equal(await popup.isVisible(), true, "popup stays open after compositionend");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForURL((url) => url.pathname.startsWith("/ko/tools/"));
+  } finally {
+    await cdp.detach().catch(() => {});
+    await context.close();
+  }
+});
+
+test("desktop palette ArrowUp and ArrowDown scroll active option into the visible popup viewport", async () => {
+  const { context, page } = await openPage();
+  try {
+    await page.goto(`${server.url}/ko/`, { waitUntil: "domcontentloaded" });
+    const input = page.locator(".wl-search input");
+    await input.waitFor();
+    await ready(page);
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("PDF");
+    const popup = page.locator(".topbar-search-popup");
+    await popup.waitFor({ state: "visible" });
+    await popup.locator("[role='option']").first().waitFor();
+    await ready(page);
+
+    const initialMetrics = await page.evaluate(() => {
+      const popupEl = document.querySelector(".topbar-search-popup");
+      const titleEl = popupEl?.querySelector(".topbar-search-option-title");
+      const inputEl = document.querySelector(".wl-search input");
+      return {
+        count: popupEl?.querySelectorAll("[role='option']").length ?? 0,
+        scrollHeight: popupEl?.scrollHeight ?? 0,
+        clientHeight: popupEl?.clientHeight ?? 0,
+        titleColor: titleEl ? getComputedStyle(titleEl).color : "",
+        inputColor: inputEl ? getComputedStyle(inputEl).color : "",
+      };
+    });
+    assert.ok(initialMetrics.count >= 6, `expected >= 6 PDF results, got ${initialMetrics.count}`);
+    assert.ok(initialMetrics.scrollHeight > initialMetrics.clientHeight, `expected scrollable popup (${initialMetrics.scrollHeight} > ${initialMetrics.clientHeight})`);
+    assert.equal(initialMetrics.titleColor, initialMetrics.inputColor, "option title uses primary label color instead of muted search color");
+
+    const readActiveVisibility = () =>
+      page.evaluate(() => {
+        const popupEl = document.querySelector(".topbar-search-popup");
+        const options = [...popupEl.querySelectorAll("[role='option']")];
+        const activeIndex = options.findIndex((option) => option.getAttribute("aria-selected") === "true");
+        const activeEl = options[activeIndex];
+        const popupRect = popupEl.getBoundingClientRect();
+        const activeRect = activeEl?.getBoundingClientRect();
+        return {
+          activeIndex,
+          scrollTop: popupEl.scrollTop,
+          visible: Boolean(activeRect && activeRect.top >= popupRect.top - 1 && activeRect.bottom <= popupRect.bottom + 1),
+          activeTop: activeRect?.top,
+          activeBottom: activeRect?.bottom,
+          popupTop: popupRect.top,
+          popupBottom: popupRect.bottom,
+        };
+      });
+
+    await page.keyboard.press("ArrowUp");
+    await ready(page);
+    const afterUp = await readActiveVisibility();
+    assert.equal(afterUp.activeIndex, initialMetrics.count - 1);
+    assert.ok(afterUp.scrollTop > 0, `expected scrollTop > 0 after ArrowUp, got ${JSON.stringify(afterUp)}`);
+    assert.equal(afterUp.visible, true, `last option must be visible in popup after ArrowUp: ${JSON.stringify(afterUp)}`);
+
+    let sawScrolledDown = false;
+    for (let step = 0; step < initialMetrics.count; step += 1) {
+      await page.keyboard.press("ArrowDown");
+      await ready(page);
+      const state = await readActiveVisibility();
+      assert.equal(state.activeIndex, step);
+      assert.equal(state.visible, true, `option ${step} must stay visible in popup: ${JSON.stringify(state)}`);
+      if (state.scrollTop > 0) sawScrolledDown = true;
+    }
+    assert.equal(sawScrolledDown, true, "ArrowDown traversal to 6th+ options must scroll popup");
+  } finally {
+    await context.close();
+  }
+});
