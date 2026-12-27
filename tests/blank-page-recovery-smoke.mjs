@@ -95,11 +95,16 @@ async function home(page, language = "en") {
 async function navigate(page, target) {
   await page.evaluate((target) => { history.pushState({}, "", target); window.dispatchEvent(new PopStateEvent("popstate")); }, target);
 }
-async function assertBoundary(page) {
-  // Renders the terminal screen in a separate document outside AppShell.
-  await page.waitForURL(/\/error\/$/);
+async function assertBoundary(page, { expectIndexable = true } = {}) {
+  await page.locator("[data-route-error]").waitFor();
+  assert.doesNotMatch(new URL(page.url()).pathname, /\/error\/?$/);
   await page.getByRole("heading", { name: "This tool could not be loaded. Refresh to try again.", exact: true }).waitFor();
   assert.doesNotMatch(await page.locator("body").innerText(), /RAW_|Worker|worker|chunk|청크|런타임|runtime|Error:|TypeError|stack/);
+  assert.equal(await page.locator("script[src]").evaluateAll((els) => els.filter((el) => new URL(el.src, location.href).origin !== location.origin).length), 0);
+  if (expectIndexable) {
+    const robots = await page.locator('meta[name="robots"]').getAttribute("content");
+    assert.ok(robots && !/noindex/i.test(robots), `expected indexable robots meta, got ${robots}`);
+  }
 }
 // Error-page and home navigations are not reloads.
 const automaticReloads = (record) => record.documents.filter((item) => item.type === "reload").length;
@@ -383,7 +388,7 @@ try {
         await cdp.send("Network.clearBrowserCache");
         server.state.fault = "404"; server.state.asset = "OfficeEditorAppPage-";
         await page.reload({ waitUntil: "domcontentloaded" });
-        await assertBoundary(page);
+        await assertBoundary(page, { expectIndexable: false });
         assert.equal(automaticReloads(record) - preparationReloads, 2, "one explicit reload plus one owner chunk retry");
         assert.equal(record.storage.filter((item) => item.action === "set" && item.value.startsWith("chunk:")).length, 1);
         assert.equal(record.storage.filter((item) => item.key.startsWith("worklazy_tool_reload:")).length, 0);

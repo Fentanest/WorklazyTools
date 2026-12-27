@@ -59,7 +59,7 @@ try{
    if(sourceKind==='image'&&kind==='CSS'&&phase==='after')await recovery.getByRole('button',{name:'Discard',exact:true}).click();else{
     const event=page.waitForEvent('download');await recovery.getByRole('button',{name:'Download the result being transferred',exact:true}).click();const bytes=await fs.readFile(await(await event).path());if(sourceKind==='pdf')assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);else assert.deepEqual([...bytes.subarray(0,8)],[137,80,78,71,13,10,26,10]);
    }
-   try { await page.waitForURL('**/en/error/'); } catch (error) { if (!String(error).includes('ERR_ABORTED')) throw error; await page.waitForURL('**/en/error/',{waitUntil:'domcontentloaded'}); } assert.equal(await page.evaluate(async()=> (await import('/src/app/chunkRecovery.ts')).isAutoReloadHeld()),false);
+   await recovery.waitFor({state:'hidden'});assert.equal(await page.evaluate(async()=> (await import('/src/app/chunkRecovery.ts')).isAutoReloadHeld()),false);assert.equal(await page.evaluate(()=>window.__documentMarker),marker);assert.ok(!/\/error\/?$/.test(new URL(page.url()).pathname));assert.equal(await page.locator('[data-route-error]').count(),1);
   }finally{await context.close();}
  });
 }finally{await browser.close();}

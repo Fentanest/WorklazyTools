@@ -79,11 +79,21 @@ function readTokenFrom(storage: Storage | undefined, key: string): HandoffToken 
   }
 }
 
+function safeStorage(kind: "localStorage" | "sessionStorage"): Storage | undefined {
+  try {
+    return kind === "localStorage"
+      ? (typeof localStorage !== "undefined" ? localStorage : undefined)
+      : (typeof sessionStorage !== "undefined" ? sessionStorage : undefined);
+  } catch {
+    return undefined;
+  }
+}
+
 function readToken(owner: DocumentHandoffOwner): HandoffToken | undefined {
   const key = tokenKey(owner);
-  const fromSession = readTokenFrom(typeof sessionStorage !== "undefined" ? sessionStorage : undefined, key);
+  const fromSession = readTokenFrom(safeStorage("sessionStorage"), key);
   if (fromSession) return fromSession;
-  return readTokenFrom(typeof localStorage !== "undefined" ? localStorage : undefined, key);
+  return readTokenFrom(safeStorage("localStorage"), key);
 }
 
 // The synchronous boot check has no side effects, including in Strict Mode.
@@ -113,7 +123,7 @@ export async function stageDocumentHandoff<T>(
     // capability token in same-origin localStorage for the return handoff.
     if (typeof window !== "undefined" && window.crossOriginIsolated) {
       try {
-        if (typeof localStorage !== "undefined") localStorage.setItem(key, raw);
+        safeStorage("localStorage")?.setItem(key, raw);
       } catch {
         // Fall back to sessionStorage when localStorage is unavailable.
       }
@@ -131,10 +141,10 @@ export async function takeDocumentHandoff<T>(owner: DocumentHandoffOwner): Promi
   if (!token) return Promise.resolve(undefined);
   const key = tokenKey(owner);
   try {
-    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(key);
+    safeStorage("sessionStorage")?.removeItem(key);
   } catch {}
   try {
-    if (typeof localStorage !== "undefined") localStorage.removeItem(key);
+    safeStorage("localStorage")?.removeItem(key);
   } catch {}
   // Claim and delete in one read/write transaction so two documents cannot
   // consume the same payload. Return it only after the delete commits.
@@ -155,19 +165,20 @@ export async function takeDocumentHandoff<T>(owner: DocumentHandoffOwner): Promi
 }
 
 function purgeExpiredLocalStorageTokens() {
-  if (typeof localStorage === "undefined") return;
+  const storage = safeStorage("localStorage");
+  if (!storage) return;
   const now = Date.now();
   for (const owner of DOCUMENT_HANDOFF_OWNERS) {
     const key = tokenKey(owner);
     try {
-      const raw = localStorage.getItem(key);
+      const raw = storage.getItem(key);
       if (!raw) continue;
       const token = JSON.parse(raw);
       if (!Number.isFinite(token?.expiresAt) || now >= token.expiresAt) {
-        localStorage.removeItem(key);
+        storage.removeItem(key);
       }
     } catch {
-      try { localStorage.removeItem(key); } catch {}
+      try { storage.removeItem(key); } catch {}
     }
   }
 }

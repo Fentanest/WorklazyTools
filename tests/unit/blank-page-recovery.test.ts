@@ -147,7 +147,8 @@ test("StrictMode lazy rejection shows only recovery, and a late owner result can
   const previous = { window: globals.window, document: globals.document, act: globals.IS_REACT_ACT_ENVIRONMENT };
   globals.window = dom.window; globals.document = dom.window.document; globals.IS_REACT_ACT_ENVIRONMENT = true;
   const navigations: string[] = []; let reloads = 0; const entries = new Map();
-  const location = { pathname: "/en/tools/audio-studio/", search: "", reload: () => reloads++, assign: (path: string) => navigations.push(path) };
+  let adScriptPresent = false;
+  const location = { pathname: "/en/tools/audio-studio/", search: "", href: "https://test/en/tools/audio-studio/", reload: () => reloads++, assign: (path: string) => navigations.push(path) };
   const window = { location, worklazyDocumentRecovery: undefined as any };
   const storage = { getItem: (key: string) => entries.get(key), setItem: (key: string, value: string) => entries.set(key, value), removeItem: (key: string) => entries.delete(key) };
   const recovery = vm.createContext({ exports: {}, window, document: dom.window.document, sessionStorage: storage });
@@ -159,7 +160,7 @@ test("StrictMode lazy rejection shows only recovery, and a late owner result can
     if (name === "react-router-dom") return { useLocation: () => location };
     if (name.includes("chunkRecovery")) return recovery.exports;
     if (name.includes("memoryHandoff")) return { transferToRecovery: () => {}, getRecovery: () => null, deferErrorNavigation: () => false };
-    if (name.includes("adEligibility")) return { setAdIneligible: (_: string, value: boolean) => adStates.push(value) };
+    if (name.includes("adEligibility")) return { setAdIneligible: (_: string, value: boolean) => adStates.push(value), hasAdScriptPresent: () => adScriptPresent };
     if (name.includes("siteBasePath")) return { withSiteBasePath: (path: string) => path };
     return { Button: "button" };
   } });
@@ -191,12 +192,32 @@ test("StrictMode lazy rejection shows only recovery, and a late owner result can
     await React.act(async () => { pendingHome.click(); });
     assert.deepEqual(navigations.splice(0), ["/en/"]); assert.equal(reloads, 1); assert.equal(errorSeen, false);
     location.pathname = "/en/tools/text-tools/";
+    location.href = "https://test/en/tools/text-tools/";
     await React.act(async () => { render("ready"); finish(false); });
     assert.equal(navigations.length, 0); assert.equal(dom.window.document.getElementById("root")!.textContent, "ready");
     const Broken = () => { throw new Error("unrelated render failure"); };
+    adStates.length = 0;
+    await React.act(async () => { render(React.createElement(Broken)); });
+    assert.equal(navigations.length, 0, "ad-free route error stays on the tool URL without redirecting to /error/");
+    assert.equal(reloads, 1);
+    assert.ok(dom.window.document.querySelector("[data-route-error]"));
+    assert.equal(dom.window.document.querySelector("[data-route-error] h1")?.textContent, "recovery.toolFailed");
+    assert.ok(adStates.includes(true));
+    const buttons = [...dom.window.document.querySelectorAll<HTMLButtonElement>("[data-route-error] button")];
+    const retryButton = buttons.find((button) => button.textContent === "recovery.retry");
+    const errorHomeButton = buttons.find((button) => button.textContent === "recovery.goHome");
+    assert.ok(retryButton && errorHomeButton);
+    await React.act(async () => { retryButton.click(); });
+    assert.deepEqual(navigations.splice(0), ["https://test/en/tools/text-tools/"]);
+    await React.act(async () => { errorHomeButton.click(); });
+    assert.deepEqual(navigations.splice(0), ["/en/"]);
+    adScriptPresent = true;
+    location.pathname = "/en/tools/qr-studio/";
+    location.href = "https://test/en/tools/qr-studio/";
     await React.act(async () => { render(React.createElement(Broken)); });
     assert.deepEqual(navigations, ["/en/error/"]); assert.equal(reloads, 1);
     location.pathname = "/en/error/";
+    location.href = "https://test/en/error/";
     await React.act(async () => { render(React.createElement(Broken)); });
     assert.equal(navigations.length, 1, "D4 does not navigate again from the error route");
   } finally {
@@ -229,6 +250,64 @@ for (const file of ["video-probe.worker.ts", "video.worker.ts"]) {
     assert.doesNotMatch(JSON.stringify(messages), /RAW_CONSTRUCTOR_SECRET/);
   });
 }
+
+test("documentHandoff handles SecurityError from blocked localStorage/sessionStorage getters without throwing", async () => {
+  const securityError = () => Object.assign(new Error("Access is denied"), { name: "SecurityError" });
+  const indexedDB = {
+    open: () => {
+      const request: any = {};
+      const db = {
+        onversionchange: null as any,
+        close: () => {},
+        transaction: () => {
+          const tx: any = {
+            oncomplete: null,
+            onabort: null,
+            abort: () => {},
+            objectStore: () => ({
+              index: () => ({
+                openKeyCursor: () => {
+                  const cursorReq: any = {};
+                  queueMicrotask(() => {
+                    cursorReq.result = null;
+                    cursorReq.onsuccess?.();
+                    queueMicrotask(() => tx.oncomplete?.());
+                  });
+                  return cursorReq;
+                },
+              }),
+            }),
+          };
+          return tx;
+        },
+      };
+      queueMicrotask(() => {
+        request.result = db;
+        request.onsuccess?.();
+      });
+      return request;
+    },
+  };
+  const context = vm.createContext({
+    exports: {},
+    URL,
+    Date,
+    Number,
+    Error,
+    Promise,
+    JSON,
+    location: { href: "https://test/en/tools/timezone-calculator/" },
+    window: { crossOriginIsolated: false, setTimeout: () => 0, clearTimeout: () => {} },
+    indexedDB,
+    IDBKeyRange: { upperBound: (value: number) => value },
+  });
+  Object.defineProperty(context, "localStorage", { get() { throw securityError(); } });
+  Object.defineProperty(context, "sessionStorage", { get() { throw securityError(); } });
+  vm.runInContext(compile(read("src/app/documentHandoff.ts")), context);
+  assert.equal(context.exports.hasDocumentHandoff("document-compare"), false);
+  assert.equal(context.exports.hasDocumentHandoff("hwp-editor"), false);
+  await assert.doesNotReject(() => context.exports.purgeExpiredDocumentHandoffs());
+});
 
 test("recovery copy is bilingual with matching keys and no internal exception labels", () => {
   const ko = JSON.parse(read("src/locales/ko/common.json")).recovery;
