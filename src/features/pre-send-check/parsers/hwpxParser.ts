@@ -233,11 +233,11 @@ function collectVisibleSubtree(root: XmlElement): { text: string; hasObject: boo
   let text = "";
   let hasObject = false;
   let deleteDepth = 0;
-  let memoDepth = 0;
+  let inTextElement = 0;
   const visit = (node: XmlNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType === 3 || child.nodeType === 4) {
-        if (deleteDepth === 0 && memoDepth === 0) text += child.nodeValue ?? "";
+        if (inTextElement > 0 && deleteDepth === 0) text += child.nodeValue ?? "";
         continue;
       }
       if (child.nodeType !== 1) continue;
@@ -248,28 +248,28 @@ function collectVisibleSubtree(root: XmlElement): { text: string; hasObject: boo
       if (name === "deleteEnd") { deleteDepth = Math.max(0, deleteDepth - 1); continue; }
       if (name === "fieldBegin") {
         const type = getAttributeValue(element, "type") ?? getAttributeValue(element, "fieldType") ?? "";
-        if (type.toUpperCase() === "MEMO") { memoDepth += 1; continue; }
+        if (type.toUpperCase() === "MEMO") continue;
       }
-      if (name === "fieldEnd") {
-        if (memoDepth > 0) memoDepth -= 1;
-        continue;
-      }
+      if (name === "fieldEnd") continue;
       if (name === "pic" || name === "ole" || name === "equation" || name === "chart") {
-        if (deleteDepth === 0 && memoDepth === 0) hasObject = true;
+        if (deleteDepth === 0) hasObject = true;
       }
       if (name === "tab") {
-        if (deleteDepth === 0 && memoDepth === 0) text += "\t";
+        if (inTextElement > 0 && deleteDepth === 0) text += "\t";
         continue;
       }
       if (name === "lineBreak") {
-        if (deleteDepth === 0 && memoDepth === 0) text += "\n";
+        if (inTextElement > 0 && deleteDepth === 0) text += "\n";
         continue;
       }
       if (name === "nbSpace" || name === "fwSpace") {
-        if (deleteDepth === 0 && memoDepth === 0) text += " ";
+        if (inTextElement > 0 && deleteDepth === 0) text += " ";
         continue;
       }
+      const isText = name === "t";
+      if (isText) inTextElement += 1;
       visit(element);
+      if (isText) inTextElement -= 1;
     }
   };
   visit(root);

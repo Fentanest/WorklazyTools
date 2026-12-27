@@ -686,6 +686,7 @@ test("hiddenMineScanner H7 normalizes trailing brackets, punctuation and particl
     assert.equal(has(findings, "H7", "critical").length, 0, `${visible} must match the same site`);
   }
   assert.equal(has(findingsFor("https://en.wikipedia.org/wiki/Foo_(bar)", "https://en.wikipedia.org/wiki/Foo_(bar)"), "H7", "critical").length, 0);
+  assert.equal(has(findingsFor("https://en.wikipedia.org/wiki/Foo_(bar))", "https://en.wikipedia.org/wiki/Foo_(bar)"), "H7", "critical").length, 0);
   const mismatch = has(findingsFor("https://safe.example.com", "https://other.example.com"), "H7", "critical");
   assert.equal(mismatch.length, 1);
   assert.equal(mismatch[0].meta?.mismatch, true);

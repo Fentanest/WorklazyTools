@@ -55,7 +55,8 @@ function normalizeAddress(value: string): string {
       while (kept.length > 0) {
         const tail = kept[kept.length - 1];
         if (tail === ")" || tail === "]" || tail === "}") {
-          if (hasUnmatchedClosingBracket(address, tail)) {
+          const candidate = address.slice(0, address.length - match.length) + kept;
+          if (hasUnmatchedClosingBracket(candidate, tail)) {
             kept = kept.slice(0, -1);
             continue;
           }
