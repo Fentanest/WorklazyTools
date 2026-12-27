@@ -1,6 +1,6 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { navigateWithDocumentHandoff, stageDocumentHandoff } from "../../app/documentHandoff";
-import { setIsolatedBackHandler, setIsolatedReturnHandler } from "../../app/redactorIsolation";
+import { navigateAcrossIsolation, setIsolatedBackHandler, setIsolatedReturnHandler } from "../../app/redactorIsolation";
 import { stripSiteBasePath, withSiteBasePath } from "../../app/siteBasePath";
 import { useFileDropTarget } from "../../components/FileDropProvider";
 import { useDocumentPairFiles } from "./useDocumentPairFiles";
@@ -109,7 +109,7 @@ export function DocumentCompareResultPage({ isolatedPageView = false }: { isolat
       const staged = await stageDocumentHandoff("document-compare", destination, snapshot, () =>
         window.location.href === source && latestSession.current.results.some(item => item.originalBeforeUrl === pair.originalBeforeUrl));
       if (!staged) throw new Error("Comparison changed during transfer");
-      navigateWithDocumentHandoff("document-compare", () => window.location.assign(destination));
+      navigateWithDocumentHandoff("document-compare", () => navigateAcrossIsolation(destination, "assign"));
     } catch {
       setIsolatedPageViewError(language === "en"
         ? "Could not open Original Page View in this browser. Check site storage and try again."
@@ -155,7 +155,7 @@ export function DocumentCompareResultPage({ isolatedPageView = false }: { isolat
       if (route === null) return false;
       const stripped = stripLanguagePrefix(route).replace(/\/+$/, "") || "/";
       if (stripped === "/tools/document-compare" || /^\/tools\/document-compare\/results\/\d+$/.test(stripped)) {
-        void returnToCompare(target.href, () => window.location.assign(target.href));
+        void returnToCompare(target.href, () => navigateAcrossIsolation(target.href, "assign"));
         return true;
       }
       return false;

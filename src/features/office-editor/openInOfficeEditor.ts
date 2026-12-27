@@ -1,4 +1,5 @@
 import { PersistentHandoffError } from "../../app/persistentHandoff";
+import { navigateAcrossIsolation } from "../../app/redactorIsolation";
 import { stagePendingOfficeFile } from "./pendingOfficeFile";
 
 export const OFFICE_EXTENSIONS = new Set(["docx", "doc", "odt", "xlsx", "xls", "ods", "pptx", "ppt", "odp"]);
@@ -10,6 +11,6 @@ export async function openInOfficeEditor(file: File, appDocumentPath: string): P
   opening = true;
   try {
     await stagePendingOfficeFile(file);
-    window.location.assign(appDocumentPath);
+    navigateAcrossIsolation(appDocumentPath, "assign");
   } finally { opening = false; }
 }

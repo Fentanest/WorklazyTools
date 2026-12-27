@@ -307,13 +307,15 @@ test("redactorIsolation notifies back-handler subscribers and delegates isolated
     { url: "https://worklazy.net/ko/tools/document-compare/page-view/?pair=1" },
   );
   try {
-    const assigned: string[] = [];
+    const events: string[] = [];
+    const transfers: string[] = [];
     const intercepted: string[] = [];
+    let unsaved = false;
     const fakeLocation = {
       href: "https://worklazy.net/ko/tools/document-compare/page-view/?pair=1",
       origin: "https://worklazy.net",
       pathname: "/ko/tools/document-compare/page-view/",
-      assign: (href: string) => assigned.push(href),
+      assign: (href: string) => events.push(`assign:${href}`),
       reload: () => {},
     };
     const mod = loadTranspiledModule(
@@ -327,6 +329,17 @@ test("redactorIsolation notifies back-handler subscribers and delegates isolated
       {
         "./siteBasePath": {
           stripSiteBasePath: (pathname: string) => pathname,
+        },
+        "./routineSession": {
+          routineSessionStore: {
+            prepareIsolationTransfer: (pathname: string) => {
+              transfers.push(pathname);
+              events.push(`transfer:${pathname}`);
+            },
+          },
+        },
+        "./toolState": {
+          hasUnsavedWork: () => unsaved,
         },
       },
     );
@@ -344,12 +357,27 @@ test("redactorIsolation notifies back-handler subscribers and delegates isolated
     dom.window.document.getElementById("back")!.dispatchEvent(backEvent);
     assert.equal(backEvent.defaultPrevented, true);
     assert.deepEqual(intercepted, ["https://worklazy.net/ko/tools/document-compare"]);
-    assert.deepEqual(assigned, []);
+    assert.deepEqual(transfers, []);
+    assert.deepEqual(events, []);
 
     const otherEvent = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
     dom.window.document.getElementById("other")!.dispatchEvent(otherEvent);
     assert.equal(otherEvent.defaultPrevented, true);
-    assert.deepEqual(assigned, ["https://worklazy.net/ko/tools/pdf-editor"]);
+    assert.deepEqual(transfers, ["/ko/tools/pdf-editor"]);
+    assert.deepEqual(events, [
+      "transfer:/ko/tools/pdf-editor",
+      "assign:https://worklazy.net/ko/tools/pdf-editor",
+    ]);
+
+    unsaved = true;
+    const unsavedEvent = new dom.window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    dom.window.document.getElementById("other")!.dispatchEvent(unsavedEvent);
+    assert.equal(unsavedEvent.defaultPrevented, false);
+    assert.deepEqual(transfers, ["/ko/tools/pdf-editor"]);
+    assert.deepEqual(events, [
+      "transfer:/ko/tools/pdf-editor",
+      "assign:https://worklazy.net/ko/tools/pdf-editor",
+    ]);
 
     let notifications = 0;
     let backCalled = 0;

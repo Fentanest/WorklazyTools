@@ -1,6 +1,6 @@
 import { isolatedFileAccepts, type IsolatedReceiverId } from "./fileAccepts";
 import { PersistentHandoffError, replacePendingPersistentHandoff } from "./persistentHandoff";
-import { routineSessionStore } from "./routineSession";
+import { navigateAcrossIsolation } from "./redactorIsolation";
 let opening = false;
 /** Call inside the approved leave action; no navigation occurs before storage succeeds. */
 export async function openInIsolatedTool(receiverId: IsolatedReceiverId, files: File[], documentPath: string): Promise<void> {
@@ -10,7 +10,6 @@ export async function openInIsolatedTool(receiverId: IsolatedReceiverId, files: 
   opening = true;
   try {
     await replacePendingPersistentHandoff({ receiverId, entryPath: definition.path, files });
-    routineSessionStore.prepareIsolationTransfer(documentPath);
-    window.location.assign(documentPath);
+    navigateAcrossIsolation(documentPath, "assign");
   } finally { opening = false; }
 }

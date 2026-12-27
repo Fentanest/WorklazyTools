@@ -8,6 +8,7 @@ import { FileSpreadsheet, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
+import { navigateAcrossIsolation } from "../../app/redactorIsolation";
 import { withSiteBasePath } from "../../app/siteBasePath";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
@@ -336,10 +337,10 @@ export function ExcelMergerPage() {
     if (requiresNavigation) {
       if (entries.length > 0 && !window.confirm(t("excel.xlsPreserve.switchConfirm"))) return;
       if (!next.formulas && !next.formatting) {
-        window.location.assign(withSiteBasePath(standardPath, import.meta.env.BASE_URL));
+        navigateAcrossIsolation(withSiteBasePath(standardPath, import.meta.env.BASE_URL), "assign");
         return;
       }
-      window.location.assign(createPreserveUrl(preservePath, next));
+      navigateAcrossIsolation(createPreserveUrl(preservePath, next), "assign");
       return;
     }
     setXlsFormulas(next.formulas);

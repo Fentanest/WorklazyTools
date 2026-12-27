@@ -11,6 +11,7 @@ import {
   invokeIsolatedBackHandler,
   isRedactorDocument,
   isRedactorPath,
+  navigateAcrossIsolation,
   subscribeIsolatedBackHandler,
 } from "../app/redactorIsolation";
 import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
@@ -350,8 +351,7 @@ export function AppShell() {
   const redactorDocument = isRedactorDocument();
   useEffect(() => {
     if (!import.meta.env.PROD || redactorActive === redactorDocument) return;
-    routineSessionStore.prepareIsolationTransfer(window.location.pathname);
-    window.location.replace(window.location.href);
+    navigateAcrossIsolation(window.location.href, "replace");
   }, [redactorActive, redactorDocument]);
   const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
     || normalizedPath === "/tools/pdf-converter/document-to-pdf"
@@ -574,13 +574,11 @@ function OfficeIsolationBoundary({ active, isolationDocument }: { active: boolea
     if (active && !isolationDocument) {
       const target = new URL(window.location.href);
       target.pathname = target.pathname.replace(/\/?$/, "/");
-      routineSessionStore.prepareIsolationTransfer(target.pathname);
-      window.location.replace(target.href);
+      navigateAcrossIsolation(target.href, "replace");
       return;
     }
     if (!active && isolationDocument) {
-      routineSessionStore.prepareIsolationTransfer(window.location.pathname);
-      window.location.replace(window.location.href);
+      navigateAcrossIsolation(window.location.href, "replace");
     }
   }, [active, isolationDocument]);
 
@@ -593,13 +591,11 @@ function ExcelPreserveIsolationBoundary({ active, isolationDocument, language }:
     if (active && !isolationDocument) {
       const target = new URL(window.location.href);
       target.pathname = withSiteBasePath(localizedPath(language, "/tools/excel-merger/xls-preserve/"), import.meta.env.BASE_URL);
-      routineSessionStore.prepareIsolationTransfer(target.pathname);
-      window.location.replace(target.href);
+      navigateAcrossIsolation(target.href, "replace");
       return;
     }
     if (!active && isolationDocument) {
-      routineSessionStore.prepareIsolationTransfer(window.location.pathname);
-      window.location.replace(window.location.href);
+      navigateAcrossIsolation(window.location.href, "replace");
     }
   }, [active, isolationDocument, language]);
 

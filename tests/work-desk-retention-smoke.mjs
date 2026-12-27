@@ -132,6 +132,27 @@ async function startReportSendToIsolation(page) {
   return stepper;
 }
 
+async function startReportSendViaConverterLinkToIsolation(page) {
+  await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+  const drawer = await openDrawer(page);
+  await selectDrawerTab(drawer, "루틴");
+  await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+  await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+  const stepper = page.getByTestId("routine-stepper-bar");
+  await stepper.waitFor({ state: "visible" });
+  await page.locator("a.brand-slot").first().click();
+  await page.waitForURL(/\/ko\/$/);
+  await page.locator(".wl-hero").waitFor();
+  await page.goto(`${server.url}/ko/tools/pdf-converter/`, { waitUntil: "networkidle" });
+  await page.locator(".pdf-tool-navigation").getByRole("link", { name: "문서 → PDF", exact: true }).click();
+  await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+  await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+    && window.crossOriginIsolated === true
+    && Boolean(document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')));
+  await page.waitForLoadState("networkidle");
+  await stepper.waitFor({ state: "visible" });
+}
+
 async function clearAllFromWorkDesk(page) {
   const drawer = await openDrawer(page);
   await selectDrawerTab(drawer, "백업");
@@ -563,6 +584,100 @@ try {
       await third.getByTestId("text-tools-output").waitFor();
       assert.equal(await third.getByTestId("routine-stepper-bar").count(), 0);
       assert.equal(await third.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-10. 2단계 격리 화면에서 루틴을 끝내지 않고 홈 로고로 이동해도 2단계 띠와 이어 하기가 유지됨", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await startReportSendToIsolation(page);
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
+      assert.ok((await page.getByTestId("home-workdesk-summary").innerText()).includes("보고서 발송 이어 하기"));
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":1}');
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-11. 일반 링크로 격리 화면에 들어가 루틴을 끝내고 홈으로 가면 루틴이 부활하지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await startReportSendViaConverterLinkToIsolation(page);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
+      await stepper.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-12. 일반 링크로 격리 화면에 들어가 모두 지우고 홈으로 가면 루틴과 저장소가 부활하지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await startReportSendViaConverterLinkToIsolation(page);
+      await clearAllFromWorkDesk(page);
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assert.deepEqual(
+        await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys),
+        storageKeys.map(() => null),
+      );
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-13. 미저장 작업 확인 창에서 취소하면 이동하지 않고 루틴이 보존됨", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await startReportSendToIsolation(page);
+      await page.waitForFunction(() => document.querySelector('[data-document-pdf-ready="true"]'));
+      const docx = await fs.readFile(new URL("./fixtures/document-converters/sample.docx", import.meta.url));
+      await page.locator('[data-document-pdf-ready="true"] input[type="file"]').first().setInputFiles({
+        name: "sample.docx",
+        mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        buffer: docx,
+      });
+      await page.waitForFunction(() => document.querySelector('[data-ui-component="file-list"] strong')?.textContent === "sample.docx");
+      await page.locator("a.brand-slot").first().click();
+      const dialog = page.getByTestId("unsaved-work-dialog");
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-stay").click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.match(page.url(), /\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
+      assert.equal(await page.locator('[data-ui-component="file-list"] strong').innerText(), "sample.docx");
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":1}');
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
       assertClean({ external, errors });
     } finally {
       await context.close();

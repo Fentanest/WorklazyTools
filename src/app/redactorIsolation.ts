@@ -1,4 +1,6 @@
+import { routineSessionStore } from "./routineSession";
 import { stripSiteBasePath } from "./siteBasePath";
+import { hasUnsavedWork } from "./toolState";
 
 export const REDACTOR_MARKER = 'meta[name="worklazy-redactor-isolation"][content="document-scope"]';
 export function isRedactorPath(pathname: string, baseUrl = "/") {
@@ -45,6 +47,16 @@ export function subscribeIsolatedBackHandler(listener: () => void): () => void {
   };
 }
 
+export function navigateAcrossIsolation(
+  href: string,
+  mode: "assign" | "replace" = "assign",
+): void {
+  const currentLocation = typeof location !== "undefined" ? location : window.location;
+  const targetUrl = new URL(href, currentLocation.href);
+  routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
+  currentLocation[mode](targetUrl.href);
+}
+
 export function installRedactorNavigation() {
   // Capture before React Router handles links so dedicated CSP/COEP documents
   // are entered directly, without mounting a transient SPA work screen.
@@ -61,7 +73,8 @@ export function installRedactorNavigation() {
       event.stopImmediatePropagation();
       return;
     }
-    event.preventDefault(); event.stopImmediatePropagation(); location.assign(target.href);
+    if (hasUnsavedWork()) return;
+    event.preventDefault(); event.stopImmediatePropagation(); navigateAcrossIsolation(target.href, "assign");
   }, true);
   window.addEventListener('pageshow', event => {
     if (event.persisted && isRedactorDocument()) {
