@@ -1,7 +1,22 @@
 import { useSyncExternalStore } from "react";
-import { WORK_DESK_SESSION_KEYS } from "./workDeskTypes.ts";
-import type { ActiveRoutineSession, RoutineDefinition, RoutineSessionBridgeEntry } from "./workDeskTypes.ts";
-import { readRoutineSessionBridge, workDeskStore, writeRoutineSessionBridge } from "./workDeskStore.ts";
+import { WORK_DESK_LIMITS, WORK_DESK_SESSION_KEYS } from "./workDeskTypes.ts";
+import type {
+  ActiveRoutineSession,
+  RoutineDefinition,
+  RoutineOneShotClear,
+  RoutinePendingHandoff,
+  RoutineSessionBridgeEntry,
+} from "./workDeskTypes.ts";
+import {
+  consumeRoutineOneShotClear,
+  consumeRoutinePendingHandoff,
+  readRoutineOneShotClear,
+  readRoutinePendingHandoff,
+  readRoutineSessionBridge,
+  workDeskStore,
+  writeRoutineOneShotClear,
+  writeRoutineSessionBridge,
+} from "./workDeskStore.ts";
 
 export const BUILT_IN_ROUTINES: readonly RoutineDefinition[] = [
   {
@@ -71,12 +86,22 @@ type StorageAccess = () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 interface RoutineSessionBridgeAccess {
   read: (tabId: string) => RoutineSessionBridgeEntry | null;
-  write: (tabId: string, entry: RoutineSessionBridgeEntry) => boolean;
+  write: (tabId: string, entry: RoutineSessionBridgeEntry, options?: { pendingHandoff?: RoutinePendingHandoff | null }) => boolean;
+  readPendingHandoff?: () => RoutinePendingHandoff | null;
+  consumePendingHandoff?: () => boolean;
+  readOneShotClear?: () => RoutineOneShotClear | null;
+  consumeOneShotClear?: () => boolean;
+  writeOneShotClear?: (tabId: string, seq: number, expiresAt: number) => boolean;
 }
 
 const defaultRoutineSessionBridge: RoutineSessionBridgeAccess = {
   read: (tabId) => readRoutineSessionBridge(tabId),
-  write: (tabId, entry) => writeRoutineSessionBridge(tabId, entry),
+  write: (tabId, entry, options) => writeRoutineSessionBridge(tabId, entry, options),
+  readPendingHandoff: () => readRoutinePendingHandoff(),
+  consumePendingHandoff: () => consumeRoutinePendingHandoff(),
+  readOneShotClear: () => readRoutineOneShotClear(),
+  consumeOneShotClear: () => consumeRoutineOneShotClear(),
+  writeOneShotClear: (tabId, seq, expiresAt) => writeRoutineOneShotClear(tabId, seq, expiresAt),
 };
 
 function isValidIndex(value: unknown): value is number {
@@ -96,7 +121,10 @@ function createTabId(): string {
 export function createRoutineSessionStore(
   storage: StorageAccess,
   bridgeAccess: RoutineSessionBridgeAccess = defaultRoutineSessionBridge,
+  options: { isIsolated?: () => boolean } = {},
 ) {
+  const isIsolated = options.isIsolated
+    ?? (() => typeof globalThis.crossOriginIsolated === "boolean" && globalThis.crossOriginIsolated);
   let snapshot: ActiveRoutineSession | null = null;
   let initialized = false;
   let fallbackTabId: string | null = null;
@@ -123,6 +151,24 @@ export function createRoutineSessionStore(
       fallbackTabId = created;
     }
     return created;
+  }
+
+  function readStoredTabId(): string | null {
+    try {
+      const existing = storage().getItem(WORK_DESK_SESSION_KEYS.routineTabId);
+      return typeof existing === "string" && existing.length > 0 ? existing : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeTabId(tabId: string): boolean {
+    try {
+      storage().setItem(WORK_DESK_SESSION_KEYS.routineTabId, tabId);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function readLocal(): ActiveRoutineSession | null {
@@ -162,9 +208,58 @@ export function createRoutineSessionStore(
     }
   }
 
-  function writeBridge(tabId: string, entry: RoutineSessionBridgeEntry): boolean {
+  function writeBridge(
+    tabId: string,
+    entry: RoutineSessionBridgeEntry,
+    options?: { pendingHandoff?: RoutinePendingHandoff | null },
+  ): boolean {
     try {
-      return bridgeAccess.write(tabId, entry);
+      return bridgeAccess.write(tabId, entry, options);
+    } catch {
+      return false;
+    }
+  }
+
+  function readPendingHandoff(): RoutinePendingHandoff | null {
+    if (!bridgeAccess.readPendingHandoff) return null;
+    try {
+      return bridgeAccess.readPendingHandoff();
+    } catch {
+      return null;
+    }
+  }
+
+  function consumePendingHandoff(): boolean {
+    if (!bridgeAccess.consumePendingHandoff) return false;
+    try {
+      return bridgeAccess.consumePendingHandoff();
+    } catch {
+      return false;
+    }
+  }
+
+  function readOneShotClear(): RoutineOneShotClear | null {
+    if (!bridgeAccess.readOneShotClear) return null;
+    try {
+      return bridgeAccess.readOneShotClear();
+    } catch {
+      return null;
+    }
+  }
+
+  function consumeOneShotClear(): boolean {
+    if (!bridgeAccess.consumeOneShotClear) return false;
+    try {
+      return bridgeAccess.consumeOneShotClear();
+    } catch {
+      return false;
+    }
+  }
+
+  function recordOneShotClear(tabId: string, seq: number, expiresAt: number): boolean {
+    if (!bridgeAccess.writeOneShotClear) return false;
+    try {
+      return bridgeAccess.writeOneShotClear(tabId, seq, expiresAt);
     } catch {
       return false;
     }
@@ -179,6 +274,35 @@ export function createRoutineSessionStore(
   }
 
   function reconcile(): ActiveRoutineSession | null {
+    if (!isIsolated()) {
+      if (readOneShotClear()) {
+        writeLocal(null);
+        consumeOneShotClear();
+        return null;
+      }
+      const pending = readPendingHandoff();
+      if (pending && pending.expiresAt > Date.now()) {
+        const existingTabId = readStoredTabId();
+        const local = readLocal();
+        const existingBridge = existingTabId ? readBridge(existingTabId) : null;
+        if (!existingTabId || (!local && !existingBridge)) {
+          consumePendingHandoff();
+          writeTabId(pending.tabId);
+          const routine = findRoutineById(pending.routineId);
+          if (routine && isValidIndex(pending.stepIndex) && pending.stepIndex < routine.steps.length && isValidSeq(pending.seq)) {
+            const adopted: ActiveRoutineSession = {
+              routineId: pending.routineId,
+              stepIndex: pending.stepIndex,
+              seq: pending.seq,
+            };
+            writeLocal(adopted);
+            return adopted;
+          }
+          writeLocal(null);
+          return null;
+        }
+      }
+    }
     const tabId = ensureTabId();
     const local = readLocal();
     const bridgeEntry = readBridge(tabId);
@@ -232,7 +356,19 @@ export function createRoutineSessionStore(
     const seq = nextSequence(tabId);
     const next: ActiveRoutineSession = { routineId, stepIndex, seq };
     if (!writeLocal(next)) return false;
-    writeBridge(tabId, { seq, cleared: false, routineId, stepIndex, updatedAt: Date.now() });
+    const now = Date.now();
+    const bridgeOptions = isIsolated()
+      ? {
+          pendingHandoff: {
+            tabId,
+            seq,
+            routineId,
+            stepIndex,
+            expiresAt: now + WORK_DESK_LIMITS.routineSessionOneShotTtlMs,
+          },
+        }
+      : undefined;
+    writeBridge(tabId, { seq, cleared: false, routineId, stepIndex, updatedAt: now }, bridgeOptions);
     snapshot = next;
     initialized = true;
     publish();
@@ -248,7 +384,19 @@ export function createRoutineSessionStore(
     const seq = nextSequence(tabId);
     const next: ActiveRoutineSession = { routineId: current.routineId, stepIndex, seq };
     if (!writeLocal(next)) return false;
-    writeBridge(tabId, { seq, cleared: false, routineId: current.routineId, stepIndex, updatedAt: Date.now() });
+    const now = Date.now();
+    const bridgeOptions = isIsolated()
+      ? {
+          pendingHandoff: {
+            tabId,
+            seq,
+            routineId: current.routineId,
+            stepIndex,
+            expiresAt: now + WORK_DESK_LIMITS.routineSessionOneShotTtlMs,
+          },
+        }
+      : undefined;
+    writeBridge(tabId, { seq, cleared: false, routineId: current.routineId, stepIndex, updatedAt: now }, bridgeOptions);
     snapshot = next;
     publish();
     return true;
@@ -258,11 +406,28 @@ export function createRoutineSessionStore(
     const tabId = ensureTabId();
     const seq = nextSequence(tabId);
     if (!writeLocal(null)) return false;
-    writeBridge(tabId, { seq, cleared: true, updatedAt: Date.now() });
+    writeBridge(tabId, { seq, cleared: true, updatedAt: Date.now() }, { pendingHandoff: null });
     snapshot = null;
     initialized = true;
     publish();
     return true;
+  }
+
+  function clearWorkDeskAndRoutine(clearDesk: () => boolean): boolean {
+    if (!isIsolated()) {
+      clearRoutine();
+      return clearDesk();
+    }
+    if (!readStoredTabId() && !readLocal() && !snapshot) return clearDesk();
+    const tabId = ensureTabId();
+    const seq = nextSequence(tabId);
+    writeLocal(null);
+    snapshot = null;
+    initialized = true;
+    const cleared = clearDesk();
+    recordOneShotClear(tabId, seq, Date.now() + WORK_DESK_LIMITS.routineSessionOneShotTtlMs);
+    publish();
+    return cleared;
   }
 
   function refresh() {
@@ -283,6 +448,7 @@ export function createRoutineSessionStore(
     startRoutine,
     advanceRoutineStep,
     clearRoutine,
+    clearWorkDeskAndRoutine,
   };
 }
 

@@ -60,6 +60,11 @@ export const NON_PERSON_WORDS = new Set([
   "정부", "지자체", "공공기관", "금융기관", "은행", "증권", "보험", "카드사",
   "통신사", "병원", "학교", "대학", "연구소", "연구원", "법원", "검찰", "경찰",
   "국회", "행정부", "사법부", "입법부", "연합", "협회", "조합", "재단",
+  "인사부", "총무부", "기획부", "재무부", "영업부", "개발부", "관리부",
+  "홍보과", "총무과", "인사과", "기획과", "재무과", "행정과", "민원과",
+  "기획실", "비서실", "홍보실", "감사실", "운영실",
+  "재무국", "기획국", "행정국", "사무국",
+  "총무처", "기획처", "인사처", "사무처",
 ]);
 
 export const KOREAN_SURNAMES = new Set([
@@ -307,7 +312,7 @@ export function isPlausiblePersonName(value: string): boolean {
   if (!/^[가-힣]+$/.test(value)) return false;
   if (NON_PERSON_WORDS.has(value)) return false;
   if (/(?:회사|기관|법인|협회|재단|학교|병원|은행|정부|부처|위원회|연구소|센터|대학|시청|구청|사무소|본사|지사)$/u.test(value)) return false;
-  if (value.length >= 3 && /(?:팀|부|과|실|국|처|본부|센터)$/u.test(value)) return false;
+  if (value.length >= 3 && /(?:팀|본부|센터|위원회|담당관|부서)$/u.test(value)) return false;
   return KOREAN_SURNAMES.has(value[0]);
 }
 

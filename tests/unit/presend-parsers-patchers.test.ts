@@ -19,6 +19,7 @@ import {
 } from "../../src/features/pre-send-check/parsers/formatSniffer.ts";
 import { parseOleContainerSummary } from "../../src/features/pre-send-check/parsers/oleSummaryParser.ts";
 import { parseHwpxDocument } from "../../src/features/pre-send-check/parsers/hwpxParser.ts";
+import { auditDraftDebris } from "../../src/features/pre-send-check/detectors/draftDebrisAuditor.ts";
 import { parseDocxDocument } from "../../src/features/pre-send-check/parsers/docxParser.ts";
 import { parseDocDocument } from "../../src/features/pre-send-check/parsers/docParser.ts";
 import { patchHwpxDocument } from "../../src/features/pre-send-check/patchers/hwpxPatcher.ts";
@@ -926,4 +927,34 @@ test("hwpxPatcher removes PrvText references from container.xml when scrubbing p
   assert.ok(patchedContainer.includes("Contents/content.hpf"));
   const patchedHpf = dec.decode(entries.find((entry) => entry.filename === "Contents/content.hpf")!.bytes);
   assert.equal(patchedHpf.includes("Preview/PrvText.txt"), false);
+});
+
+test("hwpxParser counts table, picture and text box content inside CLICK_HERE placeholders", async () => {
+  const fieldOptions = { language: "ko" as const, referenceDate: "2026-12-27" };
+  const wrap = (body: string) => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + `<hs:sec ${FIXTURE_NS}>`
+    + `<hp:p id="1"><hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="click1" type="CLICK_HERE" name=""><hp:parameters cnt="1" name=""><hp:stringParam name="Direction">본문</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl>${body}<hp:ctrl><hp:fieldEnd beginIDRef="click1"/></hp:ctrl></hp:run></hp:p>`
+    + "</hs:sec>";
+  const filledBodies = [
+    '<hp:tbl id="1" rowCnt="1" colCnt="1"><hp:tr><hp:tc name="c"><hp:subList><hp:p id="2"><hp:run charPrIDRef="0"><hp:t>표 안의 내용</hp:t></hp:run></hp:p></hp:subList></hp:tc></hp:tr></hp:tbl>',
+    '<hp:pic id="1" binaryItemIDRef="image1"><hp:sz width="100" height="100"/></hp:pic>',
+    '<hp:drawText><hp:subList><hp:p id="3"><hp:run charPrIDRef="0"><hp:t>글상자 내용</hp:t></hp:run></hp:p></hp:subList></hp:drawText>',
+  ];
+  for (const body of filledBodies) {
+    const parsed = await parseHwpxDocument(await buildMinimalHwpx(wrap(body)), "filled-click.hwpx");
+    const clickFields = parsed.dynamicFields.filter((field) => field.kind === "click-here");
+    assert.equal(clickFields.length, 1);
+    assert.equal(clickFields[0].isUnfilledPlaceholder, false);
+    const findings = auditDraftDebris(parsed, fieldOptions);
+    assert.equal(findings.filter((finding) => finding.ruleId === "X2").length, 0);
+  }
+  const emptyBodies = ["", "<hp:t>본문</hp:t>"];
+  for (const body of emptyBodies) {
+    const parsed = await parseHwpxDocument(await buildMinimalHwpx(wrap(body)), "empty-click.hwpx");
+    const clickFields = parsed.dynamicFields.filter((field) => field.kind === "click-here");
+    assert.equal(clickFields.length, 1);
+    assert.equal(clickFields[0].isUnfilledPlaceholder, true);
+    const findings = auditDraftDebris(parsed, fieldOptions);
+    assert.equal(findings.filter((finding) => finding.ruleId === "X2").length, 1);
+  }
 });

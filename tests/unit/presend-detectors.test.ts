@@ -620,3 +620,73 @@ test("profile auditor does not flag a department label after a responsible slot 
     assert.equal(isPlausiblePersonName(organization), false, `${organization} must not be a person name`);
   }
 });
+
+test("profile auditor detects names ending in org syllables and titles after 담당 while excluding department labels", () => {
+  const withProfile = options({ profile: { name: "이영희" } });
+  const cases: Array<[string, string]> = [
+    ["담당자: 박정국 주무관", "박정국"],
+    ["담당자: 김병국", "김병국"],
+    ["담당자: 이영실", "이영실"],
+    ["담당자: 박영실", "박영실"],
+    ["담당자: 전정국", "전정국"],
+    ["담당 과장 강민재", "강민재"],
+    ["담당 팀장: 강민재", "강민재"],
+    ["담당팀장 강민재", "강민재"],
+    ["담당 실장 강민재", "강민재"],
+    ["담당 국장: 강민재", "강민재"],
+  ];
+  for (const [text, expected] of cases) {
+    const findings = has(auditEntityProfile(doc([seg(text)]), withProfile, false), "P1");
+    assert.ok(
+      findings.some((finding) => finding.matchedValue === expected),
+      `${text} must report ${expected}: ${JSON.stringify(findings.map((finding) => finding.matchedValue))}`,
+    );
+  }
+  assert.equal(has(auditEntityProfile(doc([seg("담당 부서: 기획팀")]), withProfile, false), "P1").length, 0);
+  for (const department of [
+    "인사부", "총무부", "기획부", "재무부", "영업부", "개발부", "관리부",
+    "홍보과", "총무과", "인사과", "기획과", "재무과", "행정과", "민원과",
+    "기획실", "비서실", "홍보실", "감사실", "운영실",
+    "재무국", "기획국", "행정국", "사무국",
+    "총무처", "기획처", "인사처", "사무처",
+  ]) {
+    assert.equal(isPlausiblePersonName(department), false, `${department} must not be a person name`);
+  }
+});
+
+test("hiddenMineScanner H7 normalizes trailing brackets, punctuation and particles without hiding mismatches", () => {
+  const findingsFor = (visible: string, target: string) => auditHiddenMines(doc([], {
+    links: [{ kind: "url", target, visibleText: visible, zone: "body", location: bi("링크", "Link") }],
+  }), options());
+  for (const visible of [
+    "https://apply.lh.or.kr)",
+    "https://apply.lh.or.kr]",
+    "https://apply.lh.or.kr}",
+    "https://apply.lh.or.kr.",
+    "https://apply.lh.or.kr,",
+    "https://apply.lh.or.kr;",
+    "https://apply.lh.or.kr:",
+    "https://apply.lh.or.kr에서",
+    "https://apply.lh.or.kr으로",
+    "https://apply.lh.or.kr로",
+    "https://apply.lh.or.kr에",
+    "https://apply.lh.or.kr의",
+    "https://apply.lh.or.kr은",
+    "https://apply.lh.or.kr는",
+    "https://apply.lh.or.kr이",
+    "https://apply.lh.or.kr가",
+    "https://apply.lh.or.kr을",
+    "https://apply.lh.or.kr를",
+    "https://apply.lh.or.kr와",
+    "https://apply.lh.or.kr과",
+    "https://apply.lh.or.kr도",
+    "https://apply.lh.or.kr만",
+  ]) {
+    const findings = findingsFor(visible, "https://apply.lh.or.kr");
+    assert.equal(has(findings, "H7", "critical").length, 0, `${visible} must match the same site`);
+  }
+  assert.equal(has(findingsFor("https://en.wikipedia.org/wiki/Foo_(bar)", "https://en.wikipedia.org/wiki/Foo_(bar)"), "H7", "critical").length, 0);
+  const mismatch = has(findingsFor("https://safe.example.com", "https://other.example.com"), "H7", "critical");
+  assert.equal(mismatch.length, 1);
+  assert.equal(mismatch[0].meta?.mismatch, true);
+});

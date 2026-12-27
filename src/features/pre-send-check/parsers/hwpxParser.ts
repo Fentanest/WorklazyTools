@@ -206,6 +206,7 @@ interface ClickHereState {
   dynamicField: PreflightDynamicField;
   guideText?: string;
   visibleText: string;
+  hasObjectContent: boolean;
 }
 
 interface FieldState {
@@ -228,11 +229,58 @@ interface StoryState {
   fields: FieldState[];
 }
 
+function collectVisibleSubtree(root: XmlElement): { text: string; hasObject: boolean } {
+  let text = "";
+  let hasObject = false;
+  let deleteDepth = 0;
+  let memoDepth = 0;
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3 || child.nodeType === 4) {
+        if (deleteDepth === 0 && memoDepth === 0) text += child.nodeValue ?? "";
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const element = child as XmlElement;
+      const name = localNameOf(element);
+      if (name === "hiddenComment" || name === "memo") continue;
+      if (name === "deleteBegin") { deleteDepth += 1; continue; }
+      if (name === "deleteEnd") { deleteDepth = Math.max(0, deleteDepth - 1); continue; }
+      if (name === "fieldBegin") {
+        const type = getAttributeValue(element, "type") ?? getAttributeValue(element, "fieldType") ?? "";
+        if (type.toUpperCase() === "MEMO") { memoDepth += 1; continue; }
+      }
+      if (name === "fieldEnd") {
+        if (memoDepth > 0) memoDepth -= 1;
+        continue;
+      }
+      if (name === "pic" || name === "ole" || name === "equation" || name === "chart") {
+        if (deleteDepth === 0 && memoDepth === 0) hasObject = true;
+      }
+      if (name === "tab") {
+        if (deleteDepth === 0 && memoDepth === 0) text += "\t";
+        continue;
+      }
+      if (name === "lineBreak") {
+        if (deleteDepth === 0 && memoDepth === 0) text += "\n";
+        continue;
+      }
+      if (name === "nbSpace" || name === "fwSpace") {
+        if (deleteDepth === 0 && memoDepth === 0) text += " ";
+        continue;
+      }
+      visit(element);
+    }
+  };
+  visit(root);
+  return { text, hasObject };
+}
+
 function finalizeFieldState(field: FieldState): void {
   if (field.clickHere) {
     const visible = field.clickHere.visibleText.trim();
     const guide = field.clickHere.guideText?.trim();
-    field.clickHere.dynamicField.isUnfilledPlaceholder = visible === "" || (guide !== undefined && visible === guide);
+    field.clickHere.dynamicField.isUnfilledPlaceholder = !field.clickHere.hasObjectContent && (visible === "" || (guide !== undefined && visible === guide));
     if (visible) field.clickHere.dynamicField.currentValue = visible;
   }
   if (field.link) {
@@ -758,7 +806,7 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
             location: locationFor(baseZone, paragraphIndex, cellMeta),
           };
           if (classification.kind === "click-here") {
-            field.clickHere = { dynamicField, ...(guideText !== undefined ? { guideText } : {}), visibleText: "" };
+            field.clickHere = { dynamicField, ...(guideText !== undefined ? { guideText } : {}), visibleText: "", hasObjectContent: false };
           }
           dynamicFields.push(dynamicField);
         }
@@ -787,8 +835,22 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
           if (child.nodeType !== 1) continue;
           const element = child as XmlElement;
           const name = localNameOf(element);
-          if (name === "p") continue;
-          if (name === "tbl") continue;
+          if (name === "p" || name === "tbl" || name === "drawText" || name === "subList") {
+            const activeClickFields = state.deleteDepth === 0 ? state.fields.filter(field => field.clickHere) : [];
+            if (activeClickFields.length > 0) {
+              const collected = collectVisibleSubtree(element);
+              for (const field of activeClickFields) {
+                if (collected.text) field.clickHere!.visibleText += collected.text;
+                if (collected.hasObject) field.clickHere!.hasObjectContent = true;
+              }
+            }
+            continue;
+          }
+          if (state.deleteDepth === 0 && (name === "pic" || name === "ole" || name === "equation" || name === "chart")) {
+            for (const field of state.fields) {
+              if (field.clickHere) field.clickHere.hasObjectContent = true;
+            }
+          }
           let nextStyleKey = styleKey;
           if (name === "run") {
             const charPrId = getAttributeValue(element, "charPrIDRef") ?? getAttributeValue(element, "charPrIdRef") ?? "0";

@@ -329,6 +329,71 @@ try {
     }
   });
 
+  await test("3-3. COOP 격리 화면에서 모두 지우기 후 홈에서 루틴과 저장소가 부활하지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      await stepper.getByRole("button", { name: /^2\./ }).click();
+      await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+        && window.crossOriginIsolated === true
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("2."));
+      await page.waitForLoadState("networkidle");
+      const isolatedDrawer = await openDrawer(page);
+      await selectDrawerTab(isolatedDrawer, "백업");
+      await isolatedDrawer.getByRole("button", { name: "이 브라우저에 저장한 내 정보 모두 지우기", exact: true }).click();
+      const confirm = page.getByTestId("confirmation-dialog");
+      await confirm.waitFor({ state: "visible" });
+      await confirm.getByRole("button", { name: "모두 지우기", exact: true }).click();
+      await closeDrawer(page);
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assert.deepEqual(
+        await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys),
+        storageKeys.map(() => null),
+      );
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-4. COOP 격리 화면에서 시작한 루틴이 점검 화면에서 한 번만 인계됨", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/tools/pdf-converter/document-to-pdf/`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+        && window.crossOriginIsolated === true);
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      await page.waitForFunction(() => !document.querySelector('meta[name="worklazy-office-isolation"]')
+        && !window.crossOriginIsolated
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("1."));
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^1\./);
+      const stored = JSON.parse(await page.evaluate(() => localStorage.getItem("worklazy:routines")));
+      assert.equal("pendingHandoff" in stored, false);
+      assert.ok(stored.sessionBridge && Object.keys(stored.sessionBridge).length > 0);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
   await test("4. 규칙 공유 링크 쿼리 즉시 제거 · 깨진 코드 폴백 · 혼합 쿼리 보존", async () => {
     const { context, page, external, errors } = await setup();
     try {

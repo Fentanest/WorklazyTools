@@ -22,7 +22,8 @@ export const WORK_DESK_LIMITS = {
   routinesMaxBytes: 32 * 1024,
   routinesMaxCustomCount: 15,
   routineSessionBridgeMaxTabs: 8,
-  routineSessionBridgeTtlMs: 2 * 60 * 60 * 1000,
+  routineSessionBridgeTtlMs: 15 * 60 * 1000,
+  routineSessionOneShotTtlMs: 60 * 1000,
   routineMinSteps: 2,
   routineMaxSteps: 5,
   retentionDismissedMaxBytes: 2 * 1024,
@@ -100,10 +101,27 @@ export interface RoutineSessionBridgeEntry {
   updatedAt: number;
 }
 
+export interface RoutinePendingHandoff {
+  tabId: string;
+  seq: number;
+  routineId: string;
+  stepIndex: number;
+  expiresAt: number;
+}
+
+export interface RoutineOneShotClear {
+  oneShotClear: true;
+  tabId: string;
+  seq: number;
+  expiresAt: number;
+}
+
 export interface RoutinesState {
   v: 1;
   items: RoutineDefinition[];
   sessionBridge?: Record<string, RoutineSessionBridgeEntry>;
+  pendingHandoff?: RoutinePendingHandoff;
+  oneShotClear?: RoutineOneShotClear;
 }
 
 export interface ActiveRoutineSession {

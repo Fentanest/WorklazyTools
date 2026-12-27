@@ -199,15 +199,16 @@
         "title": "9. Work desk, profile and routines stored in your browser",
         "paragraphs": [
           "Your work desk profile, saved presets, custom routines, hidden completion bars and quiet task counters are stored only in this browser's localStorage and are never sent to a server, advertising or analytics service. Document content, file names and a predecessor's real name are never stored there.",
-          "The current position of an active routine stays only in sessionStorage for the current tab and is cleared when the tab closes; file contents are not kept. You can clear every value from the work desk drawer, the button on this privacy page or your browser site-data settings. Corrupted values are not overwritten, and when storage is blocked only that saving feature turns off."
+          "The current position of an active routine and a random identifier for the current tab are stored in sessionStorage (worklazy:active-routine and worklazy:routine-tab-id) for the current tab and are removed when the tab closes. While moving between isolated work screens, temporary synchronization records (routine identifier, step number, random tab identifier and time) used for routine step, completion and reset state are also kept in worklazy:routines; these temporary synchronization records are deleted automatically after 15 minutes. One-time handoff and reset markers written when leaving an isolated screen are deleted as soon as the next screen opens (within at most 60 seconds). File names and document contents are not stored. You can clear every value from the work desk drawer, the button on this privacy page or your browser site-data settings. Corrupted values are not overwritten, and when storage is blocked only that saving feature turns off."
         ],
         "items": [
           "worklazy:work-profile — optional profile fields such as name, department, contacts, fiscal year start month and company holidays, used to fill inputs and run the pre-send check",
           "worklazy:tool-presets — tool presets you saved, including tool name, chosen settings and save time",
-          "worklazy:routines — names and tool steps or order of custom routines you created",
+          "worklazy:routines — names and tool steps or order of custom routines you created, plus temporary synchronization records (routine identifier, step number, random tab identifier and time) used for routine step, completion and reset state while moving between isolated work screens",
           "worklazy:retention-dismissed — IDs of tools where you hid the completion bar",
           "worklazy:utility-stats — integer counts only: completed runs, checks, findings and metadata cleanups",
-          "sessionStorage worklazy:active-routine — active routine ID and step number for the current tab only"
+          "sessionStorage worklazy:active-routine — active routine ID and step number for the current tab only, removed when the tab closes",
+          "sessionStorage worklazy:routine-tab-id — random identifier distinguishing the current tab, removed when the tab closes"
         ]
       }
     ],

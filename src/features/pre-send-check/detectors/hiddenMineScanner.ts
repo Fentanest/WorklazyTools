@@ -28,12 +28,54 @@ const DRAFT_FILE_RE = /최종|수정|복사본|\(1\)|Copy\s*of|draft|초안/iu;
 const NAME_TOKEN_RE = /[가-힣]{2,4}(?=\s|$|[·/,;:)\]]|(?:님|씨|과장|팀장|부장|차장|대리|사원|주임|이사))/gu;
 const YEAR_TOKEN_RE = /(?<!\d)(19\d{2}|20\d{2})(?!\d)/gu;
 
+const ADDRESS_TRAILING_PARTICLES = ["으로", "에서", "에게", "에는", "로부터", "에", "의", "은", "는", "이", "가", "을", "를", "와", "과", "도", "만", "로"];
+
+function hasUnmatchedClosingBracket(value: string, bracket: string): boolean {
+  const pairs: Record<string, [string, string]> = { ")": ["(", ")"], "]": ["[", "]"], "}": ["{", "}"] };
+  const [open, close] = pairs[bracket];
+  let balance = 0;
+  for (const char of value) {
+    if (char === open) balance += 1;
+    else if (char === close) balance -= 1;
+  }
+  return balance < 0;
+}
+
 function normalizeAddress(value: string): string {
-  return value.trim().toLowerCase()
+  let address = value.trim().toLowerCase()
     .replace(/^mailto:/u, "")
     .replace(/^https?:\/\//u, "")
-    .replace(/^www\./u, "")
-    .replace(/\/+$/u, "");
+    .replace(/^www\./u, "");
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const previous = address;
+    address = address.replace(/[.,;:)\]}]+$/u, match => {
+      let kept = match;
+      while (kept.length > 0) {
+        const tail = kept[kept.length - 1];
+        if (tail === ")" || tail === "]" || tail === "}") {
+          if (hasUnmatchedClosingBracket(address, tail)) {
+            kept = kept.slice(0, -1);
+            continue;
+          }
+          break;
+        }
+        kept = kept.slice(0, -1);
+      }
+      return kept;
+    });
+    for (const particle of ADDRESS_TRAILING_PARTICLES) {
+      if (!address.endsWith(particle) || address.length <= particle.length) continue;
+      const before = address[address.length - particle.length - 1];
+      if (!/[A-Za-z0-9/._~%-]/u.test(before)) continue;
+      address = address.slice(0, -particle.length);
+      break;
+    }
+    address = address.replace(/\/+$/u, "");
+    if (address !== previous) changed = true;
+  }
+  return address;
 }
 
 function textOfBody(document: PreflightDocument): string {

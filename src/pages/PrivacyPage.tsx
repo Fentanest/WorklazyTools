@@ -48,8 +48,7 @@ export function PrivacyPage() {
             type="button"
             variant="outline"
             onClick={() => {
-              routineSessionStore.clearRoutine();
-              const ok = clearAllWorkDeskData();
+              const ok = routineSessionStore.clearWorkDeskAndRoutine(clearAllWorkDeskData);
               setWorkDeskStatus(ok ? "ok" : "storage");
             }}
           >

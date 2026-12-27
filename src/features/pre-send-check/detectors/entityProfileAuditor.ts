@@ -17,7 +17,7 @@ import type {
   PreflightSegment,
 } from "../types.ts";
 
-export const RESPONSIBLE_LABEL_RE = /(?:담당자|담당(?!\s*(?:부서|팀|과|실|국|처|본부|센터|기관))|작성자|기안자|보고자|문의|Prepared\s*by|Contact|Author)\s*[:：]?\s*/giu;
+export const RESPONSIBLE_LABEL_RE = /(?:담당자|담당(?!\s*(?:부서|기관|(?:팀|과|실|국|처|본부|센터)(?!장)))|작성자|기안자|보고자|문의|Prepared\s*by|Contact|Author)\s*[:：]?\s*/giu;
 export const CONTACT_LABEL_RE = /(?:연락처|전화|내선|Tel|Phone|Email|E-mail|문의)\s*[:：]?\s*/giu;
 export const DEPARTMENT_LABEL_RE = /(?:발신자|발신|보낸이|From|담당부서|소속)\s*[:：]?\s*/giu;
 const DOC_NUMBER_PREFIX_RE = /[가-힣A-Za-z]{1,12}-\d{4}-\d{2,8}/u;

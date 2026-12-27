@@ -379,6 +379,23 @@ test("built-in routines and active routine session persist routine id, step inde
   assert.equal(createRoutineSessionStore(() => storage).getSnapshot(), null);
 });
 
+
+function storeBridge(store: ReturnType<typeof fixture>["store"]) {
+  return {
+    read: (tabId: string) => store.readRoutineSessionBridge(tabId),
+    write: (
+      tabId: string,
+      entry: Parameters<typeof store.writeRoutineSessionBridge>[1],
+      options?: Parameters<typeof store.writeRoutineSessionBridge>[2],
+    ) => store.writeRoutineSessionBridge(tabId, entry, options),
+    readPendingHandoff: () => store.readRoutinePendingHandoff(),
+    consumePendingHandoff: () => store.consumeRoutinePendingHandoff(),
+    readOneShotClear: () => store.readRoutineOneShotClear(),
+    consumeOneShotClear: () => store.consumeRoutineOneShotClear(),
+    writeOneShotClear: (tabId: string, seq: number, expiresAt: number) => store.writeRoutineOneShotClear(tabId, seq, expiresAt),
+  };
+}
+
 function sessionMock(seed: Record<string, string> = {}) {
   const values = new Map(Object.entries(seed));
   const storage = {
@@ -428,7 +445,7 @@ test("routine session bridge restores progression after COOP rollback and blocks
   assert.equal(resurrected.values.has("worklazy:active-routine"), false);
 });
 
-test("routine session bridge caps active tabs, expires entries after two hours, preserves items, and does not mark work desk data", () => {
+test("routine session bridge caps active tabs, expires entries after 15 minutes, preserves items, and does not mark work desk data", () => {
   const { store, values } = fixture();
   const now = Date.now();
   for (let index = 0; index < 8; index += 1) {
@@ -598,4 +615,107 @@ test("launch queue consumes files in memory, expires after TTL and registers onc
     if (previousWindow === undefined) delete globalWithWindow.window;
     else globalWithWindow.window = previousWindow;
   }
+});
+
+test("expired routine session bridge is removed from localStorage on read", () => {
+  const expiredAt = Date.now() - WORK_DESK_LIMITS.routineSessionBridgeTtlMs - 1_000;
+  const { store, values } = fixture({
+    [keys.routines]: JSON.stringify({
+      v: 1,
+      items: [],
+      sessionBridge: {
+        "tab-old": { seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: expiredAt },
+      },
+    }),
+  });
+  store.getSnapshot();
+  assert.equal(values.has(keys.routines), false);
+  assert.equal(store.readRoutineSessionBridge("tab-old"), null);
+});
+
+test("pendingHandoff is consumed once by the first non-isolated tab and expires after 60 seconds", () => {
+  const desk = fixture();
+  const bridge = storeBridge(desk.store);
+  const isolatedStorage = sessionMock();
+  const isolated = createRoutineSessionStore(() => isolatedStorage.storage, bridge, { isIsolated: () => true });
+  assert.equal(isolated.startRoutine("report-send", 0), true);
+  const pending = desk.store.readRoutinePendingHandoff();
+  assert.ok(pending);
+  assert.ok(pending.expiresAt > Date.now());
+  assert.ok(pending.expiresAt <= Date.now() + WORK_DESK_LIMITS.routineSessionOneShotTtlMs + 1_000);
+
+  const firstStorage = sessionMock();
+  const first = createRoutineSessionStore(() => firstStorage.storage, bridge, { isIsolated: () => false });
+  assert.deepEqual(first.getSnapshot(), { routineId: "report-send", stepIndex: 0, seq: 1 });
+  assert.equal(firstStorage.values.get("worklazy:routine-tab-id"), pending.tabId);
+  assert.equal(firstStorage.values.has("worklazy:active-routine"), true);
+  assert.equal(desk.store.readRoutinePendingHandoff(), null);
+  assert.equal("pendingHandoff" in JSON.parse(desk.values.get(keys.routines)!), false);
+
+  const secondStorage = sessionMock();
+  const second = createRoutineSessionStore(() => secondStorage.storage, bridge, { isIsolated: () => false });
+  assert.equal(second.getSnapshot(), null);
+  assert.equal(secondStorage.values.has("worklazy:active-routine"), false);
+
+  const expired = fixture({
+    [keys.routines]: JSON.stringify({
+      v: 1,
+      items: [],
+      pendingHandoff: {
+        tabId: "tab-expired",
+        seq: 1,
+        routineId: "report-send",
+        stepIndex: 0,
+        expiresAt: Date.now() - 1,
+      },
+    }),
+  });
+  expired.store.getSnapshot();
+  assert.equal(expired.values.has(keys.routines), false);
+});
+
+test("isolated reset clear records oneShotClear and the next non-isolated page clears active routine and storage", () => {
+  const desk = fixture();
+  desk.store.saveProfile({ name: "김철수" });
+  desk.store.recordCompletedWork();
+  const bridge = storeBridge(desk.store);
+  const isolatedStorage = sessionMock();
+  const isolated = createRoutineSessionStore(() => isolatedStorage.storage, bridge, { isIsolated: () => true });
+  assert.equal(isolated.startRoutine("report-send", 1), true);
+  assert.equal(isolated.clearWorkDeskAndRoutine(() => desk.store.clearAllWorkDeskData()), true);
+  assert.equal(isolatedStorage.values.has("worklazy:active-routine"), false);
+  assert.equal(desk.store.getSnapshot().customRoutines.length, 0);
+  assert.equal(desk.store.getSnapshot().hasAnyData, false);
+  const stored = JSON.parse(desk.values.get(keys.routines)!);
+  assert.deepEqual(Object.keys(stored).sort(), ["items", "oneShotClear", "v"]);
+  assert.equal(stored.items.length, 0);
+  assert.equal(stored.oneShotClear.oneShotClear, true);
+  assert.equal(stored.oneShotClear.tabId, isolatedStorage.values.get("worklazy:routine-tab-id"));
+  assert.equal(stored.oneShotClear.expiresAt > Date.now(), true);
+
+  const staleStorage = sessionMock({
+    "worklazy:active-routine": JSON.stringify({ routineId: "report-send", stepIndex: 1, seq: 2 }),
+    "worklazy:routine-tab-id": "tab-stale",
+  });
+  const returning = createRoutineSessionStore(() => staleStorage.storage, bridge, { isIsolated: () => false });
+  assert.equal(returning.getSnapshot(), null);
+  assert.equal(staleStorage.values.has("worklazy:active-routine"), false);
+  assert.equal(desk.values.has(keys.routines), false);
+});
+
+test("non-isolated reset clear removes all five localStorage keys and the active routine immediately", () => {
+  const desk = fixture({
+    [keys.profile]: JSON.stringify({ v: 1, name: "김철수", updatedAt: 1 }),
+    [keys.presets]: JSON.stringify({ v: 1, items: [] }),
+    [keys.retentionDismissed]: JSON.stringify({ v: 1, toolIds: [] }),
+    [keys.utilityStats]: JSON.stringify({ v: 1, completedRuns: 1, preflightChecks: 0, issuesCaught: 0, metadataScrubbed: 0, updatedAt: 1 }),
+  });
+  const bridge = storeBridge(desk.store);
+  const storage = sessionMock();
+  const session = createRoutineSessionStore(() => storage.storage, bridge, { isIsolated: () => false });
+  assert.equal(session.startRoutine("report-send", 0), true);
+  assert.equal(session.clearWorkDeskAndRoutine(() => desk.store.clearAllWorkDeskData()), true);
+  for (const key of Object.values(keys)) assert.equal(desk.values.has(key), false, `${key} must be removed`);
+  assert.equal(storage.values.has("worklazy:active-routine"), false);
+  assert.equal(desk.values.size, 0);
 });
