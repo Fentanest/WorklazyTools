@@ -622,7 +622,7 @@ export function DataConverterPage() {
       <UtilitySectionCard title={t("features:converter.result")} description={error || summary} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0">
         <UtilityTextarea className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} data-testid="data-converter-output" aria-label={t("features:converter.result")} aria-invalid={Boolean(error)} spellCheck={false} readOnly value={error || output || (xlsxBytes ? t("features:converter.xlsxReady") : "")} />
         <div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2">
-          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canCopy} onClick={() => void navigator.clipboard.writeText(output).then(() => setCompletedKey(value => (value ?? 0) + 1))}><Copy size={16} /> {t("features:converter.copy")}</Button>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canCopy} onClick={() => void navigator.clipboard.writeText(output).then(() => setCompletedKey(value => (value ?? 0) + 1)).catch(() => {})}><Copy size={16} /> {t("features:converter.copy")}</Button>
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canSave} onClick={download}><Download size={16} /> {t("features:converter.save")}</Button>
         </div>
       </UtilitySectionCard>
