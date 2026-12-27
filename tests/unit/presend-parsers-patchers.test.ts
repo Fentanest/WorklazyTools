@@ -6,6 +6,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import JSZip from "jszip";
+import officeCrypto from "officecrypto-tool";
+import textToDoc from "legacy-word-doc-reader/src/textToDoc.js";
 import * as XLSX from "xlsx";
 
 import { HWPX_MIMETYPE, readHwpxZip, writeHwpxZip, type HwpxZipEntry } from "../../src/utils/hwpxTemplate.ts";
@@ -18,6 +20,7 @@ import {
 import { parseOleContainerSummary } from "../../src/features/pre-send-check/parsers/oleSummaryParser.ts";
 import { parseHwpxDocument } from "../../src/features/pre-send-check/parsers/hwpxParser.ts";
 import { parseDocxDocument } from "../../src/features/pre-send-check/parsers/docxParser.ts";
+import { parseDocDocument } from "../../src/features/pre-send-check/parsers/docParser.ts";
 import { patchHwpxDocument } from "../../src/features/pre-send-check/patchers/hwpxPatcher.ts";
 import { patchDocxDocument } from "../../src/features/pre-send-check/patchers/docxPatcher.ts";
 import { verifyPatchedArchive } from "../../src/features/pre-send-check/patchers/verifyPatchedArchive.ts";
@@ -339,7 +342,7 @@ function fixtureHwpxSection(): string {
     + `<hs:sec ${FIXTURE_NS}>`
     + '<hp:p id="1"><hp:run charPrIDRef="0"><hp:t>Alpha </hp:t></hp:run><hp:run charPrIDRef="1"><hp:t>Beta</hp:t></hp:run><hp:run charPrIDRef="0"><hp:t> Gamma</hp:t></hp:run><hp:linesegarray><hp:lineseg textpos="0"/></hp:linesegarray></hp:p>'
     + '<hp:p id="2"><hp:run charPrIDRef="0"><hp:t>Stable paragraph</hp:t></hp:run><hp:linesegarray><hp:lineseg textpos="0"/></hp:linesegarray></hp:p>'
-    + '<hp:p id="3"><hp:run charPrIDRef="0"><hp:fieldBegin type="DATE" name="Date" command="DATE"/><hp:t>2026-01-01</hp:t><hp:fieldEnd/></hp:run></hp:p>'
+    + '<hp:p id="3"><hp:run charPrIDRef="0"><hp:fieldBegin type="DATE" name="Date" command="DATE"/><hp:t>2026-01-01</hp:t><hp:fieldEnd/></hp:run><hp:run charPrIDRef="0"><hp:fieldBegin type="CREATEDATE" name="CreatedDate" command="CREATEDATE"/><hp:t>2026-02-02</hp:t><hp:fieldEnd/></hp:run></hp:p>'
     + '<hp:p id="4"><hp:run charPrIDRef="0"><hp:t>ab</hp:t><hp:tab/><hp:t>cd</hp:t></hp:run></hp:p>'
     + '<hp:p id="5"><hp:run charPrIDRef="0"><hp:pic><hp:shapeComment>C:\\Users\\former\\sample.jpg</hp:shapeComment><hp:img binaryItemIDRef="image1"/></hp:pic></hp:run></hp:p>'
     + '<hp:memo author="Alex Sample" date="2026-03-05"><hp:p id="6"><hp:run charPrIDRef="0"><hp:t>Draft memo</hp:t></hp:run></hp:p></hp:memo>'
@@ -356,6 +359,10 @@ test("hwpxParser + hwpxPatcher preserve split-run styles, regenerate preview, cl
   assert.equal(document.metadata.creator, "Prev Author");
   assert.equal(document.metadata.lastModifiedBy, "Prev Editor");
   assert.equal(document.documentHistory.present, true);
+  assert.equal(document.dynamicFields.some((field) => field.fieldCode.includes("CREATEDATE")), false);
+  assert.ok(document.dynamicFields.some((field) => field.kind === "date"));
+  const createdSegment = findSegment(document, "2026-02-02");
+  assert.equal(createdSegment.runs.every((run) => run.nonPatchableKind === "field"), true);
   const media = document.media.find((item) => item.internalPath === "BinData/sample.jpg");
   assert.ok(media?.exif?.hasGps);
   assert.equal(media?.altText, "C:\\Users\\former\\sample.jpg");
@@ -524,9 +531,11 @@ test("docxParser + docxPatcher handle split runs, merged tables, FX3/FX4/FX5/FX7
   const cellA = findSegment(mergedDoc, "A");
   const cellB = findSegment(mergedDoc, "B");
   const cellE = findSegment(mergedDoc, "E");
-  assert.deepEqual([cellA.table?.row, cellA.table?.col, cellA.table?.colSpan], [1, 1, 2]);
-  assert.deepEqual([cellB.table?.row, cellB.table?.col, cellB.table?.colSpan], [1, 3, 1]);
-  assert.deepEqual([cellE.table?.row, cellE.table?.col, cellE.table?.rowCount, cellE.table?.colCount], [2, 3, 2, 3]);
+  assert.deepEqual([cellA.table?.row, cellA.table?.col, cellA.table?.colSpan], [0, 0, 2]);
+  assert.deepEqual([cellB.table?.row, cellB.table?.col, cellB.table?.colSpan], [0, 2, 1]);
+  assert.deepEqual([cellE.table?.row, cellE.table?.col, cellE.table?.rowCount, cellE.table?.colCount], [1, 2, 2, 3]);
+  assert.equal(cellA.location.ko, "표 1 · 1행 1열");
+  assert.equal(cellA.location.en, "Table 1, row 1, col 1");
 
   const splitDocx = await buildMinimalDocx({
     bodyXml: "<w:p><w:r><w:t>Hel</w:t></w:r><w:r><w:t>lo</w:t></w:r></w:p>",
@@ -637,4 +646,53 @@ test("preflight.worker import graph stays isolated from @rhwp/core and hwpParser
     }
   }
   assert.ok(visited.size > 3);
+});
+
+test("regressions: 0-based table coordinates across DOC/table parsers, HWPX CREATEDATE exclusion, and encrypted DOCX patch", async () => {
+  const docModel = {
+    body: [
+      { kind: "cell", runs: [{ text: "A1" }] },
+      { kind: "rowEnd", runs: [{ text: "B1" }] },
+      { kind: "cell", runs: [{ text: "A2" }] },
+      { kind: "rowEnd", runs: [{ text: "B2" }] },
+    ],
+  };
+  const docBytes = new Uint8Array(textToDoc(docModel));
+  const docDocument = await parseDocDocument(docBytes, "table.docx".replace(".docx", ".doc"));
+  const docA1 = findSegment(docDocument, "A1");
+  const docB2 = findSegment(docDocument, "B2");
+  assert.deepEqual([docA1.table?.row, docA1.table?.col], [0, 0]);
+  assert.deepEqual([docB2.table?.row, docB2.table?.col], [1, 1]);
+  assert.equal(docA1.location.ko, "표 1 · 1행 1열");
+  assert.equal(docA1.location.en, "Table 1, row 1, col 1");
+  assert.equal(docB2.location.ko, "표 1 · 2행 2열");
+  assert.equal(docB2.location.en, "Table 1, row 2, col 2");
+
+  const hwpxDoc = await parseHwpxDocument(await createSampleHwpx("ko"), "sample.hwpx");
+  const hwpxApproval = hwpxDoc.segments.find((segment) => segment.table?.tableNumber === 2);
+  assert.deepEqual([hwpxApproval?.table?.row, hwpxApproval?.table?.col], [0, 0]);
+  assert.equal(hwpxApproval?.location.ko, "표 2 · 1행 1열");
+  assert.equal(hwpxApproval?.location.en, "Table 2, row 1, col 1");
+  assert.equal(hwpxDoc.dynamicFields.some((field) => field.fieldCode.includes("CREATEDATE")), false);
+
+  const docxDoc = await parseDocxDocument(await createSampleDocx("ko"), "sample.docx");
+  const docxApproval = docxDoc.segments.find((segment) => segment.table?.tableNumber === 2);
+  assert.deepEqual([docxApproval?.table?.row, docxApproval?.table?.col], [0, 0]);
+
+  const plain = await createSampleDocx("ko");
+  const encrypted = new Uint8Array(officeCrypto.encrypt(Buffer.from(plain), { password: "sample-pass" }));
+  await assert.rejects(parseDocxDocument(encrypted, "encrypted.docx"), (error: unknown) => error instanceof PreflightError && error.code === "ENCRYPTED_DOCUMENT");
+  await assert.rejects(parseDocxDocument(encrypted, "encrypted.docx", { password: "wrong-pass" }), (error: unknown) => error instanceof PreflightError && error.code === "WRONG_PASSWORD");
+  const parsedEncrypted = await parseDocxDocument(encrypted, "encrypted.docx", { password: "sample-pass" });
+  const bodySegment = findSegment(parsedEncrypted, "담당자 김가상 의견입니다");
+  const start = bodySegment.text.indexOf("김가상");
+  const plan: PatchPlan = {
+    textPatches: [{ id: "enc-patch", action: "FX1", segmentId: bodySegment.id, start, end: start + 3, originalText: "김가상", replacementText: "이예시" }],
+  };
+  await assert.rejects(patchDocxDocument(encrypted, parsedEncrypted, plan), (error: unknown) => error instanceof PreflightError && error.code === "ENCRYPTED_DOCUMENT");
+  await assert.rejects(patchDocxDocument(encrypted, parsedEncrypted, plan, { password: "wrong-pass" }), (error: unknown) => error instanceof PreflightError && error.code === "WRONG_PASSWORD");
+  const patched = await patchDocxDocument(encrypted, parsedEncrypted, plan, { password: "sample-pass" });
+  assert.equal(patched.appliedTextPatchCount, 1);
+  assert.equal(patched.verification.passed, true);
+  assert.equal(patched.reparsedDocument.segments.some((segment) => segment.text.includes("담당자 이예시 의견입니다")), true);
 });

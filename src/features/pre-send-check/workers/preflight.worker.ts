@@ -103,7 +103,7 @@ scope.onmessage = async (event: MessageEvent<PreflightWorkerRequest>) => {
       const bytes = new Uint8Array(request.bytes);
       let outcome;
       if (format === "hwpx") outcome = await patchHwpxDocument(bytes, request.document, request.plan);
-      else if (format === "docx") outcome = await patchDocxDocument(bytes, request.document, request.plan);
+      else if (format === "docx") outcome = await patchDocxDocument(bytes, request.document, request.plan, request.password ? { password: request.password } : {});
       else {
         throw new PreflightError(
           "UNSUPPORTED_PATCH_FORMAT",

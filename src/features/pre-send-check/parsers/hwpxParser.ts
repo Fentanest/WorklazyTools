@@ -268,6 +268,7 @@ function fieldKindFor(code: string): { kind?: PreflightDynamicField["kind"]; non
   const upper = code.toUpperCase();
   if (upper.includes("CLICK_HERE")) return { kind: "click-here", nonPatchable: "field" };
   if (upper.includes("HYPERLINK")) return { nonPatchable: "hyperlink", linkKind: true };
+  if (upper.includes("CREATEDATE")) return { nonPatchable: "field" };
   if (upper.includes("DATE")) return { kind: "date", nonPatchable: "field" };
   if (upper.includes("TIME")) return { kind: "time", nonPatchable: "field" };
   if (upper.includes("TIME") === false && upper.includes("USER_INFO")) return { kind: "author", nonPatchable: "field" };
@@ -701,8 +702,8 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
         const tableCoordinate: TableCoordinate | undefined = cellMeta
           ? {
               tableNumber: cellMeta.table.tableNumber,
-              row: cellMeta.row + 1,
-              col: cellMeta.col + 1,
+              row: cellMeta.row,
+              col: cellMeta.col,
               rowSpan: cellMeta.rowSpan,
               colSpan: cellMeta.colSpan,
               rowCount: cellMeta.table.rowCount,

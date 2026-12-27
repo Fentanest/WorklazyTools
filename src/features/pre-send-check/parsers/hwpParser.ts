@@ -397,8 +397,8 @@ export async function parseHwpDocument(
       const tableCoordinate: TableCoordinate | undefined = cellMeta
         ? {
             tableNumber: cellMeta.table.tableNumber,
-            row: cellMeta.row + 1,
-            col: cellMeta.col + 1,
+            row: cellMeta.row,
+            col: cellMeta.col,
             rowSpan: cellMeta.rowSpan,
             colSpan: cellMeta.colSpan,
             rowCount: cellMeta.table.rowCount,

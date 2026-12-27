@@ -90,8 +90,8 @@ function bodySegments(body: LegacyWordParagraph[] | undefined): PreflightSegment
         if (!text.trim()) return;
         const table: TableCoordinate = {
           tableNumber,
-          row: rowIndex + 1,
-          col: colIndex + 1,
+          row: rowIndex,
+          col: colIndex,
           rowSpan: 1,
           colSpan: 1,
           rowCount,

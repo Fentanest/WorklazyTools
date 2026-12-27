@@ -1,5 +1,6 @@
 import type { Document as XmlDocument, Element as XmlElement, Node as XmlNode } from "@xmldom/xmldom";
 import JSZip from "jszip";
+import officeCrypto from "officecrypto-tool";
 
 import { stripImageMetadata } from "../../image-privacy/metadataStripper.ts";
 import {
@@ -20,6 +21,7 @@ import {
   parseXmlStrict,
   readZipArchive,
   serializeXml,
+  sniffPreflightFormat,
   type ZipArchiveEntry,
 } from "../parsers/formatSniffer.ts";
 import {
@@ -166,10 +168,30 @@ export async function patchDocxDocument(
   bytesInput: Uint8Array | ArrayBuffer,
   document: PreflightDocument,
   plan: PatchPlan,
+  options: { password?: string } = {},
 ): Promise<PatchOutcome> {
   const originalBytes = normalizeBytes(bytesInput);
+  let workingBytes = originalBytes;
+  let needsDecrypt = false;
+  try {
+    const sniff = await sniffPreflightFormat(originalBytes, document.fileName);
+    if (sniff.encrypted) needsDecrypt = true;
+  } catch (error) {
+    if (error instanceof PreflightError && error.code === "ENCRYPTED_DOCUMENT") needsDecrypt = true;
+    else throw error;
+  }
+  if (needsDecrypt) {
+    if (!options.password) {
+      throw new PreflightError("ENCRYPTED_DOCUMENT", localized("암호로 보호된 DOCX 문서입니다. 비밀번호를 입력해 주세요.", "This DOCX document is password-protected. Enter its password."));
+    }
+    try {
+      workingBytes = normalizeBytes(await officeCrypto.decrypt(originalBytes, { password: options.password }));
+    } catch (error) {
+      throw new PreflightError("WRONG_PASSWORD", localized("문서 비밀번호가 올바르지 않습니다.", "The document password is incorrect."), error instanceof Error ? error.message : String(error));
+    }
+  }
   for (const patch of plan.textPatches) assertValidXmlPatchValue(patch.replacementText);
-  const workingEntries: ZipArchiveEntry[] = (await readZipArchive(originalBytes)).map((entry) => ({ ...entry }));
+  const workingEntries: ZipArchiveEntry[] = (await readZipArchive(workingBytes)).map((entry) => ({ ...entry }));
   const entryMap = new Map<string, ZipArchiveEntry>();
   for (const entry of workingEntries) if (!entry.directory) entryMap.set(entry.filename, entry);
   const domCache = new Map<string, XmlDocument>();
@@ -439,7 +461,7 @@ export async function patchDocxDocument(
   const patchedBytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
   const verificationResult = await verifyPatchedArchive({
     format: "docx",
-    originalBytes,
+    originalBytes: workingBytes,
     patchedBytes,
     originalDocument: document,
     intendedModifiedPaths,
@@ -470,6 +492,7 @@ export async function patchDocx(
   bytesInput: Uint8Array | ArrayBuffer,
   document: PreflightDocument,
   plan: PatchPlan,
+  options: { password?: string } = {},
 ): Promise<PatchOutcome> {
-  return patchDocxDocument(bytesInput, document, plan);
+  return patchDocxDocument(bytesInput, document, plan, options);
 }

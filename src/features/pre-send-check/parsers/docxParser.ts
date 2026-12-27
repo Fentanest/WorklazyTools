@@ -904,8 +904,8 @@ function processParagraph(
     const tableCoordinate: TableCoordinate | undefined = cellMeta
       ? {
           tableNumber: cellMeta.table.tableNumber,
-          row: cellMeta.row + 1,
-          col: cellMeta.col + 1,
+          row: cellMeta.row,
+          col: cellMeta.col,
           rowSpan: cellMeta.rowSpan,
           colSpan: cellMeta.colSpan,
           rowCount: cellMeta.table.rowCount,
@@ -1061,17 +1061,19 @@ export async function parseDocxDocument(
   const declaredExtension = getDeclaredExtension(fileName);
   let bytes = originalBytes;
   let sniff: Awaited<ReturnType<typeof sniffPreflightFormat>> | undefined;
+  let caughtEncrypted = false;
   try {
     sniff = await sniffPreflightFormat(originalBytes, fileName);
   } catch (error) {
     if (error instanceof PreflightError && error.code === "ENCRYPTED_DOCUMENT") {
       if (!options.password) throw error;
+      caughtEncrypted = true;
       sniff = undefined;
     } else {
       throw error;
     }
   }
-  if (sniff?.encrypted) {
+  if (sniff?.encrypted || caughtEncrypted) {
     if (!options.password) {
       throw new PreflightError("ENCRYPTED_DOCUMENT", localized("암호로 보호된 DOCX 문서입니다. 비밀번호를 입력해 주세요.", "This DOCX document is password-protected. Enter its password."));
     }
