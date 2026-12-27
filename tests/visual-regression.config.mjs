@@ -20,6 +20,7 @@ export const visualRegressionConfig = Object.freeze({
         "market-calendar": "The initial year/month and the 48-hour freshness warning use the current date and Date.now().",
         "timezone-calculator": "Initial date/time, world clocks and current-time action use DateTime.now().",
         "work-calculator": "Business dates, annual-leave reference date and hire year default to today.",
+        "pre-send-check": "Default referenceDate uses today's local date.",
         "payroll-calculator": "The retirement reference date defaults to today, including before its mode is selected.",
         "pdf-editor": "Finish header/footer `{date}` token captures the batch start date.",
       }),

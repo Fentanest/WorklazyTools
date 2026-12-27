@@ -8,6 +8,7 @@ import { localizedPath } from "../i18n/languages.ts";
 import { useAppLanguage } from "../i18n/routing.tsx";
 import { useToolCatalog } from "../i18n/useToolCatalog.ts";
 import { useGuardedNavigate } from "./AppShell.tsx";
+import { trackToolOpen } from "./AnalyticsLoader";
 import { Button } from "./ui/button";
 
 export function RoutineStepperBar() {
@@ -47,6 +48,7 @@ export function RoutineStepperBar() {
                 aria-current={current ? "step" : undefined}
                 onClick={() => guardedNavigate(targetPath, () => {
                   routineSessionStore.advanceRoutineStep(index);
+                  trackToolOpen(step.toolId, "routine", language);
                   navigate(targetPath);
                 })}
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 ${current ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}

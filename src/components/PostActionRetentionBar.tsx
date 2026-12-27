@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { fileAccepts, type ReceiverId } from "../app/fileAccepts.ts";
-import { personalization, usePersonalization } from "../app/personalization.ts";
+import { personalization, toolIdForPersonalization, usePersonalization } from "../app/personalization.ts";
 import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
 import { withSiteBasePath } from "../app/siteBasePath.ts";
 import { dismissRetentionForTool, recordCompletedWork, useWorkDesk } from "../app/workDeskStore.ts";
@@ -16,6 +16,7 @@ import { useAppLanguage } from "../i18n/routing.tsx";
 import { useToolCatalog } from "../i18n/useToolCatalog.ts";
 import { escapeIcsText } from "../features/work-calculator/workIcs.ts";
 import { useGuardedNavigate, useMemoryHandoff } from "./AppShell.tsx";
+import { trackToolOpen } from "./AnalyticsLoader";
 import { AppInstallControl } from "./AppInstallControl.tsx";
 import { Button } from "./ui/button";
 
@@ -194,6 +195,7 @@ export function PostActionRetentionBar({
         guardedNavigate(documentPath, async () => {
           try {
             await openInIsolatedTool(isolatedReceiverId, outputFiles, documentPath);
+            trackToolOpen(nextStep.toolId, "retention_bar", language);
             routineSessionStore.advanceRoutineStep(stepIndex);
             return true;
           } catch {
@@ -211,13 +213,17 @@ export function PostActionRetentionBar({
           ...(outputRoles ? { roles: outputRoles } : {}),
           origin: "generated",
           source: "workdesk-routine",
-        }, { onDispatched: () => { routineSessionStore.advanceRoutineStep(stepIndex); } });
+        }, { onDispatched: () => {
+          routineSessionStore.advanceRoutineStep(stepIndex);
+          trackToolOpen(nextStep.toolId, "retention_bar", language);
+        } });
         return;
       }
     }
     const targetPath = localizedPath(language, nextStep.entryPath);
     guardedNavigate(targetPath, () => {
       routineSessionStore.advanceRoutineStep(stepIndex);
+      trackToolOpen(nextStep.toolId, "retention_bar", language);
       navigate(targetPath);
     });
   };
@@ -225,12 +231,14 @@ export function PostActionRetentionBar({
   const handleTargetHandoff = (target: RetentionNextTarget) => {
     if (!outputFiles?.length) return;
     setError(null);
+    const targetToolId = toolIdForPersonalization(stripLanguagePrefix(target.entryPath));
     const isolatedReceiverId = target.isolatedReceiverId;
     if (isolatedReceiverId) {
       const documentPath = withSiteBasePath(localizedPath(language, target.entryPath), import.meta.env.BASE_URL);
       guardedNavigate(documentPath, async () => {
         try {
           await openInIsolatedTool(isolatedReceiverId, outputFiles, documentPath);
+          if (targetToolId) trackToolOpen(targetToolId, "retention_bar", language);
           return true;
         } catch {
           showError(handoffFailedMessage());
@@ -249,7 +257,7 @@ export function PostActionRetentionBar({
         ...(target.tab ? { tab: target.tab } : {}),
         origin: "generated",
         source: "workdesk-retention",
-      });
+      }, { onDispatched: () => { if (targetToolId) trackToolOpen(targetToolId, "retention_bar", language); } });
       return;
     }
     showError(handoffFailedMessage());

@@ -20,6 +20,7 @@ import { useAppLanguage } from "../i18n/routing.tsx";
 import { useToolCatalog } from "../i18n/useToolCatalog.ts";
 import { cityName, WORLD_CITIES } from "../features/timezone-calculator/cities.ts";
 import { useGuardedNavigate } from "./AppShell.tsx";
+import { trackToolOpen } from "./AnalyticsLoader";
 import { AppInstallControl } from "./AppInstallControl.tsx";
 import { ConfirmationDialog } from "./ConfirmationDialog.tsx";
 import { Button } from "./ui/button";
@@ -166,12 +167,13 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
       : t("workdesk.drawer.profileSaveFailed" as never, { defaultValue: "Could not save the profile." }));
   };
 
-  const startRoutineById = (routineId: string, entryPath: string) => {
+  const startRoutineById = (routineId: string, toolId: string, entryPath: string) => {
     const targetPath = localizedPath(language, entryPath);
     guardedNavigate(targetPath, () => {
       const started = routineSessionStore.startRoutine(routineId, 0);
       if (started) {
         onOpenChange(false);
+        trackToolOpen(toolId, "workdesk", language);
         navigate(targetPath);
       }
     });
@@ -460,6 +462,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                         const targetPath = localizedPath(language, step.entryPath);
                         guardedNavigate(targetPath, () => {
                           onOpenChange(false);
+                          trackToolOpen(step.toolId, "workdesk", language);
                           navigate(targetPath);
                         });
                       }}>
@@ -481,7 +484,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                             : routine.name}
                         </p>
                         <div className="flex gap-1">
-                          <Button variant="default" size="xs" onClick={() => startRoutineById(routine.id, routine.steps[0].entryPath)}>
+                          <Button variant="default" size="xs" onClick={() => startRoutineById(routine.id, routine.steps[0].toolId, routine.steps[0].entryPath)}>
                             {t("workdesk.drawer.startRoutine" as never, { defaultValue: "Start" })}
                           </Button>
                           {!routine.builtIn && (

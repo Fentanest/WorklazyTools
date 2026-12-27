@@ -66,6 +66,7 @@ const migratedToolIds = new Set([
   "hwp-editor",
   "office-editor",
   "document-compare",
+  "pre-send-check",
   "pdf-compare",
   "excel-cleaner",
   "excel-merger",

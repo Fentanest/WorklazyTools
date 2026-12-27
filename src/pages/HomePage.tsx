@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppInstallControl } from "../components/AppInstallControl";
 import { useGuardedNavigate } from "../components/AppShell";
+import { trackToolOpen } from "../components/AnalyticsLoader";
 import { ToolCard } from "../components/ToolCard";
 import { GITHUB_ISSUES_URL } from "../constants/links";
 import { HomeDropzone } from "../components/HomeDropzone";
@@ -77,6 +78,7 @@ export function HomePage() {
     guardedNavigate(targetPath, () => {
       if (activeRoutineDefinition && activeRoutine) routineSessionStore.advanceRoutineStep(activeRoutine.stepIndex);
       else routineSessionStore.startRoutine(routine.id, 0);
+      trackToolOpen(step.toolId, "workdesk", language);
       navigate(targetPath);
     });
   };
@@ -129,7 +131,7 @@ export function HomePage() {
             </ul>}
           </div>
         </div>)}
-        <div className="flex h-24 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[var(--separator)] bg-card px-4 md:col-span-2" data-testid="home-workdesk-summary">
+        <div className="flex h-28 min-w-0 flex-col justify-center gap-1.5 rounded-2xl border border-[var(--separator)] bg-card px-4 sm:h-24 sm:flex-row sm:items-center sm:justify-between md:col-span-2" data-testid="home-workdesk-summary">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
             <Briefcase size={16} aria-hidden="true" />
             <strong>{t("home.workDesk.title" as never, { defaultValue: "My Work Desk" })}</strong>
