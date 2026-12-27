@@ -177,6 +177,10 @@ export function PreSendCheckPage() {
   const generationRef = useRef(0);
   const handoffGeneration = useRef(0);
   const pendingPasswordRef = useRef<{ target: "main" | "predecessor"; file: File } | null>(null);
+  const mainPasswordRef = useRef<string | undefined>(undefined);
+  const predecessorPasswordRef = useRef<string | undefined>(undefined);
+  const resolutionHistoryRef = useRef<Map<string, FindingResolution>>(new Map());
+  const effectiveFindingsRef = useRef<PreflightFinding[]>([]);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mainDocRef = useRef(mainDoc);
   mainDocRef.current = mainDoc;
@@ -236,6 +240,7 @@ export function PreSendCheckPage() {
     () => result ? filterFindingsForPreset(result.findings, rulePreset) : [],
     [result, rulePreset],
   );
+  effectiveFindingsRef.current = effectiveFindings;
   const liveGate = useMemo(
     () => result ? computePreSendGate(effectiveFindings, resolutions, { strictWarningGate: rulePreset.strictWarningGate }) : undefined,
     [result, effectiveFindings, resolutions, rulePreset.strictWarningGate],
@@ -255,7 +260,18 @@ export function PreSendCheckPage() {
       previous.resolutions = resolutions;
       return;
     }
-    const carried = carryOverResolutions(previous.findings, previous.resolutions, effectiveFindings);
+    const carried = effectiveFindings.length === 0
+      ? {}
+      : carryOverResolutions(previous.findings, previous.resolutions, effectiveFindings);
+    if (effectiveFindings.length > 0) {
+      for (const finding of effectiveFindings) {
+        if (finding.id in carried) continue;
+        const remembered = resolutionHistoryRef.current.get(finding.carryOverKey);
+        if (!remembered) continue;
+        if (finding.severity === "critical" && remembered === "confirmed") continue;
+        carried[finding.id] = remembered;
+      }
+    }
     previousInspectionRef.current = { findings: effectiveFindings, resolutions: carried };
     setResolutions(carried);
   }, [effectiveFindings, resolutions]);
@@ -306,6 +322,7 @@ export function PreSendCheckPage() {
     target: "main" | "predecessor",
     file: File,
     password?: string,
+    externalSignal?: AbortSignal,
   ): Promise<PreflightDocument | null> => {
     setError(null);
     if (file.size > PREFLIGHT_LIMITS.maxFileBytes) {
@@ -318,6 +335,11 @@ export function PreSendCheckPage() {
     const generation = ++generationRef.current;
     abortRef.current?.abort();
     const controller = new AbortController();
+    const onExternalAbort = () => controller.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) controller.abort();
+      else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
     abortRef.current = controller;
     setApplyingPatch(false);
     setBusy(true);
@@ -349,6 +371,7 @@ export function PreSendCheckPage() {
       if (target === "main") {
         mainFileRef.current = file;
         mainDocRef.current = doc;
+        mainPasswordRef.current = password;
         setMainFile(file);
         setMainDoc(doc);
         setPatchedFile(undefined);
@@ -361,6 +384,7 @@ export function PreSendCheckPage() {
       } else {
         predecessorFileRef.current = file;
         predecessorDocRef.current = doc;
+        predecessorPasswordRef.current = password;
         setPredecessorFile(file);
         setPredecessorDoc(doc);
         setPatchError(null);
@@ -372,6 +396,7 @@ export function PreSendCheckPage() {
       handleParseFailure(target, file, reason);
       return null;
     } finally {
+      externalSignal?.removeEventListener("abort", onExternalAbort);
       if (abortRef.current === controller) abortRef.current = undefined;
       if (generation === generationRef.current) setBusy(false);
     }
@@ -389,6 +414,7 @@ export function PreSendCheckPage() {
     abortRef.current?.abort();
     handoffGeneration.current++;
     pendingPasswordRef.current = null;
+    mainPasswordRef.current = undefined;
     mainFileRef.current = undefined;
     mainDocRef.current = undefined;
     setBusy(false);
@@ -413,6 +439,7 @@ export function PreSendCheckPage() {
     }
     predecessorFileRef.current = undefined;
     predecessorDocRef.current = undefined;
+    predecessorPasswordRef.current = undefined;
     setPredecessorFile(undefined);
     setPredecessorDoc(undefined);
     setError(null);
@@ -428,10 +455,14 @@ export function PreSendCheckPage() {
     const nextPredecessorFile = mainFileRef.current;
     const nextMainDoc = predecessorDocRef.current;
     const nextPredecessorDoc = mainDocRef.current;
+    const nextMainPassword = predecessorPasswordRef.current;
+    const nextPredecessorPassword = mainPasswordRef.current;
     mainFileRef.current = nextMainFile;
     predecessorFileRef.current = nextPredecessorFile;
     mainDocRef.current = nextMainDoc;
     predecessorDocRef.current = nextPredecessorDoc;
+    mainPasswordRef.current = nextMainPassword;
+    predecessorPasswordRef.current = nextPredecessorPassword;
     setMainFile(nextMainFile);
     setPredecessorFile(nextPredecessorFile);
     setMainDoc(nextMainDoc);
@@ -491,9 +522,23 @@ export function PreSendCheckPage() {
   };
 
   const handleResolutionChange = (findingId: string, resolution: FindingResolution) => {
+    const finding = effectiveFindingsRef.current.find((item) => item.id === findingId);
+    if (finding) {
+      if (resolution === "confirmed" || resolution === "ignored") {
+        if (!(finding.severity === "critical" && resolution === "confirmed")) {
+          resolutionHistoryRef.current.set(finding.carryOverKey, resolution);
+        }
+      } else if (resolution === "unresolved") {
+        resolutionHistoryRef.current.delete(finding.carryOverKey);
+      }
+    }
     setResolutions((current) => ({ ...current, [findingId]: resolution }));
   };
   const handleIgnoreGroup = (findingIds: string[]) => {
+    for (const id of findingIds) {
+      const finding = effectiveFindingsRef.current.find((item) => item.id === id);
+      if (finding) resolutionHistoryRef.current.set(finding.carryOverKey, "ignored");
+    }
     setResolutions((current) => {
       const next = { ...current };
       for (const id of findingIds) next[id] = "ignored";
@@ -506,6 +551,8 @@ export function PreSendCheckPage() {
     generationRef.current++;
     abortRef.current?.abort();
     pendingPasswordRef.current = null;
+    mainPasswordRef.current = undefined;
+    predecessorPasswordRef.current = undefined;
     mainFileRef.current = undefined;
     mainDocRef.current = undefined;
     predecessorFileRef.current = undefined;
@@ -556,14 +603,14 @@ export function PreSendCheckPage() {
         };
       }
       const accepted: File[] = [];
-      const mainParsed = mainTarget ? await parseTarget("main", mainTarget) : null;
+      const mainParsed = mainTarget ? await parseTarget("main", mainTarget, undefined, context.signal) : null;
       if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
       if (!mainParsed || !mainTarget) {
         return { status: "rejected", accepted: [], rejected: entry.files.map((file) => rejected(file, "parse")) };
       }
       accepted.push(mainTarget);
       if (predecessorTarget) {
-        const predecessorParsed = await parseTarget("predecessor", predecessorTarget);
+        const predecessorParsed = await parseTarget("predecessor", predecessorTarget, undefined, context.signal);
         if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
         if (!predecessorParsed) {
           return {
@@ -621,6 +668,7 @@ export function PreSendCheckPage() {
       const buffer = await file.arrayBuffer();
       if (generation !== generationRef.current) return;
       const outcome = await getClient().patch(doc.fileName, buffer, doc, plan, {
+        ...(mainPasswordRef.current ? { password: mainPasswordRef.current } : {}),
         signal: controller.signal,
         onProgress: (progress: PreflightWorkerProgress) => {
           if (generation !== generationRef.current) return;
@@ -647,6 +695,7 @@ export function PreSendCheckPage() {
       setDownloadedPatched(true);
       mainFileRef.current = patched;
       mainDocRef.current = outcome.reparsedDocument;
+      mainPasswordRef.current = undefined;
       setMainFile(patched);
       setMainDoc(outcome.reparsedDocument);
       setLastMetadataScrubbed(outcome.metadataScrubbedFields.length);
@@ -837,6 +886,23 @@ export function PreSendCheckPage() {
                   <Wrench size={15} />
                   {tf("toolbar.patchButton", "Patch selected items ({{count}})", { count: selectedPatchCount })}
                 </Button>
+                {mainFile && predecessorFile && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => compareHandoff.send({
+                      receiverId: "document-compare",
+                      entryPath: "/tools/document-compare",
+                      files: [predecessorFile, mainFile],
+                      roles: ["before", "after"],
+                      origin: "user-input",
+                      source: "pre-send-check",
+                    })}
+                  >
+                    <GitCompareArrows size={15} />
+                    {tf("notPatchable.compareOriginal", "Compare with original")}
+                  </Button>
+                )}
                 <label className="inline-flex items-center gap-2 text-sm font-semibold">
                   <Switch
                     checked={maskContent}

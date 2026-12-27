@@ -93,6 +93,10 @@ export function PreSendUploadSection({
     setPassword("");
   }, [passwordPrompt?.fileName, passwordPrompt?.target, passwordPrompt?.wrong]);
 
+  useEffect(() => {
+    if (predecessorFile) setPredecessorExpanded(true);
+  }, [predecessorFile]);
+
   return (
     <Card as="section" className="mb-4 gap-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -151,6 +155,29 @@ export function PreSendUploadSection({
             </Button>
           )}
         </div>
+        {!predecessorExpanded && predecessorFile && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <FileChip
+                file={predecessorFile}
+                document={predecessorDocument}
+                removeLabel={tf("upload.removePredecessor", "Remove predecessor document")}
+                onRemove={onRemovePredecessor}
+              />
+            </div>
+            {mainFile && (
+              <Button
+                variant={orderPossiblyReversed ? "default" : "outline"}
+                size="sm"
+                onClick={onSwapOrder}
+                disabled={busy}
+              >
+                <RefreshCw size={15} />
+                {tf("upload.swapOrder", "Swap documents")}
+              </Button>
+            )}
+          </div>
+        )}
         {predecessorExpanded && (
           <div className="mt-3 space-y-3">
             <p className="text-sm text-muted-foreground">
