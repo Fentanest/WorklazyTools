@@ -26,6 +26,7 @@ export const TOOL_GUIDE_KEYS = {
   "pdf-converter": "pdfConverter",
   "document-markdown": "documentMarkdown",
   "document-compare": "documentCompare",
+  "pre-send-check": "preSendCheck",
   "pdf-compare": "pdfCompare",
   "hwp-editor": "hwpEditor",
   "office-editor": "officeEditor",

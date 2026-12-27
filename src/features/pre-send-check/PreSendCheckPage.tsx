@@ -782,7 +782,7 @@ export function PreSendCheckPage() {
         eyebrow={tf("page.eyebrow", "Pre-send check")}
         title={tf("page.title", "Check a document before sending")}
         description={tf("page.description", "Find leftover names, dates, hidden text, comments and file properties before you send. Files stay in this browser tab.")}
-        intro={<ToolIntro toolId="pre-send-check" guideSlug="pre-send-check" />}
+        intro={<ToolIntro toolId="pre-send-check" guideSlug="preSendCheck" />}
       />
 
       <PreSendUploadSection
@@ -1099,7 +1099,7 @@ export function PreSendCheckPage() {
         </>
       )}
 
-      <ToolGuideWrapper slug="pre-send-check" />
+      <ToolGuideWrapper slug="preSendCheck" />
     </UtilityPage>
   );
 }

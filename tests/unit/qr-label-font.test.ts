@@ -378,6 +378,7 @@ function createQrPanelHarness(source: string) {
     let pdfPreset = "a4";
     let exporting = "";
     const t = (key) => key;
+    const onCompleted = undefined;
     const setExporting = (value) => { exporting = value; events.push(["exporting", value]); };
     const setMessage = (value) => events.push(["message", value]);
     const downloadBlob = (_blob, name) => events.push(["download", name]);
