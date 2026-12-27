@@ -70,7 +70,7 @@ function RouteFailure({ recovering }: { recovering: boolean }) {
     window.location.assign(homeHref);
   };
   const retry = () => {
-    window.location.assign(window.location.href);
+    window.location.reload();
   };
   return (
     <div className="page tool-page tool-route-loading outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" role={recovering ? "status" : "alert"} tabIndex={-1} ref={notice} data-route-error={recovering ? undefined : true} data-route-recovering={recovering ? true : undefined}>

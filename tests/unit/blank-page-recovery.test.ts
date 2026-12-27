@@ -208,20 +208,68 @@ test("StrictMode lazy rejection shows only recovery, and a late owner result can
     const errorHomeButton = buttons.find((button) => button.textContent === "recovery.goHome");
     assert.ok(retryButton && errorHomeButton);
     await React.act(async () => { retryButton.click(); });
-    assert.deepEqual(navigations.splice(0), ["https://test/en/tools/text-tools/"]);
+    assert.equal(reloads, 2);
+    assert.equal(navigations.length, 0);
     await React.act(async () => { errorHomeButton.click(); });
     assert.deepEqual(navigations.splice(0), ["/en/"]);
     adScriptPresent = true;
     location.pathname = "/en/tools/qr-studio/";
     location.href = "https://test/en/tools/qr-studio/";
     await React.act(async () => { render(React.createElement(Broken)); });
-    assert.deepEqual(navigations, ["/en/error/"]); assert.equal(reloads, 1);
+    assert.deepEqual(navigations, ["/en/error/"]); assert.equal(reloads, 2);
     location.pathname = "/en/error/";
     location.href = "https://test/en/error/";
     await React.act(async () => { render(React.createElement(Broken)); });
     assert.equal(navigations.length, 1, "D4 does not navigate again from the error route");
   } finally {
     await React.act(async () => root.unmount()); observer.disconnect(); dom.window.close();
+    globals.window = previous.window; globals.document = previous.document; globals.IS_REACT_ACT_ENVIRONMENT = previous.act;
+  }
+});
+
+test("RouteErrorBoundary Retry reloads the document on hash URLs instead of calling assign", async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: "https://test/en/tools/timezone-calculator/#tool-guide-title" });
+  const globals = globalThis as any;
+  const previous = { window: globals.window, document: globals.document, act: globals.IS_REACT_ACT_ENVIRONMENT };
+  globals.window = dom.window; globals.document = dom.window.document; globals.IS_REACT_ACT_ENVIRONMENT = true;
+  const navigations: string[] = [];
+  let reloads = 0;
+  const location = {
+    pathname: "/en/tools/timezone-calculator/",
+    search: "",
+    hash: "#tool-guide-title",
+    href: "https://test/en/tools/timezone-calculator/#tool-guide-title",
+    reload: () => reloads++,
+    assign: (path: string) => navigations.push(path),
+  };
+  const window = { location };
+  const boundary = vm.createContext({ exports: {}, React, window, document: dom.window.document, require: (name: string) => {
+    if (name === "react") return React;
+    if (name === "react-i18next") return { useTranslation: () => ({ t: (key: string) => key }) };
+    if (name === "react-router-dom") return { useLocation: () => location };
+    if (name.includes("chunkRecovery")) return { confirmToolReady: () => {}, recoverChunkError: () => false };
+    if (name.includes("memoryHandoff")) return { transferToRecovery: () => {}, getRecovery: () => null, deferErrorNavigation: () => false };
+    if (name.includes("adEligibility")) return { setAdIneligible: () => {}, hasAdScriptPresent: () => false };
+    if (name.includes("siteBasePath")) return { withSiteBasePath: (path: string) => path };
+    return { Button: "button" };
+  } });
+  vm.runInContext(compile(read("src/components/RouteErrorBoundary.tsx").replaceAll("import.meta.env.BASE_URL", '"/"')), boundary);
+  const root = createRoot(dom.window.document.getElementById("root")!, { onCaughtError: () => {} });
+  const Broken = () => { throw new Error("chunk load failed"); };
+  try {
+    await React.act(async () => {
+      root.render(React.createElement(boundary.exports.RouteErrorBoundary, null, React.createElement(Broken)));
+    });
+    assert.ok(dom.window.document.querySelector("[data-route-error]"));
+    const retryButton = [...dom.window.document.querySelectorAll<HTMLButtonElement>("[data-route-error] button")]
+      .find((button) => button.textContent === "recovery.retry");
+    assert.ok(retryButton);
+    await React.act(async () => { retryButton.click(); });
+    assert.equal(reloads, 1);
+    assert.equal(navigations.length, 0);
+  } finally {
+    await React.act(async () => root.unmount());
+    dom.window.close();
     globals.window = previous.window; globals.document = previous.document; globals.IS_REACT_ACT_ENVIRONMENT = previous.act;
   }
 });
