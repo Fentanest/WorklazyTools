@@ -754,6 +754,31 @@ test("profile auditor excludes department compounds and compound titles while ke
   }
 });
 
+test("profile auditor extracts names before suffix and particle chains while still excluding department compounds", () => {
+  const withOtherProfile = options({ profile: { name: "이영희" } });
+  for (const text of [
+    "문의: 박정국님께 연락 바랍니다",
+    "문의: 박정국씨에게 연락 바랍니다",
+    "문의: 박정국과장에게 연락 바랍니다",
+    "문의: 박정국대리에게 연락 바랍니다",
+  ]) {
+    const input = doc([seg(text)]);
+    assert.deepEqual(
+      has(auditEntityProfile(input, withOtherProfile, false), "P1").map(item => item.matchedValue),
+      ["박정국"],
+      text,
+    );
+    assert.deepEqual(extractInventory(input).names.map(item => item.value), ["박정국"], text);
+  }
+  for (const text of ["담당: 기획감사실 박정국", "담당: 정기감사팀 박정국", "담당: 전산프로그램팀 박정국"]) {
+    assert.equal(
+      has(auditEntityProfile(doc([seg(text)]), options({ profile: { name: "박정국" } }), false), "P1").length,
+      0,
+      text,
+    );
+  }
+});
+
 test("hiddenMineScanner H7 rejects non-web shortcut targets such as mailto", () => {
   const findings = auditHiddenMines(doc([], {
     links: [{

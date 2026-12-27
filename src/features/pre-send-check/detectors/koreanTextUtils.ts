@@ -322,7 +322,7 @@ export function sentenceAround(text: string, index: number): { start: number; en
 }
 
 export function namePattern(): string {
-  return `(?<![가-힣])[가-힣]{2,4}(?=\\s|$|[·/,;:)\\]\\}]|(?:${NAME_SUFFIXES})(?![가-힣]))`;
+  return `(?<![가-힣])[가-힣]{2,4}(?=\\s|$|[·/,;:)\\]\\}]|(?:${NAME_SUFFIXES})(?:께서|에게|한테|로부터|에서|으로|께|은|는|이|가|을|를|의|에|로|과|와|도|만)?(?![가-힣]))`;
 }
 
 export function isPlausiblePersonName(value: string): boolean {
