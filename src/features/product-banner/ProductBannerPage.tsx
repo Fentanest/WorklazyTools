@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { PageHeader, SectionCard } from "../../components/ui";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolIntro } from "../../components/ToolIntro";
 import { Button } from "../../components/ui/button";
 import { UtilityPage, UtilitySelect, UtilityTextarea } from "../../components/UtilitySurface";
@@ -36,6 +37,7 @@ export function ProductBannerPage() {
   const [inputMode, setInputMode] = useState<"file" | "url">("file");
   const [mode, setMode] = useState<"append" | "replace">("append");
   const [format, setFormat] = useState<"html" | "iframe">("html");
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
   const [showSample, setShowSample] = useState(false);
   const [sampleSettings, setSampleSettings] = useState(() => createDefaultSettings(language));
   const editorRef = useRef(state); editorRef.current = state;
@@ -88,12 +90,16 @@ export function ProductBannerPage() {
   async function copy(which: "html" | "iframe") {
     setFormat(which);
     if (!output.value || showSample) return;
-    try { await navigator.clipboard.writeText(output.value[which]); setMessage(text.copied); }
-    catch { setMessage(text.copyFailed); }
+    try {
+      await navigator.clipboard.writeText(output.value[which]);
+      setMessage(text.copied);
+      setCompletedKey(value => (value ?? 0) + 1);
+    } catch { setMessage(text.copyFailed); }
   }
   function save(content: string, name: string, type: string) {
     const url = URL.createObjectURL(new Blob([content], { type })), anchor = document.createElement("a");
     anchor.href = url; anchor.download = name; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 0); setMessage(text.saved);
+    setCompletedKey(value => (value ?? 0) + 1);
   }
   return <UtilityPage toolId="product-banner">
     {confirmation}
@@ -135,6 +141,7 @@ export function ProductBannerPage() {
             <FileInput disabled={busy} ref={jsonInput} type="file" accept=".json" className="hidden" aria-label={text.loadJson} onChange={(e) => { void importJson(e.target.files?.[0]); e.target.value = ""; }} />
           </div>
           {!showSample && output.value && <div className="mt-4 space-y-3 text-sm text-muted-foreground"><p>{format === "html" ? help.direct : help.frame}</p>{state.project.settings.autoHeight && <p>{help.auto}</p>}<p>{help.images}</p><p>{output.value.bytes[format].toLocaleString(language)} bytes</p>{output.value.largeOutput && <p>{help.large}</p>}<UtilityTextarea aria-label={text.export} readOnly value={output.value[format]} className="h-40" onFocus={(e) => e.target.select()} /></div>}
+          {completedKey !== null && <PostActionRetentionBar toolId="product-banner" completedKey={completedKey} />}
         </SectionCard>
         </div>
       </div>

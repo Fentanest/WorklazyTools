@@ -6,6 +6,7 @@ import type { SqlLanguage } from "sql-formatter";
 
 import { FileInput } from "../../components/FileDropProvider";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -65,6 +66,7 @@ export function TextFormatterPage() {
   const [busy, setBusy] = useState(false);
   const [treeForcedOpen, setTreeForcedOpen] = useState(false);
   const [shortcut, setShortcut] = useState("Ctrl + Enter");
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
   const [initializationError, setInitializationError] = useState<unknown>();
   const workerRef = useRef<Worker | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -123,6 +125,7 @@ export function TextFormatterPage() {
     anchor.download = `worklazy.${extension}`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setCompletedKey(value => (value ?? 0) + 1);
   };
 
   const jumpToError = () => {
@@ -270,11 +273,12 @@ export function TextFormatterPage() {
         <UtilitySectionCard title={t("features:formatter.result")} description={error ? t("features:formatter.syntaxError") : t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0">
           <UtilityTextarea data-testid="formatter-output" className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} aria-label={t("features:formatter.result")} aria-invalid={Boolean(error)} readOnly value={error?.message || output} placeholder={t("features:formatter.resultPlaceholder")} />
           <div className="mt-[11px] flex min-h-[38px] flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold" disabled={!output || Boolean(error)} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /> {t("common:actions.copy")}</Button>
+            <Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold" disabled={!output || Boolean(error)} onClick={() => void navigator.clipboard.writeText(output).then(() => setCompletedKey(value => (value ?? 0) + 1))}><Copy size={16} /> {t("common:actions.copy")}</Button>
             <Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold" disabled={!output || Boolean(error)} onClick={() => download(kind)}><Download size={16} /> {t("features:formatter.saveExt", { ext: `.${kind}` })}</Button>
           </div>
         </UtilitySectionCard>
       </div>
+      {completedKey !== null && <PostActionRetentionBar toolId="text-formatter" completedKey={completedKey} />}
       <div className="mt-[11px] flex flex-wrap items-center gap-2" data-testid="formatter-actions">
         <PrimaryButton accent="violet" loading={busy} disabled={!input} onClick={() => execute("pretty")}><WandSparkles size={18} /> {t("features:formatter.pretty")}</PrimaryButton>
         <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input || busy} onClick={() => execute("minify")}><Minimize2 size={17} /> {t("features:formatter.minify")}</Button>

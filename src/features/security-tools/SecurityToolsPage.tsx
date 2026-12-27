@@ -2,6 +2,7 @@ import { Copy, Download, KeyRound, RefreshCw, Shield, ShieldCheck } from "lucide
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolIntro } from "../../components/ToolIntro";
 import { PageHeader, PrimaryButton, SegmentedControl, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -43,6 +44,7 @@ export function SecurityToolsPage() {
   const [passwords, setPasswords] = useState<string[]>([]);
   const [feedback, setFeedback] = useState("");
   const [copied, setCopied] = useState(false);
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
   const copyTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => { if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current); }, []);
 
@@ -78,10 +80,13 @@ export function SecurityToolsPage() {
     return t("security.time.years", { count: Math.round(seconds / (365 * 24 * 60 * 60)) });
   };
 
+  const markCompleted = () => setCompletedKey(value => (value ?? 0) + 1);
+
   const copyPassword = async () => {
     try {
       await navigator.clipboard.writeText(password);
       setCopied(true);
+      markCompleted();
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = window.setTimeout(() => setCopied(false), 1_500);
     } catch {
@@ -93,6 +98,7 @@ export function SecurityToolsPage() {
     try {
       await navigator.clipboard.writeText(passwords.join("\n"));
       setFeedback(t("security.bulkCopied", { count: passwords.length }));
+      markCompleted();
     } catch {
       setFeedback(t("security.copyFailed"));
     }
@@ -109,6 +115,7 @@ export function SecurityToolsPage() {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
     setFeedback(t("security.bulkSaved", { count: passwords.length }));
+    markCompleted();
   };
 
   const meterColors = ["bg-red-500", "bg-red-500", "bg-amber-500", "bg-green-600", "bg-blue-600"];
@@ -168,6 +175,7 @@ export function SecurityToolsPage() {
         </div>
       </div>}
       <p className="mt-2 min-h-[20px] text-[13px] font-bold text-green-700 dark:text-green-300" role="status" aria-live="polite">{feedback}</p>
+      {completedKey !== null && <PostActionRetentionBar toolId="security-tools" completedKey={completedKey} />}
     </UtilitySectionCard>
     <UtilitySectionCard title={t("security.analysisTitle")} description={t("security.analysisDescription")}>
       <div className="flex items-center justify-between gap-3" role="meter" aria-valuemin={0} aria-valuemax={4} aria-valuenow={strength.score} aria-valuetext={strengthLevels[strength.score]} data-testid="password-strength"><div className="grid flex-1 grid-cols-5 gap-1.5">{[0, 1, 2, 3, 4].map((score) => <i className={`h-[7px] rounded-full ${score <= strength.score ? meterColors[strength.score] : "bg-muted"}`} key={score} />)}</div><strong className="min-w-[70px] text-right text-sm">{strengthLevels[strength.score]}</strong></div>

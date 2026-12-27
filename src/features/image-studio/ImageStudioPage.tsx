@@ -8,6 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityNotice, UtilityPage } from "../../components/UtilitySurface";
@@ -58,6 +59,11 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
   const [editorDirty, setEditorDirty] = useState(false);
   const [otherDirty, setOtherDirty] = useState<Record<string, boolean>>({});
   const [resultReset, setResultReset] = useState(0);
+  const [completedKey, setCompletedKey] = useState<string | null>(null);
+  useEffect(() => { setCompletedKey(null); }, [tab, resultReset]);
+  useEffect(() => {
+    if (tab !== "editor" && progress.status === "success") setCompletedKey(`${tab}:${resultReset}`);
+  }, [tab, progress.status, resultReset]);
   const [batchQueue, setBatchQueue] = useState<{ inputFiles: File[]; handoffFiles: File[] }>({ inputFiles: [], handoffFiles: [] });
   const batchQueueRef = useRef(batchQueue);
   const [batchNotice, setBatchNotice] = useState<"added" | "limit" | undefined>();
@@ -202,6 +208,7 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
       </div>
       <OperationProgress {...progress} accent="sky" title={t("image.log")} />
       {progress.status === "running" && <div className="mt-2 flex justify-end"><Button className="rounded-xl" variant="secondary" type="button" onClick={() => activeController.current?.abort()}>{t("image.cancel")}</Button></div>}
+      {completedKey && <PostActionRetentionBar toolId="image-studio" completedKey={completedKey} />}
 
       <ToolGuideWrapper slug="image" />
     </UtilityPage>

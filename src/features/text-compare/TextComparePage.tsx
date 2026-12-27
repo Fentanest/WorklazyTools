@@ -4,6 +4,7 @@ import { TextReportPanel } from "../comparison-report/ToolReportPanels.tsx";
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PageHeader } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -37,7 +38,7 @@ export function TextComparePage() {
   const current=useRef(state);current.current=state;
   const sources=state.sources??{};
   const [inputEncoding,setInputEncoding]=useState<TextEncoding|"auto">("auto"),[focusId,setFocusId]=useState<string>(),[focusRequest,setFocusRequest]=useState(0),[display,setDisplay]=useState<TextDisplayStyle>({palette:"standard",bold:false,underline:true,syntax:"plain"});
-  const [encoding,setEncoding]=useState<TextEncoding|"original">("original"),[bom,setBom]=useState(false),[result,setResult]=useState<TextResult>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [encoding,setEncoding]=useState<TextEncoding|"original">("original"),[bom,setBom]=useState(false),[result,setResult]=useState<TextResult>(),[busy,setBusy]=useState(false),[error,setError]=useState(""),[completedKey,setCompletedKey]=useState<string|null>(null);
   const [live,setLive]=useState(false),[composing,setComposing]=useState(false),[unified,setUnified]=useState(false),[wrap,setWrap]=useState(true),[fold,setFold]=useState(true),[search,setSearch]=useState(""),[rules,setRules]=useState("");
   const [action,setAction]=useState<TextTransform>("trim"),[target,setTarget]=useState<"left"|"right"|"both">("both");
   const [dragOver,setDragOver]=useState<Partial<Record<"left"|"right",boolean>>>({});
@@ -77,7 +78,7 @@ export function TextComparePage() {
       throw reason;
     }
     setError("");
-    const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download=`comparison-${side}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download=`comparison-${side}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setCompletedKey(`${side}:${state.revision}`);
   };
   const navigate=(direction:number)=>{if(!result)return;const changes=result.rows.filter(row=>!["equal","ignored"].includes(row.kind));if(!changes.length)return;const index=changes.findIndex(row=>row.id===focusId);setSearch("");setFocusId(changes[index<0?(direction>0?0:changes.length-1):(index+direction+changes.length)%changes.length].id);setFocusRequest(value=>value+1);};
   const setOption=(key:keyof TextOptions,value:unknown)=>change({options:{...current.current.options,[key]:value}});
@@ -134,7 +135,7 @@ export function TextComparePage() {
   const travel=(direction:"undo"|"redo")=>{const next=history.current[direction](state);if(next){setRules(next.options.ignoreRules.join("\n"));change(next,false);}};
   const reset=()=>{
     history.current.clear();originalFiles.current.clear();intents.current={};resultRef.current=undefined;displayedRef.current=undefined;setResult(undefined);
-    setLive(false);setComposing(false);setRules("");setSearch("");setFocusId(undefined);setInputEncoding("auto");setEncoding("original");setBom(false);setAction("trim");setTarget("both");setUnified(false);setWrap(true);setFold(true);setDisplay({palette:"standard",bold:false,underline:true,syntax:"plain"});setError("");
+    setLive(false);setComposing(false);setRules("");setSearch("");setFocusId(undefined);setInputEncoding("auto");setEncoding("original");setBom(false);setAction("trim");setTarget("both");setUnified(false);setWrap(true);setFold(true);setDisplay({palette:"standard",bold:false,underline:true,syntax:"plain"});setError("");setCompletedKey(null);
     change({left:"",right:"",sources:{},options:structuredClone(DEFAULT_TEXT_OPTIONS)},false);
   };
   const handoffEpoch=useRef(0);
@@ -218,6 +219,7 @@ export function TextComparePage() {
       <TextDiffView onDisplayedRows={onDisplayedRows} focusRequest={focusRequest} focusId={focusId} display={display} result={result} unified={unified} wrap={wrap} fold={fold} search={search} stale={result.revision!==state.revision} t={tr} onMerge={(id,side)=>{try{change(mergeRow(state,result,id,side));void compare();}catch{setError(tr("stale"));}}}/>
     </UtilitySectionCard>}
     {result&&<TextReportPanel result={result} source={state} language={i18n.resolvedLanguage?.startsWith("ko")?"ko":"en"} getDisplayedIds={()=>displayedRef.current?.result===result?displayedRef.current.ids:undefined} isCurrent={()=>resultRef.current===result&&resultRun.current===generation.current&&!compareActive.current&&current.current.revision===result.revision}/>}
+    {completedKey&&<PostActionRetentionBar toolId="text-compare" completedKey={completedKey} />}
     <ToolGuideWrapper slug="textCompare"/>
   </UtilityPage>;
 }

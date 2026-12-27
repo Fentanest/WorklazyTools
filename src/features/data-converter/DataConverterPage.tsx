@@ -3,6 +3,7 @@ import { Copy, Download, Send, Table2 } from "lucide-react";
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PageHeader, PrimaryButton } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -62,6 +63,7 @@ export function DataConverterPage() {
   const [hiddenColumns, setHiddenColumns] = useState<Set<number>>(() => new Set());
   const [sort, setSort] = useState<SortState>({ column: null, direction: null });
   const [converted, setConverted] = useState(false);
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
   const [xlsxBytes, setXlsxBytes] = useState<Uint8Array | null>(null);
   const [tsvDetected, setTsvDetected] = useState(false);
   const [shortcut, setShortcut] = useState("Ctrl + Enter");
@@ -519,6 +521,7 @@ export function DataConverterPage() {
     anchor.download = spec.fileName;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
+    setCompletedKey(value => (value ?? 0) + 1);
   };
 
   const sendFormatter = () => {
@@ -619,11 +622,12 @@ export function DataConverterPage() {
       <UtilitySectionCard title={t("features:converter.result")} description={error || summary} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0">
         <UtilityTextarea className={`${pairedEditorClassName} font-mono text-sm [tab-size:2]`} data-testid="data-converter-output" aria-label={t("features:converter.result")} aria-invalid={Boolean(error)} spellCheck={false} readOnly value={error || output || (xlsxBytes ? t("features:converter.xlsxReady") : "")} />
         <div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2">
-          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canCopy} onClick={() => void navigator.clipboard.writeText(output)}><Copy size={16} /> {t("features:converter.copy")}</Button>
+          <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canCopy} onClick={() => void navigator.clipboard.writeText(output).then(() => setCompletedKey(value => (value ?? 0) + 1))}><Copy size={16} /> {t("features:converter.copy")}</Button>
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!canSave} onClick={download}><Download size={16} /> {t("features:converter.save")}</Button>
         </div>
       </UtilitySectionCard>
     </div>
+    {completedKey !== null && <PostActionRetentionBar toolId="data-converter" completedKey={completedKey} />}
     <div className="mt-[11px] flex flex-wrap items-center gap-2">
       <div className="w-[220px] max-w-full shrink-0"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={convert}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
       <span className="text-[13px] font-medium text-muted-foreground">{t("features:converter.shortcutHint", { shortcut })}</span>
