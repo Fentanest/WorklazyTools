@@ -894,6 +894,96 @@ try {
     }
   });
 
+  await test("3-19. 비-가리기 격리 화면(PDF 변환·xls 보존·문서 비교 원본 쪽 보기)에서 KO → EN 전환 시 확인 창 없이 파일과 결과가 유지됨", async () => {
+    {
+      const { context, page, external, errors } = await setup();
+      try {
+        await page.goto(`${server.url}/ko/tools/pdf-converter/document-to-pdf/`, { waitUntil: "networkidle" });
+        await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+          && window.crossOriginIsolated === true);
+        await uploadIsolatedSampleDocx(page);
+        await page.evaluate(() => { window.__sameDocToken = "pdf-doc"; });
+        await page.locator('[data-ui-component="language-switcher"]:visible').selectOption("en");
+        await page.waitForURL(/\/en\/tools\/pdf-converter\/document-to-pdf\/?$/);
+        assert.equal(await page.locator('[data-testid="unsaved-work-dialog"][open]').count(), 0);
+        assert.equal(await page.evaluate(() => window.__sameDocToken), "pdf-doc");
+        assert.equal(await page.locator('[data-ui-component="file-list"] strong').count(), 1);
+        assert.equal(await page.locator('[data-ui-component="file-list"] strong').innerText(), "sample.docx");
+        assertClean({ external, errors });
+      } finally {
+        await context.close();
+      }
+    }
+
+    {
+      const { context, page, external, errors } = await setup();
+      try {
+        await page.goto(`${server.url}/ko/tools/excel-merger/xls-preserve/`, { waitUntil: "networkidle" });
+        await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-excel-preserve-isolation"]'))
+          && window.crossOriginIsolated === true);
+        const xls = await fs.readFile(new URL("./fixtures/document-converters/sample.xls", import.meta.url));
+        await page.locator('[data-testid="excel-merger-page"] input[type="file"]').first().setInputFiles({
+          name: "sample.xls",
+          mimeType: "application/vnd.ms-excel",
+          buffer: xls,
+        });
+        await page.locator('[data-testid="excel-file-status"][data-state="ready"], [data-testid="excel-file-status"][data-state="degradedLegacy"]').first().waitFor({ timeout: 240_000 });
+        await page.evaluate(() => { window.__sameDocToken = "xls-doc"; });
+        await page.locator('[data-ui-component="language-switcher"]:visible').selectOption("en");
+        await page.waitForURL(/\/en\/tools\/excel-merger\/xls-preserve\/?$/);
+        assert.equal(await page.locator('[data-testid="unsaved-work-dialog"][open]').count(), 0);
+        assert.equal(await page.evaluate(() => window.__sameDocToken), "xls-doc");
+        assert.equal(await page.locator('[data-testid="excel-file-item"]').count(), 1);
+        assert.equal(await page.locator('[data-testid="excel-file-meta"] strong').innerText(), "sample.xls");
+        assertClean({ external, errors });
+      } finally {
+        await context.close();
+      }
+    }
+
+    {
+      const { context, page, external, errors } = await setup();
+      try {
+        await page.goto(`${server.url}/ko/tools/document-compare/`, { waitUntil: "networkidle" });
+        const sample = await fs.readFile(new URL("./fixtures/document-converters/sample.docx", import.meta.url));
+        const rich = await fs.readFile(new URL("./fixtures/document-converters/rich.docx", import.meta.url));
+        await page.locator("[data-document-file-column='before'] input[type='file']").setInputFiles({
+          name: "sample.docx",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          buffer: sample,
+        });
+        await page.locator("[data-document-file-column='after'] input[type='file']").setInputFiles({
+          name: "rich.docx",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          buffer: rich,
+        });
+        await page.locator('[data-testid="document-action-bar"] [data-ui-component="primary-button"]').click();
+        const resultCard = page.getByTestId("document-result-card").first();
+        await resultCard.waitFor({ state: "visible", timeout: 120_000 });
+        await page.getByTestId("document-view-result").click();
+        await page.waitForFunction(() => location.pathname.endsWith("/tools/document-compare/results/1")
+          && document.querySelector('[data-testid="document-result-view"]'));
+        await page.getByTestId("document-view-mode").getByRole("button", { name: "원본 쪽 보기", exact: true }).click();
+        await page.waitForFunction(() => location.pathname === "/ko/tools/document-compare/page-view/"
+          && location.search === "?pair=1"
+          && window.crossOriginIsolated === true
+          && Boolean(document.querySelector('[data-testid="document-result-view"]')));
+        await page.evaluate(() => { window.__sameDocToken = "compare-doc"; });
+        await page.locator('[data-ui-component="language-switcher"]:visible').selectOption("en");
+        await page.waitForFunction(() => location.pathname.replace(/\/+$/, "") === "/en/tools/document-compare/page-view"
+          && location.search === "?pair=1");
+        assert.equal(await page.locator('[data-testid="unsaved-work-dialog"][open]').count(), 0);
+        assert.equal(await page.evaluate(() => window.__sameDocToken), "compare-doc");
+        assert.equal(await page.getByTestId("document-expired-result").count(), 0);
+        assert.equal((await page.locator("body").innerText()).includes("This comparison result is no longer available"), false);
+        assert.equal(await page.getByTestId("document-result-view").isVisible(), true);
+        assertClean({ external, errors });
+      } finally {
+        await context.close();
+      }
+    }
+  });
+
   await test("4. 규칙 공유 링크 쿼리 즉시 제거 · 깨진 코드 폴백 · 혼합 쿼리 보존", async () => {
     const { context, page, external, errors } = await setup();
     try {

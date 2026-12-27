@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { setAdIneligible } from "../app/adEligibility";
 import { holdAutoReload, release } from "../app/chunkRecovery";
-import { crossesIsolationBoundary, isRedactorDocument, isRedactorPath, navigateAcrossIsolation } from "../app/redactorIsolation";
+import { isRedactorDocument, isRedactorPath, navigateAcrossIsolation } from "../app/redactorIsolation";
 import { withSiteBasePath } from "../app/siteBasePath";
 import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
 import { localizedPath, storeLanguage, stripLanguagePrefix, type AppLanguage } from "../i18n/languages";
@@ -81,9 +81,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
     const destination = localizedPath(nextLanguage, currentPath);
     const targetUrl = `${destination}${location.search}${location.hash}`;
     const targetHref = `${withSiteBasePath(destination, import.meta.env.BASE_URL)}${location.search}${location.hash}`;
-    const crossesIsolation = isRedactorDocument() || isRedactorPath(location.pathname)
-      || (import.meta.env.PROD && crossesIsolationBoundary(location.pathname, destination));
-    if (crossesIsolation) {
+    if (isRedactorDocument() || isRedactorPath(location.pathname)) {
       guardedNavigate(destination, (isolationMode) => {
         storeLanguage(nextLanguage);
         navigateAcrossIsolation(targetHref, isolationMode ?? "assign", {
