@@ -203,22 +203,22 @@ export function auditDraftDebris(document: PreflightDocument, options: Preflight
     });
   }
 
-  if (debrisEnabled) {
-    for (const field of document.dynamicFields) {
-      if (!field.isUnfilledPlaceholder) continue;
-      push({
-        ruleId: "X2",
-        category: "draft",
-        severity: "critical",
-        title: bi("미입력 누름틀", "Unfilled content control"),
-        message: bi(`입력 칸이 비어 있거나 안내문이 그대로입니다: ${field.guideText ?? field.fieldCode}`,
-          `An input control is empty or still shows guide text: ${field.guideText ?? field.fieldCode}`),
-        recommendation: bi("누름틀에 실제 내용을 입력하세요", "Fill in the content control"),
-        location: field.location,
-        matchedValue: field.guideText ?? field.fieldCode,
-      });
-    }
+  for (const field of document.dynamicFields) {
+    if (!field.isUnfilledPlaceholder) continue;
+    push({
+      ruleId: "X2",
+      category: "draft",
+      severity: "critical",
+      title: bi("미입력 누름틀", "Unfilled content control"),
+      message: bi(`입력 칸이 비어 있거나 안내문이 그대로입니다: ${field.guideText ?? field.fieldCode}`,
+        `An input control is empty or still shows guide text: ${field.guideText ?? field.fieldCode}`),
+      recommendation: bi("누름틀에 실제 내용을 입력하세요", "Fill in the content control"),
+      location: field.location,
+      matchedValue: field.guideText ?? field.fieldCode,
+    });
+  }
 
+  if (debrisEnabled) {
     if (x3Hits.length >= 10) {
       push({
         ruleId: "X3",

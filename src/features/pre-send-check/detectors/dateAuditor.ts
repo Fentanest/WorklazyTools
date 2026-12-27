@@ -109,6 +109,17 @@ function weekdayLabel(index: number, language: PreflightLanguage): string {
   return language === "en" ? en[index] : ko[index];
 }
 
+function weekdayReplacement(raw: string, index: number): string {
+  const koShort = ["일", "월", "화", "수", "목", "금", "토"][index];
+  const enShort = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][index];
+  const enFull = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][index];
+  if (new Set(["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"]).has(raw)) return `${koShort}요일`;
+  if (new Set(["일", "월", "화", "수", "목", "금", "토"]).has(raw)) return koShort;
+  const enFullNames = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  if (enFullNames.includes(raw.toLowerCase())) return enFull;
+  return enShort;
+}
+
 function nearestYear(month: number, day: number, refDate: string): number | undefined {
   const refOrdinal = dateOrdinal(refDate);
   const refYear = Number(refDate.slice(0, 4));
@@ -226,9 +237,10 @@ function diagnosticForPriorYear(iso: string | undefined, expectedWeekday: number
   const priorIso = `${year - 1}-${iso.slice(5)}`;
   if (!validCalendar(year - 1, Number(iso.slice(5, 7)), Number(iso.slice(8, 10)))) return undefined;
   if (weekday(dateOrdinal(priorIso)) !== expectedWeekday) return undefined;
-  return language === "en"
-    ? { ko: "", en: `Matches ${year - 1}'s calendar weekday` }
-    : { ko: `작년(${year - 1}년) 달력의 요일입니다`, en: `Matches ${year - 1}'s calendar weekday` };
+  return {
+    ko: `작년(${year - 1}년) 달력의 요일입니다`,
+    en: `Matches ${year - 1}'s calendar weekday`,
+  };
 }
 
 export function auditDates(document: PreflightDocument, options: PreflightOptions): Finding[] {
@@ -310,7 +322,8 @@ export function auditDates(document: PreflightDocument, options: PreflightOption
               `Change the weekday to (${correct}) or check the date`,
             ),
             location, zone: segment.zone, matchedValue: mention.raw.trim(), snippet,
-            patch: makePatchSuggestion(segment, mention.weekday.start, mention.weekday.end, `(${correct})`, "FX2", false),
+            patch: makePatchSuggestion(segment, mention.weekday.start, mention.weekday.end,
+              weekdayReplacement(mention.weekday.raw, actual), "FX2", false),
             meta: { mismatch: true },
           });
         }
@@ -347,7 +360,7 @@ export function auditDates(document: PreflightDocument, options: PreflightOption
         });
       }
 
-      if (pastDatesEnabled && holidayEnabled && koreanDoc && mention.iso &&
+      if (holidayEnabled && koreanDoc && mention.iso &&
         SCHEDULE_CONTEXT_RE.test(sentence.text)) {
         const dayOfWeek = weekday(dateOrdinal(mention.iso));
         const holiday = holidayName(mention.iso, language, profile?.companyHolidays ?? []);
@@ -557,20 +570,6 @@ export function auditDates(document: PreflightDocument, options: PreflightOption
         occurrenceCount: totalDates,
       });
     }
-  }
-
-  if (holidayEnabled && !pastDatesEnabled && koreanDoc) {
-    const first = dateSegments[0];
-    push({
-      ruleId: "D9",
-      category: "date",
-      severity: "warning",
-      title: bi("공휴일 자료 기준", "Holiday data basis"),
-      message: buildHolidayNotice(language),
-      recommendation: bi("일정 날짜를 확인하세요", "Check schedule dates"),
-      location: first?.location ?? bi("문서 전체", "Whole document"),
-      matchedValue: HOLIDAY_CHECKED_AT,
-    });
   }
 
   return findings;

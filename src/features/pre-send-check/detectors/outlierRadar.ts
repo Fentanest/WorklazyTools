@@ -100,7 +100,7 @@ export function auditOutliers(document: PreflightDocument, options: PreflightOpt
     const [topYear, topCount] = sortedYears[0];
     const total = counted.length;
     const others = sortedYears.slice(1);
-    if (total >= 5 && topCount / total >= 0.75 &&
+    if (total >= 5 && topCount / total >= 0.75 && others.length > 0 &&
       others.every(([, count]) => count <= 2 && count / total <= 0.2)) {
       const evidence = sortedYears.slice(0, 5)
         .map(([year, count]) => language === "en" ? `${year}: ${count}` : `${year}년 ${count}회`)
@@ -114,9 +114,9 @@ export function auditOutliers(document: PreflightDocument, options: PreflightOpt
           `${topCount} of ${total} year mentions are ${topYear} — ${evidence}`),
         recommendation: bi("옛 연도가 남아 있는지 확인하세요", "Check for leftover old-year mentions"),
         location: hits.find(hit => hit.year === topYear && !hit.citation && !hit.series)?.segment.location ?? bi("문서 전체", "Whole document"),
-        matchedValue: String(topYear),
+        matchedValue: others.map(([year]) => String(year)).join(", "),
         occurrenceCount: total,
-        meta: { topYear, topCount, otherCount: total - topCount },
+        meta: { topYear, topCount, otherCount: total - topCount, otherYears: others.map(([year]) => String(year)).join(",") },
       });
     }
   }

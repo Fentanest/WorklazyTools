@@ -22,7 +22,7 @@ const OPTIONAL_RULE_IDS: Record<keyof PreflightRuleToggles, readonly string[]> =
   checkProfile: ["P1", "P2", "P3", "P4", "P5"],
   checkPredecessor: ["U1", "U2", "U3", "U4", "U5", "U6"],
   checkTableSum: ["U7"],
-  checkPastDates: ["D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13"],
+  checkPastDates: ["D6", "D7", "D8", "D10", "D11", "D12", "D13"],
   checkKoreanHolidays: ["D9"],
   checkOutliers: ["O1", "O2", "O3", "O4", "O5"],
   checkHiddenMetadata: ["H2", "H3", "H4", "H5", "H6", "H8", "H9", "H10", "H11", "H12", "H13", "H15", "H16"],
@@ -171,8 +171,7 @@ export function runPreflightAudit(
       carryOverKey: finding.carryOverKey || makeCarryOverKey(finding.ruleId, finding.matchedValue, finding.zone),
     }));
 
-  const holidayEnabled = !ruleTogglesFor(effectiveOptions).isDisabled("checkKoreanHolidays") &&
-    !ruleTogglesFor(effectiveOptions).isDisabled("checkPastDates");
+  const holidayEnabled = !ruleTogglesFor(effectiveOptions).isDisabled("checkKoreanHolidays");
 
   return {
     document,

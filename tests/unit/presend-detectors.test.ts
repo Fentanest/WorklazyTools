@@ -216,7 +216,7 @@ test("entityProfileAuditor detects P1-P5, excludes recipients, elevates old valu
 
 test("outlierRadar applies O1 thresholds and excludes time-series years", () => {
   const texts = Array.from({ length: 41 }, () => "2026년 보고")
-    .concat(Array.from({ length: 2 }, () => "2025년 참고"));
+    .concat(Array.from({ length: 2 }, () => "2025년 검토"));
   const tableSeries = [2023, 2024, 2025, 2026, 2027, 2028].map((year, col) =>
     seg(String(year), { table: { tableNumber: 2, row: 0, col, rowSpan: 1, colSpan: 1 } }));
   const findings = auditOutliers(doc([...texts.map(text => seg(text)), ...tableSeries]), options());
@@ -495,4 +495,86 @@ test("runPreflightAudit and all exports emit zero Hangul in English and respect 
   assert.ok(ics.includes("https://worklazy.example/tools/pre-send-check"));
   assert.equal(ics.includes("?preset"), false);
   assert.equal(HANGUL_RE.test(ics), false);
+});
+
+test("review regression 1: FX2 weekday patch preserves the original token shape without adding parentheses", () => {
+  const shortKo = seg("2026. 12. 27.(토)");
+  const d2 = auditDates(doc([shortKo]), options()).find(item => item.ruleId === "D2")!;
+  assert.equal(d2.patch?.action, "FX2");
+  assert.equal(shortKo.text.slice(d2.patch!.start!, d2.patch!.end!), "토");
+  assert.equal(d2.patch?.replacementText, "일");
+  assert.equal(shortKo.text.slice(0, d2.patch!.start!) + d2.patch!.replacementText + shortKo.text.slice(d2.patch!.end!), "2026. 12. 27.(일)");
+
+  const fullKo = seg("2026. 12. 27.(토요일)");
+  const fullFinding = auditDates(doc([fullKo]), options()).find(item => item.ruleId === "D2")!;
+  assert.equal(fullFinding.patch?.originalText, "토요일");
+  assert.equal(fullFinding.patch?.replacementText, "일요일");
+  assert.equal(fullKo.text.slice(0, fullFinding.patch!.start!) + fullFinding.patch!.replacementText + fullKo.text.slice(fullFinding.patch!.end!), "2026. 12. 27.(일요일)");
+
+  const shortEn = seg("Mon, Dec 27, 2026");
+  const shortEnFinding = auditDates(doc([shortEn]), options({ language: "en" })).find(item => item.ruleId === "D2")!;
+  assert.equal(shortEnFinding.patch?.originalText, "Mon");
+  assert.equal(shortEnFinding.patch?.replacementText, "Sun");
+  const fullEn = seg("Monday, Dec 27, 2026");
+  const fullEnFinding = auditDates(doc([fullEn]), options({ language: "en" })).find(item => item.ruleId === "D2")!;
+  assert.equal(fullEnFinding.patch?.originalText, "Monday");
+  assert.equal(fullEnFinding.patch?.replacementText, "Sunday");
+});
+
+test("review regression 2: D9 follows checkKoreanHolidays only and never emits a holiday notice warning without a schedule", () => {
+  const weekendSchedule = doc([seg("회의 일시: 2026. 3. 8.(일) 14:00")]);
+  const withHoliday = runPreflightAudit(weekendSchedule, options({ rules: { checkPastDates: false, checkKoreanHolidays: true } }));
+  assert.equal(has(withHoliday.findings, "D9", "warning").length, 1);
+  assert.ok(withHoliday.holidayNotice?.en.includes(HOLIDAY_CHECKED_AT));
+
+  const withoutHoliday = runPreflightAudit(weekendSchedule, options({ rules: { checkKoreanHolidays: false } }));
+  assert.equal(has(withoutHoliday.findings, "D9").length, 0);
+  assert.equal(withoutHoliday.holidayNotice, undefined);
+
+  const ordinary = runPreflightAudit(doc([seg("2026. 3. 2. 업무 보고")]),
+    options({ rules: { checkPastDates: false, checkKoreanHolidays: true } }));
+  assert.equal(has(ordinary.findings, "D9").length, 0);
+
+  const englishD2 = auditDates(doc([seg("2026. 12. 27.(토)")]), options({ language: "en" }))
+    .find(item => item.ruleId === "D2")!;
+  assert.ok(englishD2.message.ko.length > 0 && englishD2.message.en.length > 0);
+  const predecessor = doc([seg("본문 A")]);
+  const comparison = auditPredecessorDiff(doc([seg("본문 B")]), predecessor, options({ language: "en" })).comparison;
+  assert.ok(comparison.summaryText.ko.length > 0 && comparison.summaryText.en.length > 0);
+});
+
+test("review regression 3: X2 stays on as an objective error when checkDraftDebris is off", () => {
+  const document = doc([seg("TBD")], {
+    dynamicFields: [{ kind: "content-control", fieldCode: "FIELD", guideText: "입력", isUnfilledPlaceholder: true, zone: "body", location: bi("누름틀", "Control") }],
+  });
+  const result = runPreflightAudit(document, options({ rules: { checkDraftDebris: false } }));
+  assert.equal(has(result.findings, "X2", "critical").length, 1);
+  assert.equal(has(result.findings, "X1", "critical").length, 1);
+  assert.ok(result.disabledRules.includes("X3"));
+  assert.equal(result.disabledRules.includes("X2"), false);
+});
+
+test("review regression 4: O1 requires an actual minority year and records it in matchedValue", () => {
+  const singleYear = auditOutliers(doc(Array.from({ length: 6 }, () => seg("2026년 보고"))), options());
+  assert.equal(has(singleYear, "O1").length, 0);
+  const minority = auditOutliers(doc([
+    ...Array.from({ length: 41 }, () => seg("2026년 보고")),
+    ...Array.from({ length: 2 }, () => seg("2025년 검토")),
+  ]), options());
+  const o1 = has(minority, "O1", "warning");
+  assert.equal(o1.length, 1);
+  assert.equal(o1[0].matchedValue, "2025");
+});
+
+test("review regression 5: U4 compares numeric total cells and skips tables whose total value changed", () => {
+  const tableCell = (text: string, row: number, col: number) =>
+    seg(text, { table: { tableNumber: 1, row, col, rowSpan: 1, colSpan: 1 } });
+  const build = (dataValue: string, totalValue: string) => doc([
+    tableCell("항목", 0, 0), tableCell("금액", 0, 1),
+    tableCell("A", 1, 0), tableCell(dataValue, 1, 1),
+    tableCell("합계", 2, 0), tableCell(totalValue, 2, 1),
+  ]);
+  const predecessor = build("100", "100");
+  assert.equal(has(auditPredecessorDiff(build("150", "150"), predecessor, options()).findings, "U4").length, 0);
+  assert.equal(has(auditPredecessorDiff(build("150", "100"), predecessor, options()).findings, "U4", "warning").length, 1);
 });

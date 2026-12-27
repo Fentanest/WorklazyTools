@@ -83,7 +83,7 @@ export function auditPredecessorDiff(
 
   const summaryText = language === "en"
     ? {
-        ko: "",
+        ko: `본문 ${bodyChangePercent}% 변경 · 머리말 ${headerChanged ? "변경" : "변경 없음"} · 표 ${tablesTotal}개 중 ${tablesChanged}개 변경`,
         en: `Body ${bodyChangePercent}% changed · header ${headerChanged ? "changed" : "unchanged"} · ${tablesChanged} of ${tablesTotal} tables changed`,
       }
     : {
@@ -166,14 +166,16 @@ export function auditPredecessorDiff(
   for (const [tableNumber, cells] of currentTables) {
     const old = previousTables.get(tableNumber);
     if (!old) continue;
-    const ordinaryChanged = [...cells].some(([key, value]) => {
-      const isTotalRow = old.has(key) && TOTAL_CELL_RE.test(value) || [...cells].some(([k, v]) => k.startsWith(`${key.split(":")[0]}:`) && TOTAL_CELL_RE.test(v));
-      return !isTotalRow && old.get(key) !== value;
-    });
+    const totalRows = new Set([...cells]
+      .filter(([, value]) => TOTAL_CELL_RE.test(value))
+      .map(([key]) => key.split(":")[0]));
+    const ordinaryChanged = [...cells].some(([key, value]) =>
+      !totalRows.has(key.split(":")[0]) && old.get(key) !== value,
+    );
     if (!ordinaryChanged) continue;
     const sameTotal = [...cells].some(([key, value]) =>
-      TOTAL_CELL_RE.test(value) && old.get(key) === value &&
-      [...cells].some(([k, v]) => k.startsWith(`${key.split(":")[0]}:`) && TOTAL_CELL_RE.test(v)),
+      totalRows.has(key.split(":")[0]) && !TOTAL_CELL_RE.test(value) &&
+      /\d/u.test(value) && old.get(key) === value,
     );
     if (!sameTotal) continue;
     push({
