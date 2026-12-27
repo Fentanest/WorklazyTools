@@ -1,9 +1,10 @@
 import { CalendarPlus, Check, Copy, Link2, Save, Star, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
 import { fileAccepts, type ReceiverId } from "../app/fileAccepts.ts";
-import { personalization, toolIdForPersonalization, usePersonalization } from "../app/personalization.ts";
+import { personalization, usePersonalization } from "../app/personalization.ts";
 import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
 import { withSiteBasePath } from "../app/siteBasePath.ts";
 import { dismissRetentionForTool, recordCompletedWork, useWorkDesk } from "../app/workDeskStore.ts";
@@ -52,7 +53,9 @@ function nextOccurrence(frequency: IcsFrequency, weekday: number, monthDay: numb
   const minutes = Number(minuteText);
   const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0);
   if (frequency === "weekly") {
-    candidate.setDate(candidate.getDate() + (weekday - now.getDay() + 7) % 7);
+    const daysAhead = (weekday - now.getDay() + 7) % 7;
+    candidate.setDate(candidate.getDate() + daysAhead);
+    if (candidate.getTime() < now.getTime()) candidate.setDate(candidate.getDate() + 7);
     return candidate;
   }
   const stepMonths = frequency === "quarterly" ? 3 : 1;
@@ -126,6 +129,7 @@ export function PostActionRetentionBar({
   const activeRoutine = useActiveRoutine();
   const { installed } = usePwaInstall();
   const guardedNavigate = useGuardedNavigate();
+  const navigate = useNavigate();
   const handoff = useMemoryHandoff();
   const [mobileViewport, setMobileViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches);
   const [copied, setCopied] = useState(false);
@@ -159,7 +163,10 @@ export function PostActionRetentionBar({
   const routine = activeRoutine
     ? findRoutineById(activeRoutine.routineId, workDesk.customRoutines)
     : undefined;
-  const nextStep = routine && activeRoutine ? routine.steps[activeRoutine.stepIndex + 1] : undefined;
+  const currentStepToolId = routine && activeRoutine ? routine.steps[activeRoutine.stepIndex]?.toolId : undefined;
+  const nextStep = currentStepToolId === toolId && routine && activeRoutine
+    ? routine.steps[activeRoutine.stepIndex + 1]
+    : undefined;
   const toolName = tools.find(tool => tool.id === toolId)?.shortTitle ?? toolId;
   const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
   const visibleTargets = nextTargets?.filter(target =>
@@ -174,16 +181,26 @@ export function PostActionRetentionBar({
     setCopied(false);
   };
 
+  const handoffFailedMessage = () => t("workdesk.retention.handoffFailed" as never, { defaultValue: "Could not pass files to the next tool." });
+
   const handleRoutineNextStep = () => {
     if (!nextStep || !activeRoutine || !routine) return;
     const stepIndex = activeRoutine.stepIndex + 1;
     setError(null);
     if (nextStep.autoHandoff && outputFiles?.length) {
-      if (nextStep.isolatedReceiverId) {
-        const documentPath = withSiteBasePath(localizedPath(language,nextStep.entryPath), import.meta.env.BASE_URL);
-        void openInIsolatedTool(nextStep.isolatedReceiverId, outputFiles, documentPath)
-          .then(() => { routineSessionStore.advanceRoutineStep(stepIndex); })
-          .catch(() => showError(t("workdesk.retention.handoffFailed" as never, { defaultValue: "Could not pass files to the next tool." })));
+      const isolatedReceiverId = nextStep.isolatedReceiverId;
+      if (isolatedReceiverId) {
+        const documentPath = withSiteBasePath(localizedPath(language, nextStep.entryPath), import.meta.env.BASE_URL);
+        guardedNavigate(documentPath, async () => {
+          try {
+            await openInIsolatedTool(isolatedReceiverId, outputFiles, documentPath);
+            routineSessionStore.advanceRoutineStep(stepIndex);
+            return true;
+          } catch {
+            showError(handoffFailedMessage());
+            return false;
+          }
+        });
         return;
       }
       if (nextStep.receiverId && nextStep.receiverId in fileAccepts) {
@@ -198,31 +215,44 @@ export function PostActionRetentionBar({
         return;
       }
     }
-    guardedNavigate(localizedPath(language,nextStep.entryPath), () => {
+    const targetPath = localizedPath(language, nextStep.entryPath);
+    guardedNavigate(targetPath, () => {
       routineSessionStore.advanceRoutineStep(stepIndex);
+      navigate(targetPath);
     });
   };
 
   const handleTargetHandoff = (target: RetentionNextTarget) => {
     if (!outputFiles?.length) return;
     setError(null);
-    if (target.isolatedReceiverId) {
-      const documentPath = withSiteBasePath(localizedPath(language,target.entryPath), import.meta.env.BASE_URL);
-      void openInIsolatedTool(target.isolatedReceiverId, outputFiles, documentPath)
-        .catch(() => showError(t("workdesk.retention.handoffFailed" as never, { defaultValue: "Could not pass files to the next tool." })));
+    const isolatedReceiverId = target.isolatedReceiverId;
+    if (isolatedReceiverId) {
+      const documentPath = withSiteBasePath(localizedPath(language, target.entryPath), import.meta.env.BASE_URL);
+      guardedNavigate(documentPath, async () => {
+        try {
+          await openInIsolatedTool(isolatedReceiverId, outputFiles, documentPath);
+          return true;
+        } catch {
+          showError(handoffFailedMessage());
+          return false;
+        }
+      });
       return;
     }
     if (target.receiverId && target.receiverId in fileAccepts) {
+      const roles = target.roles ?? outputRoles;
       handoff.send({
         receiverId: target.receiverId as ReceiverId,
         entryPath: target.entryPath,
         files: outputFiles,
-        ...(outputRoles ? { roles: outputRoles } : {}),
+        ...(roles ? { roles } : {}),
         ...(target.tab ? { tab: target.tab } : {}),
         origin: "generated",
         source: "workdesk-retention",
       });
+      return;
     }
+    showError(handoffFailedMessage());
   };
 
   const handleCopyRule = async () => {
@@ -241,7 +271,7 @@ export function PostActionRetentionBar({
   const handleDownloadIcs = () => {
     if (!icsReminder) return;
     const normalizedToolPath = stripLanguagePrefix(icsReminder.toolPath).replace(/\/+$/, "") || "/";
-    const normalizedUrl = `https://worklazy.net/${language}${normalizedToolPath}`;
+    const normalizedUrl = `https://worklazy.net/${language}${normalizedToolPath === "/" ? "/" : `${normalizedToolPath}/`}`;
     const catalogTool = tools.find(tool => tool.id === toolId);
     const catalogNames = catalogTool ? [catalogTool.title, catalogTool.shortTitle] : [];
     const summary = icsReminder.summary && catalogNames.includes(icsReminder.summary)
@@ -337,9 +367,7 @@ export function PostActionRetentionBar({
         </Button>
       </div>
       {handoff.reason && (
-        <p className="text-destructive">
-          {t("workdesk.retention.handoffFailed" as never, { defaultValue: "Could not pass files to the next tool." })}
-        </p>
+        <p className="text-destructive">{handoffFailedMessage()}</p>
       )}
       {error && <p className="text-destructive">{error}</p>}
       {icsOpen && icsReminder && (

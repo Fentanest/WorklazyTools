@@ -1,7 +1,7 @@
 import { Briefcase, Download, Plus, RotateCcw, Star, Trash2, Upload } from "lucide-react";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { personalization, toolIdForPersonalization, usePersonalization } from "../app/personalization.ts";
 import { BUILT_IN_ROUTINES, findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
@@ -18,7 +18,7 @@ import type { WorkDeskBackupValidationResult, WorkProfile, WorkProfileInput } fr
 import { localizedPath, stripLanguagePrefix } from "../i18n/languages.ts";
 import { useAppLanguage } from "../i18n/routing.tsx";
 import { useToolCatalog } from "../i18n/useToolCatalog.ts";
-import { WORLD_CITIES } from "../features/timezone-calculator/cities.ts";
+import { cityName, WORLD_CITIES } from "../features/timezone-calculator/cities.ts";
 import { useGuardedNavigate } from "./AppShell.tsx";
 import { AppInstallControl } from "./AppInstallControl.tsx";
 import { ConfirmationDialog } from "./ConfirmationDialog.tsx";
@@ -93,8 +93,7 @@ function formToProfileInput(form: ProfileForm): WorkProfileInput {
 
 function cityLabel(cityId: string, language: "ko" | "en"): string {
   const city = WORLD_CITIES.find(item => item.id === cityId);
-  if (!city) return cityId;
-  return language === "en" ? (city.cityEn ?? city.id) : city.city;
+  return city ? cityName(city, language) : cityId;
 }
 
 export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
@@ -106,6 +105,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
   const personalizationState = usePersonalization();
   const activeRoutine = useActiveRoutine();
   const guardedNavigate = useGuardedNavigate();
+  const navigate = useNavigate();
 
   const [tab, setTab] = useState<DrawerTab>("profile");
   const [profileForm, setProfileForm] = useState<ProfileForm>(() => profileToForm(workDesk.profile));
@@ -167,19 +167,24 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
   };
 
   const startRoutineById = (routineId: string, entryPath: string) => {
-    guardedNavigate(localizedPath(language, entryPath), () => {
+    const targetPath = localizedPath(language, entryPath);
+    guardedNavigate(targetPath, () => {
       const started = routineSessionStore.startRoutine(routineId, 0);
-      if (started) onOpenChange(false);
+      if (started) {
+        onOpenChange(false);
+        navigate(targetPath);
+      }
     });
   };
 
   const createCustomRoutine = () => {
     const steps = routineStepTools.map(toolId => {
       const tool = tools.find(item => item.id === toolId);
+      const receiverId = tool?.receiverIds[0];
       return {
         toolId,
         entryPath: stripLanguagePrefix(tool?.path ?? ""),
-        autoHandoff: true,
+        ...(receiverId ? { receiverId, autoHandoff: true as const } : { autoHandoff: false as const }),
       };
     });
     const created = workDeskStore.saveCustomRoutine({ name: routineName, steps });
@@ -254,17 +259,17 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
             </SheetDescription>
           </SheetHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4">
-            <section
-              data-testid="workdesk-pin-current-tool"
-              className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2"
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("workdesk.drawer.pinCurrentTool" as never, { defaultValue: "Pin current tool" })}
-                </p>
-                <p className="truncate text-sm font-semibold text-foreground">{currentToolName}</p>
-              </div>
-              {currentToolId && (
+            {currentToolId && (
+              <section
+                data-testid="workdesk-pin-current-tool"
+                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {t("workdesk.drawer.pinCurrentTool" as never, { defaultValue: "Pin current tool" })}
+                  </p>
+                  <p className="truncate text-sm font-semibold text-foreground">{currentToolName}</p>
+                </div>
                 <Button
                   variant={currentToolPinned ? "secondary" : "outline"}
                   size="sm"
@@ -276,8 +281,8 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                     ? t("workdesk.drawer.pinned" as never, { defaultValue: "★ Pinned" })
                     : t("workdesk.drawer.pin" as never, { defaultValue: "★ Pin" })}
                 </Button>
-              )}
-            </section>
+              </section>
+            )}
 
             <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary px-3 py-2 text-xs text-muted-foreground">
               <span>
@@ -434,7 +439,12 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                 {currentRoutine && activeRoutine && (
                   <section className="rounded-xl border border-border bg-card p-3">
                     <p className="text-xs font-semibold text-foreground">
-                      {t("workdesk.drawer.activeRoutine" as never, { defaultValue: "Active routine: {{name}}", name: currentRoutine.name })}
+                      {t("workdesk.drawer.activeRoutine" as never, {
+                        defaultValue: "Active routine: {{name}}",
+                        name: currentRoutine.nameKey
+                          ? t(currentRoutine.nameKey as never, { defaultValue: currentRoutine.name })
+                          : currentRoutine.name,
+                      })}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {t("workdesk.drawer.activeStep" as never, {
@@ -446,7 +456,12 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                     <div className="mt-2 flex gap-2">
                       <Button variant="default" size="xs" onClick={() => {
                         const step = currentRoutine.steps[activeRoutine.stepIndex];
-                        if (step) guardedNavigate(localizedPath(language, step.entryPath), () => onOpenChange(false));
+                        if (!step) return;
+                        const targetPath = localizedPath(language, step.entryPath);
+                        guardedNavigate(targetPath, () => {
+                          onOpenChange(false);
+                          navigate(targetPath);
+                        });
                       }}>
                         {t("workdesk.drawer.continueRoutine" as never, { defaultValue: "Continue" })}
                       </Button>
@@ -479,7 +494,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                       <div className="flex flex-wrap gap-1">
                         {routine.steps.map((step, index) => (
                           <span key={`${routine.id}-${index}`} className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-                            {index + 1}. {step.toolId}
+                            {index + 1}. {tools.find(item => item.id === step.toolId)?.shortTitle ?? step.toolId}
                             {!step.autoHandoff && (
                               <span className="font-medium text-foreground">
                                 {t("workdesk.drawer.manualStep" as never, { defaultValue: "Manual step" })}
@@ -549,7 +564,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                     <div key={preset.id} className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">{preset.name}</p>
-                        <p className="text-xs text-muted-foreground">{preset.toolId}</p>
+                        <p className="text-xs text-muted-foreground">{tools.find(item => item.id === preset.toolId)?.shortTitle ?? preset.toolId}</p>
                       </div>
                       <Button variant="ghost" size="icon-xs" aria-label={t("workdesk.drawer.deletePreset" as never, { defaultValue: "Delete preset" })} onClick={() => workDeskStore.deletePreset(preset.id)}>
                         <Trash2 size={13} />
