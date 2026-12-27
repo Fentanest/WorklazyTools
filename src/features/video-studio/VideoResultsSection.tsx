@@ -9,6 +9,7 @@ import {
   Waves,
 } from "lucide-react";
 
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { UtilityNotice, UtilitySectionCard } from "../../components/UtilitySurface";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
@@ -74,6 +75,7 @@ export function VideoResultsSection({
         <span><strong>{downloadGuidanceLabel}</strong>{downloadGuidance}</span>
       </UtilityNotice>
       {routeNotices.map((notice) => <UtilityNotice kind="warning" className="video-route-result-guidance mt-[13px]" key={`result:${notice.jobKey}:${notice.message}`} icon={<Gauge size={18} />}><span><strong>{notice.jobName}</strong> {notice.message}</span></UtilityNotice>)}
+      <PostActionRetentionBar toolId="video-studio" completedKey={videoOutputs[0]?.id} omitReceivers={["audio-studio"]} />
     </UtilitySectionCard>
   );
 }

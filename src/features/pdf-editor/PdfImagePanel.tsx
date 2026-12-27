@@ -15,6 +15,7 @@ import Sortable from "sortablejs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { UtilityField, UtilityInput, UtilitySelect } from "../../components/UtilitySurface";
 import { FileDropZone, FileList, PrimaryButton, SectionCard, SegmentedControl } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -70,7 +71,8 @@ function ImagesToPdf() {
   const listRef = useRef<HTMLDivElement>(null);
   const operation = useOperationProgress();
   const download = useDownloadResult();
-  const clearResult = () => { download.clearResult(); setSendError(false); };
+  const [resultFile, setResultFile] = useState<File>();
+  const clearResult = () => { download.clearResult(); setResultFile(undefined); setSendError(false); };
 
   const latestInputs = useRef(inputs); latestInputs.current = inputs;
   const pending = useRef<{ signal: AbortSignal; before: Set<string>; files: File[]; ids?: string[]; done: boolean; resolve: (accepted: File[]) => void } | undefined>(undefined);
@@ -164,6 +166,7 @@ function ImagesToPdf() {
       const output = await imagesToPdf(files, pageMode, normalizeOutputName(outputName, featureMessage(language, "pdf.messages.PdfImagePanel.worklazyImagePdf")), (value, message) => { if (!controller.signal.aborted) operation.update(value, message); }, language, {}, controller.signal, inputs.entries.map(e => e.id), layout);
       if (controller.signal.aborted) return;
       download.makeResult(output);
+      setResultFile(new File([output.buffer], output.fileName, { type: output.mimeType }));
       operation.succeed(featureMessage(language, "pdf.messages.PdfImagePanel.createdAPdfInTheSelectedImageOrder"));
     } catch (reason) {
       if (controller.signal.aborted) return;
@@ -244,6 +247,12 @@ function ImagesToPdf() {
         </Button>
         {(sender.reason || sendError) && <p role="alert">{t("sendTo.failed")}</p>}
       </div>}
+      {download.result && <PostActionRetentionBar
+        toolId="pdf-converter"
+        completedKey={download.result.url}
+        outputFiles={resultFile ? [resultFile] : undefined}
+        omitReceivers={["pdf-organize"]}
+      />}
     </>
   );
 }
@@ -395,6 +404,7 @@ function PdfToImages() {
         <p>{t("sendTo.limit")}</p><div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="pdf-image-result-grid">{pageImages.names.map((name, index) => <div key={name} className="min-w-0 rounded-xl border border-border p-2"><label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={chosen.has(index)} onChange={event => setChosen(current => { const next = new Set(current); if (event.target.checked) next.add(index); else next.delete(index); return next; })} /> {t("sendTo.page", { page: pageImages.pages[index] + 1 })}</label>{file && <PdfThumbnail item={{ id: `generated-${index}`, sourceId: "generated", sourceName: file.name, sourcePageIndex: pageImages.pages[index], rotation: 0 }} file={file} outputIndex={index} totalItems={pageImages.names.length} draggable={false} />}<span className="block truncate text-xs">{name}</span></div>)}</div>
         <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="pdf-images-send-to-studio" disabled={!chosen.size || chosen.size > 50 || sending} onClick={() => void sendImages()}>{t(sender.reason ? "sendTo.retry" : chosen.size > 1 ? "sendTo.editImages" : "sendTo.editImage")}</Button>{sender.reason && <p role="alert">{t("sendTo.failed")}</p>}
       </SectionCard>}
+      {download.result && <PostActionRetentionBar toolId="pdf-converter" completedKey={download.result.url} omitReceivers={["image-edit", "image-batch"]} />}
     </>
   );
 }

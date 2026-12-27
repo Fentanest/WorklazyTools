@@ -8,6 +8,7 @@ import RegionsPlugin from "wavesurfer.js/dist/plugins/regions.esm.js";
 import TimelinePlugin from "wavesurfer.js/dist/plugins/timeline.esm.js";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
@@ -93,6 +94,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
   const customPitchRef = useRef(0);
   const [effectPreviewUrl, setEffectPreviewUrl] = useState("");
   const [lastResult, setLastResult] = useState("");
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
   const theme = useAppliedTheme();
   const [audioFailure, setAudioFailure] = useState("");
   const progress = useOperationProgress();
@@ -1016,6 +1018,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       downloadAudio(result.output.buffer, result.output.mimeType, result.output.fileName);
       progress.succeed(t("audio.status.created", { name: result.output.fileName }));
       setLastResult(t("audio.status.downloaded", { name: result.output.fileName }));
+      setCompletedKey(value => (value ?? 0) + 1);
     } catch (error) {
       if (controller.signal.aborted) return;
       progress.fail(error instanceof DOMException && error.name === "AbortError" ? t("audio.status.exportCancelled") : toAudioError(error, t));
@@ -1225,6 +1228,7 @@ export function AudioStudioPage({ preset }: { preset?: AudioDirectPreset }) {
       <OperationProgress {...progress} accent="orange" title={t("audio.log")} />
       {busy && <div className="mt-2 flex justify-end"><Button type="button" className="rounded-xl" variant="secondary" onClick={() => { cancelDecode(); activeControllerRef.current?.abort(); progress.fail(t("audio.status.cancelled")); }}><LoaderCircle size={16} /> {t("audio.cancel")}</Button></div>}
       {lastResult && <UtilityNotice className="mt-3" kind="success" role="status" data-testid="audio-result" icon={<FileAudio2 size={18} />}><span>{lastResult}</span></UtilityNotice>}
+      {completedKey !== null && <PostActionRetentionBar toolId="audio-studio" completedKey={completedKey} />}
 
       <ToolGuideWrapper slug="audio" />
       </div>

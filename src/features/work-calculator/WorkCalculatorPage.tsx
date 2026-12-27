@@ -1,10 +1,13 @@
 import { ToolIntro } from "../../components/ToolIntro";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader, SegmentedControl } from "../../components/ui";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityInput, UtilityPage } from "../../components/UtilitySurface";
+import { useWorkDesk, workDeskStore } from "../../app/workDeskStore";
+import type { WorkProfile } from "../../app/workDeskTypes";
 import { calculateAnnualLeave, calculateBusinessDays, parseCustomHolidays, seoulToday, validateWorkDate } from "./workCalculator";
 import type { AnnualLeaveResult, BusinessResult, LeaveEvent, WorkDateErrorCode, WorkDateField } from "./workCalculatorTypes";
 import "./WorkCalculatorPage.css";
@@ -18,16 +21,54 @@ type CalculationState = {
   error: string;
 };
 
+function defaultHireDate() {
+  return `${Number(seoulToday().slice(0, 4)) - 1}-01-01`;
+}
+
+function validProfileHireDate(profile: WorkProfile | undefined, language: "ko" | "en"): string | undefined {
+  if (!profile?.hireDate) return undefined;
+  try {
+    validateWorkDate(profile.hireDate, "hire", language, "leave");
+    return profile.hireDate;
+  } catch {
+    return undefined;
+  }
+}
+
+function profileLeaveBasis(profile: WorkProfile | undefined): "hire" | "fiscal" {
+  return profile?.leaveBasis === "fiscal" ? "fiscal" : "hire";
+}
+
+function validProfileCompanyHolidays(profile: WorkProfile | undefined, language: "ko" | "en"): string[] {
+  if (!profile?.companyHolidays?.length) return [];
+  const valid = profile.companyHolidays.filter((date) => {
+    try {
+      validateWorkDate(date, "custom", language, "business");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  return [...new Set(valid)].sort();
+}
+
 export function WorkCalculatorPage() {
   const { t, i18n } = useTranslation("features");
+  const { t: tc } = useTranslation("common");
   const language = i18n.resolvedLanguage?.startsWith("en") ? "en" : "ko";
+  const profile = useWorkDesk().profile;
+  const initialProfile = typeof window === "undefined" ? undefined : workDeskStore.getSnapshot().profile;
+  const hireTouched = useRef(false);
+  const methodTouched = useRef(false);
+  const customTouched = useRef(false);
   const [mode, setMode] = useState<"business" | "leave">("business");
   const [start, setStart] = useState(seoulToday);
   const [end, setEnd] = useState(seoulToday);
-  const [hire, setHire] = useState(() => `${Number(seoulToday().slice(0, 4)) - 1}-01-01`);
+  const [hire, setHire] = useState(() => validProfileHireDate(initialProfile, language) ?? defaultHireDate());
   const [asOf, setAsOf] = useState(seoulToday);
-  const [method, setMethod] = useState<"hire" | "fiscal">("hire");
-  const [custom, setCustom] = useState<string[]>([]);
+  const [method, setMethod] = useState<"hire" | "fiscal">(() => profileLeaveBasis(initialProfile));
+  const [custom, setCustom] = useState<string[]>(() => validProfileCompanyHolidays(initialProfile, language));
+  const [completedKey, setCompletedKey] = useState(0);
   const [customDate, setCustomDate] = useState("");
   const [customText, setCustomText] = useState("");
   const [customError, setCustomError] = useState<{ source: "date" | "text"; reason: unknown }>();
@@ -35,6 +76,33 @@ export function WorkCalculatorPage() {
   const [excludedOpen, setExcludedOpen] = useState(false);
   const [excludedPage, setExcludedPage] = useState(0);
   const [eventsOpen, setEventsOpen] = useState(true);
+
+  useEffect(() => {
+    if (!hireTouched.current) {
+      const next = validProfileHireDate(profile, language) ?? defaultHireDate();
+      setHire((current) => current === next ? current : next);
+    }
+    if (!methodTouched.current) {
+      const next = profileLeaveBasis(profile);
+      setMethod((current) => current === next ? current : next);
+    }
+    if (!customTouched.current) {
+      const next = validProfileCompanyHolidays(profile, language);
+      setCustom((current) => current.length === next.length && current.every((value, index) => value === next[index]) ? current : next);
+    }
+  }, [profile, language]);
+
+  useEffect(() => {
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest('[data-testid="work-export-ics"], .work-golden-actions .work-preset-button')) {
+        setCompletedKey((key) => key + 1);
+      }
+    };
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
+  }, []);
 
   const messageForError = useCallback((reason: unknown) => {
     const error = reason as { code?: WorkDateErrorCode; field?: WorkDateField; value?: string };
@@ -91,6 +159,7 @@ export function WorkCalculatorPage() {
       if (!text.trim()) validateWorkDate("", "custom", language, "business");
       const incoming = parseCustomHolidays(text, language);
       const next = [...new Set([...custom, ...incoming])].sort();
+      customTouched.current = true;
       setAddedCount(next.length - custom.length);
       setCustom(next);
       setCustomError(undefined);
@@ -127,7 +196,7 @@ export function WorkCalculatorPage() {
       <div className="work-core-grid">
         <div className="work-inputs">
           <div className="work-date-row">
-            {mode === "business" ? <>{dateField("start", start, setStart)}{dateField("end", end, setEnd)}</> : <>{dateField("hire", hire, setHire)}{dateField("asOf", asOf, setAsOf)}</>}
+            {mode === "business" ? <>{dateField("start", start, setStart)}{dateField("end", end, setEnd)}</> : <>{dateField("hire", hire, value => { hireTouched.current = true; setHire(value); })}{dateField("asOf", asOf, setAsOf)}</>}
           </div>
           <div className="work-shortcuts">
             {mode === "business" ? <>
@@ -162,15 +231,15 @@ export function WorkCalculatorPage() {
               <p className="work-action-status" role="status">{addedCount !== undefined ? t("work.addedCount", { count: addedCount }) : ""}</p>
               {custom.length > 0 && <ul className="work-holiday-chips">{custom.map(date => <li key={date}>
                 <span><time>{date}</time>{business && (date < start || date > end) && <small>{t("work.outsidePeriod")}</small>}</span>
-                <button type="button" aria-label={t("work.removeDate", { date })} onClick={() => { setCustom(custom.filter(item => item !== date)); setAddedCount(undefined); setExcludedPage(0); }}>×</button>
+                <button type="button" aria-label={t("work.removeDate", { date })} onClick={() => { customTouched.current = true; setCustom(custom.filter(item => item !== date)); setAddedCount(undefined); setExcludedPage(0); }}>×</button>
               </li>)}</ul>}
             </div>
           </details> : <div className="work-method" data-testid="leave-method">
             <p className="work-control-label">{t("work.basisLabel")}</p>
-            <SegmentedControl value={method} onChange={setMethod} label={t("work.basisLabel")} options={[{ value: "hire", label: t("work.hireBasis") }, { value: "fiscal", label: t("work.fiscalBasis") }]} />
+            <SegmentedControl value={method} onChange={value => { methodTouched.current = true; setMethod(value); }} label={t("work.basisLabel")} options={[{ value: "hire", label: t("work.hireBasis") }, { value: "fiscal", label: t("work.fiscalBasis") }]} />
           </div>}
         </div>
-        <section ref={resultRef} style={state.error && readyHeight.current[mode] ? { minHeight: readyHeight.current[mode] } : undefined} className="work-result" aria-label={t("work.result")} data-testid="work-result-region">
+        <section ref={resultRef} style={state.error && readyHeight.current[mode] ? { minHeight: readyHeight.current[mode] } : undefined} className="work-result" aria-label={t("work.result")} data-testid="work-result-region" onCopy={() => setCompletedKey((key) => key + 1)}>
           {state.error ? <div className="work-result-message"><h2>{t("work.inputNeeded")}</h2><p>{state.error}</p></div> : business ? <div className="work-business-summary" data-testid="business-day-results"><div>
             <h2>{t("work.business")}</h2>
             <strong className="work-primary-value">{days(business.business)}</strong>
@@ -187,11 +256,14 @@ export function WorkCalculatorPage() {
         </section>
       </div>
     </section>
+    {mode === "leave" && method === "fiscal" && profile.fiscalStartMonth !== undefined && profile.fiscalStartMonth >= 2 && profile.fiscalStartMonth <= 12 && (
+      <p className="work-help" data-testid="work-profile-fiscal-note">{tc("workdesk.work.fiscalStartMonthNote" as never, { defaultValue: "Your saved profile uses a fiscal year starting in month {{month}}.", month: profile.fiscalStartMonth })}</p>
+    )}
     {mode === "leave" && leave && <div className="work-hr-grid" data-testid="work-hr-grid">
       <WorkLeaveBalance grantedDays={leave.annual ? leave.annual.days : (leave.monthly.total ?? 0)} hire={hire} language={language} />
       <WorkLeavePromotion hire={hire} asOf={asOf} method={method} />
     </div>}
-    <div className="work-evidence-grid" data-testid="work-evidence-grid">
+    <div className="work-evidence-grid" data-testid="work-evidence-grid" onCopy={() => setCompletedKey((key) => key + 1)}>
     <div className="work-evidence-history">
     {business && <WorkMonthCalendar key={start.slice(0,7)} start={start} end={end} custom={custom} language={language} />}
     {mode === "business" && <details className="work-details" open={excludedOpen} onToggle={event => setExcludedOpen(event.currentTarget.open)}>
@@ -226,6 +298,7 @@ export function WorkCalculatorPage() {
         {leave.monthly.total !== null && <p className="work-help">{t("work.monthlyPeriod", { start: leave.monthly.periodStart, end: leave.monthly.periodEnd, date: asOf })}</p>}<p className="work-help">{t("work.roundingHelp")}</p><p className="work-help">{t("work.historyNote")}</p>
       </> : <p className="work-help">{state.error}</p>}
     </section></div>
+    {completedKey > 0 && <PostActionRetentionBar toolId="work-calculator" completedKey={completedKey} icsReminder={{ toolPath: "/tools/work-calculator", defaultFrequency: "monthly" }} />}
     <WorkPlanningPanels custom={custom} language={language} />
     <ToolGuideWrapper slug="work"><div className="work-sources"><h3>{t("work.sources")}</h3><ul>
       <li><a href="https://www.law.go.kr/법령/근로기준법" target="_blank" rel="noreferrer">{t("work.sourceLaw")}</a></li>

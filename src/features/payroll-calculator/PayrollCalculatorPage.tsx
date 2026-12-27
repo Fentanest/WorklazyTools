@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Banknote, Calculator, Check, Copy, Landmark } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { PageHeader, SegmentedControl } from "../../components/ui";
 import { Button, buttonVariants } from "../../components/ui/button";
@@ -199,11 +200,11 @@ function TextRow({ label, value }: { label: string; value: string }) {
   </div>;
 }
 
-function CopySummaryButton({ testId, text }: { testId: string; text: string }) {
+function CopySummaryButton({ testId, text, onCopied }: { testId: string; text: string; onCopied?: () => void }) {
   const { t } = useTranslation("features");
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const handleCopy = async () => {
-    try { await copyToClipboard(text); setState("copied"); }
+    try { await copyToClipboard(text); setState("copied"); onCopied?.(); }
     catch { setState("failed"); }
   };
   return <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -230,6 +231,8 @@ export function PayrollCalculatorPage() {
   const won = useMemo(() => new Intl.NumberFormat(language === "en" ? "en-US" : "ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 }), [language]);
   const [initialQuery] = useState(() => parsePayrollQuery(typeof window === "undefined" ? "" : window.location.search));
   const [mode, setMode] = useState<PayrollMode>(initialQuery.mode ?? "weekly");
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
+  const handleCopied = () => setCompletedKey(value => (value ?? 0) + 1);
 
   const [hours, setHours] = useState(40);
   const [wage, setWage] = useState(10_500);
@@ -389,7 +392,7 @@ export function PayrollCalculatorPage() {
           <Row label={t("payroll.weeklyTotalPay")} value={weekly.weeklyTotal} formatter={won} total />
         </dl>
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t("payroll.monthlyFormulaNote")}</p>
-        <CopySummaryButton testId="payroll-copy-weekly" text={summaryWeekly} />
+        <CopySummaryButton testId="payroll-copy-weekly" text={summaryWeekly} onCopied={handleCopied} />
       </UtilitySectionCard>
     </>}
 
@@ -459,7 +462,7 @@ export function PayrollCalculatorPage() {
           <Row label={t("payroll.deductionTotal")} value={net.deductions} formatter={won} total />
           <Row label={t("payroll.breakdown.annualNet")} value={net.net * 12} formatter={won} />
         </dl>
-        <CopySummaryButton testId="payroll-copy-net" text={summaryNet} />
+        <CopySummaryButton testId="payroll-copy-net" text={summaryNet} onCopied={handleCopied} />
       </UtilitySectionCard>
       <details className="mb-[15px] rounded-2xl border border-border bg-background p-4" data-testid="payroll-salary-table">
         <summary className="min-h-9 cursor-pointer text-sm font-bold">{t("payroll.salaryTableTitle")}</summary>
@@ -535,10 +538,12 @@ export function PayrollCalculatorPage() {
             <Row label={t("payroll.totalTax")} value={severance.tax.totalTax} formatter={won} />
             <Row label={t("payroll.severanceNetPayLabel")} value={severance.tax.netSeverance} formatter={won} total />
           </dl>
-          <CopySummaryButton testId="payroll-copy-severance" text={summarySeverance} />
+          <CopySummaryButton testId="payroll-copy-severance" text={summarySeverance} onCopied={handleCopied} />
         </UtilitySectionCard>
       </>}
     </>}
+
+    {completedKey !== null && <PostActionRetentionBar toolId="payroll-calculator" completedKey={completedKey} />}
 
     <UtilityNotice className="mb-[18px]" kind="success">
       <p>

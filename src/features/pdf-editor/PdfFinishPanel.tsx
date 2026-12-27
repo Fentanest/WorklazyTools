@@ -6,6 +6,8 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, FileCheck2, Hash, Image as I
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
+import { useWorkDesk, workDeskStore } from "../../app/workDeskStore";
 import { UtilityField, UtilityInput, UtilityNotice, UtilitySelect, UtilityTextarea } from "../../components/UtilitySurface";
 import { FileDropZone, FileList, PrimaryButton, SectionCard, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -100,6 +102,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
 }) {
   const language = useAppLanguage();
   const { t } = useTranslation("common");
+  const { profile } = useWorkDesk();
   const intakeElementRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const requestGuardedNavigate = useGuardedNavigate();
@@ -162,6 +165,10 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   const fileRef = useRef<File | null>(null);
   const tabPanelId = useId();
   const form = forms[activeTab];
+  const profileChipFields = (["name", "department", "company", "watermarkText"] as const).flatMap((field) => {
+    const value = profile[field];
+    return typeof value === "string" && value.trim() !== "" ? [{ field, value }] : [];
+  });
   const locked = inspecting || operation.status === "running";
   // Finish protection: sources present and no
   // *saved* result yet. A produced result alone does not clear the guard —
@@ -169,6 +176,10 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   // five finish paths (exact set, no OR).
   // Saved state is tracked per result URL; partial results and the
   // post-cancel preserved output use the same rule.
+  const [presetSaved, setPresetSaved] = useState(false);
+  useEffect(() => {
+    setPresetSaved(false);
+  }, [activeTab, forms, watermark, structure, download.results]);
   const [savedResultUrls, setSavedResultUrls] = useState<ReadonlySet<string>>(new Set());
   const markResultSaved = useCallback((url: string) => {
     setSavedResultUrls((current) => {
@@ -290,6 +301,44 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
       setTemplateLimitNotices((current) => ({ ...current, [activeTab]: false }));
     }
     download.clearResults();
+  };
+
+  const appendProfileText = (text: string) => {
+    const current = forms[activeTab].template;
+    const separator = current.length > 0 ? " " : "";
+    const combined = `${current}${separator}${text}`;
+    const next = combined.slice(0, 300);
+    if (next === current) {
+      if (combined.length > 300) setTemplateLimitNotices((notice) => ({ ...notice, [activeTab]: true }));
+      return;
+    }
+    updateForm("template", next);
+    if (combined.length > 300) setTemplateLimitNotices((notice) => ({ ...notice, [activeTab]: true }));
+  };
+
+  const saveFinishPreset = () => {
+    const saved = workDeskStore.savePreset({
+      toolId: "pdf-editor",
+      name: t("workdesk.retention.pdfEditorPresetName" as never, { defaultValue: "PDF editor preset" }),
+      options: {
+        activeTab,
+        template: form.template,
+        region: form.region,
+        fontSize: form.fontSize,
+        color: form.color,
+        margin: form.margin,
+        "watermark.layer": watermark.layer,
+        "watermark.pattern": watermark.pattern,
+        "watermark.rotation": watermark.rotation,
+        "watermark.opacity": watermark.opacity,
+        "watermark.sizePercent": watermark.sizePercent,
+        "structure.removeMetadata": structure.removeMetadata,
+        "structure.removeAnnotations": structure.removeAnnotations,
+        "structure.removeAttachments": structure.removeAttachments,
+        "structure.formMode": structure.formMode,
+      },
+    });
+    setPresetSaved(Boolean(saved));
   };
 
   const updateWatermark = <K extends keyof typeof watermark>(field: K, value: (typeof watermark)[K]) => {
@@ -878,6 +927,9 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
                   </div>
                 </div> : watermarkActive && watermark.content === "image" ? <UtilityField className="mt-5" data-pdf-watermark-owned>{copy.watermark.imageFile}<UtilityInput data-testid="pdf-watermark-image" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" disabled={locked} aria-invalid={!!fieldErrors.image || undefined} aria-describedby={fieldErrors.image ? `${tabPanelId}-image-error` : `${tabPanelId}-image-hint`} onChange={(event) => updateWatermark("image", event.target.files?.[0])} /><span id={`${tabPanelId}-image-hint`} className="text-xs leading-relaxed text-muted-foreground">{watermark.image?.name || copy.watermark.imageHint}</span>{fieldErrors.image && <span id={`${tabPanelId}-image-error`} className="text-xs leading-relaxed text-destructive" role="alert">{fieldErrors.image}</span>}</UtilityField> : <>
                   <UtilityField className={watermarkActive ? "mt-5" : undefined} data-pdf-watermark-owned={watermarkActive || undefined}>{copy.template}<UtilityTextarea data-testid="pdf-finish-template" className={cn("min-h-24 max-h-48", watermarkActive && "aria-invalid:text-red-800 dark:aria-invalid:text-red-200")} value={form.template} disabled={locked} maxLength={300} placeholder={copy.templatePlaceholder[activeTab]} aria-invalid={!!fieldErrors.template || undefined} aria-describedby={`${tabPanelId}-template-count${fieldErrors.template || templateLimitNotices[activeTab] ? ` ${tabPanelId}-template-error` : ""}`} onBeforeInput={(event) => { const nativeEvent = event.nativeEvent as InputEvent; if (nativeEvent.data) noteTemplateLimitAttempt(event.currentTarget.value, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, nativeEvent.data); }} onPaste={(event) => noteTemplateLimitAttempt(event.currentTarget.value, event.currentTarget.selectionStart, event.currentTarget.selectionEnd, event.clipboardData.getData("text"))} onChange={(event) => updateForm("template", event.target.value)} />{(fieldErrors.template || templateLimitNotices[activeTab]) && <span id={`${tabPanelId}-template-error`} className="text-xs leading-relaxed text-red-800 dark:text-red-200" role="alert">{fieldErrors.template || copy.fieldErrors.templateLength}</span>}</UtilityField>
+                  {(activeTab === "header-footer" || activeTab === "watermark") && profileChipFields.length > 0 && <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="pdf-finish-profile-chips" data-pdf-watermark-owned={watermarkActive || undefined}>
+                    {profileChipFields.map(({ field, value }) => <Button key={field} type="button" variant="outline" size="xs" disabled={locked} data-testid={`pdf-finish-profile-chip-${field}`} title={t(`workdesk.drawer.profile.${field}` as never, { defaultValue: field })} onClick={() => appendProfileText(value)}>{value}</Button>)}
+                  </div>}
                   <div className="mt-2 flex items-start justify-between gap-3 text-xs leading-relaxed text-muted-foreground" data-pdf-watermark-owned={watermarkActive || undefined}><p>{copy.templateHelp} <code>{"{page} {pages} {filename} {date} {date:YYYY-MM-DD}"}</code></p><span id={`${tabPanelId}-template-count`} className="shrink-0 tabular-nums" data-testid="pdf-finish-template-count">{copy.templateCount.replace("{{count}}", `${form.template.length}`)}</span></div>
                 </>}
                 {!stampActive && (!watermarkActive || watermark.pattern === "single") && <fieldset className="mt-5" disabled={locked} data-pdf-watermark-owned={watermarkActive || undefined}><legend className="mb-2 text-[13px] font-bold text-muted-foreground">{copy.position}</legend><div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={copy.position}>{(watermarkActive ? watermarkRegions : regions).map((region) => <Button key={region} type="button" variant="outline" role="radio" aria-checked={form.region === region} data-finish-region={region} data-selected={form.region === region || undefined} className={cn("min-h-11 rounded-xl text-xs", form.region === region && "border-primary bg-primary/10 text-foreground ")} onClick={() => updateForm("region", region)}>{copy.regions[region]}</Button>)}</div></fieldset>}
@@ -984,6 +1036,12 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
                 <OperationProgress {...operation} compact accent="coral" title={copy.progressTitle} />
                 {operation.status === "error" && download.results.length > 0 && <UtilityNotice className="mt-3" kind="warning" role="status" data-testid="pdf-finish-partial-results">{copy.partialResultsAvailable}</UtilityNotice>}
                 {download.results.map((result) => <PdfDownloadCard key={result.url} compact result={result} title={copy.ready} onSaved={() => markResultSaved(result.url)} />)}
+                {download.results.length > 0 && <PostActionRetentionBar
+                  toolId="pdf-editor"
+                  completedKey={download.results.map((item) => item.url).join("|")}
+                  onSavePreset={saveFinishPreset}
+                  presetSaved={presetSaved}
+                />}
               </Card>
             </aside>
           </div>

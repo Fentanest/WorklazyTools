@@ -24,6 +24,7 @@ import { acceptsFile } from "../../app/fileAccepts";
 import { selectHandoffFiles } from "../../app/memoryHandoff";
 import { useHandoffReceiver, useTextHandoffReceiver } from "../../app/useHandoffReceiver";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PageHeader, PrimaryButton, SegmentedControl, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -175,6 +176,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
   const [ruleCount, setRuleCount] = useState(0);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [completedKey, setCompletedKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [initializationError, setInitializationError] = useState<unknown>();
   const [byteMode, setByteMode] = useState<ByteMode>("utf8");
@@ -375,12 +377,14 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
     commitInput("");
     setOutput("");
     setFeedback("");
+    setCompletedKey(0);
   };
 
   const copyOutput = async () => {
     try {
       await navigator.clipboard.writeText(output);
       setFeedback(t("features:textTools.copied"));
+      setCompletedKey((key) => key + 1);
     } catch {
       setFeedback(t("features:textTools.copyFailed"));
     }
@@ -395,6 +399,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    setCompletedKey((key) => key + 1);
   };
 
   const applyCorrection = (finding: Finding) => {
@@ -456,6 +461,7 @@ function TextCleanupPanel({ active, incomingText, incomingFile, resetSignal }: {
         }} /><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={() => fileInputRef.current?.click()}><FileUp size={16} /> {t("features:textTools.openFile")}</Button></>}<Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!historyCount} onClick={undo}><Undo2 size={16} /> {t("features:textTools.undo")}</Button></div></UtilitySectionCard>
         <UtilitySectionCard title={t("features:textTools.result")} description={t("common:format.characters", { count: output.length })} className="flex min-w-0 flex-col p-2 [&_.ui-section-heading]:mb-1 [&_.ui-section-heading>div]:flex [&_.ui-section-heading>div]:flex-wrap [&_.ui-section-heading>div]:items-baseline [&_.ui-section-heading>div]:gap-2 [&_.ui-section-heading_p]:mt-0"><UtilityTextarea data-testid="text-tools-output" className={pairedEditorClassName} aria-label={t("features:textTools.result")} value={output} onChange={(event) => setOutput(event.target.value)} placeholder={t("features:textTools.resultPlaceholder")} /><div className="mt-[11px] flex min-h-[40px] flex-wrap items-center gap-2"><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} onClick={() => void copyOutput()}><Copy size={16} /> {t("common:actions.copy")}</Button><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!output} onClick={downloadOutput}><Download size={16} /> {t("features:textTools.downloadResult")}</Button><Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" onClick={clearAll}><Eraser size={16} /> {t("features:textTools.clear")}</Button></div></UtilitySectionCard>
       </div>
+      {completedKey > 0 && <PostActionRetentionBar toolId="text-tools" completedKey={completedKey} />}
       <p className="mb-2 min-h-[20px] text-[13px] font-bold leading-5 text-green-700 dark:text-green-300" role="status" aria-live="polite">{feedback}</p>
 
       <UtilitySectionCard title={t("features:textTools.metrics.title")} data-testid="text-metrics-bar">

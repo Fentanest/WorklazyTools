@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import { PageHeader } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
+import { workDeskStore } from "../../app/workDeskStore";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import {
   UtilityField,
@@ -85,8 +87,22 @@ export function TimezoneCalculatorPage() {
   const initial = useMemo(() => {
     const now = DateTime.now().setZone("Asia/Seoul");
     const bookmark = typeof window === "undefined" ? {} : parseBookmarkQuery(window.location.search);
-    const base = bookmark.base ?? "seoul";
-    const cities = bookmark.cities?.length ? bookmark.cities : INITIAL_CITY_IDS;
+    let base = bookmark.base ?? "seoul";
+    let cities: string[] = bookmark.cities?.length ? bookmark.cities : INITIAL_CITY_IDS;
+    if (!bookmark.base && !bookmark.cities?.length && typeof window !== "undefined") {
+      const profile = workDeskStore.getSnapshot().profile;
+      const validHome = profile.homeCityId ? resolveTimezoneEntry(profile.homeCityId)?.id : undefined;
+      const validFrequent = [...new Set((profile.frequentCityIds ?? []).flatMap((id) => {
+        const entry = resolveTimezoneEntry(id);
+        return entry ? [entry.id] : [];
+      }))];
+      if (validFrequent.length > 0) {
+        base = validHome ?? "seoul";
+        cities = [...new Set([...(validHome ? [validHome] : []), ...validFrequent])].slice(0, SELECTION_LIMIT);
+      } else if (validHome) {
+        base = validHome;
+      }
+    }
     const withBase = cities.includes(base) ? cities : [base, ...cities].slice(0, SELECTION_LIMIT);
     const date = bookmark.date ?? now.toISODate() ?? "";
     const time = bookmark.time ?? now.toFormat("HH:mm");
@@ -108,6 +124,7 @@ export function TimezoneCalculatorPage() {
   const [activeResult, setActiveResult] = useState(-1);
   const [notice, setNotice] = useState("");
   const [copyFeedback, setCopyFeedback] = useState("");
+  const [completedKey, setCompletedKey] = useState(0);
   const initialQueryRef = useRef(initial.queryString);
 
   const baseEntry = resolveTimezoneEntry(baseCityId) ?? WORLD_CITIES[0];
@@ -258,6 +275,7 @@ export function TimezoneCalculatorPage() {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
       await navigator.clipboard.writeText(value);
       setCopyFeedback(t(successKey));
+      setCompletedKey((key) => key + 1);
     } catch {
       setCopyFeedback(t("timezone.copyFailed"));
     }
@@ -430,6 +448,7 @@ export function TimezoneCalculatorPage() {
           <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-link" onClick={() => void copyText(shareUrl, "timezone.copiedLink")}><Link2 size={16} /> {t("timezone.copyLink")}</Button>
         </div>
         <p className="mt-2 mb-0 min-h-5 text-xs font-bold text-emerald-700 dark:text-emerald-300" role="status" aria-live="polite">{copyFeedback}</p>
+        {completedKey > 0 && <PostActionRetentionBar toolId="timezone-calculator" completedKey={completedKey} />}
       </UtilitySectionCard>
 
       <ToolGuideWrapper slug="timezone" />

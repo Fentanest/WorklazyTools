@@ -1,5 +1,9 @@
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
+import { fileAccepts } from "../../app/fileAccepts";
+import type { RetentionNextTarget } from "../../app/workDeskTypes";
+import { useTranslation } from "react-i18next";
 import { DocumentFieldNotes } from "../document-compare/DocumentFieldNotes";
 import { collectDocumentChangeTargets } from "../document-compare/documentChangeTargets";
 import { isWordDocumentFile } from "../document-compare/documentFormat";
@@ -115,6 +119,7 @@ export function DocumentCompareResultPage({
   footer,
 }: DocumentCompareResultPageProps) {
   const language = useAppLanguage();
+  const { t: commonT } = useTranslation("common");
   const L = (ko: string, en: string) => language === "en" ? en : ko;
   const localizedBasePath = useLocalizedPath(basePath);
   const { pairNumber: pairNumberParam } = useParams();
@@ -288,6 +293,15 @@ export function DocumentCompareResultPage({
   const excelScopeSelectable = Boolean(onExcelTableSheetScopeChange && onRegenerateExcelReport)
     && excelScopeAvailable
     && pair.result.tables.length > 0;
+  const nextTargets: RetentionNextTarget[] | undefined = "pre-send-check" in fileAccepts
+    ? [{
+        label: commonT("workdesk.retention.sendToPreSendCheck" as never, { defaultValue: "Run Pre-Send Check" }),
+        entryPath: "/tools/pre-send-check",
+        receiverId: "pre-send-check",
+        roles: ["before", "after"],
+      }]
+    : undefined;
+  const pairOutputFiles = pairBeforeFile && pairAfterFile ? [pairBeforeFile, pairAfterFile] : undefined;
 
   return (
     <UtilityPage toolId="document-compare-result" adState="unavailable" className="min-[821px]:max-w-[1480px]">
@@ -412,6 +426,14 @@ export function DocumentCompareResultPage({
 
         {pair.result.warnings.map((warning) => <UtilityNotice className="mt-3" key={warning}>{warning}</UtilityNotice>)}
       </Card>
+
+      {!isolatedPageView && <PostActionRetentionBar
+        toolId="document-compare"
+        completedKey={`${pair.pairNumber}:${pair.result.beforeName}:${pair.result.afterName}`}
+        outputFiles={pairOutputFiles}
+        outputRoles={pairOutputFiles ? ["before", "after"] : undefined}
+        nextTargets={nextTargets}
+      />}
 
       <nav className="mt-3.5 flex flex-wrap items-center justify-between gap-y-2" aria-label={L("다른 문서 쌍 비교 결과", "Other document-pair results")}>
         {previous ? <Button render={<Link to={isolatedPageView ? `${localizedBasePath}/page-view/?pair=${previous.pairNumber}` : `${localizedBasePath}/results/${previous.pairNumber}`} />} variant="secondary" className="min-w-0 rounded-xl font-bold text-primary max-[720px]:whitespace-normal"><ArrowLeft size={15} /> {L(`${previous.pairNumber}번 비교`, `Comparison ${previous.pairNumber}`)}</Button> : <span />}

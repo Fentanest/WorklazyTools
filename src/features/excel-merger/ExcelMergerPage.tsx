@@ -12,6 +12,8 @@ import { withSiteBasePath } from "../../app/siteBasePath";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
+import { workDeskStore } from "../../app/workDeskStore";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
 import {
@@ -89,6 +91,10 @@ export function ExcelMergerPage() {
   const [error, setError] = useState<string | null>(null);
   const [fileNotice, setFileNotice] = useState<string | null>(null);
   const [result, setResult] = useState<DownloadResult | null>(null);
+  const [presetSaved, setPresetSaved] = useState(false);
+  useEffect(() => {
+    setPresetSaved(false);
+  }, [mergeMode, sheetSelectionMode, sheetNameRule, trimEmptyEdges, sheetTrimRows, sheetTrimColumns, sheetTrimThreshold, skipHeaderRows, csvEncoding, xlsxFormulas, xlsxFormatting, result]);
   const mergeControllerRef = useRef<AbortController | undefined>(undefined);
   const precisionControllerRef = useRef<AbortController | undefined>(undefined);
   const converterCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -493,6 +499,27 @@ export function ExcelMergerPage() {
     });
   };
 
+  const saveMergerPreset = () => {
+    const saved = workDeskStore.savePreset({
+      toolId: "excel-merger",
+      name: ht("workdesk.retention.excelMergerPresetName" as never, { defaultValue: "Excel merger preset" }),
+      options: {
+        mergeMode,
+        sheetSelectionMode,
+        sheetNameRule,
+        trimEmptyEdges,
+        sheetTrimRows,
+        sheetTrimColumns,
+        sheetTrimThreshold,
+        skipHeaderRows,
+        csvEncoding,
+        xlsxFormulas,
+        xlsxFormatting,
+      },
+    });
+    setPresetSaved(Boolean(saved));
+  };
+
   const invalidateHandoff = () => {
     const rollback = handoffRollback.current;
     if (!rollback?.signal.aborted) return;
@@ -724,6 +751,15 @@ export function ExcelMergerPage() {
       {error && <UtilityNotice className="mt-4" data-testid="excel-merge-error" kind="error" role="alert"><div className="flex flex-col"><strong>{t("excel.failed")}</strong><span>{error}</span></div></UtilityNotice>}
 
       {result && <ExcelResultSection result={result} preserveLegacyXls={preserveLegacyXls} sender={sender} t={t} />}
+      {result && !preserveLegacyXls && <PostActionRetentionBar
+        toolId="excel-merger"
+        completedKey={result.url}
+        outputFiles={[result.file]}
+        omitReceivers={["excel-cleaner"]}
+        icsReminder={{ toolPath: "/tools/excel-merger", defaultFrequency: "monthly" }}
+        onSavePreset={saveMergerPreset}
+        presetSaved={presetSaved}
+      />}
 
       <ToolGuideWrapper slug="excel" />
       {preserveLegacyXls && <canvas ref={converterCanvasRef} id="qtcanvas" className="pointer-events-none fixed size-px opacity-0" aria-hidden="true" />}

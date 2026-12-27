@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { FileDropZone, PageHeader, SegmentedControl, ToggleRow, formatBytes } from "../../components/ui";
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySelect, UtilityTextarea } from "../../components/UtilitySurface";
@@ -543,6 +544,14 @@ export function ExcelCleanerPage() {
           {sender.reason && <p role="alert" className="text-sm font-bold text-destructive">{t("features:excelCleaner.results.handoffFailed")}</p>}
         </div>}
         {failures.map((item) => <UtilityNotice className="mt-2" kind="error" role="alert" key={`${item.fileName}-${item.message}`}><span className="flex flex-col"><strong>{item.fileName}</strong>{item.message}</span></UtilityNotice>)}
+        {downloads.length > 0 && <PostActionRetentionBar
+          toolId="excel-cleaner"
+          completedKey={downloads.map((item) => item.url).join("|")}
+          outputFiles={comparePair ? [comparePair.original, comparePair.cleaned] : cleanedList.map((item) => item.file)}
+          outputRoles={comparePair ? ["before", "after"] : undefined}
+          omitReceivers={["excel-compare", "excel-merger"]}
+          icsReminder={{ toolPath: "/tools/excel-cleaner", defaultFrequency: "monthly" }}
+        />}
       </Card>}
 
       <ToolGuideWrapper slug="excelCleaner" />
