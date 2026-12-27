@@ -236,15 +236,19 @@ try {
 
       await stepper.getByRole("button", { name: /^2\./ }).click();
       await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("2."));
+      await page.waitForLoadState("networkidle");
       await stepper.waitFor({ state: "visible" });
-      await page.waitForFunction(() => document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("2."));
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
       assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 1 });
 
       await stepper.getByRole("button", { name: /^3\./ }).click();
       await page.waitForURL(/\/ko\/tools\/pdf-editor\/finish\/?$/);
+      await page.waitForFunction(() => !document.querySelector('meta[name="worklazy-office-isolation"]')
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("3."));
+      await page.waitForLoadState("networkidle");
       await stepper.waitFor({ state: "visible" });
-      await page.waitForFunction(() => document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("3."));
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^3\./);
       assert.equal(await stepper.getByText("직접 여는 단계", { exact: true }).count(), 1);
       assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 2 });
