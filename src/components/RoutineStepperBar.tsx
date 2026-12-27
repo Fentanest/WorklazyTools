@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
+import { navigateAcrossIsolation } from "../app/redactorIsolation.ts";
+import { withSiteBasePath } from "../app/siteBasePath.ts";
 import { useWorkDesk } from "../app/workDeskStore.ts";
 import { localizedPath } from "../i18n/languages.ts";
 import { useAppLanguage } from "../i18n/routing.tsx";
@@ -46,9 +48,13 @@ export function RoutineStepperBar() {
               <button
                 type="button"
                 aria-current={current ? "step" : undefined}
-                onClick={() => guardedNavigate(targetPath, () => {
+                onClick={() => guardedNavigate(targetPath, (isolationMode) => {
                   routineSessionStore.advanceRoutineStep(index);
                   trackToolOpen(step.toolId, "routine", language);
+                  if (isolationMode) {
+                    navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+                    return;
+                  }
                   navigate(targetPath);
                 })}
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 ${current ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}

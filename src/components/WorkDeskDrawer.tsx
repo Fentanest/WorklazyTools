@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { personalization, toolIdForPersonalization, usePersonalization } from "../app/personalization.ts";
+import { navigateAcrossIsolation } from "../app/redactorIsolation.ts";
+import { withSiteBasePath } from "../app/siteBasePath.ts";
 import { BUILT_IN_ROUTINES, findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
 import {
   clearAllWorkDeskData,
@@ -169,11 +171,15 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
 
   const startRoutineById = (routineId: string, toolId: string, entryPath: string) => {
     const targetPath = localizedPath(language, entryPath);
-    guardedNavigate(targetPath, () => {
+    guardedNavigate(targetPath, (isolationMode) => {
       const started = routineSessionStore.startRoutine(routineId, 0);
       if (started) {
         onOpenChange(false);
         trackToolOpen(toolId, "workdesk", language);
+        if (isolationMode) {
+          navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+          return;
+        }
         navigate(targetPath);
       }
     });
@@ -460,9 +466,13 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                         const step = currentRoutine.steps[activeRoutine.stepIndex];
                         if (!step) return;
                         const targetPath = localizedPath(language, step.entryPath);
-                        guardedNavigate(targetPath, () => {
+                        guardedNavigate(targetPath, (isolationMode) => {
                           onOpenChange(false);
                           trackToolOpen(step.toolId, "workdesk", language);
+                          if (isolationMode) {
+                            navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+                            return;
+                          }
                           navigate(targetPath);
                         });
                       }}>

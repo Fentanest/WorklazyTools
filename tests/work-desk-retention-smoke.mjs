@@ -21,7 +21,7 @@ const storageKeys = [
 ];
 const validPresetToken = "v1.pre-send-check.378D7Q";
 
-async function setup({ seed = {}, cls = false } = {}) {
+async function setup({ seed = {}, cls = false, htmlDelayMs = 0 } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 940 }, reducedMotion: "reduce", acceptDownloads: true });
   await context.addInitScript(({ seedValues, originValue, clsEnabled }) => {
     if (location.origin !== originValue) return;
@@ -54,9 +54,15 @@ async function setup({ seed = {}, cls = false } = {}) {
   }, { seedValues: seed, originValue: origin, clsEnabled: cls });
   const external = [];
   const errors = [];
-  await context.route("**/*", route => {
-    if (new URL(route.request().url()).origin === origin) return route.continue();
-    external.push(route.request().url());
+  await context.route("**/*", async route => {
+    const request = route.request();
+    if (new URL(request.url()).origin === origin) {
+      if (htmlDelayMs > 0 && request.resourceType() === "document") {
+        await new Promise(resolve => setTimeout(resolve, htmlDelayMs));
+      }
+      return route.continue();
+    }
+    external.push(request.url());
     return route.abort();
   });
   const page = await context.newPage();
@@ -151,6 +157,27 @@ async function startReportSendViaConverterLinkToIsolation(page) {
     && Boolean(document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')));
   await page.waitForLoadState("networkidle");
   await stepper.waitFor({ state: "visible" });
+}
+
+async function uploadPreSendSampleDocx(page) {
+  const docx = await fs.readFile(new URL("./fixtures/document-converters/sample.docx", import.meta.url));
+  await page.locator('[data-tool-page="pre-send-check"] input[type="file"][accept*=".hwpx"]').first().setInputFiles({
+    name: "sample.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: docx,
+  });
+  await page.getByTestId("post-action-retention-bar").waitFor({ state: "visible" });
+}
+
+async function uploadIsolatedSampleDocx(page) {
+  await page.waitForFunction(() => document.querySelector('[data-document-pdf-ready="true"]'));
+  const docx = await fs.readFile(new URL("./fixtures/document-converters/sample.docx", import.meta.url));
+  await page.locator('[data-document-pdf-ready="true"] input[type="file"]').first().setInputFiles({
+    name: "sample.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: docx,
+  });
+  await page.waitForFunction(() => document.querySelector('[data-ui-component="file-list"] strong')?.textContent === "sample.docx");
 }
 
 async function clearAllFromWorkDesk(page) {
@@ -678,6 +705,84 @@ try {
       assert.equal(await page.locator('[data-ui-component="file-list"] strong').innerText(), "sample.docx");
       assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":1}');
       assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-14. 지연된 문서에서 점검 화면 파일 있음·루틴 없이 「개인정보 가리기」 링크를 승낙하면 격리 화면에 도착하고 뒤로가기가 정상 동작함", async () => {
+    const { context, page, external, errors } = await setup({ htmlDelayMs: 250 });
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      await page.goto(`${server.url}/ko/tools/pre-send-check/`, { waitUntil: "networkidle" });
+      await uploadPreSendSampleDocx(page);
+      await page.locator(".sidebar").getByRole("link", { name: "개인정보 가리기", exact: true }).click();
+      const dialog = page.getByTestId("unsaved-work-dialog");
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-leave").click();
+      await page.waitForURL(/\/ko\/tools\/document-redactor\/?$/);
+      await page.locator('[data-tool-page="document-redactor"] input[type="file"]').waitFor({ state: "attached" });
+      assert.equal(await page.evaluate(() => Boolean(document.querySelector('meta[name="worklazy-redactor-isolation"]'))), true);
+      assert.equal((await page.locator("body").innerText()).includes("안전한 문서 처리 환경을 준비하지 못했습니다"), false);
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      await page.goBack();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-15. 지연된 문서에서 2단계 격리 화면 파일 있음 상태로 홈 로고를 승낙하면 루틴 2단계와 이어 하기가 유지되고 뒤로가기가 정상 동작함", async () => {
+    const { context, page, external, errors } = await setup({ htmlDelayMs: 250 });
+    try {
+      await startReportSendToIsolation(page);
+      await uploadIsolatedSampleDocx(page);
+      await page.locator("a.brand-slot").first().click();
+      const dialog = page.getByTestId("unsaved-work-dialog");
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-leave").click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
+      assert.ok((await page.getByTestId("home-workdesk-summary").innerText()).includes("보고서 발송 이어 하기"));
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":1}');
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      await page.goBack();
+      await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-16. 지연된 문서에서 점검 화면 파일 있음·루틴 1단계로 띠의 2단계 버튼을 승낙하면 격리 2단계에 도착하고 뒤로가기가 정상 동작함", async () => {
+    const { context, page, external, errors } = await setup({ htmlDelayMs: 250 });
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      await uploadPreSendSampleDocx(page);
+      await stepper.getByRole("button", { name: /^2\./ }).click();
+      const dialog = page.getByTestId("unsaved-work-dialog");
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-leave").click();
+      await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+        && window.crossOriginIsolated === true);
+      await page.getByTestId("routine-stepper-bar").waitFor({ state: "visible" });
+      assert.match(await page.getByTestId("routine-stepper-bar").locator('button[aria-current="step"]').innerText(), /^2\./);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":1}');
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      await page.goBack();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
       assertClean({ external, errors });
     } finally {
       await context.close();

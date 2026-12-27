@@ -7,8 +7,10 @@ import { revealShellFocus, revealShellTab } from "../app/shellFocus";
 import { GUIDE_FRAGMENT } from "../app/guideFragment";
 import { FileDropProvider } from "./FileDropProvider";
 import {
+  crossesIsolationBoundary,
   hasIsolatedBackHandler,
   invokeIsolatedBackHandler,
+  isIsolationNavigationPending,
   isRedactorDocument,
   isRedactorPath,
   navigateAcrossIsolation,
@@ -29,7 +31,7 @@ export function useFocusMode() { return useContext(FocusModeContext); }
  * and may return false to report that the navigation did not happen (the
  * consumed one-shot allowance is then restored).
  */
-export type GuardedPerform = () => boolean | void | Promise<boolean | void>;
+export type GuardedPerform = (isolationMode?: "assign" | "replace") => boolean | void | Promise<boolean | void>;
 export const GuardedNavigateContext = createContext<(to: string, perform: GuardedPerform) => void>(
   (_to, perform) => { void perform(); },
 );
@@ -146,7 +148,8 @@ export function AppShell() {
   const [hasIsolatedBack, setHasIsolatedBack] = useState(() => hasIsolatedBackHandler());
   useEffect(() => subscribeIsolatedBackHandler(() => setHasIsolatedBack(hasIsolatedBackHandler())), []);
   const backSentinelActive = unsavedActive || hasIsolatedBack;
-  const pendingActionRef = useRef<(() => void) | null>(null);
+  const pendingActionRef = useRef<((mode?: "assign" | "replace") => void) | null>(null);
+  const pendingDirectIsolationRef = useRef(false);
   const leaveAfterPopRef = useRef<(() => void) | null>(null);
   const [guardOpen, setGuardOpen] = useState(false);
   const guardEntryRef = useRef(false);
@@ -167,6 +170,7 @@ export function AppShell() {
 
   const closeGuardStay = useCallback(() => {
     pendingActionRef.current = null;
+    pendingDirectIsolationRef.current = false;
     pendingIsBackRef.current = false;
     leavingRef.current = false;
     setGuardOpen(false);
@@ -182,11 +186,22 @@ export function AppShell() {
     if (leavingRef.current) return;
     const action = pendingActionRef.current;
     const actionIsBack = pendingIsBackRef.current;
+    const directIsolation = pendingDirectIsolationRef.current;
     pendingActionRef.current = null;
+    pendingDirectIsolationRef.current = false;
     pendingIsBackRef.current = false;
     setGuardOpen(false);
     if (!action) return;
     leavingRef.current = true;
+
+    if (directIsolation) {
+      const mode: "replace" | "assign" = guardEntryRef.current ? "replace" : "assign";
+      guardEntryRef.current = false;
+      guardKeyRef.current = null;
+      guardIdxRef.current = null;
+      action(mode);
+      return;
+    }
 
     if (guardEntryRef.current) {
       // Remove our same-URL guard entry first so Back from the destination
@@ -232,11 +247,24 @@ export function AppShell() {
   }, [location.key]);
 
   const requestGuardedNavigate = useCallback((to: string, perform: GuardedPerform) => {
-    const run = () => runGuardedPerform(perform);
     const resolved = resolveSameOriginRoute(to, window.location.href, import.meta.env.BASE_URL);
+    const crosses = Boolean(import.meta.env.PROD && resolved && crossesIsolationBoundary(window.location.pathname, resolved.target.pathname));
+    if (perform.length > 0) {
+      const run = () => runGuardedPerform(() => perform(crosses ? "assign" : undefined));
+      if (!resolved) { run(); return; }
+      const { targetStripped, currentStripped } = resolved;
+      if (targetStripped === currentStripped || !hasUnsavedWork() || !isGuardedTarget(targetStripped)) { run(); return; }
+      pendingDirectIsolationRef.current = crosses;
+      pendingActionRef.current = (mode) => runGuardedPerform(() => perform(crosses ? (mode ?? "assign") : undefined));
+      pendingIsBackRef.current = false;
+      setGuardOpen(true);
+      return;
+    }
+    const run = () => runGuardedPerform(() => perform());
     if (!resolved) { run(); return; }
     const { targetStripped, currentStripped } = resolved;
     if (targetStripped === currentStripped || !hasUnsavedWork() || !isGuardedTarget(targetStripped)) { run(); return; }
+    pendingDirectIsolationRef.current = false;
     pendingActionRef.current = run;
     pendingIsBackRef.current = false;
     setGuardOpen(true);
@@ -258,7 +286,14 @@ export function AppShell() {
       event.preventDefault();
       event.stopPropagation();
       const destination = resolveGuardedDestination(resolved.target, import.meta.env.BASE_URL);
-      pendingActionRef.current = () => navigate(destination);
+      const crosses = Boolean(import.meta.env.PROD && crossesIsolationBoundary(window.location.pathname, resolved.target.pathname));
+      if (crosses) {
+        pendingDirectIsolationRef.current = true;
+        pendingActionRef.current = (mode) => navigateAcrossIsolation(resolved.target.href, mode ?? "assign");
+      } else {
+        pendingDirectIsolationRef.current = false;
+        pendingActionRef.current = () => navigate(destination);
+      }
       pendingIsBackRef.current = false;
       setGuardOpen(true);
     };
@@ -269,6 +304,7 @@ export function AppShell() {
   useEffect(() => {
     if (!unsavedActive) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (isIsolationNavigationPending()) return;
       // Recovery can clear the registry before React removes this listener.
       if (hasUnsavedWork(takeTransferredDocumentOwner())) event.preventDefault();
     };
@@ -281,7 +317,7 @@ export function AppShell() {
   }, [location.pathname, location.key]);
 
   useEffect(() => {
-    if (leavingRef.current || isErrorDocumentNavigationPending()) return;
+    if (leavingRef.current || isErrorDocumentNavigationPending() || isIsolationNavigationPending()) return;
     if (backSentinelActive && !guardOpen) {
       // Keep a guard entry at the top of the stack (also after exempt
       // same-scope navigations, which push real entries above it) so Back is

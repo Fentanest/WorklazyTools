@@ -618,12 +618,14 @@ test("error document navigation prevents the shell sentinel pop; normal cleanup 
     if (ts.isCallExpression(node) && node.expression.getText(source) === "useEffect" && node.arguments[0]?.getText(source).includes("else if (!backSentinelActive && guardEntryRef.current)")) effect = node.arguments[0].getText(source);
     ts.forEachChild(node, visit);
   }; visit(source); assert.ok(effect);
-  let pending = true, backs = 0;
-  const context = { leavingRef: { current: false }, backSentinelActive: false, guardOpen: false, guardEntryRef: { current: true }, guardKeyRef: { current: "old" }, skipPopRef: { current: false }, location: { key: "old" }, window: { history: { back() { backs++; } } }, isErrorDocumentNavigationPending: () => pending };
+  let pending = true, isolationPending = false, backs = 0;
+  const context = { leavingRef: { current: false }, backSentinelActive: false, guardOpen: false, guardEntryRef: { current: true }, guardKeyRef: { current: "old" }, skipPopRef: { current: false }, location: { key: "old" }, window: { history: { back() { backs++; } } }, isErrorDocumentNavigationPending: () => pending, isIsolationNavigationPending: () => isolationPending };
   const js = ts.transpileModule(`globalThis.effect=(${effect});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(js, context); (context as any).effect();
   assert.equal(backs, 0); assert.equal(context.guardEntryRef.current, true);
-  pending = false; (context as any).effect(); assert.equal(backs, 1); assert.equal(context.guardEntryRef.current, false);
+  pending = false; isolationPending = true; (context as any).effect();
+  assert.equal(backs, 0); assert.equal(context.guardEntryRef.current, true);
+  isolationPending = false; (context as any).effect(); assert.equal(backs, 1); assert.equal(context.guardEntryRef.current, false);
 });
 
 for (const trigger of ["purge", "timer", "unmount"] as const) test(`P3b ${trigger} recovery transfers only its generated delivery and leaves the staged slot`, async context => {

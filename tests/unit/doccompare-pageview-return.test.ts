@@ -11,7 +11,9 @@ import ts from "typescript";
 import { canonicalDestination } from "../../src/app/documentHandoff.ts";
 
 function loadTranspiledModule(relativePath: string, globals: Record<string, unknown>, dependencies: Record<string, unknown> = {}) {
-  const source = readFileSync(relativePath, "utf8").replaceAll("import.meta.env.BASE_URL", JSON.stringify("/"));
+  const source = readFileSync(relativePath, "utf8")
+    .replaceAll("import.meta.env?.BASE_URL", JSON.stringify("/"))
+    .replaceAll("import.meta.env.BASE_URL", JSON.stringify("/"));
   const transpiled = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
@@ -395,4 +397,44 @@ test("redactorIsolation notifies back-handler subscribers and delegates isolated
   } finally {
     dom.window.close();
   }
+});
+
+test("redactorIsolation tracks pending isolation navigation and classifies isolation boundary crossings", () => {
+  const events: string[] = [];
+  const transfers: string[] = [];
+  const fakeLocation = {
+    href: "https://worklazy.net/ko/tools/pre-send-check/",
+    assign: (href: string) => events.push(`assign:${href}`),
+    replace: (href: string) => events.push(`replace:${href}`),
+  };
+  const mod = loadTranspiledModule(
+    "src/app/redactorIsolation.ts",
+    { location: fakeLocation },
+    {
+      "./siteBasePath": {
+        stripSiteBasePath: (pathname: string, baseUrl: string) => {
+          const base = baseUrl.replace(/\/+$/, "");
+          if (!base) return pathname;
+          return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : null;
+        },
+      },
+      "./routineSession": {
+        routineSessionStore: {
+          prepareIsolationTransfer: (pathname: string) => transfers.push(pathname),
+        },
+      },
+      "./toolState": { hasUnsavedWork: () => false },
+    },
+  );
+
+  assert.equal(mod.isIsolationNavigationPending(), false);
+  mod.navigateAcrossIsolation("https://worklazy.net/ko/tools/document-redactor", "replace");
+  assert.equal(mod.isIsolationNavigationPending(), true);
+  assert.deepEqual(transfers, ["/ko/tools/document-redactor/"]);
+  assert.deepEqual(events, ["replace:https://worklazy.net/ko/tools/document-redactor/"]);
+
+  assert.equal(mod.crossesIsolationBoundary("/ko/", "/ko/tools/document-redactor/"), true);
+  assert.equal(mod.crossesIsolationBoundary("/ko/tools/pre-send-check/", "/ko/tools/text-tools/"), false);
+  assert.equal(mod.crossesIsolationBoundary("/ko/tools/document-redactor/", "/ko/tools/document-redactor"), false);
+  assert.equal(mod.crossesIsolationBoundary("/ko/tools/document-redactor/", "/ko/tools/pdf-converter/document-to-pdf/"), true);
 });

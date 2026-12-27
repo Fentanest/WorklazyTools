@@ -10,6 +10,7 @@ import { withSiteBasePath } from "../app/siteBasePath.ts";
 import { dismissRetentionForTool, recordCompletedWork, useWorkDesk } from "../app/workDeskStore.ts";
 import type { RetentionNextTarget, UtilityStatsDelta } from "../app/workDeskTypes.ts";
 import { openInIsolatedTool } from "../app/openInIsolatedTool.ts";
+import { navigateAcrossIsolation } from "../app/redactorIsolation.ts";
 import { usePwaInstall } from "../pwa/pwaInstallStore.ts";
 import { localizedPath, stripLanguagePrefix } from "../i18n/languages.ts";
 import { useAppLanguage } from "../i18n/routing.tsx";
@@ -223,9 +224,13 @@ export function PostActionRetentionBar({
       }
     }
     const targetPath = localizedPath(language, nextStep.entryPath);
-    guardedNavigate(targetPath, () => {
+    guardedNavigate(targetPath, (isolationMode) => {
       routineSessionStore.advanceRoutineStep(stepIndex);
       trackToolOpen(nextStep.toolId, "retention_bar", language);
+      if (isolationMode) {
+        navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+        return;
+      }
       navigate(targetPath);
     });
   };

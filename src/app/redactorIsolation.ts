@@ -10,12 +10,34 @@ export function isRedactorPath(pathname: string, baseUrl = "/") {
 export function isRedactorDocument() {
   return Boolean(document.querySelector(REDACTOR_MARKER));
 }
-function isDedicatedWorkspacePath(pathname: string) {
-  const route = stripSiteBasePath(pathname, import.meta.env.BASE_URL);
+function isDedicatedWorkspacePath(pathname: string, baseUrl: string = import.meta.env?.BASE_URL ?? "/") {
+  const route = stripSiteBasePath(pathname, baseUrl);
   return route !== null && /^\/(?:ko\/|en\/)?tools\/(?:document-redactor|office-editor\/app|pdf-converter\/document-to-pdf|excel-merger\/xls-preserve|document-compare\/page-view)\/?$/.test(route);
 }
 function isDedicatedWorkspaceDocument() {
   return Boolean(document.querySelector(`${REDACTOR_MARKER}, meta[name="worklazy-office-isolation"], meta[name="worklazy-excel-preserve-isolation"]`));
+}
+
+let isolationNavigationPending = false;
+export function isIsolationNavigationPending(): boolean {
+  return isolationNavigationPending;
+}
+
+export function crossesIsolationBoundary(
+  currentPathname: string,
+  targetPathname: string,
+  baseUrl: string = import.meta.env?.BASE_URL ?? "/",
+): boolean {
+  const currentDedicated = isDedicatedWorkspacePath(currentPathname, baseUrl)
+    || (typeof document !== "undefined" && isDedicatedWorkspaceDocument());
+  const targetDedicated = isDedicatedWorkspacePath(targetPathname, baseUrl);
+  if (!currentDedicated && !targetDedicated) return false;
+  if (currentDedicated && targetDedicated) {
+    const normCurrent = (stripSiteBasePath(currentPathname, baseUrl) ?? currentPathname).replace(/\/+$/, "");
+    const normTarget = (stripSiteBasePath(targetPathname, baseUrl) ?? targetPathname).replace(/\/+$/, "");
+    return normCurrent !== normTarget;
+  }
+  return true;
 }
 
 let isolatedReturnHandler: ((target: URL) => boolean) | undefined;
@@ -53,6 +75,8 @@ export function navigateAcrossIsolation(
 ): void {
   const currentLocation = typeof location !== "undefined" ? location : window.location;
   const targetUrl = new URL(href, currentLocation.href);
+  if (isDedicatedWorkspacePath(targetUrl.pathname)) targetUrl.pathname = targetUrl.pathname.replace(/\/?$/, "/");
+  isolationNavigationPending = true;
   routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
   currentLocation[mode](targetUrl.href);
 }

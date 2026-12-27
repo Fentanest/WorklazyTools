@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { usePersonalization } from "../app/personalization";
+import { navigateAcrossIsolation } from "../app/redactorIsolation";
+import { withSiteBasePath } from "../app/siteBasePath";
 import { matchTools } from "../app/toolSearch";
 import { localizedPath } from "../i18n/languages";
 import { useAppLanguage } from "../i18n/routing";
@@ -121,9 +123,13 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
   const runSubmitSearch = () => {
     inputRef.current?.blur();
     const to = localizedPath(language, "/tools");
-    onGuardedNavigate(to, () => {
-      navigate(to, { state: { worklazySearchQuery: query.trim() } });
+    onGuardedNavigate(to, (isolationMode) => {
       trackToolOpen("topbar-search", "topbar", language);
+      if (isolationMode) {
+        navigateAcrossIsolation(withSiteBasePath(to, import.meta.env.BASE_URL), isolationMode);
+        return;
+      }
+      navigate(to, { state: { worklazySearchQuery: query.trim() } });
     });
     setOpen(false);
     setActive(-1);
@@ -140,9 +146,13 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
     setOpen(false);
     setActive(-1);
     if (normalizeAppRoutePath(tool.path) === currentRoute) return;
-    onGuardedNavigate(tool.path, () => {
-      navigate(tool.path);
+    onGuardedNavigate(tool.path, (isolationMode) => {
       trackToolOpen(tool.id, "topbar", language);
+      if (isolationMode) {
+        navigateAcrossIsolation(withSiteBasePath(tool.path, import.meta.env.BASE_URL), isolationMode);
+        return;
+      }
+      navigate(tool.path);
     });
   };
 

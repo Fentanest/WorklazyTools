@@ -1,5 +1,7 @@
 import { personalization, usePersonalization } from "../app/personalization";
+import { navigateAcrossIsolation } from "../app/redactorIsolation";
 import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession";
+import { withSiteBasePath } from "../app/siteBasePath";
 import { useWorkDesk } from "../app/workDeskStore";
 import { ArrowRight, Briefcase, Download, ExternalLink, FileUp, LockKeyhole, MessageSquarePlus, ScanSearch, Sparkles } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
@@ -75,10 +77,14 @@ export function HomePage() {
     const step = activeRoutineStep ?? routine?.steps[0];
     if (!routine || !step) return;
     const targetPath = localizedPath(language, step.entryPath);
-    guardedNavigate(targetPath, () => {
+    guardedNavigate(targetPath, (isolationMode) => {
       if (activeRoutineDefinition && activeRoutine) routineSessionStore.advanceRoutineStep(activeRoutine.stepIndex);
       else routineSessionStore.startRoutine(routine.id, 0);
       trackToolOpen(step.toolId, "workdesk", language);
+      if (isolationMode) {
+        navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+        return;
+      }
       navigate(targetPath);
     });
   };
