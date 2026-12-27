@@ -256,7 +256,7 @@ export function WorkCalculatorPage() {
         </section>
       </div>
     </section>
-    {method === "fiscal" && profile.fiscalStartMonth !== undefined && profile.fiscalStartMonth >= 2 && profile.fiscalStartMonth <= 12 && (
+    {mode === "leave" && method === "fiscal" && profile.fiscalStartMonth !== undefined && profile.fiscalStartMonth >= 2 && profile.fiscalStartMonth <= 12 && (
       <p className="work-help" data-testid="work-profile-fiscal-note">{tc("workdesk.work.fiscalStartMonthNote" as never, { defaultValue: "Your saved profile uses a fiscal year starting in month {{month}}.", month: profile.fiscalStartMonth })}</p>
     )}
     {mode === "leave" && leave && <div className="work-hr-grid" data-testid="work-hr-grid">
