@@ -8,6 +8,7 @@ import {
 import type {
   LeaveBasis,
   RoutineDefinition,
+  RoutineSessionBridgeEntry,
   RoutineStep,
   ToolPresetItem,
   ToolPresetOptionValue,
@@ -349,6 +350,36 @@ function normalizeRoutine(raw: unknown, validToolIds: ReadonlySet<string>): Rout
   return routine;
 }
 
+function normalizeRoutineSessionBridge(raw: unknown, now: number): Record<string, RoutineSessionBridgeEntry> {
+  if (!isPlainObject(raw)) return {};
+  const entries: Array<[string, RoutineSessionBridgeEntry]> = [];
+  for (const [rawTabId, rawEntry] of Object.entries(raw)) {
+    const tabId = cleanText(rawTabId, 100);
+    if (tabId === "" || !isPlainObject(rawEntry)) continue;
+    if (!isNonNegativeSafeInteger(rawEntry.seq)) continue;
+    if (typeof rawEntry.cleared !== "boolean") continue;
+    if (!isNonNegativeSafeInteger(rawEntry.updatedAt)) continue;
+    if (now - rawEntry.updatedAt > WORK_DESK_LIMITS.routineSessionBridgeTtlMs) continue;
+    const entry: RoutineSessionBridgeEntry = {
+      seq: rawEntry.seq,
+      cleared: rawEntry.cleared,
+      updatedAt: rawEntry.updatedAt,
+    };
+    if (typeof rawEntry.routineId === "string") {
+      const routineId = cleanText(rawEntry.routineId, 100);
+      if (routineId !== "") entry.routineId = routineId;
+    }
+    if (rawEntry.stepIndex !== undefined) {
+      if (!isNonNegativeSafeInteger(rawEntry.stepIndex)) continue;
+      entry.stepIndex = rawEntry.stepIndex;
+    }
+    if (!entry.cleared && (entry.routineId === undefined || entry.stepIndex === undefined)) continue;
+    entries.push([tabId, entry]);
+  }
+  entries.sort((left, right) => right[1].updatedAt - left[1].updatedAt);
+  return Object.fromEntries(entries.slice(0, WORK_DESK_LIMITS.routineSessionBridgeMaxTabs));
+}
+
 function normalizeUtilityStatsStrict(raw: unknown): UtilityStatsState | null {
   if (!isPlainObject(raw)) return null;
   const keys = Object.keys(raw);
@@ -479,6 +510,81 @@ export function createWorkDeskStore(
       }
       default:
         return { status: "corrupt" };
+    }
+  }
+
+  function readRoutinesState(): {
+    status: "absent" | "corrupt" | "ok";
+    items: RoutineDefinition[];
+    sessionBridge: Record<string, RoutineSessionBridgeEntry>;
+  } {
+    const rawResult = readRaw(WORK_DESK_STORAGE_KEYS.routines);
+    if (rawResult.status === "absent") return { status: "absent", items: [], sessionBridge: {} };
+    if (rawResult.status === "error") return { status: "corrupt", items: [], sessionBridge: {} };
+    const parsed = parseRoot(rawResult.raw, WORK_DESK_LIMITS.routinesMaxBytes);
+    if (!parsed.ok) return { status: "corrupt", items: [], sessionBridge: {} };
+    const rawItems = Array.isArray(parsed.value.items) ? parsed.value.items : [];
+    const items: RoutineDefinition[] = [];
+    const seen = new Set<string>();
+    for (const rawItem of rawItems) {
+      if (items.length >= WORK_DESK_LIMITS.routinesMaxCustomCount) break;
+      const routine = normalizeRoutine(rawItem, validToolIds);
+      if (routine === null || seen.has(routine.id)) continue;
+      seen.add(routine.id);
+      items.push(routine);
+    }
+    const sessionBridge = normalizeRoutineSessionBridge(parsed.value.sessionBridge, Date.now());
+    return { status: "ok", items, sessionBridge };
+  }
+
+  function serializeRoutines(items: readonly RoutineDefinition[], sessionBridge: Record<string, RoutineSessionBridgeEntry>): string {
+    return JSON.stringify({
+      v: 1,
+      items,
+      ...(Object.keys(sessionBridge).length > 0 ? { sessionBridge } : {}),
+    });
+  }
+
+  function readRoutineSessionBridge(tabId: string): RoutineSessionBridgeEntry | null {
+    if (typeof tabId !== "string" || tabId === "") return null;
+    const state = readRoutinesState();
+    if (state.status !== "ok") return null;
+    return state.sessionBridge[tabId] ?? null;
+  }
+
+  function writeRoutineSessionBridge(tabId: string, entry: RoutineSessionBridgeEntry): boolean {
+    if (typeof tabId !== "string") return false;
+    const cleanedTabId = cleanText(tabId, 100);
+    if (cleanedTabId === "") return false;
+    if (!isPlainObject(entry)) return false;
+    if (!isNonNegativeSafeInteger(entry.seq) || typeof entry.cleared !== "boolean" || !isNonNegativeSafeInteger(entry.updatedAt)) return false;
+    const state = readRoutinesState();
+    if (state.status === "corrupt") return false;
+    const items = state.status === "ok" ? state.items : [];
+    const existing = state.status === "ok" ? state.sessionBridge : {};
+    const incoming: RoutineSessionBridgeEntry = {
+      seq: entry.seq,
+      cleared: entry.cleared,
+      updatedAt: entry.updatedAt,
+    };
+    if (typeof entry.routineId === "string") {
+      const routineId = cleanText(entry.routineId, 100);
+      if (routineId !== "") incoming.routineId = routineId;
+    }
+    if (entry.stepIndex !== undefined) {
+      if (!isNonNegativeSafeInteger(entry.stepIndex)) return false;
+      incoming.stepIndex = entry.stepIndex;
+    }
+    if (!incoming.cleared && (incoming.routineId === undefined || incoming.stepIndex === undefined)) return false;
+    const bridge = normalizeRoutineSessionBridge({ ...existing, [cleanedTabId]: incoming }, Date.now());
+    if (!bridge[cleanedTabId]) return false;
+    const raw = serializeRoutines(items, bridge);
+    if (byteLength(raw) > WORK_DESK_LIMITS.routinesMaxBytes) return false;
+    try {
+      storage().setItem(WORK_DESK_STORAGE_KEYS.routines, raw);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -687,7 +793,9 @@ export function createWorkDeskStore(
       if (items.length >= WORK_DESK_LIMITS.routinesMaxCustomCount) return null;
       items.push(routine);
     }
-    const raw = JSON.stringify({ v: 1, items });
+    const existingState = readRoutinesState();
+    const sessionBridge = existingState.status === "ok" ? existingState.sessionBridge : {};
+    const raw = serializeRoutines(items, sessionBridge);
     const result = writeKind("routines", raw, WORK_DESK_LIMITS.routinesMaxBytes);
     if (result !== "ok") return null;
     applyKindAndPublish("routines", items);
@@ -700,7 +808,9 @@ export function createWorkDeskStore(
     if (!latest.ok) return false;
     const items = latest.value.filter(item => item.id !== id);
     if (items.length === latest.value.length) return false;
-    const raw = JSON.stringify({ v: 1, items });
+    const existingState = readRoutinesState();
+    const sessionBridge = existingState.status === "ok" ? existingState.sessionBridge : {};
+    const raw = serializeRoutines(items, sessionBridge);
     const result = writeKind("routines", raw, WORK_DESK_LIMITS.routinesMaxBytes);
     if (result !== "ok") return false;
     applyKindAndPublish("routines", items);
@@ -937,7 +1047,9 @@ export function createWorkDeskStore(
       }
     }
     if (overwrite("routines")) {
-      const rawRoutines = JSON.stringify({ v: 1, items: payload.routines });
+      const existingState = readRoutinesState();
+      const sessionBridge = existingState.status === "ok" ? existingState.sessionBridge : {};
+      const rawRoutines = serializeRoutines(payload.routines, sessionBridge);
       if (byteLength(rawRoutines) <= WORK_DESK_LIMITS.routinesMaxBytes) {
         try {
           storage().setItem(WORK_DESK_STORAGE_KEYS.routines, rawRoutines);
@@ -1037,6 +1149,8 @@ export function createWorkDeskStore(
     validateWorkDeskBackup,
     importWorkDeskBackup,
     clearAllWorkDeskData,
+    readRoutineSessionBridge,
+    writeRoutineSessionBridge,
   };
 }
 
@@ -1050,6 +1164,8 @@ export const recordCompletedWork = (delta?: UtilityStatsDelta) => workDeskStore.
 export const dismissRetentionForTool = (toolId: string) => workDeskStore.dismissRetentionForTool(toolId);
 export const restoreRetentionForTool = (toolId: string) => workDeskStore.restoreRetentionForTool(toolId);
 export const restoreAllRetention = () => workDeskStore.restoreAllRetention();
+export const readRoutineSessionBridge = (tabId: string) => workDeskStore.readRoutineSessionBridge(tabId);
+export const writeRoutineSessionBridge = (tabId: string, entry: RoutineSessionBridgeEntry) => workDeskStore.writeRoutineSessionBridge(tabId, entry);
 
 export function useWorkDesk(): WorkDeskSnapshot {
   return useSyncExternalStore(

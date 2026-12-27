@@ -344,7 +344,7 @@ test("backup validation normalizes items, counts skipped entries and import rest
   assert.equal(target.store.validateWorkDeskBackup(JSON.stringify(parsed)).errorCode, "invalid-schema");
 });
 
-test("built-in routines and active routine session persist only routine id and step index", () => {
+test("built-in routines and active routine session persist routine id, step index and sequence", () => {
   assert.equal(BUILT_IN_ROUTINES.length, 4);
   const report = findRoutineById("report-send", []);
   assert.ok(report);
@@ -365,11 +365,11 @@ test("built-in routines and active routine session persist only routine id and s
   const sessionStore = createRoutineSessionStore(() => storage);
   assert.equal(sessionStore.getSnapshot(), null);
   assert.equal(sessionStore.startRoutine("report-send", 0), true);
-  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 0 });
+  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 0, seq: 1 });
   const stored = JSON.parse(values.get("worklazy:active-routine")!);
-  assert.deepEqual(Object.keys(stored).sort(), ["routineId", "stepIndex"]);
+  assert.deepEqual(Object.keys(stored).sort(), ["routineId", "seq", "stepIndex"]);
   assert.equal(sessionStore.advanceRoutineStep(1), true);
-  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 1 });
+  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 1, seq: 2 });
   assert.equal(sessionStore.advanceRoutineStep(3), false);
   assert.equal(sessionStore.startRoutine("missing", 0), false);
   assert.equal(sessionStore.clearRoutine(), true);
@@ -377,6 +377,123 @@ test("built-in routines and active routine session persist only routine id and s
   assert.equal(values.has("worklazy:active-routine"), false);
   values.set("worklazy:active-routine", "{broken");
   assert.equal(createRoutineSessionStore(() => storage).getSnapshot(), null);
+});
+
+function sessionMock(seed: Record<string, string> = {}) {
+  const values = new Map(Object.entries(seed));
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); },
+  };
+  return { storage, values };
+}
+
+test("routine session bridge restores progression after COOP rollback and blocks cleared routine resurrection", () => {
+  const { store } = fixture();
+  const bridge = {
+    read: (tabId: string) => store.readRoutineSessionBridge(tabId),
+    write: (tabId: string, entry: Parameters<typeof store.writeRoutineSessionBridge>[1]) => store.writeRoutineSessionBridge(tabId, entry),
+  };
+  const firstSession = sessionMock();
+  const pageOne = createRoutineSessionStore(() => firstSession.storage, bridge);
+  assert.equal(pageOne.startRoutine("report-send", 0), true);
+  assert.equal(pageOne.advanceRoutineStep(1), true);
+  const tabId = firstSession.values.get("worklazy:routine-tab-id");
+  assert.ok(tabId);
+  const bridgeRaw = JSON.parse(store.exportWorkDeskBackup());
+  assert.equal("sessionBridge" in bridgeRaw, false);
+  const routineStorage = store.readRoutineSessionBridge(tabId);
+  assert.equal(routineStorage?.seq, 2);
+  assert.equal(routineStorage?.stepIndex, 1);
+
+  const rolledBack = sessionMock({
+    "worklazy:routine-tab-id": tabId,
+    "worklazy:active-routine": JSON.stringify({ routineId: "report-send", stepIndex: 0, seq: 1 }),
+  });
+  const pageTwo = createRoutineSessionStore(() => rolledBack.storage, bridge);
+  assert.deepEqual(pageTwo.getSnapshot(), { routineId: "report-send", stepIndex: 1, seq: 2 });
+  assert.equal(JSON.parse(rolledBack.values.get("worklazy:active-routine")!).stepIndex, 1);
+  assert.equal(pageTwo.clearRoutine(), true);
+  const cleared = store.readRoutineSessionBridge(tabId);
+  assert.equal(cleared?.cleared, true);
+  assert.equal(cleared?.seq, 3);
+
+  const resurrected = sessionMock({
+    "worklazy:routine-tab-id": tabId,
+    "worklazy:active-routine": JSON.stringify({ routineId: "report-send", stepIndex: 1, seq: 2 }),
+  });
+  const pageThree = createRoutineSessionStore(() => resurrected.storage, bridge);
+  assert.equal(pageThree.getSnapshot(), null);
+  assert.equal(resurrected.values.has("worklazy:active-routine"), false);
+});
+
+test("routine session bridge caps active tabs, expires entries after two hours, preserves items, and does not mark work desk data", () => {
+  const { store, values } = fixture();
+  const now = Date.now();
+  for (let index = 0; index < 8; index += 1) {
+    assert.equal(store.writeRoutineSessionBridge(`tab-${index}`, {
+      seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: now - index * 100,
+    }), true);
+  }
+  assert.equal(store.writeRoutineSessionBridge("tab-8", {
+    seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: now - 10_000,
+  }), false);
+  assert.equal(store.readRoutineSessionBridge("tab-8"), null);
+  for (let index = 0; index < 8; index += 1) assert.ok(store.readRoutineSessionBridge(`tab-${index}`));
+
+  const expiredAt = now - WORK_DESK_LIMITS.routineSessionBridgeTtlMs - 1_000;
+  const rawRoutines = JSON.parse(values.get(keys.routines)!);
+  rawRoutines.sessionBridge["tab-old"] = { seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: expiredAt };
+  values.set(keys.routines, JSON.stringify(rawRoutines));
+  assert.equal(store.readRoutineSessionBridge("tab-old"), null);
+  assert.equal(store.writeRoutineSessionBridge("tab-new", {
+    seq: 2, cleared: true, updatedAt: now,
+  }), true);
+  const cleaned = JSON.parse(values.get(keys.routines)!);
+  assert.equal("tab-old" in cleaned.sessionBridge, false);
+  assert.equal("tab-new" in cleaned.sessionBridge, true);
+
+  const routine = store.saveCustomRoutine({
+    name: "보존 루틴",
+    steps: [
+      { toolId: "excel-merger", entryPath: "/tools/excel-merger", autoHandoff: true },
+      { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", autoHandoff: true },
+    ],
+  });
+  assert.ok(routine);
+  assert.ok(JSON.parse(values.get(keys.routines)!).sessionBridge["tab-new"]);
+  assert.equal(store.deleteCustomRoutine(routine.id), true);
+  assert.ok(JSON.parse(values.get(keys.routines)!).sessionBridge["tab-new"]);
+
+  const source = fixture();
+  source.store.saveCustomRoutine({
+    name: "가져올 루틴",
+    steps: [
+      { toolId: "excel-merger", entryPath: "/tools/excel-merger", autoHandoff: true },
+      { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", autoHandoff: true },
+    ],
+  });
+  const backup = source.store.exportWorkDeskBackup();
+  assert.equal(store.importWorkDeskBackup(backup).valid, true);
+  assert.ok(JSON.parse(values.get(keys.routines)!).sessionBridge["tab-new"]);
+
+  const bridgeOnly = fixture({
+    [keys.routines]: JSON.stringify({
+      v: 1,
+      items: [],
+      sessionBridge: { "tab-only": { seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: now } },
+    }),
+  });
+  assert.equal(bridgeOnly.store.getSnapshot().hasAnyData, false);
+  assert.equal(bridgeOnly.store.getSnapshot().customRoutines.length, 0);
+  assert.equal("sessionBridge" in JSON.parse(bridgeOnly.store.exportWorkDeskBackup()), false);
+  assert.equal(bridgeOnly.store.clearAllWorkDeskData(), true);
+  assert.equal(bridgeOnly.store.readRoutineSessionBridge("tab-only"), null);
+
+  const corrupt = fixture({ [keys.routines]: "{broken" });
+  assert.equal(corrupt.store.writeRoutineSessionBridge("tab-corrupt", { seq: 1, cleared: true, updatedAt: now }), false);
+  assert.equal(corrupt.values.get(keys.routines), "{broken");
 });
 
 test("PWA install store captures the prompt once and releases listeners after the last cleanup", async () => {

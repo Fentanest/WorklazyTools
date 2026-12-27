@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { WORK_DESK_SESSION_KEYS } from "./workDeskTypes.ts";
-import type { ActiveRoutineSession, RoutineDefinition } from "./workDeskTypes.ts";
-import { workDeskStore } from "./workDeskStore.ts";
+import type { ActiveRoutineSession, RoutineDefinition, RoutineSessionBridgeEntry } from "./workDeskTypes.ts";
+import { readRoutineSessionBridge, workDeskStore, writeRoutineSessionBridge } from "./workDeskStore.ts";
 
 export const BUILT_IN_ROUTINES: readonly RoutineDefinition[] = [
   {
@@ -69,20 +69,63 @@ export function findRoutineById(
 
 type StorageAccess = () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+interface RoutineSessionBridgeAccess {
+  read: (tabId: string) => RoutineSessionBridgeEntry | null;
+  write: (tabId: string, entry: RoutineSessionBridgeEntry) => boolean;
+}
+
+const defaultRoutineSessionBridge: RoutineSessionBridgeAccess = {
+  read: (tabId) => readRoutineSessionBridge(tabId),
+  write: (tabId, entry) => writeRoutineSessionBridge(tabId, entry),
+};
+
 function isValidIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-export function createRoutineSessionStore(storage: StorageAccess) {
+function isValidSeq(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function createTabId(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === "function") return `tab-${cryptoApi.randomUUID()}`;
+  return `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function createRoutineSessionStore(
+  storage: StorageAccess,
+  bridgeAccess: RoutineSessionBridgeAccess = defaultRoutineSessionBridge,
+) {
   let snapshot: ActiveRoutineSession | null = null;
   let initialized = false;
+  let fallbackTabId: string | null = null;
   const listeners = new Set<() => void>();
 
   function publish() {
     for (const listener of [...listeners]) listener();
   }
 
-  function load(): ActiveRoutineSession | null {
+  function ensureTabId(): string {
+    try {
+      const existing = storage().getItem(WORK_DESK_SESSION_KEYS.routineTabId);
+      if (typeof existing === "string" && existing.length > 0) return existing;
+    } catch {
+      if (fallbackTabId) return fallbackTabId;
+      fallbackTabId = createTabId();
+      return fallbackTabId;
+    }
+    const created = createTabId();
+    try {
+      storage().setItem(WORK_DESK_SESSION_KEYS.routineTabId, created);
+    } catch {
+      if (fallbackTabId) return fallbackTabId;
+      fallbackTabId = created;
+    }
+    return created;
+  }
+
+  function readLocal(): ActiveRoutineSession | null {
     try {
       const raw = storage().getItem(WORK_DESK_SESSION_KEYS.activeRoutine);
       if (raw === null || raw === undefined) return null;
@@ -92,21 +135,24 @@ export function createRoutineSessionStore(storage: StorageAccess) {
       if (typeof record.routineId !== "string" || !isValidIndex(record.stepIndex)) return null;
       const routine = findRoutineById(record.routineId);
       if (!routine || record.stepIndex >= routine.steps.length) return null;
-      return { routineId: record.routineId, stepIndex: record.stepIndex };
+      const seq = isValidSeq(record.seq) ? record.seq : 0;
+      return { routineId: record.routineId, stepIndex: record.stepIndex, seq };
     } catch {
       return null;
     }
   }
 
-  function getSnapshot(): ActiveRoutineSession | null {
-    if (!initialized) {
-      snapshot = load();
-      initialized = true;
+  function readBridge(tabId: string): RoutineSessionBridgeEntry | null {
+    try {
+      const entry = bridgeAccess.read(tabId);
+      if (!entry || !isValidSeq(entry.seq) || typeof entry.cleared !== "boolean") return null;
+      return entry;
+    } catch {
+      return null;
     }
-    return snapshot;
   }
 
-  function write(session: ActiveRoutineSession | null): boolean {
+  function writeLocal(session: ActiveRoutineSession | null): boolean {
     try {
       if (session === null) storage().removeItem(WORK_DESK_SESSION_KEYS.activeRoutine);
       else storage().setItem(WORK_DESK_SESSION_KEYS.activeRoutine, JSON.stringify(session));
@@ -116,12 +162,77 @@ export function createRoutineSessionStore(storage: StorageAccess) {
     }
   }
 
+  function writeBridge(tabId: string, entry: RoutineSessionBridgeEntry): boolean {
+    try {
+      return bridgeAccess.write(tabId, entry);
+    } catch {
+      return false;
+    }
+  }
+
+  function validateBridgeSession(entry: RoutineSessionBridgeEntry): ActiveRoutineSession | null {
+    if (entry.cleared) return null;
+    if (typeof entry.routineId !== "string" || !isValidIndex(entry.stepIndex)) return null;
+    const routine = findRoutineById(entry.routineId);
+    if (!routine || entry.stepIndex >= routine.steps.length) return null;
+    return { routineId: entry.routineId, stepIndex: entry.stepIndex, seq: entry.seq };
+  }
+
+  function reconcile(): ActiveRoutineSession | null {
+    const tabId = ensureTabId();
+    const local = readLocal();
+    const bridgeEntry = readBridge(tabId);
+    const localSeq = local?.seq ?? 0;
+    if (bridgeEntry && bridgeEntry.seq > localSeq) {
+      if (bridgeEntry.cleared) {
+        writeLocal(null);
+        return null;
+      }
+      const adopted = validateBridgeSession(bridgeEntry);
+      if (adopted) {
+        writeLocal(adopted);
+        return adopted;
+      }
+    }
+    if (bridgeEntry && bridgeEntry.seq === localSeq) {
+      if (bridgeEntry.cleared) {
+        writeLocal(null);
+        return null;
+      }
+      if (!local) {
+        const adopted = validateBridgeSession(bridgeEntry);
+        if (adopted) {
+          writeLocal(adopted);
+          return adopted;
+        }
+      }
+    }
+    return local;
+  }
+
+  function getSnapshot(): ActiveRoutineSession | null {
+    if (!initialized) {
+      snapshot = reconcile();
+      initialized = true;
+    }
+    return snapshot;
+  }
+
+  function nextSequence(tabId: string, localOverride?: ActiveRoutineSession | null): number {
+    const local = localOverride !== undefined ? localOverride : readLocal();
+    const bridgeEntry = readBridge(tabId);
+    return Math.max(local?.seq ?? 0, bridgeEntry?.seq ?? 0, snapshot?.seq ?? 0) + 1;
+  }
+
   function startRoutine(routineId: string, stepIndex = 0): boolean {
     if (typeof routineId !== "string" || !isValidIndex(stepIndex)) return false;
     const routine = findRoutineById(routineId);
     if (!routine || stepIndex >= routine.steps.length) return false;
-    const next: ActiveRoutineSession = { routineId, stepIndex };
-    if (!write(next)) return false;
+    const tabId = ensureTabId();
+    const seq = nextSequence(tabId);
+    const next: ActiveRoutineSession = { routineId, stepIndex, seq };
+    if (!writeLocal(next)) return false;
+    writeBridge(tabId, { seq, cleared: false, routineId, stepIndex, updatedAt: Date.now() });
     snapshot = next;
     initialized = true;
     publish();
@@ -133,16 +244,21 @@ export function createRoutineSessionStore(storage: StorageAccess) {
     if (!current || !isValidIndex(stepIndex)) return false;
     const routine = findRoutineById(current.routineId);
     if (!routine || stepIndex >= routine.steps.length) return false;
-    const next: ActiveRoutineSession = { routineId: current.routineId, stepIndex };
-    if (!write(next)) return false;
+    const tabId = ensureTabId();
+    const seq = nextSequence(tabId);
+    const next: ActiveRoutineSession = { routineId: current.routineId, stepIndex, seq };
+    if (!writeLocal(next)) return false;
+    writeBridge(tabId, { seq, cleared: false, routineId: current.routineId, stepIndex, updatedAt: Date.now() });
     snapshot = next;
     publish();
     return true;
   }
 
   function clearRoutine(): boolean {
-    const ok = write(null);
-    if (!ok) return false;
+    const tabId = ensureTabId();
+    const seq = nextSequence(tabId);
+    if (!writeLocal(null)) return false;
+    writeBridge(tabId, { seq, cleared: true, updatedAt: Date.now() });
     snapshot = null;
     initialized = true;
     publish();
@@ -150,7 +266,7 @@ export function createRoutineSessionStore(storage: StorageAccess) {
   }
 
   function refresh() {
-    snapshot = load();
+    snapshot = reconcile();
     initialized = true;
     publish();
   }

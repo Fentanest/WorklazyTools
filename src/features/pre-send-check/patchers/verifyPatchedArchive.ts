@@ -95,6 +95,74 @@ function failVerification(errors: string[]): never {
   );
 }
 
+const HWPX_INLINE_CONTROLS = new Set(["tab", "lineBreak", "nbSpace", "fwSpace", "deleteBegin", "deleteEnd", "insertBegin", "insertEnd"]);
+
+interface HwpxSectionSnapshot {
+  revisionMarkers: string[];
+  inlineControlSequences: string[][];
+  revisionTexts: Array<{ kind: "delete" | "insert"; text: string }>;
+}
+
+function snapshotHwpxSection(xml: string): HwpxSectionSnapshot {
+  const doc = parseXmlStrict(xml);
+  const root = doc.documentElement;
+  if (!root) throw new Error("section has no root element");
+  const revisionMarkers: string[] = [];
+  const inlineControlSequences: string[][] = [];
+  const revisionTexts: Array<{ kind: "delete" | "insert"; text: string }> = [];
+  let deleteDepth = 0;
+  let insertDepth = 0;
+  const visit = (node: XmlNode, tokens: string[] | null) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3 || child.nodeType === 4) {
+        if (tokens !== null && (deleteDepth > 0 || insertDepth > 0)) {
+          const text = child.nodeValue ?? "";
+          if (text) revisionTexts.push({ kind: deleteDepth > 0 ? "delete" : "insert", text });
+        }
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const element = child as XmlElement;
+      const name = localNameOf(element);
+      if (name === "fieldBegin") {
+        const type = (getAttributeValue(element, "type") ?? getAttributeValue(element, "fieldType") ?? "").toUpperCase();
+        if (type === "MEMO") continue;
+      }
+      if (name === "memo") continue;
+      if (tokens !== null && HWPX_INLINE_CONTROLS.has(name)) tokens.push(name);
+      if (name === "deleteBegin") {
+        revisionMarkers.push(name);
+        deleteDepth += 1;
+        continue;
+      }
+      if (name === "deleteEnd") {
+        revisionMarkers.push(name);
+        deleteDepth = Math.max(0, deleteDepth - 1);
+        continue;
+      }
+      if (name === "insertBegin") {
+        revisionMarkers.push(name);
+        insertDepth += 1;
+        continue;
+      }
+      if (name === "insertEnd") {
+        revisionMarkers.push(name);
+        insertDepth = Math.max(0, insertDepth - 1);
+        continue;
+      }
+      if (name === "t") {
+        const childTokens: string[] = [];
+        visit(element, childTokens);
+        inlineControlSequences.push(childTokens);
+        continue;
+      }
+      visit(element, tokens);
+    }
+  };
+  visit(root, null);
+  return { revisionMarkers, inlineControlSequences, revisionTexts };
+}
+
 export async function verifyPatchedArchive(input: VerifyPatchedArchiveInput): Promise<VerifyPatchedArchiveResult> {
   const errors: string[] = [];
   const fileName = input.fileName ?? input.originalDocument.fileName;
@@ -189,6 +257,7 @@ export async function verifyPatchedArchive(input: VerifyPatchedArchiveInput): Pr
           if (/^external$/iu.test(targetMode)) continue;
           const target = getAttributeValue(relationship, "Target");
           if (!target) continue;
+          if (target.startsWith("#")) continue;
           const resolved = resolveRelationshipTarget(entry.filename, target);
           if (!fileNames.has(resolved)) dangling += 1;
         }
@@ -211,6 +280,34 @@ export async function verifyPatchedArchive(input: VerifyPatchedArchiveInput): Pr
   for (const entry of patchedEntries) if (!entry.directory) patchedMap.set(entry.filename, entry);
   const originalMap = new Map<string, ZipArchiveEntry>();
   for (const entry of originalEntries) if (!entry.directory) originalMap.set(entry.filename, entry);
+  if (input.format === "hwpx") {
+    const sectionPaths = [...new Set([...originalMap.keys(), ...patchedMap.keys()])]
+      .filter((filename) => /^Contents\/section\d+\.xml$/u.test(filename))
+      .sort();
+    for (const sectionPath of sectionPaths) {
+      const originalEntry = originalMap.get(sectionPath);
+      const patchedEntry = patchedMap.get(sectionPath);
+      if (!originalEntry?.bytes || !patchedEntry?.bytes) {
+        errors.push(`HWPX section entry missing for revision verification: ${sectionPath}`);
+        continue;
+      }
+      try {
+        const before = snapshotHwpxSection(decodeUtf8Strict(originalEntry.bytes));
+        const after = snapshotHwpxSection(decodeUtf8Strict(patchedEntry.bytes));
+        if (before.revisionMarkers.join(",") !== after.revisionMarkers.join(",")) {
+          errors.push(`HWPX tracked-change marker sequence changed: ${sectionPath}`);
+        }
+        if (JSON.stringify(before.revisionTexts) !== JSON.stringify(after.revisionTexts)) {
+          errors.push(`HWPX tracked-change region text changed: ${sectionPath}`);
+        }
+        if (JSON.stringify(before.inlineControlSequences) !== JSON.stringify(after.inlineControlSequences)) {
+          errors.push(`HWPX inline control marker sequence changed: ${sectionPath}`);
+        }
+      } catch (error) {
+        errors.push(`HWPX section revision verification failed: ${sectionPath}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+  }
   const mutated: string[] = [];
   let unchangedVerified = 0;
   for (const [filename, originalEntry] of originalMap) {

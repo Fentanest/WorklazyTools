@@ -222,6 +222,22 @@ export function appendTextElement(doc: XmlDocument, element: XmlElement, text: s
   element.appendChild(doc.createTextNode(text));
 }
 
+function isTextNodeWithinHwpxRevision(element: XmlElement, node: XmlNode): boolean {
+  if (localNameOf(element) !== "t") return false;
+  let deleteDepth = 0;
+  let insertDepth = 0;
+  for (let child = element.firstChild; child; child = child.nextSibling) {
+    if (child === node) return deleteDepth > 0 || insertDepth > 0;
+    if (child.nodeType !== 1) continue;
+    const name = localNameOf(child as XmlElement);
+    if (name === "deleteBegin") deleteDepth += 1;
+    else if (name === "deleteEnd") deleteDepth = Math.max(0, deleteDepth - 1);
+    else if (name === "insertBegin") insertDepth += 1;
+    else if (name === "insertEnd") insertDepth = Math.max(0, insertDepth - 1);
+  }
+  return false;
+}
+
 export interface ApplyTextPatchResult {
   appliedCount: number;
   skipped: SkippedPatchItem[];
@@ -251,6 +267,7 @@ export function applyResolvedTextPatches(input: {
     for (const patch of ordered) {
       const operations: Array<{ element: XmlElement; node: XmlNode; localStart: number; localEnd: number; replacement: string; zipPath: string }> = [];
       let failed = false;
+      let boundaryBlocked = false;
       let first = true;
       for (const run of patch.runs) {
         const target = run.patchTarget;
@@ -262,6 +279,10 @@ export function applyResolvedTextPatches(input: {
         const resolvedNode = resolvePatchTextNode(doc, target);
         if (!resolvedNode) {
           failed = true;
+          break;
+        }
+        if (input.format === "hwpx" && isTextNodeWithinHwpxRevision(resolvedNode.element, resolvedNode.node)) {
+          boundaryBlocked = true;
           break;
         }
         const localStart = Math.max(patch.operation.start, run.start) - run.start;
@@ -276,6 +297,10 @@ export function applyResolvedTextPatches(input: {
           zipPath: target.zipPath,
         });
         first = false;
+      }
+      if (boundaryBlocked) {
+        skipped.push(makeSkippedPatch(patch.operation.id, "boundary-protected"));
+        continue;
       }
       if (failed || operations.length === 0) {
         skipped.push(makeSkippedPatch(patch.operation.id, "target-not-found"));
@@ -416,28 +441,96 @@ function collectSectionEntryNames(entries: readonly ZipArchiveEntry[]): string[]
   return entries.filter((entry) => !entry.directory && isSectionPath(entry.filename)).map((entry) => entry.filename);
 }
 
+function isMemoFieldElement(element: XmlElement): boolean {
+  if (localNameOf(element) !== "fieldBegin") return false;
+  const type = getAttributeValue(element, "type") ?? getAttributeValue(element, "fieldType") ?? "";
+  return type.toUpperCase() === "MEMO";
+}
+
+function hasMemoFieldAncestor(node: XmlNode): boolean {
+  let current = node.parentNode;
+  while (current) {
+    if (current.nodeType === 1 && isMemoFieldElement(current as XmlElement)) return true;
+    current = current.parentNode;
+  }
+  return false;
+}
+
 function extractHwpxBodyText(doc: XmlDocument): string {
   const root = doc.documentElement;
   if (!root) return "";
   const lines: string[] = [];
+  const storyDepths = new Map<XmlNode, { deleteDepth: number; insertDepth: number }>();
+  const storyKeyFor = (paragraph: XmlElement): XmlNode => {
+    let current: XmlNode | null = paragraph.parentNode ?? paragraph;
+    while (current && current.nodeType === 1) {
+      const element = current as XmlElement;
+      const name = localNameOf(element);
+      if (isMemoFieldElement(element)) return element;
+      if (["tc", "subList", "header", "footer", "footNote", "footnote", "endNote", "endnote", "drawText", "caption", "hiddenComment", "memo"].includes(name)) return element;
+      current = element.parentNode;
+    }
+    return root;
+  };
   for (const paragraph of elementsByLocalName(root, "p")) {
+    if (hasMemoFieldAncestor(paragraph) || nearestAncestorByLocalName(paragraph, "memo") || nearestAncestorByLocalName(paragraph, "hiddenComment")) continue;
+    const key = storyKeyFor(paragraph);
+    const depths = storyDepths.get(key) ?? { deleteDepth: 0, insertDepth: 0 };
     let text = "";
+    const visitTextElement = (element: XmlElement) => {
+      for (let child = element.firstChild; child; child = child.nextSibling) {
+        if (child.nodeType === 3 || child.nodeType === 4) {
+          if (depths.deleteDepth === 0) text += child.nodeValue ?? "";
+          continue;
+        }
+        if (child.nodeType !== 1) continue;
+        const childElement = child as XmlElement;
+        const childName = localNameOf(childElement);
+        if (childName === "deleteBegin") depths.deleteDepth += 1;
+        else if (childName === "deleteEnd") depths.deleteDepth = Math.max(0, depths.deleteDepth - 1);
+        else if (childName === "insertBegin") depths.insertDepth += 1;
+        else if (childName === "insertEnd") depths.insertDepth = Math.max(0, depths.insertDepth - 1);
+        else if (childName === "tab") { if (depths.deleteDepth === 0) text += "\t"; }
+        else if (childName === "lineBreak") { if (depths.deleteDepth === 0) text += "\n"; }
+        else if (childName === "nbSpace" || childName === "fwSpace") { if (depths.deleteDepth === 0) text += " "; }
+        else if (childName === "fieldBegin" && isMemoFieldElement(childElement)) continue;
+        else visitTextElement(childElement);
+      }
+    };
     const visit = (node: XmlNode) => {
       for (let child = node.firstChild; child; child = child.nextSibling) {
         if (child.nodeType !== 1) continue;
         const element = child as XmlElement;
-        if (localNameOf(element) === "p") continue;
-        if (localNameOf(element) === "tbl") continue;
-        if (localNameOf(element) === "t") {
-          for (let textChild = element.firstChild; textChild; textChild = textChild.nextSibling) {
-            if (textChild.nodeType === 3 || textChild.nodeType === 4) text += textChild.nodeValue ?? "";
-          }
+        const name = localNameOf(element);
+        if (name === "p") continue;
+        if (name === "tbl") continue;
+        if (name === "fieldBegin" && isMemoFieldElement(element)) continue;
+        if (name === "memo" || name === "hiddenComment") continue;
+        if (name === "deleteBegin") {
+          depths.deleteDepth += 1;
+          continue;
+        }
+        if (name === "deleteEnd") {
+          depths.deleteDepth = Math.max(0, depths.deleteDepth - 1);
+          continue;
+        }
+        if (name === "insertBegin") {
+          depths.insertDepth += 1;
+          continue;
+        }
+        if (name === "insertEnd") {
+          depths.insertDepth = Math.max(0, depths.insertDepth - 1);
+          continue;
+        }
+        if (name === "t") {
+          visitTextElement(element);
           continue;
         }
         visit(element);
       }
     };
     visit(paragraph);
+    storyDepths.set(key, depths);
     if (text) lines.push(text);
   }
   return lines.join("\n");
@@ -497,12 +590,39 @@ export async function patchHwpxDocument(
   if (plan.removeComments) {
     for (const sectionPath of collectSectionEntryNames(workingEntries)) {
       const dom = getDom(sectionPath);
-      const memos = elementsByLocalName(dom, "memo");
       let changed = false;
-      for (const memo of memos) {
+      for (const memo of elementsByLocalName(dom, "memo")) {
         if (removeElement(memo)) {
           commentsRemovedCount += 1;
           changed = true;
+        }
+      }
+      const memoFieldIds = new Set<string>();
+      const removeCtrlIfEmpty = (parent: XmlNode | null) => {
+        if (!parent || parent.nodeType !== 1) return;
+        if (localNameOf(parent as XmlElement) !== "ctrl") return;
+        if (directXmlChildElements(parent).length === 0) removeElement(parent);
+      };
+      for (const fieldBegin of elementsByLocalName(dom, "fieldBegin")) {
+        if (!isMemoFieldElement(fieldBegin)) continue;
+        const id = getAttributeValue(fieldBegin, "id") ?? getAttributeValue(fieldBegin, "Id");
+        if (id) memoFieldIds.add(id);
+        const parent = fieldBegin.parentNode;
+        if (removeElement(fieldBegin)) {
+          commentsRemovedCount += 1;
+          changed = true;
+          removeCtrlIfEmpty(parent);
+        }
+      }
+      if (memoFieldIds.size > 0) {
+        for (const fieldEnd of elementsByLocalName(dom, "fieldEnd")) {
+          const ref = getAttributeValue(fieldEnd, "beginIDRef") ?? getAttributeValue(fieldEnd, "beginIdRef") ?? getAttributeValue(fieldEnd, "beginidref");
+          if (!ref || !memoFieldIds.has(ref)) continue;
+          const parent = fieldEnd.parentNode;
+          if (removeElement(fieldEnd)) {
+            changed = true;
+            removeCtrlIfEmpty(parent);
+          }
         }
       }
       if (changed) markDirty(sectionPath);
@@ -576,6 +696,20 @@ export async function patchHwpxDocument(
     intendedModifiedPaths.add(path);
     return true;
   };
+  const removeContainerRootfiles = (paths: string[]) => {
+    if (!entryMap.has("META-INF/container.xml")) return;
+    const dom = getDom("META-INF/container.xml");
+    const root = dom.documentElement;
+    if (!root) return;
+    let changed = false;
+    for (const rootfile of elementsByLocalName(root, "rootfile")) {
+      const fullPath = getAttributeValue(rootfile, "full-path") ?? getAttributeValue(rootfile, "fullPath");
+      if (fullPath && paths.includes(fullPath)) {
+        if (removeElement(rootfile)) changed = true;
+      }
+    }
+    if (changed) markDirty("META-INF/container.xml");
+  };
   if (applied.appliedCount > 0) {
     const sectionNames = collectSectionEntryNames(workingEntries);
     const textParts: string[] = [];
@@ -608,6 +742,7 @@ export async function patchHwpxDocument(
     removeEntryPath("Preview/PrvText.txt");
     if (removeEntryPath("Preview/PrvImage.png")) previewImageRemoved = true;
     removeManifestHref(["Preview/PrvText.txt", "Preview/PrvImage.png"]);
+    removeContainerRootfiles(["Preview/PrvText.txt"]);
   }
 
   for (const zipPath of dirtyPaths) {

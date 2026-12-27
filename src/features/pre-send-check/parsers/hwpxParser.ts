@@ -202,19 +202,116 @@ interface CollectedRun {
   zone: StoryZone;
 }
 
+interface ClickHereState {
+  dynamicField: PreflightDynamicField;
+  guideText?: string;
+  visibleText: string;
+}
+
 interface FieldState {
+  id?: string;
   typeCode: string;
   nonPatchableKind: TextRunSpan["nonPatchableKind"];
   link?: PreflightLinkItem;
+  linkVisibleText: string;
+  clickHere?: ClickHereState;
+}
+
+interface StoryState {
+  deleteDepth: number;
+  insertDepth: number;
+  markpenDepth: number;
+  dutmalDepth: number;
+  hyperlinkDepth: number;
+  deleteMeta: { author?: string; date?: string };
+  insertMeta: { author?: string; date?: string };
+  fields: FieldState[];
+}
+
+function finalizeFieldState(field: FieldState): void {
+  if (field.clickHere) {
+    const visible = field.clickHere.visibleText.trim();
+    const guide = field.clickHere.guideText?.trim();
+    field.clickHere.dynamicField.isUnfilledPlaceholder = visible === "" || (guide !== undefined && visible === guide);
+    if (visible) field.clickHere.dynamicField.currentValue = visible;
+  }
+  if (field.link) {
+    const visible = field.linkVisibleText.trim();
+    if (visible) field.link.visibleText = visible;
+  }
+}
+
+function createStoryState(): StoryState {
+  return {
+    deleteDepth: 0,
+    insertDepth: 0,
+    markpenDepth: 0,
+    dutmalDepth: 0,
+    hyperlinkDepth: 0,
+    deleteMeta: {},
+    insertMeta: {},
+    fields: [],
+  };
+}
+
+function storyRootForParagraph(paragraph: XmlElement, sectionRoot: XmlElement): XmlElement {
+  let current: XmlNode | null = paragraph.parentNode ?? paragraph;
+  while (current && current.nodeType === 1) {
+    const element = current as XmlElement;
+    const name = localNameOf(element);
+    if (name === "fieldBegin") {
+      const type = getAttributeValue(element, "type") ?? getAttributeValue(element, "fieldType") ?? "";
+      if (type.toUpperCase() === "MEMO") return element;
+    }
+    if (["tc", "subList", "header", "footer", "footNote", "footnote", "endNote", "endnote", "drawText", "caption", "hiddenComment", "memo"].includes(name)) {
+      return element;
+    }
+    current = element.parentNode;
+  }
+  return sectionRoot;
+}
+
+function readFieldParameters(fieldBegin: XmlElement): Record<string, string> {
+  const values: Record<string, string> = {};
+  const parameters = firstDirect(fieldBegin, "parameters") ?? elementsByLocalName(fieldBegin, "parameters")[0];
+  if (!parameters) return values;
+  for (const child of [...elementsByLocalName(parameters, "stringParam"), ...elementsByLocalName(parameters, "integerParam")]) {
+    const name = getAttributeValue(child, "name");
+    if (!name) continue;
+    values[name] = textContentOf(child);
+  }
+  return values;
+}
+
+function fieldParam(values: Record<string, string>, name: string): string | undefined {
+  const direct = values[name];
+  if (direct !== undefined) return direct;
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(values)) {
+    if (key.toLowerCase() === lower) return values[key];
+  }
+  return undefined;
+}
+
+function nearestMemoField(node: XmlNode): XmlElement | undefined {
+  let current = node.parentNode;
+  while (current) {
+    if (current.nodeType === 1 && localNameOf(current) === "fieldBegin") {
+      const type = getAttributeValue(current as XmlElement, "type") ?? getAttributeValue(current as XmlElement, "fieldType") ?? "";
+      if (type.toUpperCase() === "MEMO") return current as XmlElement;
+    }
+    current = current.parentNode;
+  }
+  return undefined;
 }
 
 function classifyZone(paragraph: XmlElement): StoryZone {
+  if (nearestMemoField(paragraph) || hasAncestor(paragraph, "memo")) return "comment";
   if (hasAncestor(paragraph, "tc")) return "table-cell";
   if (hasAncestor(paragraph, "header")) return "header";
   if (hasAncestor(paragraph, "footer")) return "footer";
   if (hasAncestor(paragraph, "footNote") || hasAncestor(paragraph, "footnote")) return "footnote";
   if (hasAncestor(paragraph, "endNote") || hasAncestor(paragraph, "endnote")) return "endnote";
-  if (hasAncestor(paragraph, "memo")) return "comment";
   if (hasAncestor(paragraph, "hiddenComment")) return "hidden-text";
   if (hasAncestor(paragraph, "caption")) return "caption";
   if (hasAncestor(paragraph, "drawText") || hasAncestor(paragraph, "subList")) return "textbox";
@@ -252,16 +349,63 @@ function locationFor(zone: StoryZone, paragraphIndex: number, cell: CellMeta | u
   }
 }
 
+function normalizeLinkCandidate(candidate: string): string {
+  const quoted = /["']([^"']+)["']/u.exec(candidate);
+  if (quoted) return quoted[1].trim();
+  const stripped = candidate.replace(/^\s*HYPERLINK\s+/iu, "").trim();
+  if (stripped && !/^HYPERLINK$/iu.test(stripped)) return stripped;
+  return "";
+}
+
 function extractLinkTargetFromField(attrs: Record<string, string>): string {
   const candidates = [attrs.command, attrs.Command, attrs.url, attrs.href, attrs.target, attrs.direction, attrs.Direction]
     .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
   for (const candidate of candidates) {
-    const quoted = /["']([^"']+)["']/u.exec(candidate);
-    if (quoted) return quoted[1].trim();
-    const stripped = candidate.replace(/^\s*HYPERLINK\s+/iu, "").trim();
-    if (stripped && !/^HYPERLINK$/iu.test(stripped)) return stripped;
+    const target = normalizeLinkCandidate(candidate);
+    if (target) return target;
   }
   return "";
+}
+
+function decodeHwpCommandTarget(command: string): string {
+  let raw = "";
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index];
+    if (char === "\\" && index + 1 < command.length) {
+      const next = command[index + 1];
+      if (next === ":" || next === ";" || next === "\\") {
+        raw += next;
+        index += 1;
+        continue;
+      }
+    }
+    if (char === ";") break;
+    raw += char;
+  }
+  return normalizeLinkCandidate(raw.trim());
+}
+
+function extractLinkTargetFromFieldBegin(params: Record<string, string>, attrs: Record<string, string>): string {
+  const path = fieldParam(params, "Path");
+  if (path && path.trim().length > 0) return path.trim();
+  const command = fieldParam(params, "Command");
+  if (command && command.trim().length > 0) {
+    const target = decodeHwpCommandTarget(command);
+    if (target) return target;
+  }
+  return extractLinkTargetFromField(attrs);
+}
+
+function extractGuideText(params: Record<string, string>, attrs: Record<string, string>): string | undefined {
+  const direction = fieldParam(params, "Direction");
+  if (direction && direction.trim().length > 0) return direction.trim();
+  const command = fieldParam(params, "Command");
+  if (command) {
+    const match = /Direction:wstring:\d+:([\s\S]*?)(?:\s+HelpState:|$)/u.exec(command);
+    if (match && match[1].trim().length > 0) return match[1].trim();
+  }
+  const fallback = attrs.Direction ?? attrs.direction ?? attrs.Command ?? attrs.command ?? attrs.guide ?? attrs.name;
+  return fallback && fallback.trim().length > 0 ? fallback.trim() : undefined;
 }
 
 function fieldKindFor(code: string): { kind?: PreflightDynamicField["kind"]; nonPatchable?: TextRunSpan["nonPatchableKind"]; linkKind?: boolean } {
@@ -420,10 +564,20 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
   const headerEntry = entryMap.get("Contents/header.xml");
   if (headerEntry?.bytes) {
     const headerDoc = parseXmlStrict(decodeUtf8Strict(headerEntry.bytes));
-    for (const element of [...elementsByLocalName(headerDoc, "trackChangeAuthor"), ...elementsByLocalName(headerDoc, "trackChange")]) {
+    const authorNames = new Map<string, string>();
+    for (const element of elementsByLocalName(headerDoc, "trackChangeAuthor")) {
       const id = getAttributeValue(element, "id") ?? getAttributeValue(element, "Id");
       if (!id) continue;
-      const author = getAttributeValue(element, "name") ?? getAttributeValue(element, "author") ?? getAttributeValue(element, "Name") ?? textContentOf(element).trim() ?? undefined;
+      const name = getAttributeValue(element, "name") ?? getAttributeValue(element, "author") ?? getAttributeValue(element, "Name") ?? textContentOf(element).trim();
+      if (name) authorNames.set(id, name);
+      trackChangeAuthors.set(id, { author: name || undefined, date: getAttributeValue(element, "date") ?? getAttributeValue(element, "Date") ?? undefined });
+    }
+    for (const element of elementsByLocalName(headerDoc, "trackChange")) {
+      const id = getAttributeValue(element, "id") ?? getAttributeValue(element, "Id");
+      if (!id) continue;
+      const authorId = getAttributeValue(element, "authorID") ?? getAttributeValue(element, "authorId") ?? getAttributeValue(element, "AuthorID");
+      const directAuthor = getAttributeValue(element, "name") ?? getAttributeValue(element, "author") ?? getAttributeValue(element, "Name") ?? getAttributeValue(element, "Author");
+      const author = directAuthor ?? (authorId ? authorNames.get(authorId) : undefined) ?? textContentOf(element).trim();
       const date = getAttributeValue(element, "date") ?? getAttributeValue(element, "Date") ?? undefined;
       trackChangeAuthors.set(id, { author: author || undefined, date });
     }
@@ -462,6 +616,15 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
     const root = doc.documentElement;
     if (!root) continue;
     const { cells: cellMetaMap } = buildTableMetadata(root);
+    const storyStates = new Map<XmlElement, StoryState>();
+    const storyStateFor = (paragraph: XmlElement): StoryState => {
+      const key = storyRootForParagraph(paragraph, root);
+      const existing = storyStates.get(key);
+      if (existing) return existing;
+      const created = createStoryState();
+      storyStates.set(key, created);
+      return created;
+    };
     for (const paragraph of elementsByLocalName(root, "p")) {
       const baseZone = classifyZone(paragraph);
       const nearestCell = nearestAncestor(paragraph, "tc");
@@ -470,16 +633,7 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
       const paragraphIndex = (segmentCounters.get(`${sectionIndex}:${zoneKey}:${cellMeta?.table.tableNumber ?? 0}:${cellMeta?.row ?? 0}:${cellMeta?.col ?? 0}`) ?? 0) + 1;
       segmentCounters.set(`${sectionIndex}:${zoneKey}:${cellMeta?.table.tableNumber ?? 0}:${cellMeta?.row ?? 0}:${cellMeta?.col ?? 0}`, paragraphIndex);
       const runs: CollectedRun[] = [];
-      const state = {
-        deleteDepth: 0,
-        insertDepth: 0,
-        markpenDepth: 0,
-        dutmalDepth: 0,
-        hyperlinkDepth: 0,
-        deleteMeta: {} as { author?: string; date?: string },
-        insertMeta: {} as { author?: string; date?: string },
-        fields: [] as FieldState[],
-      };
+      const state = storyStateFor(paragraph);
       const currentNonPatchable = (): TextRunSpan["nonPatchableKind"] | undefined => {
         if (state.deleteDepth > 0 || state.insertDepth > 0) return "revision";
         if (state.dutmalDepth > 0) return "dutmal";
@@ -490,8 +644,8 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
       };
       const zoneForRun = (element: XmlNode): StoryZone => {
         if (state.deleteDepth > 0) return "tracked-delete";
+        if (nearestMemoField(element) || hasAncestor(element, "memo")) return "comment";
         if (hasAncestor(element, "hiddenComment")) return "hidden-text";
-        if (hasAncestor(element, "memo")) return "comment";
         if (hasAncestor(element, "header")) return "header";
         if (hasAncestor(element, "footer")) return "footer";
         if (hasAncestor(element, "footNote") || hasAncestor(element, "footnote")) return "footnote";
@@ -499,6 +653,22 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
         if (hasAncestor(element, "caption")) return "caption";
         if (hasAncestor(element, "drawText")) return "textbox";
         return baseZone;
+      };
+      const resolveChangeMeta = (element: XmlElement): { author?: string; date?: string } => {
+        const tcId = getAttributeValue(element, "TcId") ?? getAttributeValue(element, "tcid") ?? getAttributeValue(element, "tcId");
+        const id = getAttributeValue(element, "Id") ?? getAttributeValue(element, "id");
+        const mapped = (tcId ? trackChangeAuthors.get(tcId) : undefined) ?? (id ? trackChangeAuthors.get(id) : undefined);
+        return {
+          author: mapped?.author ?? getAttributeValue(element, "author") ?? getAttributeValue(element, "Author") ?? undefined,
+          date: mapped?.date ?? getAttributeValue(element, "date") ?? getAttributeValue(element, "Date") ?? undefined,
+        };
+      };
+      const accumulateFieldText = (text: string) => {
+        if (state.deleteDepth > 0) return;
+        for (const field of state.fields) {
+          if (field.link) field.linkVisibleText += text;
+          if (field.clickHere) field.clickHere.visibleText += text;
+        }
       };
       const addTextRun = (text: string, patchTarget: PatchTarget | undefined, styleKey: string | undefined, source: XmlNode) => {
         if (!text) return;
@@ -509,8 +679,7 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
             ? { kind: "insert" as const, ...state.insertMeta }
             : undefined;
         const nonPatchableKind = currentNonPatchable();
-        const activeLink = [...state.fields].reverse().find((field) => field.link)?.link;
-        if (activeLink) activeLink.visibleText = (activeLink.visibleText ?? "") + text;
+        accumulateFieldText(text);
         const span: TextRunSpan = {
           start: 0,
           end: 0,
@@ -526,6 +695,13 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
       };
       const addSynthetic = (text: string, kind: NonNullable<TextRunSpan["syntheticBreak"]>, styleKey: string | undefined, source: XmlNode) => {
         const zone = zoneForRun(source);
+        const revision = state.deleteDepth > 0
+          ? { kind: "delete" as const, ...state.deleteMeta }
+          : state.insertDepth > 0
+            ? { kind: "insert" as const, ...state.insertMeta }
+            : undefined;
+        const nonPatchableKind = currentNonPatchable();
+        accumulateFieldText(text);
         const span: TextRunSpan = {
           start: 0,
           end: 0,
@@ -534,8 +710,77 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
           ...(zone === "hidden-text" ? { hidden: true } : {}),
           ...(state.markpenDepth > 0 ? { highlight: true } : {}),
           ...(styleKey ? { styleKey } : {}),
+          ...(revision ? { revision } : {}),
+          ...(nonPatchableKind ? { nonPatchableKind } : {}),
         };
         runs.push({ span, zone });
+      };
+      const handleFieldBegin = (element: XmlElement) => {
+        const attrNames = ["type", "fieldType", "name", "command", "Command", "Direction", "direction", "url", "href", "target", "guide"];
+        const attrs: Record<string, string> = {};
+        for (const attrName of attrNames) {
+          const value = getAttributeValue(element, attrName);
+          if (value !== null) attrs[attrName] = value;
+        }
+        const params = readFieldParameters(element);
+        const typeAttr = attrs.type ?? attrs.fieldType ?? "";
+        if (typeAttr.toUpperCase() === "MEMO") return;
+        const code = typeAttr || fieldParam(params, "Command") || attrs.command || attrs.Command || attrs.name || "";
+        const classification = fieldKindFor(code);
+        const field: FieldState = {
+          id: getAttributeValue(element, "id") ?? getAttributeValue(element, "Id") ?? undefined,
+          typeCode: code,
+          nonPatchableKind: classification.nonPatchable,
+          linkVisibleText: "",
+        };
+        if (classification.linkKind) {
+          const target = extractLinkTargetFromFieldBegin(params, attrs);
+          if (target) {
+            const link: PreflightLinkItem = {
+              kind: classifyLinkTarget(target),
+              target,
+              zone: zoneForRun(element),
+              location: locationFor(baseZone, paragraphIndex, cellMeta),
+              zipPath,
+            };
+            links.push(link);
+            field.link = link;
+          }
+        } else if (classification.kind) {
+          const guideText = classification.kind === "click-here"
+            ? extractGuideText(params, attrs)
+            : (fieldParam(params, "Direction") ?? attrs.Direction ?? attrs.direction ?? attrs.Command ?? attrs.command ?? attrs.guide ?? attrs.name ?? undefined);
+          const dynamicField: PreflightDynamicField = {
+            kind: classification.kind,
+            fieldCode: code || classification.kind,
+            ...(guideText ? { guideText } : {}),
+            zone: zoneForRun(element),
+            location: locationFor(baseZone, paragraphIndex, cellMeta),
+          };
+          if (classification.kind === "click-here") {
+            field.clickHere = { dynamicField, ...(guideText !== undefined ? { guideText } : {}), visibleText: "" };
+          }
+          dynamicFields.push(dynamicField);
+        }
+        state.fields.push(field);
+      };
+      const handleFieldEnd = (element: XmlElement) => {
+        const beginRef = getAttributeValue(element, "beginIDRef") ?? getAttributeValue(element, "beginIdRef") ?? getAttributeValue(element, "beginidref");
+        let index = -1;
+        if (beginRef) {
+          for (let cursor = state.fields.length - 1; cursor >= 0; cursor -= 1) {
+            if (state.fields[cursor].id === beginRef) {
+              index = cursor;
+              break;
+            }
+          }
+          if (index < 0) return;
+        } else {
+          index = state.fields.length - 1;
+          if (index < 0) return;
+        }
+        const [field] = state.fields.splice(index, 1);
+        finalizeFieldState(field);
       };
       const walk = (node: XmlNode, styleKey: string | undefined) => {
         for (let child = node.firstChild; child; child = child.nextSibling) {
@@ -550,12 +795,7 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
             nextStyleKey = `hwpx:charPr:${charPrId}`;
           }
           if (name === "deleteBegin") {
-            const id = getAttributeValue(element, "Id") ?? getAttributeValue(element, "id") ?? undefined;
-            const mapped = id ? trackChangeAuthors.get(id) : undefined;
-            state.deleteMeta = {
-              author: mapped?.author ?? getAttributeValue(element, "author") ?? getAttributeValue(element, "Author") ?? undefined,
-              date: mapped?.date ?? getAttributeValue(element, "date") ?? getAttributeValue(element, "Date") ?? undefined,
-            };
+            state.deleteMeta = resolveChangeMeta(element);
             state.deleteDepth += 1;
             continue;
           }
@@ -564,12 +804,7 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
             continue;
           }
           if (name === "insertBegin") {
-            const id = getAttributeValue(element, "Id") ?? getAttributeValue(element, "id") ?? undefined;
-            const mapped = id ? trackChangeAuthors.get(id) : undefined;
-            state.insertMeta = {
-              author: mapped?.author ?? getAttributeValue(element, "author") ?? getAttributeValue(element, "Author") ?? undefined,
-              date: mapped?.date ?? getAttributeValue(element, "date") ?? getAttributeValue(element, "Date") ?? undefined,
-            };
+            state.insertMeta = resolveChangeMeta(element);
             state.insertDepth += 1;
             continue;
           }
@@ -603,47 +838,11 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
             }
           }
           if (name === "fieldBegin") {
-            const attrNames = ["type", "fieldType", "name", "command", "Command", "Direction", "direction", "url", "href", "target", "guide"];
-            const attrs: Record<string, string> = {};
-            for (const attrName of attrNames) {
-              const value = getAttributeValue(element, attrName);
-              if (value !== null) attrs[attrName] = value;
-            }
-            const code = attrs.type ?? attrs.fieldType ?? attrs.command ?? attrs.Command ?? attrs.name ?? "";
-            const classification = fieldKindFor(code);
-            const field: FieldState = {
-              typeCode: code,
-              nonPatchableKind: classification.nonPatchable,
-            };
-            if (classification.linkKind) {
-              const target = extractLinkTargetFromField(attrs);
-              if (target) {
-                const link: PreflightLinkItem = {
-                  kind: classifyLinkTarget(target),
-                  target,
-                  zone: zoneForRun(element),
-                  location: locationFor(baseZone, paragraphIndex, cellMeta),
-                  zipPath,
-                };
-                links.push(link);
-                field.link = link;
-              }
-            } else if (classification.kind) {
-              const guideText = attrs.Direction ?? attrs.direction ?? attrs.Command ?? attrs.command ?? attrs.guide ?? attrs.name ?? undefined;
-              dynamicFields.push({
-                kind: classification.kind,
-                fieldCode: code || classification.kind,
-                ...(guideText ? { guideText } : {}),
-                ...(classification.kind === "click-here" ? { isUnfilledPlaceholder: true } : {}),
-                zone: zoneForRun(element),
-                location: locationFor(baseZone, paragraphIndex, cellMeta),
-              });
-            }
-            state.fields.push(field);
+            handleFieldBegin(element);
             continue;
           }
           if (name === "fieldEnd") {
-            state.fields.pop();
+            handleFieldEnd(element);
             continue;
           }
           if (name === "tab") {
@@ -659,19 +858,86 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
             continue;
           }
           if (name === "t") {
-            const textNodes = directTextNodes(element);
-            const elementPath = buildElementPath(element, root);
-            textNodes.forEach((textNode, textNodeIndex) => {
-              const value = textNode.nodeValue ?? "";
-              if (!value) return;
-              const patchTarget: PatchTarget = {
-                format: "hwpx",
-                zipPath,
-                elementPath,
-                textNodeIndex,
-              };
-              addTextRun(value, patchTarget, nextStyleKey, element);
-            });
+            const textElement = element;
+            const elementPath = buildElementPath(textElement, root);
+            let textNodeIndex = 0;
+            const processTextChildren = (parent: XmlNode, rootLevel: boolean) => {
+              for (let textChild = parent.firstChild; textChild; textChild = textChild.nextSibling) {
+                if (textChild.nodeType === 3 || textChild.nodeType === 4) {
+                  const value = textChild.nodeValue ?? "";
+                  if (rootLevel) {
+                    const patchTarget: PatchTarget = {
+                      format: "hwpx",
+                      zipPath,
+                      elementPath,
+                      textNodeIndex,
+                    };
+                    if (value) addTextRun(value, patchTarget, nextStyleKey, textElement);
+                    textNodeIndex += 1;
+                  } else if (value) {
+                    addTextRun(value, undefined, nextStyleKey, textElement);
+                  }
+                  continue;
+                }
+                if (textChild.nodeType !== 1) continue;
+                const marker = textChild as XmlElement;
+                const markerName = localNameOf(marker);
+                if (markerName === "deleteBegin") {
+                  state.deleteMeta = resolveChangeMeta(marker);
+                  state.deleteDepth += 1;
+                  continue;
+                }
+                if (markerName === "deleteEnd") {
+                  state.deleteDepth = Math.max(0, state.deleteDepth - 1);
+                  continue;
+                }
+                if (markerName === "insertBegin") {
+                  state.insertMeta = resolveChangeMeta(marker);
+                  state.insertDepth += 1;
+                  continue;
+                }
+                if (markerName === "insertEnd") {
+                  state.insertDepth = Math.max(0, state.insertDepth - 1);
+                  continue;
+                }
+                if (markerName === "markpenBegin") {
+                  state.markpenDepth += 1;
+                  continue;
+                }
+                if (markerName === "markpenEnd") {
+                  state.markpenDepth = Math.max(0, state.markpenDepth - 1);
+                  continue;
+                }
+                if (markerName === "tab") {
+                  addSynthetic("\t", "tab", nextStyleKey, textElement);
+                  continue;
+                }
+                if (markerName === "lineBreak") {
+                  addSynthetic("\n", "linebreak", nextStyleKey, textElement);
+                  continue;
+                }
+                if (markerName === "nbSpace" || markerName === "fwSpace") {
+                  addSynthetic(" ", "nbspace", nextStyleKey, textElement);
+                  continue;
+                }
+                if (markerName === "fieldBegin") {
+                  handleFieldBegin(marker);
+                  continue;
+                }
+                if (markerName === "fieldEnd") {
+                  handleFieldEnd(marker);
+                  continue;
+                }
+                if (markerName === "dutmal") {
+                  state.dutmalDepth += 1;
+                  processTextChildren(marker, false);
+                  state.dutmalDepth = Math.max(0, state.dutmalDepth - 1);
+                  continue;
+                }
+                processTextChildren(marker, false);
+              }
+            };
+            processTextChildren(textElement, true);
             continue;
           }
           walk(element, nextStyleKey);
@@ -680,8 +946,6 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
         }
       };
       walk(paragraph, undefined);
-      state.deleteDepth = 0;
-      state.insertDepth = 0;
 
       if (runs.length === 0) continue;
       let group: CollectedRun[] = [];
@@ -711,9 +975,15 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
               isApprovalBoxCandidate: cellMeta.table.isApprovalBoxCandidate,
             }
           : undefined;
+        const memoField = nearestMemoField(paragraph);
+        const memoFieldParams = memoField ? readFieldParameters(memoField) : {};
         const memoAncestor = nearestAncestor(paragraph, "memo");
-        const author = memoAncestor ? getAttributeValue(memoAncestor, "author") ?? undefined : undefined;
-        const createdAt = memoAncestor ? getAttributeValue(memoAncestor, "date") ?? undefined : undefined;
+        const author = zone === "comment"
+          ? (fieldParam(memoFieldParams, "Author") ?? (memoAncestor ? getAttributeValue(memoAncestor, "author") ?? undefined : undefined))
+          : undefined;
+        const createdAt = zone === "comment"
+          ? (fieldParam(memoFieldParams, "CreateDateTime") ?? (memoAncestor ? getAttributeValue(memoAncestor, "date") ?? undefined : undefined))
+          : undefined;
         segments.push({
           id: `hwpx:${sectionIndex}:${zipPath}:${segmentCounter}`,
           zone,
@@ -736,6 +1006,10 @@ export async function parseHwpxDocument(bytesInput: Uint8Array | ArrayBuffer, fi
         if (run.span.revision?.kind === "delete") hasDeletions = true;
         if (run.span.revision?.kind === "insert") hasInsertions = true;
       }
+    }
+    for (const story of storyStates.values()) {
+      for (const field of story.fields) finalizeFieldState(field);
+      story.fields = [];
     }
     for (const hidden of elementsByLocalName(root, "hiddenComment")) {
       const text = textContentOf(hidden).trim();

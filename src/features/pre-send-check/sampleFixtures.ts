@@ -212,8 +212,12 @@ function hwpxHeaderXml(language: SampleLanguage): string {
     + "</hh:charProperties>"
     + '<hh:paraProperties itemCnt="1"><hh:paraPr id="0"><hh:align horizontal="JUSTIFY" vertical="BASELINE"/></hh:paraPr></hh:paraProperties>'
     + '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="Normal" englishName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>'
+    + '<hh:trackChanges itemCnt="2">'
+    + '<hh:trackChange type="Delete" date="2026-03-05T09:05:00Z" authorID="1" hide="1" id="1"/>'
+    + '<hh:trackChange type="Insert" date="2026-03-05T09:00:00Z" authorID="1" hide="0" id="2"/>'
+    + "</hh:trackChanges>"
+    + '<hh:trackChangeAuthors itemCnt="1"><hh:trackChangeAuthor id="1" name="' + escapeXml(author) + '" mark="1"/></hh:trackChangeAuthors>'
     + "</hh:refList>"
-    + `<hh:trackChangeAuthor id="1" name="${escapeXml(author)}" date="2026-03-05"/>`
     + '<hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument>'
     + "</hh:head>";
 }
@@ -246,7 +250,6 @@ function hwpxSectionXml(language: SampleLanguage, predecessor: boolean): string 
   const fieldDate = "2026-03-05";
   const dateFieldName = ko ? "작성일" : "Date";
   const clickGuide = ko ? "부서명을 입력하세요" : "Enter department name";
-  const linkText = ko ? "견본 링크" : "Sample link";
   const tabLine = ko ? "항목" : "Item";
   const tabValue = ko ? "값" : "Value";
   const lineTwo = ko ? "다음 줄" : "Next line";
@@ -271,24 +274,29 @@ function hwpxSectionXml(language: SampleLanguage, predecessor: boolean): string 
     + hwpxParagraph(dateText, 3)
     + hwpxParagraph(attachmentLine, 4)
     + `<hp:p id="5" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">`
-    + `<hp:run charPrIDRef="0"><hp:markpenBegin Id=""/><hp:t>${escapeXml(highlightText)}</hp:t><hp:markpenEnd Id=""/></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:t><hp:markpenBegin Id=""/>${escapeXml(highlightText)}<hp:markpenEnd Id=""/></hp:t></hp:run>`
     + "</hp:p>"
     + `<hp:p id="6" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">`
-    + `<hp:run charPrIDRef="0"><hp:insertBegin Id="1"/><hp:t>${escapeXml(insertText)}</hp:t><hp:insertEnd Id="1"/></hp:run>`
-    + `<hp:run charPrIDRef="0"><hp:deleteBegin Id="1"/><hp:t>${escapeXml(deleteText)}</hp:t><hp:deleteEnd Id="1"/></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:t><hp:insertBegin Id="10" TcId="2"/>${escapeXml(insertText)}<hp:insertEnd Id="10" TcId="2" paraend="0"/><hp:deleteBegin Id="11" TcId="1"/>${escapeXml(deleteText)}<hp:deleteEnd Id="11" TcId="1" paraend="0"/></hp:t></hp:run>`
     + "</hp:p>"
     + `<hp:p id="7" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">`
-    + `<hp:run charPrIDRef="0"><hp:fieldBegin type="DATE" name="${escapeXml(dateFieldName)}" command="DATE"/><hp:t>${fieldDate}</hp:t><hp:fieldEnd/></hp:run>`
-    + `<hp:run charPrIDRef="0"><hp:t> </hp:t></hp:run>`
-    + `<hp:run charPrIDRef="0"><hp:fieldBegin type="CLICK_HERE" name="dept" Direction="${escapeXml(clickGuide)}"/><hp:t>${escapeXml(clickGuide)}</hp:t><hp:fieldEnd/></hp:run>`
-    + `<hp:run charPrIDRef="0"><hp:t> </hp:t></hp:run>`
-    + `<hp:run charPrIDRef="0"><hp:fieldBegin type="HYPERLINK" command="HYPERLINK &quot;https://example.invalid/sample&quot;"/><hp:t>${escapeXml(linkText)}</hp:t><hp:fieldEnd/></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="date1" type="DATE" name="date"><hp:parameters cnt="2" name=""><hp:stringParam name="Command">DATE</hp:stringParam><hp:stringParam name="Direction">${escapeXml(dateFieldName)}</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:t>${fieldDate}</hp:t></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldEnd beginIDRef="date1"/></hp:ctrl><hp:t> </hp:t></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="click1" type="CLICK_HERE" name="dept"><hp:parameters cnt="2" name=""><hp:stringParam name="Command">Clickhere:set:77:Direction:wstring:${clickGuide.length}:${escapeXml(clickGuide)} HelpState:wstring:4:dept</hp:stringParam><hp:stringParam name="Direction">${escapeXml(clickGuide)}</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:t>${escapeXml(clickGuide)}</hp:t></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldEnd beginIDRef="click1"/></hp:ctrl><hp:t> </hp:t></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="link1" type="HYPERLINK" name=""><hp:parameters cnt="2" name=""><hp:stringParam name="Path">https://example.invalid/actual</hp:stringParam><hp:stringParam name="Command">https\://example.invalid/actual;1;0;0;</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:t>https://example.invalid/visible</hp:t></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldEnd beginIDRef="link1"/></hp:ctrl><hp:t/></hp:run>`
     + "</hp:p>"
     + `<hp:p id="8" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">`
-    + `<hp:run charPrIDRef="0"><hp:t>${escapeXml(tabLine)}</hp:t><hp:tab/><hp:t>${escapeXml(tabValue)}</hp:t><hp:lineBreak/><hp:t>${escapeXml(lineTwo)}</hp:t><hp:nbSpace/><hp:t>end</hp:t></hp:run>`
+    + `<hp:run charPrIDRef="0"><hp:t>${escapeXml(tabLine)}<hp:tab/>${escapeXml(tabValue)}<hp:lineBreak/>${escapeXml(lineTwo)}<hp:nbSpace/>end</hp:t></hp:run>`
     + "</hp:p>"
     + `<hp:hiddenComment><hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:t>${escapeXml(hiddenText)}</hp:t></hp:run></hp:p></hp:hiddenComment>`
-    + `<hp:memo author="${escapeXml(memoAuthor)}" date="2026-03-05"><hp:p paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:t>${escapeXml(memoText)}</hp:t></hp:run></hp:p></hp:memo>`
+    + `<hp:p id="9" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">`
+    + `<hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="memo1" type="MEMO" name=""><hp:parameters cnt="3" name=""><hp:stringParam name="Author">${escapeXml(memoAuthor)}</hp:stringParam><hp:stringParam name="CreateDateTime">2026-03-05T09:30:00Z</hp:stringParam><hp:stringParam name="ID">memo1</hp:stringParam></hp:parameters><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0"><hp:p id="10" paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:t>${escapeXml(memoText)}</hp:t></hp:run></hp:p></hp:subList></hp:fieldBegin></hp:ctrl><hp:ctrl><hp:fieldEnd beginIDRef="memo1"/></hp:ctrl></hp:run>`
+    + "</hp:p>"
     + hwpxTable(normalRows)
     + hwpxTable(approvalRows)
     + `<hp:p id="11" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:pic id="pic1"><hp:shapeComment>${escapeXml(pictureComment)}</hp:shapeComment><hp:img binaryItemIDRef="image1"/></hp:pic></hp:run></hp:p>`

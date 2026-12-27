@@ -1,11 +1,10 @@
-import { useEffect } from "react";
 import { Footprints, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
 import { useWorkDesk } from "../app/workDeskStore.ts";
-import { localizedPath, stripLanguagePrefix } from "../i18n/languages.ts";
+import { localizedPath } from "../i18n/languages.ts";
 import { useAppLanguage } from "../i18n/routing.tsx";
 import { useToolCatalog } from "../i18n/useToolCatalog.ts";
 import { useGuardedNavigate } from "./AppShell.tsx";
@@ -18,24 +17,11 @@ export function RoutineStepperBar() {
   const workDesk = useWorkDesk();
   const activeRoutine = useActiveRoutine();
   const guardedNavigate = useGuardedNavigate();
-  const location = useLocation();
   const navigate = useNavigate();
   const { tools } = useToolCatalog();
   const routine = activeRoutine
     ? findRoutineById(activeRoutine.routineId, workDesk.customRoutines)
     : undefined;
-  const normalizedPath = stripLanguagePrefix(location.pathname).replace(/\/+$/, "") || "/";
-
-  // Crossing a COOP-isolated document boundary reverts sessionStorage to the pre-isolation group; reconcile the active step with the current route.
-  useEffect(() => {
-    if (!activeRoutine || !routine) return;
-    const matches = routine.steps
-      .map((step, index) => ({ index, path: step.entryPath.replace(/\/+$/, "") }))
-      .filter(entry => entry.path === normalizedPath);
-    if (matches.length === 1 && matches[0].index !== activeRoutine.stepIndex) {
-      routineSessionStore.advanceRoutineStep(matches[0].index);
-    }
-  }, [activeRoutine, routine, normalizedPath]);
 
   if (!activeRoutine || !routine) return null;
 

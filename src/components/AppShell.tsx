@@ -1,6 +1,7 @@
 import { purgeExpiredDocumentHandoffs, takeTransferredDocumentOwner } from "../app/documentHandoff";
 import { PERSONALIZATION_KEYS, personalization, toolIdForPersonalization } from "../app/personalization";
 import { workDeskStore } from "../app/workDeskStore";
+import { routineSessionStore } from "../app/routineSession";
 import { purgeExpired } from "../app/persistentHandoff";
 import { revealShellFocus, revealShellTab } from "../app/shellFocus";
 import { GUIDE_FRAGMENT } from "../app/guideFragment";
@@ -337,9 +338,13 @@ export function AppShell() {
   const recentToolId = toolIdForPersonalization(normalizedPath);
   useEffect(() => { if (recentToolId) personalization.record(recentToolId); }, [recentToolId]);
   useEffect(() => {
+    routineSessionStore.refresh();
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || (event.key === PERSONALIZATION_KEYS.recent || event.key === PERSONALIZATION_KEYS.favorites)) personalization.refresh();
-      if (event.key === null || event.key.startsWith("worklazy:")) workDeskStore.refresh();
+      if (event.key === null || event.key.startsWith("worklazy:")) {
+        workDeskStore.refresh();
+        routineSessionStore.refresh();
+      }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

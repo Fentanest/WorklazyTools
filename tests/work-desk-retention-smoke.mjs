@@ -230,7 +230,7 @@ try {
       await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
       const stepper = page.getByTestId("routine-stepper-bar");
       await stepper.waitFor({ state: "visible" });
-      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 0 });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 0, seq: 1 });
       const firstStep = stepper.locator('button[aria-current="step"]');
       assert.match(await firstStep.innerText(), /^1\./);
 
@@ -241,7 +241,7 @@ try {
       await page.waitForLoadState("networkidle");
       await stepper.waitFor({ state: "visible" });
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
-      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 1 });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 1, seq: 2 });
 
       await stepper.getByRole("button", { name: /^3\./ }).click();
       await page.waitForURL(/\/ko\/tools\/pdf-editor\/finish\/?$/);
@@ -251,11 +251,78 @@ try {
       await stepper.waitFor({ state: "visible" });
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^3\./);
       assert.equal(await stepper.getByText("직접 여는 단계", { exact: true }).count(), 1);
-      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 2 });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 2, seq: 3 });
 
       await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
       await stepper.waitFor({ state: "hidden" });
       assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-1. COOP 격리 문서에서 루틴 끝내기 후 홈으로 돌아와도 루틴이 되살아나지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      await stepper.getByRole("button", { name: /^2\./ }).click();
+      await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("2."));
+      await page.waitForLoadState("networkidle");
+      await stepper.waitFor({ state: "visible" });
+      await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
+      await stepper.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-2. 같은 도구가 두 번 나오는 커스텀 루틴에서 3단계 클릭이 정확히 3단계로 유지됨", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByPlaceholder("루틴 이름", { exact: true }).fill("병합 정리 병합");
+      const form = drawer.locator("section").filter({ hasText: "커스텀 루틴 만들기" });
+      await form.locator("select").nth(0).selectOption("excel-merger");
+      await form.locator("select").nth(1).selectOption("excel-cleaner");
+      await form.getByRole("button", { name: "단계 추가", exact: true }).click();
+      await form.locator("select").nth(2).selectOption("excel-merger");
+      await form.getByRole("button", { name: "루틴 저장", exact: true }).click();
+      await drawer.getByText("커스텀 루틴을 저장했습니다.", { exact: true }).waitFor();
+      await drawer.getByText("병합 정리 병합", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/excel-merger\/?$/);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^1\./);
+      await stepper.getByRole("button", { name: /^3\./ }).click();
+      await page.waitForFunction(() => {
+        const active = JSON.parse(sessionStorage.getItem("worklazy:active-routine") || "null");
+        const current = document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim();
+        return active?.stepIndex === 2 && current?.startsWith("3.");
+      });
+      const active = JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")));
+      assert.equal(active.stepIndex, 2);
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^3\./);
       assertClean({ external, errors });
     } finally {
       await context.close();

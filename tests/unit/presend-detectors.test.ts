@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import ExcelJS from "exceljs";
-import { bi, buildContextSnippet, inspectSpanPatchability, makeCarryOverKey, scanLongText, stripKoreanParticle } from "../../src/features/pre-send-check/detectors/koreanTextUtils.ts";
+import { bi, buildContextSnippet, inspectSpanPatchability, isPlausiblePersonName, makeCarryOverKey, scanLongText, stripKoreanParticle } from "../../src/features/pre-send-check/detectors/koreanTextUtils.ts";
 import { auditDates, buildHolidayNotice } from "../../src/features/pre-send-check/detectors/dateAuditor.ts";
 import { auditEntityProfile, extractInventory } from "../../src/features/pre-send-check/detectors/entityProfileAuditor.ts";
 import { auditOutliers } from "../../src/features/pre-send-check/detectors/outlierRadar.ts";
@@ -577,4 +577,36 @@ test("review regression 5: U4 compares numeric total cells and skips tables whos
   const predecessor = build("100", "100");
   assert.equal(has(auditPredecessorDiff(build("150", "150"), predecessor, options()).findings, "U4").length, 0);
   assert.equal(has(auditPredecessorDiff(build("150", "100"), predecessor, options()).findings, "U4", "warning").length, 1);
+});
+
+test("profile auditor skips P1 responsible mismatch without a profile and excludes department labels from person names", () => {
+  const noProfileDoc = doc([seg("담당자: 김민수")], {
+    metadata: { status: "ok", creator: "김민수", customProperties: [], hasPreviewImage: false },
+  });
+  assert.equal(has(auditEntityProfile(noProfileDoc, options(), false), "P1").length, 0);
+
+  const departmentDoc = doc([seg("담당 부서: 기획팀")]);
+  assert.equal(has(auditEntityProfile(departmentDoc, options(), false), "P1").length, 0);
+  assert.equal(has(auditEntityProfile(departmentDoc, options({ profile: { name: "김민수" } }), false), "P1").length, 0);
+  for (const word of ["부서", "담당", "연락", "문의", "전화", "팩스", "소속", "직급", "직위", "성명", "이름", "기관"]) {
+    assert.equal(isPlausiblePersonName(word), false, `${word} must not be a person name`);
+  }
+});
+
+test("draft debris X2 flags only unfilled CLICK_HERE controls and ignores filled ones", () => {
+  const location = bi("누름틀", "Control");
+  const filled = auditDraftDebris(doc([], {
+    dynamicFields: [{
+      kind: "click-here", fieldCode: "CLICK_HERE", guideText: "부서명을 입력하세요",
+      currentValue: "기획팀", isUnfilledPlaceholder: false, zone: "body", location,
+    }],
+  }), options());
+  assert.equal(has(filled, "X2").length, 0);
+  const empty = auditDraftDebris(doc([], {
+    dynamicFields: [{
+      kind: "click-here", fieldCode: "CLICK_HERE", guideText: "부서명을 입력하세요",
+      isUnfilledPlaceholder: true, zone: "body", location,
+    }],
+  }), options());
+  assert.equal(has(empty, "X2", "critical").length, 1);
 });

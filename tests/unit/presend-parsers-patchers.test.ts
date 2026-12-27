@@ -132,6 +132,7 @@ async function buildMinimalDocx(input: {
   bodyXml: string;
   customXml?: string;
   commentsXml?: string;
+  extraDocumentRels?: string;
   extraEntries?: Array<{ name: string; bytes: Uint8Array }>;
 }): Promise<Uint8Array> {
   const overrides = [
@@ -143,6 +144,7 @@ async function buildMinimalDocx(input: {
   ];
   const documentRels = [
     '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>',
+    ...(input.extraDocumentRels ? [input.extraDocumentRels] : []),
   ];
   if (input.customXml) {
     overrides.push('<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>');
@@ -188,7 +190,7 @@ async function buildMinimalDocx(input: {
   return buildZip(entries);
 }
 
-async function buildMinimalHwpx(sectionXml: string): Promise<Uint8Array> {
+async function buildMinimalHwpx(sectionXml: string, options: { headerXml?: string; containerXml?: string; previewText?: string } = {}): Promise<Uint8Array> {
   const contentHpf = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<opf:package xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:dc="http://purl.org/dc/elements/1.1/" version="" unique-identifier="" id="">'
     + '<opf:metadata><dc:title>Patch Fixture</dc:title>'
@@ -204,20 +206,21 @@ async function buildMinimalHwpx(sectionXml: string): Promise<Uint8Array> {
     + "</opf:manifest>"
     + '<opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine>'
     + "</opf:package>";
-  const header = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  const header = options.headerXml ?? ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" version="1.2" secCnt="1">'
     + '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>'
     + '<hh:refList><hh:charProperties itemCnt="2">'
     + '<hh:charPr id="0" height="1000" textColor="#000000" shadeColor="#FFFFFF" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="0"/>'
     + '<hh:charPr id="1" height="1000" textColor="#1D4ED8" shadeColor="#FFFFFF" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="0"/>'
-    + "</hh:charProperties></hh:refList></hh:head>";
+    + "</hh:charProperties></hh:refList></hh:head>");
   const entries: HwpxZipEntry[] = [
     { filename: "mimetype", bytes: enc.encode(HWPX_MIMETYPE) },
     { filename: "META-INF/manifest.xml", bytes: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>') },
+    ...(options.containerXml ? [{ filename: "META-INF/container.xml", bytes: enc.encode(options.containerXml) }] : []),
     { filename: "Contents/content.hpf", bytes: enc.encode(contentHpf) },
     { filename: "Contents/header.xml", bytes: enc.encode(header) },
     { filename: "Contents/section0.xml", bytes: enc.encode(sectionXml) },
-    { filename: "Preview/PrvText.txt", bytes: enc.encode("Old preview cache") },
+    { filename: "Preview/PrvText.txt", bytes: enc.encode(options.previewText ?? "Old preview cache") },
     { filename: "Preview/PrvImage.png", bytes: TINY_PNG },
     { filename: "BinData/sample.jpg", bytes: createSampleExifJpeg("en") },
     { filename: "BinData/keep.bin", bytes: enc.encode("KEEP-UNCHANGED") },
@@ -263,8 +266,13 @@ test("formatSniffer detects real formats, extension mismatches, corrupt containe
   const distributionHeader = hwpHeader.slice();
   distributionHeader[36] = 0x04;
   await assert.rejects(sniffPreflightFormat(buildCfb([{ path: "/FileHeader", bytes: distributionHeader }]), "distribution.hwp"), (error: unknown) => error instanceof PreflightError && error.code === "DISTRIBUTION_LOCKED");
+  const scriptHeader = hwpHeader.slice();
+  scriptHeader[36] = 0x08;
+  const scriptSniff = await sniffPreflightFormat(buildCfb([{ path: "/FileHeader", bytes: scriptHeader }]), "script.hwp");
+  assert.equal(scriptSniff.format, "hwp");
+  assert.equal(scriptSniff.actualFormat, "hwp");
   const drmHeader = hwpHeader.slice();
-  drmHeader[36] = 0x08;
+  drmHeader[36] = 0x10;
   await assert.rejects(sniffPreflightFormat(buildCfb([{ path: "/FileHeader", bytes: drmHeader }]), "drm.hwp"), (error: unknown) => error instanceof PreflightError && error.code === "DRM_PROTECTED");
 
   const encryptedDocStream = new Uint8Array(32);
@@ -695,4 +703,227 @@ test("regressions: 0-based table coordinates across DOC/table parsers, HWPX CREA
   assert.equal(patched.appliedTextPatchCount, 1);
   assert.equal(patched.verification.passed, true);
   assert.equal(patched.reparsedDocument.segments.some((segment) => segment.text.includes("담당자 이예시 의견입니다")), true);
+});
+
+const TRACKED_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  + '<hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" version="1.2" secCnt="1">'
+  + '<hh:refList><hh:trackChanges itemCnt="2">'
+  + '<hh:trackChange type="Delete" date="2026-03-05T09:05:00Z" authorID="5" hide="1" id="11"/>'
+  + '<hh:trackChange type="Insert" date="2026-03-05T09:00:00Z" authorID="5" hide="0" id="12"/>'
+  + '</hh:trackChanges><hh:trackChangeAuthors itemCnt="1">'
+  + '<hh:trackChangeAuthor id="5" name="작성자일" mark="1"/>'
+  + "</hh:trackChangeAuthors></hh:refList></hh:head>";
+
+function trackedInlineSection(): string {
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + `<hs:sec ${FIXTURE_NS}>`
+    + '<hp:p id="1"><hp:run charPrIDRef="0"><hp:t>앞<hp:insertBegin Id="1" TcId="12"/>추가<hp:insertEnd Id="1" TcId="12" paraend="0"/><hp:deleteBegin Id="2" TcId="11"/>삭제<hp:deleteEnd Id="2" TcId="11" paraend="0"/><hp:tab/>뒤<hp:lineBreak/>끝</hp:t></hp:run></hp:p>'
+    + '<hp:p id="2"><hp:run charPrIDRef="0"><hp:t>둘째</hp:t></hp:run></hp:p>'
+    + "</hs:sec>";
+}
+
+test("hwpxParser reads inline OWPML tracked changes, TcId author mapping, synthetic breaks, and protects revision boundaries", async () => {
+  const bytes = await buildMinimalHwpx(trackedInlineSection(), { headerXml: TRACKED_HEADER });
+  const document = await parseHwpxDocument(bytes, "tracked.hwpx");
+  assert.equal(document.trackedChangeSummary.hasTrackedChanges, true);
+  assert.equal(document.trackedChangeSummary.hasDeletions, true);
+  assert.equal(document.trackedChangeSummary.hasInsertions, true);
+  const deleted = findSegment(document, "삭제");
+  assert.equal(deleted.zone, "tracked-delete");
+  assert.equal(deleted.text, "삭제");
+  assert.equal(deleted.runs[0].revision?.kind, "delete");
+  assert.equal(deleted.runs[0].revision?.author, "작성자일");
+  assert.equal(deleted.runs[0].revision?.date, "2026-03-05T09:05:00Z");
+  assert.equal(deleted.runs[0].nonPatchableKind, "revision");
+  const insertedSegment = findSegment(document, "추가");
+  assert.equal(insertedSegment.zone, "body");
+  const insertedRun = insertedSegment.runs.find((run) => run.revision?.kind === "insert");
+  assert.ok(insertedRun);
+  assert.equal(insertedRun.rawText, "추가");
+  assert.equal(insertedRun.revision?.author, "작성자일");
+  assert.equal(insertedRun.revision?.date, "2026-03-05T09:00:00Z");
+  assert.equal(insertedRun.nonPatchableKind, "revision");
+  const bodyRun = insertedSegment.runs.find((run) => run.rawText === "앞");
+  assert.ok(bodyRun && !bodyRun.revision && !bodyRun.nonPatchableKind);
+  const breaks = findSegment(document, "\t뒤\n끝");
+  assert.ok(breaks.runs.some((run) => run.syntheticBreak === "tab"));
+  assert.ok(breaks.runs.some((run) => run.syntheticBreak === "linebreak"));
+  const insertStart = insertedSegment.text.indexOf("추가");
+
+  const boundaryOutcome = await patchHwpxDocument(bytes, document, {
+    textPatches: [
+      { id: "del", action: "FX1", segmentId: deleted.id, start: 0, end: 2, originalText: "삭제", replacementText: "변경" },
+      { id: "ins", action: "FX1", segmentId: insertedSegment.id, start: insertStart, end: insertStart + 2, originalText: "추가", replacementText: "변경" },
+    ],
+  });
+  assert.equal(boundaryOutcome.appliedTextPatchCount, 0);
+  assert.deepEqual(boundaryOutcome.skippedPatches.map((item) => item.reason), ["boundary-protected", "boundary-protected"]);
+  assert.equal(boundaryOutcome.verification.passed, true);
+
+  const forged = {
+    ...document,
+    segments: document.segments.map((segment) => segment.id === deleted.id
+      ? { ...segment, runs: segment.runs.map((run) => ({ ...run, nonPatchableKind: undefined })) }
+      : segment),
+  };
+  const forgedOutcome = await patchHwpxDocument(bytes, forged, {
+    textPatches: [{ id: "forged", action: "FX1", segmentId: deleted.id, start: 0, end: 2, originalText: "삭제", replacementText: "변경" }],
+  });
+  assert.equal(forgedOutcome.appliedTextPatchCount, 0);
+  assert.deepEqual(forgedOutcome.skippedPatches.map((item) => item.reason), ["boundary-protected"]);
+
+  const body = document.segments.find((segment) => segment.text === "둘째");
+  assert.ok(body && body.zone === "body");
+  const normalOutcome = await patchHwpxDocument(bytes, document, {
+    textPatches: [{ id: "normal", action: "FX1", segmentId: body.id, start: 0, end: 2, originalText: "둘째", replacementText: "새둘째" }],
+  });
+  assert.equal(normalOutcome.appliedTextPatchCount, 1);
+  assert.equal(normalOutcome.verification.passed, true);
+  const entries = await readHwpxZip(normalOutcome.bytes);
+  const preview = dec.decode(entries.find((entry) => entry.filename === "Preview/PrvText.txt")!.bytes);
+  assert.ok(preview.includes("새둘째"));
+  assert.equal(preview.includes("삭제"), false);
+});
+
+test("hwpxParser reads OWPML MEMO fields, links from parameters, CLICK_HERE filled state, and PrvText excludes deleted and comment text", async () => {
+  const section = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + `<hs:sec ${FIXTURE_NS}>`
+    + '<hp:p id="1"><hp:run charPrIDRef="0"><hp:t>본문</hp:t></hp:run></hp:p>'
+    + '<hp:p id="2"><hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="memo1" type="MEMO" name=""><hp:parameters cnt="3" name=""><hp:stringParam name="Author">작성자일</hp:stringParam><hp:stringParam name="CreateDateTime">2026-03-05T09:30:00Z</hp:stringParam><hp:stringParam name="ID">memo1</hp:stringParam></hp:parameters><hp:subList id="" textDirection="HORIZONTAL"><hp:p id="3"><hp:run charPrIDRef="0"><hp:t>메모 본문</hp:t></hp:run></hp:p></hp:subList></hp:fieldBegin></hp:ctrl><hp:ctrl><hp:fieldEnd beginIDRef="memo1"/></hp:ctrl></hp:run></hp:p>'
+    + '<hp:p id="4"><hp:run charPrIDRef="0"><hp:t><hp:deleteBegin Id="2" TcId="11"/>삭제 원문<hp:deleteEnd Id="2" TcId="11" paraend="0"/></hp:t></hp:run></hp:p>'
+    + '<hp:hiddenComment><hp:p id="5"><hp:run charPrIDRef="0"><hp:t>숨은 문장</hp:t></hp:run></hp:p></hp:hiddenComment>'
+    + "</hs:sec>";
+  const bytes = await buildMinimalHwpx(section, { headerXml: TRACKED_HEADER });
+  const document = await parseHwpxDocument(bytes, "memo.hwpx");
+  const comment = document.segments.find((segment) => segment.zone === "comment");
+  assert.equal(comment?.text, "메모 본문");
+  assert.equal(comment?.author, "작성자일");
+  assert.equal(comment?.createdAt, "2026-03-05T09:30:00Z");
+  assert.equal(document.dynamicFields.some((field) => field.fieldCode.includes("MEMO")), false);
+  assert.equal(document.segments.some((segment) => segment.zone === "tracked-delete" && segment.text === "삭제 원문"), true);
+  assert.equal(document.segments.some((segment) => segment.zone === "hidden-text" && segment.text === "숨은 문장"), true);
+
+  const body = findSegment(document, "본문");
+  assert.equal(body.id, document.segments.find((segment) => segment.text === "본문")?.id);
+  const originalBody = document.segments.find((segment) => segment.text === "본문")!;
+  const patched = await patchHwpxDocument(bytes, document, {
+    textPatches: [{ id: "body", action: "FX1", segmentId: originalBody.id, start: 0, end: 2, originalText: "본문", replacementText: "수정본" }],
+  });
+  assert.equal(patched.appliedTextPatchCount, 1);
+  assert.equal(patched.verification.passed, true);
+  const patchedEntries = await readHwpxZip(patched.bytes);
+  const preview = dec.decode(patchedEntries.find((entry) => entry.filename === "Preview/PrvText.txt")!.bytes);
+  assert.ok(preview.includes("수정본"));
+  assert.equal(preview.includes("메모 본문"), false);
+  assert.equal(preview.includes("삭제 원문"), false);
+  assert.equal(preview.includes("숨은 문장"), false);
+
+  const removed = await patchHwpxDocument(bytes, document, { textPatches: [], removeComments: true });
+  assert.equal(removed.commentsRemovedCount, 1);
+  assert.equal(removed.verification.passed, true);
+  assert.equal(removed.reparsedDocument.segments.some((segment) => segment.zone === "comment"), false);
+  const removedEntries = await readHwpxZip(removed.bytes);
+  const sectionXml = dec.decode(removedEntries.find((entry) => entry.filename === "Contents/section0.xml")!.bytes);
+  assert.equal(sectionXml.includes("memo1"), false);
+  assert.equal(sectionXml.includes("메모 본문"), false);
+
+  const linksAndFields = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + `<hs:sec ${FIXTURE_NS}>`
+    + '<hp:p id="1"><hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="link1" type="HYPERLINK" name=""><hp:parameters cnt="1" name=""><hp:stringParam name="Command">https\\://example.invalid/actual;1;0;0;</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl><hp:t>https://example.invalid/visible</hp:t><hp:ctrl><hp:fieldEnd beginIDRef="link1"/></hp:ctrl></hp:run></hp:p>'
+    + '<hp:p id="2"><hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="click1" type="CLICK_HERE" name=""><hp:parameters cnt="1" name=""><hp:stringParam name="Direction">부서명을 입력하세요</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl><hp:t>기획팀</hp:t><hp:ctrl><hp:fieldEnd beginIDRef="click1"/></hp:ctrl></hp:run></hp:p>'
+    + '<hp:p id="3"><hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="click2" type="CLICK_HERE" name=""><hp:parameters cnt="2" name=""><hp:stringParam name="Command">Clickhere:set:77:Direction:wstring:10:부서명을 입력하세요 HelpState:wstring:4:dept</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl><hp:t>부서명을 입력하세요</hp:t><hp:ctrl><hp:fieldEnd beginIDRef="click2"/></hp:ctrl></hp:run></hp:p>'
+    + '<hp:p id="4"><hp:run charPrIDRef="0"><hp:ctrl><hp:fieldBegin id="click3" type="CLICK_HERE" name=""><hp:parameters cnt="1" name=""><hp:stringParam name="Direction">부서명을 입력하세요</hp:stringParam></hp:parameters></hp:fieldBegin></hp:ctrl><hp:ctrl><hp:fieldEnd beginIDRef="click3"/></hp:ctrl></hp:run></hp:p>'
+    + "</hs:sec>";
+  const fieldDoc = await parseHwpxDocument(await buildMinimalHwpx(linksAndFields), "fields.hwpx");
+  assert.equal(fieldDoc.links.length, 1);
+  assert.equal(fieldDoc.links[0].target, "https://example.invalid/actual");
+  assert.equal(fieldDoc.links[0].visibleText, "https://example.invalid/visible");
+  const clickFields = fieldDoc.dynamicFields.filter((field) => field.kind === "click-here");
+  assert.equal(clickFields.length, 3);
+  assert.deepEqual(clickFields.map((field) => field.isUnfilledPlaceholder), [false, true, true]);
+  assert.equal(clickFields[0].guideText, "부서명을 입력하세요");
+  assert.equal(clickFields[0].currentValue, "기획팀");
+});
+
+test("verifyPatchedArchive rejects tracked-change and inline marker tampering and allows DOCX internal anchors", async () => {
+  const bytes = await buildMinimalHwpx(trackedInlineSection(), { headerXml: TRACKED_HEADER });
+  const document = await parseHwpxDocument(bytes, "tracked.hwpx");
+  const originalEntries = await readHwpxZip(bytes);
+  const rewriteSection = async (transform: (xml: string) => string) => {
+    const entries = originalEntries.map((entry) => ({ ...entry }));
+    const section = entries.find((entry) => entry.filename === "Contents/section0.xml")!;
+    section.bytes = enc.encode(transform(dec.decode(section.bytes)));
+    section.uncompressedSize = section.bytes.length;
+    return writeHwpxZip(entries);
+  };
+  const tamperedText = await rewriteSection((xml) => xml.replace("삭제", "변조"));
+  await assert.rejects(
+    verifyPatchedArchive({
+      format: "hwpx",
+      originalBytes: bytes,
+      patchedBytes: tamperedText,
+      originalDocument: document,
+      intendedModifiedPaths: ["Contents/section0.xml"],
+    }),
+    (error: unknown) => error instanceof PreflightError && error.code === "PATCH_VERIFICATION_FAILED" && /tracked-change region text changed/u.test(error.detail ?? ""),
+  );
+  const tamperedMarker = await rewriteSection((xml) => xml.replace('<hp:deleteBegin Id="2" TcId="11"/>', ""));
+  await assert.rejects(
+    verifyPatchedArchive({
+      format: "hwpx",
+      originalBytes: bytes,
+      patchedBytes: tamperedMarker,
+      originalDocument: document,
+      intendedModifiedPaths: ["Contents/section0.xml"],
+    }),
+    (error: unknown) => error instanceof PreflightError && error.code === "PATCH_VERIFICATION_FAILED" && /tracked-change marker sequence changed/u.test(error.detail ?? ""),
+  );
+  const tamperedInline = await rewriteSection((xml) => xml.replace("<hp:tab/>", "<hp:fwSpace/>"));
+  await assert.rejects(
+    verifyPatchedArchive({
+      format: "hwpx",
+      originalBytes: bytes,
+      patchedBytes: tamperedInline,
+      originalDocument: document,
+      intendedModifiedPaths: ["Contents/section0.xml"],
+    }),
+    (error: unknown) => error instanceof PreflightError && error.code === "PATCH_VERIFICATION_FAILED" && /inline control marker sequence changed/u.test(error.detail ?? ""),
+  );
+
+  const anchorDocx = await buildMinimalDocx({
+    bodyXml: "<w:p><w:r><w:t>Anchor document</w:t></w:r></w:p>",
+    extraDocumentRels: '<Relationship Id="rIdAnchor" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="#section1"/>',
+  });
+  const anchorDoc = await parseDocxDocument(anchorDocx, "anchor.docx");
+  const anchorReport = await verifyPatchedArchive({
+    format: "docx",
+    originalBytes: anchorDocx,
+    patchedBytes: anchorDocx,
+    originalDocument: anchorDoc,
+    intendedModifiedPaths: [],
+  });
+  assert.equal(anchorReport.report.passed, true);
+  assert.equal(anchorReport.report.docxDanglingRefsCount, 0);
+});
+
+test("hwpxPatcher removes PrvText references from container.xml when scrubbing preview cache", async () => {
+  const section = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + `<hs:sec ${FIXTURE_NS}>`
+    + '<hp:p id="1"><hp:run charPrIDRef="0"><hp:t>미리보기 정리</hp:t></hp:run></hp:p>'
+    + "</hs:sec>";
+  const containerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container">'
+    + '<ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>'
+    + '<ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/></ocf:rootfiles></ocf:container>';
+  const bytes = await buildMinimalHwpx(section, { containerXml });
+  const document = await parseHwpxDocument(bytes, "preview.hwpx");
+  const outcome = await patchHwpxDocument(bytes, document, { textPatches: [], scrubPreviewDefault: true });
+  assert.equal(outcome.verification.passed, true);
+  const entries = await readHwpxZip(outcome.bytes);
+  assert.equal(entries.some((entry) => entry.filename === "Preview/PrvText.txt"), false);
+  const patchedContainer = dec.decode(entries.find((entry) => entry.filename === "META-INF/container.xml")!.bytes);
+  assert.equal(patchedContainer.includes("Preview/PrvText.txt"), false);
+  assert.ok(patchedContainer.includes("Contents/content.hpf"));
+  const patchedHpf = dec.decode(entries.find((entry) => entry.filename === "Contents/content.hpf")!.bytes);
+  assert.equal(patchedHpf.includes("Preview/PrvText.txt"), false);
 });

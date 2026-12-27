@@ -322,7 +322,7 @@ function sniffOle(bytes: Uint8Array): FormatSniffResult {
     if ((flags & 0x04) !== 0) {
       throw new PreflightError("DISTRIBUTION_LOCKED", localized("배포용 문서는 점검할 수 없습니다.", "Distribution-protected documents cannot be inspected."));
     }
-    if ((flags & 0x08) !== 0) {
+    if ((flags & 0x10) !== 0) {
       throw new PreflightError("DRM_PROTECTED", localized("DRM 보호 문서는 점검할 수 없습니다.", "DRM-protected documents cannot be inspected."));
     }
     return { format: "hwp", actualFormat: "hwp", declaredExtension: "", extensionMismatch: false, encrypted: (flags & 0x02) !== 0 };
