@@ -1,0 +1,64 @@
+import { Footprints, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
+import { useWorkDesk } from "../app/workDeskStore.ts";
+import { localizedPath } from "../i18n/languages.ts";
+import { useAppLanguage } from "../i18n/routing.tsx";
+import { useGuardedNavigate } from "./AppShell.tsx";
+import { Button } from "./ui/button";
+
+export function RoutineStepperBar() {
+  const { t } = useTranslation("common");
+  const language = useAppLanguage();
+  const workDesk = useWorkDesk();
+  const activeRoutine = useActiveRoutine();
+  const guardedNavigate = useGuardedNavigate();
+  const routine = activeRoutine
+    ? findRoutineById(activeRoutine.routineId, workDesk.customRoutines)
+    : undefined;
+
+  if (!activeRoutine || !routine) return null;
+
+  const routineName = routine.nameKey
+    ? t(routine.nameKey as never, { defaultValue: routine.name })
+    : routine.name;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-secondary px-4 py-2 text-xs text-muted-foreground" data-testid="routine-stepper-bar">
+      <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+        <Footprints size={14} />
+        {routineName}
+      </span>
+      <ol className="flex flex-wrap items-center gap-1" aria-label={t("workdesk.stepper.stepsLabel" as never, { defaultValue: "Routine steps" })}>
+        {routine.steps.map((step, index) => {
+          const current = index === activeRoutine.stepIndex;
+          return (
+            <li key={`${routine.id}-${index}`} className="flex items-center gap-1">
+              {index > 0 && <span aria-hidden="true">─</span>}
+              <button
+                type="button"
+                aria-current={current ? "step" : undefined}
+                onClick={() => guardedNavigate(localizedPath(language, step.entryPath), () => {
+                  routineSessionStore.advanceRoutineStep(index);
+                })}
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 ${current ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {index + 1}
+                {!step.autoHandoff && (
+                  <span className="rounded-md border border-border bg-card px-1 py-0.5 text-[10px] font-medium text-foreground">
+                    {t("workdesk.stepper.manualStep" as never, { defaultValue: "Manual step" })}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <Button variant="ghost" size="xs" className="ml-auto" onClick={() => routineSessionStore.clearRoutine()}>
+        <X size={13} />
+        {t("workdesk.stepper.endRoutine" as never, { defaultValue: "End routine" })}
+      </Button>
+    </div>
+  );
+}
