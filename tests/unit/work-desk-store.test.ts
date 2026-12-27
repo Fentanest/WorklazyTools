@@ -80,6 +80,11 @@ test("profile saves normalized fields without predecessor or unknown keys and cl
   assert.equal(store.getSnapshot().profile.name?.length, WORK_DESK_LIMITS.profileFieldMaxLength);
   assert.equal(store.getSnapshot().profile.fiscalStartMonth, undefined);
 
+  store.saveProfile({ name: "Kim", hireDate: "2020/01/01" } as never);
+  assert.equal(store.getSnapshot().profile.hireDate, undefined);
+  store.saveProfile({ name: "Kim", hireDate: "2020-01-02" });
+  assert.equal(store.getSnapshot().profile.hireDate, "2020-01-02");
+
   assert.equal(store.clearProfile(), true);
   assert.equal(values.has(keys.profile), false);
   assert.deepEqual(store.getSnapshot().profile, { v: 1, updatedAt: 0 });
@@ -319,13 +324,17 @@ test("backup validation normalizes items, counts skipped entries and import rest
   assert.equal(target.store.getSnapshot().utilityStats.completedRuns, 2);
 
   const parsed = JSON.parse(raw);
+  parsed.profile.unknownProfileKey = "ignored";
+  parsed.profile.hireDate = "2026/01/01";
   parsed.presets.push({ id: "bad", toolId: "unknown", name: "Bad", savedAt: 1, options: {} });
   parsed.routines.push({ id: "bad-routine", name: "Bad" });
   parsed.retentionDismissed.push("unknown-tool");
   const withSkipped = target.store.validateWorkDeskBackup(JSON.stringify(parsed));
   assert.equal(withSkipped.valid, true);
-  assert.equal(withSkipped.preview?.skippedItems, 3);
+  assert.equal(withSkipped.preview?.skippedItems, 5);
   assert.equal(withSkipped.preview?.presetCount, 1);
+  assert.equal("unknownProfileKey" in withSkipped.payload!.profile, false);
+  assert.equal(withSkipped.payload!.profile.hireDate, undefined);
 
   assert.equal(target.store.validateWorkDeskBackup("not json").errorCode, "invalid-json");
   assert.equal(target.store.validateWorkDeskBackup(JSON.stringify({ ...parsed, v: 2 })).errorCode, "unsupported-version");

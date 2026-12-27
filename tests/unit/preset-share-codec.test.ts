@@ -24,7 +24,7 @@ test("default preset keeps judgment rules on and encodes a canonical v1 token", 
   assert.ok(decoded);
   assert.equal(decoded.toolSlug, "pre-send-check");
   assert.deepEqual(decoded.preset, DEFAULT_PRE_SEND_RULE_PRESET);
-  assert.deepEqual(decoded.disabledRuleKeys, ["scrubPreviewDefault"]);
+  assert.deepEqual(decoded.disabledRuleKeys, []);
 });
 
 test("preset round trip preserves disabled rules, month and bit order", () => {
@@ -47,7 +47,6 @@ test("preset round trip preserves disabled rules, month and bit order", () => {
   assert.deepEqual(decoded.disabledRuleKeys, [
     "checkProfile",
     "checkExif",
-    "scrubMetadataDefault",
     "strictWarningGate",
   ]);
   assert.equal(decodePreSendRulePreset(encodePreSendRulePreset({ fiscalStartMonth: 1 }))?.preset.fiscalStartMonth, 1);
@@ -93,7 +92,7 @@ test("search parsing applies only a sole valid preset and never clears mixed que
   assert.equal(applied.status, "applied");
   assert.equal(applied.preset?.checkComments, false);
   assert.equal(applied.preset?.fiscalStartMonth, 4);
-  assert.deepEqual(applied.disabledRuleKeys, ["checkComments", "scrubPreviewDefault"]);
+  assert.deepEqual(applied.disabledRuleKeys, ["checkComments"]);
 
   assert.equal(parseRulePresetSearch(`?preset=${token}&q=report`, "pre-send-check").status, "ignored-mixed-query");
   assert.equal(parseRulePresetSearch(`?q=report&preset=${token}`, "pre-send-check").status, "ignored-mixed-query");

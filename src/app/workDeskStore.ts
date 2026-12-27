@@ -197,7 +197,9 @@ function normalizeProfileFields(raw: Record<string, unknown>): {
     const value = raw[key];
     if (typeof value !== "string") { skipped++; continue; }
     const cleaned = cleanText(value);
-    if (cleaned !== "") fields[key] = cleaned;
+    if (cleaned === "") continue;
+    if (key === "hireDate" && !DATE_PATTERN.test(cleaned)) { skipped++; continue; }
+    fields[key] = cleaned;
   }
   if (Object.hasOwn(raw, "leaveBasis")) {
     const value = raw.leaveBasis;
@@ -813,11 +815,9 @@ export function createWorkDeskStore(
 
     const rawProfile = parsed.profile;
     if (!isPlainObject(rawProfile) || rawProfile.v !== 1) return { valid: false, errorCode: "invalid-schema" };
-    if (Object.keys(rawProfile).some(key => !PROFILE_ALLOWED_KEYS.has(key))) {
-      return { valid: false, errorCode: "invalid-schema" };
-    }
+    let skippedItems = Object.keys(rawProfile).filter(key => !PROFILE_ALLOWED_KEYS.has(key)).length;
     const profileFields = normalizeProfileFields(rawProfile);
-    let skippedItems = profileFields.skipped;
+    skippedItems += profileFields.skipped;
     const profile: WorkProfile = {
       v: 1,
       ...profileFields.fields,

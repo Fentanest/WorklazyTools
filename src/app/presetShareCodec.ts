@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type {
   DecodedPreSendPreset,
@@ -118,7 +118,9 @@ export function decodePreSendRulePreset(token: string): DecodedPreSendPreset | n
   PRE_SEND_RULE_BIT_ORDER.forEach((key, index) => {
     const enabled = (flags & (1 << index)) !== 0;
     (preset as unknown as Record<PreSendRuleBooleanKey, boolean>)[key] = enabled;
-    if (!enabled) disabledRuleKeys.push(key);
+    if (!enabled && (key.startsWith("check") || key === "strictWarningGate")) {
+      disabledRuleKeys.push(key);
+    }
   });
   return { toolSlug: "pre-send-check", preset, disabledRuleKeys };
 }
@@ -165,6 +167,10 @@ export function parseRulePresetSearch(search: string, toolId: string): RulePrese
   return { status: "applied", preset: decoded.preset, disabledRuleKeys: decoded.disabledRuleKeys };
 }
 
+function emptyRulePresetState(): RulePresetQueryState {
+  return { status: "none", preset: null, disabledRuleKeys: [] };
+}
+
 export function useRulePresetQuery(
   toolId: string,
   onApply?: (decoded: DecodedPreSendPreset) => void,
@@ -172,25 +178,39 @@ export function useRulePresetQuery(
   const location = useLocation();
   const navigate = useNavigate();
   const lastHandled = useRef<string | null>(null);
-  const state = parseRulePresetSearch(location.search, toolId);
+  const lastPathname = useRef(location.pathname);
+  const parsed = parseRulePresetSearch(location.search, toolId);
+  const [retained, setRetained] = useState<RulePresetQueryState>(() => parsed);
+  const pathnameChanged = location.pathname !== lastPathname.current;
+  const state = pathnameChanged
+    ? parsed
+    : parsed.status === "none"
+      ? retained
+      : parsed;
 
   useEffect(() => {
     const current = parseRulePresetSearch(location.search, toolId);
-    if (current.status !== "applied" && current.status !== "invalid") {
-      lastHandled.current = null;
+    const moved = location.pathname !== lastPathname.current;
+    if (moved) lastPathname.current = location.pathname;
+    if (current.status === "applied" || current.status === "invalid") {
+      const signature = `${location.pathname}\u0000${location.search}`;
+      if (lastHandled.current === signature) return;
+      lastHandled.current = signature;
+      setRetained(current);
+      if (current.status === "applied" && current.preset && onApply) {
+        onApply({
+          toolSlug: "pre-send-check",
+          preset: current.preset,
+          disabledRuleKeys: current.disabledRuleKeys,
+        });
+      }
+      navigate({ pathname: location.pathname, search: "" }, { replace: true, state: location.state });
       return;
     }
-    const signature = `${location.pathname}\u0000${location.search}`;
-    if (lastHandled.current === signature) return;
-    lastHandled.current = signature;
-    if (current.status === "applied" && current.preset && onApply) {
-      onApply({
-        toolSlug: "pre-send-check",
-        preset: current.preset,
-        disabledRuleKeys: current.disabledRuleKeys,
-      });
+    lastHandled.current = null;
+    if (current.status === "ignored-mixed-query" || moved) {
+      setRetained(previous => previous.status === "none" ? previous : emptyRulePresetState());
     }
-    navigate({ pathname: location.pathname, search: "" }, { replace: true, state: location.state });
   }, [location.pathname, location.search, location.state, toolId, onApply, navigate]);
 
   return state;
