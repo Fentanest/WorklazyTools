@@ -6,6 +6,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { setAdIneligible } from "../app/adEligibility";
 import { recoverChunkError } from "../app/chunkRecovery";
 import { withSiteBasePath } from "../app/siteBasePath";
+import { hasPendingLaunchedFiles, subscribeLaunchQueue } from "../pwa/launchQueueConsumer";
 import { Button } from "../components/ui/button";
 import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
 import { browserLanguage, getStoredLanguage, localizedPath, storeLanguage, type AppLanguage } from "../i18n/languages";
@@ -19,6 +20,18 @@ export function LanguageLandingPage() {
   const recommended = browserLanguage();
   const [ready, setReady] = useState(() => isLanguageReady("en") && isLanguageReady("ko"));
   const [failure, setFailure] = useState<"recovering" | "failed" | null>(null);
+
+  useEffect(() => {
+    const goToHomeForLaunchedFiles = () => {
+      if (!hasPendingLaunchedFiles()) return;
+      const language = getStoredLanguage() ?? browserLanguage();
+      storeLanguage(language);
+      navigate(localizedPath(language, "/"), { replace: true });
+    };
+    const unsubscribe = subscribeLaunchQueue(goToHomeForLaunchedFiles);
+    goToHomeForLaunchedFiles();
+    return unsubscribe;
+  }, [navigate]);
 
   useEffect(() => {
     if (storedLanguage || ready) return;

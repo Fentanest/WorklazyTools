@@ -180,6 +180,20 @@
       ],
       "synonyms": ["pdf", "stamp", "watermark"]
     },
+    "pre-send-check": {
+      "tagline": "Catch leftover names, dates and hidden info before sending",
+      "title": "Pre-Send Document Check",
+      "shortTitle": "Pre-Send Check",
+      "description": "Check HWPX, HWP, DOCX and DOC files before sending: flag old names, outdated dates, weekday mismatches, tracked changes, comments and author metadata.",
+      "eyebrow": "DOCUMENT CHECK",
+      "highlights": [
+        "Old names & dates",
+        "Weekday & holiday checks",
+        "Hidden info & metadata",
+        "Fix HWPX & DOCX"
+      ],
+      "synonyms": ["pre-send", "preflight", "document inspector", "metadata", "tracked changes", "hwpx", "hwp", "docx", "proofread dates", "predecessor", "old names"]
+    },
     "document-compare": {
       "tagline": "Find changes in Word and Hangul documents",
       "title": "Compare Word and HWP Documents",

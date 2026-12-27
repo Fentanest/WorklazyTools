@@ -44,6 +44,11 @@
     "ko": "어떤 양식을 사용할 수 있나요?",
     "en": "Which templates can I use?"
   },
+  "/tools/pre-send-check": {
+    "slug": "pre-send-check",
+    "ko": "전임자의 한글(HWPX) 파일로 만든 보고서에서 옛 이름과 날짜를 찾을 수 있나요?",
+    "en": "Which tool can flag old names and dates in an HWPX file drafted from a predecessor's document?"
+  },
   "/tools/document-compare": {
     "slug": "document-compare",
     "ko": "DOC와 DOCX를 서로 비교할 수 있나요?",

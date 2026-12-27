@@ -9,6 +9,7 @@ import {
   Columns3,
   Combine,
   Copy,
+  FileCheck2,
   FileSearch2,
   FileEdit,
   FileSpreadsheet,
@@ -233,6 +234,24 @@ const allTools = [
       { icon: Rows3, label: "이동·분할 판정" },
       { icon: FileSpreadsheet, label: "Excel 보고서" },
       { icon: Files, label: "다중 동시 비교" },
+    ],
+    status: "available",
+  },
+  {
+    id: "pre-send-check",
+    category: "documents",
+    path: "/tools/pre-send-check",
+    title: "발송 전 문서 점검",
+    shortTitle: "발송 전 점검",
+    description: "전임자 파일로 만든 한글·워드 문서를 보내기 전에 점검해 옛 이름·날짜, 요일 오류, 변경 추적·메모·작성자 정보를 찾아 줍니다.",
+    eyebrow: "문서 점검",
+    accent: "blue",
+    icon: FileCheck2,
+    highlights: [
+      { icon: FileSearch2, label: "옛 이름·날짜 찾기" },
+      { icon: CalendarDays, label: "요일·공휴일 검증" },
+      { icon: LockKeyhole, label: "숨은 정보·파일 속성" },
+      { icon: FileEdit, label: "HWPX·DOCX 고치기" },
     ],
     status: "available",
   },
@@ -503,6 +522,7 @@ const toolMetadata: Record<string, { inputTopics: ToolInputTopic[]; actions: Too
   "pdf-editor": { inputTopics: ["pdf"], actions: ["cut", "merge", "protect"], receiverIds: ["pdf-organize", "pdf-finish"] },
   "pdf-converter": { inputTopics: ["pdf", "image", "document", "hwp"], actions: ["convert"], receiverIds: ["image-to-pdf", "pdf-to-image", "pdf-to-document"] },
   "document-compare": { inputTopics: ["document", "hwp"], actions: ["compare"], receiverIds: ["document-compare"] },
+  "pre-send-check": { inputTopics: ["document", "hwp"], actions: ["clean", "protect"], receiverIds: ["pre-send-check"] },
   "pdf-compare": { inputTopics: ["pdf"], actions: ["compare"], receiverIds: ["pdf-compare"] },
   "text-compare": { inputTopics: ["text"], actions: ["compare"], receiverIds: ["text-compare", "text-compare-text"] },
   "image-compare": { inputTopics: ["image"], actions: ["compare"], receiverIds: ["image-compare"] },
@@ -526,6 +546,8 @@ const toolMetadata: Record<string, { inputTopics: ToolInputTopic[]; actions: Too
   "qr-studio": { inputTopics: ["image", "spreadsheet", "text"], actions: ["create"] },
 };
 
+export const allCatalogToolIds = new Set(allTools.map((tool) => tool.id));
+
 export const tools: ToolDefinition[] = allTools.filter((tool) => isToolPublished(tool.id)).map((tool) => ({
   ...tool,
   inputTopics: toolMetadata[tool.id].inputTopics,
@@ -534,3 +556,4 @@ export const tools: ToolDefinition[] = allTools.filter((tool) => isToolPublished
   actions: toolMetadata[tool.id].actions,
   entryPoints: [tool.path],
 }));
+export const publishedToolIds = new Set(tools.map((tool) => tool.id));

@@ -20,7 +20,7 @@ const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 test("changelog sources keep Korean and English entries in exact agreement", () => {
   const ko = koChangelog.entries;
   const en = enChangelog.entries;
-  assert.equal(ko.length, 29);
+  assert.equal(ko.length, 31);
   assert.equal(en.length, ko.length);
   const categories = new Set(["new", "feature", "fix"]);
   for (const [index, entry] of ko.entries()) {
@@ -115,8 +115,8 @@ test("the static generator writes byte-identical sitemap, RSS and changelog page
 test("operator contact details are published in the Korean and English page copy", () => {
   const email = "lazydevfenta@gmail.com";
   const cases = [
-    [koPages, "2026년 8월", "2026년 12월 14일"],
-    [enPages, "August 2026", "December 14, 2026"],
+    [koPages, "2026년 8월", "2026년 12월 27일"],
+    [enPages, "August 2026", "December 27, 2026"],
   ] as const;
   for (const [pages, operatorStart, privacyDate] of cases) {
     for (const [name, block] of [["about", pages.about], ["contact", pages.contact], ["privacy", pages.privacy]] as const) {

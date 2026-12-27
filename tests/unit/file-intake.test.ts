@@ -14,7 +14,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     [[file("docx"),file("csv")], ["document-generator"]],
     [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "image-privacy", "image-batch"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
-    ...["docx","doc","odt","pptx","ppt","odp","ods"].map(ext => [[file(ext)], ["office"]] as [File[], string[]]),
+    ...[["docx", ["office", "pre-send-check"]], ["doc", ["office", "pre-send-check"]], ...["odt","pptx","ppt","odp","ods"].map(ext => [ext, ["office"]])].map(([ext, expected]) => [[file(ext as string)], expected as string[]] as [File[], string[]]),
   ];
   for (const [files, expected] of rows) {
     const result = await intakeFiles(files); assert.deepEqual(result.groups[0].candidates.filter(item => !(item.receiverId in isolatedFileAccepts)).map(item => item.receiverId), expected);
@@ -179,7 +179,7 @@ test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/c
     const input = file(ext);
     const result = await intakeFiles([input]);
     assert.equal(result.groups[0].kind, "office");
-    const expected = ["hwp-editor", ...(ext.toLowerCase() === "hml" ? [] : ["document-markdown", "document-to-pdf"])];
+    const expected = ["hwp-editor", ...(ext.toLowerCase() === "hml" ? [] : ["pre-send-check", "document-markdown", "document-to-pdf"])];
     assert.deepEqual(result.groups[0].candidates.map(item => item.receiverId), expected);
     assert.equal(acceptsFile("document-markdown", input), ext.toLowerCase() !== "hml");
     for (const candidate of result.groups[0].candidates) assert.deepEqual(candidate.files, [input]);
@@ -203,5 +203,7 @@ test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/c
   assert.deepEqual(await receivers([new File([], "hwp")]), []);
   for (const name of ["hidden.hwp.exe", "document.hwpx "]) assert.equal(acceptsFile("hwp-editor", new File([], name)), false);
   const mixedFormats = await intakeFiles([file("hwp"), file("hwpx")]);
-  assert.deepEqual(mixedFormats.groups[0].candidates.map(item => item.receiverId), ["document-to-pdf"]);
+  assert.deepEqual(mixedFormats.groups[0].candidates.map(item => item.receiverId), ["pre-send-check", "document-to-pdf"]);
+  const preSendPair = mixedFormats.groups[0].candidates.find(item => item.receiverId === "pre-send-check")!;
+  assert.deepEqual(preSendPair.roles, ["before", "after"]);
 });

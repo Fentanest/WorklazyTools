@@ -1,0 +1,68 @@
+{
+  "name": "Worklazy Tools",
+  "short_name": "Worklazy",
+  "description": "Browser-based tools for documents, PDF, video and image work",
+  "lang": "en-US",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
+  "launch_handler": { "client_mode": "navigate-new" },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/x-hwp": [".hwp"],
+        "application/haansofthwpx": [".hwpx"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/msword": [".doc"],
+        "application/pdf": [".pdf"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel": [".xls"],
+        "text/csv": [".csv"],
+        "image/png": [".png"],
+        "image/jpeg": [".jpg"],
+        "image/webp": [".webp"]
+      }
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pre-Send Document Check",
+      "short_name": "Pre-Send Check",
+      "description": "Check old names, dates and hidden details before sending",
+      "url": "./en/tools/pre-send-check/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "PDF Tools",
+      "short_name": "PDF Tools",
+      "description": "Edit, merge and finish PDF pages",
+      "url": "./en/tools/pdf-editor/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Document Compare",
+      "short_name": "Document Compare",
+      "description": "Compare changes in Word and Hangul documents",
+      "url": "./en/tools/document-compare/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Excel Merger",
+      "short_name": "Excel Merger",
+      "description": "Combine multiple Excel files and CSV into one",
+      "url": "./en/tools/excel-merger/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

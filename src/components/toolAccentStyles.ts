@@ -10,6 +10,7 @@ export function getToolIconTone(toolId: string): IconTone {
     "pdf-compare": "documents",
     "hwp-editor": "documents",
     "office-editor": "documents",
+    "pre-send-check": "documents",
 
     "excel-merger": "sheets",
     "excel-compare": "sheets",

@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { useGuardedNavigate, useMemoryHandoff } from "../../components/AppShell";
 import { OperationProgress } from "../../components/OperationProgress";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
-import { RoutineStepperBar } from "../../components/RoutineStepperBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolIntro } from "../../components/ToolIntro";
 import { PageHeader, SegmentedControl } from "../../components/ui";
@@ -16,7 +15,6 @@ import { UtilityNotice, UtilityPage } from "../../components/UtilitySurface";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { useUnsavedWorkGuard } from "../../app/toolState";
-import type { ReceiverId } from "../../app/fileAccepts";
 import {
   buildPreSendPresetUrl,
   DEFAULT_PRE_SEND_RULE_PRESET,
@@ -575,7 +573,7 @@ export function PreSendCheckPage() {
     operation.reset();
   };
 
-  const handoffReceiver = useHandoffReceiver("pre-send-check" as unknown as ReceiverId, {
+  const handoffReceiver = useHandoffReceiver("pre-send-check", {
     kind: "inspection",
     invalidate: invalidateForHandoff,
     receive: async (entry, context) => {
@@ -786,7 +784,6 @@ export function PreSendCheckPage() {
         description={tf("page.description", "Find leftover names, dates, hidden text, comments and file properties before you send. Files stay in this browser tab.")}
         intro={<ToolIntro toolId="pre-send-check" guideSlug="pre-send-check" />}
       />
-      <RoutineStepperBar />
 
       <PreSendUploadSection
         mainFile={mainFile}

@@ -1,15 +1,16 @@
-import { Github, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
+import { Briefcase, Github, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { GITHUB_ISSUES_URL } from "../constants/links";
 import type { WorklazyAccent } from "../hooks/useWorklazyTheme";
+import { AppInstallControl } from "./AppInstallControl";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import type { GuardedPerform } from "./AppShell";
 import { TopbarSearch } from "./TopbarSearch";
 
 export const GITHUB_REPO_URL = GITHUB_ISSUES_URL.replace(/\/issues\/?$/, "");
 
-export function TopBar({ isMobileViewport, isDark, accent, onToggleColorScheme, onToggleAccent, onToggleSidebar, sidebarCollapsed, onGuardedNavigate }: {
+export function TopBar({ isMobileViewport, isDark, accent, onToggleColorScheme, onToggleAccent, onToggleSidebar, sidebarCollapsed, onGuardedNavigate, onOpenWorkDesk }: {
   isMobileViewport: boolean;
   isDark: boolean;
   accent: WorklazyAccent;
@@ -18,6 +19,7 @@ export function TopBar({ isMobileViewport, isDark, accent, onToggleColorScheme, 
   onToggleSidebar: () => void;
   sidebarCollapsed: boolean;
   onGuardedNavigate: (to: string, perform: GuardedPerform) => void;
+  onOpenWorkDesk: () => void;
 }) {
   const { t } = useTranslation("common");
   const CollapseIcon = sidebarCollapsed ? PanelLeftOpen : PanelLeftClose;
@@ -39,6 +41,17 @@ export function TopBar({ isMobileViewport, isDark, accent, onToggleColorScheme, 
       <TopbarSearch onGuardedNavigate={onGuardedNavigate} />
       {!isMobileViewport && (
         <>
+          <AppInstallControl variant="topbar" />
+          <button
+            type="button"
+            className="wl-icon-button"
+            data-testid="topbar-workdesk-button"
+            onClick={onOpenWorkDesk}
+            aria-label={t("topbar.workDeskLabel" as never, { defaultValue: "My Work Desk" })}
+            title={t("topbar.workDeskLabel" as never, { defaultValue: "My Work Desk" })}
+          >
+            <Briefcase size={19} />
+          </button>
           <LanguageSwitcher compact />
           <button
             type="button"

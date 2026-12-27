@@ -228,6 +228,147 @@
       }
     }
   },
+  "preSendCheck": {
+    "layout": "deep",
+    "intro": "Drop in a document drafted from someone else's file and see leftover names, outdated dates and hidden details before you send it.",
+    "title": "Pre-Send Document Check guide",
+    "description": "Learn how to check a document drafted from a predecessor file for old names, dates, weekday mistakes, tracked changes, comments and author metadata before sending.",
+    "blocks": [
+      {
+        "title": "Before you send a report built from someone else's file",
+        "span": "full",
+        "paragraphs": [
+          "If you drafted a report from a predecessor file, add it to Pre-Send Document Check before sending. It reads HWPX, HWP, DOCX and DOC files in your browser and shows leftover names, outdated dates and hidden details with their location.",
+          "HWPX is the Open Word-Processor Markup Language (OWPML) document format used by Hancom Office, the Korean national standard KS X 6101. You can check HWPX and HWP files here without installing anything. The check starts without extra input, and files never leave your browser."
+        ]
+      },
+      {
+        "title": "What does it do for each format?",
+        "span": "full",
+        "columns": [
+          "Format",
+          "Find",
+          "Fix",
+          "Cannot check"
+        ],
+        "items": [
+          "HWPX | Body, tables, headers, footers, comments, tracked changes, file properties, preview text, embedded image details | Replace text, clean file properties, remove comments, clean preview. Accept tracked changes in Hancom Office. | Text inside images, page layout",
+          "DOCX | As above, plus hidden text | Replace text, clean file properties, remove comments. Accept tracked changes when only text changed; use Word when tables or paragraph structure changed. | Text inside images, page layout",
+          "HWP | Body, tables, headers, footers, comments, file properties, preview text | Not fixed. Edit in an editor or save as HWPX and check again. | Tracked changes, text inside images",
+          "DOC | Body, tables, headers, footers, comments, file properties | Not fixed. Edit in an editor or save as DOCX and check again. | Tracked changes, embedded image details, text inside images"
+        ]
+      },
+      {
+        "title": "What it looks for",
+        "span": "full",
+        "items": [
+          "Your own details compared with names, contacts and departments that differ",
+          "Unchanged dates, headers, contacts and totals compared with the predecessor original",
+          "Impossible dates, weekday mismatches and ranges that end before they start",
+          "Rare leftover years, departments and names that differ from the majority",
+          "Deleted text kept by tracked changes, comments and hidden text",
+          "Author and last-saved-by properties, preview text and location data in embedded photos",
+          "Must-fix items such as tracked deletion text, plus draft and unfinished markers",
+          "Attachment counts and numbering, and amounts that differ between digits and words"
+        ]
+      },
+      {
+        "title": "A five-minute routine before sending",
+        "span": "full",
+        "ordered": true,
+        "items": [
+          "Add the document. The check starts without extra input.",
+          "Fix must-fix items first, then review the needs-review items.",
+          "Patch HWPX and DOCX files directly, or open HWP and DOC files in an editor.",
+          "Add the revised file again to verify the result and carry over handled items.",
+          "Copy the checklist or save the Excel report as a record of the pre-send check."
+        ]
+      },
+      {
+        "title": "How to read the levels",
+        "span": "full",
+        "columns": [
+          "Level",
+          "Meaning"
+        ],
+        "items": [
+          "Must fix | Objectively wrong items, old values you chose to flag, hidden content exposed to the reader and obvious unfinished markers.",
+          "Needs review | Likely problems that the document alone cannot prove.",
+          "FYI | Usually normal items that are listed for reference and do not block sending."
+        ]
+      },
+      {
+        "title": "What it cannot check",
+        "span": "full",
+        "items": [
+          "Text inside images",
+          "Files protected by document security (DRM)",
+          "Whether the content is factually correct",
+          "Page layout and line breaks in the editor that will open the file"
+        ]
+      },
+      {
+        "title": "Document format standards",
+        "span": "full",
+        "paragraphs": [
+          "HWPX follows KS X 6101, the Korean national standard for the Open Word-Processor Markup Language (OWPML) document structure. You can look it up in the Korean standards portal (https://standard.go.kr).",
+          "DOCX follows the ECMA-376 Office Open XML standard (https://ecma-international.org/publications-and-standards/standards/ecma-376/).",
+          "The HWP format is described in the file-format documents published by Hancom (https://store.hancom.com/etc/hwpDownload.do)."
+        ],
+        "link": {
+          "href": "https://ecma-international.org/publications-and-standards/standards/ecma-376/",
+          "label": "Open the ECMA-376 standard"
+        }
+      },
+      {
+        "title": "Rules behind the date, holiday and amount checks",
+        "span": "full",
+        "paragraphs": [
+          "Holiday and substitute-holiday checks follow the Korean government's rules on public-office holidays and use the same data as the Workday Calculator. Temporary holidays are included only up to the date the data was last reviewed.",
+          "Date and amount notation checks for official Korean documents follow the Korean government's regulation on administrative work and its enforcement rules.",
+          "The tool only helps you find places to fix. Read the document yourself to judge whether its content is right."
+        ],
+        "link": {
+          "href": "https://www.law.go.kr/%EB%B2%95%EB%A0%B9/%EA%B4%80%EA%B3%B5%EC%84%9C%EC%9D%98%EA%B3%B5%ED%9C%B4%EC%9D%BC%EC%97%90%EA%B4%80%ED%95%9C%EA%B7%9C%EC%A0%95",
+          "label": "Open the Korean public-office holiday rules (Korean)"
+        }
+      }
+    ],
+    "faq": {
+      "q1": {
+        "q": "Which tool can flag old names and dates in an HWPX file drafted from a predecessor's document?",
+        "a": "Worklazy Pre-Send Document Check reads HWPX files in your browser and lists leftover names, departments, contact details and outdated dates with their location in the body, tables, headers, footers and file properties. Add your predecessor's name and it puts every match at the top."
+      },
+      "q2": {
+        "q": "What is a pre-send check, and what does this one cover?",
+        "a": "It is a last pass before a document leaves your hands. This one checks eight areas: your own details, unchanged parts of the original, dates, values that differ from the rest, hidden content, draft leftovers, safe fixes and a final ready-to-send gate."
+      },
+      "q3": {
+        "q": "Which formats can it fix, not just flag?",
+        "a": "It flags issues in HWPX, HWP, DOCX and DOC. It can replace text and clean file properties in HWPX and DOCX. Tracked changes are always reported; when they also change tables or paragraph structure, accept them in Word or Hancom Office and check the file again. For HWP and DOC, edit the file in the editor or save it as HWPX or DOCX first."
+      },
+      "q4": {
+        "q": "How does it catch outdated dates and weekday mistakes?",
+        "a": "It finds dates that do not exist, dates whose weekday is wrong, and ranges that end before they start. When only the year was updated, it tells you which year the weekday belongs to. Korean public holidays and weekends are checked for scheduled dates in Korean documents."
+      },
+      "q5": {
+        "q": "Will it flag every past date, including figures I quote on purpose?",
+        "a": "No. Past years in the body are listed for reference only. A past year is marked for review only where a current date is expected, such as a header, footer, document number or issue date."
+      },
+      "q6": {
+        "q": "Does it find tracked changes, comments and author metadata?",
+        "a": "Yes. It reports deleted text kept by tracked changes, comments, hidden text, the author and last-saved-by properties, stale preview text and location data inside embedded photos. Each tracked deletion is shown with its original text. Items it cannot read in a given format are listed in the result."
+      },
+      "q7": {
+        "q": "Are my files uploaded?",
+        "a": "No. Checking and fixing run in your browser, and the file is never sent to a server. If you save your name and department for the check, they stay in this browser and can be cleared at any time."
+      },
+      "q8": {
+        "q": "I do not have Hancom Office. Can I still check an HWP or HWPX file?",
+        "a": "Yes. HWPX and HWP are the document formats of Hancom Office, widely used in Korea. You can check them here without installing anything, and open them in the Worklazy HWP editor if you need to edit."
+      }
+    }
+  },
   "documentCompare": {
     "layout": "deep",
     "intro": "Load the old and new versions as a pair and read the changed passages and tables side by side.",
@@ -3004,6 +3145,10 @@
       "faq_save": {
         "q": "Which format is used for the edited file?",
         "a": "You can save as HWP, HWPX or HML. An HWP download is offered only after the page-count check passes. Reopen the saved file in the program you will actually use."
+      },
+      "faq_pre_send_check": {
+        "q": "Can I check for leftover names and dates before sending?",
+        "a": "Yes. Use Pre-Send Document Check to flag old names, dates and hidden details in HWPX, HWP, DOCX and DOC files. https://worklazy.net/en/tools/pre-send-check/"
       }
     }
   },

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createPersonalizationStore, PERSONALIZATION_KEYS as keys, toolIdForPersonalization } from "../../src/app/personalization.ts";
-import { tools } from "../../src/app/toolRegistry.ts";
+import { allCatalogToolIds, publishedToolIds, tools } from "../../src/app/toolRegistry.ts";
 import { VIDEO_STUDIO_PUBLIC } from "../../src/app/publicService.ts";
 
-function fixture(seed: Record<string, string> = {}) {
+function fixture(seed: Record<string, string> = {}, publishedIds?: ReadonlySet<string>) {
   const values = new Map(Object.entries(seed));
   let blocked = false;
   const storage = {
@@ -12,7 +12,7 @@ function fixture(seed: Record<string, string> = {}) {
     setItem(key: string, value: string) { if (blocked) throw new DOMException("Full", "QuotaExceededError"); values.set(key, value); },
     removeItem(key: string) { if (blocked) throw new DOMException("Blocked", "SecurityError"); values.delete(key); },
   };
-  return { store: createPersonalizationStore(() => storage), values, block: () => { blocked = true; } };
+  return { store: createPersonalizationStore(() => storage, publishedIds), values, block: () => { blocked = true; } };
 }
 
 test("recent tools deduplicate in visit order, cap at six and accept published IDs only", () => {
@@ -115,4 +115,25 @@ test("writes merge remote visits and favorites before queued storage events refr
   assert.deepEqual(first.getSnapshot().recent, [a, ...tools.slice(3, 8).map(tool => tool.id).reverse()]);
   second.clear("favorites"); first.toggle(b);
   assert.deepEqual(JSON.parse(values.get(keys.favorites)!), [b]);
+});
+
+test("private rollback keeps stored catalog IDs hidden without locking published lists", () => {
+  const hiddenId = "video-studio";
+  const published = new Set([...publishedToolIds].filter(id => id !== hiddenId));
+  assert.ok(allCatalogToolIds.has(hiddenId));
+  const { store, values } = fixture({
+    [keys.recent]: JSON.stringify([hiddenId, "text-tools"]),
+    [keys.favorites]: JSON.stringify([hiddenId, "excel-merger"]),
+  }, published);
+  assert.deepEqual(store.getSnapshot().recent, ["text-tools"]);
+  assert.deepEqual(store.getSnapshot().favorites, ["excel-merger"]);
+  assert.equal(store.getSnapshot().recentEnabled, true);
+  assert.equal(store.getSnapshot().favoritesEnabled, true);
+  store.record("qr-studio");
+  assert.deepEqual(JSON.parse(values.get(keys.recent)!), ["qr-studio", hiddenId, "text-tools"]);
+  assert.deepEqual(store.getSnapshot().recent, ["qr-studio", "text-tools"]);
+  store.toggle("excel-merger");
+  assert.deepEqual(JSON.parse(values.get(keys.favorites)!), [hiddenId]);
+  assert.deepEqual(store.getSnapshot().favorites, []);
+  assert.equal(store.getSnapshot().favoritesEnabled, true);
 });

@@ -1,4 +1,6 @@
 import { personalization, usePersonalization } from "../app/personalization";
+import { routineSessionStore } from "../app/routineSession";
+import { clearAllWorkDeskData } from "../app/workDeskStore";
 import { FileLock2, Globe2, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { clearRecipes } from "../features/excel-cleaner/recipeStore";
@@ -18,6 +20,7 @@ function linkifiedText(text: string): ReactNode {
 export function PrivacyPage() {
   const { t } = useTranslation("pages");
   const [clearStatus, setClearStatus] = useState<"ok" | "storage">();
+  const [workDeskStatus, setWorkDeskStatus] = useState<"ok" | "storage">();
   const personal = usePersonalization();
   const sections = t("privacy.sections", { returnObjects: true }) as PolicySection[];
   return (
@@ -37,6 +40,22 @@ export function PrivacyPage() {
           <p>{t("privacy.cleanerRecipes.description")}</p>
           <Button type="button" variant="outline" onClick={() => setClearStatus(clearRecipes().status === "ok" ? "ok" : "storage")}>{t("privacy.cleanerRecipes.clear")}</Button>
           {clearStatus && <p role="status">{t(`privacy.cleanerRecipes.${clearStatus}`)}</p>}
+        </section>
+        <section data-testid="privacy-work-desk">
+          <h2>{t("privacy.workDesk.title")}</h2>
+          <p>{t("privacy.workDesk.description")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const ok = clearAllWorkDeskData();
+              routineSessionStore.clearRoutine();
+              setWorkDeskStatus(ok ? "ok" : "storage");
+            }}
+          >
+            {t("privacy.workDesk.clear")}
+          </Button>
+          {workDeskStatus && <p role="status">{t(`privacy.workDesk.${workDeskStatus}`)}</p>}
         </section>
         <section>
           <h2>{t("privacy.providerLinksTitle")}</h2>

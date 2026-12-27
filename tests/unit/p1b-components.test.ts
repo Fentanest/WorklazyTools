@@ -37,6 +37,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "pdf-compare/PdfComparePage.tsx",
     "pdf-converter/PdfConverterPage.tsx",
     "pdf-editor/PdfEditorPage.tsx",
+    "pre-send-check/PreSendCheckPage.tsx",
     "product-banner/ProductBannerPage.tsx",
     "qr-studio/QrStudioPage.tsx",
     "security-tools/SecurityToolsPage.tsx",
@@ -63,7 +64,7 @@ test("OperationProgress keeps W-D stage rows, active spinner, percentages, and p
   const progressSource = read("src/components/ui/progress.tsx");
   const consumers = componentFiles.filter((entry) => read(path.join("src/features", entry)).includes("<OperationProgress"));
 
-  assert.equal(consumers.length, 18);
+  assert.equal(consumers.length, 19);
   assert.match(source, /entry\.id === activeLogId \|\| Boolean\(entry\.stageKey && entry\.stageKey === activeStageKey\)/);
   assert.match(source, /isCurrent && status === "running" \? LoaderCircle : Circle/);
   assert.match(source, /className=\{isCurrent && status === "running" \? "animate-spin" : ""\}/);

@@ -1,8 +1,12 @@
 import { personalization, usePersonalization } from "../app/personalization";
-import { ArrowRight, Download, ExternalLink, FileUp, LockKeyhole, MessageSquarePlus, ScanSearch, Sparkles } from "lucide-react";
-import { Link } from "react-router-dom";
+import { findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession";
+import { useWorkDesk } from "../app/workDeskStore";
+import { ArrowRight, Briefcase, Download, ExternalLink, FileUp, LockKeyhole, MessageSquarePlus, ScanSearch, Sparkles } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { AppInstallControl } from "../components/AppInstallControl";
+import { useGuardedNavigate } from "../components/AppShell";
 import { ToolCard } from "../components/ToolCard";
 import { GITHUB_ISSUES_URL } from "../constants/links";
 import { HomeDropzone } from "../components/HomeDropzone";
@@ -14,6 +18,7 @@ const HOME_TOOL_IDS_KO = [
   "market-calendar",
   "pdf-editor",
   "excel-merger",
+  "pre-send-check",
   "excel-compare",
   "excel-cleaner",
   "image-studio",
@@ -28,6 +33,7 @@ const HOME_TOOL_IDS_EN = [
   "market-calendar",
   "pdf-editor",
   "excel-merger",
+  "pre-send-check",
   "excel-compare",
   "excel-cleaner",
   "image-studio",
@@ -44,13 +50,36 @@ export function HomePage() {
   const language = useAppLanguage();
   const { tools, toolCategories } = useToolCatalog();
   const personal = usePersonalization();
+  const workDesk = useWorkDesk();
+  const activeRoutine = useActiveRoutine();
+  const guardedNavigate = useGuardedNavigate();
+  const navigate = useNavigate();
   const scenarioLabels = new Map(tools.flatMap((tool) => tool.scenarioLabels.map(({ id, label }) => [id, label] as const)));
   
   const targetIds = language === "ko" ? HOME_TOOL_IDS_KO : HOME_TOOL_IDS_EN;
   const featuredTools = targetIds
     .map((id) => tools.find((tool) => tool.id === id))
     .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
-  const showPersonalization = personal.favorites.length > 0 || personal.recent.length > 0 || !personal.favoritesEnabled || !personal.recentEnabled;
+  const activeRoutineDefinition = activeRoutine ? findRoutineById(activeRoutine.routineId, workDesk.customRoutines) : undefined;
+  const activeRoutineStep = activeRoutine && activeRoutineDefinition ? activeRoutineDefinition.steps[activeRoutine.stepIndex] : undefined;
+  const activeRoutineName = activeRoutineDefinition
+    ? (activeRoutineDefinition.nameKey ? String(t(activeRoutineDefinition.nameKey as never, { defaultValue: activeRoutineDefinition.name })) : activeRoutineDefinition.name)
+    : "";
+  const profileSummary = [workDesk.profile.name, workDesk.profile.department].filter(Boolean).join(" · ");
+  const showPersonalization = personal.favorites.length > 0 || personal.recent.length > 0 || !personal.favoritesEnabled || !personal.recentEnabled || workDesk.hasAnyData || Boolean(activeRoutine);
+  const openWorkDesk = () => window.dispatchEvent(new Event("worklazy:open-workdesk"));
+  const handleRoutineAction = () => {
+    const defaultRoutine = findRoutineById("report-send", workDesk.customRoutines);
+    const routine = activeRoutineDefinition ?? defaultRoutine;
+    const step = activeRoutineStep ?? routine?.steps[0];
+    if (!routine || !step) return;
+    const targetPath = localizedPath(language, step.entryPath);
+    guardedNavigate(targetPath, () => {
+      if (activeRoutineDefinition && activeRoutine) routineSessionStore.advanceRoutineStep(activeRoutine.stepIndex);
+      else routineSessionStore.startRoutine(routine.id, 0);
+      navigate(targetPath);
+    });
+  };
 
   return (
     <div className="page home-page page-enter" data-ad-content-ready="true">
@@ -100,6 +129,30 @@ export function HomePage() {
             </ul>}
           </div>
         </div>)}
+        <div className="flex h-24 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-[var(--separator)] bg-card px-4 md:col-span-2" data-testid="home-workdesk-summary">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+            <Briefcase size={16} aria-hidden="true" />
+            <strong>{t("home.workDesk.title" as never, { defaultValue: "My Work Desk" })}</strong>
+            {profileSummary && <span className="truncate text-muted-foreground">{profileSummary}</span>}
+            <button type="button" className="rounded-lg px-2 py-1 font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2" onClick={openWorkDesk}>
+              {t("home.workDesk.open" as never, { defaultValue: "Open My Work Desk" })}
+            </button>
+            <button type="button" className="rounded-lg px-2 py-1 font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2" onClick={handleRoutineAction}>
+              {activeRoutineDefinition
+                ? t("home.workDesk.continueRoutine" as never, { defaultValue: "Continue {{name}}", name: activeRoutineName })
+                : t("home.workDesk.startRoutine" as never, { defaultValue: "Start a routine" })}
+            </button>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <AppInstallControl variant="inline" />
+            <small className="max-w-[260px] text-right text-xs text-muted-foreground">
+              {t("home.workDesk.completedCount" as never, {
+                defaultValue: "{{count}} completed tasks in this browser — files are never uploaded.",
+                count: workDesk.utilityStats.completedRuns,
+              })}
+            </small>
+          </div>
+        </div>
       </section>}
 
       <section className="home-section">

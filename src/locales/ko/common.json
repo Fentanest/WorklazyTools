@@ -85,14 +85,17 @@
       "documents": "문서",
       "media": "미디어",
       "other": "기타"
-    }
+    },
+    "workDeskLabel": "내 작업대",
+    "workDeskDescription": "프로필·루틴·저장 항목·백업"
   },
   "topbar": {
     "searchPlaceholder": "도구를 검색해보세요. (예: PDF, Excel, 병합)",
     "searchLabel": "도구 검색",
     "toggleSidebar": "사이드바 접기/펼치기",
     "githubLabel": "GitHub에서 보기",
-    "regionLabel": "상단 도구 표시줄"
+    "regionLabel": "상단 도구 표시줄",
+    "workDeskLabel": "내 작업대"
   },
   "footer": {
     "service": "서비스 소개",
@@ -197,7 +200,8 @@
         "audio-studio": "오디오 편집",
         "video-studio": "비디오 편집",
         "folder-compare": "폴더·ZIP 비교",
-        "document-markdown": "문서 → Markdown"
+        "document-markdown": "문서 → Markdown",
+        "pre-send-check": "발송 전 문서 점검"
       },
       "hints": {
         "excel": "엑셀 파일을 하나 더 넣으면 병합할 수 있어요.",
@@ -208,6 +212,13 @@
       },
       "add": "파일 더 넣기",
       "remove": "{{name}} 제거"
+    },
+    "workDesk": {
+      "title": "내 작업대",
+      "open": "내 작업대 열기",
+      "continueRoutine": "{{name}} 이어 하기",
+      "startRoutine": "기본 루틴 시작",
+      "completedCount": "이 브라우저에서 마친 작업 {{count}}건 — 파일은 서버로 올라가지 않습니다."
     }
   },
   "files": {
@@ -342,5 +353,139 @@
     "addFavorite": "{{tool}} 즐겨찾기에 추가",
     "removeFavorite": "{{tool}} 즐겨찾기에서 제거",
     "unavailable": "브라우저 저장소를 사용할 수 없어 이 저장 기능이 꺼졌습니다."
+  },
+  "workdesk": {
+    "drawer": {
+      "title": "내 작업대",
+      "description": "이 브라우저에만 저장되는 프로필·루틴·저장 항목입니다.",
+      "pinCurrentTool": "지금 보는 도구 고정 ★",
+      "pin": "★ 고정",
+      "pinned": "★ 고정됨",
+      "completedRuns": "이 브라우저에서 마친 작업 {{count}}건 — 파일은 서버로 올라가지 않습니다.",
+      "tabsLabel": "내 작업대 구역",
+      "tabProfile": "프로필",
+      "tabRoutines": "루틴",
+      "tabSaved": "저장 항목",
+      "tabBackup": "백업",
+      "save": "저장",
+      "reset": "프로필 초기화",
+      "profileSaved": "프로필을 저장했습니다.",
+      "profileSaveFailed": "프로필을 저장하지 못했습니다.",
+      "profileCleared": "프로필을 초기화했습니다.",
+      "sharedPcWarning": "공용 컴퓨터에서는 저장하지 마시고, 사용 후 아래 백업 탭에서 모두 지워 주세요.",
+      "profile": {
+        "name": "이름",
+        "englishName": "영문 이름",
+        "title": "직급·직책",
+        "department": "부서",
+        "company": "회사·기관",
+        "phone": "전화번호",
+        "extension": "내선번호",
+        "email": "이메일",
+        "watermarkText": "워터마크 문구",
+        "hireDate": "입사일",
+        "leaveBasis": "연차 기준",
+        "leaveHire": "입사일 기준",
+        "leaveFiscal": "회계연도 기준",
+        "fiscalStartMonth": "회계연도 시작 월",
+        "companyHolidays": "회사 지정 휴일 ({{count}}/{{max}})",
+        "addHoliday": "휴일 추가",
+        "removeHoliday": "휴일 제거",
+        "homeCity": "기본 도시",
+        "cityNone": "미설정",
+        "frequentCities": "자주 쓰는 도시 ({{count}}/{{max}})",
+        "addFrequentCity": "자주 쓰는 도시 추가",
+        "removeCity": "도시 제거"
+      },
+      "activeRoutine": "진행 중인 루틴: {{name}}",
+      "activeStep": "{{current}} / {{total}} 단계",
+      "continueRoutine": "이어하기",
+      "endRoutine": "루틴 끝내기",
+      "startRoutine": "시작",
+      "deleteRoutine": "루틴 삭제",
+      "manualStep": "직접 여는 단계",
+      "createRoutine": "커스텀 루틴 만들기",
+      "routineNamePlaceholder": "루틴 이름",
+      "addStep": "단계 추가",
+      "removeStep": "단계 제거",
+      "saveRoutine": "루틴 저장",
+      "routineCreated": "커스텀 루틴을 저장했습니다.",
+      "routineCreateFailed": "커스텀 루틴을 저장하지 못했습니다.",
+      "savedPresets": "저장된 프리셋",
+      "emptyPresets": "저장된 프리셋이 없습니다.",
+      "deletePreset": "프리셋 삭제",
+      "hiddenBars": "숨긴 완료 띠",
+      "emptyHiddenBars": "숨긴 완료 띠가 없습니다.",
+      "restoreAll": "전체 복원",
+      "restore": "복원",
+      "exportBackup": "백업 내보내기",
+      "downloadJson": "JSON 내려받기",
+      "importBackup": "백업 복원",
+      "chooseJson": "JSON 파일 선택",
+      "backupPreview": "백업 미리보기",
+      "previewProfile": "프로필 항목: {{count}}개",
+      "previewPresets": "프리셋: {{count}}개",
+      "previewRoutines": "커스텀 루틴: {{count}}개",
+      "previewHiddenBars": "숨긴 띠: {{count}}개",
+      "previewCompleted": "마친 작업: {{count}}건",
+      "previewSkipped": "건너뛴 항목: {{count}}개",
+      "applyRestore": "복원 적용",
+      "backupInvalid": "백업 파일이 올바르지 않습니다.",
+      "backupRestored": "백업을 복원했습니다.",
+      "clearAll": "이 브라우저에 저장한 내 정보 모두 지우기",
+      "clearConfirmTitle": "저장한 내 작업대 정보를 모두 지울까요?",
+      "clearConfirmMessage": "프로필·프리셋·루틴·숨긴 완료 띠·작업 카운터가 이 브라우저에서 삭제됩니다.",
+      "clearCancel": "취소",
+      "clearConfirm": "모두 지우기"
+    },
+    "retention": {
+      "nextStep": "다음 단계 →",
+      "pin": "★ 이 도구 고정",
+      "unpin": "★ 고정됨",
+      "savePreset": "이 설정을 다음에도 쓰기",
+      "presetSaved": "설정 저장됨",
+      "copyRuleLink": "팀 규칙 링크 복사",
+      "linkCopied": "링크 복사됨",
+      "copyFailed": "규칙 링크를 복사하지 못했습니다.",
+      "icsToggle": "정기 점검 알림 (.ics)",
+      "icsFrequency": "반복 주기",
+      "icsWeekly": "매주",
+      "icsMonthly": "매월",
+      "icsQuarterly": "분기별",
+      "icsWeekday": "요일",
+      "icsMonthDay": "일자",
+      "icsTime": "시각",
+      "icsDownload": ".ics 내려받기",
+      "icsDay": {
+        "SU": "일",
+        "MO": "월",
+        "TU": "화",
+        "WE": "수",
+        "TH": "목",
+        "FR": "금",
+        "SA": "토"
+      },
+      "handoffFailed": "다음 도구로 파일을 넘기지 못했습니다.",
+      "dismiss": "이 도구에서 그만 보기",
+      "pdfEditorPresetName": "PDF 마무리 설정",
+      "excelMergerPresetName": "Excel 병합 설정",
+      "sendToPreSendCheck": "수정본 발송 전 점검"
+    },
+    "routines": {
+      "builtIn": {
+        "reportSend": "보고서 발송",
+        "revisionReply": "수정본 회신",
+        "monthlyRollup": "월 취합",
+        "scanBundle": "스캔 묶기"
+      }
+    },
+    "stepper": {
+      "stepsLabel": "루틴 단계",
+      "manualStep": "직접 여는 단계",
+      "endRoutine": "루틴 끝내기"
+    },
+    "work": {
+      "fiscalStartMonthNote": "저장된 프로필의 회계연도 시작 월은 {{month}}월입니다."
+    }
   }
 }

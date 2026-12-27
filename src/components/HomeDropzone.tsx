@@ -11,6 +11,7 @@ import { useAppLanguage } from "../i18n/routing";
 import { localizedPath } from "../i18n/languages";
 import { withSiteBasePath } from "../app/siteBasePath";
 import { openInOfficeEditor } from "../features/office-editor/openInOfficeEditor";
+import { consumeLaunchedFiles, subscribeLaunchQueue } from "../pwa/launchQueueConsumer";
 import { useClipboardImages } from "../features/image-studio/imageStudioShared";
 import { Button } from "./ui/button";
 import { useFileDropTarget } from "./FileDropProvider";
@@ -39,6 +40,15 @@ export function HomeDropzone() {
     catch { if (current === generation.current) { selected.current = []; setFailed(true); } }
     finally { if (current === generation.current) setBusy(false); }
   };
+  useEffect(() => {
+    const drainLaunched = () => {
+      const launched = consumeLaunchedFiles();
+      if (launched.length > 0) void receive(launched, true);
+    };
+    const unsubscribe = subscribeLaunchQueue(drainLaunched);
+    drainLaunched();
+    return unsubscribe;
+  }, []);
   useClipboardImages(next => { if (!busy) void receive(next); });
   useFileDropTarget({ element: () => root.current, label: () => t("home.dropzone.title"), accept: "", disabled: busy, receive: next => receive(next) });
   const open = async (item: IntakeCandidate) => {

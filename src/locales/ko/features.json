@@ -4851,5 +4851,359 @@
     "printingPdf": "PDF 인쇄 창을 여는 중…",
     "pdfPrintStarted": "인쇄 창이 열렸습니다. 인쇄 대상에서 PDF로 저장을 선택해 주세요.",
     "pdfPrintUnavailable": "PDF 인쇄를 시작하지 못했습니다. 문서를 다시 확인해 주세요."
+  },
+  "preSendCheck": {
+    "page": {
+      "eyebrow": "발송 전 점검",
+      "title": "발송 전에 문서를 점검하세요",
+      "description": "보내기 전에 남아 있는 이름·날짜·숨김 글·메모·파일 속성을 찾아냅니다. 파일은 이 브라우저 탭 안에서만 처리됩니다."
+    },
+    "upload": {
+      "title": "점검할 문서 선택",
+      "description": "파일은 이 브라우저 탭을 벗어나지 않으며 서버로 올라가지 않습니다.",
+      "loadSample": "견본 문서로 해 보기",
+      "mainLabel": "본 문서",
+      "mainHint": "HWPX·HWP·DOCX·DOC · 최대 50 MiB",
+      "removeMain": "본 문서 제거",
+      "predecessorToggle": "전임자 원본 비교",
+      "swapOrder": "서로 바꾸기",
+      "predecessorFamilyHint": "본 문서와 같은 형식 계열을 넣어 주세요. Word는 Word끼리, 한글은 한글끼리 비교합니다.",
+      "orderPossiblyReversed": "수정 시각을 보면 본 문서와 전임자 원본이 서로 바뀌었을 수 있습니다.",
+      "predecessorLabel": "전임자 원본",
+      "predecessorHint": "본 문서와 같은 계열 · 최대 50 MiB",
+      "removePredecessor": "전임자 원본 제거",
+      "emptyHint": "문서를 넣으면 자동으로 점검을 시작합니다."
+    },
+    "password": {
+      "mainTitle": "본 문서에 암호가 걸려 있습니다",
+      "predecessorTitle": "전임자 원본에 암호가 걸려 있습니다",
+      "label": "문서 암호",
+      "placeholder": "문서 암호를 입력하세요",
+      "wrong": "암호가 맞지 않습니다. 확인한 뒤 다시 시도하세요.",
+      "submit": "암호를 풀고 점검",
+      "cancel": "취소"
+    },
+    "criteria": {
+      "summary": "기준일 {{date}} · 내 프로필 {{profile}} · 찾을 옛 값 {{count}}개",
+      "profileOn": "사용",
+      "profileOff": "미사용",
+      "collapse": "점검 설정 접기",
+      "expand": "점검 설정 펼치기",
+      "presetApplied": "공유한 규칙 설정을 적용했습니다.",
+      "presetDisabled": "꺼진 규칙 {{count}}개: {{names}}",
+      "presetInvalid": "공유 규칙 링크가 올바르지 않아 기본 규칙을 적용했습니다.",
+      "referenceDate": "기준일",
+      "today": "오늘",
+      "fiscalStartMonth": "회계연도 시작 월",
+      "fiscalProfile": "프로필/미지정",
+      "useProfile": "내 업무 프로필 연동",
+      "useProfileDesc": "이 브라우저에 저장된 프로필과 문서를 대조합니다.",
+      "profileEmpty": "저장된 업무 프로필이 아직 없습니다.",
+      "editProfile": "프로필 고치기",
+      "oldValuesTitle": "찾을 옛 값",
+      "oldValuesMemoryNote": "찾을 옛 값(전임자 이름·이전 부서·옛 연락처)은 이 탭 메모리에만 보관하며 탭을 닫으면 지워집니다. 저장하거나 링크에 넣지 않습니다.",
+      "oldValueLabel": "옛 값(전임자 이름·이전 부서·옛 연락처)",
+      "newValueLabel": "바꿀 새 값(선택)",
+      "addOldValue": "옛 값 추가",
+      "removeOldValue": "옛 값 삭제",
+      "objectiveTitle": "객관 오류 규칙(항상 켜짐)",
+      "lockedBadge": "잠금",
+      "optionalTitle": "선택 판단 규칙",
+      "copyRuleLink": "팀 규칙 링크 복사",
+      "linkCopied": "규칙 링크를 복사했습니다.",
+      "linkCopyFailed": "규칙 링크를 복사하지 못했습니다.",
+      "objective": {
+        "dates": "없는 날짜, 날짜-요일 불일치, 역전 기간, 상대 연도 충돌",
+        "placeholders": "미완성 표기, 미입력 누름틀, 숫자-한글 금액 불일치",
+        "hidden": "변경 추적 삭제 원문, 저장된 한글 문서 이력",
+        "linkMismatch": "보이는 이메일·주소와 실제 링크 목적지 불일치",
+        "oldValues": "문서에 남은 사용자 지정 옛 값"
+      }
+    },
+    "rules": {
+      "checkProfile": {
+        "label": "내 프로필과 대조",
+        "desc": "내 프로필과 다른 이름·부서·연락처를 찾습니다."
+      },
+      "checkOriginalAndSum": {
+        "label": "원본과 표 합계 대조",
+        "desc": "전임자 원본과 비교하고 표 합계·소계를 검산합니다."
+      },
+      "checkPastDateZones": {
+        "label": "지난 날짜·날짜 자리",
+        "desc": "지난 예정·마감일, 과거 연도, 날짜·요일 계산 오류를 찾습니다."
+      },
+      "checkHolidaySchedule": {
+        "label": "한국어 주말·공휴일 일정",
+        "desc": "주말이나 공휴일에 걸린 일정을 찾습니다."
+      },
+      "checkOutliers": {
+        "label": "소수 잔존 연도·부서·이름",
+        "desc": "대다수와 다른 소수 연도·부서·이름·이메일 도메인을 찾습니다."
+      },
+      "checkComments": {
+        "label": "메모·댓글",
+        "desc": "문서에 남은 메모와 댓글을 보여 줍니다."
+      },
+      "checkHiddenText": {
+        "label": "숨김 글·숨은 설명",
+        "desc": "보이지 않는 숨김 글과 숨은 설명 표식을 보여 줍니다."
+      },
+      "checkPreviewCache": {
+        "label": "미리보기 캐시",
+        "desc": "본문과 달라진 미리보기 글을 보여 줍니다."
+      },
+      "checkLocalPaths": {
+        "label": "본문·Alt-Text 로컬 경로",
+        "desc": "본문·링크·그림 설명에 남은 로컬 경로나 네트워크 경로를 보여 줍니다."
+      },
+      "checkExif": {
+        "label": "내장 그림 EXIF·GPS",
+        "desc": "내장 그림에 남은 위치·촬영 기기 정보를 보여 줍니다."
+      },
+      "checkPiiChecksum": {
+        "label": "체크섬 통과 개인번호",
+        "desc": "체크섬을 통과한 주민등록번호·카드번호를 보여 줍니다."
+      },
+      "checkDraftSoft": {
+        "label": "초안·빈칸 표기",
+        "desc": "빈칸 표기, 예시 이름, 형광펜, 초안 표시를 보여 줍니다."
+      },
+      "checkAttachments": {
+        "label": "붙임 목록 점검",
+        "desc": "붙임 개수, 번호 불일치, 표·그림 번호를 점검합니다."
+      },
+      "scrubMetadataDefault": {
+        "label": "작성자 속성 정리 기본 선택",
+        "desc": "패치 드로어에서 작성자·최종저장자 정리를 기본으로 선택합니다."
+      },
+      "scrubPreviewDefault": {
+        "label": "속성 정리 시 미리보기 캐시 제거 기본 선택",
+        "desc": "글자 치환이 없을 때 미리보기 캐시 제거를 기본으로 선택합니다."
+      },
+      "strictWarningGate": {
+        "label": "확인 필요 항목 처리 후 발송 허용",
+        "desc": "확인 필요 항목이 미처리인 동안 완료를 닫지 않습니다."
+      }
+    },
+    "sample": {
+      "fileNameEn": "pre-send-check-sample.docx",
+      "fileNameKo": "발송전점검-견본.hwpx"
+    },
+    "progress": {
+      "parseStart": "문서를 점검하는 중입니다.",
+      "runtimePrep": "한글(HWP) 해석기를 처음 준비하는 중입니다. 잠시 걸릴 수 있습니다.",
+      "parseDone": "점검을 마쳤습니다.",
+      "patchStart": "수정을 적용하고 결과를 검증하는 중입니다.",
+      "patchDone": "수정한 파일을 검증해 저장하고 자동으로 다시 점검했습니다.",
+      "cancel": "취소"
+    },
+    "errors": {
+      "fileTooLarge": "파일이 50 MiB 제한을 넘었습니다.",
+      "tooLargeTitle": "파일이 너무 큽니다",
+      "parseFailed": "문서를 점검하지 못했습니다.",
+      "parseTitle": "문서를 점검하지 못했습니다",
+      "familyTitle": "문서 형식 계열이 다릅니다",
+      "exportFailed": "Excel 보고서를 저장하지 못했습니다.",
+      "openTitle": "편집기를 열지 못했습니다",
+      "openOfficeFailed": "오피스 편집기에서 문서를 열지 못했습니다.",
+      "patchFailed": "문서를 수정하지 못했습니다.",
+      "patchVerifyTitle": "수정한 파일이 자가검증을 통과하지 못해 내려받지 않았습니다.",
+      "sampleTitle": "견본 문서를 준비하지 못했습니다",
+      "sampleFailed": "견본 문서를 만들지 못했습니다."
+    },
+    "handoff": {
+      "notReceived": "넘겨받은 파일을 받지 못했습니다. 직접 넣어 주세요.",
+      "failed": "파일을 다음 도구로 넘기지 못했습니다."
+    },
+    "comparison": {
+      "swap": "서로 바꾸기"
+    },
+    "notPatchable": {
+      "title": "이 형식은 자동으로 고칠 수 없습니다",
+      "description": "HWP·DOC 파일은 점검만 합니다. 문서 편집기에서 고친 뒤 파일을 다시 넣어 확인하세요.",
+      "openHwp": "한글 편집기에서 열기",
+      "openOffice": "오피스 편집기에서 열기",
+      "compareOriginal": "원본과 비교",
+      "officeHint": "글꼴과 배치가 조금 달라질 수 있습니다."
+    },
+    "gate": {
+      "criticalCount": "수정 필수 {{unresolved}}/{{total}}",
+      "warningCount": "확인 필요 {{unresolved}}/{{total}}",
+      "infoCount": "참고 {{count}}",
+      "manualCount": "수동 확인 {{count}}",
+      "progressLabel": "처리한 항목 {{resolved}}/{{total}}",
+      "readyMessage": "점검한 항목 기준으로 발송 준비가 끝났습니다.",
+      "criticalHint": "수정 필수 항목은 고치거나 의도된 인용(무시)으로 처리해야 하며, 직접 고쳤다면 파일을 다시 넣어 확인하세요",
+      "uninspectedToggle": "이 형식에서 점검하지 못한 항목",
+      "uninspectedNone": "이 형식에서 점검하지 못한 항목은 보고되지 않았습니다.",
+      "uninspectedItems": "점검하지 못한 항목",
+      "unreadableLocations": "읽지 못한 위치",
+      "holidayData": "공휴일 자료 확인일 {{checked}} · 반영 기준 {{through}}년",
+      "resolvedSummary": "처리 완료: 고침 {{fixed}} · 확인 완료 {{confirmed}} · 무시 {{ignored}}"
+    },
+    "severity": {
+      "critical": "수정 필수",
+      "warning": "확인 필요",
+      "info": "참고",
+      "manual": "수동 확인"
+    },
+    "categories": {
+      "all": "전체 묶음",
+      "profile": "프로필",
+      "predecessor": "전임자 원본",
+      "date": "날짜",
+      "outlier": "이상치",
+      "hidden": "숨김·속성",
+      "draft": "초안·붙임"
+    },
+    "zones": {
+      "body": "본문",
+      "table-cell": "표 칸",
+      "header": "머리말",
+      "footer": "꼬리말",
+      "footnote": "각주",
+      "endnote": "미주",
+      "comment": "메모·댓글",
+      "textbox": "글 상자",
+      "caption": "캡션",
+      "tracked-delete": "변경 추적 삭제",
+      "tracked-insert": "변경 추적 삽입",
+      "hidden-text": "숨김 글",
+      "field-instruction": "필드 지시문",
+      "preview-cache": "미리보기 캐시"
+    },
+    "filters": {
+      "all": "전체",
+      "severity": "등급",
+      "category": "규칙 묶음",
+      "zone": "위치",
+      "zoneAll": "전체 위치"
+    },
+    "findings": {
+      "groupCount": "같은 값 {{count}}곳",
+      "expandGroup": "묶음 펼치기",
+      "collapseGroup": "묶음 접기",
+      "ignoreGroup": "묶음 일괄 무시",
+      "empty": "현재 필터에 맞는 점검 항목이 없습니다.",
+      "matchedValue": "찾은 값",
+      "manualSection": "수동 확인 항목",
+      "manualSectionDesc": "발송 관문 계산에 포함되지 않는 항목입니다. 직접 확인하세요.",
+      "manualCheckbox": "직접 확인함",
+      "infoOnly": "참고 표시로 판정에서 제외됩니다.",
+      "ignoredBadge": "의도된 인용(무시)",
+      "ignore": "의도된 인용(무시)",
+      "undo": "되돌리기",
+      "criticalReuploadHint": "수정 필수 항목은 확인 완료로 닫을 수 없습니다. 파일을 고쳐 다시 넣어 확인하거나, 의도된 인용인 경우에만 무시로 처리하세요.",
+      "confirmedBadge": "확인 완료",
+      "fixedBadge": "고침",
+      "confirm": "확인 완료",
+      "manualFixBadge": "직접 고쳐야 함",
+      "includePatch": "치환 적용",
+      "replacementInput": "치환할 문구",
+      "replacementPlaceholder": "치환할 문구",
+      "crossesStyleBoundary": "서식 경계를 넘습니다",
+      "applySuggestedWeekday": "제안 요일 적용",
+      "applyProfileName": "프로필 이름 적용"
+    },
+    "inventory": {
+      "title": "찾은 값 목록",
+      "description": "등급 없이 문서에서 추출한 값을 훑어보는 목록입니다.",
+      "empty": "찾은 이름·연락처·날짜·링크·내장 그림이 없습니다.",
+      "names": "찾은 이름",
+      "departments": "부서",
+      "contacts": "연락처",
+      "dates": "날짜",
+      "years": "연도",
+      "links": "링크",
+      "media": "내장 그림",
+      "times": "{{count}}회",
+      "contactEmail": "이메일",
+      "contactPhone": "전화",
+      "mediaGpsYes": "GPS 있음",
+      "mediaGpsNo": "GPS 없음",
+      "mediaOriginalName": "원래 이름",
+      "mediaAltText": "대체 텍스트",
+      "mediaAltTextNone": "없음",
+      "linkKind": {
+        "url": "웹 링크",
+        "mailto": "메일 링크",
+        "local-path": "로컬 경로",
+        "unc-path": "네트워크 경로",
+        "external-media": "외부 미디어",
+        "external-template": "외부 서식"
+      }
+    },
+    "toolbar": {
+      "patchButton": "선택한 항목 고치기 ({{count}})",
+      "maskContent": "내용 가리기",
+      "copyChecklist": "체크리스트 복사",
+      "copied": "체크리스트를 복사했습니다.",
+      "copyFailed": "체크리스트를 복사하지 못했습니다.",
+      "exportXlsx": "Excel로 저장"
+    },
+    "view": {
+      "label": "결과 보기 선택",
+      "findings": "점검 항목",
+      "inventory": "찾은 값 목록"
+    },
+    "patch": {
+      "title": "패치·파일 속성 정리",
+      "description": "글자 치환과 선택 정리 항목을 확인하세요. 새 점검본은 자가검증을 통과한 뒤에만 저장됩니다.",
+      "textTitle": "글자·요일 치환 (FX1/FX2)",
+      "noTextPatches": "선택한 글자 치환이 없습니다.",
+      "manualFixTitle": "직접 고쳐야 하는 항목",
+      "metadataTitle": "파일 속성 정리 (FX3)",
+      "metadataHint": "작성자·최종저장자만 기본으로 선택됩니다. 나머지 속성은 직접 선택하지 않으면 유지됩니다.",
+      "creator": "작성자",
+      "lastModifiedBy": "최종저장자",
+      "cleanField": "이 속성 정리",
+      "metadataAction": "정리 방식",
+      "actionClear": "비우기",
+      "actionReplace": "내 이름으로 바꾸기",
+      "replacementName": "바꿀 이름",
+      "clearTitle": "제목 지우기",
+      "clearSubject": "주제 지우기",
+      "clearKeywords": "키워드 지우기",
+      "clearDescription": "설명 지우기",
+      "clearCompany": "회사 지우기",
+      "clearManager": "관리자 지우기",
+      "resetRevision": "수정 횟수 초기화",
+      "resetEditingTime": "편집 시간 초기화",
+      "clearLastPrinted": "마지막 인쇄 시각 지우기",
+      "customPropsTitle": "사용자 지정 속성 (기본 유지)",
+      "customPropsWarning": "사용자 지정 속성에 사내 보안 꼬리표가 들어 있을 수 있습니다. 지워도 되는 속성만 선택해 지우세요.",
+      "commentsTitle": "메모·댓글 제거 (FX4)",
+      "commentsCount": "현재 메모·댓글 {{count}}건",
+      "removeComments": "메모·댓글 제거",
+      "trackedTitle": "변경 추적 반영 (FX5)",
+      "acceptTracked": "변경 추적 모두 반영",
+      "acceptTrackedDesc": "삽입 문구는 최종 내용으로 남고 삭제 문구는 지워집니다. 적용 후 쪽 배치를 확인하세요.",
+      "trackedComplex": "복합 구조 변경이 포함된 변경 추적은 자동으로 반영할 수 없습니다. Word에서 변경 내용을 모두 적용해 저장한 뒤 다시 넣어 주세요.",
+      "openOfficeEditor": "오피스 편집기에서 열기",
+      "officeFontsHint": "글꼴과 배치가 조금 달라질 수 있습니다.",
+      "trackedHwpx": "한글에서 변경 내용을 모두 적용해 저장한 뒤 다시 넣어 주세요.",
+      "noTracked": "변경 추적이 없습니다.",
+      "previewTitle": "미리보기 캐시 (FX6)",
+      "previewMandatory": "글자 치환이 1건 이상 포함되어 미리보기 글을 다시 만들고 미리보기 그림을 자동으로 제거합니다.",
+      "previewRemove": "미리보기 캐시 제거(미리보기 글·그림)",
+      "mediaTitle": "내장 그림 EXIF·Alt-Text 정리 (FX7)",
+      "stripExif": "내장 그림 EXIF·GPS 제거 (대상 {{count}}개)",
+      "stripAltPaths": "그림 Alt-Text의 로컬 경로 제거 (대상 {{count}}개)",
+      "applyButton": "패치 적용 및 검증",
+      "applying": "적용·검증 중…",
+      "applyFailed": "패치를 적용하지 못했습니다. 파일을 확인한 뒤 다시 시도하세요.",
+      "noChanges": "적용할 항목을 하나 이상 선택하세요.",
+      "verifyNoDetail": "자가검증 보고서에 사유가 적혀 있지 않습니다.",
+      "fileSuffix": "_점검본",
+      "recheckLayoutHint": "한글·워드에서 한 번 열어 쪽 배치를 확인하세요",
+      "skippedSummary": "선택한 패치 중 일부를 건너뛰었습니다:"
+    },
+    "preset": {
+      "name": "발송 전 점검 규칙"
+    },
+    "retention": {
+      "openHwpEditor": "한글 편집기에서 열기"
+    }
   }
 }

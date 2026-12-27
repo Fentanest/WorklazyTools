@@ -1,5 +1,6 @@
 import { purgeExpiredDocumentHandoffs, takeTransferredDocumentOwner } from "../app/documentHandoff";
 import { PERSONALIZATION_KEYS, personalization, toolIdForPersonalization } from "../app/personalization";
+import { workDeskStore } from "../app/workDeskStore";
 import { purgeExpired } from "../app/persistentHandoff";
 import { revealShellFocus, revealShellTab } from "../app/shellFocus";
 import { GUIDE_FRAGMENT } from "../app/guideFragment";
@@ -89,6 +90,8 @@ import { HandoffRecoveryHost } from "./HandoffRecoveryHost";
 import { acquireGeneratedHold, cancelStagedHandoff, isErrorDocumentNavigationPending, stageHandoff, validateHandoff, type HandoffInput } from "../app/memoryHandoff";
 import { preloadReceiver } from "../app/routePreload";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
+import { RoutineStepperBar } from "./RoutineStepperBar";
+import { WorkDeskDrawer } from "./WorkDeskDrawer";
 import { getUnsavedWorkKind, getUnsavedWorkMessageKey, hasUnsavedWork, isGuardedTarget, restoreLastOneShotSafeTarget, subscribeUnsavedWork } from "../app/toolState";
 import { featureMessage } from "../i18n/featureMessages";
 import { UnsavedWorkDialog } from "./UnsavedWorkDialog";
@@ -104,6 +107,12 @@ export function AppShell() {
     void purgeExpired().catch(() => undefined);
   }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [workDeskOpen, setWorkDeskOpen] = useState(false);
+  useEffect(() => {
+    const onOpenWorkDesk = () => setWorkDeskOpen(true);
+    window.addEventListener("worklazy:open-workdesk", onOpenWorkDesk);
+    return () => window.removeEventListener("worklazy:open-workdesk", onOpenWorkDesk);
+  }, []);
   const [isMobileViewport, setIsMobileViewport] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 820px)").matches);
   const [focusMode, setFocusMode] = useState<"standard" | "editor">("standard");
   useEffect(() => {
@@ -330,6 +339,7 @@ export function AppShell() {
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || (event.key === PERSONALIZATION_KEYS.recent || event.key === PERSONALIZATION_KEYS.favorites)) personalization.refresh();
+      if (event.key === null || event.key.startsWith("worklazy:")) workDeskStore.refresh();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -478,10 +488,11 @@ export function AppShell() {
         </div>
       </header>
 
-      {focusMode !== "editor" && <TopBar isMobileViewport={isMobileViewport} isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} />}
+      {focusMode !== "editor" && <TopBar isMobileViewport={isMobileViewport} isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} onOpenWorkDesk={() => setWorkDeskOpen(true)} />}
 
       <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content" tabIndex={-1}>
         <HandoffRecoveryHost />
+        {focusMode !== "editor" && !redactorActive && <RoutineStepperBar />}
         <RouteErrorBoundary>
           {(!redactorActive || redactorDocument) && <Outlet />}
           {redactorActive && !redactorDocument && <DocumentRedactorFallback />}
@@ -496,6 +507,7 @@ export function AppShell() {
         onStay={closeGuardStay}
         onLeave={confirmGuardLeave}
       />
+      <WorkDeskDrawer open={workDeskOpen} onOpenChange={setWorkDeskOpen} />
 
       <nav className="bottom-tabs glass-bar" aria-label={t("navigation.mobileLabel")}>
         {primaryNavigation.map((item) => {
@@ -532,7 +544,15 @@ export function AppShell() {
             <X size={20} />
           </SheetClose>
         </div>
-        <AppShellMobileSheetBody language={language} toolCategories={toolCategories} tools={tools} />
+        <AppShellMobileSheetBody
+          language={language}
+          toolCategories={toolCategories}
+          tools={tools}
+          onOpenWorkDesk={() => {
+            setMobileMenuOpen(false);
+            setWorkDeskOpen(true);
+          }}
+        />
       </SheetContent>
       </div>
     </Sheet>

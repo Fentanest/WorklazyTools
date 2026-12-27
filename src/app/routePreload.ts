@@ -24,6 +24,7 @@ export async function preloadReceiver(receiverId: ReceiverId): Promise<void> {
     case "data-converter": await import("../features/data-converter/DataConverterPage"); break;
     case "audio-studio": await import("../features/audio-studio/AudioStudioPage"); break;
     case "folder-compare": await import("../features/folder-compare/FolderComparePage"); break;
+    case "pre-send-check": await import("../features/pre-send-check/PreSendCheckPage"); break;
     case "document-markdown": await import("../features/document-markdown/DocumentMarkdownPage"); break;
   }
 }

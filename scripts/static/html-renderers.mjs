@@ -57,7 +57,10 @@ export function createHtmlRenderers({
       ? '<meta name="robots" content="noindex" />'
       : '<meta name="robots" content="index, follow, max-image-preview:large" />';
     const preload = languageModulePreload(page.language);
-    return template.replace(/<html[^>]*>/, `<html lang="${page.language}">`).replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(page.description)}" />`).replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, robotsReplacement).replace("</head>", `    ${head}${preload ? `\n    ${preload}` : ""}\n  </head>`).replace('<div id="root"></div>', `<div id="root">${staticBody(page)}</div>`);
+    const withManifest = page.language === "en"
+      ? template.replace(/(<link\s+rel="manifest"\s+href=")([^"]*)(")/, (_match, start, href, end) => `${start}${href.replace(/site\.webmanifest$/, "site-en.webmanifest")}${end}`)
+      : template;
+    return withManifest.replace(/<html[^>]*>/, `<html lang="${page.language}">`).replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(page.title)}</title>`).replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(page.description)}" />`).replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, robotsReplacement).replace("</head>", `    ${head}${preload ? `\n    ${preload}` : ""}\n  </head>`).replace('<div id="root"></div>', `<div id="root">${staticBody(page)}</div>`);
   }
 
   function renderLanding(template) {

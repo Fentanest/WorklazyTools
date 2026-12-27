@@ -13,6 +13,7 @@ export const fileAccepts = {
   "pdf-compare": { paths: ["/tools/pdf-compare"], extensions: ["pdf"], max: 2, kind: "inspection" },
   "image-compare": { paths: ["/tools/image-compare"], extensions: images, max: 2, kind: "inspection" },
   "document-compare": { paths: ["/tools/document-compare"], extensions: ["docx", "doc", "hwp", "hwpx"], max: 2, kind: "inspection" },
+  "pre-send-check": { paths: ["/tools/pre-send-check"], extensions: ["hwpx", "hwp", "docx", "doc"], max: 2, kind: "inspection" },
   "excel-cleaner": { paths: ["/tools/excel-cleaner"], extensions: spreadsheets, max: 50, kind: "inspection" },
   "excel-merger": { paths: ["/tools/excel-merger"], extensions: spreadsheets, max: 50, kind: "inspection" },
   "document-generator": { paths: ["/tools/document-generator"], extensions: ["docx", "xlsx", "csv"], max: 50, kind: "inspection" },

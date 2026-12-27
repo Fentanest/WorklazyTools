@@ -12,8 +12,10 @@ const codeFiles = (fileAccepts["text-compare"].extensions as readonly string[]).
 const audioFiles = fileAccepts["audio-studio"].extensions as readonly string[];
 const videoFiles = fileAccepts["video-studio"].extensions as readonly string[];
 const zipFiles = fileAccepts["folder-compare"].extensions as readonly string[];
+const preSendFiles = fileAccepts["pre-send-check"].extensions as readonly string[];
 const office = ["docx", "doc", "odt", "pptx", "ppt", "odp", "ods", "xlsx", "xls"];
 const extension = (file: File) => file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
+const documentFamily = (ext: string) => ext === "hwp" || ext === "hwpx" ? "hangul" : ext === "docx" || ext === "doc" ? "word" : "";
 
 export async function classifyFile(file: File): Promise<{ file: File; kind: FileKind }> {
   let ext = extension(file);
@@ -77,9 +79,11 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     if (files.length === 1) { candidates.push(candidate("image-batch", files, { tab: "batch" })); hint = "image"; }
   } else if (kind === "office" && files.length === 1 && fileAccepts["hwp-editor"].extensions.some(ext => ext === extension(first))) {
     candidates.push(candidate("hwp-editor", files));
+    if (preSendFiles.includes(extension(first))) candidates.push(candidate("pre-send-check", files));
     if (["hwp", "hwpx"].includes(extension(first))) candidates.push(candidate("document-markdown", files));
   } else if (kind === "office" && files.length === 1 && office.includes(extension(first))) {
     candidates.push({ receiverId: "office", entryPath: "/tools/office-editor/app", files });
+    if (preSendFiles.includes(extension(first))) candidates.push(candidate("pre-send-check", files));
     if (extension(first) === "docx") hint = "template";
   }
   // Only a complete pair of the same format is offered; never pick two out of a larger batch.
@@ -90,6 +94,10 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     if (receiverId && files.every(file => (fileAccepts[receiverId].extensions as readonly string[]).includes(extension(file)))) {
       candidates.push(candidate(receiverId, files, { roles: ["before", "after"] }));
     }
+  }
+  if (files.length === 2 && files.every(file => preSendFiles.includes(extension(file)))
+    && (format(files[0]) === format(files[1]) || Boolean(documentFamily(extension(files[0])) && documentFamily(extension(files[0])) === documentFamily(extension(files[1]))))) {
+    candidates.push(candidate("pre-send-check", files, { roles: ["before", "after"] }));
   }
   // Append isolated choices without changing the existing primary choices.
   for (const receiverId of Object.keys(isolatedFileAccepts) as IsolatedReceiverId[]) {

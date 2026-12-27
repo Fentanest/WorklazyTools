@@ -9,6 +9,55 @@
   "display": "standalone",
   "background_color": "#f2f2f7",
   "theme_color": "#f2f2f7",
+  "launch_handler": { "client_mode": "navigate-new" },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/x-hwp": [".hwp"],
+        "application/haansofthwpx": [".hwpx"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/msword": [".doc"],
+        "application/pdf": [".pdf"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel": [".xls"],
+        "text/csv": [".csv"],
+        "image/png": [".png"],
+        "image/jpeg": [".jpg"],
+        "image/webp": [".webp"]
+      }
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "발송 전 문서 점검",
+      "short_name": "발송 전 점검",
+      "description": "보내기 전 옛 이름·날짜와 숨은 정보 확인",
+      "url": "./ko/tools/pre-send-check/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "PDF 도구",
+      "short_name": "PDF 도구",
+      "description": "PDF 페이지 편집·병합·마무리",
+      "url": "./ko/tools/pdf-editor/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "문서 비교",
+      "short_name": "문서 비교",
+      "description": "Word·한글 문서의 변경 내용 확인",
+      "url": "./ko/tools/document-compare/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Excel 병합",
+      "short_name": "Excel 병합",
+      "description": "여러 Excel 파일과 CSV를 하나로 병합",
+      "url": "./ko/tools/excel-merger/",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

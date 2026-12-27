@@ -11,7 +11,7 @@ const NAVER_ANALYTICS_ID = "1025dd835558ee0";
 const GOOGLE_TAG_URL = `https://www.googletagmanager.com/gtag/js?id=${GOOGLE_ANALYTICS_ID}`;
 const NAVER_TAG_URL = "https://wcs.pstatic.net/wcslog.js";
 const TOOL_IDS = new Set([...tools.map((tool) => tool.id), "topbar-search"]);
-const MENU_SOURCES = new Set(["home_card", "tools_card", "sidebar", "mobile_sheet", "topbar"]);
+const MENU_SOURCES = new Set(["home_card", "tools_card", "sidebar", "mobile_sheet", "topbar", "workdesk", "retention_bar", "routine"]);
 const SITE_BASE_URL = import.meta.env.BASE_URL;
 
 declare global {

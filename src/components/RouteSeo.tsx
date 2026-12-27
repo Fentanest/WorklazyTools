@@ -18,6 +18,10 @@ export function RouteSeo({ fallbackLanguage = defaultLanguage }: { fallbackLangu
     const path = normalizeSeoPath(location.pathname);
     const language = languageFromPath(path) ?? fallbackLanguage;
     const routePath = normalizeSeoPath(stripLanguagePrefix(path));
+    const manifestLink = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (manifestLink) {
+      manifestLink.setAttribute("href", `${import.meta.env.BASE_URL}${language === "en" ? "site-en.webmanifest" : "site.webmanifest"}`);
+    }
     const isTemporaryResult = routePath.startsWith("/tools/document-compare/results/") || routePath === "/tools/document-compare/page-view";
     const isOfficeWorkspace = routePath === "/tools/office-editor/app";
     const isExcelPreserveWorkspace = routePath === "/tools/excel-merger/xls-preserve";

@@ -17,6 +17,7 @@ export const TOOL_CATEGORY = {
   "pdf-converter": "documents",
   "pdf-editor": "documents",
   "document-compare": "documents",
+  "pre-send-check": "documents",
   "pdf-compare": "documents",
   "hwp-editor": "documents",
   "office-editor": "documents",
@@ -40,7 +41,7 @@ export const CATEGORY_ORDER = ["spreadsheets", "documents", "media", "text-data"
 export const toolRoutes = ["image-studio", "product-banner",
   "foliotrace", "market-calendar",
   "text-compare", "image-compare", "folder-compare",
-  "excel-merger", "excel-compare", "excel-cleaner", "document-generator", "document-compare", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
+  "excel-merger", "excel-compare", "excel-cleaner", "document-generator", "document-compare", "pre-send-check", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
   "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "payroll-calculator",
   "document-redactor", "image-privacy", "security-tools", "qr-studio", "qr-studio/bulk", "data-converter",
 ].filter(id=>isComparisonToolPublished(id));

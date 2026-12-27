@@ -85,14 +85,17 @@
       "documents": "Documents",
       "media": "Media",
       "other": "Other"
-    }
+    },
+    "workDeskLabel": "My Work Desk",
+    "workDeskDescription": "Profile, routines, saved items and backup"
   },
   "topbar": {
     "searchPlaceholder": "Search tools (e.g. PDF, Excel, merge)",
     "searchLabel": "Search tools",
     "toggleSidebar": "Toggle sidebar",
     "githubLabel": "View on GitHub",
-    "regionLabel": "Top utility bar"
+    "regionLabel": "Top utility bar",
+    "workDeskLabel": "My Work Desk"
   },
   "footer": {
     "service": "About the service",
@@ -197,7 +200,8 @@
         "audio-studio": "Edit audio",
         "video-studio": "Edit video",
         "folder-compare": "Compare folders · ZIPs",
-        "document-markdown": "Document to Markdown"
+        "document-markdown": "Document to Markdown",
+        "pre-send-check": "Pre-Send Document Check"
       },
       "hints": {
         "excel": "Add another spreadsheet to merge files.",
@@ -208,6 +212,13 @@
       },
       "add": "Add files",
       "remove": "Remove {{name}}"
+    },
+    "workDesk": {
+      "title": "My Work Desk",
+      "open": "Open My Work Desk",
+      "continueRoutine": "Continue {{name}}",
+      "startRoutine": "Start a routine",
+      "completedCount": "{{count}} completed tasks in this browser — files are never uploaded."
     }
   },
   "files": {
@@ -342,5 +353,139 @@
     "addFavorite": "Add {{tool}} to favorites",
     "removeFavorite": "Remove {{tool}} from favorites",
     "unavailable": "This saved list is disabled because browser storage is unavailable."
+  },
+  "workdesk": {
+    "drawer": {
+      "title": "My Work Desk",
+      "description": "Local profile, routines and saved work on this device.",
+      "pinCurrentTool": "Pin current tool",
+      "pin": "★ Pin",
+      "pinned": "★ Pinned",
+      "completedRuns": "{{count}} completed tasks in this browser — files are never uploaded.",
+      "tabsLabel": "Work desk sections",
+      "tabProfile": "Profile",
+      "tabRoutines": "Routines",
+      "tabSaved": "Saved items",
+      "tabBackup": "Backup",
+      "save": "Save",
+      "reset": "Clear profile",
+      "profileSaved": "Profile saved.",
+      "profileSaveFailed": "Could not save the profile.",
+      "profileCleared": "Profile cleared.",
+      "sharedPcWarning": "On a shared PC, clear your profile and saved data when you are done.",
+      "profile": {
+        "name": "Name",
+        "englishName": "English name",
+        "title": "Title",
+        "department": "Department",
+        "company": "Company",
+        "phone": "Phone",
+        "extension": "Extension",
+        "email": "Email",
+        "watermarkText": "Watermark text",
+        "hireDate": "Hire date",
+        "leaveBasis": "Leave basis",
+        "leaveHire": "Hire date",
+        "leaveFiscal": "Fiscal year",
+        "fiscalStartMonth": "Fiscal start month",
+        "companyHolidays": "Company holidays ({{count}}/{{max}})",
+        "addHoliday": "Add holiday",
+        "removeHoliday": "Remove holiday",
+        "homeCity": "Home city",
+        "cityNone": "Not set",
+        "frequentCities": "Frequent cities ({{count}}/{{max}})",
+        "addFrequentCity": "Add frequent city",
+        "removeCity": "Remove city"
+      },
+      "activeRoutine": "Active routine: {{name}}",
+      "activeStep": "Step {{current}} of {{total}}",
+      "continueRoutine": "Continue",
+      "endRoutine": "End routine",
+      "startRoutine": "Start",
+      "deleteRoutine": "Delete routine",
+      "manualStep": "Manual step",
+      "createRoutine": "Create custom routine",
+      "routineNamePlaceholder": "Routine name",
+      "addStep": "Add step",
+      "removeStep": "Remove step",
+      "saveRoutine": "Save routine",
+      "routineCreated": "Custom routine saved.",
+      "routineCreateFailed": "Could not save the custom routine.",
+      "savedPresets": "Saved presets",
+      "emptyPresets": "No saved presets.",
+      "deletePreset": "Delete preset",
+      "hiddenBars": "Hidden completion bars",
+      "emptyHiddenBars": "No hidden completion bars.",
+      "restoreAll": "Restore all",
+      "restore": "Restore",
+      "exportBackup": "Export backup",
+      "downloadJson": "Download JSON",
+      "importBackup": "Restore from backup",
+      "chooseJson": "Choose JSON file",
+      "backupPreview": "Backup preview",
+      "previewProfile": "Profile fields: {{count}}",
+      "previewPresets": "Presets: {{count}}",
+      "previewRoutines": "Custom routines: {{count}}",
+      "previewHiddenBars": "Hidden bars: {{count}}",
+      "previewCompleted": "Completed work: {{count}}",
+      "previewSkipped": "Skipped items: {{count}}",
+      "applyRestore": "Apply restore",
+      "backupInvalid": "Backup file is not valid.",
+      "backupRestored": "Backup restored.",
+      "clearAll": "Clear all work desk data",
+      "clearConfirmTitle": "Clear all work desk data?",
+      "clearConfirmMessage": "This removes your profile, presets, routines and saved counters on this device.",
+      "clearCancel": "Cancel",
+      "clearConfirm": "Clear everything"
+    },
+    "retention": {
+      "nextStep": "Next step →",
+      "pin": "★ Pin this tool",
+      "unpin": "★ Pinned",
+      "savePreset": "Save preset",
+      "presetSaved": "Preset saved",
+      "copyRuleLink": "Copy rule link",
+      "linkCopied": "Link copied",
+      "copyFailed": "Could not copy the rule link.",
+      "icsToggle": "Repeat reminder (.ics)",
+      "icsFrequency": "Repeat frequency",
+      "icsWeekly": "Weekly",
+      "icsMonthly": "Monthly",
+      "icsQuarterly": "Quarterly",
+      "icsWeekday": "Day of week",
+      "icsMonthDay": "Day of month",
+      "icsTime": "Time",
+      "icsDownload": "Download .ics",
+      "icsDay": {
+        "SU": "Sun",
+        "MO": "Mon",
+        "TU": "Tue",
+        "WE": "Wed",
+        "TH": "Thu",
+        "FR": "Fri",
+        "SA": "Sat"
+      },
+      "handoffFailed": "Could not pass files to the next tool.",
+      "dismiss": "Hide for this tool",
+      "pdfEditorPresetName": "PDF editor preset",
+      "excelMergerPresetName": "Excel merger preset",
+      "sendToPreSendCheck": "Run Pre-Send Check"
+    },
+    "routines": {
+      "builtIn": {
+        "reportSend": "Report send",
+        "revisionReply": "Revision reply",
+        "monthlyRollup": "Monthly rollup",
+        "scanBundle": "Scan bundle"
+      }
+    },
+    "stepper": {
+      "stepsLabel": "Routine steps",
+      "manualStep": "Manual step",
+      "endRoutine": "End routine"
+    },
+    "work": {
+      "fiscalStartMonthNote": "Your saved profile uses a fiscal year starting in month {{month}}."
+    }
   }
 }

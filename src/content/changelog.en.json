@@ -1,6 +1,19 @@
 {
   "entries": [
     {
+      "date": "2026-12-27",
+      "category": "new",
+      "title": "Pre-Send Document Check released",
+      "summary": "Added a tool that checks HWPX, HWP, DOCX and DOC files drafted from a predecessor's file for old names, outdated dates, weekday mistakes, tracked changes, comments and author metadata. HWPX and DOCX files can also be patched with format-preserving fixes and self-verification.",
+      "toolPath": "/tools/pre-send-check"
+    },
+    {
+      "date": "2026-12-27",
+      "category": "feature",
+      "title": "Work desk, completion bar, routines and web app install improvements",
+      "summary": "Added a local work desk drawer for your profile, saved presets and routines, a completion bar for the next task after a tool finishes, built-in routines, desktop install controls and file-open handling."
+    },
+    {
       "date": "2026-12-12",
       "category": "fix",
       "title": "HWP editor waiting state and bold font fix",

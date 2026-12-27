@@ -4858,5 +4858,359 @@
     "printingPdf": "Opening the PDF print dialog…",
     "pdfPrintStarted": "Print dialog opened. Choose Save as PDF as the destination.",
     "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again."
+  },
+  "preSendCheck": {
+    "page": {
+      "eyebrow": "Pre-send check",
+      "title": "Check a document before sending",
+      "description": "Find leftover names, dates, hidden text, comments and file properties before you send. Files stay in this browser tab."
+    },
+    "upload": {
+      "title": "Choose the document to check",
+      "description": "The file stays in this browser tab and is never uploaded.",
+      "loadSample": "Try a sample document",
+      "mainLabel": "Main document",
+      "mainHint": "HWPX, HWP, DOCX or DOC · up to 50 MiB",
+      "removeMain": "Remove main document",
+      "predecessorToggle": "Compare with predecessor original",
+      "swapOrder": "Swap documents",
+      "predecessorFamilyHint": "Use the same format family as the main document: Word with Word, Hangul with Hangul.",
+      "orderPossiblyReversed": "The modification dates suggest the main and predecessor documents may be swapped.",
+      "predecessorLabel": "Predecessor original",
+      "predecessorHint": "Same format family · up to 50 MiB",
+      "removePredecessor": "Remove predecessor document",
+      "emptyHint": "Add a document to start the automatic check."
+    },
+    "password": {
+      "mainTitle": "The main document is password-protected",
+      "predecessorTitle": "The predecessor document is password-protected",
+      "label": "Document password",
+      "placeholder": "Enter the document password",
+      "wrong": "The password was not accepted. Check it and try again.",
+      "submit": "Unlock and inspect",
+      "cancel": "Cancel"
+    },
+    "criteria": {
+      "summary": "Reference date {{date}} · Profile {{profile}} · Old values {{count}}",
+      "profileOn": "in use",
+      "profileOff": "not used",
+      "collapse": "Hide check settings",
+      "expand": "Review check settings",
+      "presetApplied": "Shared rule settings were applied.",
+      "presetDisabled": "{{count}} rule setting(s) are turned off: {{names}}",
+      "presetInvalid": "The shared rule link was invalid, so the default rules were applied.",
+      "referenceDate": "Reference date",
+      "today": "Today",
+      "fiscalStartMonth": "Fiscal year start month",
+      "fiscalProfile": "Use profile default",
+      "useProfile": "Use my work profile",
+      "useProfileDesc": "Check the document against the profile saved in this browser.",
+      "profileEmpty": "No saved work profile yet.",
+      "editProfile": "Edit profile",
+      "oldValuesTitle": "Old values to find",
+      "oldValuesMemoryNote": "Old values (predecessor names, previous departments, old contacts) stay only in this tab's memory and are cleared when the tab closes. They are never saved or put in a link.",
+      "oldValueLabel": "Old value (predecessor name, department, contact)",
+      "newValueLabel": "New value (optional)",
+      "addOldValue": "Add old value",
+      "removeOldValue": "Remove old value",
+      "objectiveTitle": "Objective checks always on",
+      "lockedBadge": "Locked",
+      "optionalTitle": "Optional judgment checks",
+      "copyRuleLink": "Copy team rule link",
+      "linkCopied": "Rule link copied.",
+      "linkCopyFailed": "Could not copy the rule link.",
+      "objective": {
+        "dates": "Impossible dates, weekday mismatches, reversed periods and relative year conflicts",
+        "placeholders": "Unfinished placeholders, unfilled content controls and amount mismatches",
+        "hidden": "Tracked deletion text and stored document history",
+        "linkMismatch": "Visible email or URL that differs from the actual link target",
+        "oldValues": "Configured old values that remain in the document"
+      }
+    },
+    "rules": {
+      "checkProfile": {
+        "label": "Compare with my profile",
+        "desc": "Flag names, departments and contacts that differ from your profile."
+      },
+      "checkOriginalAndSum": {
+        "label": "Compare with original and table sums",
+        "desc": "Compare against the predecessor file and check table totals."
+      },
+      "checkPastDateZones": {
+        "label": "Past dates and date slots",
+        "desc": "Flag past due dates, old years and date arithmetic mismatches."
+      },
+      "checkHolidaySchedule": {
+        "label": "Korean weekends and holidays",
+        "desc": "Flag schedules that land on weekends or public holidays."
+      },
+      "checkOutliers": {
+        "label": "Minority leftover years and values",
+        "desc": "Flag rare leftover years, departments, names or domains that differ from the majority."
+      },
+      "checkComments": {
+        "label": "Comments and memos",
+        "desc": "Show comments and memos left in the document."
+      },
+      "checkHiddenText": {
+        "label": "Hidden text",
+        "desc": "Show hidden text and hidden comment markers."
+      },
+      "checkPreviewCache": {
+        "label": "Preview cache",
+        "desc": "Show preview text that no longer matches the body."
+      },
+      "checkLocalPaths": {
+        "label": "Local paths in text and alt text",
+        "desc": "Show local or network paths in text, links and image descriptions."
+      },
+      "checkExif": {
+        "label": "Embedded image EXIF and GPS",
+        "desc": "Show location and camera metadata inside embedded images."
+      },
+      "checkPiiChecksum": {
+        "label": "Checksum-valid personal numbers",
+        "desc": "Show resident and card numbers that pass checksum validation."
+      },
+      "checkDraftSoft": {
+        "label": "Draft and blank markers",
+        "desc": "Show blank markers, sample names, highlights and draft marks."
+      },
+      "checkAttachments": {
+        "label": "Attachment list checks",
+        "desc": "Show attachment count, numbering and caption checks."
+      },
+      "scrubMetadataDefault": {
+        "label": "Select author metadata cleanup by default",
+        "desc": "Pre-select creator and last-saved-by cleanup in the patch drawer."
+      },
+      "scrubPreviewDefault": {
+        "label": "Remove preview cache when properties are cleaned",
+        "desc": "Pre-select preview cache cleanup when no text replacement is made."
+      },
+      "strictWarningGate": {
+        "label": "Require review items before sending",
+        "desc": "Keep the gate closed while any warning item is unresolved."
+      }
+    },
+    "sample": {
+      "fileNameEn": "pre-send-check-sample.docx",
+      "fileNameKo": "pre-send-check-sample.hwpx"
+    },
+    "progress": {
+      "parseStart": "Inspecting the document",
+      "runtimePrep": "Preparing the HWP engine for first use. This can take a moment.",
+      "parseDone": "Inspection complete.",
+      "patchStart": "Applying patches and verifying the result",
+      "patchDone": "Patched file verified and saved. Checked again automatically.",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "fileTooLarge": "The file exceeds the 50 MiB limit.",
+      "tooLargeTitle": "File is too large",
+      "parseFailed": "Could not inspect the document.",
+      "parseTitle": "Could not inspect the document",
+      "familyTitle": "Different document format families",
+      "exportFailed": "Could not save the Excel report.",
+      "openTitle": "Could not open the editor",
+      "openOfficeFailed": "Could not open the document in the Office editor.",
+      "patchFailed": "Could not patch the document.",
+      "patchVerifyTitle": "The patched file did not pass verification and was not downloaded.",
+      "sampleTitle": "Could not prepare the sample",
+      "sampleFailed": "Could not prepare the sample document."
+    },
+    "handoff": {
+      "notReceived": "The handed-off file could not be received. Add it manually.",
+      "failed": "Could not pass the file to the next tool."
+    },
+    "comparison": {
+      "swap": "Swap documents"
+    },
+    "notPatchable": {
+      "title": "This format cannot be patched automatically",
+      "description": "HWP and DOC files are inspected only. Edit them in their editor, then add the file again to check.",
+      "openHwp": "Open in Hangul editor",
+      "openOffice": "Open in Office editor",
+      "compareOriginal": "Compare with original",
+      "officeHint": "Fonts and layout may look slightly different."
+    },
+    "gate": {
+      "criticalCount": "Critical {{unresolved}}/{{total}}",
+      "warningCount": "Needs review {{unresolved}}/{{total}}",
+      "infoCount": "Info {{count}}",
+      "manualCount": "Manual check {{count}}",
+      "progressLabel": "Resolved {{resolved}} of {{total}} actionable items",
+      "readyMessage": "Ready to send based on the items checked.",
+      "criticalHint": "Critical items must be fixed or marked as intended citations (ignored). If you edited the file directly, add it again to verify.",
+      "uninspectedToggle": "Items not inspected for this format",
+      "uninspectedNone": "No uninspected items were reported for this format.",
+      "uninspectedItems": "Not inspected",
+      "unreadableLocations": "Locations that could not be read",
+      "holidayData": "Korean holiday data checked {{checked}} · recorded through {{through}}",
+      "resolvedSummary": "Closed {{fixed}} fixed · {{confirmed}} confirmed · {{ignored}} ignored"
+    },
+    "severity": {
+      "critical": "Critical",
+      "warning": "Needs review",
+      "info": "Info",
+      "manual": "Manual check"
+    },
+    "categories": {
+      "all": "All groups",
+      "profile": "Profile",
+      "predecessor": "Predecessor",
+      "date": "Date",
+      "outlier": "Outlier",
+      "hidden": "Hidden",
+      "draft": "Draft"
+    },
+    "zones": {
+      "body": "Body",
+      "table-cell": "Table cell",
+      "header": "Header",
+      "footer": "Footer",
+      "footnote": "Footnote",
+      "endnote": "Endnote",
+      "comment": "Comment",
+      "textbox": "Text box",
+      "caption": "Caption",
+      "tracked-delete": "Tracked deletion",
+      "tracked-insert": "Tracked insertion",
+      "hidden-text": "Hidden text",
+      "field-instruction": "Field instruction",
+      "preview-cache": "Preview cache"
+    },
+    "filters": {
+      "all": "All",
+      "severity": "Priority",
+      "category": "Rule group",
+      "zone": "Location",
+      "zoneAll": "All locations"
+    },
+    "findings": {
+      "groupCount": "{{count}} occurrences",
+      "expandGroup": "Expand group",
+      "collapseGroup": "Collapse group",
+      "ignoreGroup": "Ignore group",
+      "empty": "No findings match the current filters.",
+      "matchedValue": "Matched value",
+      "manualSection": "Manual check items",
+      "manualSectionDesc": "These items are not counted in the send gate. Check them yourself.",
+      "manualCheckbox": "Checked manually",
+      "infoOnly": "Reference only — not counted in the send gate.",
+      "ignoredBadge": "Ignored as intended citation",
+      "ignore": "Ignore as intended citation",
+      "undo": "Undo",
+      "criticalReuploadHint": "Critical items cannot be closed by confirming. Fix the file and add it again to verify, or ignore it only when the citation is intended.",
+      "confirmedBadge": "Confirmed",
+      "fixedBadge": "Fixed",
+      "confirm": "Confirm checked",
+      "manualFixBadge": "Edit manually",
+      "includePatch": "Apply replacement",
+      "replacementInput": "Replacement text",
+      "replacementPlaceholder": "Replacement text",
+      "crossesStyleBoundary": "Crosses a style boundary",
+      "applySuggestedWeekday": "Apply suggested weekday",
+      "applyProfileName": "Apply my profile name"
+    },
+    "inventory": {
+      "title": "Found values overview",
+      "description": "A neutral list of values extracted from the document without priority ratings.",
+      "empty": "No names, contacts, dates, links or embedded images were found.",
+      "names": "Names",
+      "departments": "Departments",
+      "contacts": "Contacts",
+      "dates": "Dates",
+      "years": "Years",
+      "links": "Links",
+      "media": "Embedded images",
+      "times": "{{count}}×",
+      "contactEmail": "Email",
+      "contactPhone": "Phone",
+      "mediaGpsYes": "GPS present",
+      "mediaGpsNo": "No GPS detected",
+      "mediaOriginalName": "Original name",
+      "mediaAltText": "Alt text",
+      "mediaAltTextNone": "None",
+      "linkKind": {
+        "url": "Web link",
+        "mailto": "Email link",
+        "local-path": "Local path",
+        "unc-path": "Network path",
+        "external-media": "External media",
+        "external-template": "External template"
+      }
+    },
+    "toolbar": {
+      "patchButton": "Patch selected items ({{count}})",
+      "maskContent": "Mask content",
+      "copyChecklist": "Copy checklist",
+      "copied": "Checklist copied.",
+      "copyFailed": "Could not copy the checklist.",
+      "exportXlsx": "Save as Excel"
+    },
+    "view": {
+      "label": "Choose result view",
+      "findings": "Findings",
+      "inventory": "Found values"
+    },
+    "patch": {
+      "title": "Patch and clean file properties",
+      "description": "Review text replacements and optional cleanup. A new checked copy is saved only after verification passes.",
+      "textTitle": "Text replacements (FX1/FX2)",
+      "noTextPatches": "No text replacements are selected.",
+      "manualFixTitle": "Items that must be edited manually",
+      "metadataTitle": "File properties (FX3)",
+      "metadataHint": "Only creator and last-saved-by are selected by default. Other properties stay unless you choose to clean them.",
+      "creator": "Creator",
+      "lastModifiedBy": "Last saved by",
+      "cleanField": "Clean this property",
+      "metadataAction": "Cleanup action",
+      "actionClear": "Clear value",
+      "actionReplace": "Replace with my name",
+      "replacementName": "Replacement name",
+      "clearTitle": "Clear title",
+      "clearSubject": "Clear subject",
+      "clearKeywords": "Clear keywords",
+      "clearDescription": "Clear description",
+      "clearCompany": "Clear company",
+      "clearManager": "Clear manager",
+      "resetRevision": "Reset revision count",
+      "resetEditingTime": "Reset total editing time",
+      "clearLastPrinted": "Clear last printed date",
+      "customPropsTitle": "Custom properties (kept by default)",
+      "customPropsWarning": "Custom properties can contain company security tags. Remove only the properties you know are safe to remove.",
+      "commentsTitle": "Comments and memos (FX4)",
+      "commentsCount": "Current comments or memos: {{count}}",
+      "removeComments": "Remove comments and memos",
+      "trackedTitle": "Tracked changes (FX5)",
+      "acceptTracked": "Accept all tracked changes",
+      "acceptTrackedDesc": "Inserted text becomes final and deleted text is removed. Check the layout after applying.",
+      "trackedComplex": "Tracked changes include structural edits, so they cannot be accepted automatically. Accept all changes in Word, save, and add the file again.",
+      "openOfficeEditor": "Open in Office editor",
+      "officeFontsHint": "Fonts and layout may look slightly different.",
+      "trackedHwpx": "Accept all tracked changes in Hangul and save, then add the file again.",
+      "noTracked": "No tracked changes were detected.",
+      "previewTitle": "Preview cache (FX6)",
+      "previewMandatory": "Because text replacements are included, the preview text is regenerated and the preview image is removed automatically.",
+      "previewRemove": "Remove preview cache (preview text and preview image)",
+      "mediaTitle": "Embedded image metadata (FX7)",
+      "stripExif": "Remove EXIF and GPS from embedded images ({{count}} targets)",
+      "stripAltPaths": "Remove local paths from image alt text ({{count}} targets)",
+      "applyButton": "Apply patches and verify",
+      "applying": "Applying and verifying…",
+      "applyFailed": "Could not apply the patch. Check the file and try again.",
+      "noChanges": "Select at least one change before applying.",
+      "verifyNoDetail": "The verification report did not list a reason.",
+      "fileSuffix": "-checked",
+      "recheckLayoutHint": "Open the file once in Hangul or Word and check the page layout.",
+      "skippedSummary": "Some selected patches were skipped:"
+    },
+    "preset": {
+      "name": "Pre-send check rules"
+    },
+    "retention": {
+      "openHwpEditor": "Open in Hangul editor"
+    }
   }
 }

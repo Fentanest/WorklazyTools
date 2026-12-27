@@ -145,6 +145,7 @@ export const toolToGuideKey: Record<string, string> = {
   "excel-compare": "excelCompare",
   "excel-cleaner": "excelCleaner",
   "document-compare": "documentCompare",
+  "pre-send-check": "preSendCheck",
   "pdf-compare": "pdfCompare",
   "pdf-editor": "pdfEditor.standard",
   "pdf-converter": "pdfConverter",

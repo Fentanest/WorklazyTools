@@ -1,4 +1,4 @@
-import { CircleHelp, Grid2X2, Home, LockKeyhole, MessageSquarePlus, Search } from "lucide-react";
+import { Briefcase, CircleHelp, Grid2X2, Home, LockKeyhole, MessageSquarePlus, Search } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -116,10 +116,11 @@ export function AppShellSidebarBody({ language, toolCategories, tools }: {
   );
 }
 
-export function AppShellMobileSheetBody({ language, toolCategories, tools }: {
+export function AppShellMobileSheetBody({ language, toolCategories, tools, onOpenWorkDesk }: {
   language: "ko" | "en";
   toolCategories: ToolCategoryDefinition[];
   tools: LocalizedTool[];
+  onOpenWorkDesk?: () => void;
 }) {
   const { t } = useTranslation("common");
   const { favorites } = usePersonalization();
@@ -167,6 +168,12 @@ export function AppShellMobileSheetBody({ language, toolCategories, tools }: {
         />
       </div>
       <div className="sheet-tool-list min-h-0 flex-1 overflow-y-auto">
+        {onOpenWorkDesk && (
+          <button type="button" className="sheet-tool-item" data-testid="mobile-workdesk-button" onClick={onOpenWorkDesk}>
+            <span className="grid size-[43px] shrink-0 place-items-center rounded-[13px] shadow-[inset_0_1px_1px_rgba(255,255,255,.65)] tone-icon-badge" data-icon-tone="utility"><Briefcase size={22} /></span>
+            <span><strong>{t("navigation.workDeskLabel" as never, { defaultValue: "My Work Desk" })}</strong><small>{t("navigation.workDeskDescription" as never, { defaultValue: "Profile, routines, saved items and backup" })}</small></span>
+          </button>
+        )}
         {favoriteTools.length > 0 && (
           <>
             <p className="sheet-category-heading">{t("navigation.favorites")}</p>

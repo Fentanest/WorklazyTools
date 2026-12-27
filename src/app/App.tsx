@@ -37,6 +37,7 @@ const PdfConverterPage = lazy(() => import("../features/pdf-converter/PdfConvert
 const PdfEditorPage = lazy(() => import("../features/pdf-editor/PdfEditorPage").then((module) => ({ default: module.PdfEditorPage })));
 const HwpEditorPage = lazy(() => import("../features/hwp-editor/HwpEditorPage").then((module) => ({ default: module.HwpEditorPage })));
 const DocumentComparePage = lazy(() => import("../features/document-compare/DocumentComparePage").then((module) => ({ default: module.DocumentComparePage })));
+const PreSendCheckPage = lazy(() => import("../features/pre-send-check/PreSendCheckPage").then((module) => ({ default: module.PreSendCheckPage })));
 const DocumentCompareResultPage = lazy(() => import("../features/document-compare/DocumentCompareResultPage").then((module) => ({ default: module.DocumentCompareResultPage })));
 const PdfComparePage = lazy(() => import("../features/pdf-compare/PdfComparePage").then((module) => ({ default: module.PdfComparePage })));
 const ExcelComparePage = lazy(() => import("../features/excel-compare/ExcelComparePage").then((module) => ({ default: module.ExcelComparePage })));
@@ -133,6 +134,7 @@ export function App() {
             <Route path="results/:pairNumber" element={<LazyToolRoute label="Document comparison results"><DocumentCompareResultPage /></LazyToolRoute>} />
             <Route path="page-view" element={<LazyToolRoute label="Document comparison results"><DocumentCompareResultPage isolatedPageView /></LazyToolRoute>} />
           </Route>
+          <Route path="tools/pre-send-check" element={<LazyToolRoute label="Pre-send document check"><PreSendCheckPage /></LazyToolRoute>} />
           <Route path="tools/pdf-compare" element={<PublishedComparison id="pdf-compare"><LazyToolRoute label="PDF compare"><PdfComparePage /></LazyToolRoute></PublishedComparison>} />
           <Route path="tools/hwp-editor" element={<LazyToolRoute label="HWP editor"><HwpEditorPage /></LazyToolRoute>} />
           <Route path="tools/office-editor" element={<LazyToolRoute label="Office editor"><OfficeEditorPage /></LazyToolRoute>} />
@@ -296,7 +298,7 @@ function ToolRouteLoading({ tool }: { tool: string }) {
     setAdIneligible("routePending", true);
     return () => setAdIneligible("routePending", false);
   }, []);
-  const koreanToolNames: Record<string, string> = { "Image Editor": "이미지 편집", "PDF converter": "PDF 변환", "Image to PDF": "이미지 → PDF", "PDF to image": "PDF → 이미지", "Document to PDF": "문서 → PDF", "PDF to document": "PDF → 문서", "PDF OCR": "PDF 문자 인식", "Document to Markdown": "문서 → Markdown", "PDF Tools": "PDF 도구" };
+  const koreanToolNames: Record<string, string> = { "Image Editor": "이미지 편집", "PDF converter": "PDF 변환", "Image to PDF": "이미지 → PDF", "PDF to image": "PDF → 이미지", "Document to PDF": "문서 → PDF", "PDF to document": "PDF → 문서", "PDF OCR": "PDF 문자 인식", "Document to Markdown": "문서 → Markdown", "PDF Tools": "PDF 도구", "Pre-send document check": "발송 전 문서 점검" };
   const localizedTool = i18n.resolvedLanguage?.startsWith("ko") ? koreanToolNames[tool] ?? tool : tool;
   return <div className="page tool-page page-enter tool-route-loading min-h-screen" role="status">{t("status.loadingTool", { tool: localizedTool })}</div>;
 }

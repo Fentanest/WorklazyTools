@@ -58,6 +58,7 @@ const socialImageSlugByPath: Record<string, string> = {
   "/tools/excel-compare": "excel-compare",
   "/tools/excel-cleaner": "excel-cleaner",
   "/tools/document-generator": "document-generator",
+  "/tools/pre-send-check": "pre-send-check",
   "/tools/document-compare": "document-compare",
   "/tools/pdf-compare": "pdf-compare",
   "/tools/pdf-editor": "pdf-tools",
@@ -156,6 +157,14 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: {
       name: "문서 비교",
       featureList: ["DOCX·DOC Word 문서 비교", "HWP·HWPX 한글 문서 비교", "문단 이동·분할·병합 판정", "표 구조 변경 비교", "머리말·꼬리말·메모 비교", "Excel 비교 보고서", "DOCX 전용 Word 변경 추적"],
+    },
+  },
+  "/tools/pre-send-check": {
+    title: "발송 전 문서 점검 - 한글·워드의 옛 이름·날짜 찾기 | Worklazy Tools",
+    description: "전임자 파일로 만든 보고서를 보내기 전에 점검하세요. HWPX·HWP·DOCX·DOC에 남은 옛 이름·부서·날짜, 요일 오류, 변경 추적·메모·작성자 정보를 찾아 줍니다. 파일은 브라우저에서만 처리합니다.",
+    application: {
+      name: "발송 전 문서 점검",
+      featureList: ["HWPX·HWP·DOCX·DOC 점검", "옛 이름·부서·연락처 찾기", "없는 날짜·요일 불일치", "변경 추적·메모·숨김 글", "작성자 등 파일 속성", "전임자 원본과 견주기", "HWPX·DOCX 서식 유지 고치기", "체크리스트 복사·Excel 저장"],
     },
   },
   "/tools/pdf-compare": {
@@ -388,6 +397,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "document-markdown": "Document to Markdown - MarkItDown | Worklazy Tools",
   "pdf-converter": "PDF Converter - Images and Documents | Worklazy Tools",
   "document-compare": "Compare Word & HWP Documents - Track Changes | Worklazy Tools",
+  "pre-send-check": "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools",
   "pdf-compare": "Compare PDF Files - Check Visual & Text Differences | Worklazy Tools",
   "hwp-editor": "HWP Viewer & Editor - Open and Edit HWP/HWPX Online | Worklazy Tools",
   "office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
@@ -415,6 +425,7 @@ const englishPageSeo: Record<string, SeoDefinition> = {
   "/tools/excel-compare": { title: "Excel Compare | Compare XLSX, XLS, XLSB & CSV Files", description: "Check a suggested header, compare Excel and CSV pairs by position, keys or reconciliation rules, and download a nine-sheet XLSX report.", application: { name: "Excel Compare", featureList: ["XLSX, XLSM, XLS, XLSB, SpreadsheetML and CSV", "Suggested header selection and manual changes", "Position, key and reconciliation matching", "Grouped left and right rows for duplicate keys", "Formula and cached-value comparison", "XLSX and XLSM formatting comparison", "Nine-sheet report per pair", "ZIP for multiple successful pairs"] } },
   "/tools/excel-cleaner": { title: "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools", description: "Apply 28 ordered structure, text, row-filter, and value-conversion rules to Excel and CSV files, then download cleaned XLSX, CSV, reports, and ZIP results.", application: { name: "Excel Data Cleaner", featureList: ["Multiple Excel and CSV files", "13 structure rules", "7 text rules", "3 row-filter rules", "5 value-conversion rules", "Formula-reference updates and safe fallback", "XLSX, CSV, and ZIP results"] } },
   "/tools/document-generator": { title: "Word Mail Merge | Template-based Bulk Document Generator", description: "Replace variables in a Word template with Excel data to automatically generate hundreds of individual documents at once, just like Mail Merge.", application: { name: "Template-based Bulk Document Generator", featureList: ["Word Mail Merge", "DOCX template variables", "Multiple Excel and CSV files", "Sheet and header-row selection", "Sample DOCX", "Individual files, ZIP and XLSX reports"] } },
+  "/tools/pre-send-check": { title: "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools", description: "Run a pre-send check on a report drafted from a predecessor's file. Flag old names, outdated dates, weekday mismatches, tracked changes, comments and author metadata in HWPX, HWP, DOCX and DOC. Files stay in your browser.", application: { name: "Pre-Send Document Check", featureList: ["HWPX, HWP, DOCX and DOC checks", "Old names, departments and contacts", "Impossible dates and weekday mismatches", "Tracked changes, comments and hidden text", "Author and other file properties", "Compare with the predecessor's original", "Format-preserving fixes for HWPX and DOCX", "Checklist copy and Excel export"] } },
   "/tools/pdf-compare": { title: "PDF Compare | Visual and Extracted Text Differences", description: "Compare before-and-after PDF pairs by page, inspect rendered pixel and extracted-text differences, and download XLSX or ZIP reports in your browser.", application: { name: "PDF Compare", featureList: ["Multiple PDF pairs", "Page-number and manual mapping", "Rendered pixel comparison", "Extracted text comparison", "Added and deleted pages", "XLSX and ZIP reports"] } },
   "/tools/qr-studio/bulk": { title: "Bulk QR Code Generator - Excel & CSV | Worklazy Tools", description: "Create a massive number of QR codes all at once using data lists from Excel or CSV files.", application: { name: "Bulk QR Generator", featureList: ["Excel and CSV row mapping", "Seven standard payload types", "Header templates", "Logo and transparent PNG", "Read-back verification", "Incremental ZIP", "A4 and Letter label PDF", "XLSX manifest and failures"] } },
   "/tools/pdf-editor/image-to-pdf": { title: "Image to PDF - Convert JPG & PNG to PDF | Worklazy Tools", description: "Arrange multiple JPG or PNG images and combine them into a single, clean PDF file.", application: { name: "Image to PDF", featureList: ["JPG to PDF", "PNG to PDF", "Image ordering", "Automatic A4 fitting"] } },
@@ -494,6 +505,7 @@ export const toolSlugByPath: Record<string, ToolSlug> = {
   "/tools/text-formatter": "text-formatter", "/tools/work-calculator": "work-calculator", "/tools/timezone-calculator": "timezone-calculator",
   "/tools/payroll-calculator": "payroll-calculator", "/tools/image-privacy": "image-privacy", "/tools/security-tools": "security-tools",
   "/tools/qr-studio": "qr-studio", "/tools/data-converter": "data-converter", "/tools/document-generator": "document-generator", "/tools/document-redactor": "document-redactor",
+  "/tools/pre-send-check": "pre-send-check",
 };
 
 export function getSeoDefinition(language: AppLanguage, pathname: string): SeoDefinition {

@@ -8,6 +8,8 @@ import { installChunkRecovery, recoverChunkError } from "./app/chunkRecovery";
 import i18n, { ensureLanguageLoaded } from "./i18n/config";
 import { resolveInitialLanguages } from "./i18n/initialLanguages";
 import { registerServiceWorker } from "./pwa/registerServiceWorker";
+import { initPwaInstallStore } from "./pwa/pwaInstallStore";
+import { initLaunchQueueConsumer } from "./pwa/launchQueueConsumer";
 import "./styles/tailwind.css";
 import "./styles/global.css";
 import "./styles/worklazy-theme.css";
@@ -15,6 +17,8 @@ import "./styles/worklazy-theme.css";
 const basePath = import.meta.env.BASE_URL === "/" ? undefined : import.meta.env.BASE_URL.replace(/\/$/, "");
 installRedactorNavigation();
 installChunkRecovery();
+initPwaInstallStore();
+initLaunchQueueConsumer();
 // Retire only the former video-scoped isolation workers; other tool/PWA workers stay intact.
 if ("serviceWorker" in navigator) {
   void navigator.serviceWorker.getRegistrations().then((registrations) => {

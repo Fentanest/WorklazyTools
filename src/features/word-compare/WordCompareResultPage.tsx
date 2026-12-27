@@ -1,7 +1,6 @@
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
-import { fileAccepts } from "../../app/fileAccepts";
 import type { RetentionNextTarget } from "../../app/workDeskTypes";
 import { useTranslation } from "react-i18next";
 import { DocumentFieldNotes } from "../document-compare/DocumentFieldNotes";
@@ -293,14 +292,12 @@ export function DocumentCompareResultPage({
   const excelScopeSelectable = Boolean(onExcelTableSheetScopeChange && onRegenerateExcelReport)
     && excelScopeAvailable
     && pair.result.tables.length > 0;
-  const nextTargets: RetentionNextTarget[] | undefined = "pre-send-check" in fileAccepts
-    ? [{
-        label: commonT("workdesk.retention.sendToPreSendCheck" as never, { defaultValue: "Run Pre-Send Check" }),
-        entryPath: "/tools/pre-send-check",
-        receiverId: "pre-send-check",
-        roles: ["before", "after"],
-      }]
-    : undefined;
+  const nextTargets: RetentionNextTarget[] = [{
+    label: commonT("workdesk.retention.sendToPreSendCheck" as never, { defaultValue: "Run Pre-Send Check" }),
+    entryPath: "/tools/pre-send-check",
+    receiverId: "pre-send-check",
+    roles: ["before", "after"],
+  }];
   const pairOutputFiles = pairBeforeFile && pairAfterFile ? [pairBeforeFile, pairAfterFile] : undefined;
 
   return (
