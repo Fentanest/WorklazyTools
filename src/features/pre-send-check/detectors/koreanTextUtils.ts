@@ -51,16 +51,26 @@ export const NON_ORG_WORDS = new Set([
   "부서", "담당", "연락", "문의", "전화", "팩스", "소속", "직급", "직위", "성명", "이름", "기관",
 ]);
 
-const JOB_TITLES = [
+const EXCLUDED_JOB_TITLES = [
   "국장", "주무관", "팀장", "과장", "실장", "처장", "부장", "차장", "본부장", "센터장",
   "사무관", "서기관", "이사관", "대리", "사원", "선임", "책임", "수석", "매니저", "프로",
   "원장", "소장", "청장", "차관", "장관", "위원장", "감사", "이사", "상무", "전무",
   "대표", "사장", "부사장", "주임", "파트장", "회장", "선생", "교수",
+  "사무국장", "부국장", "연구관", "연구사", "연구원", "선임연구원", "책임연구원",
+  "수석연구원", "전임연구원",
+];
+const EXCLUDED_JOB_TITLE_SET = new Set(EXCLUDED_JOB_TITLES);
+
+const NAME_SUFFIX_TITLES = [
+  "선생", "교수", "과장", "팀장", "부장", "차장", "대리", "사원", "주임", "이사",
+  "본부장", "부사장", "사장", "회장", "책임", "수석", "전무", "상무", "대표", "실장",
+  "센터장", "파트장", "국장", "주무관", "처장", "사무관", "서기관", "이사관", "선임",
+  "매니저", "원장", "소장",
 ];
 
 export const NON_PERSON_WORDS = new Set([
   ...NON_ORG_WORDS,
-  ...JOB_TITLES,
+  ...EXCLUDED_JOB_TITLES,
   "가나다", "홍길동", "김철수", "이영희", "박민수", "최지훈", "정하늘", "강민지",
   "대한민국", "서울특별시", "경기도", "부산광역시", "인천광역시", "세종특별자치시",
   "한국", "국내", "해외", "세계", "아시아", "유럽", "미국", "일본", "중국",
@@ -92,7 +102,7 @@ const PARTICLES = [
   "의", "에", "로", "과", "와", "도", "만",
 ];
 
-const NAME_SUFFIXES = `님|씨|${JOB_TITLES.join("|")}`;
+const NAME_SUFFIXES = `님|씨|(?:${NAME_SUFFIX_TITLES.join("|")})(?:님)?`;
 
 export function stripKoreanParticle(value: string): string {
   for (const particle of PARTICLES) {
@@ -312,15 +322,17 @@ export function sentenceAround(text: string, index: number): { start: number; en
 }
 
 export function namePattern(): string {
-  return `[가-힣]{2,4}(?=\\s|$|[·/,;:)\\]\\}]|(?:${NAME_SUFFIXES}))`;
+  return `(?<![가-힣])[가-힣]{2,4}(?=\\s|$|[·/,;:)\\]\\}]|(?:${NAME_SUFFIXES})(?![가-힣]))`;
 }
 
 export function isPlausiblePersonName(value: string): boolean {
   if (value.length < 2 || value.length > 4) return false;
   if (!/^[가-힣]+$/.test(value)) return false;
   if (NON_PERSON_WORDS.has(value)) return false;
+  if (value.endsWith("님") && EXCLUDED_JOB_TITLE_SET.has(value.slice(0, -1))) return false;
   if (/(?:회사|기관|법인|협회|재단|학교|병원|은행|정부|부처|위원회|연구소|센터|대학|시청|구청|사무소|본사|지사)$/u.test(value)) return false;
   if (value.length >= 3 && /(?:팀|본부|센터|위원회|담당관|부서)$/u.test(value)) return false;
+  if (value.length >= 3 && /(?:국장|팀장|과장|실장|처장|부장|차장|본부장|센터장|파트장|위원장|주무관|사무관|서기관|이사관|연구원|연구관|연구사)$/u.test(value)) return false;
   return KOREAN_SURNAMES.has(value[0]);
 }
 

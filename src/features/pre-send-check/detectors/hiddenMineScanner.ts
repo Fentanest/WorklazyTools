@@ -88,9 +88,11 @@ function normalizeAddress(value: string): string {
 function parseAddressUrl(value: string): URL | null {
   const cleaned = cleanAddress(value);
   if (!cleaned) return null;
-  const withScheme = /^https?:\/\//iu.test(cleaned) ? cleaned : `https://${cleaned}`;
+  if (!/^(?:https?:\/\/|www\.)/iu.test(cleaned)) return null;
+  const withScheme = /^www\./iu.test(cleaned) ? `https://${cleaned}` : cleaned;
   try {
-    return new URL(withScheme);
+    const url = new URL(withScheme);
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
   } catch {
     return null;
   }

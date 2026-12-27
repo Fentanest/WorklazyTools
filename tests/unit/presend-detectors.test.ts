@@ -721,3 +721,50 @@ test("hiddenMineScanner H7 normalizes trailing brackets, punctuation and particl
   assert.equal(mismatch.length, 1);
   assert.equal(mismatch[0].meta?.mismatch, true);
 });
+
+test("profile auditor excludes department compounds and compound titles while keeping real names", () => {
+  const withOtherProfile = options({ profile: { name: "이영희" } });
+  for (const [text, expected] of [
+    ["담당: 기획감사실 박정국", "박정국"],
+    ["담당: 정기감사팀 박정국", "박정국"],
+    ["담당: 전산프로그램팀 박정국", "박정국"],
+    ["담당 국장님: 강민재", "강민재"],
+    ["담당자: 사무국장 강민재", "강민재"],
+    ["담당자: 부국장 강민재", "강민재"],
+    ["담당자: 주무관님 강민재", "강민재"],
+    ["담당자: 책임연구원 강민재", "강민재"],
+    ["담당자: 선임연구원 강민재", "강민재"],
+    ["담당자: 수석연구원 강민재", "강민재"],
+    ["담당자: 전임연구원 강민재", "강민재"],
+  ] as const) {
+    const input = doc([seg(text)]);
+    assert.deepEqual(
+      has(auditEntityProfile(input, withOtherProfile, false), "P1").map(item => item.matchedValue),
+      [expected],
+      text,
+    );
+    assert.deepEqual(extractInventory(input).names.map(item => item.value), [expected], text);
+  }
+  for (const text of ["담당: 기획감사실 박정국", "담당: 정기감사팀 박정국", "담당: 전산프로그램팀 박정국"]) {
+    assert.equal(
+      has(auditEntityProfile(doc([seg(text)]), options({ profile: { name: "박정국" } }), false), "P1").length,
+      0,
+      text,
+    );
+  }
+});
+
+test("hiddenMineScanner H7 rejects non-web shortcut targets such as mailto", () => {
+  const findings = auditHiddenMines(doc([], {
+    links: [{
+      kind: "url",
+      target: "mailto:old@apply.lh.or.kr",
+      visibleText: "https://apply.lh.or.kr",
+      zone: "body",
+      location: bi("링크", "Link"),
+    }],
+  }), options());
+  const mismatch = has(findings, "H7", "critical");
+  assert.equal(mismatch.length, 1);
+  assert.equal(mismatch[0].meta?.mismatch, true);
+});
