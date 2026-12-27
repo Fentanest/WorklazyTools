@@ -60,7 +60,7 @@ async function setup({ seed = {}, cls = false, htmlDelayMs = 0 } = {}) {
       if (htmlDelayMs > 0 && request.resourceType() === "document") {
         await new Promise(resolve => setTimeout(resolve, htmlDelayMs));
       }
-      return route.continue();
+      return route.continue().catch(() => undefined);
     }
     external.push(request.url());
     return route.abort();
@@ -981,6 +981,52 @@ try {
       } finally {
         await context.close();
       }
+    }
+  });
+
+  await test("3-20. 승낙 이동 중 브라우저 중지로 문서 이동이 취소되면 미저장 작업 보호가 유지됨", async () => {
+    const { context, page, external, errors } = await setup({ htmlDelayMs: 1000 });
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      await page.goto(`${server.url}/ko/tools/pre-send-check/`, { waitUntil: "networkidle" });
+      await uploadPreSendSampleDocx(page);
+      await page.locator(".sidebar").getByRole("link", { name: "개인정보 가리기", exact: true }).click();
+      const dialog = page.getByTestId("unsaved-work-dialog");
+      await dialog.waitFor({ state: "visible" });
+      // Runtime.evaluate is queued until navigation commits while a document request is intercepted,
+      // so window.stop() is armed in-page to run on the navigation-start task before the delayed response arrives.
+      const stopAfterNavigationStarts = page.evaluate(() => new Promise(resolve => {
+        window.navigation.addEventListener("navigate", () => {
+          setTimeout(() => {
+            window.stop();
+            resolve(true);
+          }, 0);
+        }, { once: true });
+      }));
+      const redactorRequest = page.waitForRequest(request =>
+        request.isNavigationRequest() && /\/tools\/document-redactor\/?$/.test(new URL(request.url()).pathname));
+      await page.getByTestId("unsaved-leave").click({ noWaitAfter: true });
+      await redactorRequest;
+      await stopAfterNavigationStarts;
+
+      await page.waitForTimeout(1200);
+      assert.match(page.url(), /\/ko\/tools\/pre-send-check\/?$/);
+      await page.getByTestId("post-action-retention-bar").waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => {
+        const event = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      }), true);
+
+      await page.goBack({ waitUntil: "commit" });
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-stay").click();
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForTimeout(1200);
+      assert.match(page.url(), /\/ko\/tools\/pre-send-check\/?$/);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
     }
   });
 

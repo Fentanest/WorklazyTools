@@ -7,6 +7,7 @@ import {
   createFinding,
   isPlausiblePersonName,
   makeCarryOverKey,
+  namePattern,
   ruleTogglesFor,
   scanLongText,
 } from "./koreanTextUtils.ts";
@@ -25,13 +26,13 @@ const RRN_RE = /(?<!\d)(\d{6}-[1-8]\d{6})(?!\d)/gu;
 const CARD_RE = /(?<![\d-])(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?![\d-])/gu;
 const CONFIDENTIAL_RE = /대외비|Confidential|비밀|대외유출\s*금지/iu;
 const DRAFT_FILE_RE = /최종|수정|복사본|\(1\)|Copy\s*of|draft|초안/iu;
-const NAME_TOKEN_RE = /[가-힣]{2,4}(?=\s|$|[·/,;:)\]]|(?:님|씨|과장|팀장|부장|차장|대리|사원|주임|이사))/gu;
+const NAME_TOKEN_RE = new RegExp(namePattern(), "gu");
 const YEAR_TOKEN_RE = /(?<!\d)(19\d{2}|20\d{2})(?!\d)/gu;
 
 const ADDRESS_TRAILING_PARTICLES = ["으로", "에서", "에게", "에는", "로부터", "에", "의", "은", "는", "이", "가", "을", "를", "와", "과", "도", "만", "로"];
 
 function hasUnmatchedClosingBracket(value: string, bracket: string): boolean {
-  const pairs: Record<string, [string, string]> = { ")": ["(", ")"], "]": ["[", "]"], "}": ["{", "}"] };
+  const pairs: Record<string, [string, string]> = { ")": ["(", ")"], "]": ["[", "]"], "}": ["{", "}"], ">": ["<", ">"] };
   const [open, close] = pairs[bracket];
   let balance = 0;
   for (const char of value) {
@@ -41,20 +42,17 @@ function hasUnmatchedClosingBracket(value: string, bracket: string): boolean {
   return balance < 0;
 }
 
-function normalizeAddress(value: string): string {
-  let address = value.trim().toLowerCase()
-    .replace(/^mailto:/u, "")
-    .replace(/^https?:\/\//u, "")
-    .replace(/^www\./u, "");
+function cleanAddress(value: string): string {
+  let address = value.trim();
   let changed = true;
   while (changed) {
     changed = false;
     const previous = address;
-    address = address.replace(/[.,;:)\]}]+$/u, match => {
+    address = address.replace(/[.,;:)\]}>]+$/u, match => {
       let kept = match;
       while (kept.length > 0) {
         const tail = kept[kept.length - 1];
-        if (tail === ")" || tail === "]" || tail === "}") {
+        if (tail === ")" || tail === "]" || tail === "}" || tail === ">") {
           const candidate = address.slice(0, address.length - match.length) + kept;
           if (hasUnmatchedClosingBracket(candidate, tail)) {
             kept = kept.slice(0, -1);
@@ -77,6 +75,34 @@ function normalizeAddress(value: string): string {
     if (address !== previous) changed = true;
   }
   return address;
+}
+
+function normalizeAddress(value: string): string {
+  const stripped = value.trim().toLowerCase()
+    .replace(/^mailto:/u, "")
+    .replace(/^https?:\/\//u, "")
+    .replace(/^www\./u, "");
+  return cleanAddress(stripped);
+}
+
+function parseAddressUrl(value: string): URL | null {
+  const cleaned = cleanAddress(value);
+  if (!cleaned) return null;
+  const withScheme = /^https?:\/\//iu.test(cleaned) ? cleaned : `https://${cleaned}`;
+  try {
+    return new URL(withScheme);
+  } catch {
+    return null;
+  }
+}
+
+function isRootHostShortcut(visible: string, target: string): boolean {
+  const visibleUrl = parseAddressUrl(visible);
+  const targetUrl = parseAddressUrl(target);
+  if (!visibleUrl || !targetUrl) return false;
+  if (visibleUrl.pathname !== "/" || visibleUrl.search !== "" || visibleUrl.hash !== "") return false;
+  return visibleUrl.hostname.toLowerCase() === targetUrl.hostname.toLowerCase()
+    && visibleUrl.port === targetUrl.port;
 }
 
 function textOfBody(document: PreflightDocument): string {
@@ -327,7 +353,8 @@ export function auditHiddenMines(document: PreflightDocument, options: Preflight
           ? normalizedTarget === normalizedVisible || normalizedTarget.endsWith(`/${normalizedVisible}`)
           : normalizedTarget === normalizedVisible ||
             normalizedTarget.endsWith(`/${normalizedVisible}`) ||
-            normalizedVisible.includes(normalizedTarget);
+            normalizedVisible.includes(normalizedTarget) ||
+            isRootHostShortcut(visible, link.target);
         if (!matches) {
           push({
             ruleId: "H7",

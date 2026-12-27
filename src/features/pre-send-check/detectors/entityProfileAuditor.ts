@@ -6,6 +6,7 @@ import {
   createFinding,
   isPlausiblePersonName,
   makePatchSuggestion,
+  namePattern,
   ruleTogglesFor,
 } from "./koreanTextUtils.ts";
 import { extractDateMentions } from "./dateAuditor.ts";
@@ -24,7 +25,7 @@ const DOC_NUMBER_PREFIX_RE = /[가-힣A-Za-z]{1,12}-\d{4}-\d{2,8}/u;
 const EMAIL_RE = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9-])/gu;
 const PHONE_RE = /(?<!\d)((?:\+?\d{1,3}[-. ]?)?(?:0\d{1,2}|01[016789])[-. ]?\d{3,4}[-. ]?\d{4}|(?<!\d)\d{3,4})(?!\d)/gu;
 const DEPARTMENT_RE = /([가-힣A-Za-z&. ]{1,24}?(?:팀|부|과|본부|실|센터|Group|Team|Dept(?:artment)?|Division))/giu;
-const KOREAN_NAME_RE = /[가-힣]{2,4}(?=\s|$|[·/,;:)\]}]|(?:님|씨|선생|교수|과장|팀장|부장|차장|대리|사원|주임|이사|본부장|부사장|사장|회장|책임|수석|전무|상무|대표|실장|센터장|파트장))/gu;
+const KOREAN_NAME_RE = new RegExp(namePattern(), "gu");
 const ENGLISH_NAME_RE = /(?<![A-Za-z])([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})(?![A-Za-z])/gu;
 
 function increment(map: Map<string, number>, key: string): void {

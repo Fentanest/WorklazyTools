@@ -498,3 +498,52 @@ test("isolation navigation separates pending from confirmed and clears state on 
     dom.window.close();
   }
 });
+
+test("isolation navigation clears and notifies subscribers on navigateerror without notifying on new navigation", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://worklazy.net/ko/tools/pre-send-check/" });
+  Object.defineProperty(dom.window, "navigation", { configurable: true, value: new EventTarget() });
+  try {
+    const transfers: string[] = [];
+    const events: string[] = [];
+    const fakeLocation = {
+      href: "https://worklazy.net/ko/tools/pre-send-check/",
+      assign: (href: string) => events.push(`assign:${href}`),
+      replace: (href: string) => events.push(`replace:${href}`),
+    };
+    const mod = loadTranspiledModule(
+      "src/app/redactorIsolation.ts",
+      { window: dom.window, location: fakeLocation },
+      {
+        "./siteBasePath": { stripSiteBasePath: (pathname: string) => pathname },
+        "./routineSession": {
+          routineSessionStore: {
+            prepareIsolationTransfer: (pathname: string) => transfers.push(pathname),
+          },
+        },
+        "./toolState": { hasUnsavedWork: () => false },
+      },
+    );
+    let notifications = 0;
+    const unsubscribe = mod.subscribeIsolationNavigationClear(() => { notifications += 1; });
+
+    mod.navigateAcrossIsolation("https://worklazy.net/ko/tools/document-redactor", "replace", { skipBeforeUnload: true });
+    assert.equal(mod.isIsolationNavigationPending(), true);
+    assert.equal(mod.isIsolationNavigationConfirmed(), true);
+    assert.equal(notifications, 0);
+
+    dom.window.navigation.dispatchEvent(new Event("navigateerror"));
+    assert.equal(mod.isIsolationNavigationPending(), false);
+    assert.equal(mod.isIsolationNavigationConfirmed(), false);
+    assert.equal(notifications, 1);
+    dom.window.dispatchEvent(new dom.window.Event("pagehide"));
+    assert.deepEqual(transfers, ["/ko/tools/document-redactor"]);
+    assert.deepEqual(events, ["replace:https://worklazy.net/ko/tools/document-redactor"]);
+
+    mod.navigateAcrossIsolation("https://worklazy.net/ko/tools/document-redactor", "assign", { skipBeforeUnload: true });
+    assert.equal(notifications, 1);
+    assert.equal(mod.isIsolationNavigationPending(), true);
+    unsubscribe();
+  } finally {
+    dom.window.close();
+  }
+});

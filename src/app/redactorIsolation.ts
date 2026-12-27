@@ -30,7 +30,16 @@ export function isIsolationNavigationConfirmed(): boolean {
   return isolationNavigationConfirmed;
 }
 
-export function clearIsolationNavigationState(): void {
+const isolationNavigationClearListeners = new Set<() => void>();
+
+export function subscribeIsolationNavigationClear(listener: () => void): () => void {
+  isolationNavigationClearListeners.add(listener);
+  return () => {
+    isolationNavigationClearListeners.delete(listener);
+  };
+}
+
+function resetIsolationNavigationState(): void {
   isolationNavigationPending = false;
   isolationNavigationConfirmed = false;
   if (pendingPageHideCleanup) {
@@ -39,8 +48,17 @@ export function clearIsolationNavigationState(): void {
   }
 }
 
+export function clearIsolationNavigationState(): void {
+  if (!isolationNavigationPending && !isolationNavigationConfirmed && pendingPageHideCleanup === null) return;
+  resetIsolationNavigationState();
+  for (const listener of isolationNavigationClearListeners) listener();
+}
+
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("pageshow", () => {
+    clearIsolationNavigationState();
+  });
+  (window as Window & { navigation?: EventTarget }).navigation?.addEventListener?.("navigateerror", () => {
     clearIsolationNavigationState();
   });
 }
@@ -99,7 +117,7 @@ export function navigateAcrossIsolation(
   const currentLocation = typeof location !== "undefined" ? location : window.location;
   const targetUrl = new URL(href, currentLocation.href);
   const confirmed = Boolean(options?.skipBeforeUnload);
-  clearIsolationNavigationState();
+  resetIsolationNavigationState();
   isolationNavigationPending = true;
   isolationNavigationConfirmed = confirmed;
   if (confirmed) {

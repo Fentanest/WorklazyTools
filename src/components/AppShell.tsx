@@ -17,6 +17,7 @@ import {
   isRedactorPath,
   navigateAcrossIsolation,
   subscribeIsolatedBackHandler,
+  subscribeIsolationNavigationClear,
 } from "../app/redactorIsolation";
 import { documentReadiness, safeAnalyticsPage } from "../app/publicService";
 import { hasAdScriptPresent, isAdIneligible, readAdContent, subscribeAdEligibility } from "../app/adEligibility";
@@ -303,6 +304,11 @@ export function AppShell() {
     document.addEventListener("click", onClickCapture, true);
     return () => document.removeEventListener("click", onClickCapture, true);
   }, [navigate]);
+
+  useEffect(() => subscribeIsolationNavigationClear(() => {
+    leavingRef.current = false;
+    setPageShowTick((tick) => tick + 1);
+  }), []);
 
   useEffect(() => {
     const onPageShow = (event: PageTransitionEvent) => {

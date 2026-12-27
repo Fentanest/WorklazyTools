@@ -654,6 +654,36 @@ test("profile auditor detects names ending in org syllables and titles after 담
   }
 });
 
+test("profile auditor extracts only person names from job titles and label-title-name slots", () => {
+  const withProfile = options({ profile: { name: "이영희" } });
+  assert.equal(isPlausiblePersonName("국장"), false);
+  assert.equal(isPlausiblePersonName("주무관"), false);
+
+  const titleBefore = doc([seg("담당 국장: 강민재")]);
+  const titleBeforeFindings = has(auditEntityProfile(titleBefore, withProfile, false), "P1");
+  assert.deepEqual(titleBeforeFindings.map(item => item.matchedValue), ["강민재"]);
+  assert.deepEqual(extractInventory(titleBefore).names.map(item => item.value), ["강민재"]);
+
+  const titleAfter = doc([seg("담당자: 박정국 주무관")]);
+  const titleAfterFindings = has(auditEntityProfile(titleAfter, withProfile, false), "P1");
+  assert.deepEqual(titleAfterFindings.map(item => item.matchedValue), ["박정국"]);
+  assert.deepEqual(extractInventory(titleAfter).names.map(item => item.value), ["박정국"]);
+});
+
+test("hiddenMineScanner H7 accepts same-host root URL shortening and keeps host or path mismatches", () => {
+  const findingsFor = (visible: string, target: string) => auditHiddenMines(doc([], {
+    links: [{ kind: "url", target, visibleText: visible, zone: "body", location: bi("링크", "Link") }],
+  }), options());
+  assert.equal(has(findingsFor("https://apply.lh.or.kr)", "https://apply.lh.or.kr/lhapply/main.do"), "H7", "critical").length, 0);
+  assert.equal(has(findingsFor("https://apply.lh.or.kr>", "https://apply.lh.or.kr/lhapply/main.do"), "H7", "critical").length, 0);
+  const otherHost = has(findingsFor("https://apply.lh.or.kr)", "https://other.or.kr/lhapply/main.do"), "H7", "critical");
+  assert.equal(otherHost.length, 1);
+  assert.equal(otherHost[0].meta?.mismatch, true);
+  const otherPath = has(findingsFor("https://apply.lh.or.kr/2026", "https://apply.lh.or.kr/2025"), "H7", "critical");
+  assert.equal(otherPath.length, 1);
+  assert.equal(otherPath[0].meta?.mismatch, true);
+});
+
 test("hiddenMineScanner H7 normalizes trailing brackets, punctuation and particles without hiding mismatches", () => {
   const findingsFor = (visible: string, target: string) => auditHiddenMines(doc([], {
     links: [{ kind: "url", target, visibleText: visible, zone: "body", location: bi("링크", "Link") }],
