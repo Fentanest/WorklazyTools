@@ -95,10 +95,10 @@ async function makePdfBuffer() {
 async function installClockOffset(page) {
   await page.addInitScript(() => {
     const realNow = Date.now.bind(Date);
-    const offsetKey = "workdesk-e2e-clock-offset";
+    const offsetKey = "__workdesk_e2e_clock_offset";
     const readOffset = () => {
       try {
-        const raw = sessionStorage.getItem(offsetKey);
+        const raw = localStorage.getItem(offsetKey);
         const value = raw === null ? 0 : Number(raw);
         return Number.isFinite(value) ? value : 0;
       } catch {
@@ -108,7 +108,7 @@ async function installClockOffset(page) {
     Date.now = () => realNow() + readOffset();
     window.__advanceWorkdeskClock = (milliseconds) => {
       try {
-        sessionStorage.setItem(offsetKey, String(readOffset() + milliseconds));
+        localStorage.setItem(offsetKey, String(readOffset() + milliseconds));
       } catch {}
     };
   });
@@ -449,11 +449,13 @@ try {
       await installClockOffset(page);
       await startReportSendToIsolation(page);
       await clearAllFromWorkDesk(page);
+      const before = await page.evaluate(() => Date.now());
       await page.evaluate(() => window.__advanceWorkdeskClock(65_000));
       await page.locator("a.brand-slot").first().click();
       await page.waitForURL(/\/ko\/$/);
       await page.locator(".wl-hero").waitFor();
       await page.waitForLoadState("networkidle");
+      assert.ok(await page.evaluate(start => Date.now() - start, before) >= 65_000);
       assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
       assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
       assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
@@ -471,11 +473,13 @@ try {
       const stepper = await startReportSendToIsolation(page);
       await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
       await stepper.waitFor({ state: "hidden" });
+      const before = await page.evaluate(() => Date.now());
       await page.evaluate(() => window.__advanceWorkdeskClock(960_000));
       await page.locator("a.brand-slot").first().click();
       await page.waitForURL(/\/ko\/$/);
       await page.locator(".wl-hero").waitFor();
       await page.waitForLoadState("networkidle");
+      assert.ok(await page.evaluate(start => Date.now() - start, before) >= 960_000);
       assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
       assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
       assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);

@@ -338,6 +338,7 @@ export function AppShell() {
   const recentToolId = toolIdForPersonalization(normalizedPath);
   useEffect(() => { if (recentToolId) personalization.record(recentToolId); }, [recentToolId]);
   useEffect(() => {
+    routineSessionStore.consumeRoutineIsolationTransferOnBoot(window.location.pathname);
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || (event.key === PERSONALIZATION_KEYS.recent || event.key === PERSONALIZATION_KEYS.favorites)) personalization.refresh();
       if (event.key === null || event.key.startsWith("worklazy:")) workDeskStore.refresh();
