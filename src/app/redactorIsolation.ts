@@ -75,7 +75,6 @@ export function navigateAcrossIsolation(
 ): void {
   const currentLocation = typeof location !== "undefined" ? location : window.location;
   const targetUrl = new URL(href, currentLocation.href);
-  if (isDedicatedWorkspacePath(targetUrl.pathname)) targetUrl.pathname = targetUrl.pathname.replace(/\/?$/, "/");
   isolationNavigationPending = true;
   routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
   currentLocation[mode](targetUrl.href);

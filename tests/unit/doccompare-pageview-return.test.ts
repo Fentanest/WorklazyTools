@@ -430,8 +430,8 @@ test("redactorIsolation tracks pending isolation navigation and classifies isola
   assert.equal(mod.isIsolationNavigationPending(), false);
   mod.navigateAcrossIsolation("https://worklazy.net/ko/tools/document-redactor", "replace");
   assert.equal(mod.isIsolationNavigationPending(), true);
-  assert.deepEqual(transfers, ["/ko/tools/document-redactor/"]);
-  assert.deepEqual(events, ["replace:https://worklazy.net/ko/tools/document-redactor/"]);
+  assert.deepEqual(transfers, ["/ko/tools/document-redactor"]);
+  assert.deepEqual(events, ["replace:https://worklazy.net/ko/tools/document-redactor"]);
 
   assert.equal(mod.crossesIsolationBoundary("/ko/", "/ko/tools/document-redactor/"), true);
   assert.equal(mod.crossesIsolationBoundary("/ko/tools/pre-send-check/", "/ko/tools/text-tools/"), false);
