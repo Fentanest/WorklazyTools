@@ -1,0 +1,358 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import test from "node:test";
+import { chromium } from "playwright";
+import { PDFDocument } from "pdf-lib";
+
+import { createTempOutputDir } from "./helpers/temp-output.mjs";
+import { startRecoveryServer } from "./recovery-server.mjs";
+
+const outputDir = createTempOutputDir({ envVar: "WORKDESK_E2E_OUTPUT", prefix: "worklazy-workdesk-e2e-" });
+const output = outputDir.path;
+const server = await startRecoveryServer({ root: process.env.WORKDESK_DIST || "dist", port: 0 });
+const origin = new URL(server.url).origin;
+const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+const storageKeys = [
+  "worklazy:work-profile",
+  "worklazy:tool-presets",
+  "worklazy:routines",
+  "worklazy:retention-dismissed",
+  "worklazy:utility-stats",
+];
+const validPresetToken = "v1.pre-send-check.378D7Q";
+
+async function setup({ seed = {}, cls = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 940 }, reducedMotion: "reduce", acceptDownloads: true });
+  await context.addInitScript(({ seedValues, originValue, clsEnabled }) => {
+    if (location.origin !== originValue) return;
+    if (!sessionStorage.getItem("workdesk-e2e-seeded")) {
+      for (const [key, value] of Object.entries(seedValues)) localStorage.setItem(key, value);
+      sessionStorage.setItem("workdesk-e2e-seeded", "1");
+    }
+    if (clsEnabled) {
+      window.__clsShifts = [];
+      window.__summaryGeometry = [];
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) window.__clsShifts.push({ value: entry.value, hadRecentInput: entry.hadRecentInput });
+      }).observe({ type: "layout-shift", buffered: true });
+      let sampling = false;
+      new MutationObserver(() => {
+        const panel = document.querySelector('[data-testid="home-workdesk-summary"]');
+        if (!panel || sampling) return;
+        sampling = true;
+        const frame = () => {
+          const rect = panel.getBoundingClientRect();
+          const enter = panel.closest(".page-enter");
+          const transform = enter ? getComputedStyle(enter).transform : "none";
+          const translateY = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+          window.__summaryGeometry.push({ y: rect.y + scrollY - translateY, height: rect.height });
+          if (window.__summaryGeometry.length < 12) requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }).observe(document, { childList: true, subtree: true });
+    }
+  }, { seedValues: seed, originValue: origin, clsEnabled: cls });
+  const external = [];
+  const errors = [];
+  await context.route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue();
+    external.push(route.request().url());
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(30_000);
+  page.on("pageerror", error => errors.push(error.message));
+  return { context, page, external, errors };
+}
+
+function assertClean({ external, errors }) {
+  assert.deepEqual(external, []);
+  assert.deepEqual(errors, []);
+}
+
+async function openDrawer(page) {
+  await page.getByTestId("topbar-workdesk-button").click();
+  const drawer = page.locator('[data-slot="sheet-content"]');
+  await drawer.waitFor({ state: "visible" });
+  return drawer;
+}
+
+async function closeDrawer(page) {
+  await page.locator('[data-slot="sheet-close"]').click();
+  await page.locator('[data-slot="sheet-content"]').waitFor({ state: "hidden" });
+}
+
+async function selectDrawerTab(drawer, name) {
+  await drawer.getByRole("tab", { name, exact: true }).click();
+}
+
+async function makePdfBuffer() {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([300, 400]);
+  return Buffer.from(await pdf.save());
+}
+
+try {
+  await test("1. 내 업무 프로필 저장 → 4대 도구 비파괴 연동(미저장 기본값 불변 포함)", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      const pdfFixture = await makePdfBuffer();
+      await page.goto(`${server.url}/ko/tools/work-calculator/`, { waitUntil: "networkidle" });
+      assert.equal(await page.locator(".work-extra summary").innerText(), "추가 휴일 0개");
+      await page.getByTestId("work-mode").getByRole("button", { name: "연차 계산", exact: true }).click();
+      const defaultHire = await page.locator("#work-hire").inputValue();
+      assert.match(defaultHire, /^\d{4}-\d{2}-\d{2}$/);
+      assert.notEqual(defaultHire, "2022-03-02");
+
+      await page.goto(`${server.url}/ko/tools/timezone-calculator/`, { waitUntil: "networkidle" });
+      assert.equal(await page.getByTestId("timezone-base-city").inputValue(), "seoul");
+      assert.deepEqual(await page.locator('[data-testid="timezone-world-clocks"] [data-city-id]').evaluateAll(nodes => nodes.map(node => node.dataset.cityId)), ["seoul", "new-york", "london", "tokyo"]);
+
+      await page.goto(`${server.url}/ko/tools/pdf-editor/finish`, { waitUntil: "networkidle" });
+      await page.locator('[data-testid="pdf-finish-ready"] input[type="file"]').setInputFiles({ name: "profile-before.pdf", mimeType: "application/pdf", buffer: pdfFixture });
+      await page.locator('[data-finish-tab="header-footer"]').click();
+      await page.getByTestId("pdf-finish-profile-chips").waitFor({ state: "hidden" });
+      assert.equal(await page.getByTestId("pdf-finish-profile-chips").count(), 0);
+
+      const drawer = await openDrawer(page);
+      await drawer.getByLabel("이름", { exact: true }).fill("김철수");
+      await drawer.getByLabel("부서", { exact: true }).fill("기획팀");
+      await drawer.getByLabel("회사·기관", { exact: true }).fill("워즈레이지");
+      await drawer.getByLabel("워터마크 문구", { exact: true }).fill("내부용 문서");
+      await drawer.getByLabel("입사일", { exact: true }).fill("2022-03-02");
+      const holidayInput = drawer.getByLabel("휴일 추가", { exact: true });
+      await holidayInput.fill("2026-08-14");
+      await holidayInput.locator("..").getByRole("button").click();
+      await drawer.locator("label", { hasText: "기본 도시" }).locator("select").selectOption("seoul");
+      const frequentCityInput = drawer.getByLabel("자주 쓰는 도시 추가", { exact: true });
+      await frequentCityInput.selectOption("new-york");
+      await frequentCityInput.locator("..").getByRole("button").click();
+      await drawer.getByRole("button", { name: "저장", exact: true }).click();
+      await drawer.getByText("프로필을 저장했습니다.", { exact: true }).waitFor();
+      const savedProfile = JSON.parse(await page.evaluate(key => localStorage.getItem(key), "worklazy:work-profile"));
+      assert.equal(savedProfile.hireDate, "2022-03-02");
+      assert.deepEqual(savedProfile.companyHolidays, ["2026-08-14"]);
+      assert.equal(savedProfile.homeCityId, "seoul");
+      assert.deepEqual(savedProfile.frequentCityIds, ["new-york"]);
+      await closeDrawer(page);
+
+      await page.goto(`${server.url}/ko/tools/pre-send-check/`, { waitUntil: "networkidle" });
+      await page.getByText("기준일", { exact: false }).first().waitFor();
+      assert.match(await page.locator("body").innerText(), /내 프로필 사용/);
+
+      await page.goto(`${server.url}/ko/tools/work-calculator/`, { waitUntil: "networkidle" });
+      await page.getByTestId("work-mode").getByRole("button", { name: "연차 계산", exact: true }).click();
+      assert.equal(await page.locator("#work-hire").inputValue(), "2022-03-02");
+      await page.getByTestId("work-mode").getByRole("button", { name: "영업일 계산", exact: true }).click();
+      await page.getByText("추가 휴일 1개", { exact: true }).waitFor();
+      await page.locator(".work-extra summary").click();
+      assert.equal(await page.locator(".work-holiday-chips time").first().innerText(), "2026-08-14");
+
+      await page.goto(`${server.url}/ko/tools/timezone-calculator/`, { waitUntil: "networkidle" });
+      assert.equal(await page.getByTestId("timezone-base-city").inputValue(), "seoul");
+      assert.deepEqual(await page.locator('[data-testid="timezone-world-clocks"] [data-city-id]').evaluateAll(nodes => nodes.map(node => node.dataset.cityId)), ["seoul", "new-york"]);
+
+      await page.goto(`${server.url}/ko/tools/pdf-editor/finish`, { waitUntil: "networkidle" });
+      await page.locator('[data-testid="pdf-finish-ready"] input[type="file"]').setInputFiles({ name: "profile-after.pdf", mimeType: "application/pdf", buffer: pdfFixture });
+      await page.locator('[data-finish-tab="header-footer"]').click();
+      const chips = page.getByTestId("pdf-finish-profile-chips");
+      await chips.waitFor({ state: "visible" });
+      assert.equal(await chips.getByTestId("pdf-finish-profile-chip-name").innerText(), "김철수");
+      assert.equal(await chips.getByTestId("pdf-finish-profile-chip-department").innerText(), "기획팀");
+      assert.equal(await chips.getByTestId("pdf-finish-profile-chip-company").innerText(), "워즈레이지");
+      assert.equal(await chips.getByTestId("pdf-finish-profile-chip-watermarkText").innerText(), "내부용 문서");
+      await chips.getByTestId("pdf-finish-profile-chip-watermarkText").click();
+      assert.ok((await page.getByTestId("pdf-finish-template").inputValue()).includes("내부용 문서"));
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("2. PostActionRetentionBar 조건부 노출·그만 보기/복원·즐겨찾기 고정", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/tools/excel-merger/`, { waitUntil: "networkidle" });
+      await page.getByTestId("excel-merger-page").waitFor();
+      assert.equal(await page.getByTestId("post-action-retention-bar").count(), 0);
+      await page.locator('[data-testid="excel-merger-page"] input[type="file"]').setInputFiles([
+        { name: "first.csv", mimeType: "text/csv", buffer: Buffer.from("name,value\nkim,1\n") },
+        { name: "second.csv", mimeType: "text/csv", buffer: Buffer.from("name,value\nlee,2\n") },
+      ]);
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="excel-file-item"]').length === 2);
+      const mergeButton = page.locator('[data-testid="excel-merge-summary"] [data-ui-component="primary-button"]');
+      await page.waitForFunction(() => {
+        const button = document.querySelector('[data-testid="excel-merge-summary"] [data-ui-component="primary-button"]');
+        return button instanceof HTMLButtonElement && !button.disabled;
+      });
+      await mergeButton.click();
+      const bar = page.getByTestId("post-action-retention-bar");
+      await bar.waitFor({ state: "visible" });
+      assert.equal(await bar.count(), 1);
+      assert.equal(await page.getByTestId("excel-cleaner-handoff").count(), 1);
+      await bar.getByRole("button", { name: "이 도구에서 그만 보기", exact: true }).click();
+      await bar.waitFor({ state: "hidden" });
+      assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), "worklazy:retention-dismissed")).toolIds, ["excel-merger"]);
+
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "저장 항목");
+      await drawer.getByRole("button", { name: "복원", exact: true }).click();
+      await bar.waitFor({ state: "visible" });
+      assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), "worklazy:retention-dismissed")).toolIds, []);
+      await closeDrawer(page);
+
+      await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "networkidle" });
+      await page.getByTestId("text-tools-output").fill("검증용 결과 텍스트");
+      await page.getByRole("button", { name: "TXT 저장", exact: true }).click();
+      const textBar = page.getByTestId("post-action-retention-bar");
+      await textBar.waitFor({ state: "visible" });
+      await textBar.getByRole("button", { name: "★ 이 도구 고정", exact: true }).click();
+      assert.equal(await textBar.getByRole("button", { name: "★ 고정됨", exact: true }).getAttribute("aria-pressed"), "true");
+      assert.deepEqual(JSON.parse(await page.evaluate(key => localStorage.getItem(key), "worklazy:favorite-tools")), ["text-tools"]);
+      const stats = JSON.parse(await page.evaluate(key => localStorage.getItem(key), "worklazy:utility-stats"));
+      assert.ok(stats.completedRuns >= 2);
+      const toolDrawer = await openDrawer(page);
+      await toolDrawer.getByTestId("workdesk-pin-current-tool").getByRole("button", { name: "★ 고정됨", exact: true }).waitFor();
+      await closeDrawer(page);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3. 업무 루틴 스텝퍼 시작 · 단계 전환 · 끝내기", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      const stepper = page.getByTestId("routine-stepper-bar");
+      await stepper.waitFor({ state: "visible" });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 0 });
+      const firstStep = stepper.locator('button[aria-current="step"]');
+      assert.match(await firstStep.innerText(), /^1\./);
+
+      await stepper.getByRole("button", { name: /^2\./ }).click();
+      await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+      await stepper.waitFor({ state: "visible" });
+      await page.waitForFunction(() => document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("2."));
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 1 });
+
+      await stepper.getByRole("button", { name: /^3\./ }).click();
+      await page.waitForURL(/\/ko\/tools\/pdf-editor\/finish\/?$/);
+      await stepper.waitFor({ state: "visible" });
+      await page.waitForFunction(() => document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("3."));
+      assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^3\./);
+      assert.equal(await stepper.getByText("직접 여는 단계", { exact: true }).count(), 1);
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 2 });
+
+      await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
+      await stepper.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("4. 규칙 공유 링크 쿼리 즉시 제거 · 깨진 코드 폴백 · 혼합 쿼리 보존", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/tools/pre-send-check/?preset=${validPresetToken}`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => window.location.search === "");
+      await page.getByText("공유한 규칙 설정을 적용했습니다.", { exact: true }).waitFor();
+      assert.equal(await page.getByText("공유 규칙 링크가 올바르지 않아 기본 규칙을 적용했습니다.", { exact: true }).count(), 0);
+
+      await page.goto(`${server.url}/ko/tools/pre-send-check/?preset=v1.pre-send-check.invalid!!`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => window.location.search === "");
+      await page.getByText("공유 규칙 링크가 올바르지 않아 기본 규칙을 적용했습니다.", { exact: true }).waitFor();
+      assert.equal(await page.getByText("공유한 규칙 설정을 적용했습니다.", { exact: true }).count(), 0);
+
+      const mixed = `?preset=${validPresetToken}&file=secret-test.hwpx`;
+      await page.goto(`${server.url}/ko/tools/pre-send-check/${mixed}`, { waitUntil: "networkidle" });
+      await page.getByText("기준일", { exact: false }).first().waitFor();
+      assert.equal(await page.evaluate(() => window.location.search), mixed);
+      assert.equal(await page.getByText("공유한 규칙 설정을 적용했습니다.", { exact: true }).count(), 0);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("5. 홈 재방문자 「내 작업대」 요약(CLS 0 · 카운터 · 첫 방문자 미표시)", async () => {
+    const { context, page, external, errors } = await setup({ cls: true });
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      await page.locator(".wl-hero").waitFor();
+      assert.equal(await page.getByTestId("home-personalization").count(), 0);
+      assert.equal(await page.getByTestId("home-workdesk-summary").count(), 0);
+
+      await page.evaluate(() => {
+        localStorage.setItem("worklazy:utility-stats", JSON.stringify({ v: 1, completedRuns: 3, preflightChecks: 0, issuesCaught: 0, metadataScrubbed: 0, updatedAt: Date.now() }));
+        localStorage.setItem("worklazy:work-profile", JSON.stringify({ v: 1, name: "김철수", department: "기획팀", updatedAt: Date.now() }));
+      });
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const summary = page.getByTestId("home-workdesk-summary");
+      await summary.waitFor({ state: "visible" });
+      assert.ok((await summary.innerText()).includes("이 브라우저에서 마친 작업 3건"));
+      assert.equal(await summary.locator("[data-favorite-tool]").count(), 0);
+      await page.waitForFunction(() => window.__summaryGeometry.length >= 12);
+      const geometry = await page.evaluate(() => ({ frames: window.__summaryGeometry, shifts: window.__clsShifts }));
+      assert.equal(geometry.frames.length, 12);
+      assert.equal(geometry.shifts.filter(shift => !shift.hadRecentInput).reduce((total, shift) => total + shift.value, 0), 0, JSON.stringify(geometry.shifts));
+      assert.ok(geometry.frames.every(frame => Math.abs(frame.y - geometry.frames[0].y) < 1 && Math.abs(frame.height - geometry.frames[0].height) < 1), JSON.stringify(geometry.frames));
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("6. JSON 백업 내보내기 · 미리보기 후 복원 · 개인정보 화면 모두 지우기", async () => {
+    const seedProfile = { v: 1, name: "김철수", department: "기획팀", watermarkText: "내부용 문서", hireDate: "2022-03-02", updatedAt: 1 };
+    const seedStats = { v: 1, completedRuns: 4, preflightChecks: 0, issuesCaught: 0, metadataScrubbed: 0, updatedAt: 1 };
+    const { context, page, external, errors } = await setup({ seed: { "worklazy:work-profile": JSON.stringify(seedProfile), "worklazy:utility-stats": JSON.stringify(seedStats) } });
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "백업");
+      const downloadPromise = page.waitForEvent("download");
+      await drawer.getByRole("button", { name: "JSON 내려받기", exact: true }).click();
+      const download = await downloadPromise;
+      const backupPath = `${output}/workdesk-backup.json`;
+      await download.saveAs(backupPath);
+      const backup = JSON.parse(await fs.readFile(backupPath, "utf8"));
+      assert.equal(backup.v, 1);
+      assert.equal(backup.profile.name, "김철수");
+      assert.equal(backup.utilityStats.completedRuns, 4);
+
+      await drawer.getByRole("button", { name: "이 브라우저에 저장한 내 정보 모두 지우기", exact: true }).click();
+      const confirm = page.getByTestId("confirmation-dialog");
+      await confirm.waitFor({ state: "visible" });
+      await confirm.getByRole("button", { name: "모두 지우기", exact: true }).click();
+      assert.deepEqual(await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys), storageKeys.map(() => null));
+
+      await drawer.locator('input[type="file"]').setInputFiles(backupPath);
+      await drawer.getByText("백업 미리보기", { exact: true }).waitFor();
+      assert.equal(await drawer.getByText("프로필 항목: 4개", { exact: true }).count(), 1);
+      await drawer.getByRole("button", { name: "복원 적용", exact: true }).click();
+      await drawer.getByText("백업을 복원했습니다.", { exact: true }).waitFor();
+      assert.equal(JSON.parse(await page.evaluate(key => localStorage.getItem(key), "worklazy:work-profile")).name, "김철수");
+      await closeDrawer(page);
+
+      await page.goto(`${server.url}/ko/privacy/`, { waitUntil: "networkidle" });
+      await page.getByTestId("privacy-work-desk").getByRole("button", { name: "내 작업대·프로필 저장 정보 모두 지우기", exact: true }).click();
+      await page.getByTestId("privacy-work-desk").getByRole("status").waitFor();
+      assert.deepEqual(await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys), storageKeys.map(() => null));
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+} finally {
+  await browser.close();
+  await server.close();
+  await outputDir.cleanup();
+}
