@@ -8,6 +8,7 @@ import Sortable from "sortablejs";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { UtilityInput, UtilityNotice } from "../../components/UtilitySurface";
 import { FileDropZone, FileList, PrimaryButton, SectionCard, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -123,6 +124,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const selectionAnchorsRef = useRef(new Map<string, string>());
   const operation = useOperationProgress();
   const download = useDownloadResult();
+  const [resultFile, setResultFile] = useState<File>();
   const locked = inspecting || operation.status === "running";
 
   // Invalidation: any input/page/output edit discards the
@@ -133,6 +135,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   // an adopted parent slot (stale-Blob guard).
   const invalidateResult = useCallback(() => {
     download.clearResult();
+    setResultFile(undefined);
     onResultInvalidated();
   }, [download, onResultInvalidated]);
 
@@ -231,6 +234,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     // post-mount applies go through the dirty-confirm path instead), so no
     // parent notification here — an adopted slot must survive the mount.
     download.clearResult();
+    setResultFile(undefined);
     setError("");
     setOutputMode(next?.outputMode ?? "merged");
     if (next?.outputMode === "ranges") setMovePageIds(new Set());
@@ -553,8 +557,10 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
           : await mergePdfPages(sourceFiles, selectedPages.map(toPagePlan), archiveName, update, language, { watermarkText, pageNumbers }, controller.signal);
         if (controller.signal.aborted) return;
         download.makeResult(output);
+        const resultBlob = new Blob([output.buffer], { type: output.mimeType });
+        setResultFile(singleFileOutput ? new File([resultBlob], output.fileName, { type: output.mimeType }) : undefined);
         // The parent keeps the original PDF Blob for the finish handoff.
-        onResultProduced({ blob: new Blob([output.buffer], { type: output.mimeType }), name: output.fileName, outputMode });
+        onResultProduced({ blob: resultBlob, name: output.fileName, outputMode });
         operation.succeed(featureMessage(language, "pdf.messages.PdfOrganizePanel.createdOnePdfFromSelectedPages", { p0: selectedPages.length }));
         return;
       }
@@ -574,7 +580,9 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
       const output = await exportPdfGroups(sourceFiles, groups, archiveName, update, language, { watermarkText, pageNumbers }, controller.signal);
       if (controller.signal.aborted) return;
       download.makeResult(output);
-      onResultProduced({ blob: new Blob([output.buffer], { type: output.mimeType }), name: output.fileName, outputMode });
+      const resultBlob = new Blob([output.buffer], { type: output.mimeType });
+      setResultFile(singleFileOutput ? new File([resultBlob], output.fileName, { type: output.mimeType }) : undefined);
+      onResultProduced({ blob: resultBlob, name: output.fileName, outputMode });
       operation.succeed(featureMessage(language, "pdf.messages.PdfOrganizePanel.createdPdfsAndPackedThemIntoAZip", { p0: groups.length }));
     } catch (reason) {
       if (controller.signal.aborted) return;
@@ -1170,6 +1178,12 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                   ) : (
                     <p className="mt-2 text-xs leading-relaxed text-muted-foreground" role="note">{featureMessage(language, "pdf.messages.PdfOrganizePanel.multiFileHandoffBlocked")}</p>
                   )}
+                  <PostActionRetentionBar
+                    toolId="pdf-editor"
+                    completedKey={download.result.url}
+                    outputFiles={resultFile ? [resultFile] : undefined}
+                    omitReceivers={["pdf-to-document", "pdf-to-image", "pdf-finish"]}
+                  />
                 </div>}
               </div>
             </Card>

@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { FileShareButton } from "../../components/FileShareButton";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { FileDropZone, PageHeader, PrimaryButton, formatBytes } from "../../components/ui";
 import { Button, buttonVariants } from "../../components/ui/button";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -444,6 +445,13 @@ export function ImagePrivacyPage() {
       </div>
       <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-green-500/10 p-3 text-green-700 dark:text-green-300" data-testid="image-privacy-result"><ShieldCheck className="shrink-0" size={22} /><div><strong className="text-sm text-foreground">{t(result.allLossless ? "imagePrivacy.cleanTitle" : "imagePrivacy.transcodedTitle")}</strong><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t(result.allLossless ? "imagePrivacy.cleanDescription" : "imagePrivacy.transcodedDescription")}</p></div></div>
       <div className="mt-3 flex flex-wrap items-stretch gap-2"><a className={buttonVariants({ size: "lg", className: "h-10 flex-1 basis-[260px] rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90" })} href={result.url} download={result.fileName}><Download size={17} /> {result.items.length > 1 ? t("imagePrivacy.downloadZip") : t("imagePrivacy.download")}</a>{result.items.length === 1 && <FileShareButton shadcn className="rounded-xl font-bold" url={result.url} fileName={result.fileName} mimeType={result.mimeType} />}</div>
+      <PostActionRetentionBar
+        toolId="image-privacy"
+        completedKey={result.url}
+        statsDelta={{ completedRuns: 1, metadataScrubbed: result.items.length }}
+        outputFiles={result.cleanedFiles}
+        omitReceivers={["image-edit", "image-batch", "document-redactor"]}
+      />
     </UtilitySectionCard>}
     <ToolGuideWrapper slug="imagePrivacy" />
   </div></UtilityPage>;

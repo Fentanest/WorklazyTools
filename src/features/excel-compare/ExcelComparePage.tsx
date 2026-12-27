@@ -12,6 +12,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySelect } from "../../components/UtilitySurface";
 import { PageHeader, PrimaryButton, ToggleRow, formatBytes } from "../../components/ui";
@@ -384,6 +385,7 @@ export function ExcelComparePage() {
     {completed.some((item) => item.result.warnings.includes("STRING_DATE_PARSE_FAILED")) && <UtilityNotice className="mt-3">{t("features:excelCompare.reason.STRING_DATE_PARSE_FAILED" as never)}</UtilityNotice>}
     {completed.map((item) => <ComparisonGrid key={item.pairId} result={item.result} statuses={statuses} search={search} t={translate} />)}
     {duplicateCount> 0 && <UtilityNotice className="mt-3" data-testid="excel-duplicate-guidance"><span><strong className="block">{t("features:excelCompare.results.duplicateCount", { count: duplicateCount })}</strong><span className="mt-1 block text-sm">{t("features:excelCompare.results.duplicateGuidance")}</span></span></UtilityNotice>}
+    {completed.length > 0 && <PostActionRetentionBar toolId="excel-compare" completedKey={completed.map((item) => `${item.pairId}:${item.result.runId}`).join("|")} icsReminder={{ toolPath: "/tools/excel-compare", defaultFrequency: "monthly" }} />}
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
      <div className="flex flex-wrap gap-1.5" data-testid="excel-status-filters" role="group" aria-label={t("features:excelCompare.results.filters")}>
       {STATUSES.map((status) => { const selected = statuses.has(status); return <Button type="button" size="sm" variant="outline" data-status={status} aria-pressed={selected} className={`rounded-full ${selected ? "border-primary/60 bg-primary/10 text-foreground dark:border-primary/60" : "border-dashed text-muted-foreground"}`} key={status} onClick={() => toggleStatus(status)}><span className={`size-2 rounded-full ${STATUS_DOT_CLASSES[status]}`} />{t(`features:excelCompare.status.${status}` as never)}</Button>; })}

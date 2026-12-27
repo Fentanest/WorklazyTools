@@ -8,6 +8,7 @@ import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { useMemoryHandoff } from "../../components/AppShell";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { OperationProgress } from "../../components/OperationProgress";
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityInput, UtilityNotice, UtilityPage } from "../../components/UtilitySurface";
 import { FileDropZone, FileList, PageHeader, PrimaryButton, SectionCard } from "../../components/ui";
@@ -262,6 +263,7 @@ export function DocumentMarkdownPage() {
       </label>
       {url && <Button render={<a data-testid="markdown-download" href={url} download={createSafeFileName(outputName || "document") + ".md"} onClick={() => setSaved(true)} />}><Download size={16} />{L("Markdown 다운로드", "Download Markdown")}</Button>}
     </SectionCard>}
+    {markdown && url && <PostActionRetentionBar toolId="document-markdown" completedKey={url} omitReceivers={["text-tools-text", "text-compare-text"]} />}
     </>}
     </div>
     <ToolGuideWrapper slug="documentMarkdown" />
