@@ -10,6 +10,6 @@ export async function openInIsolatedTool(receiverId: IsolatedReceiverId, files: 
   opening = true;
   try {
     await replacePendingPersistentHandoff({ receiverId, entryPath: definition.path, files });
-    navigateAcrossIsolation(documentPath, "assign");
+    navigateAcrossIsolation(documentPath, "assign", { skipBeforeUnload: true });
   } finally { opening = false; }
 }

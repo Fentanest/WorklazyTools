@@ -19,8 +19,30 @@ function isDedicatedWorkspaceDocument() {
 }
 
 let isolationNavigationPending = false;
+let isolationNavigationConfirmed = false;
+let pendingPageHideCleanup: (() => void) | null = null;
+
 export function isIsolationNavigationPending(): boolean {
   return isolationNavigationPending;
+}
+
+export function isIsolationNavigationConfirmed(): boolean {
+  return isolationNavigationConfirmed;
+}
+
+export function clearIsolationNavigationState(): void {
+  isolationNavigationPending = false;
+  isolationNavigationConfirmed = false;
+  if (pendingPageHideCleanup) {
+    pendingPageHideCleanup();
+    pendingPageHideCleanup = null;
+  }
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("pageshow", () => {
+    clearIsolationNavigationState();
+  });
 }
 
 export function crossesIsolationBoundary(
@@ -72,11 +94,29 @@ export function subscribeIsolatedBackHandler(listener: () => void): () => void {
 export function navigateAcrossIsolation(
   href: string,
   mode: "assign" | "replace" = "assign",
+  options?: { skipBeforeUnload?: boolean },
 ): void {
   const currentLocation = typeof location !== "undefined" ? location : window.location;
   const targetUrl = new URL(href, currentLocation.href);
+  const confirmed = Boolean(options?.skipBeforeUnload);
+  clearIsolationNavigationState();
   isolationNavigationPending = true;
-  routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
+  isolationNavigationConfirmed = confirmed;
+  if (confirmed) {
+    routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
+  } else if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    const onPageHide = () => {
+      window.removeEventListener("pagehide", onPageHide);
+      pendingPageHideCleanup = null;
+      routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
+    };
+    pendingPageHideCleanup = () => {
+      window.removeEventListener("pagehide", onPageHide);
+    };
+    window.addEventListener("pagehide", onPageHide, { once: true });
+  } else {
+    routineSessionStore.prepareIsolationTransfer(targetUrl.pathname);
+  }
   currentLocation[mode](targetUrl.href);
 }
 
@@ -97,7 +137,7 @@ export function installRedactorNavigation() {
       return;
     }
     if (hasUnsavedWork()) return;
-    event.preventDefault(); event.stopImmediatePropagation(); navigateAcrossIsolation(target.href, "assign");
+    event.preventDefault(); event.stopImmediatePropagation(); navigateAcrossIsolation(target.href, "assign", { skipBeforeUnload: true });
   }, true);
   window.addEventListener('pageshow', event => {
     if (event.persisted && isRedactorDocument()) {

@@ -177,7 +177,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
         onOpenChange(false);
         trackToolOpen(toolId, "workdesk", language);
         if (isolationMode) {
-          navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+          navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
           return;
         }
         navigate(targetPath);
@@ -470,7 +470,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
                           onOpenChange(false);
                           trackToolOpen(step.toolId, "workdesk", language);
                           if (isolationMode) {
-                            navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+                            navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
                             return;
                           }
                           navigate(targetPath);

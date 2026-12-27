@@ -52,7 +52,7 @@ export function RoutineStepperBar() {
                   routineSessionStore.advanceRoutineStep(index);
                   trackToolOpen(step.toolId, "routine", language);
                   if (isolationMode) {
-                    navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+                    navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
                     return;
                   }
                   navigate(targetPath);

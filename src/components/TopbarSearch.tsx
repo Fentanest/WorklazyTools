@@ -126,7 +126,7 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
     onGuardedNavigate(to, (isolationMode) => {
       trackToolOpen("topbar-search", "topbar", language);
       if (isolationMode) {
-        navigateAcrossIsolation(withSiteBasePath(to, import.meta.env.BASE_URL), isolationMode);
+        navigateAcrossIsolation(withSiteBasePath(to, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
         return;
       }
       navigate(to, { state: { worklazySearchQuery: query.trim() } });
@@ -149,7 +149,7 @@ export function TopbarSearch({ id, onGuardedNavigate }: { id?: string; onGuarded
     onGuardedNavigate(tool.path, (isolationMode) => {
       trackToolOpen(tool.id, "topbar", language);
       if (isolationMode) {
-        navigateAcrossIsolation(withSiteBasePath(tool.path, import.meta.env.BASE_URL), isolationMode);
+        navigateAcrossIsolation(withSiteBasePath(tool.path, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
         return;
       }
       navigate(tool.path);

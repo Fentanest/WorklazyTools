@@ -337,10 +337,10 @@ export function ExcelMergerPage() {
     if (requiresNavigation) {
       if (entries.length > 0 && !window.confirm(t("excel.xlsPreserve.switchConfirm"))) return;
       if (!next.formulas && !next.formatting) {
-        navigateAcrossIsolation(withSiteBasePath(standardPath, import.meta.env.BASE_URL), "assign");
+        navigateAcrossIsolation(withSiteBasePath(standardPath, import.meta.env.BASE_URL), "assign", { skipBeforeUnload: true });
         return;
       }
-      navigateAcrossIsolation(createPreserveUrl(preservePath, next), "assign");
+      navigateAcrossIsolation(createPreserveUrl(preservePath, next), "assign", { skipBeforeUnload: true });
       return;
     }
     setXlsFormulas(next.formulas);

@@ -82,7 +82,7 @@ export function HomePage() {
       else routineSessionStore.startRoutine(routine.id, 0);
       trackToolOpen(step.toolId, "workdesk", language);
       if (isolationMode) {
-        navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+        navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
         return;
       }
       navigate(targetPath);

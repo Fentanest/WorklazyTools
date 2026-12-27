@@ -11,6 +11,6 @@ export async function openInOfficeEditor(file: File, appDocumentPath: string): P
   opening = true;
   try {
     await stagePendingOfficeFile(file);
-    navigateAcrossIsolation(appDocumentPath, "assign");
+    navigateAcrossIsolation(appDocumentPath, "assign", { skipBeforeUnload: true });
   } finally { opening = false; }
 }

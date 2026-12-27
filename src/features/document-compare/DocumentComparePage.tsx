@@ -61,7 +61,7 @@ export function DocumentComparePage() {
       const staged = await stageDocumentHandoff("document-compare", destination, snapshot, () =>
         window.location.href === source && latestSession.current.results.some(item => item.originalBeforeUrl === pair.originalBeforeUrl));
       if (!staged) throw new Error("Comparison changed during transfer");
-      navigateWithDocumentHandoff("document-compare", () => navigateAcrossIsolation(destination, "assign"));
+      navigateWithDocumentHandoff("document-compare", () => navigateAcrossIsolation(destination, "assign", { skipBeforeUnload: true }));
     } catch {
       setError(L("비교 결과를 임시 보관하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 결과를 다시 열어 주세요.",
         "The comparison could not be held in this browser. Check site storage and open the result again."));

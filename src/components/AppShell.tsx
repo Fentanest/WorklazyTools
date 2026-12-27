@@ -7,9 +7,11 @@ import { revealShellFocus, revealShellTab } from "../app/shellFocus";
 import { GUIDE_FRAGMENT } from "../app/guideFragment";
 import { FileDropProvider } from "./FileDropProvider";
 import {
+  clearIsolationNavigationState,
   crossesIsolationBoundary,
   hasIsolatedBackHandler,
   invokeIsolatedBackHandler,
+  isIsolationNavigationConfirmed,
   isIsolationNavigationPending,
   isRedactorDocument,
   isRedactorPath,
@@ -143,6 +145,7 @@ export function AppShell() {
   // links, mobile tabs/sheet, home/tool cards, and in-body links because all
   // of them render plain anchors.
   const [, setGuardTick] = useState(0);
+  const [pageShowTick, setPageShowTick] = useState(0);
   useEffect(() => subscribeUnsavedWork(() => setGuardTick((tick) => tick + 1)), []);
   const unsavedActive = hasUnsavedWork();
   const [hasIsolatedBack, setHasIsolatedBack] = useState(() => hasIsolatedBackHandler());
@@ -249,11 +252,13 @@ export function AppShell() {
   const requestGuardedNavigate = useCallback((to: string, perform: GuardedPerform) => {
     const resolved = resolveSameOriginRoute(to, window.location.href, import.meta.env.BASE_URL);
     const crosses = Boolean(import.meta.env.PROD && resolved && crossesIsolationBoundary(window.location.pathname, resolved.target.pathname));
+    const needsGuard = Boolean(resolved) && hasUnsavedWork() && (
+      (crosses && resolved!.targetStripped === resolved!.currentStripped)
+      || (resolved!.targetStripped !== resolved!.currentStripped && isGuardedTarget(resolved!.targetStripped))
+    );
     if (perform.length > 0) {
       const run = () => runGuardedPerform(() => perform(crosses ? "assign" : undefined));
-      if (!resolved) { run(); return; }
-      const { targetStripped, currentStripped } = resolved;
-      if (targetStripped === currentStripped || !hasUnsavedWork() || !isGuardedTarget(targetStripped)) { run(); return; }
+      if (!resolved || !needsGuard) { run(); return; }
       pendingDirectIsolationRef.current = crosses;
       pendingActionRef.current = (mode) => runGuardedPerform(() => perform(crosses ? (mode ?? "assign") : undefined));
       pendingIsBackRef.current = false;
@@ -261,9 +266,7 @@ export function AppShell() {
       return;
     }
     const run = () => runGuardedPerform(() => perform());
-    if (!resolved) { run(); return; }
-    const { targetStripped, currentStripped } = resolved;
-    if (targetStripped === currentStripped || !hasUnsavedWork() || !isGuardedTarget(targetStripped)) { run(); return; }
+    if (!resolved || !needsGuard) { run(); return; }
     pendingDirectIsolationRef.current = false;
     pendingActionRef.current = run;
     pendingIsBackRef.current = false;
@@ -289,7 +292,7 @@ export function AppShell() {
       const crosses = Boolean(import.meta.env.PROD && crossesIsolationBoundary(window.location.pathname, resolved.target.pathname));
       if (crosses) {
         pendingDirectIsolationRef.current = true;
-        pendingActionRef.current = (mode) => navigateAcrossIsolation(resolved.target.href, mode ?? "assign");
+        pendingActionRef.current = (mode) => navigateAcrossIsolation(resolved.target.href, mode ?? "assign", { skipBeforeUnload: true });
       } else {
         pendingDirectIsolationRef.current = false;
         pendingActionRef.current = () => navigate(destination);
@@ -302,9 +305,25 @@ export function AppShell() {
   }, [navigate]);
 
   useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      clearIsolationNavigationState();
+      if (!event.persisted) return;
+      leavingRef.current = false;
+      guardEntryRef.current = false;
+      guardKeyRef.current = null;
+      guardIdxRef.current = null;
+      skipPopRef.current = false;
+      leaveAfterPopRef.current = null;
+      setPageShowTick((tick) => tick + 1);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
+  useEffect(() => {
     if (!unsavedActive) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (isIsolationNavigationPending()) return;
+      if (isIsolationNavigationConfirmed()) return;
       // Recovery can clear the registry before React removes this listener.
       if (hasUnsavedWork(takeTransferredDocumentOwner())) event.preventDefault();
     };
@@ -337,7 +356,7 @@ export function AppShell() {
       skipPopRef.current = true;
       window.history.back();
     }
-  }, [backSentinelActive, guardOpen, location.key]);
+  }, [backSentinelActive, guardOpen, location.key, pageShowTick]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -387,7 +406,7 @@ export function AppShell() {
   const redactorDocument = isRedactorDocument();
   useEffect(() => {
     if (!import.meta.env.PROD || redactorActive === redactorDocument) return;
-    navigateAcrossIsolation(window.location.href, "replace");
+    navigateAcrossIsolation(window.location.href, "replace", { skipBeforeUnload: !hasUnsavedWork() });
   }, [redactorActive, redactorDocument]);
   const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
     || normalizedPath === "/tools/pdf-converter/document-to-pdf"
@@ -610,11 +629,11 @@ function OfficeIsolationBoundary({ active, isolationDocument }: { active: boolea
     if (active && !isolationDocument) {
       const target = new URL(window.location.href);
       target.pathname = target.pathname.replace(/\/?$/, "/");
-      navigateAcrossIsolation(target.href, "replace");
+      navigateAcrossIsolation(target.href, "replace", { skipBeforeUnload: !hasUnsavedWork() });
       return;
     }
     if (!active && isolationDocument) {
-      navigateAcrossIsolation(window.location.href, "replace");
+      navigateAcrossIsolation(window.location.href, "replace", { skipBeforeUnload: !hasUnsavedWork() });
     }
   }, [active, isolationDocument]);
 
@@ -627,11 +646,11 @@ function ExcelPreserveIsolationBoundary({ active, isolationDocument, language }:
     if (active && !isolationDocument) {
       const target = new URL(window.location.href);
       target.pathname = withSiteBasePath(localizedPath(language, "/tools/excel-merger/xls-preserve/"), import.meta.env.BASE_URL);
-      navigateAcrossIsolation(target.href, "replace");
+      navigateAcrossIsolation(target.href, "replace", { skipBeforeUnload: !hasUnsavedWork() });
       return;
     }
     if (!active && isolationDocument) {
-      navigateAcrossIsolation(window.location.href, "replace");
+      navigateAcrossIsolation(window.location.href, "replace", { skipBeforeUnload: !hasUnsavedWork() });
     }
   }, [active, isolationDocument, language]);
 

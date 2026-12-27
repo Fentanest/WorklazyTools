@@ -228,7 +228,7 @@ export function PostActionRetentionBar({
       routineSessionStore.advanceRoutineStep(stepIndex);
       trackToolOpen(nextStep.toolId, "retention_bar", language);
       if (isolationMode) {
-        navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode);
+        navigateAcrossIsolation(withSiteBasePath(targetPath, import.meta.env.BASE_URL), isolationMode, { skipBeforeUnload: true });
         return;
       }
       navigate(targetPath);

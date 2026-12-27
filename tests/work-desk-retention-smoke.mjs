@@ -789,6 +789,111 @@ try {
     }
   });
 
+  await test("3-17. 개인정보 가리기 파일과 루틴 상태에서 언어 전환 보호", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      const drawer = await openDrawer(page);
+      await selectDrawerTab(drawer, "루틴");
+      await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+      await page.getByTestId("routine-stepper-bar").waitFor({ state: "visible" });
+      await page.locator(".sidebar").getByRole("link", { name: "개인정보 가리기", exact: true }).click();
+      await page.waitForURL(/\/ko\/tools\/document-redactor\/?$/);
+      const redactorInput = page.locator('[data-tool-page="document-redactor"] input[type="file"]');
+      await redactorInput.waitFor({ state: "attached" });
+      await redactorInput.setInputFiles({ name: "sensitive.pdf", mimeType: "application/pdf", buffer: await makePdfBuffer() });
+      await page.locator(".redactor-document-list li").first().waitFor();
+      await page.waitForFunction(() => document.querySelector('[data-testid="redactor-page-counter"]')?.textContent === "1 / 1");
+
+      const languageSelect = page.locator('[data-ui-component="language-switcher"]:visible');
+      await languageSelect.selectOption("en");
+      const dialog = page.getByTestId("unsaved-work-dialog");
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-stay").click();
+      await dialog.waitFor({ state: "hidden" });
+      assert.match(page.url(), /\/ko\/tools\/document-redactor\/?$/);
+      assert.equal(await languageSelect.inputValue(), "ko");
+      assert.equal(await page.locator(".redactor-document-list li").count(), 1);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":0}');
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+
+      await languageSelect.selectOption("en");
+      await dialog.waitFor({ state: "visible" });
+      await page.getByTestId("unsaved-leave").click();
+      await page.waitForURL(/\/en\/tools\/document-redactor\/?$/);
+      await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-redactor-isolation"]')));
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), '{"routineId":"report-send","stepIndex":0}');
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-18. bfcache 복원 후 미저장 작업 보호", async () => {
+    const bfcacheBrowser = await chromium.launch({
+      executablePath: "/usr/bin/google-chrome",
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    });
+    try {
+      const context = await bfcacheBrowser.newContext({ viewport: { width: 1280, height: 940 }, reducedMotion: "reduce" });
+      await context.addInitScript(() => {
+        window.__pageShowPersisted = [];
+        window.addEventListener("pageshow", event => window.__pageShowPersisted.push(event.persisted));
+      });
+      const external = [];
+      const errors = [];
+      await context.route("**/*", async route => {
+        const request = route.request();
+        if (new URL(request.url()).origin === origin) return route.continue();
+        external.push(request.url());
+        return route.abort();
+      });
+      const page = await context.newPage();
+      page.setDefaultTimeout(30_000);
+      page.on("pageerror", error => errors.push(error.message));
+      try {
+        await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+        await page.locator(".sidebar").getByRole("link", { name: "개인정보 가리기", exact: true }).click();
+        await page.waitForURL(/\/ko\/tools\/document-redactor\/?$/);
+        await page.locator('[data-tool-page="document-redactor"] input[type="file"]').waitFor({ state: "attached" });
+        await page.goBack({ waitUntil: "commit" });
+        await page.waitForFunction(() => location.pathname.replace(/\/+$/, "") === "/ko");
+        await page.locator(".wl-hero").waitFor();
+        assert.equal(await page.evaluate(() => window.__pageShowPersisted.includes(true)), true);
+
+        await page.locator(".sidebar").getByRole("link", { name: "엑셀 병합", exact: true }).click();
+        await page.waitForFunction(() => location.pathname.replace(/\/+$/, "") === "/ko/tools/excel-merger");
+        await page.getByTestId("excel-merger-page").waitFor();
+        await page.locator('[data-testid="excel-merger-page"] input[type="file"]').setInputFiles([
+          { name: "first.csv", mimeType: "text/csv", buffer: Buffer.from("name,value\nkim,1\n") },
+          { name: "second.csv", mimeType: "text/csv", buffer: Buffer.from("name,value\nlee,2\n") },
+        ]);
+        await page.waitForFunction(() => document.querySelectorAll('[data-testid="excel-file-item"]').length === 2);
+
+        assert.equal(await page.evaluate(() => {
+          const event = new Event("beforeunload", { cancelable: true });
+          window.dispatchEvent(event);
+          return event.defaultPrevented;
+        }), true);
+
+        await page.goBack({ waitUntil: "commit" });
+        const dialog = page.getByTestId("unsaved-work-dialog");
+        await dialog.waitFor({ state: "visible" });
+        await page.getByTestId("unsaved-stay").click();
+        await dialog.waitFor({ state: "hidden" });
+        assert.match(page.url(), /\/ko\/tools\/excel-merger\/?$/);
+        assertClean({ external, errors });
+      } finally {
+        await context.close();
+      }
+    } finally {
+      await bfcacheBrowser.close();
+    }
+  });
+
   await test("4. 규칙 공유 링크 쿼리 즉시 제거 · 깨진 코드 폴백 · 혼합 쿼리 보존", async () => {
     const { context, page, external, errors } = await setup();
     try {

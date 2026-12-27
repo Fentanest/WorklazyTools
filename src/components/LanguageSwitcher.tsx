@@ -5,11 +5,12 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { setAdIneligible } from "../app/adEligibility";
 import { holdAutoReload, release } from "../app/chunkRecovery";
-import { isRedactorDocument, isRedactorPath, navigateAcrossIsolation } from "../app/redactorIsolation";
+import { crossesIsolationBoundary, isRedactorDocument, isRedactorPath, navigateAcrossIsolation } from "../app/redactorIsolation";
 import { withSiteBasePath } from "../app/siteBasePath";
 import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
 import { localizedPath, storeLanguage, stripLanguagePrefix, type AppLanguage } from "../i18n/languages";
 import { useAppLanguage } from "../i18n/routing";
+import { useGuardedNavigate } from "./AppShell";
 import { Button } from "./ui/button";
 
 const LANGUAGE_OPTIONS = ["ko", "en"] as const;
@@ -45,6 +46,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
   const language = useAppLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+  const guardedNavigate = useGuardedNavigate();
   const requestIdRef = useRef(0);
   const pendingLanguageRef = useRef<AppLanguage | null>(null);
   const ownsPendingAdFlagRef = useRef(false);
@@ -78,9 +80,16 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
     const currentPath = normalizeToolPath(stripLanguagePrefix(location.pathname));
     const destination = localizedPath(nextLanguage, currentPath);
     const targetUrl = `${destination}${location.search}${location.hash}`;
-    if (isRedactorDocument() || isRedactorPath(location.pathname)) {
-      storeLanguage(nextLanguage);
-      navigateAcrossIsolation(`${withSiteBasePath(destination, import.meta.env.BASE_URL)}${location.search}${location.hash}`, "assign");
+    const targetHref = `${withSiteBasePath(destination, import.meta.env.BASE_URL)}${location.search}${location.hash}`;
+    const crossesIsolation = isRedactorDocument() || isRedactorPath(location.pathname)
+      || (import.meta.env.PROD && crossesIsolationBoundary(location.pathname, destination));
+    if (crossesIsolation) {
+      guardedNavigate(destination, (isolationMode) => {
+        storeLanguage(nextLanguage);
+        navigateAcrossIsolation(targetHref, isolationMode ?? "assign", {
+          skipBeforeUnload: Boolean(isolationMode),
+        });
+      });
       return;
     }
     if (isLanguageReady(nextLanguage)) {
