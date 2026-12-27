@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useMemoryHandoff } from "../../components/AppShell";
 import { OperationProgress } from '../../components/OperationProgress';
+import { PostActionRetentionBar } from '../../components/PostActionRetentionBar';
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { FileDropZone, PageHeader, PrimaryButton, formatBytes } from '../../components/ui';
 import { Button } from '../../components/ui/button';
@@ -577,6 +578,7 @@ export function DocumentGeneratorPage() {
       <div className="mt-4 flex flex-wrap gap-2"><Button type="button" variant="secondary" disabled={busy||!snapshot.attempt} onClick={()=>void exportManifest('attempt')}><Download size={16}/>{tr('features:documentGenerator.results.latestManifest')}</Button><Button type="button" variant="secondary" disabled={busy||!successfulRows} onClick={()=>void exportManifest('results')}><Download size={16}/>{tr('features:documentGenerator.results.resultManifest')}</Button>{successfulRows>=2&&<Button type="button" disabled={busy} onClick={()=>void createZip()}><Package size={16}/>{tr('features:documentGenerator.results.zip')}</Button>}{pdfSendCount>0&&<Button type="button" variant="outline" disabled={busy} data-testid="document-generator-send-pdf" onClick={()=>void sendToPdfConverter()}><FileOutput size={16}/>{exceedsPdfLimit?tr('features:documentGenerator.results.sendToPdfFirst',{limit:PDF_HANDOFF_MAX}):tr('features:documentGenerator.results.sendToPdf',{count:pdfSendCount})}</Button>}</div>
       {exceedsPdfLimit&&<UtilityNotice className="mt-3" data-testid="document-generator-pdf-limit-notice">{tr('features:documentGenerator.results.pdfLimitNotice',{limit:PDF_HANDOFF_MAX,total:pdfEligibleResults.length})}</UtilityNotice>}
       {zip&&zipAttemptId===snapshot.resultAttemptId&&<a className="mt-3 inline-flex items-center gap-2 font-bold text-primary underline dark:text-primary" href={zip.url} download="generated-documents.zip"><Download size={16}/>{tr('features:documentGenerator.results.downloadZip')}</a>}
+      {successfulRows>0&&<PostActionRetentionBar toolId="document-generator" completedKey={`${snapshot.resultAttemptId ?? 0}:${successfulRows}`} omitReceivers={["document-to-pdf"]} />}
     </UtilitySectionCard>}
     {message&&<UtilityNotice kind="error" role="alert">{message}</UtilityNotice>}
     <ToolGuideWrapper slug="documentGenerator" />

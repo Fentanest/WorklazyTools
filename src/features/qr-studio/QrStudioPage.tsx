@@ -3,6 +3,7 @@ import { AlertTriangle, Camera, Download, FileArchive, FileSpreadsheet, FileText
 import { lazy, useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
 import { PageHeader, PrimaryButton, SegmentedControl } from "../../components/ui";
 import { Button } from "../../components/ui/button";
@@ -59,6 +60,8 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
   const [cardEdits, setCardEdits] = useState<Partial<QrCardContent>>({});
   const [cardBusy, setCardBusy] = useState<"" | "png" | "pdf">("");
   const [cardError, setCardError] = useState("");
+  const [completedKey, setCompletedKey] = useState<number | null>(null);
+  const markCompleted = () => setCompletedKey(value => (value ?? 0) + 1);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -75,6 +78,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
 
   useEffect(() => {
     setMode(initialMode);
+    setCompletedKey(null);
   }, [initialMode]);
 
   const releaseCameraResources = useCallback(() => {
@@ -177,6 +181,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
   const download = () => qrReady && canvasRef.current?.toBlob((blob) => {
     if (!blob) return;
     downloadBlob(blob, "worklazy-qr.png");
+    markCompleted();
   }, "image/png");
 
   const downloadSvg = async () => {
@@ -187,6 +192,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
       const logoDataUrl = logo ? await fileToDataUrl(logo) : undefined;
       const svg = await buildQrSvg(payload, design, Boolean(logo), logoDataUrl);
       downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), "worklazy-qr.svg");
+      markCompleted();
     } catch (reason) {
       setError(t(`qr.single.errors.${qrSingleErrorKey(reason)}`));
     }
@@ -198,7 +204,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
     const blob = dataUrlToBlob(canvas.toDataURL("image/png"));
     const file = new File([blob], "worklazy-qr.png", { type: "image/png" });
     if (typeof navigator.canShare === "function" && !navigator.canShare({ files: [file] })) return download();
-    void navigator.share({ title: t("qr.shareTitle"), files: [file] }).catch((reason) => {
+    void navigator.share({ title: t("qr.shareTitle"), files: [file] }).then(markCompleted).catch((reason) => {
       if (!(reason instanceof DOMException && reason.name === "AbortError")) download();
     });
   };
@@ -244,6 +250,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
       const cardCanvas = renderQrCardCanvas(cardContent, cardPreset, qrCanvas);
       const blob = await canvasToBlob(cardCanvas, "image/png", 1, t("qr.card.pngError"));
       downloadBlob(blob, "worklazy-qr-card.png");
+      markCompleted();
     } catch {
       setCardError(t("qr.card.pngError"));
     } finally {
@@ -287,6 +294,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
         pdf = await createQrSingleCardPdf({ content: cardContent, preset: cardPreset, qrPng, fontBytes: full.bytes });
       }
       downloadBlob(pdf, "worklazy-qr-card.pdf");
+      markCompleted();
     } catch {
       setCardError(t("qr.card.pdfError"));
     } finally {
@@ -438,6 +446,7 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
     setMode(next);
     setError("");
     setScanned("");
+    setCompletedKey(null);
   };
 
   return (
@@ -527,7 +536,9 @@ export function QrStudioPage({ initialMode = "create" }: { initialMode?: QrMode 
           onSelectScanFile={setScanFiles}
           onCopyFeedback={setCopyFeedback}
         />
-      ) : <QrBulkPanel />}
+      ) : <QrBulkPanel onCompleted={markCompleted} />}
+
+      {completedKey !== null && <PostActionRetentionBar toolId="qr-studio" completedKey={completedKey} />}
 
       {mode === "bulk"
         ? <div className="flex flex-wrap gap-2">{[

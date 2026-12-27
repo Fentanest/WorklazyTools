@@ -60,7 +60,7 @@ interface QrFailure {
 const fieldClass = "mt-1 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50";
 const labelClass = "grid gap-1 text-sm font-medium text-foreground";
 
-export function QrBulkPanel() {
+export function QrBulkPanel({ onCompleted }: { onCompleted?: () => void }) {
   const { t, i18n } = useTranslation(["features", "common"]);
   const translate = t as unknown as LooseT;
   const language = i18n.language.startsWith("en") ? "en" : "ko";
@@ -238,6 +238,7 @@ export function QrBulkPanel() {
       }
       setManifest(await createManifest(completed, failed, payloadType, translate));
       operation.succeed(t("features:qr.bulk.progress.complete", { success: completed.length, failed: failed.length }));
+      onCompleted?.();
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         invalidateExport();
@@ -272,7 +273,10 @@ export function QrBulkPanel() {
 
   const downloadResult = async (result: QrResult) => {
     const blob = await storageRef.current?.read(result.storageKey);
-    if (blob) downloadBlob(blob, result.fileName);
+    if (blob) {
+      downloadBlob(blob, result.fileName);
+      onCompleted?.();
+    }
   };
 
   // ZIP and PDF share the same exporting state, so both hold the same lease.
@@ -300,6 +304,7 @@ export function QrBulkPanel() {
       const blob = await output.getData();
       assertExport(active);
       downloadBlob(blob, "worklazy-qr-bulk.zip");
+      onCompleted?.();
     } catch (error) {
       await writer?.discard().catch(() => undefined);
       if (isCurrentExport(active) && !isAbort(error)) setMessage(t("features:qr.bulk.errors.zip"));
@@ -362,6 +367,7 @@ export function QrBulkPanel() {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       assertExport(active);
       downloadBlob(blob, `worklazy-qr-labels-${preset}.pdf`);
+      onCompleted?.();
     } catch (error) {
       if (isCurrentExport(active) && !isAbort(error)) setMessage(t("features:qr.bulk.errors.pdf"));
     } finally {
@@ -469,7 +475,7 @@ export function QrBulkPanel() {
         {results.length > 1 && <Button type="button" variant="outline" className="min-h-11" disabled={Boolean(exporting)} onClick={() => void downloadZip()}><FileArchive size={17} />{exporting === "zip" ? t("features:qr.bulk.results.preparing") : t("features:qr.bulk.results.zip")}</Button>}
         <label className={`${labelClass} min-w-36`}><span className="sr-only">{t("features:qr.bulk.results.pdfPreset")}</span><select className={fieldClass} value={pdfPreset} onChange={(event) => setPdfPreset(event.target.value as "a4" | "letter")}><option value="a4">A4</option><option value="letter">Letter</option></select></label>
         <Button type="button" variant="outline" className="min-h-11" disabled={busy || !results.length || Boolean(exporting) || results.length > QR_BULK_LIMITS.pdfRows} onClick={() => void downloadPdf()}><FileText size={17} />{exporting === "pdf" ? t("features:qr.bulk.results.preparing") : t("features:qr.bulk.results.pdf")}</Button>
-        {manifest && <Button type="button" variant="outline" className="min-h-11" onClick={() => downloadBlob(manifest, "worklazy-qr-manifest.xlsx")}><FileSpreadsheet size={17} />{t("features:qr.bulk.results.manifest")}</Button>}
+        {manifest && <Button type="button" variant="outline" className="min-h-11" onClick={() => { downloadBlob(manifest, "worklazy-qr-manifest.xlsx"); onCompleted?.(); }}><FileSpreadsheet size={17} />{t("features:qr.bulk.results.manifest")}</Button>}
       </div>
       {results.length > 0 && <div className="mt-5 grid gap-2" role="list">{visibleResults.map((result) => <div className="flex min-w-0 items-center gap-3 rounded-xl border border-border p-3" role="listitem" key={`${result.sourceRow}:${result.fileName}`}>
         <ImageDown className="shrink-0 text-primary" size={18} /><div className="min-w-0 flex-1"><strong className="block truncate">{result.fileName}</strong><small className="text-muted-foreground">{t("features:qr.bulk.results.row", { row: result.sourceRow, size: formatBytes(result.bytes) })}</small></div>

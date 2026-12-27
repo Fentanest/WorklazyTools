@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type R
 import { useTranslation } from 'react-i18next';
 import { File as FileIcon, FileImage, FileSpreadsheet, FileText, Folder as FolderIcon } from 'lucide-react';
 import { PrivacyBanner } from '../../components/PrivacyBanner';
+import { PostActionRetentionBar } from '../../components/PostActionRetentionBar';
 import { ToolGuideWrapper } from '../../components/ToolGuideWrapper';
 import { PageHeader } from '../../components/ui';
 import { Button } from '../../components/ui/button';
@@ -280,6 +281,7 @@ export function FolderComparePage() {
       {renames && <RenameGroups result={renames} paths={new Map(view.rows.flatMap(row => [...row.left, ...row.right]).map(entry => [entry.id, entry.path]))} label={label} choose={choosePair} />}
       <ul className="my-3" data-testid="folder-tree">{[...tree.children].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([name, node]) => renderNode(node, name))}</ul>
       <div className="flex items-center gap-3"><Button variant="outline" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{tr('previous')}</Button><span>{tr('page')} {currentPage + 1} / {pageCount}</span><Button variant="outline" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>{tr('next')}</Button></div>
+      {view.phase === 'done' && <PostActionRetentionBar toolId="folder-compare" completedKey={`${view.revision}:${view.completed}`} />}
     </UtilitySectionCard>}
     {pair && <SelectedPanel key={pair.leftId + ':' + pair.rightId} pair={pair} session={session.current} language={language} label={label} request={(leftId, rightId, limit, signal) => request('selected', { leftId, rightId, limit }, signal)} />}
     <ToolGuideWrapper slug="folderCompare" />
