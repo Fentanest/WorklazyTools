@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { setAdIneligible } from "../app/adEligibility";
 import { holdAutoReload, release } from "../app/chunkRecovery";
 import { isRedactorDocument, isRedactorPath } from "../app/redactorIsolation";
+import { routineSessionStore } from "../app/routineSession";
 import { withSiteBasePath } from "../app/siteBasePath";
 import { ensureLanguageLoaded, isLanguageReady } from "../i18n/config";
 import { localizedPath, storeLanguage, stripLanguagePrefix, type AppLanguage } from "../i18n/languages";
@@ -80,6 +81,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
     const targetUrl = `${destination}${location.search}${location.hash}`;
     if (isRedactorDocument() || isRedactorPath(location.pathname)) {
       storeLanguage(nextLanguage);
+      routineSessionStore.prepareIsolationTransfer(destination);
       window.location.assign(`${withSiteBasePath(destination, import.meta.env.BASE_URL)}${location.search}${location.hash}`);
       return;
     }

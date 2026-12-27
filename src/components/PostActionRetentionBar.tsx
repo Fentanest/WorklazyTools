@@ -193,12 +193,14 @@ export function PostActionRetentionBar({
       if (isolatedReceiverId) {
         const documentPath = withSiteBasePath(localizedPath(language, nextStep.entryPath), import.meta.env.BASE_URL);
         guardedNavigate(documentPath, async () => {
+          const previousStep = activeRoutine.stepIndex;
+          routineSessionStore.advanceRoutineStep(stepIndex);
           try {
             await openInIsolatedTool(isolatedReceiverId, outputFiles, documentPath);
             trackToolOpen(nextStep.toolId, "retention_bar", language);
-            routineSessionStore.advanceRoutineStep(stepIndex);
             return true;
           } catch {
+            routineSessionStore.advanceRoutineStep(previousStep);
             showError(handoffFailedMessage());
             return false;
           }

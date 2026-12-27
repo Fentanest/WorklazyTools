@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createWorkDeskStore, EMPTY_WORK_DESK_SNAPSHOT } from "../../src/app/workDeskStore.ts";
 import { WORK_DESK_LIMITS, WORK_DESK_STORAGE_KEYS as keys } from "../../src/app/workDeskTypes.ts";
-import { BUILT_IN_ROUTINES, createRoutineSessionStore, findRoutineById } from "../../src/app/routineSession.ts";
+import { BUILT_IN_ROUTINES, createRoutineSessionStore, findRoutineById, normalizeRoutineTransferPath } from "../../src/app/routineSession.ts";
 import {
   getPwaInstallSnapshot,
   initPwaInstallStore,
@@ -344,55 +344,11 @@ test("backup validation normalizes items, counts skipped entries and import rest
   assert.equal(target.store.validateWorkDeskBackup(JSON.stringify(parsed)).errorCode, "invalid-schema");
 });
 
-test("built-in routines and active routine session persist routine id, step index and sequence", () => {
-  assert.equal(BUILT_IN_ROUTINES.length, 4);
-  const report = findRoutineById("report-send", []);
-  assert.ok(report);
-  assert.equal(report.steps.length, 3);
-  assert.equal(report.steps[0].receiverId, "pre-send-check");
-  assert.equal(report.steps[1].isolatedReceiverId, "document-to-pdf");
-  assert.equal(report.steps[1].autoHandoff, true);
-  assert.equal(report.steps[2].autoHandoff, false);
-  assert.equal(findRoutineById("scan-bundle", [])?.steps.length, 3);
-  assert.equal(findRoutineById("missing", []), undefined);
-
-  const values = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value); },
-    removeItem: (key: string) => { values.delete(key); },
-  };
-  const sessionStore = createRoutineSessionStore(() => storage);
-  assert.equal(sessionStore.getSnapshot(), null);
-  assert.equal(sessionStore.startRoutine("report-send", 0), true);
-  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 0, seq: 1 });
-  const stored = JSON.parse(values.get("worklazy:active-routine")!);
-  assert.deepEqual(Object.keys(stored).sort(), ["routineId", "seq", "stepIndex"]);
-  assert.equal(sessionStore.advanceRoutineStep(1), true);
-  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 1, seq: 2 });
-  assert.equal(sessionStore.advanceRoutineStep(3), false);
-  assert.equal(sessionStore.startRoutine("missing", 0), false);
-  assert.equal(sessionStore.clearRoutine(), true);
-  assert.equal(sessionStore.getSnapshot(), null);
-  assert.equal(values.has("worklazy:active-routine"), false);
-  values.set("worklazy:active-routine", "{broken");
-  assert.equal(createRoutineSessionStore(() => storage).getSnapshot(), null);
-});
-
-
-function storeBridge(store: ReturnType<typeof fixture>["store"]) {
+function transferAccess(store: ReturnType<typeof fixture>["store"]) {
   return {
-    read: (tabId: string) => store.readRoutineSessionBridge(tabId),
-    write: (
-      tabId: string,
-      entry: Parameters<typeof store.writeRoutineSessionBridge>[1],
-      options?: Parameters<typeof store.writeRoutineSessionBridge>[2],
-    ) => store.writeRoutineSessionBridge(tabId, entry, options),
-    readPendingHandoff: () => store.readRoutinePendingHandoff(),
-    consumePendingHandoff: () => store.consumeRoutinePendingHandoff(),
-    readOneShotClear: () => store.readRoutineOneShotClear(),
-    consumeOneShotClear: () => store.consumeRoutineOneShotClear(),
-    writeOneShotClear: (tabId: string, seq: number, expiresAt: number) => store.writeRoutineOneShotClear(tabId, seq, expiresAt),
+    read: () => store.readRoutinePendingTransfer(),
+    write: (transfer: Parameters<typeof store.writeRoutinePendingTransfer>[0]) => store.writeRoutinePendingTransfer(transfer),
+    clear: () => store.clearRoutinePendingTransfer(),
   };
 }
 
@@ -406,72 +362,227 @@ function sessionMock(seed: Record<string, string> = {}) {
   return { storage, values };
 }
 
-test("routine session bridge restores progression after COOP rollback and blocks cleared routine resurrection", () => {
-  const { store } = fixture();
-  const bridge = {
-    read: (tabId: string) => store.readRoutineSessionBridge(tabId),
-    write: (tabId: string, entry: Parameters<typeof store.writeRoutineSessionBridge>[1]) => store.writeRoutineSessionBridge(tabId, entry),
-  };
-  const firstSession = sessionMock();
-  const pageOne = createRoutineSessionStore(() => firstSession.storage, bridge);
-  assert.equal(pageOne.startRoutine("report-send", 0), true);
-  assert.equal(pageOne.advanceRoutineStep(1), true);
-  const tabId = firstSession.values.get("worklazy:routine-tab-id");
-  assert.ok(tabId);
-  const bridgeRaw = JSON.parse(store.exportWorkDeskBackup());
-  assert.equal("sessionBridge" in bridgeRaw, false);
-  const routineStorage = store.readRoutineSessionBridge(tabId);
-  assert.equal(routineStorage?.seq, 2);
-  assert.equal(routineStorage?.stepIndex, 1);
+test("built-in routines and active routine session persist only routine id and step index", () => {
+  assert.equal(BUILT_IN_ROUTINES.length, 4);
+  const report = findRoutineById("report-send", []);
+  assert.ok(report);
+  assert.equal(report.steps.length, 3);
+  assert.equal(report.steps[0].receiverId, "pre-send-check");
+  assert.equal(report.steps[1].isolatedReceiverId, "document-to-pdf");
+  assert.equal(report.steps[1].autoHandoff, true);
+  assert.equal(report.steps[2].autoHandoff, false);
+  assert.equal(findRoutineById("scan-bundle", [])?.steps.length, 3);
+  assert.equal(findRoutineById("missing", []), undefined);
 
-  const rolledBack = sessionMock({
-    "worklazy:routine-tab-id": tabId,
-    "worklazy:active-routine": JSON.stringify({ routineId: "report-send", stepIndex: 0, seq: 1 }),
-  });
-  const pageTwo = createRoutineSessionStore(() => rolledBack.storage, bridge);
-  assert.deepEqual(pageTwo.getSnapshot(), { routineId: "report-send", stepIndex: 1, seq: 2 });
-  assert.equal(JSON.parse(rolledBack.values.get("worklazy:active-routine")!).stepIndex, 1);
-  assert.equal(pageTwo.clearRoutine(), true);
-  const cleared = store.readRoutineSessionBridge(tabId);
-  assert.equal(cleared?.cleared, true);
-  assert.equal(cleared?.seq, 3);
-
-  const resurrected = sessionMock({
-    "worklazy:routine-tab-id": tabId,
-    "worklazy:active-routine": JSON.stringify({ routineId: "report-send", stepIndex: 1, seq: 2 }),
-  });
-  const pageThree = createRoutineSessionStore(() => resurrected.storage, bridge);
-  assert.equal(pageThree.getSnapshot(), null);
-  assert.equal(resurrected.values.has("worklazy:active-routine"), false);
+  const desk = fixture();
+  const session = sessionMock();
+  const sessionStore = createRoutineSessionStore(() => session.storage, transferAccess(desk.store));
+  assert.equal(sessionStore.getSnapshot(), null);
+  assert.equal(sessionStore.startRoutine("report-send", 0), true);
+  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 0 });
+  const stored = JSON.parse(session.values.get("worklazy:active-routine")!);
+  assert.deepEqual(Object.keys(stored).sort(), ["routineId", "stepIndex"]);
+  assert.equal(sessionStore.advanceRoutineStep(1), true);
+  assert.deepEqual(sessionStore.getSnapshot(), { routineId: "report-send", stepIndex: 1 });
+  assert.equal(sessionStore.advanceRoutineStep(3), false);
+  assert.equal(sessionStore.startRoutine("missing", 0), false);
+  assert.equal(sessionStore.clearRoutine(), true);
+  assert.equal(sessionStore.getSnapshot(), null);
+  assert.equal(session.values.has("worklazy:active-routine"), false);
+  assert.equal(desk.values.size, 0);
+  session.values.set("worklazy:active-routine", "{broken");
+  assert.equal(createRoutineSessionStore(() => session.storage, transferAccess(desk.store)).getSnapshot(), null);
 });
 
-test("routine session bridge caps active tabs, expires entries after 15 minutes, preserves items, and does not mark work desk data", () => {
-  const { store, values } = fixture();
-  const now = Date.now();
-  for (let index = 0; index < 8; index += 1) {
-    assert.equal(store.writeRoutineSessionBridge(`tab-${index}`, {
-      seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: now - index * 100,
-    }), true);
-  }
-  assert.equal(store.writeRoutineSessionBridge("tab-8", {
-    seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: now - 10_000,
-  }), false);
-  assert.equal(store.readRoutineSessionBridge("tab-8"), null);
-  for (let index = 0; index < 8; index += 1) assert.ok(store.readRoutineSessionBridge(`tab-${index}`));
+test("normalizeRoutineTransferPath strips query, hash, site base path and trailing slashes", () => {
+  assert.equal(normalizeRoutineTransferPath("/ko/tools/pdf-editor/finish/"), "/ko/tools/pdf-editor/finish");
+  assert.equal(normalizeRoutineTransferPath("/ko/tools/pdf-editor/finish/?x=1#top"), "/ko/tools/pdf-editor/finish");
+  assert.equal(normalizeRoutineTransferPath("/ko/"), "/ko");
+  assert.equal(normalizeRoutineTransferPath("/"), "/");
+  assert.equal(normalizeRoutineTransferPath("https://example.test/app/ko/tools/text-tools/", "/app/"), "/ko/tools/text-tools");
+});
 
-  const expiredAt = now - WORK_DESK_LIMITS.routineSessionBridgeTtlMs - 1_000;
-  const rawRoutines = JSON.parse(values.get(keys.routines)!);
-  rawRoutines.sessionBridge["tab-old"] = { seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: expiredAt };
-  values.set(keys.routines, JSON.stringify(rawRoutines));
-  assert.equal(store.readRoutineSessionBridge("tab-old"), null);
-  assert.equal(store.writeRoutineSessionBridge("tab-new", {
-    seq: 2, cleared: true, updatedAt: now,
+test("prepareIsolationTransfer removes the leaving session routine and writes pendingTransfer only when active", () => {
+  const desk = fixture();
+  const session = sessionMock();
+  const sessionStore = createRoutineSessionStore(() => session.storage, transferAccess(desk.store));
+  assert.equal(sessionStore.startRoutine("report-send", 1), true);
+  const before = Date.now();
+  sessionStore.prepareIsolationTransfer("/ko/tools/pdf-converter/document-to-pdf/?x=1#y");
+  assert.equal(session.values.has("worklazy:active-routine"), false);
+  assert.equal(sessionStore.getSnapshot(), null);
+  const pending = desk.store.readRoutinePendingTransfer();
+  assert.ok(pending);
+  assert.equal(pending.routineId, "report-send");
+  assert.equal(pending.stepIndex, 1);
+  assert.equal(pending.targetPath, "/ko/tools/pdf-converter/document-to-pdf");
+  assert.ok(pending.createdAt >= before);
+  assert.equal(JSON.parse(desk.values.get(keys.routines)!).pendingTransfer.targetPath, "/ko/tools/pdf-converter/document-to-pdf");
+
+  const emptyDesk = fixture();
+  const emptySession = sessionMock();
+  const emptyStore = createRoutineSessionStore(() => emptySession.storage, transferAccess(emptyDesk.store));
+  emptyStore.prepareIsolationTransfer("/ko/");
+  assert.equal(emptyDesk.values.has(keys.routines), false);
+  assert.equal(emptyDesk.store.readRoutinePendingTransfer(), null);
+});
+
+test("destination cold boot consumes a matching pendingTransfer once and removes empty routine storage", () => {
+  const desk = fixture();
+  const sourceSession = sessionMock();
+  const source = createRoutineSessionStore(() => sourceSession.storage, transferAccess(desk.store));
+  source.startRoutine("report-send", 1);
+  source.prepareIsolationTransfer("/ko/tools/pdf-converter/document-to-pdf/");
+  assert.ok(desk.store.readRoutinePendingTransfer());
+
+  const destSession = sessionMock();
+  const dest = createRoutineSessionStore(() => destSession.storage, transferAccess(desk.store), {
+    getCurrentPathname: () => "/ko/tools/pdf-converter/document-to-pdf",
+    isAwaitingIsolationReload: () => false,
+  });
+  assert.deepEqual(dest.getSnapshot(), { routineId: "report-send", stepIndex: 1 });
+  assert.deepEqual(JSON.parse(destSession.values.get("worklazy:active-routine")!), { routineId: "report-send", stepIndex: 1 });
+  assert.equal(desk.store.readRoutinePendingTransfer(), null);
+  assert.equal(desk.values.has(keys.routines), false);
+
+  const secondSession = sessionMock();
+  const second = createRoutineSessionStore(() => secondSession.storage, transferAccess(desk.store), {
+    getCurrentPathname: () => "/ko/tools/pdf-converter/document-to-pdf",
+    isAwaitingIsolationReload: () => false,
+  });
+  assert.equal(second.getSnapshot(), null);
+  assert.equal(secondSession.values.has("worklazy:active-routine"), false);
+  assert.equal(desk.values.has(keys.routines), false);
+});
+
+test("mismatched target path, refresh and later reads do not consume pendingTransfer", () => {
+  const desk = fixture();
+  assert.equal(desk.store.writeRoutinePendingTransfer({
+    routineId: "report-send",
+    stepIndex: 1,
+    targetPath: "/ko/tools/pdf-editor/finish",
+    createdAt: Date.now(),
   }), true);
-  const cleaned = JSON.parse(values.get(keys.routines)!);
-  assert.equal("tab-old" in cleaned.sessionBridge, false);
-  assert.equal("tab-new" in cleaned.sessionBridge, true);
+  const mismatchSession = sessionMock();
+  const mismatch = createRoutineSessionStore(() => mismatchSession.storage, transferAccess(desk.store), {
+    getCurrentPathname: () => "/ko/tools/pre-send-check",
+    isAwaitingIsolationReload: () => false,
+  });
+  assert.equal(mismatch.getSnapshot(), null);
+  assert.equal(desk.store.readRoutinePendingTransfer()?.targetPath, "/ko/tools/pdf-editor/finish");
+  assert.equal(mismatchSession.values.has("worklazy:active-routine"), false);
 
-  const routine = store.saveCustomRoutine({
+  mismatch.refresh();
+  assert.equal(mismatch.getSnapshot(), null);
+  assert.ok(desk.store.readRoutinePendingTransfer());
+
+  const refreshSession = sessionMock();
+  const refreshing = createRoutineSessionStore(() => refreshSession.storage, transferAccess(desk.store), {
+    getCurrentPathname: () => "/ko/tools/pdf-editor/finish",
+    isAwaitingIsolationReload: () => false,
+  });
+  refreshing.refresh();
+  assert.equal(refreshing.getSnapshot(), null);
+  assert.equal(refreshSession.values.has("worklazy:active-routine"), false);
+  assert.ok(desk.store.readRoutinePendingTransfer());
+
+  const arrivalSession = sessionMock();
+  const arrival = createRoutineSessionStore(() => arrivalSession.storage, transferAccess(desk.store), {
+    getCurrentPathname: () => "/ko/tools/pdf-editor/finish/",
+    isAwaitingIsolationReload: () => false,
+  });
+  assert.deepEqual(arrival.getSnapshot(), { routineId: "report-send", stepIndex: 1 });
+  assert.equal(desk.store.readRoutinePendingTransfer(), null);
+  assert.equal(desk.values.has(keys.routines), false);
+});
+
+test("awaiting isolation reload keeps pendingTransfer unconsumed and consumes it after reload", () => {
+  const desk = fixture();
+  assert.equal(desk.store.writeRoutinePendingTransfer({
+    routineId: "report-send",
+    stepIndex: 1,
+    targetPath: "/ko/tools/pdf-converter/document-to-pdf",
+    createdAt: Date.now(),
+  }), true);
+  let awaiting = true;
+  const session = sessionMock();
+  const store = createRoutineSessionStore(() => session.storage, transferAccess(desk.store), {
+    getCurrentPathname: () => "/ko/tools/pdf-converter/document-to-pdf",
+    isAwaitingIsolationReload: () => awaiting,
+  });
+  assert.equal(store.getSnapshot(), null);
+  assert.equal(session.values.has("worklazy:active-routine"), false);
+  assert.ok(desk.store.readRoutinePendingTransfer());
+  assert.equal(store.consumeRoutineIsolationTransferOnBoot("/ko/tools/pdf-converter/document-to-pdf"), false);
+  assert.ok(desk.store.readRoutinePendingTransfer());
+
+  awaiting = false;
+  assert.deepEqual(store.getSnapshot(), { routineId: "report-send", stepIndex: 1 });
+  assert.equal(desk.store.readRoutinePendingTransfer(), null);
+  assert.equal(desk.values.has(keys.routines), false);
+});
+
+test("expired or malformed pendingTransfer is removed on read while custom routines are preserved", () => {
+  const expiredAt = Date.now() - WORK_DESK_LIMITS.routineTransferTtlMs - 1_000;
+  const expired = fixture({
+    [keys.routines]: JSON.stringify({
+      v: 1,
+      items: [],
+      pendingTransfer: {
+        routineId: "report-send",
+        stepIndex: 0,
+        targetPath: "/ko/",
+        createdAt: expiredAt,
+      },
+    }),
+  });
+  expired.store.getSnapshot();
+  assert.equal(expired.values.has(keys.routines), false);
+  assert.equal(expired.store.readRoutinePendingTransfer(), null);
+
+  const malformed = fixture({
+    [keys.routines]: JSON.stringify({
+      v: 1,
+      items: [],
+      pendingTransfer: { routineId: "report-send", stepIndex: 0, targetPath: "relative", createdAt: Date.now() },
+    }),
+  });
+  malformed.store.getSnapshot();
+  assert.equal(malformed.values.has(keys.routines), false);
+
+  const withRoutine = fixture({
+    [keys.routines]: JSON.stringify({
+      v: 1,
+      items: [{
+        id: "r1",
+        name: "보존 루틴",
+        steps: [
+          { toolId: "excel-merger", entryPath: "/tools/excel-merger", autoHandoff: true },
+          { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", autoHandoff: true },
+        ],
+      }],
+      pendingTransfer: {
+        routineId: "report-send",
+        stepIndex: 0,
+        targetPath: "/ko/",
+        createdAt: expiredAt,
+      },
+    }),
+  });
+  withRoutine.store.getSnapshot();
+  assert.equal(withRoutine.store.getSnapshot().customRoutines.length, 1);
+  assert.equal("pendingTransfer" in JSON.parse(withRoutine.values.get(keys.routines)!), false);
+});
+
+test("pendingTransfer is preserved by routine save, delete and import and cleared with empty storage", () => {
+  const desk = fixture();
+  assert.equal(desk.store.writeRoutinePendingTransfer({
+    routineId: "report-send",
+    stepIndex: 1,
+    targetPath: "/ko/tools/pdf-editor/finish",
+    createdAt: Date.now(),
+  }), true);
+  const routine = desk.store.saveCustomRoutine({
     name: "보존 루틴",
     steps: [
       { toolId: "excel-merger", entryPath: "/tools/excel-merger", autoHandoff: true },
@@ -479,9 +590,7 @@ test("routine session bridge caps active tabs, expires entries after 15 minutes,
     ],
   });
   assert.ok(routine);
-  assert.ok(JSON.parse(values.get(keys.routines)!).sessionBridge["tab-new"]);
-  assert.equal(store.deleteCustomRoutine(routine.id), true);
-  assert.ok(JSON.parse(values.get(keys.routines)!).sessionBridge["tab-new"]);
+  assert.equal(desk.store.readRoutinePendingTransfer()?.routineId, "report-send");
 
   const source = fixture();
   source.store.saveCustomRoutine({
@@ -491,231 +600,50 @@ test("routine session bridge caps active tabs, expires entries after 15 minutes,
       { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", autoHandoff: true },
     ],
   });
-  const backup = source.store.exportWorkDeskBackup();
-  assert.equal(store.importWorkDeskBackup(backup).valid, true);
-  assert.ok(JSON.parse(values.get(keys.routines)!).sessionBridge["tab-new"]);
+  assert.equal(desk.store.importWorkDeskBackup(source.store.exportWorkDeskBackup()).valid, true);
+  assert.equal(desk.store.readRoutinePendingTransfer()?.routineId, "report-send");
 
-  const bridgeOnly = fixture({
-    [keys.routines]: JSON.stringify({
-      v: 1,
-      items: [],
-      sessionBridge: { "tab-only": { seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: now } },
-    }),
-  });
-  assert.equal(bridgeOnly.store.getSnapshot().hasAnyData, false);
-  assert.equal(bridgeOnly.store.getSnapshot().customRoutines.length, 0);
-  assert.equal("sessionBridge" in JSON.parse(bridgeOnly.store.exportWorkDeskBackup()), false);
-  assert.equal(bridgeOnly.store.clearAllWorkDeskData(), true);
-  assert.equal(bridgeOnly.store.readRoutineSessionBridge("tab-only"), null);
-
-  const corrupt = fixture({ [keys.routines]: "{broken" });
-  assert.equal(corrupt.store.writeRoutineSessionBridge("tab-corrupt", { seq: 1, cleared: true, updatedAt: now }), false);
-  assert.equal(corrupt.values.get(keys.routines), "{broken");
-});
-
-test("PWA install store captures the prompt once and releases listeners after the last cleanup", async () => {
-  const listeners = new Map<string, Set<(event: Event) => void>>();
-  const mediaListeners = new Set<() => void>();
-  const mockWindow = {
-    navigator: { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", platform: "iPhone", maxTouchPoints: 5 },
-    matchMedia: () => ({
-      matches: false,
-      addEventListener: (_type: string, listener: () => void) => { mediaListeners.add(listener); },
-      removeEventListener: (_type: string, listener: () => void) => { mediaListeners.delete(listener); },
-    }),
-    addEventListener(type: string, listener: (event: Event) => void) {
-      if (!listeners.has(type)) listeners.set(type, new Set());
-      listeners.get(type)!.add(listener);
-    },
-    removeEventListener(type: string, listener: (event: Event) => void) {
-      listeners.get(type)?.delete(listener);
-    },
-  };
-  const globalWithWindow = globalThis as { window?: unknown };
-  const previousWindow = globalWithWindow.window;
-  globalWithWindow.window = mockWindow;
-  try {
-    const releaseFirst = initPwaInstallStore();
-    const releaseSecond = initPwaInstallStore();
-    assert.equal(listeners.get("beforeinstallprompt")?.size, 1);
-    assert.equal(getPwaInstallSnapshot().iosDevice, true);
-    assert.equal(getPwaInstallSnapshot().installed, false);
-
-    let prevented = false;
-    const promptEvent = {
-      preventDefault: () => { prevented = true; },
-      prompt: async () => undefined,
-      userChoice: Promise.resolve({ outcome: "accepted" as const }),
-    };
-    for (const listener of listeners.get("beforeinstallprompt") ?? []) listener(promptEvent as unknown as Event);
-    assert.equal(prevented, true);
-    assert.equal(getPwaInstallSnapshot().canPromptInstall, true);
-    assert.equal(await triggerPwaInstallPrompt(), "accepted");
-    assert.equal(getPwaInstallSnapshot().canPromptInstall, false);
-    assert.equal(await triggerPwaInstallPrompt(), "unavailable");
-
-    releaseFirst();
-    assert.equal(listeners.get("beforeinstallprompt")?.size, 1);
-    for (const listener of listeners.get("appinstalled") ?? []) listener(new Event("appinstalled"));
-    assert.equal(getPwaInstallSnapshot().installed, true);
-    releaseSecond();
-    assert.equal(listeners.get("beforeinstallprompt")?.size, 0);
-    assert.equal(listeners.get("appinstalled")?.size, 0);
-    assert.equal(mediaListeners.size, 0);
-  } finally {
-    if (previousWindow === undefined) delete globalWithWindow.window;
-    else globalWithWindow.window = previousWindow;
-  }
-});
-
-test("launch queue consumes files in memory, expires after TTL and registers once", async () => {
-  let consumer: ((params: { files?: Array<{ getFile?: () => Promise<File> }> }) => void) | null = null;
-  let registrations = 0;
-  const mockWindow = {
-    launchQueue: {
-      setConsumer(next: (params: { files?: Array<{ getFile?: () => Promise<File> }> }) => void) {
-        registrations++;
-        consumer = next;
-      },
-    },
-  };
-  const globalWithWindow = globalThis as { window?: unknown };
-  const previousWindow = globalWithWindow.window;
-  globalWithWindow.window = mockWindow;
-  try {
-    clearLaunchedFiles();
-    assert.equal(initLaunchQueueConsumer(), true);
-    assert.equal(initLaunchQueueConsumer(), true);
-    assert.equal(registrations, 1);
-    assert.ok(consumer);
-
-    const file = new File(["data"], "draft.pdf", { type: "application/pdf" });
-    consumer({ files: [
-      { getFile: async () => file },
-      { getFile: async () => { throw new Error("gone"); } },
-    ] });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    assert.equal(hasPendingLaunchedFiles(), true);
-    let notified = 0;
-    const unsubscribe = subscribeLaunchQueue(() => { notified++; });
-    const consumed = consumeLaunchedFiles();
-    assert.equal(consumed.length, 1);
-    assert.equal(consumed[0].name, "draft.pdf");
-    assert.equal(notified, 1);
-    unsubscribe();
-    assert.deepEqual(consumeLaunchedFiles(), []);
-
-    enqueueLaunchedFiles([file], 1000);
-    assert.equal(hasPendingLaunchedFiles(1000 + LAUNCH_QUEUE_TTL_MS - 1), true);
-    assert.equal(hasPendingLaunchedFiles(1000 + LAUNCH_QUEUE_TTL_MS), false);
-    enqueueLaunchedFiles([file], 1000);
-    clearLaunchedFiles();
-    assert.equal(hasPendingLaunchedFiles(1000), false);
-  } finally {
-    if (previousWindow === undefined) delete globalWithWindow.window;
-    else globalWithWindow.window = previousWindow;
-  }
-});
-
-test("expired routine session bridge is removed from localStorage on read", () => {
-  const expiredAt = Date.now() - WORK_DESK_LIMITS.routineSessionBridgeTtlMs - 1_000;
-  const { store, values } = fixture({
-    [keys.routines]: JSON.stringify({
-      v: 1,
-      items: [],
-      sessionBridge: {
-        "tab-old": { seq: 1, cleared: false, routineId: "report-send", stepIndex: 0, updatedAt: expiredAt },
-      },
-    }),
-  });
-  store.getSnapshot();
-  assert.equal(values.has(keys.routines), false);
-  assert.equal(store.readRoutineSessionBridge("tab-old"), null);
-});
-
-test("pendingHandoff is consumed once by the first non-isolated tab and expires after 60 seconds", () => {
-  const desk = fixture();
-  const bridge = storeBridge(desk.store);
-  const isolatedStorage = sessionMock();
-  const isolated = createRoutineSessionStore(() => isolatedStorage.storage, bridge, { isIsolated: () => true });
-  assert.equal(isolated.startRoutine("report-send", 0), true);
-  const pending = desk.store.readRoutinePendingHandoff();
-  assert.ok(pending);
-  assert.ok(pending.expiresAt > Date.now());
-  assert.ok(pending.expiresAt <= Date.now() + WORK_DESK_LIMITS.routineSessionOneShotTtlMs + 1_000);
-
-  const firstStorage = sessionMock();
-  const first = createRoutineSessionStore(() => firstStorage.storage, bridge, { isIsolated: () => false });
-  assert.deepEqual(first.getSnapshot(), { routineId: "report-send", stepIndex: 0, seq: 1 });
-  assert.equal(firstStorage.values.get("worklazy:routine-tab-id"), pending.tabId);
-  assert.equal(firstStorage.values.has("worklazy:active-routine"), true);
-  assert.equal(desk.store.readRoutinePendingHandoff(), null);
-  assert.equal("pendingHandoff" in JSON.parse(desk.values.get(keys.routines)!), false);
-
-  const secondStorage = sessionMock();
-  const second = createRoutineSessionStore(() => secondStorage.storage, bridge, { isIsolated: () => false });
-  assert.equal(second.getSnapshot(), null);
-  assert.equal(secondStorage.values.has("worklazy:active-routine"), false);
-
-  const expired = fixture({
-    [keys.routines]: JSON.stringify({
-      v: 1,
-      items: [],
-      pendingHandoff: {
-        tabId: "tab-expired",
-        seq: 1,
-        routineId: "report-send",
-        stepIndex: 0,
-        expiresAt: Date.now() - 1,
-      },
-    }),
-  });
-  expired.store.getSnapshot();
-  assert.equal(expired.values.has(keys.routines), false);
-});
-
-test("isolated reset clear records oneShotClear and the next non-isolated page clears active routine and storage", () => {
-  const desk = fixture();
-  desk.store.saveProfile({ name: "김철수" });
-  desk.store.recordCompletedWork();
-  const bridge = storeBridge(desk.store);
-  const isolatedStorage = sessionMock();
-  const isolated = createRoutineSessionStore(() => isolatedStorage.storage, bridge, { isIsolated: () => true });
-  assert.equal(isolated.startRoutine("report-send", 1), true);
-  assert.equal(isolated.clearWorkDeskAndRoutine(() => desk.store.clearAllWorkDeskData()), true);
-  assert.equal(isolatedStorage.values.has("worklazy:active-routine"), false);
-  assert.equal(desk.store.getSnapshot().customRoutines.length, 0);
-  assert.equal(desk.store.getSnapshot().hasAnyData, false);
-  const stored = JSON.parse(desk.values.get(keys.routines)!);
-  assert.deepEqual(Object.keys(stored).sort(), ["items", "oneShotClear", "v"]);
-  assert.equal(stored.items.length, 0);
-  assert.equal(stored.oneShotClear.oneShotClear, true);
-  assert.equal(stored.oneShotClear.tabId, isolatedStorage.values.get("worklazy:routine-tab-id"));
-  assert.equal(stored.oneShotClear.expiresAt > Date.now(), true);
-
-  const staleStorage = sessionMock({
-    "worklazy:active-routine": JSON.stringify({ routineId: "report-send", stepIndex: 1, seq: 2 }),
-    "worklazy:routine-tab-id": "tab-stale",
-  });
-  const returning = createRoutineSessionStore(() => staleStorage.storage, bridge, { isIsolated: () => false });
-  assert.equal(returning.getSnapshot(), null);
-  assert.equal(staleStorage.values.has("worklazy:active-routine"), false);
+  assert.equal(desk.store.clearRoutinePendingTransfer(), true);
+  assert.equal(desk.store.readRoutinePendingTransfer(), null);
+  assert.ok(desk.values.has(keys.routines));
+  assert.equal(desk.store.deleteCustomRoutine(desk.store.getSnapshot().customRoutines[0].id), true);
   assert.equal(desk.values.has(keys.routines), false);
+
+  const deleting = fixture();
+  assert.equal(deleting.store.writeRoutinePendingTransfer({
+    routineId: "report-send",
+    stepIndex: 0,
+    targetPath: "/ko/",
+    createdAt: Date.now(),
+  }), true);
+  const saved = deleting.store.saveCustomRoutine({
+    name: "삭제 대상",
+    steps: [
+      { toolId: "excel-merger", entryPath: "/tools/excel-merger", autoHandoff: true },
+      { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", autoHandoff: true },
+    ],
+  });
+  assert.ok(saved);
+  assert.equal(deleting.store.deleteCustomRoutine(saved.id), true);
+  assert.ok(deleting.store.readRoutinePendingTransfer());
+  assert.equal(deleting.values.has(keys.routines), true);
+  assert.equal(deleting.store.clearRoutinePendingTransfer(), true);
+  assert.equal(deleting.values.has(keys.routines), false);
 });
 
-test("non-isolated reset clear removes all five localStorage keys and the active routine immediately", () => {
+test("clearRoutine and clearAllWorkDeskData remove every localStorage key and the session routine", () => {
   const desk = fixture({
     [keys.profile]: JSON.stringify({ v: 1, name: "김철수", updatedAt: 1 }),
     [keys.presets]: JSON.stringify({ v: 1, items: [] }),
     [keys.retentionDismissed]: JSON.stringify({ v: 1, toolIds: [] }),
     [keys.utilityStats]: JSON.stringify({ v: 1, completedRuns: 1, preflightChecks: 0, issuesCaught: 0, metadataScrubbed: 0, updatedAt: 1 }),
   });
-  const bridge = storeBridge(desk.store);
-  const storage = sessionMock();
-  const session = createRoutineSessionStore(() => storage.storage, bridge, { isIsolated: () => false });
-  assert.equal(session.startRoutine("report-send", 0), true);
-  assert.equal(session.clearWorkDeskAndRoutine(() => desk.store.clearAllWorkDeskData()), true);
+  const session = sessionMock();
+  const store = createRoutineSessionStore(() => session.storage, transferAccess(desk.store));
+  assert.equal(store.startRoutine("report-send", 0), true);
+  assert.equal(store.clearRoutine(), true);
+  assert.equal(desk.store.clearAllWorkDeskData(), true);
   for (const key of Object.values(keys)) assert.equal(desk.values.has(key), false, `${key} must be removed`);
-  assert.equal(storage.values.has("worklazy:active-routine"), false);
+  assert.equal(session.values.has("worklazy:active-routine"), false);
   assert.equal(desk.values.size, 0);
 });

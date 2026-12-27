@@ -92,6 +92,56 @@ async function makePdfBuffer() {
   return Buffer.from(await pdf.save());
 }
 
+async function installClockOffset(page) {
+  await page.addInitScript(() => {
+    const realNow = Date.now.bind(Date);
+    const offsetKey = "workdesk-e2e-clock-offset";
+    const readOffset = () => {
+      try {
+        const raw = sessionStorage.getItem(offsetKey);
+        const value = raw === null ? 0 : Number(raw);
+        return Number.isFinite(value) ? value : 0;
+      } catch {
+        return 0;
+      }
+    };
+    Date.now = () => realNow() + readOffset();
+    window.__advanceWorkdeskClock = (milliseconds) => {
+      try {
+        sessionStorage.setItem(offsetKey, String(readOffset() + milliseconds));
+      } catch {}
+    };
+  });
+}
+
+async function startReportSendToIsolation(page) {
+  await page.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+  const drawer = await openDrawer(page);
+  await selectDrawerTab(drawer, "루틴");
+  await drawer.getByText("보고서 발송", { exact: true }).locator("..").locator("..").getByRole("button", { name: "시작", exact: true }).click();
+  await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
+  const stepper = page.getByTestId("routine-stepper-bar");
+  await stepper.waitFor({ state: "visible" });
+  await stepper.getByRole("button", { name: /^2\./ }).click();
+  await page.waitForURL(/\/ko\/tools\/pdf-converter\/document-to-pdf\/?$/);
+  await page.waitForFunction(() => Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'))
+    && window.crossOriginIsolated === true
+    && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("2."));
+  await page.waitForLoadState("networkidle");
+  await stepper.waitFor({ state: "visible" });
+  return stepper;
+}
+
+async function clearAllFromWorkDesk(page) {
+  const drawer = await openDrawer(page);
+  await selectDrawerTab(drawer, "백업");
+  await drawer.getByRole("button", { name: "이 브라우저에 저장한 내 정보 모두 지우기", exact: true }).click();
+  const confirm = page.getByTestId("confirmation-dialog");
+  await confirm.waitFor({ state: "visible" });
+  await confirm.getByRole("button", { name: "모두 지우기", exact: true }).click();
+  await closeDrawer(page);
+}
+
 try {
   await test("1. 내 업무 프로필 저장 → 4대 도구 비파괴 연동(미저장 기본값 불변 포함)", async () => {
     const { context, page, external, errors } = await setup();
@@ -230,7 +280,7 @@ try {
       await page.waitForURL(/\/ko\/tools\/pre-send-check\/?$/);
       const stepper = page.getByTestId("routine-stepper-bar");
       await stepper.waitFor({ state: "visible" });
-      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 0, seq: 1 });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 0 });
       const firstStep = stepper.locator('button[aria-current="step"]');
       assert.match(await firstStep.innerText(), /^1\./);
 
@@ -241,7 +291,7 @@ try {
       await page.waitForLoadState("networkidle");
       await stepper.waitFor({ state: "visible" });
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^2\./);
-      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 1, seq: 2 });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 1 });
 
       await stepper.getByRole("button", { name: /^3\./ }).click();
       await page.waitForURL(/\/ko\/tools\/pdf-editor\/finish\/?$/);
@@ -251,7 +301,7 @@ try {
       await stepper.waitFor({ state: "visible" });
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^3\./);
       assert.equal(await stepper.getByText("직접 여는 단계", { exact: true }).count(), 1);
-      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 2, seq: 3 });
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 2 });
 
       await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
       await stepper.waitFor({ state: "hidden" });
@@ -385,9 +435,130 @@ try {
       const stepper = page.getByTestId("routine-stepper-bar");
       await stepper.waitFor({ state: "visible" });
       assert.match(await stepper.locator('button[aria-current="step"]').innerText(), /^1\./);
-      const stored = JSON.parse(await page.evaluate(() => localStorage.getItem("worklazy:routines")));
-      assert.equal("pendingHandoff" in stored, false);
-      assert.ok(stored.sessionBridge && Object.keys(stored.sessionBridge).length > 0);
+      assert.deepEqual(JSON.parse(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine"))), { routineId: "report-send", stepIndex: 0 });
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-5. 격리 화면 모두 지우기 후 65초 지나 홈으로 가도 루틴과 저장소가 남지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await installClockOffset(page);
+      await startReportSendToIsolation(page);
+      await clearAllFromWorkDesk(page);
+      await page.evaluate(() => window.__advanceWorkdeskClock(65_000));
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assert.deepEqual(await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys), storageKeys.map(() => null));
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-6. 격리 화면 루틴 끝내기 후 16분 지나 홈으로 가도 루틴이 되살아나지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await installClockOffset(page);
+      const stepper = await startReportSendToIsolation(page);
+      await stepper.getByRole("button", { name: "루틴 끝내기", exact: true }).click();
+      await stepper.waitFor({ state: "hidden" });
+      await page.evaluate(() => window.__advanceWorkdeskClock(960_000));
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-7. 같은 컨텍스트 두 번째 탭이 열린 채 격리 화면에서 모두 지우기 후 두 탭 모두 루틴 부활 없음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      await startReportSendToIsolation(page);
+      const second = await context.newPage();
+      second.setDefaultTimeout(30_000);
+      second.on("pageerror", error => errors.push(error.message));
+      await second.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      await clearAllFromWorkDesk(page);
+      await page.locator("a.brand-slot").first().click();
+      await page.waitForURL(/\/ko\/$/);
+      await page.locator(".wl-hero").waitFor();
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("worklazy:active-routine")), null);
+      await second.reload({ waitUntil: "networkidle" });
+      assert.equal(await second.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await second.getByText(/보고서 발송 이어 하기/u).count(), 0);
+      assert.deepEqual(await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys), storageKeys.map(() => null));
+      assert.deepEqual(await second.evaluate(keys => keys.map(key => localStorage.getItem(key)), storageKeys), storageKeys.map(() => null));
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-8. 다른 도구 탭이 열린 상태에서 2단계에서 3단계로 이동해도 다른 탭에 루틴이 새지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      const other = await context.newPage();
+      other.setDefaultTimeout(30_000);
+      other.on("pageerror", error => errors.push(error.message));
+      await other.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "networkidle" });
+      await other.getByTestId("text-tools-output").waitFor();
+      const stepper = await startReportSendToIsolation(page);
+      await stepper.getByRole("button", { name: /^3\./ }).click();
+      await page.waitForURL(/\/ko\/tools\/pdf-editor\/finish\/?$/);
+      await page.waitForFunction(() => !document.querySelector('meta[name="worklazy-office-isolation"]')
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("3."));
+      await page.waitForLoadState("networkidle");
+      await page.getByTestId("routine-stepper-bar").waitFor({ state: "visible" });
+      assert.match(await page.getByTestId("routine-stepper-bar").locator('button[aria-current="step"]').innerText(), /^3\./);
+      await other.waitForTimeout(300);
+      assert.equal(await other.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assert.equal(await other.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      assertClean({ external, errors });
+    } finally {
+      await context.close();
+    }
+  });
+
+  await test("3-9. 2단계에서 3단계 이동 직후 새 탭을 열어도 루틴이 나타나지 않고 임시 기록이 남지 않음", async () => {
+    const { context, page, external, errors } = await setup();
+    try {
+      const stepper = await startReportSendToIsolation(page);
+      await stepper.getByRole("button", { name: /^3\./ }).click();
+      await page.waitForURL(/\/ko\/tools\/pdf-editor\/finish\/?$/);
+      await page.waitForFunction(() => !document.querySelector('meta[name="worklazy-office-isolation"]')
+        && document.querySelector('[data-testid="routine-stepper-bar"] button[aria-current="step"]')?.textContent?.trim().startsWith("3."));
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      const third = await context.newPage();
+      third.setDefaultTimeout(30_000);
+      third.on("pageerror", error => errors.push(error.message));
+      await third.goto(`${server.url}/ko/`, { waitUntil: "networkidle" });
+      await third.locator(".wl-hero").waitFor();
+      assert.equal(await third.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await third.evaluate(() => localStorage.getItem("worklazy:routines")), null);
+      await third.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "networkidle" });
+      await third.getByTestId("text-tools-output").waitFor();
+      assert.equal(await third.getByTestId("routine-stepper-bar").count(), 0);
+      assert.equal(await third.evaluate(() => localStorage.getItem("worklazy:routines")), null);
       assertClean({ external, errors });
     } finally {
       await context.close();

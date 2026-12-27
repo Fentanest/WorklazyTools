@@ -10,7 +10,6 @@ export const WORK_DESK_STORAGE_KEYS = {
 
 export const WORK_DESK_SESSION_KEYS = {
   activeRoutine: "worklazy:active-routine",
-  routineTabId: "worklazy:routine-tab-id",
 } as const;
 
 export type WorkDeskStorageKind = keyof typeof WORK_DESK_STORAGE_KEYS;
@@ -21,9 +20,7 @@ export const WORK_DESK_LIMITS = {
   presetsMaxCount: 30,
   routinesMaxBytes: 32 * 1024,
   routinesMaxCustomCount: 15,
-  routineSessionBridgeMaxTabs: 8,
-  routineSessionBridgeTtlMs: 15 * 60 * 1000,
-  routineSessionOneShotTtlMs: 60 * 1000,
+  routineTransferTtlMs: 60 * 1000,
   routineMinSteps: 2,
   routineMaxSteps: 5,
   retentionDismissedMaxBytes: 2 * 1024,
@@ -93,41 +90,22 @@ export interface RoutineDefinition {
   steps: RoutineStep[];
 }
 
-export interface RoutineSessionBridgeEntry {
-  seq: number;
-  cleared: boolean;
-  routineId?: string;
-  stepIndex?: number;
-  updatedAt: number;
-}
-
-export interface RoutinePendingHandoff {
-  tabId: string;
-  seq: number;
+export interface RoutinePendingTransfer {
   routineId: string;
   stepIndex: number;
-  expiresAt: number;
-}
-
-export interface RoutineOneShotClear {
-  oneShotClear: true;
-  tabId: string;
-  seq: number;
-  expiresAt: number;
+  targetPath: string;
+  createdAt: number;
 }
 
 export interface RoutinesState {
   v: 1;
   items: RoutineDefinition[];
-  sessionBridge?: Record<string, RoutineSessionBridgeEntry>;
-  pendingHandoff?: RoutinePendingHandoff;
-  oneShotClear?: RoutineOneShotClear;
+  pendingTransfer?: RoutinePendingTransfer;
 }
 
 export interface ActiveRoutineSession {
   routineId: string;
   stepIndex: number;
-  seq: number;
 }
 
 export interface RetentionDismissedState {

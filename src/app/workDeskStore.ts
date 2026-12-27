@@ -8,9 +8,7 @@ import {
 import type {
   LeaveBasis,
   RoutineDefinition,
-  RoutinePendingHandoff,
-  RoutineOneShotClear,
-  RoutineSessionBridgeEntry,
+  RoutinePendingTransfer,
   RoutineStep,
   ToolPresetItem,
   ToolPresetOptionValue,
@@ -83,9 +81,7 @@ const UTILITY_STAT_KEYS = [
 
 interface RoutinesData {
   items: RoutineDefinition[];
-  sessionBridge: Record<string, RoutineSessionBridgeEntry>;
-  pendingHandoff?: RoutinePendingHandoff;
-  oneShotClear?: RoutineOneShotClear;
+  pendingTransfer?: RoutinePendingTransfer;
 }
 
 interface KindValues {
@@ -359,55 +355,15 @@ function normalizeRoutine(raw: unknown, validToolIds: ReadonlySet<string>): Rout
   return routine;
 }
 
-function normalizeRoutineSessionBridge(raw: unknown, now: number): Record<string, RoutineSessionBridgeEntry> {
-  if (!isPlainObject(raw)) return {};
-  const entries: Array<[string, RoutineSessionBridgeEntry]> = [];
-  for (const [rawTabId, rawEntry] of Object.entries(raw)) {
-    const tabId = cleanText(rawTabId, 100);
-    if (tabId === "" || !isPlainObject(rawEntry)) continue;
-    if (!isNonNegativeSafeInteger(rawEntry.seq)) continue;
-    if (typeof rawEntry.cleared !== "boolean") continue;
-    if (!isNonNegativeSafeInteger(rawEntry.updatedAt)) continue;
-    if (now - rawEntry.updatedAt > WORK_DESK_LIMITS.routineSessionBridgeTtlMs) continue;
-    const entry: RoutineSessionBridgeEntry = {
-      seq: rawEntry.seq,
-      cleared: rawEntry.cleared,
-      updatedAt: rawEntry.updatedAt,
-    };
-    if (typeof rawEntry.routineId === "string") {
-      const routineId = cleanText(rawEntry.routineId, 100);
-      if (routineId !== "") entry.routineId = routineId;
-    }
-    if (rawEntry.stepIndex !== undefined) {
-      if (!isNonNegativeSafeInteger(rawEntry.stepIndex)) continue;
-      entry.stepIndex = rawEntry.stepIndex;
-    }
-    if (!entry.cleared && (entry.routineId === undefined || entry.stepIndex === undefined)) continue;
-    entries.push([tabId, entry]);
-  }
-  entries.sort((left, right) => right[1].updatedAt - left[1].updatedAt);
-  return Object.fromEntries(entries.slice(0, WORK_DESK_LIMITS.routineSessionBridgeMaxTabs));
-}
-
-function normalizeRoutinePendingHandoff(raw: unknown, now: number): RoutinePendingHandoff | null {
+function normalizeRoutinePendingTransfer(raw: unknown, now: number): RoutinePendingTransfer | null {
   if (!isPlainObject(raw)) return null;
-  if (typeof raw.tabId !== "string" || typeof raw.routineId !== "string") return null;
-  const tabId = cleanText(raw.tabId, 100);
+  if (typeof raw.routineId !== "string" || typeof raw.targetPath !== "string") return null;
   const routineId = cleanText(raw.routineId, 100);
-  if (tabId === "" || routineId === "") return null;
-  if (!isNonNegativeSafeInteger(raw.seq) || !isNonNegativeSafeInteger(raw.stepIndex) || !isNonNegativeSafeInteger(raw.expiresAt)) return null;
-  if (raw.expiresAt <= now) return null;
-  return { tabId, seq: raw.seq, routineId, stepIndex: raw.stepIndex, expiresAt: raw.expiresAt };
-}
-
-function normalizeRoutineOneShotClear(raw: unknown, now: number): RoutineOneShotClear | null {
-  if (!isPlainObject(raw) || raw.oneShotClear !== true) return null;
-  if (typeof raw.tabId !== "string") return null;
-  const tabId = cleanText(raw.tabId, 100);
-  if (tabId === "") return null;
-  if (!isNonNegativeSafeInteger(raw.seq) || !isNonNegativeSafeInteger(raw.expiresAt)) return null;
-  if (raw.expiresAt <= now) return null;
-  return { oneShotClear: true, tabId, seq: raw.seq, expiresAt: raw.expiresAt };
+  const targetPath = cleanText(raw.targetPath, 300);
+  if (routineId === "" || !targetPath.startsWith("/")) return null;
+  if (!isNonNegativeSafeInteger(raw.stepIndex) || !isNonNegativeSafeInteger(raw.createdAt)) return null;
+  if (now - raw.createdAt > WORK_DESK_LIMITS.routineTransferTtlMs) return null;
+  return { routineId, stepIndex: raw.stepIndex, targetPath, createdAt: raw.createdAt };
 }
 
 function normalizeUtilityStatsStrict(raw: unknown): UtilityStatsState | null {
@@ -537,15 +493,13 @@ export function createWorkDeskStore(
   function readRoutinesState(): {
     status: "absent" | "corrupt" | "ok";
     items: RoutineDefinition[];
-    sessionBridge: Record<string, RoutineSessionBridgeEntry>;
-    pendingHandoff?: RoutinePendingHandoff;
-    oneShotClear?: RoutineOneShotClear;
+    pendingTransfer?: RoutinePendingTransfer;
   } {
     const rawResult = readRaw(WORK_DESK_STORAGE_KEYS.routines);
-    if (rawResult.status === "absent") return { status: "absent", items: [], sessionBridge: {} };
-    if (rawResult.status === "error") return { status: "corrupt", items: [], sessionBridge: {} };
+    if (rawResult.status === "absent") return { status: "absent", items: [] };
+    if (rawResult.status === "error") return { status: "corrupt", items: [] };
     const parsed = parseRoot(rawResult.raw, WORK_DESK_LIMITS.routinesMaxBytes);
-    if (!parsed.ok) return { status: "corrupt", items: [], sessionBridge: {} };
+    if (!parsed.ok) return { status: "corrupt", items: [] };
     const rawItems = Array.isArray(parsed.value.items) ? parsed.value.items : [];
     const items: RoutineDefinition[] = [];
     const seen = new Set<string>();
@@ -556,15 +510,10 @@ export function createWorkDeskStore(
       seen.add(routine.id);
       items.push(routine);
     }
-    const now = Date.now();
-    const sessionBridge = normalizeRoutineSessionBridge(parsed.value.sessionBridge, now);
-    const pendingHandoff = normalizeRoutinePendingHandoff(parsed.value.pendingHandoff, now);
-    const oneShotClear = normalizeRoutineOneShotClear(parsed.value.oneShotClear, now);
+    const pendingTransfer = normalizeRoutinePendingTransfer(parsed.value.pendingTransfer, Date.now());
     const state: RoutinesData = {
       items,
-      sessionBridge,
-      ...(pendingHandoff ? { pendingHandoff } : {}),
-      ...(oneShotClear ? { oneShotClear } : {}),
+      ...(pendingTransfer ? { pendingTransfer } : {}),
     };
     const canonical = routinesStateIsEmpty(state) ? null : serializeRoutines(state);
     if (canonical === null) {
@@ -584,19 +533,14 @@ export function createWorkDeskStore(
   }
 
   function routinesStateIsEmpty(state: RoutinesData): boolean {
-    return state.items.length === 0
-      && Object.keys(state.sessionBridge).length === 0
-      && !state.pendingHandoff
-      && !state.oneShotClear;
+    return state.items.length === 0 && !state.pendingTransfer;
   }
 
   function serializeRoutines(state: RoutinesData): string {
     return JSON.stringify({
       v: 1,
       items: state.items,
-      ...(Object.keys(state.sessionBridge).length > 0 ? { sessionBridge: state.sessionBridge } : {}),
-      ...(state.pendingHandoff ? { pendingHandoff: state.pendingHandoff } : {}),
-      ...(state.oneShotClear ? { oneShotClear: state.oneShotClear } : {}),
+      ...(state.pendingTransfer ? { pendingTransfer: state.pendingTransfer } : {}),
     });
   }
 
@@ -619,100 +563,32 @@ export function createWorkDeskStore(
     }
   }
 
-  function readRoutineSessionBridge(tabId: string): RoutineSessionBridgeEntry | null {
-    if (typeof tabId !== "string" || tabId === "") return null;
+  function readRoutinePendingTransfer(): RoutinePendingTransfer | null {
     const state = readRoutinesState();
-    if (state.status !== "ok") return null;
-    return state.sessionBridge[tabId] ?? null;
+    return state.status === "ok" ? state.pendingTransfer ?? null : null;
   }
 
-  function readRoutinePendingHandoff(): RoutinePendingHandoff | null {
-    const state = readRoutinesState();
-    return state.status === "ok" ? state.pendingHandoff ?? null : null;
-  }
-
-  function readRoutineOneShotClear(): RoutineOneShotClear | null {
-    const state = readRoutinesState();
-    return state.status === "ok" ? state.oneShotClear ?? null : null;
-  }
-
-  function consumeRoutinePendingHandoff(): boolean {
-    const state = readRoutinesState();
-    if (state.status !== "ok" || !state.pendingHandoff) return false;
-    return persistRoutinesState({
-      items: state.items,
-      sessionBridge: state.sessionBridge,
-      ...(state.oneShotClear ? { oneShotClear: state.oneShotClear } : {}),
-    });
-  }
-
-  function consumeRoutineOneShotClear(): boolean {
-    const state = readRoutinesState();
-    if (state.status !== "ok" || !state.oneShotClear) return false;
-    return persistRoutinesState({
-      items: state.items,
-      sessionBridge: state.sessionBridge,
-      ...(state.pendingHandoff ? { pendingHandoff: state.pendingHandoff } : {}),
-    });
-  }
-
-  function writeRoutineOneShotClear(tabId: string, seq: number, expiresAt: number): boolean {
-    if (typeof tabId !== "string") return false;
-    const cleanedTabId = cleanText(tabId, 100);
-    if (cleanedTabId === "") return false;
-    if (!isNonNegativeSafeInteger(seq) || !isNonNegativeSafeInteger(expiresAt)) return false;
-    const oneShotClear: RoutineOneShotClear = { oneShotClear: true, tabId: cleanedTabId, seq, expiresAt };
-    return persistRoutinesState({ items: [], sessionBridge: {}, oneShotClear });
-  }
-
-  function writeRoutineSessionBridge(
-    tabId: string,
-    entry: RoutineSessionBridgeEntry,
-    options: { pendingHandoff?: RoutinePendingHandoff | null } = {},
-  ): boolean {
-    if (typeof tabId !== "string") return false;
-    const cleanedTabId = cleanText(tabId, 100);
-    if (cleanedTabId === "") return false;
-    if (!isPlainObject(entry)) return false;
-    if (!isNonNegativeSafeInteger(entry.seq) || typeof entry.cleared !== "boolean" || !isNonNegativeSafeInteger(entry.updatedAt)) return false;
+  function writeRoutinePendingTransfer(transfer: RoutinePendingTransfer): boolean {
+    if (!isPlainObject(transfer)) return false;
+    if (typeof transfer.routineId !== "string" || typeof transfer.targetPath !== "string") return false;
+    const routineId = cleanText(transfer.routineId, 100);
+    const targetPath = cleanText(transfer.targetPath, 300);
+    if (routineId === "" || !targetPath.startsWith("/")) return false;
+    if (!isNonNegativeSafeInteger(transfer.stepIndex) || !isNonNegativeSafeInteger(transfer.createdAt)) return false;
     const state = readRoutinesState();
     if (state.status === "corrupt") return false;
     const items = state.status === "ok" ? state.items : [];
-    const existing = state.status === "ok" ? state.sessionBridge : {};
-    const incoming: RoutineSessionBridgeEntry = {
-      seq: entry.seq,
-      cleared: entry.cleared,
-      updatedAt: entry.updatedAt,
-    };
-    if (typeof entry.routineId === "string") {
-      const routineId = cleanText(entry.routineId, 100);
-      if (routineId !== "") incoming.routineId = routineId;
-    }
-    if (entry.stepIndex !== undefined) {
-      if (!isNonNegativeSafeInteger(entry.stepIndex)) return false;
-      incoming.stepIndex = entry.stepIndex;
-    }
-    if (!incoming.cleared && (incoming.routineId === undefined || incoming.stepIndex === undefined)) return false;
-    const bridge = normalizeRoutineSessionBridge({ ...existing, [cleanedTabId]: incoming }, Date.now());
-    if (!bridge[cleanedTabId]) return false;
-    let pendingHandoff = state.status === "ok" ? state.pendingHandoff : undefined;
-    let oneShotClear = state.status === "ok" ? state.oneShotClear : undefined;
-    if (Object.hasOwn(options, "pendingHandoff")) {
-      if (options.pendingHandoff === null || options.pendingHandoff === undefined) {
-        pendingHandoff = undefined;
-      } else {
-        const normalized = normalizeRoutinePendingHandoff(options.pendingHandoff, Date.now());
-        if (normalized === null) return false;
-        pendingHandoff = normalized;
-        oneShotClear = undefined;
-      }
-    }
     return persistRoutinesState({
       items,
-      sessionBridge: bridge,
-      ...(pendingHandoff ? { pendingHandoff } : {}),
-      ...(oneShotClear ? { oneShotClear } : {}),
+      pendingTransfer: { routineId, stepIndex: transfer.stepIndex, targetPath, createdAt: transfer.createdAt },
     });
+  }
+
+  function clearRoutinePendingTransfer(): boolean {
+    const state = readRoutinesState();
+    if (state.status === "corrupt") return false;
+    if (state.status === "absent") return true;
+    return persistRoutinesState({ items: state.items });
   }
 
   function load() {
@@ -923,9 +799,7 @@ export function createWorkDeskStore(
     const existingState = readRoutinesState();
     const raw = serializeRoutines({
       items,
-      sessionBridge: existingState.status === "ok" ? existingState.sessionBridge : {},
-      ...(existingState.status === "ok" && existingState.pendingHandoff ? { pendingHandoff: existingState.pendingHandoff } : {}),
-      ...(existingState.status === "ok" && existingState.oneShotClear ? { oneShotClear: existingState.oneShotClear } : {}),
+      ...(existingState.status === "ok" && existingState.pendingTransfer ? { pendingTransfer: existingState.pendingTransfer } : {}),
     });
     const result = writeKind("routines", raw, WORK_DESK_LIMITS.routinesMaxBytes);
     if (result !== "ok") return null;
@@ -942,9 +816,7 @@ export function createWorkDeskStore(
     const existingState = readRoutinesState();
     const nextState: RoutinesData = {
       items,
-      sessionBridge: existingState.status === "ok" ? existingState.sessionBridge : {},
-      ...(existingState.status === "ok" && existingState.pendingHandoff ? { pendingHandoff: existingState.pendingHandoff } : {}),
-      ...(existingState.status === "ok" && existingState.oneShotClear ? { oneShotClear: existingState.oneShotClear } : {}),
+      ...(existingState.status === "ok" && existingState.pendingTransfer ? { pendingTransfer: existingState.pendingTransfer } : {}),
     };
     if (routinesStateIsEmpty(nextState)) {
       if (removeKind("routines") !== "ok") return false;
@@ -1189,9 +1061,7 @@ export function createWorkDeskStore(
       const existingState = readRoutinesState();
       const rawRoutines = serializeRoutines({
         items: payload.routines,
-        sessionBridge: existingState.status === "ok" ? existingState.sessionBridge : {},
-        ...(existingState.status === "ok" && existingState.pendingHandoff ? { pendingHandoff: existingState.pendingHandoff } : {}),
-        ...(existingState.status === "ok" && existingState.oneShotClear ? { oneShotClear: existingState.oneShotClear } : {}),
+        ...(existingState.status === "ok" && existingState.pendingTransfer ? { pendingTransfer: existingState.pendingTransfer } : {}),
       });
       if (byteLength(rawRoutines) <= WORK_DESK_LIMITS.routinesMaxBytes) {
         try {
@@ -1292,13 +1162,9 @@ export function createWorkDeskStore(
     validateWorkDeskBackup,
     importWorkDeskBackup,
     clearAllWorkDeskData,
-    readRoutineSessionBridge,
-    writeRoutineSessionBridge,
-    readRoutinePendingHandoff,
-    consumeRoutinePendingHandoff,
-    readRoutineOneShotClear,
-    consumeRoutineOneShotClear,
-    writeRoutineOneShotClear,
+    readRoutinePendingTransfer,
+    writeRoutinePendingTransfer,
+    clearRoutinePendingTransfer,
   };
 }
 
@@ -1312,13 +1178,9 @@ export const recordCompletedWork = (delta?: UtilityStatsDelta) => workDeskStore.
 export const dismissRetentionForTool = (toolId: string) => workDeskStore.dismissRetentionForTool(toolId);
 export const restoreRetentionForTool = (toolId: string) => workDeskStore.restoreRetentionForTool(toolId);
 export const restoreAllRetention = () => workDeskStore.restoreAllRetention();
-export const readRoutineSessionBridge = (tabId: string) => workDeskStore.readRoutineSessionBridge(tabId);
-export const writeRoutineSessionBridge = (tabId: string, entry: RoutineSessionBridgeEntry, options?: { pendingHandoff?: RoutinePendingHandoff | null }) => workDeskStore.writeRoutineSessionBridge(tabId, entry, options);
-export const readRoutinePendingHandoff = () => workDeskStore.readRoutinePendingHandoff();
-export const consumeRoutinePendingHandoff = () => workDeskStore.consumeRoutinePendingHandoff();
-export const readRoutineOneShotClear = () => workDeskStore.readRoutineOneShotClear();
-export const consumeRoutineOneShotClear = () => workDeskStore.consumeRoutineOneShotClear();
-export const writeRoutineOneShotClear = (tabId: string, seq: number, expiresAt: number) => workDeskStore.writeRoutineOneShotClear(tabId, seq, expiresAt);
+export const readRoutinePendingTransfer = () => workDeskStore.readRoutinePendingTransfer();
+export const writeRoutinePendingTransfer = (transfer: RoutinePendingTransfer) => workDeskStore.writeRoutinePendingTransfer(transfer);
+export const clearRoutinePendingTransfer = () => workDeskStore.clearRoutinePendingTransfer();
 
 export function useWorkDesk(): WorkDeskSnapshot {
   return useSyncExternalStore(

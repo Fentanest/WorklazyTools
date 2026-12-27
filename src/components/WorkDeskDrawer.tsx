@@ -234,7 +234,8 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
   };
 
   const confirmClear = () => {
-    routineSessionStore.clearWorkDeskAndRoutine(clearAllWorkDeskData);
+    routineSessionStore.clearRoutine();
+    clearAllWorkDeskData();
     setClearConfirmOpen(false);
     setRestoration(null);
   };

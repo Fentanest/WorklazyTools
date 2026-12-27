@@ -9,7 +9,9 @@ import { inspectDocumentInput } from "../../src/features/pdf-converter/inspectDo
 function sender(stage: (input: any) => Promise<void>, assign: (path: string) => void, cancel: (receiverId: string) => Promise<void> = async () => {}) {
   const exports: any = {};
   vm.runInNewContext(ts.transpileModule(readFileSync("src/app/openInIsolatedTool.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText,
-    { exports, window: { location: { assign } }, require: (id: string) => id === "./fileAccepts" ? { isolatedFileAccepts } : {
+    { exports, window: { location: { assign } }, require: (id: string) => id === "./fileAccepts" ? { isolatedFileAccepts } : id === "./routineSession" ? {
+      routineSessionStore: { prepareIsolationTransfer: () => {} },
+    } : {
       stagePendingPersistentHandoff: stage, replacePendingPersistentHandoff: stage, cancelPendingPersistentHandoff: cancel, PersistentHandoffError: class extends Error { code: string; constructor(code: string) { super(code); this.code = code; } },
     } });
   return exports;

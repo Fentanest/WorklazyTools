@@ -338,20 +338,20 @@ export function AppShell() {
   const recentToolId = toolIdForPersonalization(normalizedPath);
   useEffect(() => { if (recentToolId) personalization.record(recentToolId); }, [recentToolId]);
   useEffect(() => {
-    routineSessionStore.refresh();
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || (event.key === PERSONALIZATION_KEYS.recent || event.key === PERSONALIZATION_KEYS.favorites)) personalization.refresh();
-      if (event.key === null || event.key.startsWith("worklazy:")) {
-        workDeskStore.refresh();
-        routineSessionStore.refresh();
-      }
+      if (event.key === null || event.key.startsWith("worklazy:")) workDeskStore.refresh();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   const redactorActive = isRedactorPath(location.pathname);
   const redactorDocument = isRedactorDocument();
-  useEffect(() => { if (import.meta.env.PROD && redactorActive !== redactorDocument) window.location.replace(window.location.href); }, [redactorActive, redactorDocument]);
+  useEffect(() => {
+    if (!import.meta.env.PROD || redactorActive === redactorDocument) return;
+    routineSessionStore.prepareIsolationTransfer(window.location.pathname);
+    window.location.replace(window.location.href);
+  }, [redactorActive, redactorDocument]);
   const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
     || normalizedPath === "/tools/pdf-converter/document-to-pdf"
     || normalizedPath === "/tools/document-compare/page-view";
@@ -573,10 +573,14 @@ function OfficeIsolationBoundary({ active, isolationDocument }: { active: boolea
     if (active && !isolationDocument) {
       const target = new URL(window.location.href);
       target.pathname = target.pathname.replace(/\/?$/, "/");
+      routineSessionStore.prepareIsolationTransfer(target.pathname);
       window.location.replace(target.href);
       return;
     }
-    if (!active && isolationDocument) window.location.replace(window.location.href);
+    if (!active && isolationDocument) {
+      routineSessionStore.prepareIsolationTransfer(window.location.pathname);
+      window.location.replace(window.location.href);
+    }
   }, [active, isolationDocument]);
 
   return null;
@@ -588,10 +592,14 @@ function ExcelPreserveIsolationBoundary({ active, isolationDocument, language }:
     if (active && !isolationDocument) {
       const target = new URL(window.location.href);
       target.pathname = withSiteBasePath(localizedPath(language, "/tools/excel-merger/xls-preserve/"), import.meta.env.BASE_URL);
+      routineSessionStore.prepareIsolationTransfer(target.pathname);
       window.location.replace(target.href);
       return;
     }
-    if (!active && isolationDocument) window.location.replace(window.location.href);
+    if (!active && isolationDocument) {
+      routineSessionStore.prepareIsolationTransfer(window.location.pathname);
+      window.location.replace(window.location.href);
+    }
   }, [active, isolationDocument, language]);
 
   return null;
