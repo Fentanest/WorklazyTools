@@ -84,7 +84,7 @@ export function labeledSlots(segment: PreflightSegment, labelRe: RegExp): SlotOc
   let match: RegExpExecArray | null;
   while ((match = labelRe.exec(segment.text)) !== null) {
     const rest = segment.text.slice(match.index + match[0].length);
-    const stop = rest.search(/[;；|\n]|(?=(?:수신|참조|경유|귀하|To|Cc|담당자|담당|작성자|연락처|전화|내선|Tel|Phone|Email)\s*[:：])/u);
+    const stop = rest.search(/[;；|\n]|(?=(?:수신|참조|경유|귀하|To|Cc|담당자|담당\s*부서|담당|부서|소속|작성자|연락처|전화|내선|Tel|Phone|Email)\s*[:：])/u);
     const value = (stop < 0 ? rest : rest.slice(0, stop)).trim().replace(/[,.]+$/u, "");
     if (!value) continue;
     const start = match.index + match[0].length;

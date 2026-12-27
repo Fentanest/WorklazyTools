@@ -307,6 +307,7 @@ export function isPlausiblePersonName(value: string): boolean {
   if (!/^[가-힣]+$/.test(value)) return false;
   if (NON_PERSON_WORDS.has(value)) return false;
   if (/(?:회사|기관|법인|협회|재단|학교|병원|은행|정부|부처|위원회|연구소|센터|대학|시청|구청|사무소|본사|지사)$/u.test(value)) return false;
+  if (value.length >= 3 && /(?:팀|부|과|실|국|처|본부|센터)$/u.test(value)) return false;
   return KOREAN_SURNAMES.has(value[0]);
 }
 

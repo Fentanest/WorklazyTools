@@ -610,3 +610,13 @@ test("draft debris X2 flags only unfilled CLICK_HERE controls and ignores filled
   }), options());
   assert.equal(has(empty, "X2", "critical").length, 1);
 });
+
+test("profile auditor does not flag a department label after a responsible slot as a person mismatch", () => {
+  const findings = auditEntityProfile(doc([seg("담당자: 이영희 / 담당 부서: 기획팀")]), options({
+    profile: { name: "이영희", department: "기획팀" },
+  }), false);
+  assert.equal(has(findings, "P1").length, 0);
+  for (const organization of ["기획팀", "홍보과", "인사부"]) {
+    assert.equal(isPlausiblePersonName(organization), false, `${organization} must not be a person name`);
+  }
+});
