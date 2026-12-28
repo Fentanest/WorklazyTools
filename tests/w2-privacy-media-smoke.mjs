@@ -4,8 +4,10 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { PDFDocument } from "pdf-lib";
 import ExifReader from "exifreader";
+import { startRecoveryServer } from "./recovery-server.mjs";
 
-const base = process.env.TEST_BASE_URL || "http://127.0.0.1:5189";
+const server = process.env.TEST_BASE_URL ? null : await startRecoveryServer({ root: "dist" });
+const base = process.env.TEST_BASE_URL || server.url;
 const capDir = process.env.QA_CAPTURE_DIR || "";
 if (capDir) await fs.mkdir(capDir, { recursive: true });
 
@@ -61,7 +63,7 @@ function makeExifJpeg(rawJpegBytes, orientation = 1) {
   return Buffer.concat([parts[0], app1, app2, ...parts.slice(1)]);
 }
 
-const fakeHeic = Buffer.from([0,0,0,24, 0x66,0x74,0x79,0x70, 0x68,0x65,0x69,0x63, 0,0,0,0, 0x6d,0x69,0x66,0x31, 0x68,0x65,0x69,0x63]);
+const truncatedHeicHeaderOnly = Buffer.from([0,0,0,24, 0x66,0x74,0x79,0x70, 0x68,0x65,0x69,0x63, 0,0,0,0, 0x6d,0x69,0x66,0x31, 0x68,0x65,0x69,0x63]);
 
 const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -162,10 +164,12 @@ try {
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.getByTestId("image-privacy-clear-all").click();
-    await page.locator("input[type='file']").setInputFiles({ name: "iphone.heic", mimeType: "image/heic", buffer: fakeHeic });
+    await page.locator("input[type='file']").setInputFiles({ name: "truncated-iphone.heic", mimeType: "image/heic", buffer: truncatedHeicHeaderOnly });
     await page.getByTestId("image-privacy-diagnostic").waitFor();
     await page.locator("[data-tool-page='image-privacy'] [data-ui-component='primary-button']").click();
-    await page.locator("[role='alert']").filter({ hasText: /HEIC/ }).waitFor();
+    const privacyHeicAlert = page.locator("[role='alert']").filter({ hasText: /HEIC/ });
+    await privacyHeicAlert.waitFor();
+    assert.match(await privacyHeicAlert.innerText(), /HEIC|변환하지 못했습니다|could not convert/i);
     console.log("PASS 1. image-privacy E2E");
   }
 
@@ -236,7 +240,7 @@ try {
     assert.equal(await page.locator(".pdf-page-card").count(), 1);
 
     await page.goto(`${base}/ko/tools/pdf-converter/image-to-pdf/`, { waitUntil: "networkidle" });
-    await page.locator("input[type='file']").setInputFiles({ name: "photo.heic", mimeType: "image/heic", buffer: fakeHeic });
+    await page.locator("input[type='file']").setInputFiles({ name: "truncated-photo.heic", mimeType: "image/heic", buffer: truncatedHeicHeaderOnly });
     await page.getByTestId("pdf-error").waitFor();
     assert.match(await page.getByTestId("pdf-error").innerText(), /HEIC/);
     console.log("PASS 3. PdfImagePanel WebP/layout/handoff/HEIC E2E");
@@ -265,4 +269,5 @@ try {
 } finally {
   await context.close();
   await browser.close();
+  await server?.close();
 }
