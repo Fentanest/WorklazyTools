@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import {
+  clearFormHandoff,
+  consumeFormHandoff,
+  validatePayrollFormHandoffData,
+  writeFormHandoff,
+} from "../../src/app/formHandoff.ts";
 import { calculateAnnualLeave, getKoreanHolidays, validateWorkDate, WorkDateError, workDayClassifier } from "../../src/features/work-calculator/workCalculator.ts";
-import { buildPayrollCalculatorLink, calculateLeaveBalance, calculateLeavePromotionDeadlines, calculatePeriodPresetEnd, findGoldenHolidays } from "../../src/features/work-calculator/workLeave.ts";
+import { buildPayrollCalculatorLink, buildPayrollHandoffData, calculateLeaveBalance, calculateLeavePromotionDeadlines, calculatePeriodPresetEnd, findGoldenHolidays } from "../../src/features/work-calculator/workLeave.ts";
 import { buildVacationIcs, escapeIcsText } from "../../src/features/work-calculator/workIcs.ts";
 import { dateOrdinal } from "../../src/features/work-calculator/workDate.ts";
 import { parsePayrollQuery } from "../../src/features/payroll-calculator/payroll.ts";
@@ -24,12 +30,34 @@ test("leave balance subtracts used leave and rounds unused leave pay from ordina
   assert.equal(zeroHours.unusedLeavePay, 0);
 });
 
-test("leave calculator link carries annual leave pay and hire date into the payroll query parser", () => {
-  const link = buildPayrollCalculatorLink("ko", { annualLeavePay: 1_349_282, hireDate: "2026-01-01" });
-  assert.equal(link, "/ko/tools/payroll-calculator?mode=severance&annualLeavePay=1349282&hireDate=2026-01-01");
-  const parsed = parsePayrollQuery(new URL(link, "https://example.test").search);
+test("leave calculator passes payroll values through formHandoff and navigates without query", () => {
+  clearFormHandoff();
+  const link = buildPayrollCalculatorLink("ko");
+  assert.equal(link, "/ko/tools/payroll-calculator");
+  assert.equal(link.includes("?"), false);
+  assert.equal(buildPayrollCalculatorLink("en"), "/en/tools/payroll-calculator");
+
+  const data = buildPayrollHandoffData({ annualLeavePay: 1_349_282, hireDate: "2026-01-01" });
+  assert.deepEqual(data, { mode: "severance", annualLeavePay: 1_349_282, hireDate: "2026-01-01" });
+  assert.deepEqual(buildPayrollHandoffData({ annualLeavePay: 1234.6 }), { mode: "severance", annualLeavePay: 1235 });
+  assert.deepEqual(buildPayrollHandoffData({ annualLeavePay: -50, hireDate: "2026-02-30" }), { mode: "severance", annualLeavePay: 0 });
+
+  assert.equal(writeFormHandoff({ sourceTool: "work-calculator", targetTool: "payroll-calculator", data }), true);
+  const consumed = consumeFormHandoff("payroll-calculator", validatePayrollFormHandoffData);
+  assert.deepEqual(consumed?.data, data);
+  assert.equal(consumed?.sourceTool, "work-calculator");
+  clearFormHandoff();
+});
+
+test("payroll query parser still parses legacy bookmarked query values", () => {
+  const parsed = parsePayrollQuery("?mode=severance&annualLeavePay=1349282&hireDate=2026-01-01");
   assert.deepEqual(parsed, { mode: "severance", annualLeavePay: 1_349_282, hireDate: "2026-01-01", retirementDate: undefined });
-  assert.equal(buildPayrollCalculatorLink("en", { annualLeavePay: 1234.6 }).startsWith("/en/tools/payroll-calculator?mode=severance&annualLeavePay=1235"), true);
+  assert.deepEqual(parsePayrollQuery("?annualLeavePay=bad&hireDate=2026-02-30"), {
+    mode: undefined,
+    annualLeavePay: undefined,
+    hireDate: undefined,
+    retirementDate: undefined,
+  });
 });
 
 test("leave promotion deadlines cover general annual leave and the first-year rule", () => {

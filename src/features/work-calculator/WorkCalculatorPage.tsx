@@ -3,9 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 
 import { PageHeader, SegmentedControl } from "../../components/ui";
+import { Button } from "../../components/ui/button";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { UtilityInput, UtilityPage } from "../../components/UtilitySurface";
+import { consumeFormHandoff, validateWorkFormHandoffData, type FormHandoffSource } from "../../app/formHandoff";
 import { useWorkDesk, workDeskStore } from "../../app/workDeskStore";
 import type { WorkProfile } from "../../app/workDeskTypes";
 import { calculateAnnualLeave, calculateBusinessDays, parseCustomHolidays, seoulToday, validateWorkDate } from "./workCalculator";
@@ -52,6 +54,30 @@ function validProfileCompanyHolidays(profile: WorkProfile | undefined, language:
   return [...new Set(valid)].sort();
 }
 
+function handoffStatusCopy(language: "ko" | "en", sourceTool: FormHandoffSource) {
+  if (language === "ko") {
+    return {
+      message: sourceTool === "tenure-calculator"
+        ? "재직 기간 계산기에서 보낸 값을 적용했습니다."
+        : "연차 계산기에서 보낸 값을 적용했습니다.",
+      undo: "되돌리기",
+      close: "닫기",
+    };
+  }
+  return {
+    message: sourceTool === "tenure-calculator"
+      ? "Applied the values sent from the tenure calculator."
+      : "Applied the values sent from the leave calculator.",
+    undo: "Undo",
+    close: "Close",
+  };
+}
+
+interface WorkHandoffNotice {
+  sourceTool: FormHandoffSource;
+  applied: { mode: boolean; hire: boolean; asOf: boolean };
+}
+
 export function WorkCalculatorPage() {
   const { t, i18n } = useTranslation("features");
   const { t: tc } = useTranslation("common");
@@ -61,11 +87,18 @@ export function WorkCalculatorPage() {
   const hireTouched = useRef(false);
   const methodTouched = useRef(false);
   const customTouched = useRef(false);
-  const [mode, setMode] = useState<"business" | "leave">("business");
+  const handoffInitialized = useRef(false);
+  const [defaults] = useState(() => ({
+    mode: "business" as "business" | "leave",
+    hire: validProfileHireDate(initialProfile, language) ?? defaultHireDate(),
+    asOf: seoulToday(),
+  }));
+  const [mode, setMode] = useState<"business" | "leave">(defaults.mode);
   const [start, setStart] = useState(seoulToday);
   const [end, setEnd] = useState(seoulToday);
-  const [hire, setHire] = useState(() => validProfileHireDate(initialProfile, language) ?? defaultHireDate());
-  const [asOf, setAsOf] = useState(seoulToday);
+  const [hire, setHire] = useState(defaults.hire);
+  const [asOf, setAsOf] = useState(defaults.asOf);
+  const [handoffNotice, setHandoffNotice] = useState<WorkHandoffNotice | null>(null);
   const [method, setMethod] = useState<"hire" | "fiscal">(() => profileLeaveBasis(initialProfile));
   const [custom, setCustom] = useState<string[]>(() => validProfileCompanyHolidays(initialProfile, language));
   const [completedKey, setCompletedKey] = useState(0);
@@ -76,6 +109,31 @@ export function WorkCalculatorPage() {
   const [excludedOpen, setExcludedOpen] = useState(false);
   const [excludedPage, setExcludedPage] = useState(0);
   const [eventsOpen, setEventsOpen] = useState(true);
+
+  useEffect(() => {
+    if (handoffInitialized.current) return;
+    handoffInitialized.current = true;
+    const handoff = consumeFormHandoff("work-calculator", validateWorkFormHandoffData);
+    if (!handoff) return;
+    const applied = { mode: false, hire: false, asOf: false };
+    const nextMode = handoff.data.mode;
+    if (nextMode === "business" || nextMode === "leave") {
+      setMode(nextMode);
+      applied.mode = true;
+    }
+    const nextHire = handoff.data.hireDate;
+    if (typeof nextHire === "string") {
+      hireTouched.current = true;
+      setHire(nextHire);
+      applied.hire = true;
+    }
+    const nextAsOf = handoff.data.asOfDate;
+    if (typeof nextAsOf === "string") {
+      setAsOf(nextAsOf);
+      applied.asOf = true;
+    }
+    setHandoffNotice({ sourceTool: handoff.sourceTool, applied });
+  }, []);
 
   useEffect(() => {
     if (!hireTouched.current) {
@@ -103,6 +161,17 @@ export function WorkCalculatorPage() {
     document.addEventListener("click", handleClick);
     return () => document.removeEventListener("click", handleClick);
   }, []);
+
+  const undoHandoff = () => {
+    if (!handoffNotice) return;
+    if (handoffNotice.applied.mode) setMode(defaults.mode);
+    if (handoffNotice.applied.hire) {
+      hireTouched.current = false;
+      setHire(defaults.hire);
+    }
+    if (handoffNotice.applied.asOf) setAsOf(defaults.asOf);
+    setHandoffNotice(null);
+  };
 
   const messageForError = useCallback((reason: unknown) => {
     const error = reason as { code?: WorkDateErrorCode; field?: WorkDateField; value?: string };
@@ -189,21 +258,27 @@ export function WorkCalculatorPage() {
   const annualLabel = leave?.annual?.kind === "prorated" ? t("work.fiscalProrated") : method === "fiscal" ? t("work.fiscalGrant") : t("work.cycleGrant");
   const eventKind = (event: LeaveEvent) => t(`work.eventKinds.${event.kind}`);
 
+  const statusCopy = handoffNotice ? handoffStatusCopy(language, handoffNotice.sourceTool) : null;
   return <UtilityPage toolId="work-calculator" className="work-calculator-page">
     <PageHeader intro={<ToolIntro toolId="work-calculator" guideSlug="work" />} eyebrow="WORK CALCULATOR" title={t("work.title")} description={t("work.description")} />
+    {handoffNotice && statusCopy && <div role="status" data-testid="work-handoff-status" className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm">
+      <span>{statusCopy.message}</span>
+      <Button variant="secondary" size="sm" onClick={undoHandoff} data-testid="work-handoff-undo">{statusCopy.undo}</Button>
+      <Button variant="ghost" size="sm" onClick={() => setHandoffNotice(null)} data-testid="work-handoff-close">{statusCopy.close}</Button>
+    </div>}
     <section className="work-core" aria-label={t("work.title")} data-testid="work-core">
-      <div className="work-mode" data-testid="work-mode"><SegmentedControl value={mode} onChange={setMode} label={t("work.modeLabel")} options={[{ value: "business", label: t("work.businessMode") }, { value: "leave", label: t("work.leaveMode") }]} /></div>
+      <div className="work-mode" data-testid="work-mode"><SegmentedControl value={mode} onChange={(value) => { setMode(value); if (handoffNotice?.applied.mode) setHandoffNotice(null); }} label={t("work.modeLabel")} options={[{ value: "business", label: t("work.businessMode") }, { value: "leave", label: t("work.leaveMode") }]} /></div>
       <div className="work-core-grid">
         <div className="work-inputs">
           <div className="work-date-row">
-            {mode === "business" ? <>{dateField("start", start, setStart)}{dateField("end", end, setEnd)}</> : <>{dateField("hire", hire, value => { hireTouched.current = true; setHire(value); })}{dateField("asOf", asOf, setAsOf)}</>}
+            {mode === "business" ? <>{dateField("start", start, setStart)}{dateField("end", end, setEnd)}</> : <>{dateField("hire", hire, value => { hireTouched.current = true; setHire(value); if (handoffNotice?.applied.hire) setHandoffNotice(null); })}{dateField("asOf", asOf, value => { setAsOf(value); if (handoffNotice?.applied.asOf) setHandoffNotice(null); })}</>}
           </div>
           <div className="work-shortcuts">
             {mode === "business" ? <>
               <button type="button" onClick={() => updateRange("month")}>{t("work.thisMonth")}</button>
               <button type="button" onClick={() => updateRange("year")}>{t("work.thisYear")}</button>
               <button type="button" onClick={() => { const today = seoulToday(); setStart(today); setEnd(today); setExcludedPage(0); }}>{t("work.today")}</button>
-            </> : <button type="button" onClick={() => setAsOf(seoulToday())}>{t("work.asOfToday")}</button>}
+            </> : <button type="button" onClick={() => { setAsOf(seoulToday()); if (handoffNotice?.applied.asOf) setHandoffNotice(null); }}>{t("work.asOfToday")}</button>}
             <span id="work-date-help">{t("work.seoulDates")}</span>
           </div>
           {mode === "business" ? <details className="work-extra">

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { preloadFormHandoffTarget, writeFormHandoff } from "../../app/formHandoff";
 import { UtilityInput } from "../../components/UtilitySurface";
-import { buildPayrollCalculatorLink, calculateLeaveBalance, calculateLeavePromotionDeadlines, type PromotionDeadlineId } from "./workLeave";
+import { buildPayrollCalculatorLink, buildPayrollHandoffData, calculateLeaveBalance, calculateLeavePromotionDeadlines, type PromotionDeadlineId } from "./workLeave";
 import type { WorkLanguage } from "./workCalculatorTypes";
 
 const promotionLabelKeys = {
@@ -22,6 +23,7 @@ function formatDays(value: number, language: WorkLanguage, t: (key: string, opti
 
 export function WorkLeaveBalance({ grantedDays, hire, language }: { grantedDays: number; hire: string; language: WorkLanguage }) {
   const { t } = useTranslation("features");
+  const navigate = useNavigate();
   const [usedLeave, setUsedLeave] = useState(0);
   const [monthlyOrdinaryWage, setMonthlyOrdinaryWage] = useState(3_000_000);
   const [monthlyHours, setMonthlyHours] = useState(209);
@@ -36,7 +38,15 @@ export function WorkLeaveBalance({ grantedDays, hire, language }: { grantedDays:
   }), [grantedDays, usedLeave, monthlyOrdinaryWage, monthlyHours, dailyHours]);
   const won = useMemo(() => new Intl.NumberFormat(language === "en" ? "en-US" : "ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 }), [language]);
   const wonPrecise = useMemo(() => new Intl.NumberFormat(language === "en" ? "en-US" : "ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 2 }), [language]);
-  const payrollLink = buildPayrollCalculatorLink(language, { annualLeavePay: balance.unusedLeavePay, hireDate: hire });
+  const handleSendToPayroll = async () => {
+    await preloadFormHandoffTarget("payroll-calculator");
+    writeFormHandoff({
+      sourceTool: "work-calculator",
+      targetTool: "payroll-calculator",
+      data: buildPayrollHandoffData({ annualLeavePay: balance.unusedLeavePay, hireDate: hire }),
+    });
+    navigate(buildPayrollCalculatorLink(language));
+  };
   return <section className="work-panel work-leave-balance" data-testid="work-leave-balance">
     <h2>{t("work.leaveBalanceTitle")}</h2>
     <p className="work-help">{t("work.leaveBalanceHelp")}</p>
@@ -77,7 +87,7 @@ export function WorkLeaveBalance({ grantedDays, hire, language }: { grantedDays:
       <div><dt>{t("work.estimatedUnusedLeavePay")}</dt><dd data-testid="work-unused-leave-pay"><strong>{won.format(balance.unusedLeavePay)}</strong></dd></div>
     </dl>
     <p className="work-help">{t("work.leaveBalanceFormulaHelp")}</p>
-    <Link className="work-link-button" to={payrollLink} data-testid="work-send-to-payroll">{t("work.sendToPayroll")}</Link>
+    <button type="button" className="work-link-button" onClick={() => void handleSendToPayroll()} data-testid="work-send-to-payroll">{t("work.sendToPayroll")}</button>
   </section>;
 }
 
