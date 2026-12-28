@@ -294,6 +294,59 @@ test('custom words parse with limits, match literal case-folded ASCII safely, an
   }
 });
 
+test('custom words overlap built-in matches without dropping either side unless fully contained', () => {
+  const view = viewport();
+
+  const prefix = detectPiiFromPages(
+    [page([textItem('900101-1234567', 50, 100, 20, 10)], view)],
+    { customWords: ['900101'] },
+  );
+  assert.deepEqual(prefix.suggestions.map(item => item.category), ['rrn', 'custom']);
+  assert.deepEqual(prefix.suggestions.map(item => item.maskedPreview), ['900101-1******', '9*****']);
+  assertCoversCharBox(prefix.suggestions[0].rect, 120, 190, view);
+  assertCoversCharBox(prefix.suggestions[1].rect, 50, 110, view);
+  assert.equal(JSON.stringify(prefix).includes('900101-1234567'), false);
+
+  const words = detectPiiFromPages(
+    [page([textItem('주소 서울시 강남구 역삼동', 10, 100, 12, 6)], view)],
+    { customWords: ['서울시 강남구', '강남구 역삼동'] },
+  );
+  assert.equal(words.suggestions.length, 2);
+  assert.deepEqual(words.suggestions.map(item => item.category), ['custom', 'custom']);
+  assert.deepEqual(words.suggestions.map(item => item.maskedPreview), ['서******', '강******']);
+
+  const phone = detectPiiFromPages(
+    [page([textItem('010-1234-5678', 30, 100, 20, 10)], view)],
+    { phoneMode: 'middle', customWords: ['010-1234-5678'] },
+  );
+  assert.deepEqual(phone.suggestions.map(item => item.category), ['phone', 'custom']);
+  assert.deepEqual(phone.suggestions.map(item => item.maskedPreview), ['010-****-5678', '0************']);
+  assertCoversCharBox(phone.suggestions[0].rect, 70, 110, view);
+  assertCoversCharBox(phone.suggestions[1].rect, 30, 160, view);
+
+  const rrnLead = detectPiiFromPages(
+    [page([textItem('주민번호 900101-1234567', 10, 100, 12, 6)], view)],
+    { rrnMode: 'rear7', customWords: ['주민번호 900101'] },
+  );
+  assert.deepEqual(rrnLead.suggestions.map(item => item.category), ['custom', 'rrn']);
+  assert.deepEqual(rrnLead.suggestions.map(item => item.maskedPreview), ['주**********', '900101-1******']);
+
+  const phoneLead = detectPiiFromPages(
+    [page([textItem('홍길동 010-1234-5678', 10, 100, 12, 6)], view)],
+    { customWords: ['홍길동 010'] },
+  );
+  assert.deepEqual(phoneLead.suggestions.map(item => item.category), ['custom', 'phone']);
+  assert.deepEqual(phoneLead.suggestions.map(item => item.maskedPreview), ['홍******', '010-****-5678']);
+
+  const contained = detectPiiFromPages(
+    [page([textItem('900101-1234567', 50, 100, 20, 10)], view)],
+    { rrnMode: 'rear7', customWords: ['1234567'] },
+  );
+  assert.equal(contained.suggestions.length, 1);
+  assert.equal(contained.suggestions[0].category, 'rrn');
+  assertCoversCharBox(contained.suggestions[0].rect, 120, 190, view);
+});
+
 test('business registration numbers are opt-in and require the national tax checksum', () => {
   assert.equal(isValidBiznoChecksum('220-81-62517'), true);
   assert.equal(isValidBiznoChecksum('124-81-00998'), true);

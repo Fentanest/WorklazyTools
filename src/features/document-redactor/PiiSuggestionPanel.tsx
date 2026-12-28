@@ -8,6 +8,7 @@ export interface PiiCopy {
   description: string;
   scan: string;
   scanning: string;
+  rescan: string;
   reviewNotice: string;
   imageOnly: string;
   noTextLayer: string;
@@ -29,9 +30,11 @@ export interface PiiCopy {
   phoneModeLabel: string;
   phoneModeFull: string;
   phoneModeMiddle: string;
+  phoneAdjacentNotice: string;
   includeBizno: string;
   customWordsLabel: string;
   customWordsHelp: string;
+  customWordsRescanHint: string;
   customWordsLimits: string;
   customWordsIgnoredShort: string;
   customWordsIgnoredLong: string;
@@ -181,6 +184,7 @@ export function PiiSuggestionPanel({
             <option value="middle">{labels.phoneModeMiddle}</option>
           </select>
         </label>
+        <p className="redactor-pii-hint">{labels.phoneAdjacentNotice}</p>
       </div>
       <label className="redactor-pii-check">
         <input type="checkbox" data-testid="redactor-include-bizno" checked={includeBizno} disabled={optionsDisabled}
@@ -191,6 +195,7 @@ export function PiiSuggestionPanel({
         <textarea data-testid="redactor-custom-words" rows={3} value={customWordsText} disabled={optionsDisabled}
           onChange={event => onCustomWordsChange(event.target.value)} />
         <span className="redactor-pii-hint">{labels.customWordsHelp}</span>
+        <span className="redactor-pii-hint">{labels.customWordsRescanHint}</span>
       </label>
       <p className="redactor-pii-hint">{labels.customWordsLimits}</p>
       {customNotices.length > 0 && <p className="redactor-pii-warning" role="status" data-testid="redactor-custom-words-notice">{customNotices.join(' ')}</p>}
@@ -199,7 +204,7 @@ export function PiiSuggestionPanel({
     <div className="redactor-toolbar">
       <Button type="button" variant="secondary" data-testid="redactor-scan-pii"
         disabled={kind !== 'pdf' || scanning || disabled}
-        onClick={() => onScan(strict)}>{scanning ? labels.scanning : labels.scan}</Button>
+        onClick={() => onScan(strict)}>{scanning ? labels.scanning : scan ? labels.rescan : labels.scan}</Button>
       <label className="redactor-pii-strict">
         <input type="checkbox" checked={strict} disabled={kind !== 'pdf' || scanning || disabled}
           onChange={event => onToggleStrict(event.target.checked)} />{labels.strict}
