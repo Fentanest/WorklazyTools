@@ -9,17 +9,21 @@ import { ToolGuideWrapper } from '../../components/ToolGuideWrapper'
 import type { TranslationResources } from '../../i18n/resources'
 import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
 import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
-import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection } from './calendarSelection'
+import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection, type CalendarViewMode } from './calendarSelection'
+import { annualCalendarEntries, buildMarketCalendarIcs, calendarIcsAvailability, isoDateFromCompact, kstDateStamp, kstSessionStartChanges, marketCalendarIcsFilename, upcomingMarketEvents } from './marketCalendarAnnual'
+import { formatExtraCopy, marketCalendarExtraCopy } from './marketCalendarExtraCopy'
 import './market-calendar.css'
 
 export function MarketCalendarPage() {
   const { t, i18n } = useTranslation('features')
   const text = (key: keyof TranslationResources['features']['marketCalendar'], values?: Record<string, string | number>) => t(`marketCalendar.${key}`, values)
+  const extra = marketCalendarExtraCopy(i18n.language)
   const [view, setView] = useState<CalendarView>({ status: 'loading' })
   const [defaultDate] = useState(() => new Date())
   const [parameters, setParameters] = useSearchParams()
   const selection = readCalendarSelection(parameters, defaultDate)
   const { venue, year: yearChoice, month, day } = selection
+  const viewMode: CalendarViewMode = selection.view ?? 'monthly'
   const [reload, setReload] = useState(0)
   // Refresh the elapsed-time warning even when this page stays open.
   const [now, setNow] = useState(Date.now)
@@ -68,6 +72,35 @@ export function MarketCalendarPage() {
   const offset = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 4 + i))))
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)))
+  const summaryEvents = view.status === 'ready' && manifest
+    ? upcomingMarketEvents(view.rows, manifest, venue, kstDateStamp(new Date(now)), 5)
+    : []
+  const nyseByDate = view.status === 'ready' && venue === 'nasdaq'
+    ? new Map(view.rows.filter(row => row.venue === 'nyse').map(row => [row.date, row]))
+    : null
+  const describeRow = (row: CalendarRow) => dateDescriptions(row, text, nyseByDate?.get(row.date))
+  const eventLine = (row: CalendarRow) => `${venue.toUpperCase()} · ${isoDateFromCompact(row.date)} · ${describeRow(row).join(' / ')}`
+  const annualEntries = view.status === 'ready' ? annualCalendarEntries(view.rows, venue, year, text, i18n.language) : []
+  const kstChanges = view.status === 'ready' ? kstSessionStartChanges(view.rows, venue, year, i18n.language) : []
+  const icsAvailability = manifest ? calendarIcsAvailability(manifest, venue, year) : null
+  const icsDisabledText = icsAvailability && !icsAvailability.enabled
+    ? icsAvailability.reason === 'stale' ? extra.icsDisabledStale
+      : icsAvailability.reason === 'held' ? extra.icsDisabledHeld : extra.icsDisabledPending
+    : null
+  const previousYear = viewMode === 'annual' ? moveCalendarSelection({ ...selection, year }, -12, years) : null
+  const nextYear = viewMode === 'annual' ? moveCalendarSelection({ ...selection, year }, 12, years) : null
+  const downloadIcs = () => {
+    if (!manifest || !icsAvailability?.enabled || view.status !== 'ready') return
+    const content = buildMarketCalendarIcs({ manifest, rows: view.rows, venue, year, language: i18n.language, text })
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/calendar;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = marketCalendarIcsFilename(venue, year)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }
 
   return <UtilityPage toolId="market-calendar" adState={adIneligible ? view.status === "loading" ? "pending" : "unavailable" : "ready"}><div className="market-calendar space-y-6">
     <PageHeader intro={<ToolIntro toolId="market-calendar" guideSlug="market-calendar" />} eyebrow={text('eyebrow')} title={text('title')} description={text('description')}>
@@ -85,33 +118,88 @@ export function MarketCalendarPage() {
           <label>{text('venue')}<select className="mcal-control" value={venue} onChange={e => select({ venue: e.target.value as Venue })}>
             {venues.map(v => <option key={v} value={v}>{v.toUpperCase()}</option>)}
           </select></label>
+          <div className="mcal-view-toggle" role="group" aria-label={extra.viewToggleLabel}>
+            <button type="button" className="mcal-control mcal-view-button" aria-pressed={viewMode === 'monthly'} onClick={() => select({ view: 'monthly' })}>{extra.monthlyView}</button>
+            <button type="button" className="mcal-control mcal-view-button" aria-pressed={viewMode === 'annual'} onClick={() => select({ view: 'annual' })}>{extra.annualView}</button>
+          </div>
         </div>
         {warnings.map(warning => <p key={warning} role="status" className="mcal-warning">{warning}</p>)}
-        <p className="mb-3 text-sm text-muted-foreground">{text('localDates')}</p>
-        <div className="mcal-nav" role="group" aria-label={text('calendar')}>
-          {([-12, -1, 0, 1, 12] as const).map(months => {
-            if (months === 0) return <strong key={months} className="mcal-month-title" aria-live="polite" aria-atomic="true">{monthTitle}</strong>
-            const next = moveCalendarSelection({ ...selection, year }, months, years)
-            const label = text(months === -12 ? 'previousYear' : months === -1 ? 'previousMonth' : months === 1 ? 'nextMonth' : 'nextYear')
-            return <button key={months} type="button" className="mcal-control mcal-nav-button" aria-label={label} title={label} disabled={!next} onClick={() => { if (next) select(next) }}>
-              <span aria-hidden="true">{months === -12 ? '«' : months === -1 ? '‹' : months === 1 ? '›' : '»'}</span>
-            </button>
-          })}
+        <div className="mcal-summary">
+          {summaryEvents.length > 0 ? <>
+            <p className="mcal-next-event"><strong>{extra.summaryNext}</strong> · {eventLine(summaryEvents[0].row)}</p>
+            <h3>{extra.summaryUpcoming}</h3>
+            <ul>{summaryEvents.map(({ row, kind }) => <li key={`${row.date}-${kind}`}>
+              <button type="button" className="mcal-event-button" onClick={() => select({
+                year: Number(row.date.slice(0, 4)), month: Number(row.date.slice(4, 6)), day: Number(row.date.slice(6, 8)), view: 'monthly',
+              })}>{eventLine(row)}</button>
+            </li>)}</ul>
+          </> : <p className="mcal-summary-empty">{extra.summaryEmpty}</p>}
         </div>
-        <table className="mcal-grid">
-          <caption>{venue.toUpperCase()} · {year}-{String(month).padStart(2, '0')}</caption>
-          <thead><tr>{weekdays.map((label, i) => <th scope="col" key={i}>{label}</th>)}</tr></thead>
-          <tbody>{Array.from({ length: Math.ceil((offset + count) / 7) }, (_, week) => <tr key={week}>
-            {Array.from({ length: 7 }, (_, column) => {
-              const d = week * 7 + column - offset + 1
-              const row = byDay.get(d)
-              return <td key={column}>{d > 0 && d <= count && <button
-                className={`mcal-day mcal-${row?.status ?? 'missing'}`} aria-pressed={d === day}
-                aria-label={`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} ${text(row?.status ?? 'missing')}`}
-                onClick={() => select({ day: d })}><strong>{d}</strong><span>{text(!row ? 'missingShort' : row.status === 'unknown' ? 'unknownShort' : row.status)}</span>{row && dateHasSpecialMark(row, nyseByDay.get(d)) && <span className="mcal-special">•</span>}</button>}</td>
+        {kstChanges.length > 0 && <div className="mcal-kst-changes" role="note">
+          {kstChanges.map(change => <p key={change.date}>{formatExtraCopy(extra.kstChange, {
+            date: isoDateFromCompact(change.date), from: change.from ?? '', to: change.to ?? '',
+          })}</p>)}
+        </div>}
+        <p className="mb-3 text-sm text-muted-foreground">{text('localDates')}</p>
+        {viewMode === 'annual' ? <>
+          <div className="mcal-year-nav" role="group" aria-label={extra.yearNavLabel}>
+            <button type="button" className="mcal-control" disabled={!previousYear} onClick={() => { if (previousYear) select({ year: previousYear.year, month: 1, day: 1 }) }}>
+              ‹ {text('previousYear')}
+            </button>
+            <strong>{year}</strong>
+            <button type="button" className="mcal-control" disabled={!nextYear} onClick={() => { if (nextYear) select({ year: nextYear.year, month: 1, day: 1 }) }}>
+              {text('nextYear')} ›
+            </button>
+          </div>
+          <table className="mcal-annual">
+            <caption>{venue.toUpperCase()} · {year}</caption>
+            <thead><tr>
+              <th scope="col">{extra.dateColumn}</th>
+              <th scope="col">{extra.statusColumn}</th>
+              <th scope="col">{extra.detailColumn}</th>
+              <th scope="col">{extra.koreaSessionColumn}</th>
+            </tr></thead>
+            <tbody>{annualEntries.map(entry => <tr key={entry.row.date} className={`mcal-annual-${entry.status}`}>
+              <td><button type="button" className="mcal-event-button" onClick={() => select({
+                year: Number(entry.row.date.slice(0, 4)), month: Number(entry.row.date.slice(4, 6)), day: Number(entry.row.date.slice(6, 8)), view: 'monthly',
+              })}>{entry.date}</button></td>
+              <td>{text(entry.status)}</td>
+              <td>{entry.descriptions.map((description, i) => <p key={description} className={i === 0 ? 'font-bold' : undefined}>{description}</p>)}</td>
+              <td>{entry.sessions.length === 0 ? extra.noSessions : entry.sessions.map((session, i) =>
+                <span key={i} className="block"><strong>{session.label}</strong> · {session.korea ?? session.clock}</span>)}</td>
+            </tr>)}</tbody>
+          </table>
+        </> : <>
+          <div className="mcal-nav" role="group" aria-label={text('calendar')}>
+            {([-12, -1, 0, 1, 12] as const).map(months => {
+              if (months === 0) return <strong key={months} className="mcal-month-title" aria-live="polite" aria-atomic="true">{monthTitle}</strong>
+              const next = moveCalendarSelection({ ...selection, year }, months, years)
+              const label = text(months === -12 ? 'previousYear' : months === -1 ? 'previousMonth' : months === 1 ? 'nextMonth' : 'nextYear')
+              return <button key={months} type="button" className="mcal-control mcal-nav-button" aria-label={label} title={label} disabled={!next} onClick={() => { if (next) select(next) }}>
+                <span aria-hidden="true">{months === -12 ? '«' : months === -1 ? '‹' : months === 1 ? '›' : '»'}</span>
+              </button>
             })}
-          </tr>)}</tbody>
-        </table>
+          </div>
+          <table className="mcal-grid">
+            <caption>{venue.toUpperCase()} · {year}-{String(month).padStart(2, '0')}</caption>
+            <thead><tr>{weekdays.map((label, i) => <th scope="col" key={i}>{label}</th>)}</tr></thead>
+            <tbody>{Array.from({ length: Math.ceil((offset + count) / 7) }, (_, week) => <tr key={week}>
+              {Array.from({ length: 7 }, (_, column) => {
+                const d = week * 7 + column - offset + 1
+                const row = byDay.get(d)
+                return <td key={column}>{d > 0 && d <= count && <button
+                  className={`mcal-day mcal-${row?.status ?? 'missing'}`} aria-pressed={d === day}
+                  aria-label={`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} ${text(row?.status ?? 'missing')}`}
+                  onClick={() => select({ day: d })}><strong>{d}</strong><span>{text(!row ? 'missingShort' : row.status === 'unknown' ? 'unknownShort' : row.status)}</span>{row && dateHasSpecialMark(row, nyseByDay.get(d)) && <span className="mcal-special">•</span>}</button>}</td>
+              })}
+            </tr>)}</tbody>
+          </table>
+        </>}
+        <div className="mcal-export">
+          <button type="button" className="mcal-control" disabled={!icsAvailability?.enabled} onClick={downloadIcs}>{extra.icsDownload}</button>
+          <p className="text-sm text-muted-foreground">{extra.icsDescription}</p>
+          {icsDisabledText && <p role="status" className="mcal-warning">{icsDisabledText}</p>}
+        </div>
       </SectionCard>
       <SectionCard title={`${date} · ${venue.toUpperCase()}`}>
         <div aria-live="polite" className="space-y-4 mcal-detail">
