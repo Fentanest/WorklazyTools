@@ -702,11 +702,16 @@ test("pad-leading-zeros pads short numeric cells, reports old hyphenated postal 
   assert.equal(otherReader.A2.z, "@");
 });
 
-test("normalize-company-name keeps in-place prefix/suffix position and compare-column leaves source untouched", () => {
+test("normalize-company-name replaces stock suffix in place without touching plain names, and compare-column leaves source untouched", () => {
   const inPlaceRule: ExcelCleanerRule = { type: "normalize-company-name", id: rid(108), columnIds: ["column:1"], mode: "in-place", style: "(주)" };
-  const inPlace = model([["주식회사 가나다"], ["가나다（주）"], ["㈜가나다"], ["가나다 유한회사"]]);
+  const inPlace = model([["주식회사 가나다"], ["가나다（주）"], ["㈜한빛"], ["한빛 주식회사"], ["주식회사  한빛"], ["네이버"], ["유한회사 한빛"], ["가나다 유한회사"]]);
   runExcelCleanerPipeline([inPlace], pipeline([inPlaceRule]));
-  assert.deepEqual(inPlace.rows.map((row) => row.cells["column:1"].value), ["(주) 가나다", "가나다 (주)", "(주) 가나다", "가나다 (주)"]);
+  assert.deepEqual(inPlace.rows.map((row) => row.cells["column:1"].value), ["(주) 가나다", "가나다(주)", "(주)한빛", "한빛 (주)", "(주) 한빛", "네이버", "유한회사 한빛", "가나다 유한회사"]);
+
+  const fullRule: ExcelCleanerRule = { ...inPlaceRule, id: rid(112), style: "주식회사" };
+  const full = model([["㈜한빛"], ["한빛 (주)"], ["네이버"], ["유한회사 한빛"]]);
+  runExcelCleanerPipeline([full], pipeline([fullRule]));
+  assert.deepEqual(full.rows.map((row) => row.cells["column:1"].value), ["주식회사한빛", "한빛 주식회사", "네이버", "유한회사 한빛"]);
 
   const compareRule: ExcelCleanerRule = { type: "normalize-company-name", id: rid(109), columnIds: ["column:1"], mode: "compare-column", style: "주식회사", outputColumnId: "company-key", outputName: "법인명 대조" };
   const compare = model([["주식회사  가나다  무역"], ["(유) 다나라"]]);

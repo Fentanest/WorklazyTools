@@ -402,7 +402,7 @@ export function ExcelCleanerPage() {
   const sendToDocumentGenerator = () => {
     if (!generatorDataFiles.length) return;
     grantOneShotSafeTarget("excel-cleaner", "/tools/document-generator");
-    sender.send({ receiverId: "document-generator", entryPath: "/tools/document-generator/", files: generatorDataFiles, roles: generatorDataFiles.map(() => "data" as const), origin: "generated", source: "excel-cleaner" });
+    sender.send({ receiverId: "document-generator", entryPath: "/tools/document-generator", files: generatorDataFiles, roles: generatorDataFiles.map(() => "data" as const), origin: "generated", source: "excel-cleaner" });
   };
 
   return <UtilityPage toolId="excel-cleaner">

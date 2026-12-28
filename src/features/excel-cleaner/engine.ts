@@ -417,10 +417,8 @@ function normalizeCompanyNames(sheet: CleanerSheetModel, rule: Extract<ExcelClea
   forCells(sheet, rule.columnIds, (current) => {
     if (current.formula) return;
     const raw = scalarText(current.value);
-    if (!raw) return;
-    const leading = LEADING_SUFFIX.test(raw.trim());
-    const cleaned = raw.replace(LEGAL_SUFFIX, " ").replace(/\s+/gu, " ").trim();
-    const next = leading ? `${style} ${cleaned}` : cleaned ? `${cleaned} ${style}` : style;
+    if (!HAS_STOCK_SUFFIX.test(raw)) return;
+    const next = raw.replace(STOCK_SUFFIX, style).replace(/[ \t]{2,}/gu, " ").trim();
     if (next !== current.value) {
       current.value = next;
       current.type = "string";
@@ -612,7 +610,8 @@ function phoneWithDashes(value: string) {
 }
 
 const LEGAL_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사|\(유\)|（유）|유한회사)/gu;
-const LEADING_SUFFIX = /^(?:\(주\)|（주）|㈜|주식회사|\(유\)|（유）|유한회사)/u;
+const STOCK_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사)/gu;
+const HAS_STOCK_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사)/u;
 const KOREAN_DIGITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
 const KOREAN_SMALL_UNITS = ["", "십", "백", "천"];
 const KOREAN_LARGE_UNITS = ["", "만", "억", "조", "경", "해", "자", "양", "구", "초", "정", "간", "극", "재", "지"];
