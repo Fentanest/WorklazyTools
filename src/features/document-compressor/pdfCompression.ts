@@ -7,9 +7,9 @@ import {
   PDFName,
   PDFNumber,
   PDFRawStream,
+  PDFRef,
   decodePDFRawStream,
   type PDFObject,
-  type PDFRef,
 } from "pdf-lib";
 
 import { encodePngFromSamples } from "./imageEncoding.ts";
@@ -98,8 +98,47 @@ function hasMaskEntries(context: PDFDocument["context"], dict: PDFDict): boolean
   return imageMask instanceof PDFBool && imageMask.asBoolean();
 }
 
+function collectReferencedMaskRefs(document: PDFDocument): Set<string> {
+  const referenced = new Set<string>();
+  const addMaskRefs = (value: PDFObject) => {
+    if (value instanceof PDFRef) {
+      referenced.add(value.toString());
+      return;
+    }
+    if (value instanceof PDFArray) {
+      for (let index = 0; index < value.size(); index += 1) {
+        const item = value.get(index);
+        if (item instanceof PDFRef) referenced.add(item.toString());
+      }
+    }
+  };
+  const visit = (value: PDFObject | PDFDict | undefined) => {
+    if (!value) return;
+    if (value instanceof PDFDict) {
+      for (const [key, entry] of value.entries()) {
+        if (entry instanceof PDFDict || entry instanceof PDFArray) visit(entry);
+        const name = key.decodeText();
+        if (name === "SMask" || name === "Mask") addMaskRefs(entry);
+      }
+      return;
+    }
+    if (value instanceof PDFArray) {
+      for (let index = 0; index < value.size(); index += 1) {
+        const item = value.get(index);
+        if (item instanceof PDFDict || item instanceof PDFArray) visit(item);
+      }
+    }
+  };
+  for (const [, object] of document.context.enumerateIndirectObjects()) {
+    if (object instanceof PDFRawStream) visit(object.dict);
+    else if (object instanceof PDFDict) visit(object);
+  }
+  return referenced;
+}
+
 function inspectPdfImages(document: PDFDocument): PdfImageInspection {
   const context = document.context;
+  const referencedMaskRefs = collectReferencedMaskRefs(document);
   const eligible: PdfImageCandidate[] = [];
   const skippedItems: SkippedItem[] = [];
   let rasterImageBytes = 0;
@@ -119,7 +158,7 @@ function inspectPdfImages(document: PDFDocument): PdfImageInspection {
     const skipped = (category: SkippedCategory) => {
       skippedItems.push({ path, category, reason: category, bytes: streamBytes });
     };
-    if (hasMaskEntries(context, dict)) {
+    if (referencedMaskRefs.has(ref.toString()) || hasMaskEntries(context, dict)) {
       skipped("pdf-masked-image");
       continue;
     }
@@ -267,6 +306,14 @@ export async function compressPdfFirstStage(options: PdfFirstStageOptions): Prom
     document.setTitle("");
     document.setSubject("");
     document.setKeywords([]);
+    const catalogMetadata = document.catalog.get(PDFName.of("Metadata"));
+    if (catalogMetadata instanceof PDFRef) document.context.delete(catalogMetadata);
+    document.catalog.delete(PDFName.of("Metadata"));
+    for (const page of document.getPages()) {
+      const pageMetadata = page.node.get(PDFName.of("Metadata"));
+      if (pageMetadata instanceof PDFRef) document.context.delete(pageMetadata);
+      page.node.delete(PDFName.of("Metadata"));
+    }
   }
   const failedTranscode = new Set<string>();
   let outputBytes: Uint8Array;
@@ -280,7 +327,9 @@ export async function compressPdfFirstStage(options: PdfFirstStageOptions): Prom
     }
   };
 
-  if (!inspection.eligible.length) {
+  if (options.bytes.length <= targetBytes) {
+    outputBytes = clearMetadata ? await document.save({ useObjectStreams: true }) : options.bytes.slice();
+  } else if (!inspection.eligible.length) {
     outputBytes = await document.save({ useObjectStreams: true });
   } else {
     outputBytes = await document.save({ useObjectStreams: true });
