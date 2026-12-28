@@ -56,24 +56,47 @@ function parseInteger(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function readHpTextElement(element: XmlElement): string {
+interface DeleteState {
+  deleteDepth: number;
+}
+
+function readHpTextElement(element: XmlElement, deleteState: DeleteState): string {
   let output = "";
-  const visit = (node: XmlNode) => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 3 || child.nodeType === 4) {
-        output += child.nodeValue ?? "";
-        continue;
-      }
-      if (child.nodeType !== 1) continue;
-      const name = localNameOf(child);
-      if (name === "linebreak") output += "\n";
-      else if (name === "tab") output += "\t";
-      else if (name === "nbspace" || name === "nbsp") output += " ";
-      else if (name === "fwspace") output += "\u3000";
-      else if (name === "hyphen") output += "-";
+  for (let child = element.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 3 || child.nodeType === 4) {
+      if (deleteState.deleteDepth === 0) output += child.nodeValue ?? "";
+      continue;
     }
-  };
-  visit(element);
+    if (child.nodeType !== 1) continue;
+    const name = localNameOf(child);
+    if (name === "deletebegin") {
+      deleteState.deleteDepth += 1;
+      continue;
+    }
+    if (name === "deleteend") {
+      deleteState.deleteDepth = Math.max(0, deleteState.deleteDepth - 1);
+      continue;
+    }
+    if (name === "linebreak") {
+      if (deleteState.deleteDepth === 0) output += "\n";
+    } else if (name === "tab") {
+      if (deleteState.deleteDepth === 0) output += "\t";
+    } else if (name === "nbspace" || name === "nbsp") {
+      if (deleteState.deleteDepth === 0) output += " ";
+    } else if (name === "fwspace") {
+      if (deleteState.deleteDepth === 0) output += "\u3000";
+    } else if (name === "hyphen") {
+      if (deleteState.deleteDepth === 0) output += "-";
+    }
+  }
+  return output;
+}
+
+function readHpEquationElement(element: XmlElement): string {
+  let output = "";
+  for (const child of childElements(element)) {
+    if (localNameOf(child) === "script") output += child.textContent ?? "";
+  }
   return output;
 }
 
@@ -108,9 +131,9 @@ function hasDescendant(root: XmlNode, names: ReadonlySet<string>): boolean {
   return found;
 }
 
-function paragraphText(paragraph: XmlElement): string {
+function paragraphText(paragraph: XmlElement, deleteState: DeleteState): string {
   const parts: string[] = [];
-  for (const piece of paragraphPieces(paragraph)) {
+  for (const piece of paragraphPieces(paragraph, deleteState)) {
     if (piece.kind === "text") parts.push(piece.text);
   }
   return normalizeExtractedText(parts.join("\n"));
@@ -126,13 +149,17 @@ function tableAddress(cell: XmlElement, rowIndex: number, fallbackColumn: number
   return { row, col, rowSpan, colSpan };
 }
 
-function cellParagraphs(cell: XmlElement): XmlElement[] {
+function cellParagraphs(cell: XmlElement, acc?: ExtractionAccumulator): XmlElement[] {
   const paragraphs: XmlElement[] = [];
   const visit = (node: XmlNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType !== 1) continue;
       const name = localNameOf(child);
-      if (name === "tbl" || name === "drawtext" || name === "textbox") continue;
+      if (name === "tbl") continue;
+      if (HWPX_TEXTBOX_ELEMENTS.has(name)) {
+        if (acc) recordTextboxTables(child as XmlElement, acc);
+        continue;
+      }
       if (name === "p") {
         paragraphs.push(child as XmlElement);
         continue;
@@ -150,7 +177,6 @@ function findNestedTables(element: XmlElement): XmlElement[] {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType !== 1) continue;
       const name = localNameOf(child);
-      if (name === "drawtext" || name === "textbox") continue;
       if (name === "tbl") {
         tables.push(child as XmlElement);
         continue;
@@ -162,7 +188,11 @@ function findNestedTables(element: XmlElement): XmlElement[] {
   return tables;
 }
 
-function paragraphPieces(paragraph: XmlElement): Array<{ kind: "text"; text: string } | { kind: "table"; element: XmlElement }> {
+function paragraphPieces(
+  paragraph: XmlElement,
+  deleteState: DeleteState,
+  acc?: ExtractionAccumulator,
+): Array<{ kind: "text"; text: string } | { kind: "table"; element: XmlElement }> {
   const pieces: Array<{ kind: "text"; text: string } | { kind: "table"; element: XmlElement }> = [];
   let buffer = "";
   const flush = () => {
@@ -170,32 +200,71 @@ function paragraphPieces(paragraph: XmlElement): Array<{ kind: "text"; text: str
     buffer = "";
     if (text) pieces.push({ kind: "text", text });
   };
+  const handleInline = (element: XmlElement, name: string, allowTable: boolean): boolean => {
+    if (name === "deletebegin") {
+      deleteState.deleteDepth += 1;
+      return true;
+    }
+    if (name === "deleteend") {
+      deleteState.deleteDepth = Math.max(0, deleteState.deleteDepth - 1);
+      return true;
+    }
+    if (name === "t") {
+      buffer += readHpTextElement(element, deleteState);
+      return true;
+    }
+    if (name === "linebreak") {
+      if (deleteState.deleteDepth === 0) buffer += "\n";
+      return true;
+    }
+    if (name === "tab") {
+      if (deleteState.deleteDepth === 0) buffer += "\t";
+      return true;
+    }
+    if (name === "nbspace" || name === "nbsp") {
+      if (deleteState.deleteDepth === 0) buffer += " ";
+      return true;
+    }
+    if (name === "fwspace") {
+      if (deleteState.deleteDepth === 0) buffer += "\u3000";
+      return true;
+    }
+    if (name === "hyphen") {
+      if (deleteState.deleteDepth === 0) buffer += "-";
+      return true;
+    }
+    if (name === "equation") {
+      if (deleteState.deleteDepth === 0) buffer += readHpEquationElement(element);
+      return true;
+    }
+    if (HWPX_SHAPE_ELEMENTS.has(name)) {
+      if (acc) recordTextboxTables(element, acc);
+      return true;
+    }
+    if (allowTable && name === "tbl") {
+      flush();
+      pieces.push({ kind: "table", element });
+      return true;
+    }
+    return false;
+  };
   const visitRun = (node: XmlNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType !== 1) continue;
       const element = child as XmlElement;
       const name = localNameOf(element);
-      if (name === "tbl") {
-        flush();
-        pieces.push({ kind: "table", element });
-        continue;
-      }
-      if (name === "t") {
-        buffer += readHpTextElement(element);
-        continue;
-      }
-      if (name === "linebreak") {
-        buffer += "\n";
-        continue;
-      }
-      if (name === "tab") {
-        buffer += "\t";
-        continue;
-      }
+      if (handleInline(element, name, true)) continue;
     }
   };
   for (let child = paragraph.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType === 1 && localNameOf(child) === "run") visitRun(child);
+    if (child.nodeType !== 1) continue;
+    const element = child as XmlElement;
+    const name = localNameOf(element);
+    if (name === "run") {
+      visitRun(element);
+      continue;
+    }
+    handleInline(element, name, false);
   }
   flush();
   return pieces;
@@ -229,9 +298,10 @@ function readTableElement(
       rowCount = Math.max(rowCount, address.row + address.rowSpan);
       colCount = Math.max(colCount, address.col + address.colSpan);
       const cellParts: string[] = [];
-      for (const paragraph of cellParagraphs(cellElement)) {
+      const deleteState: DeleteState = { deleteDepth: 0 };
+      for (const paragraph of cellParagraphs(cellElement, acc)) {
         const paragraphParts: string[] = [];
-        for (const piece of paragraphPieces(paragraph)) {
+        for (const piece of paragraphPieces(paragraph, deleteState, acc)) {
           if (piece.kind === "text") {
             if (piece.text) paragraphParts.push(piece.text);
             continue;
@@ -349,6 +419,7 @@ function processSection(
   state: { tableNumber: number; lastParagraphText: string; bodyImages: boolean },
 ): void {
   if (hasDescendant(root, new Set(["pic", "img"]))) state.bodyImages = true;
+  const deleteState: DeleteState = { deleteDepth: 0 };
   const processTable = (element: XmlElement, title: string) => {
     state.tableNumber += 1;
     const outcome = readTableElement(element, title, acc, options);
@@ -357,7 +428,7 @@ function processSection(
   for (const child of childElements(root)) {
     const name = localNameOf(child);
     if (name === "p") {
-      const text = paragraphText(child);
+      const text = paragraphText(child, deleteState);
       if (text) state.lastParagraphText = text;
       const tables = findBodyTables(child, acc);
       for (const table of tables) {

@@ -1240,11 +1240,12 @@ test("hidden info counts comments and note slides by their XML elements", async 
   const commentsXml = (count: number) => `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Kim</author></authors><commentList>${Array.from({ length: count }, (_, index) => `<comment ref="A${index + 1}" authorId="0"/>`).join("")}</commentList></comments>`;
   const openpyxl = await xlsxWithEntries([{ filename: "xl/comments/comment1.xml", bytes: commentsXml(12) }]);
   assert.equal((await analyzeDocumentSize(openpyxl, "openpyxl.xlsx")).hiddenInfo.comments, 12);
+  const mixedComments = `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Kim</author></authors><commentList>${Array.from({ length: 12 }, (_, index) => `<comment ref="B${index + 1}" authorId="0"/>`).join("")}<comment ref="A1" authorId="0"><text><r><t>[Threaded comment] compatibility copy</t></r></text></comment></commentList></comments>`;
   const threaded = await xlsxWithEntries([
-    { filename: "xl/comments/comment1.xml", bytes: commentsXml(12) },
+    { filename: "xl/comments/comment1.xml", bytes: mixedComments },
     {
       filename: "xl/threadedComments/threadedComment1.xml",
-      bytes: `<?xml version="1.0" encoding="UTF-8"?><ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><threadedComment ref="B1"/><threadedComment ref="B2"/></ThreadedComments>`,
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><threadedComment ref="A1" id="1"/><threadedComment ref="A1" id="2" parentId="1"/></ThreadedComments>`,
     },
   ]);
   assert.equal((await analyzeDocumentSize(threaded, "threaded.xlsx")).hiddenInfo.comments, 14);
@@ -1274,6 +1275,44 @@ test("hidden info counts comments and note slides by their XML elements", async 
   const hidden = (await analyzeDocumentSize(pptx, "deck.pptx")).hiddenInfo;
   assert.equal(hidden.comments, 3);
   assert.equal(hidden.notesSlides, 2);
+});
+
+test("hidden info does not double count Excel threaded comment compatibility copies", async () => {
+  const commentsPart = (list: string) => `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Kim</author></authors><commentList>${list}</commentList></comments>`;
+  const comment = (ref: string, text: string) => `<comment ref="${ref}" authorId="0"><text><r><t>${text}</t></r></text></comment>`;
+  const threadedPart = (list: string) => `<?xml version="1.0" encoding="UTF-8"?><ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments">${list}</ThreadedComments>`;
+  const thread = (ref: string, id: string, parentId?: string) => `<threadedComment ref="${ref}" id="${id}"${parentId ? ` parentId="${parentId}"` : ""}/>`;
+  const worksheetRels = (...targets: string[]) => `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${targets.map((target, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="${target}"/>`).join("")}</Relationships>`;
+  const threadedA1 = thread("A1", "1") + thread("A1", "2", "1");
+
+  const actual = await xlsxWithEntries([
+    { filename: "xl/worksheets/_rels/sheet1.xml.rels", bytes: worksheetRels("../comments1.xml", "../threadedComments/threadedComment1.xml") },
+    { filename: "xl/comments1.xml", bytes: commentsPart(comment(" a1 ", "[Threaded comment] compatibility copy")) },
+    { filename: "xl/threadedComments/threadedComment1.xml", bytes: threadedPart(threadedA1) },
+  ]);
+  assert.equal((await analyzeDocumentSize(actual, "threaded-actual.xlsx")).hiddenInfo.comments, 2);
+
+  const mapped = await xlsxWithEntries([
+    { filename: "xl/worksheets/_rels/sheet1.xml.rels", bytes: worksheetRels("../comments1.xml", "/xl/threadedComments/threadedComment1.xml") },
+    { filename: "xl/comments1.xml", bytes: commentsPart(comment("A1", "plain compatibility copy")) },
+    { filename: "xl/threadedComments/threadedComment1.xml", bytes: threadedPart(threadedA1) },
+  ]);
+  assert.equal((await analyzeDocumentSize(mapped, "threaded-mapped.xlsx")).hiddenInfo.comments, 2);
+
+  const markerOnly = await xlsxWithEntries([
+    { filename: "xl/comments1.xml", bytes: commentsPart(comment("A1", "[Threaded comment] compatibility copy")) },
+    { filename: "xl/threadedComments/threadedComment1.xml", bytes: threadedPart(threadedA1) },
+  ]);
+  assert.equal((await analyzeDocumentSize(markerOnly, "threaded-marker.xlsx")).hiddenInfo.comments, 2);
+
+  const otherSheet = await xlsxWithEntries([
+    { filename: "xl/worksheets/_rels/sheet1.xml.rels", bytes: worksheetRels("../comments1.xml", "../threadedComments/threadedComment1.xml") },
+    { filename: "xl/worksheets/_rels/sheet2.xml.rels", bytes: worksheetRels("../comments2.xml") },
+    { filename: "xl/comments1.xml", bytes: commentsPart(comment("A1", "plain compatibility copy")) },
+    { filename: "xl/comments2.xml", bytes: commentsPart(comment("A1", "independent legacy note")) },
+    { filename: "xl/threadedComments/threadedComment1.xml", bytes: threadedPart(threadedA1) },
+  ]);
+  assert.equal((await analyzeDocumentSize(otherSheet, "threaded-sheets.xlsx")).hiddenInfo.comments, 3);
 });
 
 test("document-compressor sources never reference @rhwp/core", async () => {
