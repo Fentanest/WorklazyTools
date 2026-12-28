@@ -89,7 +89,7 @@ try {
       ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
       isolated: Boolean(document.querySelector('meta[name="worklazy-video-isolation"], meta[name="worklazy-office-isolation"], meta[name="worklazy-excel-preserve-isolation"]')),
     }));
-    if (initial.title !== "Excel 데이터 정리" || initial.rules !== 28 || initial.presets !== 4 || !initial.sampleButton.includes("샘플") || !initial.jsonLabel.includes("고급") || initial.fileInputs !== 1 || !initial.ads || initial.isolated) throw new Error(`Initial UI or ad boundary failed: ${JSON.stringify(initial)}`);
+    if (initial.title !== "Excel 데이터 정리" || initial.rules !== 31 || initial.presets !== 5 || !initial.sampleButton.includes("샘플") || !initial.jsonLabel.includes("고급") || initial.fileInputs !== 1 || !initial.ads || initial.isolated) throw new Error(`Initial UI or ad boundary failed: ${JSON.stringify(initial)}`);
 
     const recipeChecks = await verifyRecipes(page);
     const errorToggleChecks = await verifyErrorToggle(page, client);
