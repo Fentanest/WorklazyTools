@@ -5,10 +5,11 @@ import { UtilityField, UtilityInput, UtilitySelect } from "../../components/Util
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import { ColumnChipPicker } from "./ColumnChipPicker.tsx";
+import { excelCleanerExtraCopy } from "./excelCleanerExtraCopy.ts";
 import { syncSplitOutputs, type ColumnOption, type RuleFieldLabels } from "./ruleForm.ts";
 import type { ExcelCleanerDateFormat, ExcelCleanerRule, FilterOperator } from "./types.ts";
 
-const DATE_FORMATS: ExcelCleanerDateFormat[] = ["yyyy-mm-dd", "yyyy.mm.dd", "yyyy/mm/dd", "yyyymmdd", "mm/dd/yyyy", "dd/mm/yyyy", "yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss"];
+const DATE_FORMATS: ExcelCleanerDateFormat[] = ["yyyy-mm-dd", "yyyy.mm.dd", "yyyy/mm/dd", "yyyymmdd", "mm/dd/yyyy", "dd/mm/yyyy", "yyyy년 mm월 dd일", "yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss"];
 const FILTER_OPERATORS: FilterOperator[] = ["equals", "contains", "regex", "empty", "number-gt", "number-gte", "number-lt", "number-lte", "number-eq"];
 const OPTIONLESS_RULES = new Set(["remove-empty-rows", "remove-empty-columns", "unmerge-cells", "unmerge-fill-down", "dedupe-rows"]);
 const COLUMN_TARGET_RULES = new Set(["trim-whitespace", "collapse-spaces", "normalize-newlines", "remove-invisible-chars", "normalize-unicode", "find-replace", "regex-replace", "fill-empty-cells", "convert-numeric-strings"]);
@@ -21,12 +22,16 @@ export interface ExcelCleanerRuleFieldsProps {
 }
 
 export function ExcelCleanerRuleFields({ rule, columns, onChange, disabled = false }: ExcelCleanerRuleFieldsProps) {
-  const { t } = useTranslation(["features", "common"]);
+  const { t, i18n } = useTranslation(["features", "common"]);
+  const copy = excelCleanerExtraCopy(i18n.language.startsWith("en") ? "en" : "ko");
   const labels: RuleFieldLabels = {
     combined: t("features:excelCleaner.defaults.combined"),
     newColumn: t("features:excelCleaner.defaults.newColumn"),
     rowNumber: t("features:excelCleaner.defaults.rowNumber"),
     part: (number) => t("features:excelCleaner.defaults.part", { number }),
+    statusColumn: copy.defaults.statusColumn,
+    compareColumn: copy.defaults.compareColumn,
+    koreanAmountColumn: copy.defaults.koreanAmountColumn,
   };
   const update = (patch: Record<string, unknown>) => onChange({ ...rule, ...patch } as ExcelCleanerRule);
   const updateWithout = (keys: string[], patch: Record<string, unknown>) => {
@@ -317,6 +322,19 @@ export function ExcelCleanerRuleFields({ rule, columns, onChange, disabled = fal
         </div>
       </div>;
     case "format-phone-number":
+      return <div className="grid gap-3">
+        <div>
+          <p className="mb-1.5 text-[13px] font-bold text-muted-foreground">{t("features:excelCleaner.fields.columns")}</p>
+          {columnPicker(rule.columnIds, (next) => update({ columnIds: next ?? [] }), { testId: "excel-cleaner-rule-columns" })}
+        </div>
+        <UtilityField><span>{t("features:excelCleaner.fields.style")}</span>
+          <UtilitySelect disabled={disabled} value={rule.style ?? "dash"} onChange={(event) => update({ style: event.target.value })}>
+            <option value="dash">{t("features:excelCleaner.options.style.dash")}</option>
+            <option value="none">{t("features:excelCleaner.options.style.none")}</option>
+          </UtilitySelect>
+        </UtilityField>
+        {checkToggle(copy.fields.recoverDroppedZero, rule.recoverDroppedZero ?? false, (next) => update({ recoverDroppedZero: next }))}
+      </div>;
     case "format-business-number":
       return <div className="grid gap-3">
         <div>
@@ -329,7 +347,71 @@ export function ExcelCleanerRuleFields({ rule, columns, onChange, disabled = fal
             <option value="none">{t("features:excelCleaner.options.style.none")}</option>
           </UtilitySelect>
         </UtilityField>
+        {checkToggle(copy.fields.addStatusColumn, rule.addStatusColumn ?? false, (next) => update({ addStatusColumn: next }))}
+        {rule.addStatusColumn && <UtilityField><span>{copy.fields.statusColumnName}</span>
+          <UtilityInput disabled={disabled} value={rule.statusColumnName ?? copy.defaults.statusColumn} onChange={(event) => update({ statusColumnName: event.target.value })} />
+        </UtilityField>}
       </div>;
+    case "pad-leading-zeros":
+      return <div className="grid gap-3">
+        <div>
+          <p className="mb-1.5 text-[13px] font-bold text-muted-foreground">{t("features:excelCleaner.fields.columns")}</p>
+          {columnPicker(rule.columnIds, (next) => update({ columnIds: next ?? [] }), { testId: "excel-cleaner-rule-columns" })}
+        </div>
+        <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
+          <UtilityField><span>{t("features:excelCleaner.fields.mode")}</span>
+            <UtilitySelect disabled={disabled} value={rule.mode} onChange={(event) => update({ mode: event.target.value, length: event.target.value === "postal5" ? 5 : (rule.length ?? 5) })}>
+              <option value="postal5">{copy.options.padPostal5}</option>
+              <option value="custom">{copy.options.padCustom}</option>
+            </UtilitySelect>
+          </UtilityField>
+          {rule.mode === "custom" && <UtilityField><span>{copy.fields.length}</span>
+            <UtilityInput disabled={disabled} type="number" min={2} max={20} value={rule.length ?? 5} onChange={(event) => update({ length: Math.max(2, Math.min(20, Math.floor(Number(event.target.value)) || 2)) })} />
+          </UtilityField>}
+        </div>
+      </div>;
+    case "normalize-company-name":
+      return <div className="grid gap-3">
+        <div>
+          <p className="mb-1.5 text-[13px] font-bold text-muted-foreground">{t("features:excelCleaner.fields.columns")}</p>
+          {columnPicker(rule.columnIds, (next) => update({ columnIds: next ?? [] }), { testId: "excel-cleaner-rule-columns" })}
+        </div>
+        <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
+          <UtilityField><span>{copy.fields.compareMode}</span>
+            <UtilitySelect disabled={disabled} value={rule.mode ?? "compare-column"} onChange={(event) => update({ mode: event.target.value })}>
+              <option value="compare-column">{copy.options.companyCompare}</option>
+              <option value="in-place">{copy.options.companyInPlace}</option>
+            </UtilitySelect>
+          </UtilityField>
+          <UtilityField><span>{copy.fields.style}</span>
+            <UtilitySelect disabled={disabled} value={rule.style ?? "(주)"} onChange={(event) => update({ style: event.target.value })}>
+              <option value="(주)">{copy.options.companyStyleShort}</option>
+              <option value="주식회사">{copy.options.companyStyleFull}</option>
+            </UtilitySelect>
+          </UtilityField>
+        </div>
+        {(rule.mode ?? "compare-column") === "compare-column" && <UtilityField><span>{copy.fields.outputName}</span>
+          <UtilityInput disabled={disabled} value={rule.outputName ?? copy.defaults.compareColumn} onChange={(event) => update({ outputName: event.target.value })} />
+        </UtilityField>}
+      </div>;
+    case "add-korean-amount-column": {
+      const selected = columns.some((column) => column.id === rule.columnId) ? [rule.columnId] : [];
+      return <div className="grid gap-3">
+        <div>
+          <p className="mb-1.5 text-[13px] font-bold text-muted-foreground">{t("features:excelCleaner.fields.column")}</p>
+          {columnPicker(selected, (next) => { if (next?.[0]) update({ columnId: next[0] }); }, { multiple: false, testId: "excel-cleaner-rule-column" })}
+        </div>
+        <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
+          <UtilityField><span>{copy.fields.koreanAmountStyle}</span>
+            <UtilitySelect disabled={disabled} value={rule.style ?? "formal"} onChange={(event) => update({ style: event.target.value })}>
+              <option value="formal">{copy.options.amountFormal}</option>
+              <option value="plain">{copy.options.amountPlain}</option>
+            </UtilitySelect>
+          </UtilityField>
+          <UtilityField><span>{copy.fields.outputName}</span><UtilityInput disabled={disabled} value={rule.outputName} onChange={(event) => update({ outputName: event.target.value })} /></UtilityField>
+        </div>
+      </div>;
+    }
     default:
       return null;
   }

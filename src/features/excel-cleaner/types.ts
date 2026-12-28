@@ -7,7 +7,7 @@ export const EXCEL_CLEANER_RULE_TYPES = [
   "trim-whitespace", "collapse-spaces", "normalize-newlines", "remove-invisible-chars", "normalize-unicode",
   "find-replace", "regex-replace", "dedupe-rows", "dedupe-by-columns", "filter-rows",
   "fill-empty-cells", "convert-numeric-strings", "unify-date-format", "format-phone-number",
-  "format-business-number",
+  "format-business-number", "pad-leading-zeros", "normalize-company-name", "add-korean-amount-column",
 ] as const;
 
 export type ExcelCleanerRuleType = typeof EXCEL_CLEANER_RULE_TYPES[number];
@@ -39,12 +39,15 @@ export type ExcelCleanerRule =
   | Rule<"fill-empty-cells"> & ColumnTarget & { source: "above" | "constant"; value?: SpreadsheetScalar }
   | Rule<"convert-numeric-strings"> & ColumnTarget
   | Rule<"unify-date-format"> & { columnIds: string[]; outputFormat: ExcelCleanerDateFormat; inputHint?: "auto" | "serial" | "text" }
-  | Rule<"format-phone-number"> & { columnIds: string[]; style?: "dash" | "none" }
-  | Rule<"format-business-number"> & { columnIds: string[]; style?: "dash" | "none" };
+  | Rule<"format-phone-number"> & { columnIds: string[]; style?: "dash" | "none"; recoverDroppedZero?: boolean }
+  | Rule<"format-business-number"> & { columnIds: string[]; style?: "dash" | "none"; addStatusColumn?: boolean; statusColumnId?: string; statusColumnName?: string }
+  | Rule<"pad-leading-zeros"> & { columnIds: string[]; mode: "postal5" | "custom"; length?: number }
+  | Rule<"normalize-company-name"> & { columnIds: string[]; mode?: "compare-column" | "in-place"; style?: "(주)" | "주식회사"; outputColumnId?: string; outputName?: string }
+  | Rule<"add-korean-amount-column"> & { columnId: string; style?: "formal" | "plain"; outputColumnId: string; outputName: string };
 
 export type Rule<T extends ExcelCleanerRuleType> = { type: T; id: string };
 export type FilterOperator = "equals" | "contains" | "regex" | "empty" | "number-gt" | "number-gte" | "number-lt" | "number-lte" | "number-eq";
-export type ExcelCleanerDateFormat = "yyyy-mm-dd" | "yyyy.mm.dd" | "yyyy/mm/dd" | "yyyymmdd" | "mm/dd/yyyy" | "dd/mm/yyyy" | "yyyy-mm-dd hh:mm" | "yyyy-mm-dd hh:mm:ss";
+export type ExcelCleanerDateFormat = "yyyy-mm-dd" | "yyyy.mm.dd" | "yyyy/mm/dd" | "yyyymmdd" | "mm/dd/yyyy" | "dd/mm/yyyy" | "yyyy년 mm월 dd일" | "yyyy-mm-dd hh:mm" | "yyyy-mm-dd hh:mm:ss";
 
 export interface ExcelCleanerPipeline {
   version: 1;
@@ -112,6 +115,7 @@ export interface ExcelCleanerRuleStats {
   duplicates: number;
   conversionFailures: number;
   excludedRows: number;
+  recoveredZeros?: number;
 }
 
 export interface ExcelCleanerIssueRow {
@@ -143,6 +147,7 @@ export interface ExcelCleanerSummary {
   duplicates: number;
   conversionFailures: number;
   excludedRows: number;
+  recoveredZeros: number;
   errorRowsTruncated: number;
   excludedRowsTruncated: number;
 }

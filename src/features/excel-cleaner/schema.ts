@@ -1,3 +1,4 @@
+import { businessStatusColumnId, companyCompareColumnId, hasBusinessStatusColumn, hasCompanyCompareColumn } from "./derivedColumns.ts";
 import {
   EXCEL_CLEANER_MAX_JSON_BYTES,
   EXCEL_CLEANER_MAX_RULES,
@@ -11,7 +12,7 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const RULE_TYPES = new Set<string>(EXCEL_CLEANER_RULE_TYPES);
-const DATE_FORMATS = new Set<ExcelCleanerDateFormat>(["yyyy-mm-dd", "yyyy.mm.dd", "yyyy/mm/dd", "yyyymmdd", "mm/dd/yyyy", "dd/mm/yyyy", "yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss"]);
+const DATE_FORMATS = new Set<ExcelCleanerDateFormat>(["yyyy-mm-dd", "yyyy.mm.dd", "yyyy/mm/dd", "yyyymmdd", "mm/dd/yyyy", "dd/mm/yyyy", "yyyy년 mm월 dd일", "yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss"]);
 const FILTER_OPERATORS = new Set<FilterOperator>(["equals", "contains", "regex", "empty", "number-gt", "number-gte", "number-lt", "number-lte", "number-eq"]);
 
 export class ExcelCleanerValidationError extends Error {
@@ -143,15 +144,32 @@ function validateRule(value: unknown, path: string): ExcelCleanerRule {
       if (!DATE_FORMATS.has(outputFormat)) invalid(`${path}.outputFormat`);
       return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), outputFormat, inputHint: optionalEnum(rule.inputHint, `${path}.inputHint`, ["auto", "serial", "text"]) ?? "auto" };
     }
-    case "format-phone-number": case "format-business-number":
-      exactKeys(rule, path, ["type", "id", "columnIds", "style"]);
-      return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), style: optionalEnum(rule.style, `${path}.style`, ["dash", "none"]) ?? "dash" } as ExcelCleanerRule;
+    case "format-phone-number":
+      exactKeys(rule, path, ["type", "id", "columnIds", "style", "recoverDroppedZero"]);
+      return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), style: optionalEnum(rule.style, `${path}.style`, ["dash", "none"]) ?? "dash", recoverDroppedZero: optionalBoolean(rule.recoverDroppedZero, `${path}.recoverDroppedZero`) ?? false };
+    case "format-business-number":
+      exactKeys(rule, path, ["type", "id", "columnIds", "style", "addStatusColumn", "statusColumnId", "statusColumnName"]);
+      return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), style: optionalEnum(rule.style, `${path}.style`, ["dash", "none"]) ?? "dash", addStatusColumn: optionalBoolean(rule.addStatusColumn, `${path}.addStatusColumn`) ?? false, statusColumnId: optionalIdentifier(rule.statusColumnId, `${path}.statusColumnId`), statusColumnName: optionalString(rule.statusColumnName, `${path}.statusColumnName`) };
+    case "pad-leading-zeros": {
+      exactKeys(rule, path, ["type", "id", "columnIds", "mode", "length"]);
+      const mode = enumValue(rule.mode, `${path}.mode`, ["postal5", "custom"]);
+      const length = mode === "postal5" ? 5 : integer(rule.length, `${path}.length`, 2, 20);
+      return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), mode, length };
+    }
+    case "normalize-company-name":
+      exactKeys(rule, path, ["type", "id", "columnIds", "mode", "style", "outputColumnId", "outputName"]);
+      return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), mode: optionalEnum(rule.mode, `${path}.mode`, ["compare-column", "in-place"]) ?? "compare-column", style: optionalEnum(rule.style, `${path}.style`, ["(주)", "주식회사"]) ?? "(주)", outputColumnId: optionalIdentifier(rule.outputColumnId, `${path}.outputColumnId`), outputName: optionalString(rule.outputName, `${path}.outputName`) };
+    case "add-korean-amount-column":
+      exactKeys(rule, path, ["type", "id", "columnId", "style", "outputColumnId", "outputName"]);
+      return { ...base, type, columnId: identifier(rule.columnId, `${path}.columnId`), style: optionalEnum(rule.style, `${path}.style`, ["formal", "plain"]) ?? "formal", outputColumnId: identifier(rule.outputColumnId, `${path}.outputColumnId`), outputName: string(rule.outputName, `${path}.outputName`, 1000) };
   }
 }
 
 function generatedColumnIds(rule: ExcelCleanerRule) {
   if (rule.type === "split-column") return rule.outputColumnIds;
-  if (rule.type === "combine-columns" || rule.type === "add-constant-column" || rule.type === "add-row-number-column") return [rule.outputColumnId];
+  if (rule.type === "combine-columns" || rule.type === "add-constant-column" || rule.type === "add-row-number-column" || rule.type === "add-korean-amount-column") return [rule.outputColumnId];
+  if (rule.type === "format-business-number" && hasBusinessStatusColumn(rule)) return [businessStatusColumnId(rule)];
+  if (rule.type === "normalize-company-name" && hasCompanyCompareColumn(rule)) return [companyCompareColumnId(rule)];
   return [];
 }
 
@@ -181,6 +199,7 @@ function identifiers(value: unknown, path: string, min = 0, max = Number.MAX_SAF
   return result;
 }
 function optionalIdentifiers(value: unknown, path: string) { return value === undefined ? undefined : identifiers(value, path); }
+function optionalIdentifier(value: unknown, path: string) { return value === undefined ? undefined : identifier(value, path); }
 function integer(value: unknown, path: string, min: number, max: number) {
   if (!Number.isInteger(value) || (value as number) < min || (value as number) > max) invalid(path);
   return value as number;

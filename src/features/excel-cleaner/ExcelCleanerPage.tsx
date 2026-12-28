@@ -21,7 +21,9 @@ import { Switch } from "../../components/ui/switch";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { createUniqueSafeFileName, SafeFileNameRegistry, type SafeFileName } from "../../utils/fileNameSafety.ts";
 import { writeZipArchive } from "../../utils/zipArchive.ts";
+import { businessStatusColumnId, companyCompareColumnId, hasBusinessStatusColumn, hasCompanyCompareColumn } from "./derivedColumns.ts";
 import { ExcelCleanerRuleFields } from "./ExcelCleanerRuleFields.tsx";
+import { excelCleanerExtraCopy, formatExtraCount } from "./excelCleanerExtraCopy.ts";
 import { inspectExcelCleanerFile, runExcelCleanerFile } from "./excelCleanerClient.ts";
 import { validatePipelineColumnLineage } from "./model.ts";
 import { buildPresetPipeline, type ExcelCleanerPresetId } from "./presets.ts";
@@ -32,7 +34,7 @@ import { validateExcelCleanerPipeline } from "./schema.ts";
 import { EXCEL_CLEANER_RULE_TYPES, type ExcelCleanerInspection, type ExcelCleanerOutput, type ExcelCleanerPipeline, type ExcelCleanerResult, type ExcelCleanerRule, type ExcelCleanerRuleType } from "./types.ts";
 
 const ACCEPT = ".xlsx,.xlsm,.xls,.xlsb,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv";
-const PRESET_IDS: ExcelCleanerPresetId[] = ["shop-orders", "client-directory", "report-table", "csv-safe"];
+const PRESET_IDS: ExcelCleanerPresetId[] = ["shop-orders", "client-directory", "report-table", "csv-safe", "kr-tax-accounting"];
 type LooseT = (key: string, options?: Record<string, unknown>) => string;
 
 interface FileItem {
@@ -58,6 +60,8 @@ export function ExcelCleanerPage() {
   const { t, i18n } = useTranslation(["features", "common"]);
   const translate = t as unknown as LooseT;
   const language = i18n.language.startsWith("en") ? "en" : "ko";
+  const copy = excelCleanerExtraCopy(language);
+  const extraText = (key: string, fallback: string) => { const value = translate(key); return value === key ? fallback : value; };
   const operation = useOperationProgress();
   const sender = useMemoryHandoff();
   const controllerRef = useRef<AbortController | undefined>(undefined);
@@ -180,6 +184,9 @@ export function ExcelCleanerPage() {
     newColumn: t("features:excelCleaner.defaults.newColumn"),
     rowNumber: t("features:excelCleaner.defaults.rowNumber"),
     part: (number) => t("features:excelCleaner.defaults.part", { number }),
+    statusColumn: copy.defaults.statusColumn,
+    compareColumn: copy.defaults.compareColumn,
+    koreanAmountColumn: copy.defaults.koreanAmountColumn,
   });
 
   const addRule = () => {
@@ -188,7 +195,7 @@ export function ExcelCleanerPage() {
       setDrafts((current) => [...current, { key: rule.id, rule, enabled: true }]);
       markPreviewStale();
       setPipelineMessage(undefined);
-      setLiveMessage(t("features:excelCleaner.pipeline.added", { type: t(`features:excelCleaner.rules.${addType}` as never) }));
+      setLiveMessage(extraText("features:excelCleaner.pipeline.added", language === "en" ? "{{type}} rule added." : "{{type}} 규칙을 추가했습니다.").replace("{{type}}", extraText(`features:excelCleaner.rules.${addType}`, copy.rules[addType] ?? addType)));
     } catch {
       setPipelineMessage(t("features:excelCleaner.pipeline.columnsRequired"));
     }
@@ -216,13 +223,13 @@ export function ExcelCleanerPage() {
       return;
     }
     try {
-      const result = buildPresetPipeline(preset, activeColumns);
+      const result = buildPresetPipeline(preset, activeColumns, language);
       setDrafts(result.pipeline.rules.map((rule) => ({ key: rule.id, rule, enabled: true })));
       if (result.output) setOutput(result.output);
       if (result.csvSafeMode !== undefined) setCsvSafeMode(result.csvSafeMode);
       setPipelineMessage(undefined);
       markPreviewStale();
-      setLiveMessage(t("features:excelCleaner.presets.applied", { name: t(`features:excelCleaner.presets.${preset}` as never) }));
+      setLiveMessage(extraText("features:excelCleaner.presets.applied", language === "en" ? "{{name}} preset applied. Recalculate the preview." : "{{name}} 프리셋을 적용했습니다. 미리보기를 다시 계산해 주세요.").replace("{{name}}", extraText(`features:excelCleaner.presets.${preset}`, copy.presets[preset] ?? preset)));
     } catch {
       setPipelineMessage(t("features:excelCleaner.pipeline.columnsRequired"));
     }
@@ -391,6 +398,12 @@ export function ExcelCleanerPage() {
     grantOneShotSafeTarget("excel-cleaner", "/tools/excel-compare");
     sender.send({ receiverId: "excel-compare", entryPath: "/tools/excel-compare", files: [comparePair.original, comparePair.cleaned], roles: ["before", "after"], origin: "generated", source: "excel-cleaner" });
   };
+  const generatorDataFiles = cleanedList.map(({ file }) => file).filter((file) => acceptsFile("document-generator", file));
+  const sendToDocumentGenerator = () => {
+    if (!generatorDataFiles.length) return;
+    grantOneShotSafeTarget("excel-cleaner", "/tools/document-generator");
+    sender.send({ receiverId: "document-generator", entryPath: "/tools/document-generator/", files: generatorDataFiles, roles: generatorDataFiles.map(() => "data" as const), origin: "generated", source: "excel-cleaner" });
+  };
 
   return <UtilityPage toolId="excel-cleaner">
     <div className="contents" data-testid="excel-cleaner-page" ref={intakeRoot}>
@@ -435,10 +448,10 @@ export function ExcelCleanerPage() {
             <p className="text-sm text-muted-foreground">{t("features:excelCleaner.presets.description")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {PRESET_IDS.map((preset) => <Button key={preset} type="button" variant="outline" className="h-auto min-h-10 max-w-full shrink whitespace-normal rounded-xl py-2 text-left" data-testid={`excel-cleaner-preset-${preset}`} disabled={busy} onClick={() => applyPreset(preset)}>{t(`features:excelCleaner.presets.${preset}` as never)}</Button>)}
+            {PRESET_IDS.map((preset) => <Button key={preset} type="button" variant="outline" className="h-auto min-h-10 max-w-full shrink whitespace-normal rounded-xl py-2 text-left" data-testid={`excel-cleaner-preset-${preset}`} disabled={busy} onClick={() => applyPreset(preset)}>{extraText(`features:excelCleaner.presets.${preset}`, copy.presets[preset] ?? preset)}</Button>)}
           </div>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[620px]:grid-cols-1" data-testid="excel-cleaner-add-rule"><UtilityField><span>{t("features:excelCleaner.pipeline.ruleType")}</span><UtilitySelect value={addType} onChange={(event) => setAddType(event.target.value as ExcelCleanerRuleType)}>{EXCEL_CLEANER_RULE_TYPES.map((type) => <option value={type} key={type}>{t(`features:excelCleaner.rules.${type}` as never)}</option>)}</UtilitySelect></UtilityField><Button type="button" variant="secondary" className="h-10 rounded-xl font-bold" onClick={addRule}><Plus size={16} />{t("features:excelCleaner.pipeline.add")}</Button></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 max-[620px]:grid-cols-1" data-testid="excel-cleaner-add-rule"><UtilityField><span>{t("features:excelCleaner.pipeline.ruleType")}</span><UtilitySelect value={addType} onChange={(event) => setAddType(event.target.value as ExcelCleanerRuleType)}>{EXCEL_CLEANER_RULE_TYPES.map((type) => <option value={type} key={type}>{extraText(`features:excelCleaner.rules.${type}`, copy.rules[type] ?? type)}</option>)}</UtilitySelect></UtilityField><Button type="button" variant="secondary" className="h-10 rounded-xl font-bold" onClick={addRule}><Plus size={16} />{t("features:excelCleaner.pipeline.add")}</Button></div>
         {liveMessage && <UtilityNotice className="mt-3" kind="success" role="status" announce="polite" data-testid="excel-cleaner-live"><span>{liveMessage}</span></UtilityNotice>}
         <div className="mt-3 grid gap-2.5" data-testid="excel-cleaner-rules" aria-label={t("features:excelCleaner.pipeline.orderLabel")}>
           {drafts.map((draft, index) => {
@@ -448,7 +461,7 @@ export function ExcelCleanerPage() {
               <header className="mb-2 flex flex-wrap items-center gap-1.5">
                 <GripVertical className="shrink-0 text-muted-foreground" size={17} />
                 <strong className="text-sm">{t("features:excelCleaner.pipeline.rule", { number: index + 1 })}</strong>
-                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{t(`features:excelCleaner.rules.${draft.rule.type}` as never)}</span>
+                <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">{extraText(`features:excelCleaner.rules.${draft.rule.type}`, copy.rules[draft.rule.type] ?? draft.rule.type)}</span>
                 <Switch className="mx-1" aria-label={t("features:excelCleaner.pipeline.toggle", { number: index + 1 })} checked={draft.enabled} onCheckedChange={(next) => setRuleEnabled(index, next)} data-testid="excel-cleaner-rule-toggle" render={<button type="button" />} />
                 <Button variant="ghost" size="icon-sm" className="size-9" type="button" onClick={() => moveRule(index, index - 1)} disabled={index === 0} aria-label={t("features:excelCleaner.pipeline.moveUp")}><ArrowUp size={15} /></Button>
                 <Button variant="ghost" size="icon-sm" className="size-9" type="button" onClick={() => moveRule(index, index + 1)} disabled={index === drafts.length - 1} aria-label={t("features:excelCleaner.pipeline.moveDown")}><ArrowDown size={15} /></Button>
@@ -518,6 +531,7 @@ export function ExcelCleanerPage() {
           <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.changed")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.changedCells.toLocaleString()}</dd></div>
           <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.deletedRows")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.deletedRows.toLocaleString()}</dd></div>
           <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{t("features:excelCleaner.preview.duplicates")}</dt><dd className="mt-0.5 text-base font-bold">{preview.summary.duplicates.toLocaleString()}</dd></div>
+          <div className="rounded-xl border border-border bg-muted/30 p-2.5"><dt className="text-xs font-bold text-muted-foreground">{extraText("features:excelCleaner.preview.recoveredZeros", copy.summary.recoveredZeros)}</dt><dd className="mt-0.5 text-base font-bold" data-testid="excel-cleaner-recovered-zeros">{preview.summary.recoveredZeros.toLocaleString()}</dd></div>
         </dl>}
         {preview && (finalSample?.length || preview.initialSample?.length) && <>
           <div className="mt-3 max-w-sm">
@@ -539,8 +553,9 @@ export function ExcelCleanerPage() {
           <div className="flex flex-wrap gap-2">
             {mergerReady && <Button type="button" variant="outline" className="min-h-10 rounded-xl" data-testid="excel-cleaner-send-merger" disabled={busy} onClick={sendToMerger}>{t("features:excelCleaner.results.sendMerger", { count: mergerFiles.length })}</Button>}
             {comparePair && <Button type="button" variant="outline" className="min-h-10 rounded-xl" data-testid="excel-cleaner-send-compare" disabled={busy} onClick={sendToCompare}>{t("features:excelCleaner.results.sendCompare")}</Button>}
+            {!!generatorDataFiles.length && <Button type="button" variant="outline" className="min-h-10 rounded-xl" data-testid="excel-cleaner-send-document-generator" disabled={busy} onClick={sendToDocumentGenerator}>{formatExtraCount(extraText("features:excelCleaner.results.sendDocumentGenerator", copy.results.sendDocumentGenerator), generatorDataFiles.length)}</Button>}
           </div>
-          <p className="text-sm text-muted-foreground">{t("features:excelCleaner.results.handoffDescription")}</p>
+          <p className="text-sm text-muted-foreground">{extraText("features:excelCleaner.results.handoffDescription", copy.results.handoffDescription)}</p>
           {sender.reason && <p role="alert" className="text-sm font-bold text-destructive">{t("features:excelCleaner.results.handoffFailed")}</p>}
         </div>}
         {failures.map((item) => <UtilityNotice className="mt-2" kind="error" role="alert" key={`${item.fileName}-${item.message}`}><span className="flex flex-col"><strong>{item.fileName}</strong>{item.message}</span></UtilityNotice>)}
@@ -549,7 +564,7 @@ export function ExcelCleanerPage() {
           completedKey={downloads.map((item) => item.url).join("|")}
           outputFiles={comparePair ? [comparePair.original, comparePair.cleaned] : cleanedList.map((item) => item.file)}
           outputRoles={comparePair ? ["before", "after"] : undefined}
-          omitReceivers={["excel-compare", "excel-merger"]}
+          omitReceivers={["excel-compare", "excel-merger", "document-generator"]}
           icsReminder={{ toolPath: "/tools/excel-cleaner", defaultFrequency: "monthly" }}
         />}
       </Card>}
@@ -644,8 +659,10 @@ function columnLabel(id: string, initial: Array<{ id: string; name: string }>, p
     return name;
   }
   for (const rule of pipeline.rules) {
-    if ((rule.type === "combine-columns" || rule.type === "add-constant-column" || rule.type === "add-row-number-column") && rule.outputColumnId === id) return rule.outputName;
+    if ((rule.type === "combine-columns" || rule.type === "add-constant-column" || rule.type === "add-row-number-column" || rule.type === "add-korean-amount-column") && rule.outputColumnId === id) return rule.outputName;
     if (rule.type === "split-column") { const index = rule.outputColumnIds.indexOf(id); if (index >= 0) return rule.outputNames[index]; }
+    if (rule.type === "format-business-number" && hasBusinessStatusColumn(rule) && businessStatusColumnId(rule) === id) return rule.statusColumnName || "Business number status";
+    if (rule.type === "normalize-company-name" && hasCompanyCompareColumn(rule) && companyCompareColumnId(rule) === id) return rule.outputName || "Company name (compare)";
   }
   return id;
 }

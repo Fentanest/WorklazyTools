@@ -9,11 +9,14 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
 
+import { businessStatusColumnId, companyCompareColumnId } from "../../src/features/excel-cleaner/derivedColumns.ts";
 import { runExcelCleanerPipeline } from "../../src/features/excel-cleaner/engine.ts";
+import { excelCleanerExtraCopy } from "../../src/features/excel-cleaner/excelCleanerExtraCopy.ts";
 import { formulaNeedsValueDowngrade, transformFormulaReferences } from "../../src/features/excel-cleaner/formulaTransform.ts";
 import { createCleanerSheetModels, ExcelCleanerError, preflightExcelCleaner, validatePipelineColumnLineage } from "../../src/features/excel-cleaner/model.ts";
 import { buildExcelCleanerOutputs, hasCsvInjectionRisk, protectCsvValue } from "../../src/features/excel-cleaner/output.ts";
 import { buildPresetPipeline, EXCEL_CLEANER_PRESET_IDS } from "../../src/features/excel-cleaner/presets.ts";
+import { EXCEL_CLEANER_RECIPES_KEY, readRecipes } from "../../src/features/excel-cleaner/recipeStore.ts";
 import { activeColumnsFor, columnsBeforeRule, defaultRule, lineageSteps, type RuleFieldLabels } from "../../src/features/excel-cleaner/ruleForm.ts";
 import { createSampleOrderWorkbookFile } from "../../src/features/excel-cleaner/sampleWorkbook.ts";
 import { ExcelCleanerValidationError, validateExcelCleanerPipeline } from "../../src/features/excel-cleaner/schema.ts";
@@ -64,7 +67,7 @@ test("synthetic cleaner fixtures cover formula kinds, caches, names, tables, mer
   }
 });
 
-test("all 28 rule variants round-trip with fixed IDs, defaults, required keys, and unknown-key rejection", () => {
+test("all 31 rule variants round-trip with fixed IDs, defaults, required keys, and unknown-key rejection", () => {
   const rules: ExcelCleanerRule[] = [
     { type: "trim-edge-empty", id: rid(1) }, { type: "remove-empty-rows", id: rid(2) }, { type: "remove-empty-columns", id: rid(3) },
     { type: "collapse-consecutive-empty", id: rid(4), axis: "rows", minRun: 1 }, { type: "unmerge-cells", id: rid(5) }, { type: "unmerge-fill-down", id: rid(6) },
@@ -78,6 +81,9 @@ test("all 28 rule variants round-trip with fixed IDs, defaults, required keys, a
     { type: "filter-rows", id: rid(23), mode: "keep", columnId: "column:1", operator: "empty" }, { type: "fill-empty-cells", id: rid(24), source: "constant", value: 0 },
     { type: "convert-numeric-strings", id: rid(25) }, { type: "unify-date-format", id: rid(26), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" },
     { type: "format-phone-number", id: rid(27), columnIds: ["column:1"] }, { type: "format-business-number", id: rid(28), columnIds: ["column:1"] },
+    { type: "pad-leading-zeros", id: rid(29), columnIds: ["column:1"], mode: "postal5" },
+    { type: "normalize-company-name", id: rid(30), columnIds: ["column:1"] },
+    { type: "add-korean-amount-column", id: rid(31), columnId: "column:1", outputColumnId: "amount-ko", outputName: "금액(한글)" },
   ];
   const parsed = validateExcelCleanerPipeline(JSON.stringify({ version: 1, rules }));
   assert.deepEqual(parsed.rules.map((rule) => rule.type), EXCEL_CLEANER_RULE_TYPES);
@@ -91,10 +97,12 @@ test("all 28 rule variants round-trip with fixed IDs, defaults, required keys, a
     "add-constant-column": ["value", "outputColumnId", "outputName"], "add-row-number-column": ["outputColumnId", "outputName"], "find-replace": ["find"], "regex-replace": ["pattern"],
     "dedupe-by-columns": ["columnIds", "keep", "dateColumnId"], "filter-rows": ["mode", "columnId", "operator"], "fill-empty-cells": ["source", "value"],
     "unify-date-format": ["columnIds", "outputFormat"], "format-phone-number": ["columnIds"], "format-business-number": ["columnIds"],
+    "pad-leading-zeros": ["columnIds", "mode", "length"], "normalize-company-name": ["columnIds"], "add-korean-amount-column": ["columnId", "outputColumnId", "outputName"],
   };
   parsed.rules.forEach((rule) => (required[rule.type] ?? []).forEach((key) => {
     if (rule.type === "dedupe-by-columns" && key === "dateColumnId" && rule.keep !== "latest") return;
     if (rule.type === "fill-empty-cells" && key === "value" && rule.source !== "constant") return;
+    if (rule.type === "pad-leading-zeros" && key === "length" && rule.mode === "postal5") return;
     const missing = { ...rule } as Record<string, unknown>;
     delete missing[key];
     assert.throws(() => validateExcelCleanerPipeline({ version: 1, rules: [missing] }), ExcelCleanerValidationError, `${rule.type}.${key}`);
@@ -107,6 +115,9 @@ test("all 28 rule variants round-trip with fixed IDs, defaults, required keys, a
     { type: "add-row-number-column", id: rid(55), outputColumnId: "n", outputName: "N" },
     { type: "unify-date-format", id: rid(56), columnIds: ["column:1"], outputFormat: "yyyymmdd" },
     { type: "format-phone-number", id: rid(57), columnIds: ["column:1"] },
+    { type: "format-business-number", id: rid(60), columnIds: ["column:1"] },
+    { type: "normalize-company-name", id: rid(61), columnIds: ["column:1"] },
+    { type: "add-korean-amount-column", id: rid(62), columnId: "column:1", outputColumnId: "amount", outputName: "Amount" },
   ] }).rules;
   assert.deepEqual(defaults.map((rule) => {
     if (rule.type === "trim-edge-empty") return rule.axis;
@@ -115,8 +126,13 @@ test("all 28 rule variants round-trip with fixed IDs, defaults, required keys, a
     if (rule.type === "regex-replace") return [rule.flags, rule.replace];
     if (rule.type === "add-row-number-column") return [rule.startAt, rule.position];
     if (rule.type === "unify-date-format") return rule.inputHint;
-    if (rule.type === "format-phone-number") return rule.style;
-  }), ["both", "space", ["", true], ["g", ""], [1, "start"], "auto", "dash"]);
+    if (rule.type === "format-phone-number") return [rule.style, rule.recoverDroppedZero];
+    if (rule.type === "format-business-number") return [rule.style, rule.addStatusColumn];
+    if (rule.type === "normalize-company-name") return [rule.mode, rule.style];
+    if (rule.type === "add-korean-amount-column") return rule.style;
+  }), ["both", "space", ["", true], ["g", ""], [1, "start"], "auto", ["dash", false], ["dash", false], ["compare-column", "(주)"], "formal"]);
+  assert.throws(() => validateExcelCleanerPipeline({ version: 1, rules: [{ type: "pad-leading-zeros", id: rid(63), columnIds: ["column:1"], mode: "custom", length: 1 }] }), ExcelCleanerValidationError);
+  assert.throws(() => validateExcelCleanerPipeline({ version: 1, rules: [{ type: "pad-leading-zeros", id: rid(63), columnIds: ["column:1"], mode: "custom", length: 21 }] }), ExcelCleanerValidationError);
   assert.throws(() => validateExcelCleanerPipeline({ version: 1, rules: [{ type: "regex-replace", id: rid(1), pattern: "a", flags: "y" }] }), ExcelCleanerValidationError);
   assert.doesNotThrow(() => validateExcelCleanerPipeline({ version: 1, rules: [{ type: "regex-replace", id: rid(58), pattern: "x".repeat(500), flags: "gimsu" }] }));
   assert.throws(() => validateExcelCleanerPipeline({ version: 1, rules: [{ type: "regex-replace", id: rid(58), pattern: "x".repeat(501) }] }), ExcelCleanerValidationError);
@@ -490,7 +506,7 @@ test("XLSX cleaner output sanitizes preserved number formats without changing sa
   assert.equal(styleReopened.getWorksheet("Data")!.getCell("A2").value, 123);
 });
 
-test("visual rule defaults cover all 28 rule types and lineage tracks generated columns while skipping disabled rules", () => {
+test("visual rule defaults cover all 31 rule types and lineage tracks generated columns while skipping disabled rules", () => {
   const columns = [{ id: "column:1", name: "고객명" }, { id: "column:2", name: "연락처" }];
   const labels: RuleFieldLabels = { combined: "Combined", newColumn: "New column", rowNumber: "Row number", part: (number) => `Part ${number}` };
   const defaultRules = EXCEL_CLEANER_RULE_TYPES.map((type) => defaultRule(type, columns, labels));
@@ -519,11 +535,12 @@ test("starter presets auto-match headers, fall back to the first column, and swi
     { id: "column:2", name: "연락처" },
     { id: "column:3", name: "주문번호" },
   ];
-  assert.deepEqual(EXCEL_CLEANER_PRESET_IDS, ["shop-orders", "client-directory", "report-table", "csv-safe"]);
+  assert.deepEqual(EXCEL_CLEANER_PRESET_IDS, ["shop-orders", "client-directory", "report-table", "csv-safe", "kr-tax-accounting"]);
   const shop = buildPresetPipeline("shop-orders", matched);
   validateExcelCleanerPipeline(shop.pipeline);
   assert.deepEqual(shop.pipeline.rules.map((rule) => rule.type), ["trim-whitespace", "collapse-spaces", "format-phone-number", "dedupe-by-columns"]);
   assert.deepEqual((shop.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).columnIds, ["column:2"]);
+  assert.equal((shop.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).recoverDroppedZero, true);
   assert.deepEqual((shop.pipeline.rules[3] as Extract<ExcelCleanerRule, { type: "dedupe-by-columns" }>).columnIds, ["column:3"]);
   const fallbackColumns = [{ id: "column:1", name: "기타" }, { id: "column:2", name: "비고" }];
   const fallbackShop = buildPresetPipeline("shop-orders", fallbackColumns);
@@ -542,6 +559,21 @@ test("starter presets auto-match headers, fall back to the first column, and swi
   assert.equal(csv.output, "csv");
   assert.equal(csv.csvSafeMode, true);
   assert.deepEqual(csv.pipeline.rules.map((rule) => rule.type), ["trim-whitespace", "remove-invisible-chars"]);
+  const taxColumns = [
+    { id: "column:1", name: "상호" }, { id: "column:2", name: "연락처" }, { id: "column:3", name: "사업자번호" },
+    { id: "column:4", name: "등록일자" }, { id: "column:5", name: "우편번호" }, { id: "column:6", name: "금액" },
+  ];
+  const tax = buildPresetPipeline("kr-tax-accounting", taxColumns);
+  validateExcelCleanerPipeline(tax.pipeline);
+  assert.equal(validatePipelineColumnLineage(taxColumns, tax.pipeline).length, taxColumns.length + 3);
+  const taxPhone = tax.pipeline.rules.find((rule): rule is Extract<ExcelCleanerRule, { type: "format-phone-number" }> => rule.type === "format-phone-number")!;
+  assert.equal(taxPhone.recoverDroppedZero, true);
+  const taxBiz = tax.pipeline.rules.find((rule): rule is Extract<ExcelCleanerRule, { type: "format-business-number" }> => rule.type === "format-business-number")!;
+  assert.equal(taxBiz.addStatusColumn, true);
+  const taxDate = tax.pipeline.rules.find((rule): rule is Extract<ExcelCleanerRule, { type: "unify-date-format" }> => rule.type === "unify-date-format")!;
+  assert.equal(taxDate.outputFormat, "yyyy-mm-dd");
+  const taxCompany = tax.pipeline.rules.find((rule): rule is Extract<ExcelCleanerRule, { type: "normalize-company-name" }> => rule.type === "normalize-company-name")!;
+  assert.equal(taxCompany.mode, "compare-column");
 });
 
 test("sample order workbook loads, applies the shop preset, keeps BOM CSV output, and returns a pre-rule initialSample", async () => {
@@ -577,6 +609,142 @@ test("worker watchdog reports the active rule while user cancellation remains Ab
   });
   controller.abort();
   await assert.rejects(canceled, (error: unknown) => error instanceof DOMException && error.name === "AbortError");
+});
+
+test("invalid calendar dates fail without rollover and Korean date format emits exact text", () => {
+  const invalid = ["2026-02-30", "2026.2.30", "2026-04-31", "2026-02-29", "2026-13-01", "2026-02-30 12:00"];
+  const badSheet = model(invalid.map((value) => [value]));
+  const badRule: ExcelCleanerRule = { type: "unify-date-format", id: rid(101), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" };
+  const badResult = runExcelCleanerPipeline([badSheet], pipeline([badRule]));
+  assert.equal(badResult.summary.conversionFailures, invalid.length);
+  assert.equal(badResult.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, invalid.length);
+  assert.deepEqual(badSheet.rows.map((row) => row.cells["column:1"].value), invalid);
+
+  const valid = ["2026-02-28", "2026.2.28", "2026/02/28", "20260228", "2026년 2월 28일", "2026-02-28 14:30:15"];
+  const goodSheet = model(valid.map((value) => [value]));
+  const koreanRule: ExcelCleanerRule = { type: "unify-date-format", id: rid(102), columnIds: ["column:1"], outputFormat: "yyyy년 mm월 dd일" };
+  const goodResult = runExcelCleanerPipeline([goodSheet], pipeline([koreanRule]));
+  assert.equal(goodResult.summary.conversionFailures, 0);
+  assert.deepEqual(goodSheet.rows.map((row) => row.cells["column:1"].value), valid.map(() => "2026년 02월 28일"));
+  assert.ok(goodSheet.rows.every((row) => row.cells["column:1"].numberFormat === "@"));
+
+  const isoSheet = model([["2026-03-05"]]);
+  runExcelCleanerPipeline([isoSheet], pipeline([{ type: "unify-date-format", id: rid(103), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" }]));
+  assert.equal((isoSheet.rows[0].cells["column:1"].value as Date).toISOString(), "2026-03-05T00:00:00.000Z");
+});
+
+test("business number checksum derives status column and keeps text number format", () => {
+  const rule: ExcelCleanerRule = {
+    type: "format-business-number", id: rid(104), columnIds: ["column:1"], style: "dash",
+    addStatusColumn: true, statusColumnId: "biz-status", statusColumnName: "사업자번호 검증",
+  };
+  const sheet = model([["1234567891"], [1234567892], ["12345"], ["123-45-67891"], ["bad"]]);
+  const result = runExcelCleanerPipeline([sheet], pipeline([rule]));
+  const statusId = businessStatusColumnId(rule as Extract<ExcelCleanerRule, { type: "format-business-number" }>);
+  assert.deepEqual(sheet.columns.map((column) => column.id), ["column:1", statusId]);
+  assert.deepEqual(sheet.rows.map((row) => row.cells[statusId].value), ["유효", "검증 숫자 오류", "자릿수 오류", "유효", "자릿수 오류"]);
+  assert.equal(sheet.rows[0].cells["column:1"].value, "123-45-67891");
+  assert.equal(sheet.rows[0].cells["column:1"].numberFormat, "@");
+  assert.equal(result.summary.conversionFailures, 2);
+  assert.deepEqual(validatePipelineColumnLineage(model([[]]).columns, pipeline([rule])), ["column:1", "biz-status"]);
+  const labels = lineageSteps([{ id: "column:1", name: "사업자번호" }], [rule]);
+  assert.equal(labels.at(-1)?.at(-1)?.name, "사업자번호 검증");
+});
+
+test("phone number restores dropped zeros across the seven patterns, reports extensions, and preserves legacy recipes", () => {
+  const patterns: Array<[unknown, string]> = [
+    [21234567, "02-123-4567"], [212345678, "02-1234-5678"],
+    [311234567, "031-123-4567"], [3112345678, "031-1234-5678"],
+    [1012345678, "010-1234-5678"], [111234567, "011-123-4567"],
+    [7012345678, "070-1234-5678"], [50112345678, "0501-1234-5678"],
+    ["1555-1234", "1555-1234"], ["+82 10-1234-5678", "010-1234-5678"],
+    ["82-2-1234-5678", "02-1234-5678"], ["+82 010-1234-5678", "010-1234-5678"],
+  ];
+  const sheet = model([...patterns.map(([input]) => [input]), ["02-1234-5678 내선 101"], ["02-1234-5678 ext. 4"]]);
+  const rule: ExcelCleanerRule = { type: "format-phone-number", id: rid(105), columnIds: ["column:1"], recoverDroppedZero: true };
+  const result = runExcelCleanerPipeline([sheet], pipeline([rule]));
+  assert.deepEqual(sheet.rows.slice(0, patterns.length).map((row) => row.cells["column:1"].value), patterns.map(([, expected]) => expected));
+  assert.ok(sheet.rows.slice(0, patterns.length).every((row) => row.cells["column:1"].numberFormat === "@"));
+  assert.equal(sheet.rows[patterns.length].cells["column:1"].value, "02-1234-5678 내선 101");
+  assert.equal(sheet.rows[patterns.length + 1].cells["column:1"].value, "02-1234-5678 ext. 4");
+  assert.equal(result.summary.conversionFailures, 2);
+  assert.equal(result.summary.recoveredZeros, 10);
+  assert.equal(result.ruleStats[0].recoveredZeros, 10);
+  assert.equal(result.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, 2);
+
+  const legacy = JSON.stringify({ version: 1, rules: [{ type: "format-phone-number", id: rid(106), columnIds: ["column:1"] }] });
+  assert.equal((validateExcelCleanerPipeline(legacy).rules[0] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).recoverDroppedZero, false);
+  assert.equal((defaultRule("format-phone-number", [{ id: "column:1", name: "연락처" }], { combined: "a", newColumn: "b", rowNumber: "c", part: (n) => String(n) }) as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).recoverDroppedZero, true);
+  const storage = { getItem: (key: string) => key === EXCEL_CLEANER_RECIPES_KEY ? JSON.stringify([{ name: "옛 레시피", savedAt: 0, pipeline: JSON.parse(legacy) }]) : null, setItem: () => undefined, removeItem: () => undefined };
+  const loaded = readRecipes(storage);
+  assert.equal(loaded.status, "ok");
+  assert.equal((loaded.recipes[0].pipeline.rules[0] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).recoverDroppedZero, false);
+});
+
+test("pad-leading-zeros pads short numeric cells, reports old hyphenated postal codes, and preserves zeros in XLSX", async () => {
+  const sheet = model([[123], [12345], ["0123"], ["123-456"], ["12A34"], [-12], [12.3]]);
+  sheet.rows[0].cells["column:1"].value = 123;
+  const rule: ExcelCleanerRule = { type: "pad-leading-zeros", id: rid(107), columnIds: ["column:1"], mode: "postal5" };
+  const result = runExcelCleanerPipeline([sheet], pipeline([rule]));
+  assert.deepEqual(sheet.rows.map((row) => row.cells["column:1"].value), ["00123", "12345", "00123", "123-456", "12A34", -12, 12.3]);
+  assert.equal(sheet.rows[0].cells["column:1"].numberFormat, "@");
+  assert.equal(result.summary.conversionFailures, 4);
+  assert.equal(result.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, 4);
+
+  const output = await buildExcelCleanerOutputs(result, { fileName: "postal.xlsx", language: "ko", pipeline: pipeline([rule]), csvSafeMode: false, confirmFormulaDowngrade: false }, "xlsx");
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(output[0].buffer);
+  assert.equal(workbook.getWorksheet("Data")!.getCell("A2").value, "00123");
+  assert.equal(workbook.getWorksheet("Data")!.getCell("A2").numFmt, "@");
+  const otherReader = XLSX.read(output[0].buffer, { type: "array", cellNF: true }).Sheets.Data;
+  assert.equal(otherReader.A2.t, "s");
+  assert.equal(otherReader.A2.v, "00123");
+  assert.equal(otherReader.A2.z, "@");
+});
+
+test("normalize-company-name keeps in-place prefix/suffix position and compare-column leaves source untouched", () => {
+  const inPlaceRule: ExcelCleanerRule = { type: "normalize-company-name", id: rid(108), columnIds: ["column:1"], mode: "in-place", style: "(주)" };
+  const inPlace = model([["주식회사 가나다"], ["가나다（주）"], ["㈜가나다"], ["가나다 유한회사"]]);
+  runExcelCleanerPipeline([inPlace], pipeline([inPlaceRule]));
+  assert.deepEqual(inPlace.rows.map((row) => row.cells["column:1"].value), ["(주) 가나다", "가나다 (주)", "(주) 가나다", "가나다 (주)"]);
+
+  const compareRule: ExcelCleanerRule = { type: "normalize-company-name", id: rid(109), columnIds: ["column:1"], mode: "compare-column", style: "주식회사", outputColumnId: "company-key", outputName: "법인명 대조" };
+  const compare = model([["주식회사  가나다  무역"], ["(유) 다나라"]]);
+  const result = runExcelCleanerPipeline([compare], pipeline([compareRule]));
+  assert.equal(result.summary.conversionFailures, 0);
+  assert.deepEqual(compare.columns.map((column) => column.id), ["column:1", companyCompareColumnId(compareRule as Extract<ExcelCleanerRule, { type: "normalize-company-name" }>)]);
+  assert.deepEqual(compare.rows.map((row) => row.cells["column:1"].value), ["주식회사  가나다  무역", "(유) 다나라"]);
+  assert.deepEqual(compare.rows.map((row) => row.cells["company-key"].value), ["가나다 무역", "다나라"]);
+  assert.deepEqual(validatePipelineColumnLineage(model([[]]).columns, pipeline([compareRule])), ["column:1", "company-key"]);
+  assert.equal(lineageSteps([{ id: "column:1", name: "상호" }], [compareRule]).at(-1)?.at(-1)?.name, "법인명 대조");
+});
+
+test("add-korean-amount-column converts BigInt amounts and reports invalid cells", () => {
+  const rule: ExcelCleanerRule = { type: "add-korean-amount-column", id: rid(110), columnId: "column:1", style: "formal", outputColumnId: "amount-ko", outputName: "금액(한글)" };
+  const sheet = model([["1,250,000"], ["0"], ["1 250 000원"], [12345678901234567890n.toString()], [-100], [12.5], ["12만원"]]);
+  const result = runExcelCleanerPipeline([sheet], pipeline([rule]));
+  assert.deepEqual(sheet.rows.map((row) => row.cells["amount-ko"].value), [
+    "금 일백이십오만원정", "금 영원정", "금 일백이십오만원정", "금 일천이백삼십사경오천육백칠십팔조구천십이억삼천사백오십육만칠천팔백구십원정", "", "", "",
+  ]);
+  assert.equal(sheet.rows[0].cells["amount-ko"].numberFormat, "@");
+  assert.equal(result.summary.conversionFailures, 3);
+  assert.equal(result.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, 3);
+  assert.deepEqual(validatePipelineColumnLineage(model([[]]).columns, pipeline([rule])), ["column:1", "amount-ko"]);
+
+  const plain = model([["1250000"], ["0"]]);
+  runExcelCleanerPipeline([plain], pipeline([{ ...rule, style: "plain", id: rid(111) }]));
+  assert.deepEqual(plain.rows.map((row) => row.cells["amount-ko"].value), ["일백이십오만", "영"]);
+});
+
+test("extra bilingual copy keeps English free of Korean characters", () => {
+  for (const language of ["ko", "en"] as const) {
+    const copy = excelCleanerExtraCopy(language);
+    assert.equal(Object.keys(copy.rules).length, 3);
+    assert.equal(copy.presets["kr-tax-accounting"].length > 0, true);
+    if (language === "en") {
+      assert.doesNotMatch(JSON.stringify(copy), /[가-힣ㄱ-ㅎ]/u);
+    }
+  }
 });
 
 function pipeline(rules: ExcelCleanerRule[]): ExcelCleanerPipeline { return { version: 1, rules }; }
