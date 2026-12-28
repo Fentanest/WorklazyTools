@@ -46,6 +46,27 @@ function textContentOf(element: XmlElement): string {
   return element.textContent ?? "";
 }
 
+function attribute(element: XmlElement, ...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = element.getAttribute(name);
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return undefined;
+}
+
+const ALLOWED_PARAGRAPH_CONTAINERS = new Set([
+  "r",
+  "hyperlink",
+  "ins",
+  "fldsimple",
+  "sdt",
+  "sdtcontent",
+  "smarttag",
+  "customxml",
+  "moveto",
+  "choice",
+]);
+
 function hasDescendant(root: XmlNode, names: ReadonlySet<string>): boolean {
   let found = false;
   const visit = (node: XmlNode) => {
@@ -78,29 +99,41 @@ function parseXml(text: string, label: string): XmlElement {
 
 function collectParagraphText(paragraph: XmlElement): string {
   let output = "";
-  const visit = (node: XmlNode) => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 3 || child.nodeType === 4) {
-        output += child.nodeValue ?? "";
-        continue;
-      }
+  const inFieldInstrStack: boolean[] = [];
+  const visitRun = (run: XmlElement) => {
+    for (let child = run.firstChild; child; child = child.nextSibling) {
       if (child.nodeType !== 1) continue;
       const element = child as XmlElement;
       const name = localNameOf(element);
-      if (name === "tbl" || name === "txbxcontent" || name === "p") continue;
-      if (name === "t") {
-        output += textContentOf(element);
+      if (name === "fldchar") {
+        const fieldType = attribute(element, "w:fldCharType", "fldCharType");
+        if (fieldType === "begin") inFieldInstrStack.push(true);
+        else if (fieldType === "separate" && inFieldInstrStack.length) {
+          inFieldInstrStack[inFieldInstrStack.length - 1] = false;
+        } else if (fieldType === "end") inFieldInstrStack.pop();
         continue;
       }
-      if (name === "tab") {
-        output += " ";
+      if (inFieldInstrStack.some(Boolean)) continue;
+      if (name === "t") output += textContentOf(element);
+      else if (name === "tab") output += "\t";
+      else if (name === "br" || name === "cr") output += "\n";
+      else if (name === "nobreakhyphen") output += "-";
+    }
+  };
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType !== 1) continue;
+      const element = child as XmlElement;
+      const name = localNameOf(element);
+      if (name === "alternatecontent") {
+        for (const choice of childElements(element, "choice")) visit(choice);
         continue;
       }
-      if (name === "br" || name === "cr") {
-        output += "\n";
+      if (name === "r") {
+        visitRun(element);
         continue;
       }
-      visit(element);
+      if (ALLOWED_PARAGRAPH_CONTAINERS.has(name)) visit(element);
     }
   };
   visit(paragraph);

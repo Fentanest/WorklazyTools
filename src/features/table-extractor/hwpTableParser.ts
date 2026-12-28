@@ -201,8 +201,17 @@ export function extractHwpTables(document: HwpDocument, options: TableExtraction
   try {
     const nestedTablesByCellPara = new Map<string, NestedTableTarget[]>();
     const seenNested = new Set<string>();
+    const seenTextboxTables = new Set<string>();
     for (const entry of walk) {
       if (!entry || entry.kind !== "표" || !Array.isArray(entry.path) || entry.path.length === 0) continue;
+      if (entry.path.some((step) => step?.area === "textBox")) {
+        const key = `${entry.section}:${entry.para}:${JSON.stringify(entry.path)}:${entry.control ?? 0}`;
+        if (!seenTextboxTables.has(key)) {
+          seenTextboxTables.add(key);
+          acc.skip("textbox-table", "textBox");
+        }
+        continue;
+      }
       if (!Number.isFinite(entry.section) || !Number.isFinite(entry.para)) continue;
       if (!entry.path.every((step) =>
         typeof step.controlIndex === "number"
