@@ -61,7 +61,7 @@ export function ExcelCleanerPage() {
   const translate = t as unknown as LooseT;
   const language = i18n.language.startsWith("en") ? "en" : "ko";
   const copy = excelCleanerExtraCopy(language);
-  const extraText = (key: string, fallback: string) => { const value = translate(key); return value === key ? fallback : value; };
+  const extraText = (key: string, fallback: string) => (i18n.exists(key, { lng: language }) ? translate(key) : fallback);
   const operation = useOperationProgress();
   const sender = useMemoryHandoff();
   const controllerRef = useRef<AbortController | undefined>(undefined);
