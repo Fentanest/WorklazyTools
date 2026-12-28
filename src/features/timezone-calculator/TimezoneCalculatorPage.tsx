@@ -31,13 +31,14 @@ import {
   type WorldCity,
 } from "./cities";
 import {
-  TIMELINE_STEPS,
+  TIMELINE_STEP_MINUTES,
+  buildBaseDaySteps,
   buildBookmarkQuery,
   buildTimelineRows,
   classifyLocalHour,
   formatDayShift,
-  formatHalfHourLabel,
   formatMeetingSummary,
+  formatOneLineCopy,
   formatTimeDifference,
   hourStepFromTime,
   parseBookmarkQuery,
@@ -45,10 +46,19 @@ import {
   type HourClass,
   type SummaryLabels,
 } from "./timezonePlanner";
+import { TIMEZONE_EXTRA_COPY, cityDateBadges, localDateLabel, timeRangeLabel } from "./timezoneExtraCopy";
+import { buildMeetingIcs, downloadMeetingIcs } from "./meetingIcs";
 import { WorldTimeMap } from "./WorldTimeMap";
 
 const SELECTION_LIMIT = 6;
 const INITIAL_CITY_IDS = ["seoul", "new-york", "london", "tokyo"];
+const MEETING_DURATIONS = [30, 60, 90, 120] as const;
+const DEFAULT_DURATION_MINUTES = 60;
+const TIMELINE_GRID_COLUMNS: Record<number, string> = {
+  23: "grid-cols-[repeat(23,minmax(26px,1fr))] max-[620px]:grid-cols-[repeat(23,minmax(44px,1fr))]",
+  24: "grid-cols-[repeat(24,minmax(26px,1fr))] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]",
+  25: "grid-cols-[repeat(25,minmax(26px,1fr))] max-[620px]:grid-cols-[repeat(25,minmax(44px,1fr))]",
+};
 
 const CLASS_BAR_COLORS: Record<HourClass, string> = {
   comfortable: "bg-emerald-600 text-white hover:bg-emerald-700",
@@ -118,6 +128,8 @@ export function TimezoneCalculatorPage() {
   const [baseCityId, setBaseCityId] = useState(initial.base);
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
+  const [instantOverride, setInstantOverride] = useState<number | null>(null);
+  const [durationMinutes, setDurationMinutes] = useState<number>(DEFAULT_DURATION_MINUTES);
   const [selectedIds, setSelectedIds] = useState<string[]>(initial.cities);
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -128,7 +140,12 @@ export function TimezoneCalculatorPage() {
   const initialQueryRef = useRef(initial.queryString);
 
   const baseEntry = resolveTimezoneEntry(baseCityId) ?? WORLD_CITIES[0];
-  const base = DateTime.fromISO(`${date}T${time}`, { zone: baseEntry.zone }).setLocale(language);
+  const baseFromFields = DateTime.fromISO(`${date}T${time}`, { zone: baseEntry.zone }).setLocale(language);
+  const baseOverride = instantOverride === null ? null : DateTime.fromMillis(instantOverride, { zone: baseEntry.zone }).setLocale(language);
+  const base = baseOverride && baseOverride.isValid && baseOverride.toFormat("yyyy-MM-dd HH:mm") === `${date} ${time}`
+    ? baseOverride
+    : baseFromFields;
+  const baseDayAnchor = base.isValid ? base : DateTime.fromISO(date, { zone: baseEntry.zone }).setLocale(language);
   const daylightSavingAdjusted = base.isValid && base.toFormat("yyyy-MM-dd HH:mm") !== `${date} ${time}`;
 
   const selectedEntries = useMemo(() => selectedIds.flatMap((id) => {
@@ -152,7 +169,15 @@ export function TimezoneCalculatorPage() {
 
   const searchResults = useMemo(() => searchTimezones(query, language), [query, language]);
   const recommendation = useMemo(() => recommendMeetingSlots(date, baseEntry, selectedEntries, language), [date, baseEntry, selectedEntries, language]);
-  const sliderStep = hourStepFromTime(time);
+  const sliderSteps = useMemo(() => buildBaseDaySteps(baseDayAnchor, TIMELINE_STEP_MINUTES), [baseDayAnchor]);
+  const sliderStep = useMemo(() => {
+    if (!sliderSteps.length) return 0;
+    const exact = sliderSteps.findIndex((step) => step.instantMillis === base.toMillis());
+    if (exact >= 0) return exact;
+    const byTime = sliderSteps.findIndex((step) => step.baseTime === time);
+    return byTime >= 0 ? byTime : Math.min(sliderSteps.length - 1, hourStepFromTime(time));
+  }, [sliderSteps, base, time]);
+  const extraCopy = TIMEZONE_EXTRA_COPY[language];
 
   const summaryLabels: SummaryLabels = {
     title: t("timezone.summaryTitle"),
@@ -176,7 +201,9 @@ export function TimezoneCalculatorPage() {
     },
   };
 
-  const timelineRows = useMemo(() => buildTimelineRows(base, selectedEntries, language), [base, selectedEntries, language]);
+  const timelineRows = useMemo(() => buildTimelineRows(baseDayAnchor, selectedEntries, language), [baseDayAnchor, selectedEntries, language]);
+  const timelineColumnClasses = TIMELINE_GRID_COLUMNS[timelineRows[0]?.hours.length ?? 24] ?? TIMELINE_GRID_COLUMNS[24];
+  const isCurrentHour = (instantMillis: number) => base.isValid && base.toMillis() >= instantMillis && base.toMillis() < instantMillis + 3_600_000;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -204,8 +231,16 @@ export function TimezoneCalculatorPage() {
     });
   };
 
+  const applyInstant = (instantMillis: number, baseTime: string) => {
+    const instant = DateTime.fromMillis(instantMillis, { zone: baseEntry.zone });
+    setDate(instant.toISODate() ?? date);
+    setTime(baseTime);
+    setInstantOverride(instantMillis);
+  };
+
   const changeBaseCity = (cityId: string) => {
     const previousBaseId = baseCityId;
+    setInstantOverride(null);
     setBaseCityId(cityId);
     setSelectedIds((current) => {
       if (current.includes(cityId)) return current;
@@ -219,6 +254,7 @@ export function TimezoneCalculatorPage() {
 
   const useCurrentTime = () => {
     const now = DateTime.now().setZone(baseEntry.zone);
+    setInstantOverride(now.toMillis());
     setDate(now.toISODate() ?? "");
     setTime(now.toFormat("HH:mm"));
   };
@@ -253,35 +289,48 @@ export function TimezoneCalculatorPage() {
   };
 
   const handleSliderKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const move = (delta: number) => {
+      const nextStep = sliderSteps[Math.min(sliderSteps.length - 1, Math.max(0, sliderStep + delta))];
+      if (nextStep) applyInstant(nextStep.instantMillis, nextStep.baseTime);
+    };
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       if (!event.shiftKey) return;
       event.preventDefault();
-      setTime(formatHalfHourLabel(sliderStep + (event.key === "ArrowRight" ? 4 : -4)));
+      move(event.key === "ArrowRight" ? 4 : -4);
       return;
     }
     if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault();
-      setTime(formatHalfHourLabel(sliderStep + (event.key === "PageUp" ? 4 : -4)));
+      move(event.key === "PageUp" ? 4 : -4);
       return;
     }
     if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      setTime(event.key === "Home" ? "00:00" : "23:30");
+      const target = event.key === "Home" ? sliderSteps[0] : sliderSteps.at(-1);
+      if (target) applyInstant(target.instantMillis, target.baseTime);
     }
   };
 
-  const copyText = async (value: string, successKey: "timezone.copiedSummary" | "timezone.copiedLink") => {
+  const copyText = async (value: string, successMessage: string) => {
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
       await navigator.clipboard.writeText(value);
-      setCopyFeedback(t(successKey));
+      setCopyFeedback(successMessage);
       setCompletedKey((key) => key + 1);
     } catch {
       setCopyFeedback(t("timezone.copyFailed"));
     }
   };
 
-  const currentHour = Math.floor(sliderStep / 2);
+  const handleIcsDownload = () => {
+    try {
+      downloadMeetingIcs(buildMeetingIcs(base, baseEntry, selectedEntries, language, durationMinutes));
+      setCopyFeedback(extraCopy.downloadedIcs);
+      setCompletedKey((key) => key + 1);
+    } catch {
+      setCopyFeedback(extraCopy.icsFailed);
+    }
+  };
   const shareUrl = typeof window === "undefined" ? "" : `${window.location.origin}${window.location.pathname}${buildBookmarkQuery({ cityIds: selectedIds, baseCityId, date, time })}`;
 
   return (
@@ -291,8 +340,8 @@ export function TimezoneCalculatorPage() {
       <UtilitySectionCard title={t("timezone.baseTime")} description={t("timezone.baseHelp")}>
         <div className="grid grid-cols-3 gap-[11px] max-[620px]:grid-cols-1" data-testid="timezone-base-form">
           <UtilityField><span>{t("timezone.baseCity")}</span><UtilitySelect data-testid="timezone-base-city" value={baseCityId} onChange={(event) => changeBaseCity(event.target.value)}>{baseOptions.map((entry) => <option value={entry.id} key={entry.id}>{cityName(entry, language)} · {countryName(entry, language)}</option>)}</UtilitySelect></UtilityField>
-          <UtilityField><span>{t("timezone.date")}</span><UtilityInput type="date" value={date} onChange={(event) => setDate(event.target.value)} /></UtilityField>
-          <UtilityField><span>{t("timezone.time")}</span><UtilityInput type="time" value={time} onChange={(event) => setTime(event.target.value)} /></UtilityField>
+          <UtilityField><span>{t("timezone.date")}</span><UtilityInput type="date" value={date} onChange={(event) => { setInstantOverride(null); setDate(event.target.value); }} /></UtilityField>
+          <UtilityField><span>{t("timezone.time")}</span><UtilityInput type="time" value={time} onChange={(event) => { setInstantOverride(null); setTime(event.target.value); }} /></UtilityField>
         </div>
         <div className="mt-2.5 flex justify-end"><Button type="button" variant="secondary" size="lg" className="rounded-xl font-bold max-[620px]:min-h-11" onClick={useCurrentTime}><LocateFixed size={16} /> {t("timezone.current")}</Button></div>
         {!base.isValid && <UtilityNotice className="mt-3" kind="error" role="alert">{t("timezone.invalid")}</UtilityNotice>}
@@ -358,36 +407,39 @@ export function TimezoneCalculatorPage() {
                 style={{ accentColor: "var(--sky)" }}
                 type="range"
                 min={0}
-                max={TIMELINE_STEPS - 1}
+                max={Math.max(0, sliderSteps.length - 1)}
                 step={1}
                 value={sliderStep}
-                onChange={(event) => setTime(formatHalfHourLabel(Number(event.target.value)))}
+                onChange={(event) => {
+                  const nextStep = sliderSteps[Number(event.target.value)];
+                  if (nextStep) applyInstant(nextStep.instantMillis, nextStep.baseTime);
+                }}
                 onKeyDown={handleSliderKeyDown}
                 aria-label={t("timezone.timelineSlider")}
-                aria-valuetext={t("timezone.timelineValue", { city: cityName(baseEntry, language), time: formatHalfHourLabel(sliderStep) })}
+                aria-valuetext={t("timezone.timelineValue", { city: cityName(baseEntry, language), time: sliderSteps[sliderStep]?.baseTime ?? time })}
               />
-              <output className="w-14 shrink-0 text-right text-sm font-bold text-sky-700 dark:text-sky-300">{formatHalfHourLabel(sliderStep)}</output>
+              <output className="w-14 shrink-0 text-right text-sm font-bold text-sky-700 dark:text-sky-300">{sliderSteps[sliderStep]?.baseTime ?? time}</output>
             </div>
             <div className="mb-2 flex items-center gap-2">
               <span className="w-[110px] shrink-0 truncate text-[11px] font-bold text-muted-foreground" title={t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}>{t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}</span>
-              <div className="grid flex-1 grid-cols-[repeat(24,minmax(26px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]" aria-hidden="true">
-                {Array.from({ length: 24 }, (_, hour) => <span className={cn("text-center text-[11px] font-bold tabular-nums", hour === currentHour ? "text-sky-700 dark:text-sky-300" : "text-muted-foreground")} key={hour}>{String(hour).padStart(2, "0")}</span>)}
+              <div className={cn("grid flex-1 gap-[2px]", timelineColumnClasses)} aria-hidden="true">
+                {timelineRows[0]?.hours.map((column) => <span className={cn("text-center text-[11px] font-bold tabular-nums", isCurrentHour(column.instantMillis) ? "text-sky-700 dark:text-sky-300" : "text-muted-foreground")} key={column.instantMillis}>{column.baseTime.slice(0, 2)}{column.duplicateBaseHour ? ` ${column.offsetNameShort}` : ""}</span>)}
               </div>
             </div>
             {timelineRows.map(({ entry, hours }) => (
               <div className="mb-1.5 flex items-center gap-2 last:mb-0" key={entry.id}>
                 <span className="w-[110px] shrink-0 truncate text-xs font-bold text-foreground" title={cityName(entry, language)} aria-label={t("timezone.timelineRow", { city: cityName(entry, language) })}>{cityName(entry, language)}</span>
-                <div className="grid flex-1 grid-cols-[repeat(24,minmax(26px,1fr))] gap-[2px] max-[620px]:grid-cols-[repeat(24,minmax(44px,1fr))]">
-                  {hours.map(({ hour, localHour, localTime, classification }) => {
-                    const isCurrent = hour === currentHour;
+                <div className={cn("grid flex-1 gap-[2px]", timelineColumnClasses)}>
+                  {hours.map((cell) => {
+                    const isCurrent = isCurrentHour(cell.instantMillis);
                     return <button
                       type="button"
-                      key={hour}
-                      className={cn("flex h-9 min-w-0 items-center justify-center rounded-[3px] text-[11px] font-bold tabular-nums outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-sky-600 max-[620px]:h-11 max-[620px]:text-xs", CLASS_BAR_COLORS[classification], isCurrent && "ring-2 ring-sky-600 ring-offset-1 ring-offset-background")}
-                      onClick={() => setTime(formatHalfHourLabel(hour * 2))}
-                      aria-label={t("timezone.timelineCell", { time: `${String(hour).padStart(2, "0")}:00`, status: t(STATUS_SHORT_KEYS[classification]), city: cityName(entry, language), localTime })}
+                      key={cell.instantMillis}
+                      className={cn("flex h-9 min-w-0 items-center justify-center rounded-[3px] text-[11px] font-bold tabular-nums outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-sky-600 max-[620px]:h-11 max-[620px]:text-xs", CLASS_BAR_COLORS[cell.classification], isCurrent && "ring-2 ring-sky-600 ring-offset-1 ring-offset-background")}
+                      onClick={() => applyInstant(cell.instantMillis, cell.baseTime)}
+                      aria-label={t("timezone.timelineCell", { time: `${cell.baseTime}${cell.duplicateBaseHour ? ` ${cell.offsetNameShort}` : ""}`, status: t(STATUS_SHORT_KEYS[cell.classification]), city: cityName(entry, language), localTime: cell.localTime })}
                       aria-current={isCurrent ? "true" : undefined}
-                    >{localHour}</button>;
+                    >{cell.localHour}{cell.duplicateLocalHour ? ` ${cell.localOffsetNameShort}` : ""}</button>;
                   })}
                 </div>
               </div>
@@ -400,22 +452,34 @@ export function TimezoneCalculatorPage() {
         {selectedEntries.map((entry) => {
           const local = base.setZone(entry.zone).setLocale(language);
           const classification = local.isValid ? classifyLocalHour(local.hour + local.minute / 60) : undefined;
+          const badges = local.isValid ? cityDateBadges(entry, local, language) : { weekend: false, holidayName: null, holidayUnverified: false };
           return (
             <Card as="article" className={cn("min-w-0 gap-0 rounded-2xl border border-transparent p-[15px] py-[15px] shadow-md ring-1 ring-foreground/5", entry.id === baseCityId && "border-orange-500/25 shadow-orange-500/10")} key={entry.id} data-city-id={entry.id}>
               <div className="flex items-center justify-between gap-2">
                 <span className={cn("flex min-w-0 items-center gap-[7px] text-sm text-sky-700 dark:text-sky-400", entry.id === baseCityId && "text-orange-700 dark:text-orange-300")}>{classification === "night" ? <Moon size={18} /> : <Sun size={18} />}<b className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-foreground">{cityName(entry, language)}</b></span>
                 <Button className="size-[27px] shrink-0 rounded-lg text-muted-foreground max-[620px]:size-9" size="icon-xs" variant="ghost" type="button" disabled={entry.id === baseCityId} onClick={() => toggleCity(entry.id)} aria-label={t("timezone.remove", { city: cityName(entry, language) })}><X size={14} /></Button>
               </div>
-              <strong className="mt-[13px] block text-[28px] tracking-[-.05em]">{local.isValid ? local.toFormat("HH:mm") : "--:--"}</strong>
-              <p className="mt-[5px] text-[13px] leading-6 text-muted-foreground">{local.isValid ? local.toFormat(language === "en" ? "ccc, LLL dd, yyyy" : "yyyy. LL. dd · ccc") : t("timezone.invalidTime")}</p>
+              <strong className="mt-[13px] block text-[28px] tracking-[-.05em]">{local.isValid ? timeRangeLabel(local, local.plus({ minutes: durationMinutes }), language) : "--:--"}</strong>
+              <p className="mt-[5px] text-[13px] leading-6 text-muted-foreground">{local.isValid ? localDateLabel(local, language) : t("timezone.invalidTime")}</p>
               <small className="mt-[7px] block text-[13px] leading-5 text-muted-foreground">{local.isValid ? `${formatDayShift(base, local, summaryLabels.day)} · UTC${local.toFormat("ZZ")} · ${formatTimeDifference(base, local, summaryLabels.difference)}` : t("timezone.checkDate")}</small>
-              {classification && <span className={cn("mt-2 inline-flex rounded-full px-2 py-0.5 text-xs font-bold", CLASS_BADGE_COLORS[classification])}>{t(STATUS_SHORT_KEYS[classification])}</span>}
+              <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="timezone-city-badges">
+                {classification && <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-bold", CLASS_BADGE_COLORS[classification])}>{t(STATUS_SHORT_KEYS[classification])}</span>}
+                {badges.weekend && <span className="inline-flex rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-bold text-sky-700 dark:text-sky-300" data-badge="weekend">{extraCopy.weekend}</span>}
+                {badges.holidayName && <span className="inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-700 dark:text-amber-300" data-badge="holiday">{badges.holidayName}</span>}
+                {badges.holidayUnverified && <span className="inline-flex rounded-full bg-slate-500/15 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300" data-badge="holiday-unverified">{extraCopy.holidayUnverified}</span>}
+              </div>
             </Card>
           );
         })}
       </div>
 
       <UtilitySectionCard title={t("timezone.meetingTitle")} description={t("timezone.meetingHelp")}>
+        <div className="mb-3 flex flex-wrap items-center gap-2.5" data-testid="timezone-duration-form">
+          <label className="text-xs font-bold text-muted-foreground" htmlFor="timezone-duration">{extraCopy.durationLabel}</label>
+          <UtilitySelect id="timezone-duration" data-testid="timezone-duration" className="w-auto min-h-9" value={String(durationMinutes)} onChange={(event) => setDurationMinutes(Number(event.target.value))}>
+            {MEETING_DURATIONS.map((minutes) => <option value={minutes} key={minutes}>{extraCopy.durationOption(minutes)}</option>)}
+          </UtilitySelect>
+        </div>
         {recommendation.exactSlots.length ? <div className="grid gap-1.5">{recommendation.exactSlots.map((slot) => <div className="grid grid-cols-[auto_160px_minmax(0,1fr)] items-center gap-[9px] rounded-xl bg-sky-500/10 p-2.5 text-sky-700 max-[620px]:grid-cols-[auto_minmax(0,1fr)] dark:text-sky-300" key={slot.key}><Clock3 size={18} /><strong className="text-sm text-foreground">{slot.base}</strong><span className="min-w-0 text-xs leading-5 text-muted-foreground max-[620px]:col-span-full">{slot.cities.map((city) => `${city.name} ${city.localTime}`).join(" · ")}</span></div>)}</div>
           : recommendation.compromiseSlots.length ? (
             <div className="grid gap-2.5">
@@ -431,7 +495,7 @@ export function TimezoneCalculatorPage() {
                       <strong className="text-sm text-foreground">{slot.base}</strong>
                       <small className="text-xs text-muted-foreground">{t("timezone.compromiseMeta", { night: slot.score.nightCount, deviation: slot.score.deviationMinutes, comfortable: slot.score.comfortableCount })}</small>
                     </div>
-                    <Button type="button" size="sm" variant="secondary" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" onClick={() => setTime(formatHalfHourLabel(slot.step))}>{t("timezone.applyTime")}</Button>
+                    <Button type="button" size="sm" variant="secondary" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" onClick={() => applyInstant(slot.instantMillis, slot.baseTime)}>{t("timezone.applyTime")}</Button>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {slot.cities.map((city) => <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold", CLASS_BADGE_COLORS[city.classification])} key={city.id}>{city.name} {city.localTime} · {t(STATUS_SHORT_KEYS[city.classification])}</span>)}
@@ -444,8 +508,10 @@ export function TimezoneCalculatorPage() {
 
       <UtilitySectionCard title={t("timezone.copyTitle")} description={t("timezone.copyHelp")}>
         <div className="flex flex-wrap gap-2.5">
-          <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-summary" onClick={() => void copyText(formatMeetingSummary(base, baseEntry, selectedEntries, language, summaryLabels), "timezone.copiedSummary")}><Copy size={16} /> {t("timezone.copySummary")}</Button>
-          <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-link" onClick={() => void copyText(shareUrl, "timezone.copiedLink")}><Link2 size={16} /> {t("timezone.copyLink")}</Button>
+          <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-summary" onClick={() => void copyText(formatMeetingSummary(base, baseEntry, selectedEntries, language, summaryLabels, durationMinutes), t("timezone.copiedSummary"))}><Copy size={16} /> {t("timezone.copySummary")}</Button>
+          <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-oneline" onClick={() => void copyText(formatOneLineCopy(base, baseEntry, selectedEntries, language, durationMinutes), extraCopy.copiedOneLine)}><Copy size={16} /> {extraCopy.copyOneLine}</Button>
+          <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-link" onClick={() => void copyText(shareUrl, t("timezone.copiedLink"))}><Link2 size={16} /> {t("timezone.copyLink")}</Button>
+          <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-download-ics" onClick={handleIcsDownload}><Clock3 size={16} /> {extraCopy.downloadIcs}</Button>
         </div>
         <p className="mt-2 mb-0 min-h-5 text-xs font-bold text-emerald-700 dark:text-emerald-300" role="status" aria-live="polite">{copyFeedback}</p>
         {completedKey > 0 && <PostActionRetentionBar toolId="timezone-calculator" completedKey={completedKey} />}

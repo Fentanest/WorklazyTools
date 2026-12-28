@@ -195,3 +195,126 @@ test("URL bookmark query parses and serializes valid cities, base, date and time
     time: "14:30",
   });
 });
+
+test("DST transition days produce 23/25 timeline columns and exact 30-minute slot instants", async () => {
+  const { buildBaseDaySteps } = await import("../../src/features/timezone-calculator/timezonePlanner.ts");
+  const ny = entry("new-york");
+  const london = entry("london");
+
+  const ordinary = DateTime.fromISO("2026-01-15T09:00", { zone: ny.zone });
+  assert.equal(buildBaseDaySteps(ordinary, 60).length, 24);
+
+  const spring = DateTime.fromISO("2026-03-08T09:00", { zone: ny.zone });
+  const springRows = buildTimelineRows(spring, [ny, london], "en");
+  assert.equal(springRows[0].hours.length, 23);
+  assert.deepEqual(springRows[0].hours.slice(0, 4).map((cell) => cell.baseTime), ["00:00", "01:00", "03:00", "04:00"]);
+  assert.equal(springRows[0].hours[0].offsetMinutes, -300);
+  assert.equal(springRows[0].hours[2].offsetMinutes, -240);
+  assert.equal(buildBaseDaySteps(spring, 30).length, 46);
+  const springSlots = recommendMeetingSlots("2026-03-08", ny, [ny, london], "en");
+  const allSpringSlots = [...springSlots.exactSlots, ...springSlots.compromiseSlots];
+  assert.ok(allSpringSlots.length > 0);
+  for (const slot of allSpringSlots) {
+    const local = DateTime.fromMillis(slot.instantMillis, { zone: ny.zone });
+    assert.equal(slot.baseTime, local.toFormat("HH:mm"));
+    assert.equal(slot.offsetMinutes, local.offset);
+    assert.notEqual(slot.baseTime, "02:00");
+    assert.notEqual(slot.baseTime, "02:30");
+  }
+
+  const fall = DateTime.fromISO("2026-11-01T09:00", { zone: ny.zone });
+  const fallRows = buildTimelineRows(fall, [ny, london], "en");
+  assert.equal(fallRows[0].hours.length, 25);
+  const repeated = fallRows[0].hours.filter((cell) => cell.baseTime === "01:00");
+  assert.equal(repeated.length, 2);
+  assert.deepEqual(repeated.map((cell) => `${cell.localHour} ${cell.localOffsetNameShort}`), ["01 EDT", "01 EST"]);
+  assert.deepEqual(repeated.map((cell) => cell.duplicateBaseHour), [true, true]);
+  assert.deepEqual(repeated.map((cell) => cell.offsetMinutes), [-240, -300]);
+  assert.equal(repeated[1].instantMillis - repeated[0].instantMillis, 3_600_000);
+  assert.equal(new Set(fallRows[0].hours.map((cell) => cell.instantMillis)).size, 25);
+  const fallHalfHours = buildBaseDaySteps(fall, 30);
+  assert.equal(fallHalfHours.length, 50);
+  assert.equal(fallHalfHours.filter((step) => step.baseTime === "01:00").length, 2);
+  const fallSlots = recommendMeetingSlots("2026-11-01", ny, [ny, london], "en");
+  const allFallSlots = [...fallSlots.exactSlots, ...fallSlots.compromiseSlots];
+  assert.ok(allFallSlots.length > 0);
+  for (const slot of allFallSlots) {
+    const local = DateTime.fromMillis(slot.instantMillis, { zone: ny.zone });
+    assert.equal(slot.baseTime, local.toFormat("HH:mm"));
+    assert.equal(slot.offsetMinutes, local.offset);
+    assert.ok(slot.instantMillis >= fallHalfHours[0].instantMillis && slot.instantMillis <= fallHalfHours.at(-1)!.instantMillis);
+  }
+});
+
+test("meeting duration computes end times and midnight shift for 30/60/90/120 minutes", async () => {
+  const { midnightShiftLabel, timeRangeLabel } = await import("../../src/features/timezone-calculator/timezoneExtraCopy.ts");
+  const base = DateTime.fromISO("2026-01-15T23:30", { zone: "Asia/Seoul" });
+  for (const [minutes, expectedKo] of [
+    [30, "23:30–00:00 +1일"],
+    [60, "23:30–00:30 +1일"],
+    [90, "23:30–01:00 +1일"],
+    [120, "23:30–01:30 +1일"],
+  ] as const) {
+    assert.equal(timeRangeLabel(base, base.plus({ minutes }), "ko"), expectedKo);
+    assert.equal(midnightShiftLabel(base, base.plus({ minutes }), "en"), "+1d");
+  }
+  const midnight = DateTime.fromISO("2026-01-15T00:30", { zone: "Asia/Seoul" });
+  const beforeMidnight = midnight.minus({ minutes: 60 });
+  assert.equal(midnightShiftLabel(beforeMidnight, midnight, "ko"), "+1일");
+  assert.equal(midnightShiftLabel(midnight, beforeMidnight, "en"), "-1d");
+  const summary = formatMeetingSummary(base, entry("seoul"), [entry("seoul"), entry("new-york")], "en", enLabels, 120);
+  assert.match(summary, /23:30–01:30 \+1d/);
+  assert.doesNotMatch(summary, /[가-힣]/);
+});
+
+test("one-line copy includes dates, weekdays, ranges and UTC offsets without the calendar emoji", async () => {
+  const { formatOneLineCopy } = await import("../../src/features/timezone-calculator/timezonePlanner.ts");
+  const base = DateTime.fromISO("2026-01-15T14:00", { zone: "Asia/Seoul" });
+  const cities = [entry("seoul"), entry("new-york"), entry("london")];
+  const ko = formatOneLineCopy(base, entry("seoul"), cities, "ko", 90);
+  assert.doesNotMatch(ko, /📅/);
+  assert.doesNotMatch(ko, /\r|\n/);
+  assert.match(ko, /서울 2026\. 01\. 15 · 목 14:00–15:30 UTC\+09:00/);
+  assert.match(ko, /뉴욕 .*UTC-05:00/);
+
+  const en = formatOneLineCopy(base, entry("seoul"), cities, "en", 90);
+  assert.doesNotMatch(en, /📅|[가-힣]/);
+  assert.match(en, /Seoul Thu, Jan 15, 2026 14:00–15:30 UTC\+09:00/);
+  assert.match(en, /New York .*UTC-05:00/);
+});
+
+test("meeting ICS uses UTC DTSTART/DTEND, folds at 75 octets and links a query-free canonical URL", async () => {
+  const { buildMeetingIcs } = await import("../../src/features/timezone-calculator/meetingIcs.ts");
+  const base = DateTime.fromISO("2026-01-15T14:00", { zone: "Asia/Seoul" });
+  const cities = [entry("seoul"), entry("new-york"), entry("london")];
+  const ics = buildMeetingIcs(base, entry("seoul"), cities, "en", 90, new Date("2026-01-01T00:00:00Z"));
+  const unfolded = ics.replace(/\r\n /g, "");
+  assert.match(unfolded, /DTSTART:20260115T050000Z/);
+  assert.match(unfolded, /DTEND:20260115T063000Z/);
+  assert.match(unfolded, /DTSTAMP:20260101T000000Z/);
+  assert.match(unfolded, /UID:20260115T050000Z\./);
+  assert.match(unfolded, /SUMMARY:Meeting times \(WorklazyTools\)/);
+  assert.match(unfolded, /DESCRIPTION:.*New York/s);
+  assert.match(unfolded, /URL:https:\/\/worklazy\.net\/en\/tools\/timezone-calculator\//);
+  assert.doesNotMatch(unfolded, /\?cities=|[가-힣]/);
+  for (const line of ics.split("\r\n")) {
+    assert.ok(new TextEncoder().encode(line).length <= 75, `ICS line exceeds 75 octets: ${line}`);
+  }
+  const koIcs = buildMeetingIcs(base, entry("seoul"), [entry("seoul")], "ko", 60, new Date("2026-01-01T00:00:00Z"));
+  assert.match(koIcs.replace(/\r\n /g, ""), /URL:https:\/\/worklazy\.net\/ko\/tools\/timezone-calculator\//);
+});
+
+test("Korean holiday badges cover 2026-03-01 and mark years past HOLIDAY_RECORDED_THROUGH unverified", async () => {
+  const { cityDateBadges } = await import("../../src/features/timezone-calculator/timezoneExtraCopy.ts");
+  const { HOLIDAY_RECORDED_THROUGH } = await import("../../src/features/work-calculator/holidayData.ts");
+  const holiday = DateTime.fromISO("2026-03-01T10:00", { zone: "Asia/Seoul" });
+  assert.deepEqual(cityDateBadges(entry("seoul"), holiday, "ko"), { weekend: true, holidayName: "삼일절", holidayUnverified: false });
+  assert.equal(cityDateBadges(entry("busan"), holiday, "en").holidayName, "March First Independence Movement Day");
+
+  const unverified = DateTime.fromISO(`${HOLIDAY_RECORDED_THROUGH + 1}-03-01T10:00`, { zone: "Asia/Seoul" });
+  assert.deepEqual(cityDateBadges(entry("seoul"), unverified, "ko"), { weekend: false, holidayName: null, holidayUnverified: true });
+  assert.equal(cityDateBadges(entry("seoul"), unverified, "en").holidayUnverified, true);
+
+  const ordinary = DateTime.fromISO("2026-01-15T10:00", { zone: "Asia/Seoul" });
+  assert.deepEqual(cityDateBadges(entry("seoul"), ordinary, "ko"), { weekend: false, holidayName: null, holidayUnverified: false });
+});
