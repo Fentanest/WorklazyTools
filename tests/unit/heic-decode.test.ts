@@ -52,7 +52,7 @@ test('isHeicFile matches HEIC/HEIF extensions and MIME types', () => {
 interface DecodeStubs {
   file: File;
   closures: string[];
-  canvasResets: number;
+  canvasResets: number[];
   imageFallback: boolean;
 }
 
@@ -71,8 +71,6 @@ async function withDecodeEnvironment(
     close: () => closures.push('bitmap'),
   };
   const canvas = {
-    width: 0,
-    height: 0,
     getContext: () => ({
       drawImage: (drawn: any) => {
         if (drawn === bitmap) closures.push('drawn-bitmap');
