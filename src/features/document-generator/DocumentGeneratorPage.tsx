@@ -20,13 +20,14 @@ import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionC
 import { useOperationProgress } from '../../hooks/useOperationProgress';
 import { createDocumentGeneratorClient } from './client';
 import { GeneratorError, generatorMessage } from './errors';
+import { generatorExtraCopyFor } from './extraCopy';
 import { buildLivePreview, previewVariables, type LivePreviewResult, type LivePreviewSelection } from './livePreview';
 import { switchGeneratorNameExtension } from './names';
 import { createSampleGeneratorSet, createSampleHwpxGeneratorSet, createSampleHwpxTemplate } from './sampleSet';
-import type { GeneratorDownload, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplateFormat } from './types';
+import type { GeneratorDownload, GeneratorFormatOptions, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplateFormat } from './types';
 
 const DATA_ACCEPT = '.xlsx,.xlsm,.xls,.xlsb,.csv,.ods,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.ms-excel.sheet.binary.macroEnabled.12,text/csv,application/vnd.oasis.opendocument.spreadsheet';
-const TEMPLATE_ACCEPT = '.docx,.hwpx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/hwp+zip';
+const TEMPLATE_ACCEPT = '.docx,.hwpx,.hwp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/hwp+zip,application/x-hwp';
 const PDF_HANDOFF_MAX = 20;
 const PDF_HANDOFF_PATH = '/tools/pdf-converter/document-to-pdf/';
 type SelectionDraft = { sheetName: string; headerRow: number; variableColumns: Record<string, number>; explicitUnmapped: string[] };
@@ -41,6 +42,7 @@ export function DocumentGeneratorPage() {
   const { t, i18n } = useTranslation(['features', 'common']);
   const tr = t as unknown as LooseT;
   const language = i18n.language.startsWith('en') ? 'en' : 'ko';
+  const copy = generatorExtraCopyFor(language);
   const handoffSender = useMemoryHandoff();
   const clientRef = useRef<ReturnType<typeof createDocumentGeneratorClient> | null>(null);
   if (!clientRef.current) clientRef.current = createDocumentGeneratorClient();
@@ -50,11 +52,17 @@ export function DocumentGeneratorPage() {
   const patternInputRef = useRef<HTMLInputElement>(null);
   const patternSelection = useRef<{ start: number; end: number } | null>(null);
   const pendingCaret = useRef<number | undefined>(undefined);
+  const pastedTableCount = useRef(0);
   const [snapshot, setSnapshot] = useState<GeneratorSnapshot>(() => client.snapshot());
   const [dataFiles, setDataFiles] = useState<File[]>([]);
   const [templateFile, setTemplateFile] = useState<File>();
   const [templateFormat, setTemplateFormat] = useState<GeneratorTemplateFormat>('docx');
   const [templateVariables, setTemplateVariables] = useState<readonly string[]>([]);
+  const [legacyHwpFile, setLegacyHwpFile] = useState<File>();
+  const [tsvText, setTsvText] = useState('');
+  const [skipEmptyRows, setSkipEmptyRows] = useState(true);
+  const [thousandsSeparator, setThousandsSeparator] = useState(false);
+  const [excelDate, setExcelDate] = useState(false);
   const [sources, setSources] = useState<GeneratorSource[]>([]);
   const [sourceFailures, setSourceFailures] = useState<Array<{ index: number; code: string }>>([]);
   const [drafts, setDrafts] = useState<Record<string, SelectionDraft>>({});
@@ -70,6 +78,7 @@ export function DocumentGeneratorPage() {
   const operation = useOperationProgress();
 
   const mappedVariables = useMemo(() => safePreviewVariables(previewVariables, templateVariables, namePattern), [namePattern, templateVariables]);
+  const formatOptions = useMemo<GeneratorFormatOptions>(() => ({ skipEmptyRows, thousandsSeparator, excelDate }), [skipEmptyRows, thousandsSeparator, excelDate]);
 
   const releaseDownload = useCallback((value?: GeneratorDownload) => value?.release(), []);
   useEffect(() => client.subscribe(value => {
@@ -209,13 +218,19 @@ export function DocumentGeneratorPage() {
       const inspected = await client.inspectTemplate(file); if (!currentIntake()) return false;
       const otherFormat: GeneratorTemplateFormat = inspected.format === 'hwpx' ? 'docx' : 'hwpx';
       const nextPattern = switchGeneratorNameExtension(namePattern, otherFormat, inspected.format);
-      setTemplateFile(file); setTemplateFormat(inspected.format); setTemplateVariables(inspected.variables);
+      setTemplateFile(file); setTemplateFormat(inspected.format); setTemplateVariables(inspected.variables); setLegacyHwpFile(undefined);
       if (nextPattern !== namePattern) setNamePattern(nextPattern);
       const variables = safePreviewVariables(previewVariables, inspected.variables, nextPattern);
       setDrafts(current => remapDrafts(current, sources, variables));
       if (!context && handoff.notReceived) handoff.dismiss();
       return true;
-    } catch (error) { if (currentIntake()) { setTemplateFile(undefined); setTemplateFormat('docx'); setTemplateVariables([]); setMessage(errorText(error)); } return false; }
+    } catch (error) {
+      if (currentIntake()) {
+        setTemplateFile(undefined); setTemplateFormat('docx'); setTemplateVariables([]); setMessage(errorText(error));
+        setLegacyHwpFile(error instanceof GeneratorError && error.code === 'LEGACY_HWP_TEMPLATE' ? file : undefined);
+      }
+      return false;
+    }
     finally { if (currentIntake()) setPending(false); }
   };
 
@@ -228,7 +243,7 @@ export function DocumentGeneratorPage() {
       const inspected = await client.inspectTemplate(sampleSet.template);
       const loaded = await client.loadSources([sampleSet.data]);
       const variables = safePreviewVariables(previewVariables, inspected.variables, sampleSet.pattern);
-      setTemplateFile(sampleSet.template); setTemplateFormat('docx'); setTemplateVariables(inspected.variables);
+      setTemplateFile(sampleSet.template); setTemplateFormat('docx'); setTemplateVariables(inspected.variables); setLegacyHwpFile(undefined);
       setDataFiles([sampleSet.data]); setSources(loaded); setSourceFailures([]);
       setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
       setNamePattern(sampleSet.pattern);
@@ -247,7 +262,7 @@ export function DocumentGeneratorPage() {
       const inspected = await client.inspectTemplate(sampleSet.template);
       const loaded = await client.loadSources([sampleSet.data]);
       const variables = safePreviewVariables(previewVariables, inspected.variables, sampleSet.pattern);
-      setTemplateFile(sampleSet.template); setTemplateFormat('hwpx'); setTemplateVariables(inspected.variables);
+      setTemplateFile(sampleSet.template); setTemplateFormat('hwpx'); setTemplateVariables(inspected.variables); setLegacyHwpFile(undefined);
       setDataFiles([sampleSet.data]); setSources(loaded); setSourceFailures([]);
       setDrafts(Object.fromEntries(loaded.map(source => [source.id, makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables)])));
       setNamePattern(sampleSet.pattern);
@@ -301,7 +316,7 @@ export function DocumentGeneratorPage() {
     if (!templateFile || busy) return; setPending(true); setMessage(''); clearPrepared();
     try {
       const selections: GeneratorSelection[] = sources.map(source => ({source, sheetName: drafts[source.id].sheetName, headerRow: drafts[source.id].headerRow, variableColumns: drafts[source.id].variableColumns}));
-      const next = await client.prepare(templateFile, selections, namePattern, templateFormat); setPlan(next);
+      const next = await client.prepare(templateFile, selections, namePattern, templateFormat, formatOptions); setPlan(next);
       setSampleRow(next.rows.find(row => !row.error)?.id ?? next.rows[0]?.id ?? '');
     } catch (error) { setMessage(errorText(error)); }
     finally { setPending(false); }
@@ -335,7 +350,40 @@ export function DocumentGeneratorPage() {
   const exportManifest = async (which: 'attempt'|'results') => {
     if (busy) return; try { activateDownload(await client.exportManifest(language, which), which === 'attempt' ? 'document-generation-latest.xlsx' : 'document-generation-results.xlsx'); } catch(error) { setMessage(errorText(error)); }
   };
-  const resetAll = async () => { if (busy) return; setPending(true); try { await client.reset(); setDataFiles([]); setSources([]); setDrafts({}); setTemplateFile(undefined); setTemplateFormat('docx'); setTemplateVariables([]); setSourceFailures([]); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined); setMessage(''); setLiveMessage(''); operation.reset(); } finally { setPending(false); } };
+  const resetAll = async () => { if (busy) return; setPending(true); try { await client.reset(); setDataFiles([]); setSources([]); setDrafts({}); setTemplateFile(undefined); setTemplateFormat('docx'); setTemplateVariables([]); setLegacyHwpFile(undefined); setTsvText(''); setSourceFailures([]); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined); setMessage(''); setLiveMessage(''); operation.reset(); } finally { setPending(false); } };
+
+  const updateFormatOption = (key: keyof GeneratorFormatOptions, value: boolean) => {
+    if (key === 'skipEmptyRows') setSkipEmptyRows(value);
+    else if (key === 'thousandsSeparator') setThousandsSeparator(value);
+    else setExcelDate(value);
+    clearPrepared();
+  };
+
+  const addPastedTable = async () => {
+    if (busy) return;
+    if (!tsvText.trim()) { setMessage(copy.tsvEmpty); return; }
+    setPending(true); setMessage(''); setLiveMessage(''); clearPrepared(); releaseDownload(zip); setZip(undefined); setZipAttemptId(undefined);
+    try {
+      const fileName = `pasted-table-${++pastedTableCount.current}.tsv`;
+      await client.reset();
+      const source = await client.loadTsvSource(tsvText, fileName);
+      const file = new File([tsvText], fileName, { type: 'text/tab-separated-values' });
+      const variables = safePreviewVariables(previewVariables, templateVariables, namePattern);
+      setDataFiles(current => [...current, file]);
+      setSources(current => [...current, source]);
+      setDrafts(current => ({ ...current, [source.id]: makeDraft(source, source.book.sheets[0]?.name ?? '', 1, variables) }));
+      setTsvText('');
+      setLiveMessage(copy.tsvAdded);
+    } catch (error) { setMessage(error instanceof GeneratorError ? errorText(error) : copy.tsvFailed); }
+    finally { setPending(false); }
+  };
+
+  const openLegacyHwpEditor = () => {
+    if (!legacyHwpFile || busy) return;
+    try {
+      handoffSender.send({ receiverId: 'hwp-editor', entryPath: '/tools/hwp-editor', files: [legacyHwpFile], origin: 'user-input', source: 'document-generator' });
+    } catch (error) { setMessage(errorText(error)); }
+  };
 
   useUnsavedWorkGuard("document-generator", dataFiles.length > 0 || !!templateFile || snapshot.results.length > 0, { kind: "files", scopePath: "/tools/document-generator" });
   const handoff = useHandoffReceiver("document-generator", {
@@ -353,8 +401,20 @@ export function DocumentGeneratorPage() {
       const template = entry.files.filter((file, index) => entry.roles?.[index] === "template" && /\.docx$/i.test(file.name));
       const data = entry.files.filter((file, index) => entry.roles?.[index] === "data" && /\.(xlsx|csv)$/i.test(file.name));
       const rejected = (): DeliveryResult => ({ status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "inspection" })) });
-      if (entry.roles?.length !== entry.files.length || template.length !== 1 || !data.length || data.length > 49 || data.length + 1 !== entry.files.length || !entry.files.every(file => acceptsFile("document-generator", file))) return rejected();
+      if (entry.roles?.length !== entry.files.length || !entry.files.every(file => acceptsFile("document-generator", file))) return rejected();
+      const dataOnly = template.length === 0 && data.length === entry.files.length && data.length > 0 && data.length <= 50;
+      if (!dataOnly && (template.length !== 1 || !data.length || data.length > 49 || data.length + 1 !== entry.files.length)) return rejected();
       if (busy || context.signal.aborted) return rejected();
+      if (dataOnly) {
+        const acceptedData = await replaceData(data, context);
+        if (context.signal.aborted) return { status: "cancelled", accepted: [], rejected: [] };
+        const acceptedSet = new Set(acceptedData);
+        return {
+          status: acceptedData.length === entry.files.length ? "accepted" : acceptedData.length ? "partial" : "rejected",
+          accepted: acceptedData,
+          rejected: entry.files.filter(file => !acceptedSet.has(file)).map(file => ({ file, reasonCode: "inspection" })),
+        };
+      }
       const incoming = createDocumentGeneratorClient();
       const intake = { client: incoming, signal: context.signal };
       pendingHandoff.current = intake;
@@ -456,9 +516,9 @@ export function DocumentGeneratorPage() {
       if (!draft) return undefined;
       selections.push({ source, draft: { sheetName: draft.sheetName, headerRow: draft.headerRow, variableColumns: draft.variableColumns } });
     }
-    const result = buildLivePreview(selections, mappedVariables, namePattern, 3, templateFormat);
+    const result = buildLivePreview(selections, mappedVariables, namePattern, 3, templateFormat, formatOptions);
     return result && typeof result === 'object' && Array.isArray(result.rows) ? result : undefined;
-  }, [drafts, mappedVariables, namePattern, sources, templateFile, templateFormat]);
+  }, [drafts, formatOptions, mappedVariables, namePattern, sources, templateFile, templateFormat]);
   const patternTokens = useMemo(() => {
     const tokens = ['{file}', '{row}', ...templateVariables.map(variable => `{${variable}}`), ...mappedVariables.map(variable => `{${variable}}`)];
     return [...new Set(tokens)];
@@ -485,6 +545,20 @@ export function DocumentGeneratorPage() {
     <UtilitySectionCard title={tr('features:documentGenerator.files.title')} description={tr('features:documentGenerator.files.description')}>
       <div data-generator-input="template"><FileDropZone label={tr('features:documentGenerator.files.template')} hint={tr('features:documentGenerator.files.templateHint')} accept={TEMPLATE_ACCEPT} files={templateFile?[templateFile]:[]} onFiles={async files => { await replaceTemplate(files); }} disabled={busy}/></div>
       <div className="mt-4" data-generator-input="data"><FileDropZone label={tr('features:documentGenerator.files.data')} hint={tr('features:documentGenerator.files.dataHint')} accept={DATA_ACCEPT} multiple files={dataFiles} onFiles={async files => { await replaceData(files); }} disabled={busy}/></div>
+      <div className="mt-4 rounded-2xl border border-border bg-muted/20 p-3" data-testid="document-generator-tsv-panel">
+        <h3 className="text-sm font-bold">{copy.tsvTitle}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{copy.tsvDescription}</p>
+        <textarea data-testid="document-generator-tsv-input" className="mt-2 min-h-24 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50" value={tsvText} onChange={e=>setTsvText(e.target.value)} placeholder={copy.tsvPlaceholder} disabled={busy}/>
+        <div className="mt-2 flex flex-wrap items-center gap-2"><Button type="button" variant="secondary" disabled={busy || !tsvText.trim()} data-testid="document-generator-tsv-add" onClick={()=>void addPastedTable()}>{copy.tsvAdd}</Button></div>
+      </div>
+      <div className="mt-4 rounded-2xl border border-border bg-muted/20 p-3" data-testid="document-generator-format-options">
+        <h3 className="text-sm font-bold">{copy.formatTitle}</h3>
+        <div className="mt-2 flex flex-wrap gap-4 text-sm">
+          <label className="inline-flex items-center gap-2"><input type="checkbox" data-testid="document-generator-skip-empty-rows" checked={skipEmptyRows} disabled={busy} onChange={e=>updateFormatOption('skipEmptyRows', e.target.checked)}/>{copy.skipEmptyRows}</label>
+          <label className="inline-flex items-center gap-2"><input type="checkbox" data-testid="document-generator-thousands-separator" checked={thousandsSeparator} disabled={busy} onChange={e=>updateFormatOption('thousandsSeparator', e.target.checked)}/>{copy.thousandsSeparator}</label>
+          <label className="inline-flex items-center gap-2"><input type="checkbox" data-testid="document-generator-excel-date" checked={excelDate} disabled={busy} onChange={e=>updateFormatOption('excelDate', e.target.checked)}/>{copy.excelDate}</label>
+        </div>
+      </div>
       <div className="mt-4 flex flex-col items-stretch gap-2.5 rounded-2xl border border-dashed border-border bg-muted/30 p-3" data-testid="document-generator-sample-section">
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" className="h-auto min-h-11 max-w-full shrink-0 whitespace-normal rounded-xl py-2 text-left font-bold" data-testid="document-generator-sample" disabled={busy} onClick={() => void loadSampleSet()}><Sparkles size={17} />{tr('features:documentGenerator.sample.button')}</Button>
@@ -580,7 +654,7 @@ export function DocumentGeneratorPage() {
       {zip&&zipAttemptId===snapshot.resultAttemptId&&<a className="mt-3 inline-flex items-center gap-2 font-bold text-primary underline dark:text-primary" href={zip.url} download="generated-documents.zip"><Download size={16}/>{tr('features:documentGenerator.results.downloadZip')}</a>}
       {successfulRows>0&&<PostActionRetentionBar toolId="document-generator" completedKey={`${snapshot.resultAttemptId ?? 0}:${successfulRows}`} omitReceivers={["document-to-pdf"]} />}
     </UtilitySectionCard>}
-    {message&&<UtilityNotice kind="error" role="alert">{message}</UtilityNotice>}
+    {message&&<UtilityNotice kind="error" role="alert" data-testid={legacyHwpFile ? 'document-generator-legacy-hwp-notice' : undefined}><div className="flex flex-col items-start gap-2"><span>{message}</span>{legacyHwpFile&&<Button type="button" variant="secondary" disabled={busy} data-testid="document-generator-legacy-hwp-open" onClick={openLegacyHwpEditor}>{copy.legacyHwpAction}</Button>}</div></UtilityNotice>}
     <ToolGuideWrapper slug="documentGenerator" />
   </div></UtilityPage>;
 }

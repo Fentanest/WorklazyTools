@@ -2,12 +2,13 @@ import type { SpreadsheetCellData } from '../spreadsheet-core/inputAdapter.ts';
 import { GeneratorError } from './errors.ts';
 import { cellDisplayValue, mapGeneratorRows } from './mapping.ts';
 import { assignGeneratorNames, nameVariables, type GeneratorNameExtension } from './names.ts';
-import type { GeneratorErrorCode, GeneratorSelection, GeneratorSource } from './types.ts';
+import type { GeneratorErrorCode, GeneratorFormatOptions, GeneratorSelection, GeneratorSource } from './types.ts';
 
 export interface LivePreviewDraft {
   sheetName: string;
   headerRow: number;
   variableColumns: Record<string, number>;
+  formatOptions?: GeneratorFormatOptions;
 }
 
 export interface LivePreviewSelection {
@@ -59,7 +60,7 @@ function resolveColumn(selection: GeneratorSelection, sheet: GeneratorSource['bo
   return matches.length === 1 ? matches[0].column : undefined;
 }
 
-export function buildLivePreview(selections: readonly LivePreviewSelection[], templateVariables: readonly string[], pattern: string, limit = 3, extension: GeneratorNameExtension = 'docx'): LivePreviewResult {
+export function buildLivePreview(selections: readonly LivePreviewSelection[], templateVariables: readonly string[], pattern: string, limit = 3, extension: GeneratorNameExtension = 'docx', formatOptions?: GeneratorFormatOptions): LivePreviewResult {
   let patternVariables: string[];
   try { patternVariables = nameVariables(pattern); }
   catch (error) {
@@ -72,10 +73,11 @@ export function buildLivePreview(selections: readonly LivePreviewSelection[], te
     sheetName: draft.sheetName,
     headerRow: draft.headerRow,
     variableColumns: draft.variableColumns,
+    formatOptions: draft.formatOptions,
   }));
   let mapped;
   try {
-    mapped = mapGeneratorRows(generatorSelections, variables);
+    mapped = mapGeneratorRows(generatorSelections, variables, formatOptions);
   } catch (error) {
     if (!(error instanceof GeneratorError)) throw error;
     return { variables, rows: [], totalRows: 0, error: error.code, missing: error.variables };

@@ -22,6 +22,7 @@ const messages: Record<GeneratorErrorCode, [string, string]> = {
   UNSUPPORTED_DATA: ['XLSX·XLSM·XLS·XLSB·CSV 또는 ODS 파일을 선택해 주세요.', 'Choose an XLSX, XLSM, XLS, XLSB, CSV, or ODS file.'],
   DAMAGED_DATA: ['데이터 파일을 읽지 못했습니다. 파일을 확인해 주세요.', 'Could not read the data file. Check the file.'],
   ENCRYPTED_TEMPLATE: ['암호가 걸린 양식은 지원하지 않습니다. 암호를 해제한 DOCX 또는 HWPX 양식을 선택해 주세요.', 'Encrypted templates are not supported. Choose an unprotected DOCX or HWPX template.'],
+  LEGACY_HWP_TEMPLATE: ['HWPX 양식이 필요합니다. 구형 HWP 파일은 한글 편집기에서 열어 HWPX로 저장한 뒤 사용해 주세요.', 'An HWPX template is required. Open the legacy HWP file in the HWP Editor, save it as HWPX, and try again.'],
   UNSUPPORTED_TEMPLATE: ['일반 DOCX 또는 HWPX 양식을 선택해 주세요.', 'Choose a standard DOCX or HWPX template.'],
   DAMAGED_TEMPLATE: ['양식을 읽지 못했습니다. 파일을 확인해 주세요.', 'Could not read the template. Check the file.'],
   UNSUPPORTED_TAG: ['양식에는 단순 변수만 사용할 수 있습니다.', 'Use only simple variables in the template.'],

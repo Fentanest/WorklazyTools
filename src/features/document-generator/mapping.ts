@@ -1,6 +1,6 @@
 import type { SpreadsheetCellData } from '../spreadsheet-core/inputAdapter.ts';
 import { GeneratorError } from './errors.ts';
-import { GENERATOR_DATA_FORMATS, type GeneratorRow, type GeneratorSelection } from './types.ts';
+import { GENERATOR_DATA_FORMATS, type GeneratorFormatOptions, type GeneratorRow, type GeneratorSelection } from './types.ts';
 
 export const forbiddenVariables = new Set(['__proto__', 'constructor', 'prototype']);
 export function validateAlias(alias: string) {
@@ -9,17 +9,102 @@ export function validateAlias(alias: string) {
   }
   return alias;
 }
-export function cellDisplayValue(cell?: SpreadsheetCellData): string {
+function pad(value: number, length: number): string {
+  return String(value).padStart(length, '0');
+}
+
+function isoDateFromParts(year: number, month: number, day: number): string | undefined {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return undefined;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;
+  return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}
+
+function isoDateFromDate(value: Date): string | undefined {
+  if (Number.isNaN(value.getTime())) return undefined;
+  return isoDateFromParts(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate());
+}
+
+function isoDateFromSerial(serial: number, date1904: boolean): string | undefined {
+  if (!Number.isFinite(serial) || serial < 0) return undefined;
+  const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+  return isoDateFromDate(new Date(epoch + Math.floor(serial) * 86_400_000));
+}
+
+function isDateFormat(format: string | undefined): boolean {
+  if (!format) return false;
+  const cleaned = format
+    .replace(/"[^"]*"/gu, '')
+    .replace(/\\./gu, '')
+    .replace(/\[[^\]]*\]/gu, '')
+    .toLowerCase();
+  return /(?:^|[^a-z])(?:y+|m+|d+)(?:[^a-z]|$)/u.test(cleaned);
+}
+
+function parseDateString(value: string): string | undefined {
+  const trimmed = value.trim();
+  let match = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:[T\s].*)?$/u.exec(trimmed);
+  if (match) return isoDateFromParts(Number(match[1]), Number(match[2]), Number(match[3]));
+  match = /^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/u.exec(trimmed);
+  if (match) return isoDateFromParts(Number(match[1]), Number(match[2]), Number(match[3]));
+  match = /^(\d{4})(\d{2})(\d{2})$/u.exec(trimmed);
+  if (match) return isoDateFromParts(Number(match[1]), Number(match[2]), Number(match[3]));
+  return undefined;
+}
+
+function formatExcelDate(cell: SpreadsheetCellData, date1904: boolean): string | undefined {
+  if (cell.value instanceof Date) return isoDateFromDate(cell.value);
+  if (typeof cell.value === 'number') {
+    if (cell.type === 'date' || isDateFormat(cell.numberFormat)) return isoDateFromSerial(cell.value, date1904);
+    return undefined;
+  }
+  if (typeof cell.value === 'string') {
+    const parsed = parseDateString(cell.value);
+    if (parsed) return parsed;
+    if (isDateFormat(cell.numberFormat) && /^\d+(?:\.\d+)?$/u.test(cell.value.trim())) {
+      return isoDateFromSerial(Number(cell.value.trim()), date1904);
+    }
+  }
+  return undefined;
+}
+
+function groupedNumber(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  const match = /^([+-]?)(0|[1-9]\d*)(?:\.(\d+))?$/u.exec(trimmed);
+  if (!match) return undefined;
+  const integer = match[2].replace(/\B(?=(\d{3})+(?!\d))/gu, ',');
+  return `${match[1]}${integer}${match[3] !== undefined ? `.${match[3]}` : ''}`;
+}
+
+function formatThousands(cell: SpreadsheetCellData): string | undefined {
+  if (typeof cell.value === 'number' && Number.isFinite(cell.value)) return groupedNumber(String(cell.value));
+  if (typeof cell.value === 'string') return groupedNumber(cell.value);
+  return undefined;
+}
+
+export function cellDisplayValue(cell?: SpreadsheetCellData, options?: GeneratorFormatOptions, date1904 = false): string {
   if (cell?.type === 'error') throw new GeneratorError('CELL_ERROR');
   if (cell?.formula !== undefined && cell.cacheState !== 'present') throw new GeneratorError('MISSING_CACHE');
   if (!cell) return '';
-  return cell.displayValue ?? (cell.value == null ? '' : String(cell.value));
+  const base = cell.displayValue ?? (cell.value == null ? '' : String(cell.value));
+  if (options?.excelDate) {
+    const formatted = formatExcelDate(cell, date1904);
+    if (formatted !== undefined) return formatted;
+  }
+  if (options?.thousandsSeparator) {
+    const formatted = formatThousands(cell);
+    if (formatted !== undefined) return formatted;
+  }
+  return base;
 }
-export function mapGeneratorRows(selections: readonly GeneratorSelection[], variables: readonly string[]): GeneratorRow[] {
+export function mapGeneratorRows(selections: readonly GeneratorSelection[], variables: readonly string[], formatOptions?: GeneratorFormatOptions): GeneratorRow[] {
   const rows: GeneratorRow[] = [];
   const sources = new Set<string>();
   for (const selection of selections) {
     const { source, sheetName, headerRow, aliases = {}, variableColumns = {} } = selection;
+    const options = formatOptions ?? selection.formatOptions;
+    const skipEmptyRows = options?.skipEmptyRows ?? true;
     if (sources.has(source.id)) throw new GeneratorError('INVALID_SELECTION');
     sources.add(source.id);
     if (!(GENERATOR_DATA_FORMATS as readonly string[]).includes(source.book.format)) throw new GeneratorError('UNSUPPORTED_DATA');
@@ -85,14 +170,20 @@ export function mapGeneratorRows(selections: readonly GeneratorSelection[], vari
     }
     const missing = variables.filter(name => !names.has(name));
     if (missing.length) throw new GeneratorError('MISSING_MAPPING', { variables: [...missing] });
-    const mappedColumns = new Set(names.values());
-    const dataRows = new Set(sheet.cells.filter(cell => mappedColumns.has(cell.column) && (cell.formula !== undefined || cell.type === 'error' || (cell.displayValue ?? (cell.value == null ? '' : String(cell.value))) !== '')).map(cell => cell.row));
+    const mappedColumns = [...new Set(names.values())];
     for (let row = headerRow + 1; row <= sheet.rowCount; row++) {
-      if (!dataRows.has(row)) continue;
+      if (skipEmptyRows) {
+        const hasData = mappedColumns.some(column => {
+          const cell = cells.get(`${row}:${column}`);
+          if (!cell) return false;
+          return cell.formula !== undefined || cell.type === 'error' || (cell.displayValue ?? (cell.value == null ? '' : String(cell.value))) !== '';
+        });
+        if (!hasData) continue;
+      }
       const values: Record<string, string> = Object.create(null);
       let error: GeneratorRow['error'];
       for (const [name, column] of names) {
-        try { values[name] = cellDisplayValue(cells.get(`${row}:${column}`)); }
+        try { values[name] = cellDisplayValue(cells.get(`${row}:${column}`), options, source.book.date1904 === true); }
         catch (cause) { error ??= cause instanceof GeneratorError ? cause.code : 'INVALID_VALUE'; }
       }
       const original = sheet.rowLineage.find(line => line.sourceRow === row)?.sourceRow ?? cells.get(`${row}:1`)?.sourceRow ?? row;
