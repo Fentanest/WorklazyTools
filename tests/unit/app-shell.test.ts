@@ -229,6 +229,7 @@ test("repo-wide executable ad references stay inside the explicit runtime and ve
     "tests/product-banner/t5b.browser.test.ts",
     "tests/control-geometry-smoke.mjs",
     "tests/ui-migration-layout-smoke.mjs",
+    "tests/unit/ad-eligibility-opt-in.test.ts",
     "tests/unit/app-shell.test.ts",
     "tests/unit/local-qa-tracking.test.ts",
     "tests/utility-tools-smoke.mjs",
