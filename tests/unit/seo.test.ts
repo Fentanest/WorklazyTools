@@ -198,13 +198,13 @@ test("document-redactor SEO and FAQs describe partial masking, literal words and
 });
 
 test("RELATED_TOOLS covers every public tool with balanced inbound links to the new tools", () => {
-  const relatedKeys = new Set(Object.keys(RELATED_TOOLS).map(canonicalSeoPath));
+  const publishedPaths = new Set(tools.map((tool) => canonicalSeoPath(tool.path)));
   assert.equal(tools.length, 34);
   for (const tool of tools) {
     const key = canonicalSeoPath(tool.path);
     const targets = RELATED_TOOLS[key] ?? [];
     assert.ok(targets.length >= 2 && targets.length <= 4, `${key} has ${targets.length} related tools`);
-    assert.ok(targets.every((target) => relatedKeys.has(canonicalSeoPath(target))), `${key} links to an unpublished route`);
+    assert.ok(targets.every((target) => publishedPaths.has(canonicalSeoPath(target))), `${key} links to an unpublished route`);
     assert.ok(!targets.includes(key), `${key} links to itself`);
     assert.equal(new Set(targets.map(canonicalSeoPath)).size, targets.length, `${key} has canonical duplicates`);
   }
