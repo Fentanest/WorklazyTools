@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { compareDocumentModels, type ComparisonModel } from "../../src/features/document-compare/documentComparison.ts";
+import { crossComparisonOptions, formattingScopeForPair, type DocumentCompareOptions } from "../../src/features/document-compare/documentCompareClient.ts";
 import { normalizeCrossComparisonModel } from "../../src/features/document-compare/crossDocumentNormalize.ts";
+import { defaultFormattingMask } from "../../src/features/document-compare/formattingMask.ts";
 import {
   getDocumentFileFamily,
   isSameDocumentFamilyPair,
@@ -97,6 +99,45 @@ test("교차 비교에서 표 셀 글자 변경을 정확히 검출한다", () =
   assert.equal(compared.changes.filter((change) => change.kind === "changed").length, 1);
   assert.equal(compared.tables[0].before[0][0].text, "기존 값");
   assert.equal(compared.tables[0].after[0][0].text, "수정 값");
+});
+
+test("세부 서식 마스크가 꺼져 있어도 교차 비교 옵션은 HWP 모델에서 크래시하지 않는다", () => {
+  const options: DocumentCompareOptions = {
+    formatting: true,
+    formattingMask: { ...defaultFormattingMask, numbering: false, color: false },
+    tables: true,
+    metadata: true,
+    trackedDocument: true,
+    rewriteRevisionAuthor: false,
+    revisionAuthor: "Worklazy Tools",
+    ignoreAutoNumbering: true,
+  };
+  const applied = formattingScopeForPair(false, options);
+  assert.deepEqual(applied.formattingMask, defaultFormattingMask);
+
+  const crossOptions = crossComparisonOptions(options);
+  assert.equal(crossOptions.formatting, false);
+  assert.equal(crossOptions.metadata, false);
+  assert.equal(crossOptions.tables, true);
+  assert.equal(crossOptions.requestedFormattingMask, undefined);
+  assert.deepEqual(crossOptions.formattingMask, defaultFormattingMask);
+
+  const wordModel = model("1. 개요");
+  wordModel.sourceInventory = [{ part: "/word/document.xml", path: [0], kind: "paragraph", rawText: "1. 개요" }];
+  const hwpModel = model("① 개요");
+  const compared = compareDocumentModels("before.docx", "after.hwp",
+    normalizeCrossComparisonModel(wordModel, { ignoreAutoNumbering: true }),
+    normalizeCrossComparisonModel(hwpModel, { ignoreAutoNumbering: true }),
+    crossOptions, "ko");
+  assert.equal(compared.changes.length, 0);
+
+  const withoutTables = crossComparisonOptions({ ...options, tables: false });
+  assert.equal(withoutTables.tables, false);
+  const tableCompared = compareDocumentModels("before.docx", "after.hwp",
+    normalizeCrossComparisonModel(wordModel, { ignoreAutoNumbering: true }),
+    normalizeCrossComparisonModel(hwpModel, { ignoreAutoNumbering: true }),
+    withoutTables, "ko");
+  assert.equal(tableCompared.tables.length, 0);
 });
 
 test("실제 매직바이트 기준으로 동종·이종 문서 쌍을 판별한다", async () => {

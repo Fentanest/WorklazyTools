@@ -30,7 +30,16 @@ interface ComparisonGroup {
   pairs: InspectedPair[];
 }
 
-const CROSS_EXTRACT_OPTIONS = { formatting: false, tables: true, metadata: false };
+export function crossComparisonOptions(options: DocumentCompareOptions): DocumentCompareOptions {
+  return {
+    ...options,
+    formattingMask: { ...defaultFormattingMask },
+    requestedFormattingMask: undefined,
+    formatting: false,
+    tables: options.tables,
+    metadata: false,
+  };
+}
 
 export async function compareDocumentFilePairs(
   pairs: DocumentFilePair[],
@@ -43,7 +52,7 @@ export async function compareDocumentFilePairs(
   const inspected = await inspectPairs(pairs, language, signal);
   const indexedResults = new Map<number, WordWorkerPairResult>();
   const groups: ComparisonGroup[] = ([
-    { family: "cross", native: false, pairs: inspected.filter((pair) => pair.formats.family === "cross") },
+    { family: "cross", native: true, pairs: inspected.filter((pair) => pair.formats.family === "cross") },
     { family: "word", native: false, pairs: inspected.filter((pair) => pair.formats.trackedDocxEligible) },
     { family: "word", native: true, pairs: inspected.filter((pair) => pair.formats.family === "word" && !pair.formats.trackedDocxEligible) },
     { family: "hwp", native: true, pairs: inspected.filter((pair) => pair.formats.family === "hwp") },
@@ -65,20 +74,22 @@ export async function compareDocumentFilePairs(
     };
     if (group.family === "cross") {
       const ignoreAutoNumbering = options.ignoreAutoNumbering ?? true;
+      const extractOptions = { formatting: false, tables: options.tables, metadata: false };
+      const crossOptions = crossComparisonOptions(options);
       for (const [position, pair] of group.pairs.entries()) {
         progress((position / group.pairs.length) * 100, language === "en"
           ? `Comparing ${pair.beforeFile.name} and ${pair.afterFile.name} by text…`
           : `${pair.beforeFile.name}과 ${pair.afterFile.name}의 글자를 비교하는 중…`);
         const [beforeModel, afterModel] = await Promise.all([
-          extractModel(pair.beforeFile, pair.beforePassword, pair.formats.before, language, signal),
-          extractModel(pair.afterFile, pair.afterPassword, pair.formats.after, language, signal),
+          extractModel(pair.beforeFile, pair.beforePassword, pair.formats.before, extractOptions, language, signal),
+          extractModel(pair.afterFile, pair.afterPassword, pair.formats.after, extractOptions, language, signal),
         ]);
         const comparison = compareDocumentModels(
           pair.beforeFile.name,
           pair.afterFile.name,
           normalizeCrossComparisonModel(beforeModel, { ignoreAutoNumbering }),
           normalizeCrossComparisonModel(afterModel, { ignoreAutoNumbering }),
-          { ...applied, formatting: false },
+          crossOptions,
           language,
         );
         const result = screenResult(comparison);
@@ -123,14 +134,15 @@ function extractModel(
   file: File,
   password: string | undefined,
   format: DocumentFormat,
+  options: { formatting: boolean; tables: boolean; metadata: boolean },
   language: "ko" | "en",
   signal?: AbortSignal,
 ): Promise<ComparisonModel> {
   if (format === "docx" || format === "doc") {
-    return extractWordDocumentModel(file, CROSS_EXTRACT_OPTIONS, undefined, language, signal);
+    return extractWordDocumentModel(file, options, undefined, language, signal);
   }
   if (format === "hwp" || format === "hwpx") {
-    return extractHwpDocumentModel(file, password, CROSS_EXTRACT_OPTIONS, undefined, language, signal);
+    return extractHwpDocumentModel(file, password, options, undefined, language, signal);
   }
   throw new Error(language === "en" ? "The actual file format could not be identified." : "파일의 실제 형식을 확인할 수 없습니다.");
 }

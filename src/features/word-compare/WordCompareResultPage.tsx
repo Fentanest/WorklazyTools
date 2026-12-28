@@ -242,7 +242,7 @@ export function DocumentCompareResultPage({
         if (viewModeRequestRef.current !== requestId) return;
         if (beforeFamily === "word" && afterFamily === "word") {
           await onRequestIsolatedPageView(targetPairNumber);
-        } else {
+        } else if (beforeFamily === "hwp" && afterFamily === "hwp") {
           setViewMode("page");
         }
       })();
