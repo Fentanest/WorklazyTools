@@ -1,3 +1,4 @@
+import { isValidIsoDate } from "../../app/formHandoff.ts";
 import { amount } from "../payroll-calculator/payrollAmount.ts";
 import { workDayClassifier } from "./workCalculator.ts";
 import { addIsoDays, DAY_MS, dateOrdinal, isoFromOrdinal, nextPeriodBoundary, validateWorkDate, WorkDateError } from "./workDate.ts";
@@ -34,12 +35,20 @@ export function calculateLeaveBalance(input: LeaveBalanceInput) {
   };
 }
 
-export function buildPayrollCalculatorLink(language: WorkLanguage, input: { annualLeavePay: number; hireDate?: string }): string {
-  const params = new URLSearchParams();
-  params.set("mode", "severance");
-  params.set("annualLeavePay", String(Math.max(0, Math.round(input.annualLeavePay))));
-  if (input.hireDate) params.set("hireDate", input.hireDate);
-  return `/${language}/tools/payroll-calculator?${params.toString()}`;
+export function buildPayrollCalculatorLink(language: WorkLanguage): string {
+  return `/${language}/tools/payroll-calculator`;
+}
+
+export function buildPayrollHandoffData(input: { annualLeavePay: number; hireDate?: string }): {
+  mode: "severance";
+  annualLeavePay: number;
+  hireDate?: string;
+} {
+  return {
+    mode: "severance",
+    annualLeavePay: Math.max(0, Math.round(input.annualLeavePay)),
+    ...(isValidIsoDate(input.hireDate) ? { hireDate: input.hireDate } : {}),
+  };
 }
 
 export type PromotionDeadlineId = "generalFirst" | "generalSecond" | "firstYearNineFirst" | "firstYearNineSecond" | "firstYearTwoFirst" | "firstYearTwoSecond";

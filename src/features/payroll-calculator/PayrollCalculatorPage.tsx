@@ -1,7 +1,9 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Banknote, Calculator, Check, Copy, Landmark } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router-dom";
 
+import { consumeFormHandoff, validatePayrollFormHandoffData, type FormHandoffSource } from "../../app/formHandoff";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { PageHeader, SegmentedControl } from "../../components/ui";
@@ -35,6 +37,30 @@ const fieldGridClassName = "grid grid-cols-3 gap-[11px] max-[620px]:grid-cols-1"
 const chipClassName = "min-h-9 rounded-full max-[620px]:min-h-11";
 
 function formatRate(rate: number) { return Number((rate * 100).toFixed(3)).toString(); }
+
+function handoffStatusCopy(language: "ko" | "en", sourceTool: FormHandoffSource) {
+  if (language === "ko") {
+    return {
+      message: sourceTool === "tenure-calculator"
+        ? "재직 기간 계산기에서 보낸 값을 적용했습니다."
+        : "연차 계산기에서 보낸 값을 적용했습니다.",
+      undo: "되돌리기",
+      close: "닫기",
+    };
+  }
+  return {
+    message: sourceTool === "tenure-calculator"
+      ? "Applied the values sent from the tenure calculator."
+      : "Applied the values sent from the leave calculator.",
+    undo: "Undo",
+    close: "Close",
+  };
+}
+
+interface PayrollHandoffNotice {
+  sourceTool: FormHandoffSource;
+  applied: { mode: boolean; annualLeavePay: boolean; hireDate: boolean; retirementDate: boolean };
+}
 
 function formatNumber(value: number, language: "ko" | "en", maximumFractionDigits = 0) {
   return new Intl.NumberFormat(language === "en" ? "en-US" : "ko-KR", { maximumFractionDigits }).format(value);
@@ -228,10 +254,19 @@ function MetricCard({ label, value }: { label: string; value: string }) {
 export function PayrollCalculatorPage() {
   const { t, i18n } = useTranslation("features");
   const language = i18n.resolvedLanguage?.startsWith("en") ? "en" : "ko";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handoffInitialized = useRef(false);
   const won = useMemo(() => new Intl.NumberFormat(language === "en" ? "en-US" : "ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 }), [language]);
-  const [initialQuery] = useState(() => parsePayrollQuery(typeof window === "undefined" ? "" : window.location.search));
-  const [mode, setMode] = useState<PayrollMode>(initialQuery.mode ?? "weekly");
+  const [defaults] = useState(() => ({
+    mode: "weekly" as PayrollMode,
+    hireDate: "2023-01-01",
+    retirementDate: localIsoDate(),
+    annualLeavePay: 0,
+  }));
+  const [mode, setMode] = useState<PayrollMode>(defaults.mode);
   const [completedKey, setCompletedKey] = useState<number | null>(null);
+  const [handoffNotice, setHandoffNotice] = useState<PayrollHandoffNotice | null>(null);
   const handleCopied = () => setCompletedKey(value => (value ?? 0) + 1);
 
   const [hours, setHours] = useState(40);
@@ -248,21 +283,83 @@ export function PayrollCalculatorPage() {
   const [taxRatePercent, setTaxRatePercent] = useState(100);
   const [smeReduction, setSmeReduction] = useState(false);
 
-  const [hireDate, setHireDate] = useState(initialQuery.hireDate ?? "2023-01-01");
-  const [retirementDate, setRetirementDate] = useState(initialQuery.retirementDate ?? localIsoDate());
+  const [hireDate, setHireDate] = useState(defaults.hireDate);
+  const [retirementDate, setRetirementDate] = useState(defaults.retirementDate);
   const [severanceWeeklyHours, setSeveranceWeeklyHours] = useState(40);
   const [threeMonthWages, setThreeMonthWages] = useState(9_000_000);
   const [annualBonus, setAnnualBonus] = useState(0);
-  const [annualLeavePay, setAnnualLeavePay] = useState(initialQuery.annualLeavePay ?? 0);
+  const [annualLeavePay, setAnnualLeavePay] = useState(defaults.annualLeavePay);
   const [periodManual, setPeriodManual] = useState(false);
-  const [periodDays, setPeriodDays] = useState(() => safeThreeMonthDays(initialQuery.retirementDate ?? localIsoDate()) ?? 92);
+  const [periodDays, setPeriodDays] = useState(() => safeThreeMonthDays(defaults.retirementDate) ?? 92);
   const [dailyOrdinaryWage, setDailyOrdinaryWage] = useState(0);
+
+  useEffect(() => {
+    if (handoffInitialized.current) return;
+    handoffInitialized.current = true;
+    const handoff = consumeFormHandoff("payroll-calculator", validatePayrollFormHandoffData);
+    if (handoff) {
+      const applied = { mode: false, annualLeavePay: false, hireDate: false, retirementDate: false };
+      const data = handoff.data;
+      if (data.mode === "weekly" || data.mode === "net" || data.mode === "severance") {
+        setMode(data.mode);
+        applied.mode = true;
+      }
+      if (typeof data.annualLeavePay === "number") {
+        setAnnualLeavePay(data.annualLeavePay);
+        applied.annualLeavePay = true;
+      }
+      if (typeof data.hireDate === "string") {
+        setHireDate(data.hireDate);
+        applied.hireDate = true;
+      }
+      if (typeof data.retirementDate === "string") {
+        setRetirementDate(data.retirementDate);
+        applied.retirementDate = true;
+      }
+      setHandoffNotice({ sourceTool: handoff.sourceTool, applied });
+      return;
+    }
+    const query = parsePayrollQuery(location.search);
+    const hasQuery = query.mode !== undefined
+      || query.annualLeavePay !== undefined
+      || query.hireDate !== undefined
+      || query.retirementDate !== undefined;
+    if (!hasQuery) return;
+    const applied = { mode: false, annualLeavePay: false, hireDate: false, retirementDate: false };
+    if (query.mode !== undefined) {
+      setMode(query.mode);
+      applied.mode = true;
+    }
+    if (query.annualLeavePay !== undefined) {
+      setAnnualLeavePay(query.annualLeavePay);
+      applied.annualLeavePay = true;
+    }
+    if (query.hireDate !== undefined) {
+      setHireDate(query.hireDate);
+      applied.hireDate = true;
+    }
+    if (query.retirementDate !== undefined) {
+      setRetirementDate(query.retirementDate);
+      applied.retirementDate = true;
+    }
+    setHandoffNotice({ sourceTool: "work-calculator", applied });
+    navigate({ pathname: location.pathname, search: "" }, { replace: true, state: location.state });
+  }, []);
 
   useEffect(() => {
     if (periodManual) return;
     const next = safeThreeMonthDays(retirementDate);
     if (next !== null) setPeriodDays(next);
   }, [retirementDate, periodManual]);
+
+  const undoHandoff = () => {
+    if (!handoffNotice) return;
+    if (handoffNotice.applied.mode) setMode(defaults.mode);
+    if (handoffNotice.applied.annualLeavePay) setAnnualLeavePay(defaults.annualLeavePay);
+    if (handoffNotice.applied.hireDate) setHireDate(defaults.hireDate);
+    if (handoffNotice.applied.retirementDate) setRetirementDate(defaults.retirementDate);
+    setHandoffNotice(null);
+  };
 
   const autoPeriodDays = useMemo(() => safeThreeMonthDays(retirementDate), [retirementDate]);
   const weekly = useMemo(() => calculateWeeklyPayDetailed({ weeklyHours: hours, hourlyWage: wage, overtimeHours, workplaceSize }), [hours, wage, overtimeHours, workplaceSize]);
@@ -344,12 +441,17 @@ export function PayrollCalculatorPage() {
     t("payroll.summaryLine", { label: t("payroll.severanceNetPayLabel"), value: won.format(severance.tax.netSeverance) }),
   ].join("\n") : t("payroll.summaryTitleSeverance");
 
+  const statusCopy = handoffNotice ? handoffStatusCopy(language, handoffNotice.sourceTool) : null;
   return <UtilityPage toolId="payroll-calculator">
     <PageHeader intro={<ToolIntro toolId="payroll-calculator" guideSlug="payroll" />} eyebrow="PAYROLL" title={t("payroll.title")} description={t("payroll.description")}><PrivacyBanner compact /></PageHeader>
+    {handoffNotice && statusCopy && <div role="status" data-testid="payroll-handoff-status" className="mb-[15px] flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm">
+      <span>{statusCopy.message}</span>
+      <Button variant="secondary" size="sm" className={chipClassName} onClick={undoHandoff} data-testid="payroll-handoff-undo">{statusCopy.undo}</Button>
+      <Button variant="ghost" size="sm" className={chipClassName} onClick={() => setHandoffNotice(null)} data-testid="payroll-handoff-close">{statusCopy.close}</Button>
+    </div>}
     <UtilityNotice className="mt-1 mb-[18px]" kind="success"><strong>{t("payroll.koreanNotice")}</strong></UtilityNotice>
-    {initialQuery.annualLeavePay !== undefined && <UtilityNotice className="mb-[15px]" kind="info" announce="polite" data-testid="payroll-query-notice">{t("payroll.queryAnnualLeaveApplied", { amount: won.format(initialQuery.annualLeavePay) })}</UtilityNotice>}
     <div className="mb-4 mt-1 rounded-2xl bg-muted p-1" data-testid="payroll-mode">
-      <SegmentedControl value={mode} onChange={setMode} label={t("payroll.modeLabel")} options={[
+      <SegmentedControl value={mode} onChange={(value) => { setMode(value); if (handoffNotice?.applied.mode) setHandoffNotice(null); }} label={t("payroll.modeLabel")} options={[
         { value: "weekly", label: t("payroll.weekly") },
         { value: "net", label: t("payroll.net") },
         { value: "severance", label: t("payroll.severance") },
@@ -500,12 +602,12 @@ export function PayrollCalculatorPage() {
     {mode === "severance" && <>
       <UtilitySectionCard title={t("payroll.servicePay")}>
         <div className={fieldGridClassName}>
-          <DateInput id="payroll-hire-date" label={t("payroll.hireDate")} value={hireDate} onChange={setHireDate} testId="payroll-hire-date" />
-          <DateInput id="payroll-retirement-date" label={t("payroll.retirementDate")} value={retirementDate} onChange={setRetirementDate} testId="payroll-retirement-date" />
+          <DateInput id="payroll-hire-date" label={t("payroll.hireDate")} value={hireDate} onChange={(value) => { setHireDate(value); if (handoffNotice?.applied.hireDate) setHandoffNotice(null); }} testId="payroll-hire-date" />
+          <DateInput id="payroll-retirement-date" label={t("payroll.retirementDate")} value={retirementDate} onChange={(value) => { setRetirementDate(value); if (handoffNotice?.applied.retirementDate) setHandoffNotice(null); }} testId="payroll-retirement-date" />
           <PlainNumberInput label={t("payroll.severanceWeeklyHours")} value={severanceWeeklyHours} onChange={setSeveranceWeeklyHours} suffix={t("payroll.hours")} help={t("payroll.severanceWeeklyHoursHelp")} testId="payroll-severance-weekly-hours" step="0.01" allowDecimal />
           <AmountInput label={t("payroll.wagesThreeMonths")} value={threeMonthWages} onChange={setThreeMonthWages} suffix={t("payroll.won")} testId="payroll-wages-three-months" />
           <AmountInput label={t("payroll.annualBonus")} value={annualBonus} onChange={setAnnualBonus} suffix={t("payroll.won")} testId="payroll-annual-bonus" />
-          <AmountInput label={t("payroll.annualLeavePay")} value={annualLeavePay} onChange={setAnnualLeavePay} suffix={t("payroll.won")} testId="payroll-annual-leave-pay" />
+          <AmountInput label={t("payroll.annualLeavePay")} value={annualLeavePay} onChange={(value) => { setAnnualLeavePay(value); if (handoffNotice?.applied.annualLeavePay) setHandoffNotice(null); }} suffix={t("payroll.won")} testId="payroll-annual-leave-pay" />
           <AmountInput label={t("payroll.dailyOrdinaryWage")} value={dailyOrdinaryWage} onChange={setDailyOrdinaryWage} suffix={t("payroll.won")} help={t("payroll.dailyOrdinaryWageHelp")} testId="payroll-daily-ordinary-wage" />
           <PlainNumberInput label={t("payroll.periodDays")} value={periodDays} onChange={(value) => { setPeriodManual(true); setPeriodDays(value); }} suffix={t("payroll.days")} help={t("payroll.periodDaysAutoHelp")} testId="payroll-period-days" />
         </div>
