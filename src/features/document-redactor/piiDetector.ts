@@ -390,7 +390,11 @@ function collectMatches(text: string, options: MatchOptions): PatternMatch[] {
   found.sort((a, b) => a.start - b.start || CATEGORY_PRIORITY[a.category] - CATEGORY_PRIORITY[b.category] || b.end - a.end);
   const accepted: PatternMatch[] = [];
   for (const candidate of found) {
-    if (accepted.some(existing => candidate.start < existing.end && existing.start < candidate.end))
+    if (accepted.some(existing => (
+      existing.category !== 'custom' && candidate.category !== 'custom'
+        ? candidate.start < existing.end && existing.start < candidate.end
+        : candidate.maskStart >= existing.maskStart && candidate.maskEnd <= existing.maskEnd
+    )))
       continue;
     accepted.push(candidate);
   }
