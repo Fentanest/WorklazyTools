@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import mkdtempSyncModule from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -23,7 +22,8 @@ const probes = {
 };
 
 async function mountAppShell(pathname = "/ko/tools/image-studio") {
-  const directory = mkdtempSyncModule.mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-app-shell-"));
+  fs.mkdirSync(path.join(repositoryRoot, "node_modules/.cache"), { recursive: true });
+  const directory = fs.mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-app-shell-"));
   const outfile = path.join(directory, "app-shell.mjs");
   const stubs: Record<string, string> = {
     "shell:react-router-dom": `import * as React from "react";

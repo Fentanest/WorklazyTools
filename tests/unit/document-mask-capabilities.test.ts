@@ -55,6 +55,7 @@ test('actual sniffed mixed batch dispatch normalizes each pair and preserves ret
 test('real HWP worker through compareDocumentFilePairs returns actual diff and formatting-mask warning',async()=>{
  const {compareDocumentFilePairs}=await import('../../src/features/document-compare/documentCompareClient.ts');
  const repositoryRoot=path.resolve(import.meta.dirname,'../..');
+ fs.mkdirSync(path.join(repositoryRoot,'node_modules/.cache'),{recursive:true});
  const directory=fs.mkdtempSync(path.join(repositoryRoot,'node_modules/.cache/worklazy-doc-worker-'));
  const wasmPath=path.join(repositoryRoot,'node_modules/@rhwp/core/rhwp_bg.wasm');
  const wasmBytes={name:'rhwp-wasm-bytes',setup(b:any){

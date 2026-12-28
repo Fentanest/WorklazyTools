@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,6 +21,7 @@ const EXPECTED_PARTS: Record<BlankOfficeFormat, string[]> = {
 };
 
 async function loadBundled(entryRelative: string, plugins: NonNullable<Parameters<typeof build>[0]["plugins"]> = []) {
+  mkdirSync(path.join(repositoryRoot, "node_modules/.cache"), { recursive: true });
   const directory = mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-office-blank-"));
   const outfile = path.join(directory, "module.mjs");
   try {

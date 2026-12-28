@@ -69,6 +69,7 @@ test("English changelog copy stays English and free of internal implementation t
 });
 
 test("client JSON-LD lookup resolves preset routes to their canonical date key", async () => {
+  await fs.mkdir(path.join(repositoryRoot, "node_modules/.cache"), { recursive: true });
   const root = await fs.mkdtemp(path.join(repositoryRoot, "node_modules/.cache/worklazy-route-seo-"));
   const outfile = path.join(root, "route-seo.mjs");
   try {

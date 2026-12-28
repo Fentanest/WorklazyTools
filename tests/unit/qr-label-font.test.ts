@@ -325,6 +325,7 @@ interface QrPanelControl {
 }
 
 async function mountQrPanel() {
+  fs.mkdirSync(path.join(repositoryRoot, "node_modules/.cache"), { recursive: true });
   const directory = fs.mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-qr-panel-"));
   const outfile = path.join(directory, "qr-panel.mjs");
   const control: QrPanelControl = {

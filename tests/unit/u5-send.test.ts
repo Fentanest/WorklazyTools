@@ -55,6 +55,7 @@ type HandoffConfig = { id: string; options: { kind: string; invalidate: () => vo
 
 async function loadPanel(receiverId: (typeof cases)[number], configs: HandoffConfig[], zone: { onFiles?: (files: File[]) => void | Promise<void> }) {
   const componentFile = receiverId === "pdf-to-document" ? "PdfConvertPanel" : "PdfImagePanel";
+  fs.mkdirSync(path.join(repositoryRoot, "node_modules/.cache"), { recursive: true });
   const directory = fs.mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-u5-send-"));
   const outfile = path.join(directory, "panel.mjs");
   const stubs: Record<string, string> = {
