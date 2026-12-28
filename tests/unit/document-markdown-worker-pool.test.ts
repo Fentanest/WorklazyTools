@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { build } from "esbuild";
 import type { MarkdownWorkerMessage } from "../../src/features/document-markdown/markdownWorkerPool.ts";
 import { MarkdownWorkerPool } from "../../src/features/document-markdown/markdownWorkerPool.ts";
 
@@ -78,11 +78,55 @@ test("progress messages with the active id are delivered and stale ids are ignor
   ]);
 });
 
-test("markdown worker tags every progress message with the request id", () => {
-  const source = readFileSync("src/features/document-markdown/markdown.worker.ts", "utf8");
-  assert.match(source, /scope\.postMessage\(\{ id, type: "progress", progress: value, phase \}/);
-  assert.match(source, /async function ensureSession\(id: number\)/);
-  assert.equal(/progress\(\d+,\s*"/.test(source), false, "no progress call may omit the request id");
+test("markdown worker tags every progress message with the request id", async () => {
+  const result = await build({
+    entryPoints: ["src/features/document-markdown/markdown.worker.ts"],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    logLevel: "silent",
+    define: { "import.meta.env": JSON.stringify({ BASE_URL: "/" }) },
+    plugins: [{
+      name: "raw-python",
+      setup(builder) {
+        builder.onResolve({ filter: /convert\.py\?raw$/ }, () => ({ path: "convert.py", namespace: "raw" }));
+        builder.onLoad({ filter: /.*/, namespace: "raw" }, () => ({ contents: "def convert_document(extension): return ''", loader: "text" }));
+      },
+    }],
+  });
+  const globals = globalThis as Record<string, unknown>;
+  const savedSelf = globals.self;
+  const savedFetch = globals.fetch;
+  const messages: MarkdownWorkerMessage[] = [];
+  const worker = {
+    location: { origin: "https://worker.test", href: "https://worker.test/assets/markdown.worker.js" },
+    postMessage: (value: MarkdownWorkerMessage) => messages.push(structuredClone(value)),
+    onmessage: null as null | ((event: MessageEvent<MarkdownWorkerMessage>) => Promise<void>),
+  };
+  globals.self = worker;
+  globals.fetch = async (input: string | URL | Request) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/manifest.json")) return new Response("missing", { status: 404 });
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  try {
+    await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`);
+    assert.equal(typeof worker.onmessage, "function");
+    for (const id of [42, 43]) {
+      messages.length = 0;
+      await worker.onmessage!({ data: { id, buffer: new ArrayBuffer(4), extension: "docx" } } as MessageEvent<MarkdownWorkerMessage>);
+      assert.ok(messages.length >= 2, "worker reports progress and a terminal response");
+      assert.ok(messages.every((message) => message.id === id), `every message carries request id ${id}`);
+      assert.deepEqual(messages[0], { id, type: "progress", progress: 5, phase: "runtime" });
+      assert.equal(messages.at(-1)?.type, "error");
+      assert.equal(messages.at(-1)?.id, id);
+      assert.equal((messages.at(-1) as { code?: string }).code, "RUNTIME_UNAVAILABLE");
+    }
+  } finally {
+    globals.self = savedSelf;
+    globals.fetch = savedFetch;
+  }
 });
 
 test("abort and worker runtime errors terminate the pooled worker", async () => {
