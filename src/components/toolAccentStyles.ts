@@ -11,11 +11,13 @@ export function getToolIconTone(toolId: string): IconTone {
     "hwp-editor": "documents",
     "office-editor": "documents",
     "pre-send-check": "documents",
+    "document-compressor": "documents",
 
     "excel-merger": "sheets",
     "excel-compare": "sheets",
     "excel-cleaner": "sheets",
     "data-converter": "sheets",
+    "table-extractor": "sheets",
 
     "image-studio": "media",
     "video-studio": "media",

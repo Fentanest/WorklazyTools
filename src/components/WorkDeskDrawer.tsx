@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { personalization, toolIdForPersonalization, usePersonalization } from "../app/personalization.ts";
 import { navigateAcrossIsolation } from "../app/redactorIsolation.ts";
 import { withSiteBasePath } from "../app/siteBasePath.ts";
-import { BUILT_IN_ROUTINES, findRoutineById, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
+import { findRoutineById, getAllRoutines, routineSessionStore, useActiveRoutine } from "../app/routineSession.ts";
 import {
   clearAllWorkDeskData,
   exportWorkDeskBackup,
@@ -133,7 +133,7 @@ export function WorkDeskDrawer({ open, onOpenChange }: WorkDeskDrawerProps) {
   const currentRoutine = activeRoutine
     ? findRoutineById(activeRoutine.routineId, workDesk.customRoutines)
     : undefined;
-  const allRoutines = [...BUILT_IN_ROUTINES, ...workDesk.customRoutines];
+  const allRoutines = getAllRoutines(workDesk.customRoutines);
 
   const updateProfile = (patch: Partial<ProfileForm>) => {
     setProfileForm(current => ({ ...current, ...patch }));

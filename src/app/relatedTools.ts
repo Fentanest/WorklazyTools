@@ -15,6 +15,8 @@ export const RELATED_TOOLS: Record<string, string[]> = {
   "/tools/document-generator": ["/tools/excel-merger", "/tools/excel-cleaner", "/tools/document-compare"],
   "/tools/document-compare": ["/tools/pdf-compare", "/tools/text-compare", "/tools/document-generator", "/tools/pre-send-check"],
   "/tools/pre-send-check": ["/tools/document-compare", "/tools/hwp-editor", "/tools/image-privacy", "/tools/document-redactor"],
+  "/tools/table-extractor": ["/tools/excel-cleaner", "/tools/pdf-converter/pdf-to-document", "/tools/document-markdown"],
+  "/tools/document-compressor": ["/tools/pre-send-check", "/tools/pdf-converter/document-to-pdf", "/tools/pdf-editor/finish"],
   "/tools/pdf-compare": ["/tools/document-compare", "/tools/image-compare", "/tools/pdf-editor"],
   "/tools/pdf-editor": ["/tools/pdf-converter", "/tools/pdf-compare", "/tools/document-compare"],
   "/tools/pdf-converter": ["/tools/pdf-editor", "/tools/image-studio", "/tools/document-markdown"],

@@ -6,7 +6,7 @@ import { canonicalSeoPath, getSeoDefinition, getSocialImageDefinition } from "..
 const toolRoutes = [
   "/tools/document-markdown", "/tools/pdf-converter/document-to-pdf", "/tools/pdf-converter/pdf-to-document",
   "/tools/pdf-converter", "/tools/pdf-converter/image-to-pdf", "/tools/pdf-converter/pdf-to-image",
-  "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/document-generator", "/tools/document-compare", "/tools/pre-send-check", "/tools/pdf-compare", "/tools/pdf-editor",
+  "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/table-extractor", "/tools/document-generator", "/tools/document-compare", "/tools/pre-send-check", "/tools/document-compressor", "/tools/pdf-compare", "/tools/pdf-editor",
   "/tools/pdf-editor/convert", "/tools/hwp-editor", "/tools/office-editor",
   "/tools/pdf-editor/finish", "/tools/pdf-editor/page-numbers", "/tools/pdf-editor/header-footer", "/tools/pdf-editor/watermark", "/tools/pdf-editor/stamp",
   "/tools/video-studio", "/tools/audio-studio", "/tools/image-studio", "/tools/text-tools",
@@ -24,7 +24,9 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/qr-studio": "QR 코드 만들기·읽기 - 로고 삽입·사진 스캔 | Worklazy Tools",
       "/tools/qr-studio/bulk": "QR 코드 일괄 생성 - 엑셀·CSV로 대량 생성 | Worklazy Tools",
       "/tools/data-converter": "CSV·JSON·HTML 표 변환기 | Worklazy Tools",
-      "/tools/document-compare": "워드·한글 문서 비교 - 수정 전후 차이 확인 | Worklazy Tools",
+      "/tools/document-compare": "워드·한글 문서 비교 - Word ↔ HWP 교차 비교·수정 전후 차이 | Worklazy Tools",
+      "/tools/table-extractor": "표 엑셀 추출기 - HWPX·HWP·DOCX·DOC 표를 Excel로 | Worklazy Tools",
+      "/tools/document-compressor": "문서 용량 줄이기 - DOCX·PPTX·XLSX·HWPX·PDF 압축 | Worklazy Tools",
       "/tools/pdf-compare": "PDF 파일 비교 - 화면·텍스트 변경사항 확인 | Worklazy Tools",
       "/tools/excel-compare": "엑셀 파일 비교 - 값·수식·기준 항목별 차이 | Worklazy Tools",
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
@@ -40,7 +42,9 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/qr-studio": "QR Code Generator & Scanner - Add Logo | Worklazy Tools",
       "/tools/qr-studio/bulk": "Bulk QR Code Generator - Excel & CSV | Worklazy Tools",
       "/tools/data-converter": "CSV, JSON & HTML Table Converter | Worklazy Tools",
-      "/tools/document-compare": "Compare Word & HWP Documents - Track Changes | Worklazy Tools",
+      "/tools/document-compare": "Compare Word & HWP Documents - Cross-Format Text & Table Check | Worklazy Tools",
+      "/tools/table-extractor": "Table Extractor - Export HWPX, HWP, DOCX & DOC Tables to Excel | Worklazy Tools",
+      "/tools/document-compressor": "Reduce Document Size - DOCX, PPTX, XLSX, HWPX & PDF | Worklazy Tools",
       "/tools/pdf-compare": "PDF Compare | Visual and Extracted Text Differences",
       "/tools/excel-compare": "Excel Compare | Compare XLSX, XLS, XLSB & CSV Files",
       "/tools/excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
@@ -94,7 +98,7 @@ test("PDF finish subpaths preserve distinct metadata and per-path FAQs with the 
 });
 
 test("new document tools expose matching Korean and English static FAQs", () => {
-  for (const [route, expectedCount] of [["/tools/document-redactor", 6], ["/tools/document-generator", 6], ["/tools/document-compare", 5], ["/tools/pdf-compare", 5], ["/tools/office-editor", 5]] as const) {
+  for (const [route, expectedCount] of [["/tools/document-redactor", 6], ["/tools/document-generator", 6], ["/tools/document-compare", 5], ["/tools/pdf-compare", 5], ["/tools/office-editor", 5], ["/tools/table-extractor", 4], ["/tools/document-compressor", 4]] as const) {
     const koreanFaq = getSeoDefinition("ko", route).faq;
     const englishFaq = getSeoDefinition("en", route).faq;
     assert.equal(koreanFaq?.length, expectedCount);

@@ -201,7 +201,9 @@
         "video-studio": "비디오 편집",
         "folder-compare": "폴더·ZIP 비교",
         "document-markdown": "문서 → Markdown",
-        "pre-send-check": "발송 전 문서 점검"
+        "pre-send-check": "발송 전 문서 점검",
+        "table-extractor": "표 추출",
+        "document-compressor": "문서 압축"
       },
       "hints": {
         "excel": "엑셀 파일을 하나 더 넣으면 병합할 수 있어요.",
@@ -476,7 +478,9 @@
         "reportSend": "보고서 발송",
         "revisionReply": "수정본 회신",
         "monthlyRollup": "월 취합",
-        "scanBundle": "스캔 묶기"
+        "scanBundle": "스캔 묶기",
+        "documentTableCleanup": "문서 표 정리",
+        "submissionSizeFit": "제출 용량 맞추기"
       }
     },
     "stepper": {

@@ -51,8 +51,8 @@
   },
   "/tools/document-compare": {
     "slug": "document-compare",
-    "ko": "DOC와 DOCX를 서로 비교할 수 있나요?",
-    "en": "Can I compare DOC with DOCX?"
+    "ko": "Word와 한글(HWP·HWPX) 문서를 서로 비교할 수 있나요?",
+    "en": "Can I compare Word with Hangul (HWP or HWPX) documents?"
   },
   "/tools/pdf-compare": {
     "slug": "pdf-compare",
@@ -173,5 +173,15 @@
     "slug": "tenure-calculator",
     "ko": "여러 경력이 겹치면 두 번 더해지나요?",
     "en": "Is overlapping experience counted twice?"
+  },
+  "/tools/table-extractor": {
+    "slug": "table-extractor",
+    "ko": "어떤 문서의 표를 추출할 수 있나요?",
+    "en": "Which documents can I extract tables from?"
+  },
+  "/tools/document-compressor": {
+    "slug": "document-compressor",
+    "ko": "어떤 파일을 압축할 수 있나요?",
+    "en": "Which files can I compress?"
   }
 }

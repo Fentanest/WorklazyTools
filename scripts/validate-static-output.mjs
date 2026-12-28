@@ -40,7 +40,7 @@ async function main() {
 const { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, COMPARISON_TOOL_IDS, pyodideVersion, rhwpCoreVersion, rhwpEditorVersion, stickerManifest } = await loadAndValidateRuntimeContracts();
 
 const routes = ["tools/product-banner", "tools/market-calendar",
-  "", "tools", "tools/foliotrace", "tools/excel-merger", "tools/excel-compare", "tools/excel-cleaner", "tools/document-generator", "tools/document-compare", "tools/pre-send-check", "tools/pdf-compare",
+  "", "tools", "tools/foliotrace", "tools/excel-merger", "tools/excel-compare", "tools/excel-cleaner", "tools/table-extractor", "tools/document-generator", "tools/document-compare", "tools/pre-send-check", "tools/document-compressor", "tools/pdf-compare",
   "tools/document-markdown",
   "tools/pdf-converter", "tools/pdf-converter/image-to-pdf", "tools/pdf-converter/pdf-to-image", "tools/pdf-converter/document-to-pdf", "tools/pdf-converter/pdf-to-document", "tools/pdf-converter/pdf-to-document/ocr",
   "tools/pdf-editor", "tools/pdf-editor/image-to-pdf",
@@ -80,7 +80,7 @@ const socialSlugByRoute = {
   "tools/pdf-converter/document-to-pdf": "document-to-pdf", "tools/pdf-converter/pdf-to-document": "pdf-to-document", "tools/pdf-converter/pdf-to-document/ocr": "pdf-editor-ocr",
   "tools/pdf-converter": "pdf-converter", "tools/pdf-converter/image-to-pdf": "image-to-pdf", "tools/pdf-converter/pdf-to-image": "pdf-to-image",
   "tools/product-banner": "product-banner",
-  "tools/foliotrace": "foliotrace", "tools/excel-merger": "excel-merger", "tools/excel-compare": "excel-compare", "tools/excel-cleaner": "excel-cleaner", "tools/document-generator": "document-generator", "tools/document-compare": "document-compare", "tools/pre-send-check": "pre-send-check", "tools/pdf-compare": "pdf-compare", "tools/pdf-editor": "pdf-tools",
+  "tools/foliotrace": "foliotrace", "tools/excel-merger": "excel-merger", "tools/excel-compare": "excel-compare", "tools/excel-cleaner": "excel-cleaner", "tools/table-extractor": "table-extractor", "tools/document-generator": "document-generator", "tools/document-compare": "document-compare", "tools/pre-send-check": "pre-send-check", "tools/document-compressor": "document-compressor", "tools/pdf-compare": "pdf-compare", "tools/pdf-editor": "pdf-tools",
   "tools/pdf-editor/image-to-pdf": "image-to-pdf", "tools/pdf-editor/pdf-to-image": "pdf-to-image", "tools/pdf-editor/convert": "pdf-convert",
   "tools/pdf-editor/finish": "pdf-finish", "tools/pdf-editor/page-numbers": "pdf-page-numbers", "tools/pdf-editor/header-footer": "pdf-header-footer", "tools/pdf-editor/watermark": "pdf-watermark", "tools/pdf-editor/stamp": "pdf-stamp",
   "tools/hwp-editor": "hwp-editor", "tools/office-editor": "office-editor", "tools/video-studio": "video-studio",

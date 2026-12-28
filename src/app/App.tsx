@@ -43,6 +43,8 @@ const PdfComparePage = lazy(() => import("../features/pdf-compare/PdfComparePage
 const ExcelComparePage = lazy(() => import("../features/excel-compare/ExcelComparePage").then((module) => ({ default: module.ExcelComparePage })));
 const ExcelCleanerPage = lazy(() => import("../features/excel-cleaner/ExcelCleanerPage").then((module) => ({ default: module.ExcelCleanerPage })));
 const DocumentGeneratorPage = lazy(() => import("../features/document-generator/DocumentGeneratorPage").then((module) => ({ default: module.DocumentGeneratorPage })));
+const TableExtractorPage = lazy(() => import("../features/table-extractor/TableExtractorPage").then((module) => ({ default: module.TableExtractorPage })));
+const DocumentCompressorPage = lazy(() => import("../features/document-compressor/DocumentCompressorPage").then((module) => ({ default: module.DocumentCompressorPage })));
 const ProductBannerPage = lazy(() => import("../features/product-banner/ProductBannerPage").then((module) => ({ default: module.ProductBannerPage })));
 const AudioStudioPage = lazy(() => import("../features/audio-studio/AudioStudioPage").then((module) => ({ default: module.AudioStudioPage })));
 const ImageStudioPage = lazy(() => import("../features/image-studio/ImageStudioPage").then((module) => ({ default: module.ImageStudioPage })));
@@ -113,6 +115,8 @@ export function App() {
           <Route path="tools/excel-merger/xls-preserve" element={<ToolReady><ExcelMergerPage /></ToolReady>} />
           <Route path="tools/excel-compare" element={<PublishedComparison id="excel-compare"><LazyToolRoute label="Excel compare"><ExcelComparePage /></LazyToolRoute></PublishedComparison>} />
           <Route path="tools/excel-cleaner" element={<LazyToolRoute label="Excel data cleaner"><ExcelCleanerPage /></LazyToolRoute>} />
+          <Route path="tools/table-extractor" element={<LazyToolRoute label="Table extractor"><TableExtractorPage /></LazyToolRoute>} />
+          <Route path="tools/document-compressor" element={<LazyToolRoute label="Document compressor"><DocumentCompressorPage /></LazyToolRoute>} />
           <Route path="tools/document-generator" element={<LazyToolRoute label="Document generator"><DocumentGeneratorPage /></LazyToolRoute>} />
           <Route path="tools/pdf-editor" element={<PdfRoute mode="organize" />} />
           <Route path="tools/pdf-editor/merge" element={<PdfRoute mode="organize" organizePreset={{ purpose: "merge", outputMode: "merged", quickSplit: false }} />} />

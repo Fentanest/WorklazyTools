@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createWorkDeskStore, EMPTY_WORK_DESK_SNAPSHOT } from "../../src/app/workDeskStore.ts";
 import { WORK_DESK_LIMITS, WORK_DESK_STORAGE_KEYS as keys } from "../../src/app/workDeskTypes.ts";
-import { BUILT_IN_ROUTINES, createRoutineSessionStore, findRoutineById, normalizeRoutineTransferPath } from "../../src/app/routineSession.ts";
+import { BUILT_IN_ROUTINES, createRoutineSessionStore, findRoutineById, getAllRoutines, normalizeRoutineTransferPath } from "../../src/app/routineSession.ts";
+import { spawnSync } from "node:child_process";
 import {
   getPwaInstallSnapshot,
   initPwaInstallStore,
@@ -363,7 +364,7 @@ function sessionMock(seed: Record<string, string> = {}) {
 }
 
 test("built-in routines and active routine session persist only routine id and step index", () => {
-  assert.equal(BUILT_IN_ROUTINES.length, 4);
+  assert.equal(BUILT_IN_ROUTINES.length, 6);
   const report = findRoutineById("report-send", []);
   assert.ok(report);
   assert.equal(report.steps.length, 3);
@@ -392,6 +393,26 @@ test("built-in routines and active routine session persist only routine id and s
   assert.equal(desk.values.size, 0);
   session.values.set("worklazy:active-routine", "{broken");
   assert.equal(createRoutineSessionStore(() => session.storage, transferAccess(desk.store)).getSnapshot(), null);
+});
+
+test("unpublished tools are filtered from getAllRoutines, findRoutineById and startRoutine", () => {
+  const script = [
+    'import assert from "node:assert/strict";',
+    'const { getAllRoutines, findRoutineById, createRoutineSessionStore } = await import("./src/app/routineSession.ts");',
+    'const hidden = { id: "hidden-video", name: "Hidden", steps: [{ toolId: "video-studio", entryPath: "/tools/video-studio", receiverId: "video-studio", autoHandoff: true }, { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", receiverId: "excel-cleaner", autoHandoff: true }] };',
+    'assert.equal(getAllRoutines([hidden]).some(routine => routine.id === "hidden-video"), false);',
+    'assert.equal(findRoutineById("hidden-video", [hidden]), undefined);',
+    'const values = new Map();',
+    'const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };',
+    'const store = createRoutineSessionStore(() => storage);',
+    'assert.equal(store.startRoutine("hidden-video", 0), false);',
+    'assert.equal(store.startRoutine("report-send", 0), true);',
+  ].join(" ");
+  const child = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script], {
+    env: { ...process.env, WORKLAZY_VIDEO_STUDIO: "off" },
+    encoding: "utf8",
+  });
+  assert.equal(child.status, 0, child.stderr);
 });
 
 test("normalizeRoutineTransferPath strips query, hash, site base path and trailing slashes", () => {

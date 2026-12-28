@@ -191,8 +191,11 @@ async function testHwpEditor(page, hwpPaths, wordDocx, editorHwp) {
   compareInputs = await page.$$("[data-tool-page='document-compare'] input[type=file]");
   await compareInputs[1].uploadFile(wordDocx);
   await page.waitForFunction(() => document.querySelectorAll("[data-testid^='document-file-list-']")[1]?.children.length === 1);
-  await page.$eval("[data-testid='document-action-bar'] [data-ui-component='primary-button']", (button) => button.click());
-  await page.waitForFunction(() => document.querySelector("[data-tool-page='document-compare'] [role='alert']")?.textContent?.includes("Word 문서와 HWP 문서는 서로 비교할 수 없습니다"));
+  await page.waitForSelector("[data-testid='cross-format-compare-notice']");
+  await page.waitForFunction(() => {
+    const button = document.querySelector("[data-testid='document-action-bar'] [data-ui-component='primary-button']");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
   await page.evaluate(() => {
     const lists = document.querySelectorAll("[data-testid^='document-file-list-']");
     const remove = lists[1]?.querySelector("[data-testid='document-file-item'] button:last-child");

@@ -1,6 +1,8 @@
 import { Check, Copy, Download, FileText, Send, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { workDeskStore } from "../../app/workDeskStore";
 import { useMemoryHandoff } from "../../components/AppShell";
@@ -14,6 +16,7 @@ import { UtilityInput, UtilityNotice, UtilityPage } from "../../components/Utili
 import { FileDropZone, FileList, PageHeader, PrimaryButton, SectionCard, SegmentedControl, ToggleRow } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
+import { useTranslation } from "react-i18next";
 import { useAppLanguage } from "../../i18n/routing";
 import { downloadBlob } from "../../utils/blobDownload";
 import { createSafeFileName } from "../../utils/fileNameSafety";
@@ -108,6 +111,7 @@ function skippedReasonText(reason: SkippedTableReason, language: "ko" | "en"): s
 
 export function TableExtractorPage() {
   const language = useAppLanguage();
+  const { t: ht } = useTranslation("common");
   const L = (ko: string, en: string) => (language === "en" ? en : ko);
   const [file, setFile] = useState<File>();
   const [pdfFile, setPdfFile] = useState<File>();
@@ -194,6 +198,30 @@ export function TableExtractorPage() {
     setPdfFile(undefined);
     resetOutput();
   };
+
+  const handoffEpoch = useRef(0);
+  const handoff = useHandoffReceiver("table-extractor", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffEpoch.current++;
+      clearFile();
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const incoming = entry.files[0];
+      if (entry.files.length !== 1 || !acceptsFile("table-extractor", incoming)) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "inspection" })) };
+      }
+      try {
+        await loadIncomingFile(incoming);
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        return { status: "accepted", accepted: [incoming], rejected: [] };
+      } catch {
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        return { status: "rejected", accepted: [], rejected: [{ file: incoming, reasonCode: "read" }] };
+      }
+    },
+  });
 
   const sendPdfToConverter = () => {
     if (!pdfFile) return;
@@ -396,6 +424,17 @@ export function TableExtractorPage() {
 
   return (
     <UtilityPage toolId="table-extractor">
+      {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
+        <p>{ht(handoff.recoveryFiles.length ? "handoff.partial" : "handoff.notReceived", { count: handoff.recoveryFiles.length })}</p>
+        <ul className="max-w-full break-all">{handoff.recoveryFiles.map((incoming, index) => <li key={index}>{incoming.name}</li>)}</ul>
+        <div className="flex flex-wrap gap-2">
+          {!!handoff.recoveryFiles.length && <Button variant="outline" onClick={() => {
+            for (const incoming of handoff.recoveryFiles) { const url = URL.createObjectURL(incoming); const a = document.createElement("a"); a.href = url; a.download = incoming.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+            handoff.dismiss();
+          }}>{ht("handoff.downloadReceived")}</Button>}
+          <Button variant="ghost" onClick={handoff.dismiss}>{ht("handoff.close")}</Button>
+        </div>
+      </UtilityNotice>}
       <PageHeader
         intro={<ToolIntro toolId="table-extractor" guideSlug="tableExtractor" />}
         eyebrow="TABLE EXTRACTOR"

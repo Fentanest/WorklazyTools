@@ -5,11 +5,11 @@ import { toolFilterValues } from "../../src/app/publicService.ts";
 
 // Independent snapshot of the published catalog before metadata derivation.
 const expected: Record<string, string[]> = {
-  pdf: ["pdf-editor", "pdf-converter", "pdf-compare", "document-redactor", "document-markdown"],
+  pdf: ["pdf-editor", "pdf-converter", "pdf-compare", "document-redactor", "document-markdown", "document-compressor", "table-extractor"],
   image: ["image-studio", "image-privacy", "image-compare", "document-redactor", "pdf-converter", "qr-studio"],
-  spreadsheet: ["excel-merger", "excel-cleaner", "excel-compare", "data-converter", "document-generator", "document-markdown", "office-editor", "product-banner", "qr-studio"],
-  document: ["document-compare", "document-generator", "document-markdown", "office-editor", "pdf-converter", "hwp-editor", "pre-send-check"],
-  hwp: ["hwp-editor", "document-compare", "pdf-converter", "pre-send-check"],
+  spreadsheet: ["excel-merger", "excel-cleaner", "excel-compare", "data-converter", "document-generator", "document-markdown", "office-editor", "product-banner", "qr-studio", "document-compressor"],
+  document: ["document-compare", "document-generator", "document-markdown", "office-editor", "pdf-converter", "hwp-editor", "pre-send-check", "document-compressor", "table-extractor"],
+  hwp: ["hwp-editor", "document-compare", "pdf-converter", "pre-send-check", "document-compressor", "table-extractor"],
   text: ["text-compare", "text-tools", "text-formatter", "data-converter", "qr-studio"],
   audio: ["audio-studio"],
   video: ["video-studio"],

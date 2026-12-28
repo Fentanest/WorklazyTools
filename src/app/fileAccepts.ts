@@ -14,6 +14,8 @@ export const fileAccepts = {
   "image-compare": { paths: ["/tools/image-compare"], extensions: images, max: 2, kind: "inspection" },
   "document-compare": { paths: ["/tools/document-compare"], extensions: ["docx", "doc", "hwp", "hwpx"], max: 2, kind: "inspection" },
   "pre-send-check": { paths: ["/tools/pre-send-check"], extensions: ["hwpx", "hwp", "docx", "doc"], max: 2, kind: "inspection" },
+  "table-extractor": { paths: ["/tools/table-extractor"], extensions: ["hwpx", "hwp", "docx", "doc", "pdf"], max: 1, kind: "inspection" },
+  "document-compressor": { paths: ["/tools/document-compressor"], extensions: ["docx", "pptx", "xlsx", "hwpx", "pdf"], max: 1, kind: "inspection" },
   "excel-cleaner": { paths: ["/tools/excel-cleaner"], extensions: spreadsheets, max: 50, kind: "inspection" },
   "excel-merger": { paths: ["/tools/excel-merger"], extensions: spreadsheets, max: 50, kind: "inspection" },
   "document-generator": { paths: ["/tools/document-generator"], extensions: ["docx", "hwpx", "xlsx", "csv"], max: 50, kind: "inspection" },

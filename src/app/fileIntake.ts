@@ -13,6 +13,8 @@ const audioFiles = fileAccepts["audio-studio"].extensions as readonly string[];
 const videoFiles = fileAccepts["video-studio"].extensions as readonly string[];
 const zipFiles = fileAccepts["folder-compare"].extensions as readonly string[];
 const preSendFiles = fileAccepts["pre-send-check"].extensions as readonly string[];
+const tableExtractorFiles = fileAccepts["table-extractor"].extensions as readonly string[];
+const compressorFiles = fileAccepts["document-compressor"].extensions as readonly string[];
 const office = ["docx", "doc", "odt", "pptx", "ppt", "odp", "ods", "xlsx", "xls"];
 const extension = (file: File) => file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
 const documentFamily = (ext: string) => ext === "hwp" || ext === "hwpx" ? "hangul" : ext === "docx" || ext === "doc" ? "word" : "";
@@ -47,6 +49,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     candidates.push(candidate(files.length === 1 ? "excel-cleaner" : "excel-merger", files));
     if (files.length > 1 || extension(first) === "csv") candidates.push(candidate(files.length === 1 ? "excel-merger" : "excel-cleaner", files));
     else if (office.includes(extension(first))) candidates.push({ receiverId: "office", entryPath: "/tools/office-editor/app", files });
+    if (files.length === 1 && compressorFiles.includes(extension(first))) candidates.push(candidate("document-compressor", files));
     hint = files.every(file => ["xlsx", "csv"].includes(extension(file))) ? "data" : "excel";
   } else if (kind === "pdf") {
     candidates.push(candidate("pdf-organize", files, { entryPath: files.length === 1 ? "/tools/pdf-editor" : "/tools/pdf-editor/merge" }), candidate("pdf-finish", files));
@@ -55,6 +58,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
         candidate("pdf-to-image", files, { entryPath: "/tools/pdf-converter/pdf-to-image" }),
         candidate("pdf-to-document", files, { entryPath: "/tools/pdf-converter/pdf-to-document" }),
         candidate("document-markdown", files),
+        candidate("document-compressor", files),
       );
       hint = "pdf";
     }
@@ -81,14 +85,21 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     candidates.push(candidate("hwp-editor", files));
     if (preSendFiles.includes(extension(first))) candidates.push(candidate("pre-send-check", files));
     if (["hwp", "hwpx"].includes(extension(first))) candidates.push(candidate("document-markdown", files));
+    if (tableExtractorFiles.includes(extension(first))) candidates.push(candidate("table-extractor", files));
+    if (compressorFiles.includes(extension(first))) candidates.push(candidate("document-compressor", files));
   } else if (kind === "office" && files.length === 1 && office.includes(extension(first))) {
     candidates.push({ receiverId: "office", entryPath: "/tools/office-editor/app", files });
     if (preSendFiles.includes(extension(first))) candidates.push(candidate("pre-send-check", files));
     if (extension(first) === "docx") hint = "template";
+    if (tableExtractorFiles.includes(extension(first))) candidates.push(candidate("table-extractor", files));
+    if (compressorFiles.includes(extension(first))) candidates.push(candidate("document-compressor", files));
   }
   // Only a complete pair of the same format is offered; never pick two out of a larger batch.
   const format = (file: File) => extension(file) === "jpeg" ? "jpg" : extension(file);
-  if (files.length === 2 && format(files[0]) === format(files[1])) {
+  const crossDocumentPair = files.length === 2 && kind === "office"
+    && Boolean(documentFamily(extension(files[0]))) && Boolean(documentFamily(extension(files[1])))
+    && documentFamily(extension(files[0])) !== documentFamily(extension(files[1]));
+  if (files.length === 2 && (format(files[0]) === format(files[1]) || crossDocumentPair)) {
     const receiverId = kind === "spreadsheet" ? "excel-compare" : kind === "pdf" ? "pdf-compare"
       : kind === "image" ? "image-compare" : kind === "office" ? "document-compare" : undefined;
     if (receiverId && files.every(file => (fileAccepts[receiverId].extensions as readonly string[]).includes(extension(file)))) {

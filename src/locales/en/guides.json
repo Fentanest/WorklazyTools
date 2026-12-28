@@ -373,14 +373,14 @@
     "layout": "deep",
     "intro": "Load the old and new versions as a pair and read the changed passages and tables side by side.",
     "title": "Document Compare Guide",
-    "description": "Compare Word or Hangul (HWP) documents before and after a revision and see what changed in the text, tables and formatting, all in your browser.",
+    "description": "Compare Word or Hangul documents before and after a revision, including Word ↔ HWP/HWPX cross pairs by body text and table text in your browser.",
     "blocks": [
       {
         "title": "When you just need to find what changed",
         "span": "full",
         "paragraphs": [
           "When a revised contract or report comes back, the first job is finding what changed. Add the original and the revision, and the changed passages and tables appear side by side. Nothing is uploaded, and the content stays on your device for the whole comparison.",
-          "Pair Word with Word and Hangul with Hangul; a mixed pair will not start. The format is read from the start of the file, not its extension, so a file merely renamed to .docx or an encrypted Word file is turned away before analysis.",
+          "Word with Word and Hangul with Hangul are compared down to text, tables and formatting. When a Word file is paired with Hangul (HWP or HWPX), only body text and table text are compared, and formatting, images, tracked-change files and Original Page View are unavailable. The format is read from the start of the file, not its extension, so a file merely renamed to .docx or an encrypted Word file is turned away before analysis.",
           "Password-protected Hangul documents work if you enter the open password for each file. Encrypted Word documents are not supported, so make an unprotected copy first.",
           "Pick the output for the job: the web view to skim, the original page view for the real page layout, and the Excel report for tables (only those with changed cells, or all of them). To send marked-up changes back, download a Word tracked-changes file (.docx) or a Hangul change-marked file (.hwp or .hwpx)."
         ]
@@ -397,7 +397,7 @@
           "DOCX ↔ DOCX | Body text, tables (by their real column layout), detailed formatting groups, headers and footers, comments, footnotes and endnotes. Web view, original page view, Excel report, Word tracked changes (.docx) | Encrypted files are not supported. Tracked-changes export is limited for some merged-cell and indented-row layout changes, moved, split or merged section breaks, changes to how headers and footers are shared or inherited, bookmarks that were moved, renamed or only partly covered, and notes whose storage location moved with them.",
           "DOC ↔ DOCX, DOC ↔ DOC | Body text, tables and basic formatting in the web view, Excel report, original page view (page images) | Tracked changes need two DOCX files, and detailed formatting groups are not available. Legacy .doc files do not show change locations over the original page view.",
           "HWP ↔ HWP, HWPX ↔ HWPX, HWP ↔ HWPX | Body text, tables including tables inside tables, headers and footers, text boxes, basic formatting. Per-file open passwords, web view, original page view (numbered change badges with pop-ups), Excel report, change-marked file in the input format | Detailed formatting groups are not available. Some special or non-standard objects can be left out, and complex structures can limit part of the change-marked file.",
-          "Word ↔ Hangul | Not supported | The two document families are refused before comparison. Pair Word with Word and Hangul with Hangul."
+          "Word ↔ Hangul | Body text and table text comparison (web view) and Excel report | Formatting, images, tracked-change files and Original Page View are unavailable for this combination."
         ]
       },
       {
@@ -439,15 +439,15 @@
     "faq": {
       "faq_0": {
         "q": "Can I use both Word and Hangul files?",
-        "a": "Yes. Pair Word with Word and Hangul with Hangul, and use an unprotected copy of any encrypted Word file."
+        "a": "Yes. Same-family pairs compare text, tables and formatting in detail, while Word with Hangul (HWP or HWPX) compares body text and table text only. Use an unprotected copy of an encrypted Word file."
       },
       "faq_1": {
         "q": "Can I compare DOC with DOCX?",
         "a": "Yes. Both are Word formats, so either order works, and the web view, Excel report and original page view are all available. Only the Word tracked-changes file needs two DOCX files."
       },
       "faq_2": {
-        "q": "Can I compare DOCX with HWP?",
-        "a": "No. They are different document families, so the pair is refused before analysis. Pair Word files together and HWP files together."
+        "q": "Can I compare Word with Hangul (HWP or HWPX) documents?",
+        "a": "Yes. A Word and HWP/HWPX pair compares body text and table text only. Formatting, images, tracked-change files and Original Page View are not available for this combination."
       },
       "faq_3": {
         "q": "Which file formats do the downloaded change files use?",
@@ -2509,6 +2509,13 @@
         "paragraphs": [
           "For an initial download error, check your connection and available browser storage. If the guide page cannot hand the file over, close Office workspace tabs and confirm that site storage is allowed. If saving fails after editing, keep the current page open and try Save and download again, then check your downloads. For a persistent open error, check the extension and try a small copy that opens in the original application."
         ]
+      },
+      {
+        "title": "Browser processing and table extraction",
+        "paragraphs": [
+          "Opening and editing a document runs in the browser and the result downloads as a new file, so the original is never overwritten. Office files can take longer on first start while the editor and fonts are prepared.",
+          "To pull tables into Excel or CSV without full editing, use Table Extractor on DOCX files, or open HWPX files in the HWP editor for a lightweight view."
+        ]
       }
     ],
     "faq": {
@@ -3135,6 +3142,14 @@
           "href": "https://github.com/edwardkim/rhwp",
           "label": "Open the rhwp open-source repository"
         }
+      },
+      {
+        "title": "Browser processing and table extraction",
+        "span": "full",
+        "paragraphs": [
+          "Opening, editing and saving a document happen inside your current browser, and the original file is never changed. Large documents depend on device memory and browser storage, so save often and verify the downloaded copy.",
+          "If you only need tables from an HWPX or HWP document in Excel or CSV without editing the document, use Table Extractor to export them directly. For a quick read, open the file here and check the separate copy without touching the original."
+        ]
       }
     ],
     "faq": {
@@ -3705,6 +3720,134 @@
     },
     "pathFaqs": {
       "/tools/tenure-calculator": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3"
+      ]
+    }
+  },
+  "tableExtractor": {
+    "intro": "Extract tables from HWPX, HWP, DOCX and DOC documents into Excel, CSV or TSV in your browser with merged cells preserved.",
+    "title": "Table Extractor Usage Guide",
+    "description": "Extract tables from Hangul and Word documents into Excel, CSV or TSV with merged cells preserved inside your browser.",
+    "blocks": [
+      {
+        "title": "Moving document tables to Excel",
+        "paragraphs": [
+          "When a report or contract contains a table, reading its structure from the document is faster than copying cells one by one. This tool reads tables from HWPX, HWP, DOCX and DOC documents and exports them as Excel (.xlsx), CSV or TSV. Files are processed inside your browser and are not sent to a server.",
+          "PDF files are not read directly on this screen. When you choose a PDF, a notice offers to send it to the PDF table and OCR Excel converter so you can continue there."
+        ]
+      },
+      {
+        "title": "Table structure and merged cells",
+        "paragraphs": [
+          "Each table is read with its merged cells so you can keep the original merges or unmerge them and fill values. Nested tables can stay inside the outer cell or be split into separate tables, and legacy .doc files warn that merged cells are flattened on extraction.",
+          "Each document can be up to 50 MiB, with up to 200 tables and 200,000 cells in total. When a limit is reached, the remaining tables are skipped and the result screen lists what was left out and why."
+        ]
+      },
+      {
+        "title": "Choosing the export format",
+        "paragraphs": [
+          "Sheet layout can place one table per sheet or append tables into one sheet. Number conversion is off by default and keeps leading-zero codes, dates, hyphenated numbers and formula-like text as text even when enabled.",
+          "CSV and TSV exports can join cell line breaks with spaces or keep them, while Excel keeps cell line breaks and applies wrap text. After extraction you can send the result to Excel Cleaner to continue cleaning."
+        ]
+      },
+      {
+        "title": "Checking the extracted result",
+        "ordered": true,
+        "items": [
+          "Check the pages and headings with tables, then select Extract tables.",
+          "If any tables could not be imported, read the reason such as encryption, picture tables or tables inside text boxes and inspect the original.",
+          "Choose tables in the preview and export them as XLSX, CSV or TSV, or copy them to the clipboard.",
+          "Open the downloaded file in the spreadsheet program you actually use and check merged cells and formatting."
+        ]
+      }
+    ],
+    "faq": {
+      "faq_0": {
+        "q": "Which documents can I extract tables from?",
+        "a": "You can extract tables from HWPX, HWP, DOCX and DOC documents. PDF files are not read directly here and can be sent to the PDF table and OCR Excel converter."
+      },
+      "faq_1": {
+        "q": "Are merged cells preserved?",
+        "a": "Yes. You can keep the original merges or unmerge and fill values. Legacy .doc files are extracted with merged cells flattened and show a notice."
+      },
+      "faq_2": {
+        "q": "Are files or results sent to a server?",
+        "a": "No. Reading files, extracting tables and creating XLSX, CSV or TSV results happen in your browser without changing the original file."
+      },
+      "faq_3": {
+        "q": "What happens when a document has many tables?",
+        "a": "Up to 200 tables and 200,000 cells in total are processed. When a limit is exceeded, the remaining tables are skipped and the reasons are listed on the result screen."
+      }
+    },
+    "pathFaqs": {
+      "/tools/table-extractor": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3"
+      ]
+    }
+  },
+  "documentCompressor": {
+    "intro": "Recompress images inside DOCX, PPTX, XLSX, HWPX and PDF files while keeping their formats to reach a target size in your browser.",
+    "title": "Document Compressor Usage Guide",
+    "description": "Keep the document format, recompress inserted images and create a new copy that fits a target size.",
+    "blocks": [
+      {
+        "title": "Fitting an attachment size limit",
+        "paragraphs": [
+          "Use this tool when a report or presentation hits an attachment limit and you need to reduce it without editing the content again. After you add a file, it shows how much of the total size is taken by inserted images. Files stay in your browser and are not uploaded.",
+          "DOCX, PPTX, XLSX, HWPX and PDF are supported up to 100 MiB per file. Legacy .hwp, .doc, .ppt and .xls files are not supported; convert them to a current format in the HWP editor or Office editor and try again."
+        ]
+      },
+      {
+        "title": "Target size and compression stages",
+        "paragraphs": [
+          "Choose a target size from the 10 MB, 5 MB or 2 MB presets, or enter a custom value from 0.1 to 100 MB. Compression stops at the first stage that reaches the target, and small stamps or icons are preserved unchanged.",
+          "The format-preserving approach recompresses raster images inside the document. Items that cannot be reduced, such as vector images, charts, embedded objects and animated GIFs, are listed in the result with their sizes."
+        ]
+      },
+      {
+        "title": "File properties and keeping the original",
+        "paragraphs": [
+          "For PPTX, XLSX and PDF files you can optionally clear file properties, and separately choose whether to clear the author and last saved by fields. For a PDF with a digital signature, the page warns first that saving again invalidates the existing signature.",
+          "The original file is never changed; only a new copy is provided for download. For PDFs the page count and per-page text item counts are verified before and after compression, and download is blocked if self-verification fails."
+        ]
+      },
+      {
+        "title": "Checks after compression",
+        "ordered": true,
+        "items": [
+          "Check the size breakdown to see whether the image share makes the target realistic.",
+          "After compression, review whether the target was reached, the reduction percentage and the items that could not be reduced.",
+          "If a PDF misses the target, read the warning and decide whether to run image-based compression. That option does not preserve searchable text, links, forms or signatures.",
+          "Open the downloaded copy in the program you actually use and confirm that formatting and content stayed intact."
+        ]
+      }
+    ],
+    "faq": {
+      "faq_0": {
+        "q": "Which files can I compress?",
+        "a": "DOCX, PPTX, XLSX, HWPX and PDF files up to 100 MiB each are supported. Convert legacy .hwp, .doc, .ppt or .xls files to a current format first."
+      },
+      "faq_1": {
+        "q": "Can I clear file properties in PPTX, XLSX or PDF files?",
+        "a": "Yes. Select clear file properties for PPTX, XLSX or PDF files, and optionally choose whether to clear the author and last saved by fields as well."
+      },
+      "faq_2": {
+        "q": "Are files or results sent to a server?",
+        "a": "No. Analysis, compression and result self-verification run in your browser, and the original file is not changed."
+      },
+      "faq_3": {
+        "q": "What happens if the target size is not reached?",
+        "a": "The result is marked as below target with the items that could not be reduced and the reason. For PDFs you can review the warning and run image-based compression separately."
+      }
+    },
+    "pathFaqs": {
+      "/tools/document-compressor": [
         "faq_0",
         "faq_1",
         "faq_2",

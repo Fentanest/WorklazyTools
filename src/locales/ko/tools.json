@@ -195,16 +195,16 @@
       "synonyms": ["발송 전", "점검", "검수", "전임자", "인수인계", "전임자 파일", "옛 이름", "옛 날짜", "요일", "작성자", "메타데이터", "변경 추적", "메모", "hwpx", "hwp", "docx", "pre-send"]
     },
     "document-compare": {
-      "tagline": "워드·한글 문서의 변경 내용 확인",
+      "tagline": "워드·한글 문서의 변경 내용과 교차 비교",
       "title": "워드·한글 문서 비교",
       "shortTitle": "문서 비교",
-      "description": "DOCX·DOC 또는 HWP·HWPX 문서의 문단·표·서식 차이를 비교하고 변경된 내용을 쉽게 확인하세요.",
+      "description": "DOCX·DOC 또는 HWP·HWPX 문서의 문단·표·서식 차이를 비교하고 Word ↔ HWP/HWPX 교차 짝은 글자와 표 글자를 비교하세요.",
       "eyebrow": "문서 비교",
       "highlights": [
         "Word·HWP 통합",
+        "Word ↔ HWP 교차",
         "이동·분할 판정",
-        "Excel 보고서",
-        "다중 동시 비교"
+        "Excel 보고서"
       ],
       "synonyms": ["문서", "워드", "한글", "docx", "hwp", "diff", "diff checker"]
     },
@@ -471,6 +471,34 @@
         "미리보기 및 결과 보고서"
       ],
       "synonyms": ["워드 메일머지", "메일머지", "mail merge", "문서 일괄 생성", "양식 자동 채우기", "DOCX", "HWPX", "Word", "워드 온라인", "엑셀 온라인"]
+    },
+    "table-extractor": {
+      "tagline": "문서 표를 엑셀·CSV로 바로 추출",
+      "title": "표 엑셀 추출기",
+      "shortTitle": "표 추출",
+      "description": "HWPX·HWP·DOCX·DOC 문서의 표를 병합 구조까지 살려 엑셀(.xlsx)·CSV·TSV로 추출하세요.",
+      "eyebrow": "표 추출",
+      "highlights": [
+        "표 구조 추출",
+        "병합 셀 유지",
+        "XLSX·CSV·TSV",
+        "HWPX·HWP·DOCX·DOC"
+      ],
+      "synonyms": ["표 추출", "엑셀 추출", "문서 표", "hwp 표", "hwpx 표", "docx 표", "table extractor", "table to excel"]
+    },
+    "document-compressor": {
+      "tagline": "형식을 유지한 채 목표 용량에 맞추기",
+      "title": "문서 용량 줄이기",
+      "shortTitle": "문서 압축",
+      "description": "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞춥니다. PPTX·XLSX·PDF는 파일 속성 비우기를 선택할 수 있습니다.",
+      "eyebrow": "문서 압축",
+      "highlights": [
+        "형식 유지 압축",
+        "삽입 그림 재압축",
+        "목표 용량 프리셋",
+        "브라우저 내 처리"
+      ],
+      "synonyms": ["문서 압축", "용량 줄이기", "pdf 압축", "pptx 압축", "xlsx 압축", "hwpx 압축", "compress document", "reduce size"]
     },
     "market-calendar": {
       "tagline": "휴장일과 거래 시간을 한눈에",

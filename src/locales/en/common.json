@@ -201,7 +201,9 @@
         "video-studio": "Edit video",
         "folder-compare": "Compare folders · ZIPs",
         "document-markdown": "Document to Markdown",
-        "pre-send-check": "Pre-Send Document Check"
+        "pre-send-check": "Pre-Send Document Check",
+        "table-extractor": "Extract tables",
+        "document-compressor": "Reduce document size"
       },
       "hints": {
         "excel": "Add another spreadsheet to merge files.",
@@ -476,7 +478,9 @@
         "reportSend": "Report send",
         "revisionReply": "Revision reply",
         "monthlyRollup": "Monthly rollup",
-        "scanBundle": "Scan bundle"
+        "scanBundle": "Scan bundle",
+        "documentTableCleanup": "Document table cleanup",
+        "submissionSizeFit": "Submission size fit"
       }
     },
     "stepper": {

@@ -835,7 +835,7 @@ test("document comparison result pages render as ad-unavailable for both expired
     `,
     "src/features/document-compare/DocumentFieldNotes": `export function DocumentFieldNotes(){ return null; }`,
     "src/features/document-compare/documentChangeTargets": `export function collectDocumentChangeTargets(){ return []; }`,
-    "src/features/document-compare/documentFormat": `export async function isWordDocumentFile(){ return false; }`,
+    "src/features/document-compare/documentFormat": `export function familyByExtension(){ return null; } export async function getDocumentPairFamilies(){ return { beforeFamily: null, afterFamily: null }; } export async function isWordDocumentFile(){ return false; }`,
     "src/features/document-compare/filePairs": `export function documentFileKey(file){ return file.name; }`,
     "src/features/document-compare/pageView/changeTargets": `export function buildPageOverlayTargets(){ return []; }`,
     "src/features/document-compare/pageView/usePageViewSession": `export function usePageViewSession(){ return {}; }`,

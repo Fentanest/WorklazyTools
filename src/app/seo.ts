@@ -58,6 +58,8 @@ const socialImageSlugByPath: Record<string, string> = {
   "/tools/excel-compare": "excel-compare",
   "/tools/excel-cleaner": "excel-cleaner",
   "/tools/document-generator": "document-generator",
+  "/tools/table-extractor": "table-extractor",
+  "/tools/document-compressor": "document-compressor",
   "/tools/pre-send-check": "pre-send-check",
   "/tools/document-compare": "document-compare",
   "/tools/pdf-compare": "pdf-compare",
@@ -153,11 +155,11 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: { name: "문서 일괄 생성", featureList: ["워드·한글(HWPX) 일괄 생성", "DOCX·HWPX 템플릿 변수 매핑", "Excel·CSV·TSV 여러 파일", "시트·머리글 행 선택", "행별 순차 생성", "개별·ZIP·XLSX 보고서"] },
   },
   "/tools/document-compare": {
-    title: "워드·한글 문서 비교 - 수정 전후 차이 확인 | Worklazy Tools",
-    description: "DOCX·DOC 또는 HWP·HWPX 문서의 문단·표·서식 차이를 비교하고 변경된 내용을 쉽게 확인하세요.",
+    title: "워드·한글 문서 비교 - Word ↔ HWP 교차 비교·수정 전후 차이 | Worklazy Tools",
+    description: "DOCX·DOC 또는 HWP·HWPX 문서의 문단·표·서식 차이를 비교하고 Word ↔ HWP/HWPX 교차 짝은 글자와 표 글자만 비교합니다.",
     application: {
       name: "문서 비교",
-      featureList: ["DOCX·DOC Word 문서 비교", "HWP·HWPX 한글 문서 비교", "문단 이동·분할·병합 판정", "표 구조 변경 비교", "머리말·꼬리말·메모 비교", "Excel 비교 보고서", "DOCX 전용 Word 변경 추적"],
+      featureList: ["DOCX·DOC Word 문서 비교", "HWP·HWPX 한글 문서 비교", "Word ↔ HWP/HWPX 교차 비교", "문단 이동·분할·병합 판정", "표 구조 변경 비교", "머리말·꼬리말·메모 비교", "Excel 비교 보고서", "DOCX 전용 Word 변경 추적"],
     },
   },
   "/tools/pre-send-check": {
@@ -402,7 +404,9 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "pdf-editor": "PDF Editor - Reorder, Merge, Split & Convert | Worklazy Tools",
   "document-markdown": "Document to Markdown - MarkItDown | Worklazy Tools",
   "pdf-converter": "PDF Converter - Images and Documents | Worklazy Tools",
-  "document-compare": "Compare Word & HWP Documents - Track Changes | Worklazy Tools",
+  "document-compare": "Compare Word & HWP Documents - Cross-Format Text & Table Check | Worklazy Tools",
+  "table-extractor": "Table Extractor - Export HWPX, HWP, DOCX & DOC Tables to Excel | Worklazy Tools",
+  "document-compressor": "Reduce Document Size - DOCX, PPTX, XLSX, HWPX & PDF | Worklazy Tools",
   "pre-send-check": "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools",
   "pdf-compare": "Compare PDF Files - Check Visual & Text Differences | Worklazy Tools",
   "hwp-editor": "HWP Viewer & Editor - Open and Edit HWP/HWPX Online | Worklazy Tools",
@@ -465,6 +469,31 @@ const englishPageSeo: Record<string, SeoDefinition> = {
   "/licenses": { title: "Licenses & Third-Party Notices | Worklazy Tools", description: "Review Worklazy Tools copyright terms and licenses for rhwp, ffmpeg.wasm and other open-source components." },
 };
 
+seoByPath["/tools/table-extractor"] = {
+  title: "표 엑셀 추출기 - HWPX·HWP·DOCX·DOC 표를 Excel로 | Worklazy Tools",
+  description: "HWPX·HWP·DOCX·DOC 문서의 표를 병합 셀 구조까지 살려 엑셀(.xlsx)·CSV·TSV로 추출하세요. 표 추출은 브라우저 안에서 처리합니다.",
+  application: { name: "표 엑셀 추출기", featureList: ["HWPX·HWP·DOCX·DOC 표 추출", "병합 셀 유지", "표별 시트·시트 이어붙이기", "XLSX·CSV·TSV 내보내기", "문서 암호 입력"] },
+};
+seoByPath["/tools/document-compressor"] = {
+  title: "문서 용량 줄이기 - DOCX·PPTX·XLSX·HWPX·PDF 압축 | Worklazy Tools",
+  description: "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞추세요. PPTX·XLSX·PDF는 파일 속성 비우기를 선택할 수 있습니다.",
+  application: { name: "문서 용량 줄이기", featureList: ["형식 유지 압축", "삽입 그림 재압축", "목표 용량 프리셋·직접 입력", "압축 전후 자가검증", "브라우저 내 처리"] },
+};
+englishPageSeo["/tools/document-compare"] = {
+  title: "Compare Word & HWP Documents - Cross-Format Text & Table Check | Worklazy Tools",
+  description: "Compare DOCX, DOC, HWP and HWPX documents before and after a revision. Word ↔ HWP/HWPX cross pairs compare body text and table text.",
+  application: { name: "Document Compare", featureList: ["DOCX and DOC Word comparison", "HWP and HWPX Hangul comparison", "Word ↔ HWP/HWPX cross comparison", "Moves, paragraph splits and merges", "Table structure changes", "Headers, footers and comments", "Excel comparison report", "Word tracked changes for DOCX pairs"] },
+};
+englishPageSeo["/tools/table-extractor"] = {
+  title: "Table Extractor - Export HWPX, HWP, DOCX & DOC Tables to Excel | Worklazy Tools",
+  description: "Extract tables from HWPX, HWP, DOCX and DOC files into Excel (.xlsx), CSV or TSV with merged cells preserved, all in your browser.",
+  application: { name: "Table Extractor", featureList: ["HWPX, HWP, DOCX and DOC tables", "Merged cells preserved", "Sheet per table or combined sheet", "XLSX, CSV and TSV export", "Document password input"] },
+};
+englishPageSeo["/tools/document-compressor"] = {
+  title: "Reduce Document Size - DOCX, PPTX, XLSX, HWPX & PDF | Worklazy Tools",
+  description: "Recompress images inside DOCX, PPTX, XLSX, HWPX and PDF files while keeping their formats to reach a target size. For PPTX, XLSX and PDF, you can optionally clear file properties.",
+  application: { name: "Reduce Document Size", featureList: ["Format-preserving compression", "Image recompression", "Target size presets and custom input", "Pre-download verification", "Local browser processing"] },
+};
 seoByPath["/tools/document-markdown"] = {
   title: "워드·엑셀·PPT·PDF를 마크다운(Markdown)으로 변환 | Worklazy Tools",
   description: "DOCX·XLS·XLSX·PPTX와 글자를 선택할 수 있는 PDF에서 제목·문단·표를 Markdown으로 저장하세요. 스캔 PDF OCR과 HWP 입력은 지원하지 않습니다.",
@@ -515,6 +544,8 @@ export const toolSlugByPath: Record<string, ToolSlug> = {
   "/tools/payroll-calculator": "payroll-calculator", "/tools/image-privacy": "image-privacy", "/tools/security-tools": "security-tools",
   "/tools/qr-studio": "qr-studio", "/tools/data-converter": "data-converter", "/tools/document-generator": "document-generator", "/tools/document-redactor": "document-redactor",
   "/tools/pre-send-check": "pre-send-check",
+  "/tools/table-extractor": "table-extractor",
+  "/tools/document-compressor": "document-compressor",
 };
 
 export function getSeoDefinition(language: AppLanguage, pathname: string): SeoDefinition {

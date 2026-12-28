@@ -53,7 +53,7 @@ export const availableToolRoutes = Object.freeze(catalogArray.elements
 export const expectedToolIds = Object.freeze([
   "foliotrace", "market-calendar", "product-banner",
   "image-compare", "folder-compare",
-  "excel-merger", "excel-compare", "excel-cleaner", "document-generator", "pdf-editor", "pdf-converter", "document-markdown", "document-compare", "pre-send-check", "pdf-compare",
+  "excel-merger", "excel-compare", "excel-cleaner", "table-extractor", "document-generator", "pdf-editor", "pdf-converter", "document-markdown", "document-compare", "pre-send-check", "document-compressor", "pdf-compare",
   "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio", "image-studio",
   "text-compare", "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "tenure-calculator",
   "document-redactor", "payroll-calculator", "image-privacy", "security-tools", "qr-studio", "data-converter",

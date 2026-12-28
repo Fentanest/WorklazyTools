@@ -166,7 +166,9 @@ export const toolToGuideKey: Record<string, string> = {
   "qr-studio": "qr",
   "data-converter": "converter",
   "document-redactor": "documentRedactor",
-  "document-generator": "documentGenerator"
+  "document-generator": "documentGenerator",
+  "table-extractor": "tableExtractor",
+  "document-compressor": "documentCompressor"
 };
 
 export function getGuideKeyForPath(slug: string, path: string): string {

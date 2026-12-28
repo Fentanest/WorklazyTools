@@ -32,6 +32,8 @@ const PROFILE_FIELD_MAX = WORK_DESK_LIMITS.profileFieldMaxLength;
 
 const DEFAULT_TOOL_IDS: ReadonlySet<string> = new Set([
   ...tools.map(tool => tool.id),
+  "table-extractor",
+  "document-compressor",
   "pre-send-check",
   "video-studio",
 ]);

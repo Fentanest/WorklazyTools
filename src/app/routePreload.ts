@@ -26,5 +26,7 @@ export async function preloadReceiver(receiverId: ReceiverId): Promise<void> {
     case "folder-compare": await import("../features/folder-compare/FolderComparePage"); break;
     case "pre-send-check": await import("../features/pre-send-check/PreSendCheckPage"); break;
     case "document-markdown": await import("../features/document-markdown/DocumentMarkdownPage"); break;
+    case "table-extractor": await import("../features/table-extractor/TableExtractorPage"); break;
+    case "document-compressor": await import("../features/document-compressor/DocumentCompressorPage"); break;
   }
 }

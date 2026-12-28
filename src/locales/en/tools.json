@@ -195,16 +195,16 @@
       "synonyms": ["pre-send", "preflight", "document inspector", "metadata", "tracked changes", "hwpx", "hwp", "docx", "proofread dates", "predecessor", "old names"]
     },
     "document-compare": {
-      "tagline": "Find changes in Word and Hangul documents",
+      "tagline": "Find changes and cross-format differences in Word and Hangul documents",
       "title": "Compare Word and HWP Documents",
       "shortTitle": "Document Compare",
-      "description": "Compare DOCX, DOC, HWP, or HWPX documents to easily identify differences in paragraphs, tables, and formatting.",
+      "description": "Compare DOCX, DOC, HWP, or HWPX documents for differences in paragraphs, tables, and formatting. Word ↔ HWP/HWPX cross pairs compare body text and table text.",
       "eyebrow": "DOCUMENT COMPARISON",
       "highlights": [
         "Word & HWP together",
+        "Word ↔ HWP cross pairs",
         "Moves & paragraph splits",
-        "Excel report",
-        "Multiple comparisons"
+        "Excel report"
       ],
       "synonyms": ["docx", "hwp", "diff", "diff checker"]
     },
@@ -461,6 +461,34 @@
         "Sample and result reports"
       ],
       "synonyms": ["mail merge", "DOCX", "HWPX", "Word"]
+    },
+    "table-extractor": {
+      "tagline": "Extract document tables to Excel or CSV",
+      "title": "Table Extractor",
+      "shortTitle": "Table Extract",
+      "description": "Extract tables from HWPX, HWP, DOCX and DOC documents into Excel (.xlsx), CSV or TSV with merged cells preserved.",
+      "eyebrow": "TABLE EXTRACTOR",
+      "highlights": [
+        "Extract table structure",
+        "Keep merged cells",
+        "XLSX, CSV & TSV",
+        "HWPX, HWP, DOCX & DOC"
+      ],
+      "synonyms": ["table extractor", "table to excel", "extract tables", "hwp table", "hwpx table", "docx table"]
+    },
+    "document-compressor": {
+      "tagline": "Reach a target size while keeping the file format",
+      "title": "Reduce Document Size",
+      "shortTitle": "Document Compressor",
+      "description": "Recompress images in DOCX, PPTX, XLSX, HWPX and PDF files while keeping their formats to reach a target size. For PPTX, XLSX and PDF, you can optionally clear file properties.",
+      "eyebrow": "DOCUMENT COMPRESSOR",
+      "highlights": [
+        "Keep the file format",
+        "Recompress images",
+        "Target size presets",
+        "Local browser processing"
+      ],
+      "synonyms": ["document compressor", "reduce document size", "compress pdf", "compress pptx", "compress xlsx", "compress hwpx", "document size"]
     },
     "market-calendar": {
       "tagline": "Check market holidays and trading hours",

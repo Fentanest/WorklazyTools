@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isToolPublished } from "./publicService.ts";
 import { stripSiteBasePath } from "./siteBasePath.ts";
 import { WORK_DESK_LIMITS, WORK_DESK_SESSION_KEYS } from "./workDeskTypes.ts";
 import type {
@@ -62,12 +63,36 @@ export const BUILT_IN_ROUTINES: readonly RoutineDefinition[] = [
       { toolId: "pdf-editor", entryPath: "/tools/pdf-editor/watermark", receiverId: "pdf-finish", autoHandoff: true },
     ],
   },
+  {
+    id: "document-table-cleanup",
+    name: "Document table cleanup",
+    nameKey: "workdesk.routines.builtIn.documentTableCleanup",
+    builtIn: true,
+    steps: [
+      { toolId: "table-extractor", entryPath: "/tools/table-extractor", receiverId: "table-extractor", autoHandoff: true },
+      { toolId: "excel-cleaner", entryPath: "/tools/excel-cleaner", receiverId: "excel-cleaner", autoHandoff: true },
+    ],
+  },
+  {
+    id: "submission-size-fit",
+    name: "Submission size fit",
+    nameKey: "workdesk.routines.builtIn.submissionSizeFit",
+    builtIn: true,
+    steps: [
+      { toolId: "pre-send-check", entryPath: "/tools/pre-send-check", receiverId: "pre-send-check", autoHandoff: true },
+      { toolId: "document-compressor", entryPath: "/tools/document-compressor", receiverId: "document-compressor", autoHandoff: true },
+    ],
+  },
 ];
+
+export function isRoutinePublished(routine: RoutineDefinition): boolean {
+  return routine.steps.every(step => isToolPublished(step.toolId));
+}
 
 export function getAllRoutines(
   customRoutines: readonly RoutineDefinition[] = workDeskStore.getSnapshot().customRoutines,
 ): RoutineDefinition[] {
-  return [...BUILT_IN_ROUTINES, ...customRoutines];
+  return [...BUILT_IN_ROUTINES, ...customRoutines].filter(isRoutinePublished);
 }
 
 export function findRoutineById(

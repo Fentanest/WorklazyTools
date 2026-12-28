@@ -3,6 +3,27 @@
     {
       "date": "2026-12-28",
       "category": "new",
+      "title": "Table Extractor released",
+      "summary": "Added a tool that extracts tables from HWPX, HWP, DOCX and DOC documents into Excel (.xlsx), CSV or TSV with merged cells preserved. PDF files can be sent on to the PDF table and OCR Excel converter.",
+      "toolPath": "/tools/table-extractor"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "new",
+      "title": "Document size reducer released",
+      "summary": "Added a tool that recompresses inserted images in DOCX, PPTX, XLSX, HWPX and PDF files while keeping their formats to reach a target size. PPTX, XLSX and PDF can optionally clear file properties, and PDFs are verified for text and page count before download.",
+      "toolPath": "/tools/document-compressor"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Cross-format Word ↔ HWP comparison in Document Compare",
+      "summary": "Pair Word (DOCX or DOC) with Hangul (HWP or HWPX) documents to compare body text and table text. Same-family pairs keep formatting, tracked changes and Original Page View support.",
+      "toolPath": "/tools/document-compare"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "new",
       "title": "Tenure Calculator released",
       "summary": "Combine career periods without double counting and apply recognition rates and excluded periods to get total tenure and recognized days. Supports Korean resume, English resume and TSV copy with handoff to the severance and leave calculators.",
       "toolPath": "/tools/tenure-calculator"

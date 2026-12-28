@@ -19,6 +19,8 @@ const tools = [
   tool("excel-merger", "#22a65a", "문서·스프레드시트", "Excel 병합기", "여러 파일 · 시트별 · 세로 · 가로 병합", "Documents & spreadsheets", "Excel Merger", "Combine files · sheets · rows · columns"),
   tool("excel-compare", "#22a65a", "스프레드시트 비교", "Excel 파일 비교", "위치 · 키 · 회계 대사 · 쌍별 보고서", "Spreadsheet comparison", "Excel Compare", "Position · keys · reconciliation · reports"),
   tool("excel-cleaner", "#22a65a", "스프레드시트 정리", "엑셀 데이터 정리", "중복 제거 · 공백 정리 · 전화·사업자번호 · 31종", "Spreadsheet cleanup", "Excel Data Cleaner", "Duplicates · trim spaces · phone & IDs · 31 rules"),
+  tool("table-extractor", "#22a65a", "스프레드시트", "표 엑셀 추출기", "HWPX·HWP·DOCX·DOC · 병합 셀 유지 · XLSX·CSV", "Spreadsheets", "Table to Excel", "HWPX · HWP · DOCX · DOC · merged cells · XLSX & CSV"),
+  tool("document-compressor", "#0879d9", "문서·PDF", "문서 용량 줄이기", "형식 유지 · 삽입 그림 재압축 · 목표 용량", "Documents & PDF", "Reduce Document Size", "Keep format · recompress images · target size"),
   tool("document-generator", "#0879d9", "문서 자동 작성", "DOCX 문서 일괄 생성", "DOCX 양식 · Excel·CSV · 행별 문서", "Document automation", "Bulk DOCX Generator", "DOCX template · Excel & CSV · row documents"),
   tool("document-compare", "#0879d9", "문서 비교", "Word·HWP 문서 비교", "DOCX·DOC · HWP·HWPX · 이동·분할 판정", "Document comparison", "Document Compare", "DOCX & DOC · HWP & HWPX · move detection"),
   tool("pre-send-check", "#0879d9", "문서 점검", "발송 전 문서 점검", "옛 이름·날짜·숨은 정보, 보내기 전에 찾기", "Document check", "Pre-Send Document Check", "Flag old names, dates & hidden info"),

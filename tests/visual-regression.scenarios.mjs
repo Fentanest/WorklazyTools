@@ -60,6 +60,7 @@ const migratedToolIds = new Set([
   "tenure-calculator",
   "payroll-calculator",
   "security-tools",
+  "table-extractor",
   "image-privacy",
   "text-tools",
   "data-converter",
@@ -67,6 +68,7 @@ const migratedToolIds = new Set([
   "hwp-editor",
   "office-editor",
   "document-compare",
+  "document-compressor",
   "pre-send-check",
   "pdf-compare",
   "excel-cleaner",
@@ -955,6 +957,8 @@ export const interactionNotApplicableReasons = Object.freeze({
   "document-generator": "Its multi-file DOCX/XLSX generation states use the dedicated synthetic U7 UI harness because the generic visual fixture DSL cannot express the paired template and data inputs.",
   "pdf-compare": "Its paired PDF run, mapping, preview, cancellation, rerun, replacement, and report states use the dedicated synthetic U8 UI harness because the generic visual fixture DSL cannot express two related file inputs and output reopening.",
   "pre-send-check": "Its document inspection, finding, gate, and patch states require generated HWPX/DOCX fixtures and worker runs; they are covered by the dedicated pre-send-check smoke harness rather than the generic empty-route visual fixture.",
+  "table-extractor": "Its extraction and export states require generated HWPX/HWP/DOCX/DOC fixtures and worker runs; the initial and mobile-bottom surfaces cover its static layout here.",
+  "document-compressor": "Its analysis and compression states require generated document archives and worker runs; the initial and mobile-bottom surfaces cover its static layout here.",
 });
 
 const QA_STATE_TYPES = new Set(["initial", "bottom", "interaction"]);

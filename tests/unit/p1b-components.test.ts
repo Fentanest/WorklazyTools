@@ -18,6 +18,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "audio-studio/AudioStudioPage.tsx",
     "data-converter/DataConverterPage.tsx",
     "document-compare/DocumentComparePage.tsx",
+    "document-compressor/DocumentCompressorPage.tsx",
     "document-generator/DocumentGeneratorPage.tsx",
     "document-markdown/DocumentMarkdownPage.tsx",
     "document-redactor/DocumentRedactorFallback.tsx",
@@ -41,6 +42,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "product-banner/ProductBannerPage.tsx",
     "qr-studio/QrStudioPage.tsx",
     "security-tools/SecurityToolsPage.tsx",
+    "table-extractor/TableExtractorPage.tsx",
     "tenure-calculator/TenureCalculatorPage.tsx",
     "text-compare/TextComparePage.tsx",
     "text-formatter/TextFormatterPage.tsx",
@@ -65,7 +67,7 @@ test("OperationProgress keeps W-D stage rows, active spinner, percentages, and p
   const progressSource = read("src/components/ui/progress.tsx");
   const consumers = componentFiles.filter((entry) => read(path.join("src/features", entry)).includes("<OperationProgress"));
 
-  assert.equal(consumers.length, 19);
+  assert.equal(consumers.length, 21);
   assert.match(source, /entry\.id === activeLogId \|\| Boolean\(entry\.stageKey && entry\.stageKey === activeStageKey\)/);
   assert.match(source, /isCurrent && status === "running" \? LoaderCircle : Circle/);
   assert.match(source, /className=\{isCurrent && status === "running" \? "animate-spin" : ""\}/);

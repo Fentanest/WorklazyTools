@@ -11,10 +11,13 @@ import { ToolIntro } from "../../components/ToolIntro";
 import { FileDropZone, FileList, PageHeader, PrimaryButton, formatBytes } from "../../components/ui";
 import { Button } from "../../components/ui/button";
 import { UtilityField, UtilityInput, UtilityNotice, UtilityPage, UtilitySectionCard } from "../../components/UtilitySurface";
+import { acceptsFile } from "../../app/fileAccepts";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { workDeskStore } from "../../app/workDeskStore";
 import type { RetentionNextTarget } from "../../app/workDeskTypes";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
+import { useTranslation } from "react-i18next";
 import { featureMessage } from "../../i18n/featureMessages";
 import { localizedPath } from "../../i18n/languages";
 import { useAppLanguage } from "../../i18n/routing";
@@ -95,6 +98,7 @@ function hiddenCountsText(format: DocumentCompressorFormat, counts: { notesSlide
 
 export function DocumentCompressorPage() {
   const language = useAppLanguage();
+  const { t: ht } = useTranslation("common");
   const L = (ko: string, en: string) => language === "en" ? en : ko;
   const sender = useMemoryHandoff();
   const operation = useOperationProgress();
@@ -262,6 +266,30 @@ export function DocumentCompressorPage() {
     setError("");
     setLegacy(null);
   }
+
+  const handoffEpoch = useRef(0);
+  const handoff = useHandoffReceiver("document-compressor", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffEpoch.current++;
+      resetFile();
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const incoming = entry.files[0];
+      if (entry.files.length !== 1 || !acceptsFile("document-compressor", incoming)) {
+        return { status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "inspection" })) };
+      }
+      try {
+        await loadIncomingFile(incoming);
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        return { status: "accepted", accepted: [incoming], rejected: [] };
+      } catch {
+        if (context.signal.aborted || epoch !== handoffEpoch.current) return { status: "cancelled", accepted: [], rejected: [] };
+        return { status: "rejected", accepted: [], rejected: [{ file: incoming, reasonCode: "read" }] };
+      }
+    },
+  });
 
   const targetMb = targetPreset === "custom" ? Number(customTargetMb) : Number(targetPreset);
   const targetValid = Number.isFinite(targetMb) && targetMb >= MIN_TARGET_MB && targetMb <= MAX_TARGET_MB;
@@ -451,6 +479,17 @@ export function DocumentCompressorPage() {
 
   return (
     <UtilityPage toolId="document-compressor">
+      {(handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0)) && <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
+        <p>{ht(handoff.recoveryFiles.length ? "handoff.partial" : "handoff.notReceived", { count: handoff.recoveryFiles.length })}</p>
+        <ul className="max-w-full break-all">{handoff.recoveryFiles.map((incoming, index) => <li key={index}>{incoming.name}</li>)}</ul>
+        <div className="flex flex-wrap gap-2">
+          {!!handoff.recoveryFiles.length && <Button variant="outline" onClick={() => {
+            for (const incoming of handoff.recoveryFiles) { const url = URL.createObjectURL(incoming); const a = document.createElement("a"); a.href = url; a.download = incoming.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+            handoff.dismiss();
+          }}>{ht("handoff.downloadReceived")}</Button>}
+          <Button variant="ghost" onClick={handoff.dismiss}>{ht("handoff.close")}</Button>
+        </div>
+      </UtilityNotice>}
       <PageHeader
         intro={<ToolIntro toolId="document-compressor" guideSlug="documentCompressor" />}
         eyebrow="DOCUMENT COMPRESSOR"

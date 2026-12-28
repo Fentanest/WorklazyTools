@@ -15,14 +15,14 @@ const file = (extension: string, body = "synthetic") => new File([body], `fixtur
 const receivers = async (files: File[]) => (await intakeFiles(files)).groups[0]?.candidates.map(item => item.receiverId) ?? [];
 test("(a)(b) complete rule rows: candidates belong to receiver table and every file satisfies its accept", async () => {
   const rows: [File[], string[]][] = [
-    [[file("xlsx")], ["excel-cleaner", "office"]],
+    [[file("xlsx")], ["excel-cleaner", "office", "document-compressor"]],
     [[file("xlsm")], ["excel-cleaner"]], [[file("xlsb")], ["excel-cleaner"]],
     [[file("xls")], ["excel-cleaner", "office"]], [[file("csv")], ["excel-cleaner", "excel-merger"]],
     [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner"]],
     [[file("docx"),file("csv")], ["document-generator"]],
-    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
+    [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown", "document-compressor"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "image-privacy", "image-batch"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
-    ...[["docx", ["office", "pre-send-check"]], ["doc", ["office", "pre-send-check"]], ...["odt","pptx","ppt","odp","ods"].map(ext => [ext, ["office"]])].map(([ext, expected]) => [[file(ext as string)], expected as string[]] as [File[], string[]]),
+    ...[["docx", ["office", "pre-send-check", "table-extractor", "document-compressor"]], ["doc", ["office", "pre-send-check", "table-extractor"]], ["pptx", ["office", "document-compressor"]], ...["odt","ppt","odp","ods"].map(ext => [ext, ["office"]])].map(([ext, expected]) => [[file(ext as string)], expected as string[]] as [File[], string[]]),
   ];
   for (const [files, expected] of rows) {
     const result = await intakeFiles(files); assert.deepEqual(result.groups[0].candidates.filter(item => !(item.receiverId in isolatedFileAccepts)).map(item => item.receiverId), expected);
@@ -55,7 +55,7 @@ test("(c) count boundaries 0/1/2/49/50/51 and template+49/50 data; never truncat
   assert.ok(!(await receivers([file("docx"),file("docx"),file("xlsx")])).includes("document-generator"));
 });
 test("(c) case, WebP, extensionless magic: WAV/ZIP/CFB stay other; only no-extension reads 12 bytes", async () => {
-  assert.deepEqual(await receivers([file("XLSX")]),["excel-cleaner","office","document-to-pdf"]);
+  assert.deepEqual(await receivers([file("XLSX")]),["excel-cleaner","office","document-compressor","document-to-pdf"]);
   for (const [body, kind, suffix] of [["%PDF-test","pdf","pdf"],["RIFF0000WEBP","image","webp"],["RIFF0000WAVE","other", ""],["PK\x03\x04","other", ""],["other","other", ""]]) {
     const result = await classifyFile(new File([body],"no-extension")); assert.equal(result.kind,kind);
     if(suffix) assert.ok(result.file.name.endsWith(`.${suffix}`));
@@ -121,7 +121,7 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
   assert.deepEqual((await intakeFiles([file("zip")])).groups[0].candidates, []);
   const pdf = await intakeFiles([file("pdf")]);
   assert.deepEqual(pdf.groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
-    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown"]);
+    ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown", "document-compressor"]);
   assert.equal(pdf.groups[0].candidates.some(item => item.receiverId === "document-markdown"), true);
   assert.ok(pdf.groups[0].candidates.some(item => item.receiverId === "document-redactor"));
   assert.deepEqual((await intakeFiles([file("pdf"), file("pdf")])).groups[0].candidates.filter(item => item.receiverId !== "document-redactor").map(item => item.receiverId),
@@ -202,7 +202,8 @@ test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/c
     const input = file(ext);
     const result = await intakeFiles([input]);
     assert.equal(result.groups[0].kind, "office");
-    const expected = ["hwp-editor", ...(ext.toLowerCase() === "hml" ? [] : ["pre-send-check", "document-markdown", "document-to-pdf"])];
+    const lowerExt = ext.toLowerCase();
+    const expected = ["hwp-editor", ...(lowerExt === "hml" ? [] : ["pre-send-check", "document-markdown", "table-extractor", ...(lowerExt === "hwpx" ? ["document-compressor"] : []), "document-to-pdf"])];
     assert.deepEqual(result.groups[0].candidates.map(item => item.receiverId), expected);
     assert.equal(acceptsFile("document-markdown", input), ext.toLowerCase() !== "hml");
     for (const candidate of result.groups[0].candidates) assert.deepEqual(candidate.files, [input]);
@@ -231,6 +232,18 @@ test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/c
   assert.deepEqual(preSendPair.roles, ["before", "after"]);
 });
 
+test("Word and HWP cross pairs propose document-compare with before and after roles", async () => {
+  for (const [word, hwp] of [["docx", "hwp"], ["doc", "hwpx"], ["hwpx", "docx"], ["doc", "hwp"]] as const) {
+    const files = [file(word), file(hwp)];
+    const result = await intakeFiles(files);
+    const candidate = result.groups[0].candidates.find(item => item.receiverId === "document-compare");
+    assert.ok(candidate, `${word} + ${hwp} must offer document-compare`);
+    assert.deepEqual(candidate.files, files);
+    assert.deepEqual(candidate.roles, ["before", "after"]);
+    assert.equal(candidate.entryPath, "/tools/document-compare");
+  }
+});
+
 test("HWPX templates pair with spreadsheet data for document-generator mailmerge intake", async () => {
   for (const dataExt of ["xlsx", "csv"]) {
     const result = await intakeFiles([file("hwpx"), file(dataExt)]);
@@ -243,7 +256,7 @@ test("HWPX templates pair with spreadsheet data for document-generator mailmerge
   }
   assert.equal(acceptsFile("document-generator", file("hwpx")), true);
   const single = await intakeFiles([file("hwpx")]);
-  assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["hwp-editor", "pre-send-check", "document-markdown", "document-to-pdf"]);
+  assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["hwp-editor", "pre-send-check", "document-markdown", "table-extractor", "document-compressor", "document-to-pdf"]);
   const twoTemplates = await intakeFiles([file("hwpx"), file("docx"), file("xlsx")]);
   assert.ok(!twoTemplates.groups.some(group => group.kind === "mailmerge"));
 });
