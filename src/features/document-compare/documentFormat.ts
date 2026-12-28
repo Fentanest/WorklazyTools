@@ -1,5 +1,6 @@
 export type DocumentFormat = "docx" | "doc" | "hwp" | "hwpx" | "encrypted-office" | "unknown";
-export type DocumentFamily = "word" | "hwp";
+export type SingleDocumentFamily = "word" | "hwp";
+export type DocumentFamily = SingleDocumentFamily | "cross";
 
 const CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const ZIP_SIGNATURES = [[0x50, 0x4b, 0x03, 0x04], [0x50, 0x4b, 0x05, 0x06], [0x50, 0x4b, 0x07, 0x08]];
@@ -19,21 +20,43 @@ export function sniffDocumentFormat(buffer: ArrayBuffer): DocumentFormat {
   return "unknown";
 }
 
-export function documentFamily(format: DocumentFormat): DocumentFamily | null {
+export function documentFamily(format: DocumentFormat): SingleDocumentFamily | null {
   if (format === "doc" || format === "docx") return "word";
   if (format === "hwp" || format === "hwpx") return "hwp";
   return null;
 }
 
-export async function isWordDocumentFile(file: File): Promise<boolean> {
+export function familyByExtension(name: string): SingleDocumentFamily | null {
+  if (/\.(?:docx|doc)$/i.test(name)) return "word";
+  if (/\.(?:hwp|hwpx)$/i.test(name)) return "hwp";
+  return null;
+}
+
+export async function getDocumentFileFamily(file: File): Promise<SingleDocumentFamily | null> {
   try {
-    const format = sniffDocumentFormat(await file.arrayBuffer());
-    if (format === "docx" || format === "doc") return true;
-    if (format === "hwp" || format === "hwpx") return false;
+    const family = documentFamily(sniffDocumentFormat(await file.arrayBuffer()));
+    if (family) return family;
   } catch {
     // Fall back to the file extension when bytes cannot be inspected.
   }
-  return /\.(?:docx|doc)$/i.test(file.name);
+  return familyByExtension(file.name);
+}
+
+export async function getDocumentPairFamilies(beforeFile: File, afterFile: File) {
+  const [beforeFamily, afterFamily] = await Promise.all([
+    getDocumentFileFamily(beforeFile),
+    getDocumentFileFamily(afterFile),
+  ]);
+  return { beforeFamily, afterFamily };
+}
+
+export async function isSameDocumentFamilyPair(beforeFile: File, afterFile: File): Promise<boolean> {
+  const { beforeFamily, afterFamily } = await getDocumentPairFamilies(beforeFile, afterFile);
+  return Boolean(beforeFamily && afterFamily && beforeFamily === afterFamily);
+}
+
+export async function isWordDocumentFile(file: File): Promise<boolean> {
+  return (await getDocumentFileFamily(file)) === "word";
 }
 
 export interface DocumentPairFormat {
@@ -61,9 +84,7 @@ export function validateDocumentPairFormats(
       : "파일의 실제 형식을 확인할 수 없습니다. 올바른 DOCX, DOC, HWP 또는 HWPX 파일을 추가해 주세요.");
   }
   if (beforeFamily !== afterFamily) {
-    throw new Error(language === "en"
-      ? "Word and HWP documents cannot be compared with each other. Pair DOCX/DOC with Word files and HWP/HWPX with HWP files."
-      : "Word 문서와 HWP 문서는 서로 비교할 수 없습니다. DOCX·DOC는 Word 문서끼리, HWP·HWPX는 HWP 문서끼리 짝지어 주세요.");
+    return { before, after, family: "cross", trackedDocxEligible: false };
   }
   return {
     before,

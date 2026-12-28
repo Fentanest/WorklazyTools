@@ -5,6 +5,7 @@ import rhwpWasmUrl from "@rhwp/core/rhwp_bg.wasm?url";
 import { stirlingPageFit } from "./stirlingPageFit";
 import { buildStirlingSlide, type PageData, type SlideShape } from "./stirlingLayout";
 import { readStirlingPages } from "./stirlingPdfAdapter";
+import { createRhwpInitializer } from "../../utils/rhwpInit.ts";
 
 type ImagePage = { sourceIndex: number; blob: Blob; width: number; height: number };
 type Request = { id: number; format: "pptx" | "hwpx"; name: string; language: "ko" | "en";
@@ -75,10 +76,9 @@ async function addShape(slide: ReturnType<PptxGenJS["addSlide"]>, shape: SlideSh
   }
 }
 
-let rhwpReady: Promise<unknown> | undefined;
+const ensureRhwp = createRhwpInitializer(() => initRhwp({ module_or_path: rhwpWasmUrl }));
 async function writeHwpx(request: Request): Promise<ArrayBuffer> {
-  rhwpReady ??= initRhwp({ module_or_path: rhwpWasmUrl });
-  await rhwpReady;
+  await ensureRhwp();
   const hwp = HwpDocument.createEmpty();
   try {
     const blank = JSON.parse(hwp.createBlankDocument());

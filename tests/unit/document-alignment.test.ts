@@ -186,7 +186,7 @@ test("document formats are detected from content instead of file extensions", ()
   assert.equal(sniffDocumentFormat(compound("FileHeader")), "hwp");
 });
 
-test("pair validation allows same-family mixes and blocks Word-to-HWP pairs", () => {
+test("pair validation allows same-family mixes and cross Word-to-HWP pairs", () => {
   assert.deepEqual(validateDocumentPairFormats("doc", "docx", "ko"), {
     before: "doc",
     after: "docx",
@@ -199,5 +199,10 @@ test("pair validation allows same-family mixes and blocks Word-to-HWP pairs", ()
     family: "hwp",
     trackedDocxEligible: false,
   });
-  assert.throws(() => validateDocumentPairFormats("docx", "hwp", "ko"), /서로 비교할 수 없습니다/);
+  assert.deepEqual(validateDocumentPairFormats("docx", "hwp", "ko"), {
+    before: "docx",
+    after: "hwp",
+    family: "cross",
+    trackedDocxEligible: false,
+  });
 });

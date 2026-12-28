@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { AppLanguage } from "../../../i18n/languages";
-import { sniffDocumentFormat } from "../documentFormat";
+import { documentFamily, sniffDocumentFormat } from "../documentFormat";
 import { openHwpPageView } from "../../hwp-compare/hwpPageViewClient";
 import type {
   PageNumberMap,
@@ -121,9 +121,16 @@ export function usePageViewSession({
 
     void (async () => {
       try {
-        const buffer = await beforeFile.arrayBuffer();
+        const [beforeBuffer, afterBuffer] = await Promise.all([beforeFile.arrayBuffer(), afterFile.arrayBuffer()]);
         if (!active || controller.signal.aborted) return;
-        const format = sniffDocumentFormat(buffer);
+        const format = sniffDocumentFormat(beforeBuffer);
+        const beforeFamily = documentFamily(format);
+        const afterFamily = documentFamily(sniffDocumentFormat(afterBuffer));
+        if (!beforeFamily || !afterFamily || beforeFamily !== afterFamily) {
+          throw new Error(language === "en"
+            ? "Original Page View is unavailable for this document combination. Use Table view instead."
+            : "이 문서 조합에서는 원본 쪽 보기를 제공하지 않습니다. 표 보기를 이용해 주세요.");
+        }
 
         let loaded: PageViewDocumentData;
         if (format === "hwp" || format === "hwpx") {

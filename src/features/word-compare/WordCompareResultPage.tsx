@@ -5,7 +5,7 @@ import type { RetentionNextTarget } from "../../app/workDeskTypes";
 import { useTranslation } from "react-i18next";
 import { DocumentFieldNotes } from "../document-compare/DocumentFieldNotes";
 import { collectDocumentChangeTargets } from "../document-compare/documentChangeTargets";
-import { isWordDocumentFile } from "../document-compare/documentFormat";
+import { familyByExtension, getDocumentPairFamilies } from "../document-compare/documentFormat";
 import { documentFileKey } from "../document-compare/filePairs";
 import { buildPageOverlayTargets } from "../document-compare/pageView/changeTargets";
 import { usePageViewSession } from "../document-compare/pageView/usePageViewSession";
@@ -152,7 +152,29 @@ export function DocumentCompareResultPage({
   const pairAfterFile = pair && sourceFiles ? sourceFiles.afterFiles[pair.pairNumber - 1] : undefined;
   const pairBeforePassword = pairBeforeFile && sourceFiles?.passwords ? sourceFiles.passwords[documentFileKey(pairBeforeFile)] || undefined : undefined;
   const pairAfterPassword = pairAfterFile && sourceFiles?.passwords ? sourceFiles.passwords[documentFileKey(pairAfterFile)] || undefined : undefined;
-  const pageViewAvailable = Boolean(pairBeforeFile && pairAfterFile);
+  const [pairFamilyInfo, setPairFamilyInfo] = useState(() => {
+    const beforeFamily = pairBeforeFile ? familyByExtension(pairBeforeFile.name) : null;
+    const afterFamily = pairAfterFile ? familyByExtension(pairAfterFile.name) : null;
+    return {
+      available: Boolean(beforeFamily && afterFamily && beforeFamily === afterFamily),
+      cross: Boolean(beforeFamily && afterFamily && beforeFamily !== afterFamily),
+    };
+  });
+  useEffect(() => {
+    let active = true;
+    if (!pairBeforeFile || !pairAfterFile) {
+      setPairFamilyInfo({ available: false, cross: false });
+      return;
+    }
+    void getDocumentPairFamilies(pairBeforeFile, pairAfterFile).then(({ beforeFamily, afterFamily }) => {
+      if (active) setPairFamilyInfo({
+        available: Boolean(beforeFamily && afterFamily && beforeFamily === afterFamily),
+        cross: Boolean(beforeFamily && afterFamily && beforeFamily !== afterFamily),
+      });
+    });
+    return () => { active = false; };
+  }, [pairBeforeFile, pairAfterFile]);
+  const pageViewAvailable = pairFamilyInfo.available;
   const effectiveViewMode: ResultViewMode = resultTab === "document" && pageViewAvailable ? viewMode : "table";
 
   const rawChangeTargets = useMemo(
@@ -216,11 +238,11 @@ export function DocumentCompareResultPage({
     if (nextMode === "page" && onRequestIsolatedPageView && !window.crossOriginIsolated && pair && pairBeforeFile && pairAfterFile) {
       const targetPairNumber = pair.pairNumber;
       void (async () => {
-        const isWord = await isWordDocumentFile(pairBeforeFile) || await isWordDocumentFile(pairAfterFile);
+        const { beforeFamily, afterFamily } = await getDocumentPairFamilies(pairBeforeFile, pairAfterFile);
         if (viewModeRequestRef.current !== requestId) return;
-        if (isWord) {
+        if (beforeFamily === "word" && afterFamily === "word") {
           await onRequestIsolatedPageView(targetPairNumber);
-        } else {
+        } else if (beforeFamily === "hwp" && afterFamily === "hwp") {
           setViewMode("page");
         }
       })();
@@ -303,6 +325,7 @@ export function DocumentCompareResultPage({
   return (
     <UtilityPage toolId="document-compare-result" adState="unavailable" className="min-[821px]:max-w-[1480px]">
       <div className="mb-4"><Button render={<Link to={localizedBasePath} data-testid="document-result-back" />} variant="ghost" className="rounded-xl px-0 font-bold text-primary hover:bg-primary/10"><ArrowLeft size={16} /> {L("전체 비교 결과", "All comparison results")}</Button></div>
+      {pairFamilyInfo.cross && <UtilityNotice className="mb-3" kind="info" data-testid="cross-format-compare-banner">{L("글자와 표 글자만 비교했습니다. 서식·그림·변경 추적 파일·원본 쪽 보기는 이 조합에서 제공하지 않습니다.", "Only body text and table text were compared. Formatting, images, tracked-change files, and Original Page View are unavailable for this combination.")}</UtilityNotice>}
       <PageHeader
         eyebrow={`PAIR ${pair.pairNumber} OF ${results.length}`}
         title={L(`${pair.pairNumber}번 문서 비교`, `Document comparison ${pair.pairNumber}`)}

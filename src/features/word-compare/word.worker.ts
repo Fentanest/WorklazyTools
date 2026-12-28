@@ -51,6 +51,30 @@ worker.onmessage = async (event: MessageEvent) => {
   const L = (ko: string, english: string) => en ? english : ko;
 
   try {
+    if (event.data?.type === "extract-model") {
+      const buffer = event.data.buffer as ArrayBuffer;
+      const options = event.data.options as { formatting: boolean; tables: boolean; metadata: boolean };
+      const language = en ? "en" : "ko";
+      const format = sniffDocumentFormat(buffer);
+      if (format !== "doc" && format !== "docx") {
+        if (format === "encrypted-office") {
+          throw new Error(L("암호로 보호된 Word 파일은 열 수 없습니다. Word에서 암호를 해제한 사본으로 다시 시도해 주세요.", "Password-protected Word files cannot be opened. Remove the password in Word and try an unlocked copy."));
+        }
+        throw new Error(L("선택한 파일의 실제 형식을 Word DOCX 또는 Word 97–2003 DOC로 확인할 수 없습니다.", "The selected file could not be identified as Word DOCX or Word 97–2003 DOC."));
+      }
+      if (format === "docx") {
+        const runtime = await loadPyodideRuntime(progress, L);
+        extractFunction = runtime.extract;
+      } else {
+        progress(42, L("DOC 문서 비교 준비를 완료했습니다.", "DOC comparison is ready."));
+      }
+      const model = extractWordModel(buffer, format, options, language, extractFunction);
+      model.capabilities = documentCapabilities(format, model);
+      model.provenance = await documentProvenance(buffer, buffer, false);
+      worker.postMessage({ type: "model", model });
+      return;
+    }
+
     const pairs = event.data.pairs as Array<{
       beforeName: string;
       afterName: string;
@@ -77,25 +101,17 @@ worker.onmessage = async (event: MessageEvent) => {
     let extract: { (...args: unknown[]): ModelBytes; destroy?: () => void } | undefined;
     let generateTracked: { (...args: unknown[]): number; destroy?: () => void } | undefined;
     if (needsDocx) {
-      progress(5, L("DOCX 분석 기능을 준비하는 중… (첫 실행은 시간이 걸릴 수 있어요)", "Preparing DOCX analysis… The first run may take a while."));
-      const pyodideModule = await import(/* @vite-ignore */ PYODIDE_MODULE_URL);
-      progress(18, L("필요한 비교 파일을 불러왔습니다. 문서 분석을 준비합니다.", "Required comparison files loaded. Preparing document analysis."));
-      const loadedPyodide = await pyodideModule.loadPyodide({ indexURL: PYODIDE_BASE_URL });
-      pyodide = loadedPyodide;
-      progress(42, L("문서 비교 준비를 완료했습니다.", "Document comparison is ready."));
-      loadedPyodide.globals.set("WORKLAZY_FORMATTING_POLICY_JSON", JSON.stringify(formattingPolicy));
-      loadedPyodide.runPython(compareScript);
-      loadedPyodide.runPython(acceptRevisionsScript);
-      loadedPyodide.runPython(trackedDocxScript);
-      extract = loadedPyodide.globals.get("extract_document_model_compact") as { (...args: unknown[]): ModelBytes; destroy?: () => void };
-      generateTracked = loadedPyodide.globals.get("generate_tracked_document") as { (...args: unknown[]): number; destroy?: () => void };
+      const runtime = await loadPyodideRuntime(progress, L);
+      pyodide = runtime.pyodide;
+      extract = runtime.extract;
+      generateTracked = runtime.generateTracked;
       extractFunction = extract;
       trackedFunction = generateTracked;
-      acceptFunction = loadedPyodide.globals.get("accept_tracked_document") as { (...args: unknown[]): number; destroy?: () => void };
-      rewriteCommentsFunction = loadedPyodide.globals.get("rewrite_new_comment_authors") as { (...args: unknown[]): number; destroy?: () => void };
-      saveFactsFunction = loadedPyodide.globals.get("tracked_source_facts") as { (...args: unknown[]): ModelBytes; destroy?: () => void };
-      restoreFactsFunction = loadedPyodide.globals.get("restore_tracked_source_facts") as { (...args: unknown[]): boolean; destroy?: () => void };
-      keepFactsFunction = loadedPyodide.globals.get("keep_tracked_source_facts") as { (): void; destroy?: () => void };
+      acceptFunction = runtime.acceptFunction;
+      rewriteCommentsFunction = runtime.rewriteCommentsFunction;
+      saveFactsFunction = runtime.saveFactsFunction;
+      restoreFactsFunction = runtime.restoreFactsFunction;
+      keepFactsFunction = runtime.keepFactsFunction;
     } else {
       progress(42, L("DOC 문서 비교 준비를 완료했습니다.", "DOC comparison is ready."));
     }
@@ -291,6 +307,31 @@ worker.onmessage = async (event: MessageEvent) => {
 
 function progress(value: number, message: string) {
   worker.postMessage({ type: "progress", progress: value, message });
+}
+
+async function loadPyodideRuntime(
+  report: (value: number, message: string) => void,
+  L: (ko: string, english: string) => string,
+) {
+  report(5, L("DOCX 분석 기능을 준비하는 중… (첫 실행은 시간이 걸릴 수 있어요)", "Preparing DOCX analysis… The first run may take a while."));
+  const pyodideModule = await import(/* @vite-ignore */ PYODIDE_MODULE_URL);
+  report(18, L("필요한 비교 파일을 불러왔습니다. 문서 분석을 준비합니다.", "Required comparison files loaded. Preparing document analysis."));
+  const loadedPyodide = await pyodideModule.loadPyodide({ indexURL: PYODIDE_BASE_URL });
+  report(42, L("문서 비교 준비를 완료했습니다.", "Document comparison is ready."));
+  loadedPyodide.globals.set("WORKLAZY_FORMATTING_POLICY_JSON", JSON.stringify(formattingPolicy));
+  loadedPyodide.runPython(compareScript);
+  loadedPyodide.runPython(acceptRevisionsScript);
+  loadedPyodide.runPython(trackedDocxScript);
+  return {
+    pyodide: loadedPyodide,
+    extract: loadedPyodide.globals.get("extract_document_model_compact") as { (...args: unknown[]): ModelBytes; destroy?: () => void },
+    generateTracked: loadedPyodide.globals.get("generate_tracked_document") as { (...args: unknown[]): number; destroy?: () => void },
+    acceptFunction: loadedPyodide.globals.get("accept_tracked_document") as { (...args: unknown[]): number; destroy?: () => void },
+    rewriteCommentsFunction: loadedPyodide.globals.get("rewrite_new_comment_authors") as { (...args: unknown[]): number; destroy?: () => void },
+    saveFactsFunction: loadedPyodide.globals.get("tracked_source_facts") as { (...args: unknown[]): ModelBytes; destroy?: () => void },
+    restoreFactsFunction: loadedPyodide.globals.get("restore_tracked_source_facts") as { (...args: unknown[]): boolean; destroy?: () => void },
+    keepFactsFunction: loadedPyodide.globals.get("keep_tracked_source_facts") as { (): void; destroy?: () => void },
+  };
 }
 
 function isWordFormat(format: DocumentFormat): format is "doc" | "docx" {

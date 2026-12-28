@@ -6,7 +6,7 @@ import { documentFileKey, stripDocumentExtension } from "./filePairs.ts";
 
 type CompareSettings = Pick<DocumentCompareSessionValue,
   "webOutput" | "excelOutput" | "trackedOutput" | "excelTableSheetScope" | "rewriteRevisionAuthor" | "revisionAuthor" |
-  "formattingMask" | "formatting" | "tables" | "metadata">;
+  "formattingMask" | "formatting" | "ignoreAutoNumbering" | "tables" | "metadata">;
 
 type TransferResult = Omit<DocumentPairResult, "reportUrl" | "trackedUrl" | "originalBeforeUrl" | "originalAfterUrl">;
 
@@ -26,14 +26,14 @@ export function createDocumentCompareSnapshot(
   options?: { returnUrl?: string },
 ): DocumentCompareSnapshot {
   const { beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
-    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, wideTableLayoutMode } = session;
+    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, ignoreAutoNumbering, tables, metadata, wideTableLayoutMode } = session;
   const results = session.results.map(pair => {
     const { reportUrl, trackedUrl, originalBeforeUrl, originalAfterUrl, ...data } = pair;
     return data;
   });
   return {
     beforeFiles, afterFiles, passwords, webOutput, excelOutput, trackedOutput, excelTableSheetScope,
-    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, tables, metadata, results, wideTableLayoutMode,
+    rewriteRevisionAuthor, revisionAuthor, formattingMask, formatting, ignoreAutoNumbering, tables, metadata, results, wideTableLayoutMode,
     ...(options?.returnUrl ? { returnUrl: options.returnUrl } : {}),
   };
 }
@@ -52,6 +52,7 @@ export function documentCompareOptions(settings: CompareSettings): DocumentCompa
   return {
     formatting: settings.formatting,
     formattingMask: settings.formattingMask,
+    ignoreAutoNumbering: settings.ignoreAutoNumbering,
     tables: settings.tables,
     metadata: settings.metadata,
     trackedDocument: settings.trackedOutput,
