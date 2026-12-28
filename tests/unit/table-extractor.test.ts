@@ -661,6 +661,42 @@ test("HWPX keeps equation script text in cells and drops deleted equations", asy
   assert.equal(result.tables[2].cells[0].text, "남음");
 });
 
+test("HWPX excludes body tables inside tracked-change deletions", async () => {
+  const tableWith = (text: string) => hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, `<hp:t>${text}</hp:t>`)}</hp:tr>`);
+  const sameParagraph = `<hp:p>`
+    + `<hp:run><hp:t><hp:deleteBegin Id="1" TcId="1"/></hp:t></hp:run>`
+    + `<hp:run>${tableWith("1,000")}</hp:run>`
+    + `<hp:run><hp:t><hp:deleteEnd Id="1" TcId="1"/></hp:t></hp:run>`
+    + `<hp:run>${tableWith("2,000")}</hp:run></hp:p>`;
+  const sameResult = await parseHwpxTables(await makeHwpx(sameParagraph), { nestedTables: "inline", language: "ko" });
+  assert.equal(sameResult.status, "ok");
+  assert.equal(sameResult.tables.length, 1);
+  assert.equal(sameResult.tables[0].cells[0].text, "2,000");
+
+  const acrossParagraphs = `<hp:p><hp:run><hp:t>첫 문단<hp:deleteBegin Id="2" TcId="1"/></hp:t></hp:run></hp:p>`
+    + `<hp:p><hp:run>${tableWith("구 표")}</hp:run></hp:p>`
+    + `<hp:p><hp:run><hp:t>마지막<hp:deleteEnd Id="2" TcId="1"/></hp:t></hp:run></hp:p>`
+    + `<hp:p><hp:run>${tableWith("새 표")}</hp:run></hp:p>`;
+  const acrossResult = await parseHwpxTables(await makeHwpx(acrossParagraphs), { nestedTables: "inline", language: "ko" });
+  assert.equal(acrossResult.status, "ok");
+  assert.equal(acrossResult.tables.length, 1);
+  assert.equal(acrossResult.tables[0].cells[0].text, "새 표");
+});
+
+test("HWPX excludes nested tables inside tracked-change deletions in cells", async () => {
+  const inner = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>지운 안쪽 표</hp:t>")}</hp:tr>`);
+  const cellContent = `<hp:t>합계</hp:t>`
+    + `<hp:deleteBegin Id="1" TcId="1"/>${inner}<hp:deleteEnd Id="1" TcId="1"/>`;
+  const outer = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, cellContent)}</hp:tr>`);
+  const bytes = await makeHwpx(`<hp:p><hp:run>${outer}</hp:run></hp:p>`);
+  for (const nestedTables of ["inline", "separate"] as const) {
+    const result = await parseHwpxTables(bytes, { nestedTables, language: "ko" });
+    assert.equal(result.status, "ok");
+    assert.equal(result.tables.length, 1);
+    assert.equal(result.tables[0].cells[0].text, "합계");
+  }
+});
+
 test("HWPX separate nested tables preserves inner tables inside empty outer frames", async () => {
   const inner = hwpxTable(2, 2, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>안쪽A</hp:t>")}${hwpxCell(0, 1, {}, "<hp:t>안쪽B</hp:t>")}</hp:tr>`
     + `<hp:tr>${hwpxCell(1, 0, {}, "<hp:t>안쪽C</hp:t>")}${hwpxCell(1, 1, {}, "<hp:t>99</hp:t>")}</hp:tr>`);
