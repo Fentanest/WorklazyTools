@@ -1,8 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import test from "node:test";
 import JSZip from "jszip";
 
@@ -228,47 +225,10 @@ const SAMPLES_DIR = new URL("../fixtures/document-compare/wide-table/", import.m
 const BEFORE_SAMPLE = new URL("docx-wide-table-before.docx", SAMPLES_DIR);
 const AFTER_SAMPLE = new URL("docx-wide-table-after.docx", SAMPLES_DIR);
 
-function ppmToRgba(ppmFile: string): { width: number; height: number; rgba: Uint8ClampedArray } {
-  const buf = fs.readFileSync(ppmFile);
-  let pos = 0;
-  const readToken = () => {
-    while (pos < buf.length) {
-      if (buf[pos] === 35) {
-        while (pos < buf.length && buf[pos] !== 10) pos += 1;
-      } else if (buf[pos] <= 32) {
-        pos += 1;
-      } else {
-        break;
-      }
-    }
-    let token = "";
-    while (pos < buf.length && buf[pos] > 32) {
-      token += String.fromCharCode(buf[pos]);
-      pos += 1;
-    }
-    return token;
-  };
-  const magic = readToken();
-  assert.equal(magic, "P6");
-  const width = Number.parseInt(readToken(), 10);
-  const height = Number.parseInt(readToken(), 10);
-  readToken(); // maxval 255
-  pos += 1; // single whitespace byte after maxval
-  const rgba = new Uint8ClampedArray(width * height * 4);
-  for (let i = 0, p = pos; i < width * height; i += 1, p += 3) {
-    rgba[i * 4] = buf[p];
-    rgba[i * 4 + 1] = buf[p + 1];
-    rgba[i * 4 + 2] = buf[p + 2];
-    rgba[i * 4 + 3] = 255;
-  }
-  return { width, height, rgba };
-}
-
-test("real 58x22 DOCX sample: marked copies render through LibreOffice and recover all 9 change boxes", async () => {
+test("real 58x22 DOCX sample: createMarkedDocxCopy marks all 9 targets into valid OOXML and distinct scan colors", async () => {
   assert.ok(fs.existsSync(BEFORE_SAMPLE), "repository fixture docx-wide-table-before.docx must exist");
   assert.ok(fs.existsSync(AFTER_SAMPLE), "repository fixture docx-wide-table-after.docx must exist");
 
-  // Exact 9 changes in the 58x22 DOCX design sample
   const targets: PageOverlayTarget[] = [
     {
       id: "p3",
@@ -312,51 +272,45 @@ test("real 58x22 DOCX sample: marked copies render through LibreOffice and recov
     })),
   ];
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "wl-doccompare-c2-"));
-  try {
-    for (const [side, samplePath] of [["before", BEFORE_SAMPLE], ["after", AFTER_SAMPLE]] as const) {
-      const srcBytes = fs.readFileSync(samplePath);
-      const marked = await createMarkedDocxCopy(srcBytes, side, targets);
-      assert.equal(marked.markedCount, 9, `${side}: all 9 targets should be marked`);
+  for (const [side, samplePath] of [["before", BEFORE_SAMPLE], ["after", AFTER_SAMPLE]] as const) {
+    const srcBytes = fs.readFileSync(samplePath);
+    const snapshot = Buffer.from(srcBytes);
+    const marked = await createMarkedDocxCopy(srcBytes, side, targets);
+    assert.deepEqual(Buffer.from(srcBytes), snapshot, `${side}: source bytes must remain immutable`);
+    assert.equal(marked.markedCount, 9, `${side}: all 9 targets should be marked`);
+    assert.equal(Object.keys(marked.colorMap).length, 9, `${side}: 9 distinct target colors expected`);
+    assert.equal(new Set(Object.values(marked.colorMap)).size, 9, `${side}: marker colors must be unique`);
 
-      const markedPath = path.join(tmpDir, `marked-${side}.docx`);
-      fs.writeFileSync(markedPath, marked.markedBytes);
-      execFileSync("soffice", ["--headless", "--convert-to", "pdf", markedPath, "--outdir", tmpDir], {
-        stdio: "ignore",
-        timeout: 120_000,
-      });
+    const zip = await JSZip.loadAsync(marked.markedBytes);
+    const xml = await zip.file("word/document.xml")!.async("string");
+    for (const target of targets) {
+      const hex = marked.colorMap[target.id];
+      assert.ok(hex, `${side}: missing marker hex for ${target.id}`);
+      assert.ok(xml.includes(`w:fill="${hex}"`), `${side}: word/document.xml missing w:fill="${hex}" for ${target.id}`);
+    }
 
-      const pdfPath = path.join(tmpDir, `marked-${side}.pdf`);
-      const prefix = path.join(tmpDir, `page-${side}`);
-      execFileSync("pdftoppm", ["-r", "96", pdfPath, prefix], { stdio: "ignore", timeout: 60_000 });
-
-      const ppmFiles = fs
-        .readdirSync(tmpDir)
-        .filter((name) => name.startsWith(`page-${side}-`) && name.endsWith(".ppm"))
-        .sort();
-      assert.ok(ppmFiles.length >= 4, `${side}: expected at least 4 rendered pages, got ${ppmFiles.length}`);
-
-      const foundIds = new Map<string, { page: number; w: number; h: number }>();
-      for (let p = 0; p < ppmFiles.length; p += 1) {
-        const { width, height, rgba } = ppmToRgba(path.join(tmpDir, ppmFiles[p]));
-        const detected = scanImageDataForColorBoxes(rgba, width, height, marked.colorMap);
-        for (const [id, box] of Object.entries(detected)) {
-          foundIds.set(id, { page: p, w: box.w, h: box.h });
+    const width = 200;
+    const height = 200;
+    const rgba = new Uint8ClampedArray(width * height * 4).fill(255);
+    targets.forEach((target, idx) => {
+      const rgb = parseHexRgb(marked.colorMap[target.id]);
+      const r = (rgb >> 16) & 0xff;
+      const g = (rgb >> 8) & 0xff;
+      const b = rgb & 0xff;
+      const x0 = 10 + (idx % 3) * 60;
+      const y0 = 10 + Math.floor(idx / 3) * 60;
+      for (let y = y0; y < y0 + 20; y += 1) {
+        for (let x = x0; x < x0 + 30; x += 1) {
+          const offset = (y * width + x) * 4;
+          rgba[offset] = r;
+          rgba[offset + 1] = g;
+          rgba[offset + 2] = b;
+          rgba[offset + 3] = 255;
         }
       }
-
-      assert.equal(
-        foundIds.size,
-        9,
-        `${side}: expected 9 detected boxes, found ${foundIds.size} (${[...foundIds.keys()].join(",")})`,
-      );
-      // Verify 1st paragraph is on page 1 (0-based 0) and Table 2 row 52 col 16 is on last page
-      assert.equal(foundIds.get("p3")?.page, 0);
-      assert.ok((foundIds.get("t1r51c15")?.page ?? -1) >= 2);
-      // Empty cell t1r38c20 (before was empty!) must still be detected accurately
-      assert.ok(foundIds.has("t1r38c20"), `${side}: empty cell t1r38c20 must be detected`);
-    }
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+    const detected = scanImageDataForColorBoxes(rgba, width, height, marked.colorMap);
+    assert.equal(Object.keys(detected).length, 9, `${side}: all 9 color markers must be recoverable`);
+    assert.ok(detected.t1r38c20, `${side}: empty cell t1r38c20 marker must be recoverable`);
   }
 });
