@@ -113,6 +113,7 @@ export function DocumentCompressorPage() {
   const [resultFile, setResultFile] = useState<File | null>(null);
   const [resultUrl, setResultUrl] = useState("");
   const [presetSaved, setPresetSaved] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [pdfConsent, setPdfConsent] = useState(false);
   const [pdfSecondBusy, setPdfSecondBusy] = useState(false);
   const [pdfSecondError, setPdfSecondError] = useState("");
@@ -159,6 +160,7 @@ export function DocumentCompressorPage() {
     setResult(null);
     setResultFile(null);
     setPresetSaved(false);
+    setSaved(false);
     setPdfConsent(false);
     setPdfSecondError("");
     setPdfSecondApplied(false);
@@ -431,7 +433,7 @@ export function DocumentCompressorPage() {
             ])
     : [];
 
-  useUnsavedWorkGuard("document-compressor", Boolean(file) || Boolean(result), {
+  useUnsavedWorkGuard("document-compressor", (Boolean(file) || Boolean(result)) && !saved, {
     kind: "files",
     scopePath: "/tools/document-compressor",
   });
@@ -712,7 +714,7 @@ export function DocumentCompressorPage() {
             </div>
             <div className="flex flex-col gap-2">
               <Button
-                render={<a href={resultUrl} download={resultFile.name} data-testid="document-compressor-download" />}
+                render={<a href={resultUrl} download={resultFile.name} data-testid="document-compressor-download" onClick={() => setSaved(true)} />}
                 variant="default"
                 className="rounded-xl font-bold"
               >

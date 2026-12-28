@@ -964,6 +964,65 @@ test("PDF first-stage compression replaces only eligible image XObjects and pres
   }
 });
 
+async function makePredictorFlatePdf(): Promise<{ bytes: Uint8Array; predictorContents: Uint8Array }> {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([500, 400]);
+  page.drawText("Text with predictor image", { x: 20, y: 360, size: 14 });
+  const jpegImage = await pdf.embedJpg(noisyJpeg(700, 500));
+  page.drawImage(jpegImage, { x: 20, y: 40, width: 230, height: 180 });
+  const width = 360;
+  const height = 300;
+  const rowLength = width * 3;
+  const predicted = new Uint8Array((rowLength + 1) * height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * (rowLength + 1);
+    predicted[row] = 1;
+    for (let x = 0; x < rowLength; x += 1) predicted[row + 1 + x] = (y * 7 + x * 13) & 0xff;
+  }
+  const predictorStream = pdf.context.flateStream(predicted, {
+    Type: "XObject",
+    Subtype: "Image",
+    Width: width,
+    Height: height,
+    ColorSpace: "DeviceRGB",
+    BitsPerComponent: 8,
+    DecodeParms: { Predictor: 12, Colors: 3, BitsPerComponent: 8, Columns: width },
+  });
+  const predictorRef = pdf.context.register(predictorStream);
+  page.node.setXObject(PDFName.of("PredictorImg"), predictorRef);
+  const bytes = await pdf.save({ useObjectStreams: true });
+  return { bytes, predictorContents: predictorStream.contents.slice() };
+}
+
+test("PDF first-stage compression preserves FlateDecode images with Predictor DecodeParms unchanged", async () => {
+  const fixture = await makePredictorFlatePdf();
+  const calls: Array<{ inputFormat: string; outputFormat: string; maxLongEdge: number; quality: number; oldBytes: number }> = [];
+  const result = await compressPdfFirstStage({
+    bytes: fixture.bytes,
+    targetBytes: Math.floor(fixture.bytes.length * 0.9),
+    stripProperties: false,
+    transcoder: createNodeRasterTranscoder(calls),
+  });
+  assert.ok(calls.length >= 1, "the eligible JPEG XObject should still be transcoded");
+  const skipped = result.skippedItems.filter((item) => item.category === "pdf-ineligible-filter");
+  assert.ok(skipped.length >= 1);
+  const outputPdf = await PDFDocument.load(result.bytes, { updateMetadata: false });
+  let predictorFound = false;
+  for (const [, object] of outputPdf.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    const subtype = object.dict.get(PDFName.of("Subtype"));
+    if (!(subtype instanceof PDFName) || subtype.decodeText() !== "Image") continue;
+    const width = object.dict.get(PDFName.of("Width"));
+    if (!(width instanceof PDFNumber) || width.asNumber() !== 360) continue;
+    predictorFound = true;
+    const filter = object.dict.get(PDFName.of("Filter"));
+    assert.ok(filter instanceof PDFName && filter.decodeText() === "FlateDecode");
+    assert.ok(object.dict.get(PDFName.of("DecodeParms")) !== undefined);
+    assert.deepEqual(object.contents, fixture.predictorContents);
+  }
+  assert.equal(predictorFound, true);
+});
+
 test("document-compressor sources never reference @rhwp/core", async () => {
   const root = path.resolve("src/features/document-compressor");
   const files: string[] = [];

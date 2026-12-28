@@ -145,6 +145,10 @@ function inspectPdfImages(document: PDFDocument): PdfImageInspection {
       skipped("pdf-ineligible-filter");
       continue;
     }
+    if (filter === "FlateDecode" && resolveObject(context, dict.get(PDFName.of("DecodeParms"))) !== undefined) {
+      skipped("pdf-ineligible-filter");
+      continue;
+    }
     if (Math.min(width, height) <= 256 || streamBytes < 32 * 1024) {
       skipped("pdf-small-image");
       smallImageCount += 1;
@@ -170,7 +174,7 @@ function inspectPdfImages(document: PDFDocument): PdfImageInspection {
       }
       const components = colorSpace.name === "DeviceGray" ? 1 : 3;
       const expected = width * height * components;
-      if (decoded.length < expected) {
+      if (decoded.length !== expected) {
         skipped("pdf-ineligible-image");
         continue;
       }
