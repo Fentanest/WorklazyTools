@@ -1,6 +1,7 @@
 import { DateTime } from "luxon";
 
 import { cityName, isValidTimeZone, resolveTimezoneEntry, type TimezoneEntry } from "./cities.ts";
+import { localDateLabel, timeRangeLabel } from "./timezoneExtraCopy.ts";
 
 export type HourClass = "comfortable" | "flexible" | "night";
 
@@ -31,6 +32,35 @@ export function hourStepFromTime(time: string): number {
   return Math.min(TIMELINE_STEPS - 1, Math.floor((hour * 60 + minute) / TIMELINE_STEP_MINUTES));
 }
 
+export interface BaseDayStep {
+  step: number;
+  baseDate: string;
+  baseTime: string;
+  instantMillis: number;
+  offsetMinutes: number;
+  offsetNameShort: string;
+}
+
+export function buildBaseDaySteps(base: DateTime, stepMinutes: number): readonly BaseDayStep[] {
+  const zone = base.zoneName ?? "UTC";
+  const dayStart = base.setZone(zone).startOf("day");
+  const dayEndMillis = dayStart.plus({ days: 1 }).toMillis();
+  const steps: BaseDayStep[] = [];
+  for (let instant = dayStart, step = 0; instant.toMillis() < dayEndMillis; step += 1) {
+    if (!instant.isValid) break;
+    steps.push({
+      step,
+      baseDate: instant.toISODate() ?? "",
+      baseTime: instant.toFormat("HH:mm"),
+      instantMillis: instant.toMillis(),
+      offsetMinutes: instant.offset,
+      offsetNameShort: instant.offsetNameShort ?? `UTC${instant.toFormat("ZZ")}`,
+    });
+    instant = instant.plus({ minutes: stepMinutes });
+  }
+  return steps;
+}
+
 export interface SlotCityState {
   id: string;
   name: string;
@@ -48,6 +78,11 @@ export interface MeetingSlot {
   key: number;
   step: number;
   base: string;
+  baseDate: string;
+  baseTime: string;
+  instantMillis: number;
+  offsetMinutes: number;
+  offsetNameShort: string;
   cities: readonly SlotCityState[];
 }
 
@@ -91,6 +126,13 @@ export interface TimelineCell {
   localHour: string;
   localTime: string;
   classification: HourClass;
+  baseTime: string;
+  instantMillis: number;
+  offsetMinutes: number;
+  offsetNameShort: string;
+  localOffsetNameShort: string;
+  duplicateBaseHour: boolean;
+  duplicateLocalHour: boolean;
 }
 
 export interface TimelineRow {
@@ -99,20 +141,34 @@ export interface TimelineRow {
 }
 
 export function buildTimelineRows(base: DateTime, cities: readonly TimezoneEntry[], language: "ko" | "en"): readonly TimelineRow[] {
-  const baseDayStart = base.startOf("day");
-  return cities.map((entry) => ({
-    entry,
-    hours: Array.from({ length: 24 }, (_, hour) => {
-      const instant = baseDayStart.plus({ hours: hour });
-      const local = instant.setZone(entry.zone).setLocale(language);
+  const columns = buildBaseDaySteps(base, 60);
+  const duplicateBaseTimes = new Set(columns
+    .filter((column, index) => columns.some((other, otherIndex) => otherIndex !== index && other.baseTime === column.baseTime))
+    .map((column) => column.baseTime));
+  return cities.map((entry) => {
+    const locals = columns.map((column) => {
+      const local = DateTime.fromMillis(column.instantMillis, { zone: entry.zone }).setLocale(language);
       return {
-        hour,
         localHour: local.isValid ? local.toFormat("HH") : "--",
         localTime: local.isValid ? local.toFormat("HH:mm") : "--:--",
         classification: local.isValid ? classifyLocalHour(local.hour + local.minute / 60) : "night" as HourClass,
+        localOffsetNameShort: local.isValid ? local.offsetNameShort ?? `UTC${local.toFormat("ZZ")}` : "--",
       };
-    }),
-  }));
+    });
+    return {
+      entry,
+      hours: columns.map((column, index) => ({
+        hour: index,
+        ...locals[index],
+        baseTime: column.baseTime,
+        instantMillis: column.instantMillis,
+        offsetMinutes: column.offsetMinutes,
+        offsetNameShort: column.offsetNameShort,
+        duplicateBaseHour: duplicateBaseTimes.has(column.baseTime),
+        duplicateLocalHour: locals.some((other, otherIndex) => otherIndex !== index && other.localHour === locals[index].localHour),
+      })),
+    };
+  });
 }
 
 function localState(instant: DateTime, city: TimezoneEntry, language: "ko" | "en"): { state: SlotCityState; deviation: number } {
@@ -136,29 +192,51 @@ export function recommendMeetingSlots(
   const start = DateTime.fromISO(`${date}T00:00`, { zone: baseCity.zone }).setLocale(language);
   if (!start.isValid) return { exactSlots: [], compromiseSlots: [] };
 
-  const points: Array<{ step: number; instant: DateTime; base: string; states: SlotCityState[]; score: SlotScore }> = [];
-  for (let step = 0; step < TIMELINE_STEPS; step += 1) {
-    const instant = start.plus({ minutes: step * TIMELINE_STEP_MINUTES });
+  const steps = buildBaseDaySteps(start, TIMELINE_STEP_MINUTES);
+  const duplicateBaseTimes = new Set(steps
+    .filter((step, index) => steps.some((other, otherIndex) => otherIndex !== index && other.baseTime === step.baseTime))
+    .map((step) => step.baseTime));
+  const points = steps.map((stepInfo) => {
+    const instant = DateTime.fromMillis(stepInfo.instantMillis, { zone: baseCity.zone }).setLocale(language);
     const evaluated = cities.map((city) => localState(instant, city, language));
-    points.push({
-      step,
+    const base = `${stepInfo.baseTime}${duplicateBaseTimes.has(stepInfo.baseTime) ? ` ${stepInfo.offsetNameShort}` : ""} (${cityName(baseCity, language)})`;
+    return {
+      step: stepInfo.step,
       instant,
-      base: `${instant.toFormat("HH:mm")} (${cityName(baseCity, language)})`,
+      base,
+      baseDate: stepInfo.baseDate,
+      baseTime: stepInfo.baseTime,
+      instantMillis: stepInfo.instantMillis,
+      offsetMinutes: stepInfo.offsetMinutes,
+      offsetNameShort: stepInfo.offsetNameShort,
       states: evaluated.map(({ state }) => state),
       score: scoreCityStates(evaluated.map(({ state }) => state), evaluated.map(({ deviation }) => deviation)),
-    });
-  }
+    };
+  });
 
   const exactSlots: MeetingSlot[] = points
     .filter((point) => point.score.nightCount === 0 && point.score.deviationMinutes === 0)
-    .map(({ step, instant, base, states }) => ({ key: instant.toMillis(), step, base, cities: states }));
+    .map(({ step, instant, base, baseDate, baseTime, instantMillis, offsetMinutes, offsetNameShort, states }) => ({
+      key: instant.toMillis(), step, base, baseDate, baseTime, instantMillis, offsetMinutes, offsetNameShort, cities: states,
+    }));
   if (exactSlots.length > 0) return { exactSlots, compromiseSlots: [] };
 
   const ranked = [...points].sort((a, b) => compareSlotScores(a.score, b.score) || a.step - b.step);
   const compromiseSlots: CompromiseSlot[] = [];
   for (const point of ranked) {
     if (compromiseSlots.some((selected) => Math.abs(selected.step - point.step) < 2)) continue;
-    compromiseSlots.push({ key: point.instant.toMillis(), step: point.step, base: point.base, cities: point.states, score: point.score });
+    compromiseSlots.push({
+      key: point.instant.toMillis(),
+      step: point.step,
+      base: point.base,
+      baseDate: point.baseDate,
+      baseTime: point.baseTime,
+      instantMillis: point.instantMillis,
+      offsetMinutes: point.offsetMinutes,
+      offsetNameShort: point.offsetNameShort,
+      cities: point.states,
+      score: point.score,
+    });
     if (compromiseSlots.length >= MAX_COMPROMISE_SLOTS) break;
   }
   return { exactSlots: [], compromiseSlots };
@@ -205,13 +283,16 @@ export function formatMeetingSummary(
   cities: readonly TimezoneEntry[],
   language: "ko" | "en",
   labels: SummaryLabels,
+  durationMinutes = 60,
 ): string {
-  const heading = `${labels.title} · ${base.toFormat(language === "en" ? "ccc, LLL dd, yyyy" : "yyyy. LL. dd · ccc")} ${base.toFormat("HH:mm")} (${cityName(baseCity, language)})`;
-  const lines = [heading, `${labels.reference}: ${base.toFormat("yyyy-MM-dd HH:mm")} UTC${base.toFormat("ZZ")}`];
+  const heading = `${labels.title} · ${localDateLabel(base, language)} ${base.toFormat("HH:mm")} (${cityName(baseCity, language)})`;
+  const referenceRange = timeRangeLabel(base, base.plus({ minutes: durationMinutes }), language);
+  const lines = [heading, `${labels.reference}: ${base.toFormat("yyyy-MM-dd")} ${referenceRange} UTC${base.toFormat("ZZ")}`];
   for (const city of cities) {
     const local = base.setZone(city.zone).setLocale(language);
     if (!local.isValid) continue;
     const classification = classifyLocalHour(local.hour + local.minute / 60);
+    const range = timeRangeLabel(local, local.plus({ minutes: durationMinutes }), language);
     lines.push([
       cityName(city, language),
       local.toFormat(language === "en" ? "ccc, LLL dd, yyyy HH:mm" : "yyyy. LL. dd · ccc HH:mm"),
@@ -219,9 +300,30 @@ export function formatMeetingSummary(
       formatDayShift(base, local, labels.day),
       formatTimeDifference(base, local, labels.difference),
       labels.status[classification],
+      range,
     ].join(" | "));
   }
   return lines.join("\n");
+}
+
+export function formatOneLineCopy(
+  base: DateTime,
+  baseCity: TimezoneEntry,
+  cities: readonly TimezoneEntry[],
+  language: "ko" | "en",
+  durationMinutes = 60,
+): string {
+  const parts: string[] = [];
+  const seen = new Set<string>();
+  for (const city of [baseCity, ...cities]) {
+    if (seen.has(city.id)) continue;
+    seen.add(city.id);
+    const local = base.setZone(city.zone).setLocale(language);
+    if (!local.isValid) continue;
+    const range = timeRangeLabel(local, local.plus({ minutes: durationMinutes }), language);
+    parts.push(`${cityName(city, language)} ${localDateLabel(local, language)} ${range} UTC${local.toFormat("ZZ")}`);
+  }
+  return parts.join(" | ");
 }
 
 export interface BookmarkState {
