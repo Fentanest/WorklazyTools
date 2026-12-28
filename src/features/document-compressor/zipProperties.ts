@@ -1,6 +1,6 @@
 import type { ArchiveEntry } from "./archive.ts";
 import { decodeUtf8, encodeUtf8, findEntry } from "./archive.ts";
-import { allElements, localNameOf, parseXmlStrict, serializeXml } from "./xml.ts";
+import { allElements, localNameOf, parseXmlStrict, serializeXml, type XmlElement } from "./xml.ts";
 import { emptyHiddenInfo, type HiddenInfoCounts, type ZipDocumentFormat } from "./types.ts";
 
 export interface PropertyClearResult {
@@ -94,15 +94,60 @@ export function clearPptxXlsxProperties(
   return { entries: next, modifiedPaths, removedPaths, applied: true };
 }
 
+function countElements(xml: string, name: string): number {
+  const document = parseXmlStrict(xml);
+  let count = 0;
+  for (const element of allElements(document)) {
+    if (localNameOf(element) === name) count += 1;
+  }
+  return count;
+}
+
+function notesSlideHasBodyText(xml: string): boolean {
+  const document = parseXmlStrict(xml);
+  for (const element of allElements(document)) {
+    if (localNameOf(element) !== "t") continue;
+    if ((element.textContent ?? "").trim().length === 0) continue;
+    let ancestor: XmlElement | null = element.parentNode as XmlElement | null;
+    let slideNumberField = false;
+    while (ancestor) {
+      if (ancestor.nodeType === 1) {
+        if (localNameOf(ancestor) === "fld" && (ancestor.getAttribute("type") ?? "").toLowerCase() === "slidenum") {
+          slideNumberField = true;
+          break;
+        }
+      }
+      ancestor = ancestor.parentNode as XmlElement | null;
+    }
+    if (!slideNumberField) return true;
+  }
+  return false;
+}
+
 export function countHiddenInfo(entries: readonly ArchiveEntry[], format: ZipDocumentFormat): HiddenInfoCounts {
   const counts = emptyHiddenInfo();
   if (format === "pptx") {
-    counts.notesSlides = entries.filter((entry) => /^ppt\/notesSlides\/[^/]+\.xml$/iu.test(entry.filename)).length;
-    counts.comments = entries.filter((entry) => /^ppt\/comments\/[^/]+\.xml$/iu.test(entry.filename) && !/commentAuthors\.xml$/iu.test(entry.filename)).length;
+    for (const entry of entries) {
+      if (/^ppt\/notesSlides\/[^/]+\.xml$/iu.test(entry.filename)) {
+        if (notesSlideHasBodyText(decodeUtf8(entry.bytes))) counts.notesSlides += 1;
+        continue;
+      }
+      if (/^ppt\/comments\/[^/]+\.xml$/iu.test(entry.filename) && !/commentAuthors\.xml$/iu.test(entry.filename)) {
+        counts.comments += countElements(decodeUtf8(entry.bytes), "cm");
+      }
+    }
     return counts;
   }
   if (format === "xlsx") {
-    counts.comments = entries.filter((entry) => /^xl\/comments[^/]*\.xml$/iu.test(entry.filename) || /^xl\/threadedComments\/[^/]+\.xml$/iu.test(entry.filename)).length;
+    for (const entry of entries) {
+      if (/^xl\/comments[^/]*\.xml$/iu.test(entry.filename) || /^xl\/comments\/[^/]+\.xml$/iu.test(entry.filename)) {
+        counts.comments += countElements(decodeUtf8(entry.bytes), "comment");
+        continue;
+      }
+      if (/^xl\/threadedComments\/[^/]+\.xml$/iu.test(entry.filename)) {
+        counts.comments += countElements(decodeUtf8(entry.bytes), "threadedComment");
+      }
+    }
     const workbook = findEntry(entries, "xl/workbook.xml");
     if (workbook) {
       const document = parseXmlStrict(decodeUtf8(workbook.bytes));

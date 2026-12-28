@@ -13,9 +13,10 @@ import {
   PDFName,
   PDFNumber,
   PDFRawStream,
+  PDFRef,
   PDFString,
+  decodePDFRawStream,
   type PDFObject,
-  type PDFRef,
 } from "pdf-lib";
 
 import { writeHwpxZip } from "../../src/utils/hwpxTemplate.ts";
@@ -263,9 +264,9 @@ async function makePptx(options: { includeThumbnail?: boolean; includeNotes?: bo
     { filename: "docProps/core.xml", bytes: CORE_XML },
     { filename: "docProps/custom.xml", bytes: CUSTOM_XML },
     ...(options.includeThumbnail === false ? [] : [{ filename: "docProps/thumbnail.jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }]),
-    { filename: "ppt/notesSlides/notesSlide1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree/></p:cSld></p:notes>` },
-    { filename: "ppt/notesSlides/notesSlide2.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree/></p:cSld></p:notes>` },
-    { filename: "ppt/comments/comment1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:cmLst xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>` },
+    { filename: "ppt/notesSlides/notesSlide1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Note one</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>` },
+    { filename: "ppt/notesSlides/notesSlide2.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Note two</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>` },
+    { filename: "ppt/comments/comment1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:cmLst xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cm id="1"/></p:cmLst>` },
     ...(options.includeNotes === false ? [] : []),
   ];
   return writeZip(entries);
@@ -285,8 +286,8 @@ async function makeXlsx(options: { includeThumbnail?: boolean } = {}): Promise<U
     { filename: "docProps/core.xml", bytes: CORE_XML },
     { filename: "docProps/custom.xml", bytes: CUSTOM_XML },
     ...(options.includeThumbnail === false ? [] : [{ filename: "docProps/thumbnail.jpeg", bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]) }]),
-    { filename: "xl/comments1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Kim</author></authors></comments>` },
-    { filename: "xl/threadedComments/threadedComment1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"/>` },
+    { filename: "xl/comments1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Kim</author></authors><commentList><comment ref="A1" authorId="0"/></commentList></comments>` },
+    { filename: "xl/threadedComments/threadedComment1.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><threadedComment ref="B1"/></ThreadedComments>` },
   ];
   return writeZip(entries);
 }
@@ -1021,6 +1022,258 @@ test("PDF first-stage compression preserves FlateDecode images with Predictor De
     assert.deepEqual(object.contents, fixture.predictorContents);
   }
   assert.equal(predictorFound, true);
+});
+
+function noisyStampPng(): Uint8Array {
+  const canvas = createCanvas(400, 400);
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(400, 400);
+  let seed = 0x9e3779b9;
+  for (let y = 0; y < 400; y += 1) {
+    for (let x = 0; x < 400; x += 1) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      const offset = (y * 400 + x) * 4;
+      const dx = x - 199.5;
+      const dy = y - 199.5;
+      const inside = dx * dx + dy * dy <= 180 * 180;
+      image.data[offset] = 224;
+      image.data[offset + 1] = 32;
+      image.data[offset + 2] = 32;
+      image.data[offset + 3] = inside ? 128 + ((seed >>> 24) & 127) : 0;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return new Uint8Array(canvas.toBuffer("image/png"));
+}
+
+async function makeStampPdf(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const stamp = await pdf.embedPng(noisyStampPng());
+  const page = pdf.addPage([500, 500]);
+  page.drawImage(stamp, { x: 50, y: 50, width: 400, height: 400 });
+  return pdf.save({ useObjectStreams: true });
+}
+
+async function findPdfSmask(bytes: Uint8Array): Promise<{ ref: string; stream: PDFRawStream; contents: Uint8Array }> {
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+  for (const [, object] of pdf.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    const subtype = object.dict.get(PDFName.of("Subtype"));
+    if (!(subtype instanceof PDFName) || subtype.decodeText() !== "Image") continue;
+    const smask = object.dict.get(PDFName.of("SMask"));
+    if (!(smask instanceof PDFRef)) continue;
+    const resolved = pdf.context.lookup(smask);
+    if (!(resolved instanceof PDFRawStream)) continue;
+    return { ref: smask.toString(), stream: resolved, contents: resolved.contents.slice() };
+  }
+  throw new Error("SMask stream not found");
+}
+
+test("PDF first-stage compression preserves referenced SMask streams", async () => {
+  const bytes = await makeStampPdf();
+  assert.ok(bytes.length > 100 * 1024, `stamp PDF should exceed the target: ${bytes.length}`);
+  const originalMask = await findPdfSmask(bytes);
+  const result = await compressPdfFirstStage({
+    bytes,
+    targetBytes: 100 * 1024,
+    stripProperties: false,
+    transcoder: createNodeRasterTranscoder(),
+  });
+  assert.ok(result.skippedItems.some((item) => item.path === `XObject ${originalMask.ref}` && item.category === "pdf-masked-image"));
+  const outputMask = await findPdfSmask(result.bytes);
+  const colorSpace = outputMask.stream.dict.get(PDFName.of("ColorSpace"));
+  assert.ok(colorSpace instanceof PDFName);
+  assert.equal(colorSpace.decodeText(), "DeviceGray");
+  const filter = outputMask.stream.dict.get(PDFName.of("Filter"));
+  assert.ok(filter instanceof PDFName);
+  assert.equal(filter.decodeText(), "FlateDecode");
+  assert.deepEqual(outputMask.contents, originalMask.contents);
+});
+
+const METADATA_XMP = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator><rdf:Seq><rdf:li>Hong Gildong</rdf:li></rdf:Seq></dc:creator></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+
+async function makeMetadataPdf(): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.setAuthor("Hong Gildong");
+  const page = pdf.addPage([300, 200]);
+  page.drawText("Metadata test", { x: 20, y: 150, size: 12 });
+  const catalogMetadata = pdf.context.register(pdf.context.flateStream(METADATA_XMP, { Type: "Metadata", Subtype: "XML" }));
+  pdf.catalog.set(PDFName.of("Metadata"), catalogMetadata);
+  const pageMetadata = pdf.context.register(pdf.context.flateStream(METADATA_XMP, { Type: "Metadata", Subtype: "XML" }));
+  page.node.set(PDFName.of("Metadata"), pageMetadata);
+  return pdf.save({ useObjectStreams: true });
+}
+
+function streamContains(object: PDFObject, needle: string): boolean {
+  if (!(object instanceof PDFRawStream)) return false;
+  if (Buffer.from(object.contents).toString("latin1").includes(needle)) return true;
+  try {
+    const decoded = decodePDFRawStream(object).decode();
+    return Buffer.from(decoded).toString("latin1").includes(needle);
+  } catch {
+    return false;
+  }
+}
+
+test("PDF metadata clearing removes Info and catalog/page XMP metadata streams", async () => {
+  const bytes = await makeMetadataPdf();
+  const stripped = await compressPdfFirstStage({
+    bytes,
+    targetBytes: 10 * 1024 * 1024,
+    stripProperties: true,
+    clearAuthors: true,
+    transcoder: createNodeRasterTranscoder(),
+  });
+  assert.equal(Buffer.from(stripped.bytes).toString("latin1").includes("Hong Gildong"), false);
+  const strippedPdf = await PDFDocument.load(stripped.bytes, { updateMetadata: false });
+  assert.equal(Boolean(strippedPdf.getAuthor()), false);
+  assert.equal(strippedPdf.catalog.get(PDFName.of("Metadata")), undefined);
+  for (const page of strippedPdf.getPages()) assert.equal(page.node.get(PDFName.of("Metadata")), undefined);
+  for (const [, object] of strippedPdf.context.enumerateIndirectObjects()) {
+    assert.equal(streamContains(object, "Hong Gildong"), false);
+  }
+  const strippedAfterSave = await compressPdfFirstStage({
+    bytes,
+    targetBytes: 100,
+    stripProperties: true,
+    clearAuthors: true,
+    transcoder: createNodeRasterTranscoder(),
+  });
+  assert.equal(Buffer.from(strippedAfterSave.bytes).toString("latin1").includes("Hong Gildong"), false);
+
+  const kept = await compressPdfFirstStage({
+    bytes,
+    targetBytes: 100,
+    stripProperties: false,
+    transcoder: createNodeRasterTranscoder(),
+  });
+  const keptPdf = await PDFDocument.load(kept.bytes, { updateMetadata: false });
+  assert.equal(keptPdf.getAuthor(), "Hong Gildong");
+  const keptCatalogMetadata = keptPdf.catalog.get(PDFName.of("Metadata"));
+  assert.ok(keptCatalogMetadata instanceof PDFRef);
+  const keptCatalogStream = keptPdf.context.lookup(keptCatalogMetadata);
+  assert.ok(keptCatalogStream instanceof PDFRawStream);
+  assert.ok(Buffer.from(decodePDFRawStream(keptCatalogStream).decode()).toString("latin1").includes("Hong Gildong"));
+  const keptPageMetadata = keptPdf.getPages()[0]!.node.get(PDFName.of("Metadata"));
+  assert.ok(keptPageMetadata instanceof PDFRef);
+  const keptPageStream = keptPdf.context.lookup(keptPageMetadata);
+  assert.ok(keptPageStream instanceof PDFRawStream);
+  assert.ok(Buffer.from(decodePDFRawStream(keptPageStream).decode()).toString("latin1").includes("Hong Gildong"));
+});
+
+test("PDF first-stage compression skips lossy recompression when input already fits the target", async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([500, 400]);
+  page.drawText("Already small enough", { x: 20, y: 360, size: 14 });
+  const jpegBytes = noisyJpeg(700, 500);
+  const image = await pdf.embedJpg(jpegBytes);
+  page.drawImage(image, { x: 20, y: 40, width: 350, height: 250 });
+  const bytes = await pdf.save({ useObjectStreams: true });
+  assert.ok(bytes.length >= 200 * 1024 && bytes.length < 10 * 1024 * 1024, `unexpected fixture size: ${bytes.length}`);
+
+  const calls: Array<{ inputFormat: string; outputFormat: string; maxLongEdge: number; quality: number; oldBytes: number }> = [];
+  const result = await compressPdfFirstStage({
+    bytes,
+    targetBytes: 10 * 1024 * 1024,
+    stripProperties: false,
+    transcoder: createNodeRasterTranscoder(calls),
+  });
+  assert.equal(calls.length, 0);
+  assert.equal(result.stagesAttempted, 0);
+  assert.equal(result.stageReached, null);
+  assert.equal(result.goalMet, true);
+  assert.deepEqual(result.modifiedPaths, []);
+  assert.deepEqual(result.bytes, bytes);
+
+  const strippedResult = await compressPdfFirstStage({
+    bytes,
+    targetBytes: 10 * 1024 * 1024,
+    stripProperties: true,
+    clearAuthors: true,
+    transcoder: createNodeRasterTranscoder(calls),
+  });
+  assert.equal(calls.length, 0);
+  assert.equal(strippedResult.stagesAttempted, 0);
+  assert.equal(strippedResult.stageReached, null);
+  assert.deepEqual(strippedResult.modifiedPaths, []);
+  const outputPdf = await PDFDocument.load(strippedResult.bytes, { updateMetadata: false });
+  let outputImageBytes: Uint8Array | undefined;
+  for (const [, object] of outputPdf.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    const subtype = object.dict.get(PDFName.of("Subtype"));
+    if (subtype instanceof PDFName && subtype.decodeText() === "Image") outputImageBytes = object.contents.slice();
+  }
+  assert.ok(outputImageBytes);
+  assert.deepEqual(outputImageBytes, jpegBytes);
+});
+
+function xlsxWithEntries(extra: EntryInput[]): Promise<Uint8Array> {
+  return writeZip([
+    { filename: "[Content_Types].xml", bytes: CONTENT_TYPES_XLSX },
+    {
+      filename: "_rels/.rels",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    },
+    {
+      filename: "xl/workbook.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>`,
+    },
+    ...extra,
+  ]);
+}
+
+function pptxWithEntries(extra: EntryInput[]): Promise<Uint8Array> {
+  return writeZip([
+    { filename: "[Content_Types].xml", bytes: CONTENT_TYPES_PPTX },
+    {
+      filename: "_rels/.rels",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
+    },
+    { filename: "ppt/presentation.xml", bytes: `<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>` },
+    ...extra,
+  ]);
+}
+
+test("hidden info counts comments and note slides by their XML elements", async () => {
+  const commentsXml = (count: number) => `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Kim</author></authors><commentList>${Array.from({ length: count }, (_, index) => `<comment ref="A${index + 1}" authorId="0"/>`).join("")}</commentList></comments>`;
+  const openpyxl = await xlsxWithEntries([{ filename: "xl/comments/comment1.xml", bytes: commentsXml(12) }]);
+  assert.equal((await analyzeDocumentSize(openpyxl, "openpyxl.xlsx")).hiddenInfo.comments, 12);
+  const threaded = await xlsxWithEntries([
+    { filename: "xl/comments/comment1.xml", bytes: commentsXml(12) },
+    {
+      filename: "xl/threadedComments/threadedComment1.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><ThreadedComments xmlns="http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments"><threadedComment ref="B1"/><threadedComment ref="B2"/></ThreadedComments>`,
+    },
+  ]);
+  assert.equal((await analyzeDocumentSize(threaded, "threaded.xlsx")).hiddenInfo.comments, 14);
+
+  const pptx = await pptxWithEntries([
+    {
+      filename: "ppt/comments/comment1.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><p:cmLst xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cm id="1"/><p:cm id="2"/><p:cm id="3"/></p:cmLst>`,
+    },
+    {
+      filename: "ppt/comments/commentAuthors.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><p:cmAuthorLst xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cmAuthor id="1"/></p:cmAuthorLst>`,
+    },
+    {
+      filename: "ppt/notesSlides/notesSlide1.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:fld type="slidenum"><a:t>1</a:t></a:fld></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>`,
+    },
+    {
+      filename: "ppt/notesSlides/notesSlide2.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Speaker note text</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>`,
+    },
+    {
+      filename: "ppt/notesSlides/notesSlide3.xml",
+      bytes: `<?xml version="1.0" encoding="UTF-8"?><p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:fld type="slidenum"><a:t>3</a:t></a:fld></a:p><a:p><a:r><a:t>Another note</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>`,
+    },
+  ]);
+  const hidden = (await analyzeDocumentSize(pptx, "deck.pptx")).hiddenInfo;
+  assert.equal(hidden.comments, 3);
+  assert.equal(hidden.notesSlides, 2);
 });
 
 test("document-compressor sources never reference @rhwp/core", async () => {
