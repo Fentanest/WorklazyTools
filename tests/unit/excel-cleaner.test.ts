@@ -645,6 +645,22 @@ test("invalid calendar dates fail without rollover and Korean date format emits 
   assert.equal((spacedSheet.rows[0].cells["column:1"].value as Date).toISOString(), "2026-12-25T00:00:00.000Z");
 });
 
+test("numeric eight-digit dates parse as YYYYMMDD while invalid and extreme serials fail", () => {
+  const numericRule: ExcelCleanerRule = { type: "unify-date-format", id: rid(115), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" };
+  const validSheet = model([[20261225]]);
+  const validResult = runExcelCleanerPipeline([validSheet], pipeline([numericRule]));
+  assert.equal(validResult.summary.conversionFailures, 0);
+  assert.equal(validResult.errors.length, 0);
+  assert.equal((validSheet.rows[0].cells["column:1"].value as Date).toISOString(), "2026-12-25T00:00:00.000Z");
+
+  const invalid = [20260230, -5, 99999999];
+  const invalidSheet = model(invalid.map((value) => [value]));
+  const invalidResult = runExcelCleanerPipeline([invalidSheet], pipeline([{ ...numericRule, id: rid(116) }]));
+  assert.equal(invalidResult.summary.conversionFailures, invalid.length);
+  assert.equal(invalidResult.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, invalid.length);
+  assert.deepEqual(invalidSheet.rows.map((row) => row.cells["column:1"].value), invalid);
+});
+
 test("kr-tax-accounting preset skips rules with no matching column and leaves the No column untouched", () => {
   const columns = [
     { id: "column:1", name: "No" }, { id: "column:2", name: "상호" },

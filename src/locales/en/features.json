@@ -3927,7 +3927,7 @@
     },
     "presets": {
       "title": "Korean office starter presets",
-      "description": "Apply common cleanup rules in one click. Columns are matched by header name, falling back to the first column.",
+      "description": "Apply common cleanup rules in one click. Columns are matched by header name, and rules with no matching column are skipped with a notice.",
       "applied": "{{name}} preset applied. Recalculate the preview.",
       "shop-orders": "Shop order cleanup",
       "client-directory": "Client directory cleanup",

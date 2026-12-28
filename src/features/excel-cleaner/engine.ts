@@ -497,7 +497,14 @@ function filterMatch(current: SpreadsheetScalar | undefined, operator: string, e
 
 function parseDate(value: SpreadsheetScalar, hint: "auto" | "serial" | "text", date1904: boolean) {
   if (value instanceof Date && hint !== "serial" && !Number.isNaN(value.getTime())) return new Date(value);
-  if (typeof value === "number" && hint !== "text") {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return undefined;
+    if (hint !== "serial" && Number.isInteger(value) && value >= 19_000_101 && value <= 29_991_231) {
+      return parseDateText(String(value));
+    }
+    if (hint === "text") return undefined;
+    const maxSerial = date1904 ? 2_957_004 : 2_958_466;
+    if (value < 0 || value >= maxSerial) return undefined;
     const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
     const result = new Date(epoch + value * 86_400_000);
     return Number.isNaN(result.getTime()) ? undefined : result;

@@ -30,6 +30,27 @@ test("single continuous 100% rows use inverse calendar snap boundaries", () => {
   assert.equal(shortMonth.recognizedDays, 29);
 });
 
+test("single continuous rows do not carry 30 residual days into a month", () => {
+  const almostYear = calculateTenure([{ start: "2025-01-01", end: "2025-12-30" }], { remainderMode: "exact" });
+  assert.equal(almostYear.recognizedDays, 364);
+  assert.deepEqual(almostYear.duration, { years: 0, months: 11, days: 30 });
+  assert.equal(almostYear.rowResults[0].qualifiesOneYearAtCompany, false);
+
+  assert.deepEqual(calculateTenure([{ start: "2025-01-01", end: "2025-12-30" }], { remainderMode: "floor" }).duration, { years: 0, months: 11, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2025-01-01", end: "2025-12-30" }], { remainderMode: "round-up-15" }).duration, { years: 1, months: 0, days: 0 });
+
+  const fullYear = calculateTenure([{ start: "2025-01-01", end: "2025-12-31" }], { remainderMode: "exact" });
+  assert.equal(fullYear.recognizedDays, 365);
+  assert.deepEqual(fullYear.duration, { years: 1, months: 0, days: 0 });
+  assert.equal(fullYear.rowResults[0].qualifiesOneYearAtCompany, true);
+
+  assert.deepEqual(calculateTenure([{ start: "2026-01-01", end: "2026-01-30" }], { remainderMode: "exact" }).duration, { years: 0, months: 0, days: 30 });
+
+  const longSpan = calculateTenure([{ start: "2024-07-01", end: "2026-08-30" }], { remainderMode: "exact" });
+  assert.equal(longSpan.recognizedDays, 791);
+  assert.deepEqual(longSpan.duration, { years: 2, months: 1, days: 30 });
+});
+
 test("29th-31st start dates keep the start-day anchor across short months", () => {
   assert.deepEqual(calculateTenure([{ start: "2025-01-30", end: "2025-12-29" }]).duration, { years: 0, months: 11, days: 0 });
   assert.deepEqual(calculateTenure([{ start: "2026-01-30", end: "2026-03-29" }]).duration, { years: 0, months: 2, days: 0 });

@@ -101,13 +101,15 @@ function fixedThirtyParts(totalDays: number): TenureDuration {
   return { years, months, days };
 }
 
-function applyRemainder(duration: TenureDuration, remainderMode: TenureRemainderMode): TenureDuration {
+function applyRemainder(duration: TenureDuration, remainderMode: TenureRemainderMode, carryDaysAtThirty = true): TenureDuration {
   let days = roundDays(Math.max(0, duration.days));
   let months = Math.max(0, duration.months);
   let years = Math.max(0, duration.years);
-  const carryMonths = Math.floor(days / 30);
-  months += carryMonths;
-  days = roundDays(days - carryMonths * 30);
+  if (carryDaysAtThirty) {
+    const carryMonths = Math.floor(days / 30);
+    months += carryMonths;
+    days = roundDays(days - carryMonths * 30);
+  }
   years += Math.floor(months / 12);
   months %= 12;
   if (remainderMode === "floor") {
@@ -330,6 +332,7 @@ export function calculateTenure(
     duration = applyRemainder(
       inverseCalendarSnap(isoFromOrdinal(validParsed[0].startOrdinal), isoFromOrdinal(validParsed[0].activeEndOrdinal)),
       remainderMode,
+      false,
     );
   } else if (!hasRange) {
     duration = { years: 0, months: 0, days: 0 };
