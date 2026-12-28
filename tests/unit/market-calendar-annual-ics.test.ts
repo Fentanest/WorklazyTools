@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calendarSelectionSearch, parseCalendarSelection } from '../../src/features/market-calendar/calendarSelection.ts'
+import { calendarSelectionSearch, isAllowedCalendarSearch, parseCalendarSelection, parseCalendarViewOnly, readCalendarSelection } from '../../src/features/market-calendar/calendarSelection.ts'
 import {
   annualCalendarEntries,
   annualCalendarRows,
@@ -51,6 +51,25 @@ test('calendar selection accepts explicit view modes and rejects malformed or ex
   assert.ok(safeAnalyticsPage('/en/tools/market-calendar/', '?venue=nasdaq&year=2027&month=11&view=annual'))
   assert.equal(calendarSelectionSearch({ venue: 'nasdaq', year: 2027, month: 11, day: 1, view: 'annual' }).get('view'), 'annual')
   assert.equal(calendarSelectionSearch({ venue: 'nasdaq', year: 2027, month: 11, day: 1, view: 'monthly' }).has('view'), false)
+})
+
+test('view-only calendar queries are accepted and reflected in the default selection', () => {
+  const date = new Date(2026, 9, 19)
+  assert.equal(parseCalendarSelection(new URLSearchParams('view=annual')), null)
+  assert.equal(parseCalendarViewOnly(new URLSearchParams('view=annual')), 'annual')
+  assert.equal(parseCalendarViewOnly(new URLSearchParams('view=monthly')), 'monthly')
+  assert.equal(parseCalendarViewOnly(new URLSearchParams('view=annual&view=annual')), null)
+  assert.equal(parseCalendarViewOnly(new URLSearchParams('view=weekly')), null)
+  assert.equal(parseCalendarViewOnly(new URLSearchParams('note=private')), null)
+  assert.equal(isAllowedCalendarSearch(new URLSearchParams('view=annual')), true)
+  assert.equal(isAllowedCalendarSearch(new URLSearchParams('venue=krx&year=2026&month=1')), true)
+  assert.equal(isAllowedCalendarSearch(new URLSearchParams('view=weekly')), false)
+  assert.deepEqual(readCalendarSelection(new URLSearchParams('view=annual'), date),
+    { venue: 'krx', year: 2026, month: 10, day: 1, view: 'annual' })
+  assert.deepEqual(readCalendarSelection(new URLSearchParams('view=monthly'), date),
+    { venue: 'krx', year: 2026, month: 10, day: 1, view: 'monthly' })
+  assert.deepEqual(readCalendarSelection(new URLSearchParams(), date),
+    { venue: 'krx', year: 2026, month: 10, day: 1 })
 })
 
 test('annual rows include non-weekend closures, early closes, unknown days and match monthly detail', () => {

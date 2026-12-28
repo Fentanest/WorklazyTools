@@ -151,24 +151,26 @@ export function MarketCalendarPage() {
               {text('nextYear')} ›
             </button>
           </div>
-          <table className="mcal-annual">
-            <caption>{venue.toUpperCase()} · {year}</caption>
-            <thead><tr>
-              <th scope="col">{extra.dateColumn}</th>
-              <th scope="col">{extra.statusColumn}</th>
-              <th scope="col">{extra.detailColumn}</th>
-              <th scope="col">{extra.koreaSessionColumn}</th>
-            </tr></thead>
-            <tbody>{annualEntries.map(entry => <tr key={entry.row.date} className={`mcal-annual-${entry.status}`}>
-              <td><button type="button" className="mcal-event-button" onClick={() => select({
-                year: Number(entry.row.date.slice(0, 4)), month: Number(entry.row.date.slice(4, 6)), day: Number(entry.row.date.slice(6, 8)), view: 'monthly',
-              })}>{entry.date}</button></td>
-              <td>{text(entry.status)}</td>
-              <td>{entry.descriptions.map((description, i) => <p key={description} className={i === 0 ? 'font-bold' : undefined}>{description}</p>)}</td>
-              <td>{entry.sessions.length === 0 ? extra.noSessions : entry.sessions.map((session, i) =>
-                <span key={i} className="block"><strong>{session.label}</strong> · {session.korea ?? session.clock}</span>)}</td>
-            </tr>)}</tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="mcal-annual">
+              <caption>{venue.toUpperCase()} · {year}</caption>
+              <thead><tr>
+                <th scope="col">{extra.dateColumn}</th>
+                <th scope="col">{extra.statusColumn}</th>
+                <th scope="col">{extra.detailColumn}</th>
+                <th scope="col">{extra.koreaSessionColumn}</th>
+              </tr></thead>
+              <tbody>{annualEntries.map(entry => <tr key={entry.row.date} className={`mcal-annual-${entry.status}`}>
+                <td><button type="button" className="mcal-event-button" onClick={() => select({
+                  year: Number(entry.row.date.slice(0, 4)), month: Number(entry.row.date.slice(4, 6)), day: Number(entry.row.date.slice(6, 8)), view: 'monthly',
+                })}>{entry.date}</button></td>
+                <td>{text(entry.status)}</td>
+                <td>{entry.descriptions.map((description, i) => <p key={description} className={i === 0 ? 'font-bold' : undefined}>{description}</p>)}</td>
+                <td>{entry.sessions.length === 0 ? extra.noSessions : entry.sessions.map((session, i) =>
+                  <span key={i} className="block"><strong>{session.label}</strong> · {session.korea ?? session.clock}</span>)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
         </> : <>
           <div className="mcal-nav" role="group" aria-label={text('calendar')}>
             {([-12, -1, 0, 1, 12] as const).map(months => {

@@ -28,8 +28,21 @@ export function parseCalendarSelection(parameters: URLSearchParams): CalendarSel
   return { venue: venue as Venue, year: Number(year), month: Number(month), day: Number(day), ...(view ? { view } : {}) }
 }
 
+export function parseCalendarViewOnly(parameters: URLSearchParams): CalendarViewMode | null {
+  if (parameters.size !== 1 || parameters.getAll('view').length !== 1) return null
+  const view = parameters.get('view')
+  return view === 'annual' || view === 'monthly' ? view : null
+}
+
+export function isAllowedCalendarSearch(parameters: URLSearchParams): boolean {
+  return parseCalendarSelection(parameters) !== null || parseCalendarViewOnly(parameters) !== null
+}
+
 export function readCalendarSelection(parameters: URLSearchParams, date: Date): CalendarSelection {
-  return parseCalendarSelection(parameters) ?? { venue: 'krx', year: date.getFullYear(), month: date.getMonth() + 1, day: 1 }
+  const parsed = parseCalendarSelection(parameters)
+  if (parsed) return parsed
+  const view = parseCalendarViewOnly(parameters)
+  return { venue: 'krx', year: date.getFullYear(), month: date.getMonth() + 1, day: 1, ...(view ? { view } : {}) }
 }
 
 export function calendarSelectionSearch(selection: CalendarSelection): URLSearchParams {
