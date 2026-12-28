@@ -183,5 +183,10 @@
     "slug": "document-compressor",
     "ko": "어떤 파일을 압축할 수 있나요?",
     "en": "Which files can I compress?"
+  },
+  "/tools/document-redactor": {
+    "slug": "document-redactor",
+    "ko": "주민등록번호·전화번호 부분 가리기와 직접 단어 지정을 쓸 수 있나요?",
+    "en": "How do partial redaction, literal words and business registration numbers work?"
   }
 }

@@ -2114,9 +2114,9 @@
   },
   "documentRedactor": {
     "layout": "deep",
-    "intro": "Draw boxes over what you want hidden. Every page is redrawn, so the covered text cannot be copied or found in the saved copy.",
+    "intro": "Choose partial masks for resident IDs, phone numbers and literal words, then redraw every page as an image so no original text or metadata remains.",
     "title": "Document Redaction Guide",
-    "description": "Pick names, phone numbers, addresses and other details in a PDF or image, paint them solid black, and get a new file with none of the original text left inside.",
+    "description": "Use partial masks, literal words and business registration number checks under the Korea-specific standard in a PDF or image, and get a new file with none of the original text left inside.",
     "blocks": [
       {
         "title": "Why isn't a black box on top enough?",
@@ -2139,7 +2139,16 @@
           "PDF (.pdf) | A new PDF at 150, 200 or 300 DPI, with every page rebuilt as an image | Encrypted PDFs, XFA dynamic-form PDFs and damaged PDFs are refused at once. The result has no text search, copying, digital signatures, links or form fields.",
           "Images (PNG, JPG, JPEG, WebP) | A new PNG with all metadata removed | Animated PNG (APNG), animated WebP, and unsupported formats such as HEIC, GIF and SVG are refused.",
           "How much at once | Up to 20 files, 32 MiB per file and 64 MiB per batch; up to 100 pages per PDF and 200 pages per batch; up to 16 million pixels per image; up to 1,000 boxes per file | A page can be drawn at up to 4,096 × 4,096 pixels. If a large drawing or high-resolution page goes over, lower the DPI or split the document.",
-          "Finding personal data | For text PDFs, resident ID, phone, email and financial number candidates are recommended automatically; review and apply the ones to hide | For images or scanned PDFs without a text layer, draw every box yourself. Recommendations can miss items and file names keep any personal details, so check the result again."
+          "Finding personal data | For text PDFs, resident ID, phone, email and financial number candidates are recommended automatically; choose partial masks, literal words and business registration number checks under the Korea-specific standard, then apply the items you reviewed | For images or scanned PDFs without a text layer, draw every box yourself. Recommendations can miss items and file names keep any personal details, so check the result again."
+        ]
+      },
+      {
+        "title": "How do partial masks and literal words work?",
+        "span": "full",
+        "paragraphs": [
+          "Partial redaction hides the last 7 digits of a resident registration number by default, or the 6 digits after the gender digit, plus the middle digits of a phone number. Zoom into the preview before applying to confirm which characters will be covered.",
+          "The literal word list accepts up to 50 comma- or line-break-separated terms. The list lives only in browser memory and is cleared on reload, and words split across line breaks or present only in scanned PDFs may be missed.",
+          "Business registration numbers use a National Tax Service checksum under the Korea-specific standard and are off by default. Review the highlighted matches in the zoomed preview before applying them."
         ]
       },
       {
@@ -2180,8 +2189,8 @@
     ],
     "faq": {
       "faq_0": {
-        "q": "Does it find ID numbers or phone numbers automatically?",
-        "a": "For text PDFs, it detects and recommends resident ID, phone, email and financial number candidates. Review the suggestions, apply the ones to hide, and every page is redrawn as an image so no original text remains. For images or scanned PDFs without a text layer, draw the areas manually."
+        "q": "Does it partially mask resident IDs or phone numbers automatically?",
+        "a": "In text PDFs, it recommends covering the last 7 digits of a resident registration number by default, the 6 digits after the gender digit, or the middle digits of a phone number. You can also list up to 50 literal words separated by commas or line breaks and enable business registration number checks using the National Tax Service checksum (Korea-specific standard, off by default). Zoom into the preview before applying; every page is redrawn as an image so no original text or metadata remains."
       },
       "faq_1": {
         "q": "Is the original file changed?",
@@ -2212,8 +2221,8 @@
         "a": "Reopen every page to check that the edges of the letters are fully covered, and make sure the file name carries no personal information."
       },
       "faq_8": {
-        "q": "Does it find personal information automatically?",
-        "a": "For text PDFs, it recommends resident ID, phone, email and financial number candidates. Applying the reviewed suggestions rasterizes every page so original text cannot remain. Recommendations can still miss items, so select areas manually for images and scanned PDFs and check the result again."
+        "q": "How do partial redaction, literal words and business registration numbers work?",
+        "a": "In text PDFs, partial redaction covers the last 7 digits of a resident registration number by default, the 6 digits after the gender digit, or the middle digits of a phone number. Up to 50 literal words separated by commas or line breaks stay in browser memory only and clear on reload; scanned PDFs and words split across line breaks are a limitation. Business registration numbers use the National Tax Service checksum (Korea-specific standard, off by default). Zoom in on the preview before applying. Every page is redrawn as an image and rechecked so no original text or metadata remains."
       },
       "faq_9": {
         "q": "Are the PDF text and signatures preserved?",
