@@ -95,8 +95,8 @@ function buildCsv(sheet: CleanerSheetModel, context: ExcelCleanerOutputContext):
 function reportSheets(result: ExcelCleanerEngineResult, context: ExcelCleanerOutputContext): XlsxReportSheet[] {
   const ko = context.language === "ko";
   const summaryRows = Object.entries(result.summary).map(([key, value]) => [key, value]);
-  const ruleRows = result.ruleStats.map((stats, index) => [index + 1, stats.ruleId, stats.type, JSON.stringify(context.pipeline.rules[index]), stats.changedCells, stats.deletedRows, stats.deletedColumns, stats.duplicates, stats.conversionFailures, stats.excludedRows]);
-  ruleRows.unshift([0, "settings", "csv-mode", context.csvSafeMode ? "apostrophe-prefix" : "original-with-warning", 0, 0, 0, 0, 0, 0]);
+  const ruleRows = result.ruleStats.map((stats, index) => [index + 1, stats.ruleId, stats.type, JSON.stringify(context.pipeline.rules[index]), stats.changedCells, stats.deletedRows, stats.deletedColumns, stats.duplicates, stats.conversionFailures, stats.excludedRows, stats.recoveredZeros ?? 0]);
+  ruleRows.unshift([0, "settings", "csv-mode", context.csvSafeMode ? "apostrophe-prefix" : "original-with-warning", 0, 0, 0, 0, 0, 0, 0]);
   const issues = (values: typeof result.errors, truncated: number) => {
     const rows: unknown[][] = values.map((item) => [item.sheet, item.ruleId, item.ruleType, item.sourceRow ?? "", item.address ?? "", item.reason, item.values]);
     if (truncated) rows.push(["", "", "", "", "", ko ? `${truncated}개 행은 상한을 넘어 생략되었습니다.` : `${truncated} rows were omitted after the report limit.`, ""]);
@@ -104,7 +104,7 @@ function reportSheets(result: ExcelCleanerEngineResult, context: ExcelCleanerOut
   };
   return [
     { name: ko ? "변경 요약" : "Change Summary", headers: [ko ? "항목" : "Metric", ko ? "값" : "Value"], rows: summaryRows },
-    { name: ko ? "처리 규칙" : "Processing Rules", headers: ["#", ko ? "규칙 ID" : "Rule ID", ko ? "종류" : "Type", ko ? "설정" : "Settings", ko ? "변경 셀" : "Changed Cells", ko ? "삭제 행" : "Deleted Rows", ko ? "삭제 열" : "Deleted Columns", ko ? "중복" : "Duplicates", ko ? "변환 실패" : "Conversion Failures", ko ? "제외 행" : "Excluded Rows"], rows: ruleRows },
+    { name: ko ? "처리 규칙" : "Processing Rules", headers: ["#", ko ? "규칙 ID" : "Rule ID", ko ? "종류" : "Type", ko ? "설정" : "Settings", ko ? "변경 셀" : "Changed Cells", ko ? "삭제 행" : "Deleted Rows", ko ? "삭제 열" : "Deleted Columns", ko ? "중복" : "Duplicates", ko ? "변환 실패" : "Conversion Failures", ko ? "제외 행" : "Excluded Rows", ko ? "0 복원" : "Zeros Restored"], rows: ruleRows },
     { name: ko ? "오류 행" : "Error Rows", headers: [ko ? "시트" : "Sheet", "Rule ID", ko ? "규칙" : "Rule", ko ? "원본 행" : "Source Row", ko ? "위치" : "Address", ko ? "사유" : "Reason", ko ? "값" : "Values"], rows: issues(result.errors, result.summary.errorRowsTruncated) },
     { name: ko ? "제외 행" : "Excluded Rows", headers: [ko ? "시트" : "Sheet", "Rule ID", ko ? "규칙" : "Rule", ko ? "원본 행" : "Source Row", ko ? "위치" : "Address", ko ? "사유" : "Reason", ko ? "규칙 직전 원문" : "Values Before Rule"], rows: issues(result.excluded, result.summary.excludedRowsTruncated) },
   ];

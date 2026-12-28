@@ -1,3 +1,4 @@
+import { businessStatusColumnId, companyCompareColumnId, hasBusinessStatusColumn, hasCompanyCompareColumn } from "./derivedColumns.ts";
 import type { ExcelCleanerPipeline, ExcelCleanerRule, ExcelCleanerRuleType } from "./types.ts";
 
 export interface ColumnOption {
@@ -10,6 +11,9 @@ export interface RuleFieldLabels {
   newColumn: string;
   rowNumber: string;
   part: (number: number) => string;
+  statusColumn?: string;
+  compareColumn?: string;
+  koreanAmountColumn?: string;
 }
 
 export function columnLetter(column: number): string {
@@ -76,6 +80,30 @@ function applyLineageRule(columns: ColumnOption[], rule: ExcelCleanerRule): Colu
       const position = rule.position ?? (rule.type === "add-row-number-column" ? "start" : "end");
       return position === "start" ? [output, ...columns] : [...columns, output];
     }
+    case "format-business-number": {
+      if (!hasBusinessStatusColumn(rule)) return columns;
+      const id = businessStatusColumnId(rule);
+      if (columns.some((column) => column.id === id)) return columns;
+      return [...columns, { id, name: rule.statusColumnName || "Business number check" }];
+    }
+    case "normalize-company-name": {
+      if (!hasCompanyCompareColumn(rule)) return columns;
+      const id = companyCompareColumnId(rule);
+      if (columns.some((column) => column.id === id)) return columns;
+      const index = columns.findIndex((column) => column.id === rule.columnIds[0]);
+      if (index < 0) return columns;
+      const next = [...columns];
+      next.splice(index + 1, 0, { id, name: rule.outputName || "Company name (compare)" });
+      return next;
+    }
+    case "add-korean-amount-column": {
+      if (columns.some((column) => column.id === rule.outputColumnId)) return columns;
+      const index = columns.findIndex((column) => column.id === rule.columnId);
+      if (index < 0) return columns;
+      const next = [...columns];
+      next.splice(index + 1, 0, { id: rule.outputColumnId, name: rule.outputName });
+      return next;
+    }
     default:
       return columns;
   }
@@ -137,8 +165,15 @@ export function defaultRule(type: ExcelCleanerRuleType, columns: readonly Column
     case "fill-empty-cells": return { type, id, source: "above" };
     case "unify-date-format": return { type, id, columnIds: [requireOne()], outputFormat: "yyyy-mm-dd", inputHint: "auto" };
     case "format-phone-number":
+      return { type, id, columnIds: [requireOne()], style: "dash", recoverDroppedZero: true };
     case "format-business-number":
-      return { type, id, columnIds: [requireOne()], style: "dash" };
+      return { type, id, columnIds: [requireOne()], style: "dash", addStatusColumn: false };
+    case "pad-leading-zeros":
+      return { type, id, columnIds: [requireOne()], mode: "postal5" };
+    case "normalize-company-name":
+      return { type, id, columnIds: [requireOne()], mode: "compare-column", style: "(주)", outputColumnId: derivedId(), outputName: labels.compareColumn || "Company name (compare)" };
+    case "add-korean-amount-column":
+      return { type, id, columnId: requireOne(), style: "formal", outputColumnId: derivedId(), outputName: labels.koreanAmountColumn || "Amount in Korean" };
   }
 }
 

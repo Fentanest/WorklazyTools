@@ -1,3 +1,4 @@
+import { businessStatusColumnId, companyCompareColumnId, hasBusinessStatusColumn, hasCompanyCompareColumn } from "./derivedColumns.ts";
 import { transformFormulaReferences, type FormulaCoordinateTransform } from "./formulaTransform.ts";
 import { ExcelCleanerError, validatePipelineColumnLineage } from "./model.ts";
 import type { SpreadsheetScalar } from "../spreadsheet-core/inputAdapter.ts";
@@ -63,6 +64,7 @@ export function runExcelCleanerPipeline(sheets: CleanerSheetModel[], pipeline: E
     duplicates: sum(ruleStats, "duplicates"),
     conversionFailures: sum(ruleStats, "conversionFailures"),
     excludedRows: sum(ruleStats, "excludedRows"),
+    recoveredZeros: sum(ruleStats, "recoveredZeros"),
     errorRowsTruncated: issues.errorTruncated,
     excludedRowsTruncated: issues.excludedTruncated,
   };
@@ -110,8 +112,11 @@ function applyRule(sheet: CleanerSheetModel, rule: ExcelCleanerRule, issues: Iss
     case "fill-empty-cells": fillEmpty(sheet, rule.columnIds, rule.source, rule.value, stats); break;
     case "convert-numeric-strings": convertNumbers(sheet, rule.columnIds, stats, issues, rule); break;
     case "unify-date-format": unifyDates(sheet, rule.columnIds, rule.outputFormat, rule.inputHint ?? "auto", date1904, stats, issues, rule); break;
-    case "format-phone-number": formatIdentifiers(sheet, rule.columnIds, "phone", rule.style ?? "dash", stats, issues, rule); break;
-    case "format-business-number": formatIdentifiers(sheet, rule.columnIds, "business", rule.style ?? "dash", stats, issues, rule); break;
+    case "format-phone-number": formatPhoneNumbers(sheet, rule, stats, issues); break;
+    case "format-business-number": formatBusinessNumbers(sheet, rule, stats, issues); break;
+    case "pad-leading-zeros": padLeadingZeros(sheet, rule, stats, issues); break;
+    case "normalize-company-name": normalizeCompanyNames(sheet, rule, stats, issues); break;
+    case "add-korean-amount-column": addKoreanAmountColumn(sheet, rule, stats, issues); break;
   }
   return stats;
 }
@@ -318,27 +323,134 @@ function convertNumbers(sheet: CleanerSheetModel, ids: string[] | undefined, sta
 }
 
 function unifyDates(sheet: CleanerSheetModel, ids: string[], outputFormat: string, inputHint: "auto" | "serial" | "text", date1904: boolean, stats: ExcelCleanerRuleStats, issues: IssueBuffers, rule: ExcelCleanerRule) {
+  const koreanDate = outputFormat === "yyyy년 mm월 dd일";
   forCells(sheet, ids, (current, row) => {
     if (current.formula || isEmpty(current.value)) return;
     const parsed = parseDate(current.value, inputHint, date1904);
     if (!parsed) { conversionFailure(sheet, row, rule, current, stats, issues); return; }
-    current.value = parsed;
-    current.type = "date";
-    current.numberFormat = outputFormat;
+    if (koreanDate) {
+      current.value = formatKoreanDate(parsed);
+      current.type = "string";
+      current.numberFormat = "@";
+    } else {
+      current.value = parsed;
+      current.type = "date";
+      current.numberFormat = outputFormat;
+    }
     stats.changedCells += 1;
   });
 }
 
-function formatIdentifiers(sheet: CleanerSheetModel, ids: string[], kind: "phone" | "business", style: "dash" | "none", stats: ExcelCleanerRuleStats, issues: IssueBuffers, rule: ExcelCleanerRule) {
-  forCells(sheet, ids, (current, row) => {
+function formatPhoneNumbers(sheet: CleanerSheetModel, rule: Extract<ExcelCleanerRule, { type: "format-phone-number" }>, stats: ExcelCleanerRuleStats, issues: IssueBuffers) {
+  const style = rule.style ?? "dash";
+  const recover = rule.recoverDroppedZero === true;
+  forCells(sheet, rule.columnIds, (current, row) => {
     if (current.formula || isEmpty(current.value)) return;
-    const digits = scalarText(current.value).replace(/[^0-9]/gu, "");
-    let next: string | undefined;
-    if (kind === "business" && digits.length === 10) next = style === "dash" ? `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}` : digits;
-    if (kind === "phone" && /^0\d{8,10}$/u.test(digits)) next = style === "none" ? digits : phoneWithDashes(digits);
+    const normalized = normalizePhoneDigits(scalarText(current.value), recover);
+    const next = normalized.digits === undefined ? undefined : style === "none" ? normalized.digits : phoneWithDashes(normalized.digits);
     if (!next) { conversionFailure(sheet, row, rule, current, stats, issues); return; }
-    if (next !== current.value) { current.value = next; current.type = "string"; current.numberFormat = "@"; stats.changedCells += 1; }
+    if (normalized.recovered) stats.recoveredZeros = (stats.recoveredZeros ?? 0) + 1;
+    if (next !== current.value || current.type !== "string" || current.numberFormat !== "@") {
+      current.value = next;
+      current.type = "string";
+      current.numberFormat = "@";
+      stats.changedCells += 1;
+    }
   });
+}
+
+function formatBusinessNumbers(sheet: CleanerSheetModel, rule: Extract<ExcelCleanerRule, { type: "format-business-number" }>, stats: ExcelCleanerRuleStats, issues: IssueBuffers) {
+  const style = rule.style ?? "dash";
+  if (hasBusinessStatusColumn(rule)) {
+    insertDerivedColumn(sheet, { id: businessStatusColumnId(rule), name: rule.statusColumnName || "Business number status" }, sheet.columns.length, (row) => {
+      const source = row.cells[rule.columnIds[0]];
+      const value = decisionValue(source);
+      return cell(isEmpty(value) ? "" : businessCheckStatus(scalarText(value).replace(/[^0-9]/gu, "")));
+    }, stats, issues, rule);
+  }
+  forCells(sheet, rule.columnIds, (current, row) => {
+    if (current.formula || isEmpty(current.value)) return;
+    const raw = scalarText(current.value);
+    if (/[^\d\s\-()]/u.test(raw)) { conversionFailure(sheet, row, rule, current, stats, issues); return; }
+    const digits = raw.replace(/[^0-9]/gu, "");
+    if (digits.length !== 10) { conversionFailure(sheet, row, rule, current, stats, issues); return; }
+    const next = style === "dash" ? `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}` : digits;
+    if (next !== current.value || current.type !== "string" || current.numberFormat !== "@") {
+      current.value = next;
+      current.type = "string";
+      current.numberFormat = "@";
+      stats.changedCells += 1;
+    }
+  });
+}
+
+function padLeadingZeros(sheet: CleanerSheetModel, rule: Extract<ExcelCleanerRule, { type: "pad-leading-zeros" }>, stats: ExcelCleanerRuleStats, issues: IssueBuffers) {
+  const target = rule.mode === "postal5" ? 5 : (rule.length ?? 5);
+  forCells(sheet, rule.columnIds, (current, row) => {
+    if (current.formula || isEmpty(current.value)) return;
+    const raw = scalarText(current.value).trim();
+    let digits: string | undefined;
+    if (typeof current.value === "number") {
+      if (Number.isInteger(current.value) && current.value >= 0) digits = String(current.value);
+    } else if (/^\d+$/u.test(raw)) digits = raw;
+    if (!digits) { conversionFailure(sheet, row, rule, current, stats, issues); return; }
+    const padded = digits.length < target ? digits.padStart(target, "0") : digits;
+    if (padded !== current.value || current.type !== "string" || current.numberFormat !== "@") {
+      current.value = padded;
+      current.type = "string";
+      current.numberFormat = "@";
+      stats.changedCells += 1;
+    }
+  });
+}
+
+function normalizeCompanyNames(sheet: CleanerSheetModel, rule: Extract<ExcelCleanerRule, { type: "normalize-company-name" }>, stats: ExcelCleanerRuleStats, issues: IssueBuffers) {
+  const style = rule.style ?? "(주)";
+  if ((rule.mode ?? "compare-column") === "compare-column") {
+    insertDerivedColumn(sheet, { id: companyCompareColumnId(rule), name: rule.outputName || "Company name (compare)" }, sheet.columns.findIndex((column) => column.id === rule.columnIds[0]) + 1, (row) => {
+      const source = row.cells[rule.columnIds[0]];
+      const text = scalarText(decisionValue(source));
+      return cell(text.replace(LEGAL_SUFFIX, " ").replace(/\s+/gu, " ").trim());
+    }, stats, issues, rule);
+    return;
+  }
+  forCells(sheet, rule.columnIds, (current) => {
+    if (current.formula) return;
+    const raw = scalarText(current.value);
+    if (!HAS_STOCK_SUFFIX.test(raw)) return;
+    const next = raw.replace(STOCK_SUFFIX, style).replace(/[ \t]{2,}/gu, " ").trim();
+    if (next !== current.value) {
+      current.value = next;
+      current.type = "string";
+      stats.changedCells += 1;
+    }
+  });
+}
+
+function addKoreanAmountColumn(sheet: CleanerSheetModel, rule: Extract<ExcelCleanerRule, { type: "add-korean-amount-column" }>, stats: ExcelCleanerRuleStats, issues: IssueBuffers) {
+  insertDerivedColumn(sheet, { id: rule.outputColumnId, name: rule.outputName }, sheet.columns.findIndex((column) => column.id === rule.columnId) + 1, (row) => {
+    const source = row.cells[rule.columnId];
+    const value = decisionValue(source);
+    if (isEmpty(value)) return cell("");
+    const digits = parseAmountDigits(scalarText(value));
+    if (!digits) {
+      conversionFailure(sheet, row, rule, source ?? cell(value), stats, issues);
+      return cell("");
+    }
+    const output = cell(koreanAmount(BigInt(digits), rule.style ?? "formal"));
+    output.type = "string";
+    output.numberFormat = "@";
+    return output;
+  }, stats, issues, rule);
+}
+
+function insertDerivedColumn(sheet: CleanerSheetModel, column: Pick<CleanerColumn, "id" | "name">, index: number, create: (row: CleanerRow) => CleanerCell, stats: ExcelCleanerRuleStats, issues: IssueBuffers, rule: ExcelCleanerRule) {
+  const before = [...sheet.columns];
+  const next = [...before];
+  next.splice(Math.min(index, next.length), 0, { ...column });
+  sheet.columns = next;
+  sheet.rows.forEach((row) => { row.cells[column.id] = create(row); stats.changedCells += 1; });
+  applyFormulaTransform(sheet, columnTransform(before, sheet.columns, true), issues, rule);
 }
 
 function applyFormulaTransform(sheet: CleanerSheetModel, transform: FormulaCoordinateTransform, issues: IssueBuffers, rule: ExcelCleanerRule) {
@@ -391,10 +503,27 @@ function parseDate(value: SpreadsheetScalar, hint: "auto" | "serial" | "text", d
     return Number.isNaN(result.getTime()) ? undefined : result;
   }
   if (typeof value !== "string" || hint === "serial") return undefined;
-  const normalized = value.trim().replace(/[./]/gu, "-");
-  const compact = normalized.match(/^(\d{4})(\d{2})(\d{2})$/u);
-  const parsed = new Date(compact ? `${compact[1]}-${compact[2]}-${compact[3]}T00:00:00Z` : normalized);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  return parseDateText(value.trim());
+}
+
+function parseDateText(text: string): Date | undefined {
+  const match = text.match(/^(\d{4})[-./]?(\d{1,2})[-./]?(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u)
+    ?? text.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u);
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = match[4] === undefined ? 0 : Number(match[4]);
+  const minute = match[5] === undefined ? 0 : Number(match[5]);
+  const second = match[6] === undefined ? 0 : Number(match[6]);
+  if (hour > 23 || minute > 59 || second > 59) return undefined;
+  const result = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  if (result.getUTCFullYear() !== year || result.getUTCMonth() + 1 !== month || result.getUTCDate() !== day) return undefined;
+  return result;
+}
+
+function formatKoreanDate(date: Date): string {
+  return `${date.getUTCFullYear()}년 ${String(date.getUTCMonth() + 1).padStart(2, "0")}월 ${String(date.getUTCDate()).padStart(2, "0")}일`;
 }
 
 function splitBounded(value: string, separator: string | RegExp, count: number) {
@@ -467,8 +596,85 @@ function dateRank(value: SpreadsheetScalar | undefined) { const parsed = value i
 function cell(value: SpreadsheetScalar): CleanerCell { return { value }; }
 function cloneCell(value: CleanerCell | undefined): CleanerCell { return value ? { ...value, value: value.value instanceof Date ? new Date(value.value) : value.value, cachedValue: value.cachedValue instanceof Date ? new Date(value.cachedValue) : value.cachedValue, style: value.style ? structuredClone(value.style) : undefined } : cell(null); }
 function phoneWithDashes(value: string) {
-  if (value.startsWith("02")) return value.length === 9 ? `${value.slice(0, 2)}-${value.slice(2, 5)}-${value.slice(5)}` : `${value.slice(0, 2)}-${value.slice(2, 6)}-${value.slice(6)}`;
-  return value.length === 10 ? `${value.slice(0, 3)}-${value.slice(3, 6)}-${value.slice(6)}` : `${value.slice(0, 3)}-${value.slice(3, 7)}-${value.slice(7)}`;
+  if (/^050\d{9}$/u.test(value)) return `${value.slice(0, 4)}-${value.slice(4, 8)}-${value.slice(8)}`;
+  if (/^(?:15|16|18)\d{6}$/u.test(value)) return `${value.slice(0, 4)}-${value.slice(4)}`;
+  if (value.startsWith("02")) {
+    if (value.length === 9) return `${value.slice(0, 2)}-${value.slice(2, 5)}-${value.slice(5)}`;
+    if (value.length === 10) return `${value.slice(0, 2)}-${value.slice(2, 6)}-${value.slice(6)}`;
+    return undefined;
+  }
+  if (/^0\d{10}$/u.test(value)) return `${value.slice(0, 3)}-${value.slice(3, 7)}-${value.slice(7)}`;
+  if (/^0\d{9}$/u.test(value)) return `${value.slice(0, 3)}-${value.slice(3, 6)}-${value.slice(6)}`;
+  if (/^0\d{8}$/u.test(value)) return `${value.slice(0, 3)}-${value.slice(3, 6)}-${value.slice(6)}`;
+  return undefined;
+}
+
+const LEGAL_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사|\(유\)|（유）|유한회사)/gu;
+const STOCK_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사)/gu;
+const HAS_STOCK_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사)/u;
+const KOREAN_DIGITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
+const KOREAN_SMALL_UNITS = ["", "십", "백", "천"];
+const KOREAN_LARGE_UNITS = ["", "만", "억", "조", "경", "해", "자", "양", "구", "초", "정", "간", "극", "재", "지"];
+
+function normalizePhoneDigits(raw: string, recover: boolean): { digits?: string; recovered: boolean } {
+  if (/(?:내선|ext\.?)\s*\d*/iu.test(raw) || /[^\d\s\-().+]/u.test(raw)) return { recovered: false };
+  const trimmed = raw.trim();
+  const international = trimmed.match(/^\+?\s*82(?:[-.\s]*)(.*)$/u);
+  if (international) {
+    const rest = international[1].replace(/[^0-9]/gu, "");
+    if (rest.startsWith("0")) return /^(?:0\d{8,10}|050\d{9})$/u.test(rest) ? { digits: rest, recovered: false } : { recovered: false };
+    if (recover && /^\d{9,11}$/u.test(rest)) return { digits: `0${rest}`, recovered: true };
+    return { recovered: false };
+  }
+  const digits = trimmed.replace(/[^0-9]/gu, "");
+  if (/^(?:0\d{8,10}|050\d{9}|(?:15|16|18)\d{6})$/u.test(digits)) return { digits, recovered: false };
+  if (!recover) return { recovered: false };
+  if (/^(?:2\d{7,8}|(?:3[1-3]|4[1-4]|5[1-5]|6[1-4])\d{7,8}|70\d{8}|50\d{9}|(?:10|11|16|17|18|19)\d{8}|(?:11|16|17|18|19)\d{7})$/u.test(digits)) {
+    return { digits: `0${digits}`, recovered: true };
+  }
+  if (/^(?:15|16|18)\d{6}$/u.test(digits)) return { digits, recovered: false };
+  return { recovered: false };
+}
+
+function businessCheckStatus(digits: string): string {
+  if (!/^\d{10}$/u.test(digits)) return "자릿수 오류";
+  const weights = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+  const sum = [...digits.slice(0, 9)].reduce((total, character, index) => total + Number(character) * weights[index], 0) + Math.floor((Number(digits[8]) * 5) / 10);
+  return (10 - (sum % 10)) % 10 === Number(digits[9]) ? "유효" : "검증 숫자 오류";
+}
+
+function parseAmountDigits(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  const withoutWon = trimmed.endsWith("원") ? trimmed.slice(0, -1).trim() : trimmed;
+  const normalized = withoutWon.replace(/\s+/gu, ",");
+  if (!/^(?:\d{1,3}(?:,\d{3})+|\d+)$/u.test(normalized)) return undefined;
+  return normalized.replace(/,/gu, "");
+}
+
+function koreanUnderTenThousand(value: number): string {
+  let result = "";
+  const digits = String(value).padStart(4, "0");
+  for (let index = 0; index < 4; index += 1) {
+    const digit = Number(digits[index]);
+    const unitIndex = 3 - index;
+    if (!digit) continue;
+    result += digit === 1 && unitIndex === 1 ? KOREAN_SMALL_UNITS[unitIndex] : `${KOREAN_DIGITS[digit]}${KOREAN_SMALL_UNITS[unitIndex]}`;
+  }
+  return result;
+}
+
+function koreanAmount(amount: bigint, style: "formal" | "plain"): string {
+  let remaining = amount;
+  let groupIndex = 0;
+  let words = "";
+  if (remaining === 0n) words = "영";
+  while (remaining > 0n) {
+    const group = Number(remaining % 10000n);
+    if (group) words = `${koreanUnderTenThousand(group)}${KOREAN_LARGE_UNITS[groupIndex] ?? "만".repeat(groupIndex)}${words}`;
+    remaining /= 10000n;
+    groupIndex += 1;
+  }
+  return style === "formal" ? `금 ${words}원정` : words;
 }
 function parseRange(value: string) {
   const match = value.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/iu);
@@ -477,7 +683,7 @@ function parseRange(value: string) {
 }
 function decodeColumn(value: string) { return [...value.toUpperCase()].reduce((sum, character) => sum * 26 + character.charCodeAt(0) - 64, 0); }
 function escapeRegex(value: string) { return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"); }
-function emptyStats(rule: ExcelCleanerRule): ExcelCleanerRuleStats { return { ruleId: rule.id, type: rule.type, changedCells: 0, deletedRows: 0, deletedColumns: 0, duplicates: 0, conversionFailures: 0, excludedRows: 0 }; }
-function addStats(target: ExcelCleanerRuleStats, source: ExcelCleanerRuleStats) { target.changedCells += source.changedCells; target.deletedRows += source.deletedRows; target.deletedColumns += source.deletedColumns; target.duplicates += source.duplicates; target.conversionFailures += source.conversionFailures; target.excludedRows += source.excludedRows; }
+function emptyStats(rule: ExcelCleanerRule): ExcelCleanerRuleStats { return { ruleId: rule.id, type: rule.type, changedCells: 0, deletedRows: 0, deletedColumns: 0, duplicates: 0, conversionFailures: 0, excludedRows: 0, recoveredZeros: 0 }; }
+function addStats(target: ExcelCleanerRuleStats, source: ExcelCleanerRuleStats) { target.changedCells += source.changedCells; target.deletedRows += source.deletedRows; target.deletedColumns += source.deletedColumns; target.duplicates += source.duplicates; target.conversionFailures += source.conversionFailures; target.excludedRows += source.excludedRows; target.recoveredZeros = (target.recoveredZeros ?? 0) + (source.recoveredZeros ?? 0); }
 function dimensions(sheets: CleanerSheetModel[]) { return { rows: sheets.reduce((sum, sheet) => sum + sheet.rows.length, 0), columns: sheets.reduce((sum, sheet) => sum + sheet.columns.length, 0) }; }
-function sum(stats: ExcelCleanerRuleStats[], key: keyof Omit<ExcelCleanerRuleStats, "ruleId" | "type">) { return stats.reduce((total, item) => total + item[key], 0); }
+function sum(stats: ExcelCleanerRuleStats[], key: keyof Omit<ExcelCleanerRuleStats, "ruleId" | "type">) { return stats.reduce((total, item) => total + (item[key] ?? 0), 0); }

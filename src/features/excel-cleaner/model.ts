@@ -1,4 +1,5 @@
 import type { SpreadsheetBookData, SpreadsheetCellData, SpreadsheetSheetData } from "../spreadsheet-core/inputAdapter.ts";
+import { businessStatusColumnId, companyCompareColumnId, hasBusinessStatusColumn, hasCompanyCompareColumn } from "./derivedColumns.ts";
 import { formulaNeedsValueDowngrade, transformFormulaReferences } from "./formulaTransform.ts";
 import type { CleanerCell, CleanerColumn, CleanerRow, CleanerSheetModel, ExcelCleanerPipeline, ExcelCleanerSheetSelection } from "./types.ts";
 import { EXCEL_CLEANER_HARD_CELL_LIMIT, EXCEL_CLEANER_SOFT_CELL_LIMIT } from "./types.ts";
@@ -26,7 +27,7 @@ export interface ExcelCleanerPreflight {
 
 const STRUCTURAL_RULES = new Set([
   "trim-edge-empty", "remove-empty-rows", "remove-empty-columns", "collapse-consecutive-empty", "reorder-columns",
-  "delete-columns", "combine-columns", "split-column", "add-constant-column", "add-row-number-column",
+  "delete-columns", "combine-columns", "split-column", "add-constant-column", "add-row-number-column", "add-korean-amount-column",
 ]);
 
 export function preflightExcelCleaner(book: SpreadsheetBookData, selections: ExcelCleanerSheetSelection[], pipeline: ExcelCleanerPipeline): ExcelCleanerPreflight {
@@ -114,7 +115,31 @@ export function validatePipelineColumnLineage(initialColumns: CleanerColumn[], p
         requireColumns(rule.columnIds, rule.id); break;
       case "dedupe-by-columns": requireColumns([...rule.columnIds, ...(rule.dateColumnId ? [rule.dateColumnId] : [])], rule.id); break;
       case "filter-rows": requireColumns([rule.columnId], rule.id); break;
-      case "unify-date-format": case "format-phone-number": case "format-business-number": requireColumns(rule.columnIds, rule.id); break;
+      case "unify-date-format": case "format-phone-number": case "pad-leading-zeros": requireColumns(rule.columnIds, rule.id); break;
+      case "format-business-number": {
+        requireColumns(rule.columnIds, rule.id);
+        if (hasBusinessStatusColumn(rule)) {
+          const statusId = businessStatusColumnId(rule);
+          requireFresh(statusId, columns, created, rule.id);
+          columns.push(statusId);
+        }
+        break;
+      }
+      case "normalize-company-name": {
+        requireColumns(rule.columnIds, rule.id);
+        if (hasCompanyCompareColumn(rule)) {
+          const outputId = companyCompareColumnId(rule);
+          requireFresh(outputId, columns, created, rule.id);
+          const index = columns.indexOf(rule.columnIds[0]);
+          columns.splice(index + 1, 0, outputId);
+        }
+        break;
+      }
+      case "add-korean-amount-column":
+        requireColumns([rule.columnId], rule.id);
+        requireFresh(rule.outputColumnId, columns, created, rule.id);
+        columns.splice(columns.indexOf(rule.columnId) + 1, 0, rule.outputColumnId);
+        break;
       default: break;
     }
   }
