@@ -1,4 +1,4 @@
-import type { GeneratorAttempt, GeneratorDownload, GeneratorLanguage, GeneratorManifestRow, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplate } from './types.ts';
+import type { GeneratorAttempt, GeneratorDownload, GeneratorFormatOptions, GeneratorLanguage, GeneratorManifestRow, GeneratorPlan, GeneratorResult, GeneratorSelection, GeneratorSnapshot, GeneratorSource, GeneratorTemplate } from './types.ts';
 import { GeneratorError, checkAbort, generatorErrorCode } from './errors.ts';
 import { mapGeneratorRows } from './mapping.ts';
 import { assignGeneratorNames, defaultGeneratorName, nameVariables, type GeneratorNameExtension } from './names.ts';
@@ -6,6 +6,7 @@ import { createGeneratorStorage, type GeneratorStorage } from './storage.ts';
 import { createGeneratorWorkerBridge, type GeneratorWorkerBridge } from './workerClient.ts';
 import type { createIncrementalZipArchiveWriter } from '../../utils/zipArchive.ts';
 import { createGeneratorManifest } from './manifest.ts';
+import { parseGeneratorTsv } from './input.ts';
 
 interface ResultSet {
   attemptId: number;
@@ -124,12 +125,18 @@ export function createDocumentGeneratorClient(dependencies: GeneratorClientDepen
         return sources;
       });
     },
+    async loadTsvSource(text: string, fileName = 'pasted-table.tsv'): Promise<GeneratorSource> {
+      return operation('preparing', async signal => {
+        checkAbort(signal);
+        return {id: `source-${++sourceSequence}`, fileName, book: parseGeneratorTsv(text)};
+      });
+    },
     inspectTemplate(file: File) { return operation('preparing', signal => inspect(file, signal)); },
-    async prepare(file: File, selections: readonly GeneratorSelection[], pattern = defaultGeneratorName, extension?: GeneratorNameExtension): Promise<GeneratorPlan> {
+    async prepare(file: File, selections: readonly GeneratorSelection[], pattern = defaultGeneratorName, extension?: GeneratorNameExtension, formatOptions?: GeneratorFormatOptions): Promise<GeneratorPlan> {
       return operation('preparing', async signal => {
         const template = await inspect(file, signal);
         const variables = [...new Set([...template.variables, ...nameVariables(pattern)])];
-        const rows = assignGeneratorNames(mapGeneratorRows(selections, variables), pattern, extension ?? template.format);
+        const rows = assignGeneratorNames(mapGeneratorRows(selections, variables, formatOptions), pattern, extension ?? template.format);
         const plan: GeneratorPlan = Object.freeze({template: Object.freeze(template), rows: Object.freeze(rows.map(row => Object.freeze({...row, values: Object.freeze({...row.values})})))});
         plans.add(plan); return plan;
       });

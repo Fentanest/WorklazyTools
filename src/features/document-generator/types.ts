@@ -4,8 +4,13 @@ import type { SafeFileName } from '../../utils/fileNameSafety.ts';
 export const GENERATOR_DATA_FORMATS = ['xlsx', 'xlsm', 'xls', 'xlsb', 'spreadsheetml', 'csv', 'ods'] as const;
 export type GeneratorTemplateFormat = 'docx' | 'hwpx';
 export type GeneratorLanguage = 'ko' | 'en';
+export interface GeneratorFormatOptions {
+  skipEmptyRows?: boolean;
+  thousandsSeparator?: boolean;
+  excelDate?: boolean;
+}
 export type GeneratorErrorCode = 'CANCELED' | 'BUSY' | 'DISPOSED' | 'UNSUPPORTED_DATA' | 'DAMAGED_DATA'
-  | 'ENCRYPTED_TEMPLATE' | 'UNSUPPORTED_TEMPLATE' | 'DAMAGED_TEMPLATE' | 'UNSUPPORTED_TAG' | 'MISSING_MAPPING' | 'INVALID_ALIAS'
+  | 'ENCRYPTED_TEMPLATE' | 'LEGACY_HWP_TEMPLATE' | 'UNSUPPORTED_TEMPLATE' | 'DAMAGED_TEMPLATE' | 'UNSUPPORTED_TAG' | 'MISSING_MAPPING' | 'INVALID_ALIAS'
   | 'INVALID_SELECTION' | 'CELL_ERROR' | 'MISSING_CACHE' | 'INVALID_VALUE' | 'INVALID_NAME' | 'NAME_COLLISION'
   | 'STORAGE_LIMIT' | 'STORAGE_WRITE' | 'STORAGE_READ' | 'GENERATION_FAILED' | 'EXPORT_FAILED' | 'NO_RESULTS';
 export interface GeneratorSource { id: string; fileName: string; book: SpreadsheetBookData }
@@ -17,6 +22,7 @@ export interface GeneratorSelection {
   aliases?: Readonly<Record<number, string>>;
   /** Template/filename variable -> physical 1-based column. Takes precedence over header/alias auto mapping. */
   variableColumns?: Readonly<Record<string, number>>;
+  formatOptions?: GeneratorFormatOptions;
 }
 export interface RowOrigin { sourceId: string; sourceFile: string; sheet: string; row: number }
 export type GeneratorRowStatus = 'not-started' | 'success' | 'failed' | 'canceled';
