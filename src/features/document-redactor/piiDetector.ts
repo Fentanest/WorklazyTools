@@ -2,7 +2,14 @@ import type { MaskRect } from './types.ts';
 import type { MasksByPage } from './uiState.ts';
 import { maskExists } from './uiState.ts';
 
-export type PiiCategory = 'rrn' | 'phone' | 'email' | 'financial';
+export type PiiCategory = 'rrn' | 'phone' | 'email' | 'bizno' | 'financial' | 'custom';
+export type RrnMaskMode = 'full' | 'rear7' | 'rear6';
+export type PhoneMaskMode = 'full' | 'middle';
+export const DEFAULT_RRN_MASK_MODE: RrnMaskMode = 'rear7';
+export const DEFAULT_PHONE_MASK_MODE: PhoneMaskMode = 'full';
+export const MAX_CUSTOM_WORDS = 50;
+export const MIN_CUSTOM_WORD_LENGTH = 2;
+export const MAX_CUSTOM_WORD_LENGTH = 80;
 
 export interface PiiSuggestion {
   id: string;
@@ -39,6 +46,10 @@ export interface PdfPageText {
 
 export interface DetectPiiOptions {
   strictRrn?: boolean;
+  rrnMode?: RrnMaskMode;
+  phoneMode?: PhoneMaskMode;
+  includeBizno?: boolean;
+  customWords?: readonly string[];
 }
 
 interface ItemGeometry {
@@ -75,10 +86,12 @@ interface PatternMatch {
   category: PiiCategory;
   start: number;
   end: number;
+  maskStart: number;
+  maskEnd: number;
   raw: string;
 }
 
-const CATEGORY_PRIORITY: Record<PiiCategory, number> = { rrn: 0, phone: 1, email: 2, financial: 3 };
+const CATEGORY_PRIORITY: Record<PiiCategory, number> = { rrn: 0, phone: 1, email: 2, bizno: 3, financial: 4, custom: 5 };
 const LINE_TOLERANCE = 0.6;
 const SPACE_WIDTH_RATIO = 0.3;
 const ASCENDER_RATIO = 1.05;
@@ -95,6 +108,8 @@ const WIDE_GLYPHS = new Set(['@', 'W', 'M', 'm', '%']);
 const RRN_SHAPE = /^\d{6}-[1-8]\d{6}$/;
 const RRN_PATTERN = /(?<!\d)(\d{6}-[1-8]\d{6})(?!\d)/g;
 const PHONE_PATTERN = /(?<!\d)((?:01[016789]|02|0[3-6][1-5]|070)[-.\s]?\d{3,4}[-.\s]?\d{4})(?!\d)/g;
+const PHONE_MASK_PATTERN = /^((?:01[016789]|02|0[3-6][1-5]|070)[-.\s]?)(\d{3,4})([-.\s]?\d{4})$/;
+const BIZNO_PATTERN = /(?<![\d-])(\d{3}-\d{2}-\d{5})(?![\d-])/g;
 const EMAIL_PATTERN = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
 const CARD_PATTERN = /(?<![\d-])(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?![\d-])/g;
 const ACCOUNT_PATTERN = /(?<![\d-])(\d{3,4}-\d{2,6}-\d{4,7})(?![\d-])/g;
@@ -191,6 +206,64 @@ export function luhnValid(raw: string): boolean {
   return sum % 10 === 0;
 }
 
+export function isValidBiznoChecksum(raw: string): boolean {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length !== 10)
+    return false;
+  const weights = [1, 3, 7, 1, 3, 7, 1, 3, 5];
+  let sum = 0;
+  for (let i = 0; i < 9; i++)
+    sum += Number(digits[i]) * weights[i];
+  sum += Math.floor((Number(digits[8]) * 5) / 10);
+  return (10 - (sum % 10)) % 10 === Number(digits[9]);
+}
+
+export interface CustomWordsParseResult {
+  words: string[];
+  ignoredShortCount: number;
+  ignoredLongCount: number;
+  truncatedCount: number;
+}
+
+export function foldAsciiLower(value: string): string {
+  let folded = '';
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    folded += code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : value[i];
+  }
+  return folded;
+}
+
+export function parseCustomWords(input: string | readonly string[]): CustomWordsParseResult {
+  const entries = typeof input === 'string'
+    ? (input.trim() === '' ? [] : input.split(/,|\r?\n/))
+    : input;
+  let ignoredShortCount = 0;
+  let ignoredLongCount = 0;
+  const seen = new Set<string>();
+  const accepted: string[] = [];
+  for (const entry of entries) {
+    const word = entry.trim();
+    if (word.length === 0)
+      continue;
+    if (word.length < MIN_CUSTOM_WORD_LENGTH) {
+      ignoredShortCount++;
+      continue;
+    }
+    if (word.length > MAX_CUSTOM_WORD_LENGTH) {
+      ignoredLongCount++;
+      continue;
+    }
+    const folded = foldAsciiLower(word);
+    if (seen.has(folded))
+      continue;
+    seen.add(folded);
+    accepted.push(word);
+  }
+  const words = accepted.slice(0, MAX_CUSTOM_WORDS);
+  return { words, ignoredShortCount, ignoredLongCount, truncatedCount: accepted.length - words.length };
+}
+
 function isValidRrn(raw: string, strictRrn: boolean): boolean {
   if (!RRN_SHAPE.test(raw))
     return false;
@@ -208,6 +281,18 @@ function isValidAccount(raw: string): boolean {
 
 /** Returns a masked display string only; never returns or embeds the raw match. */
 export function maskPiiPreview(category: PiiCategory, raw: string): string {
+  if (category === 'custom') {
+    const chars = Array.from(raw);
+    if (chars.length >= 2)
+      return chars[0] + '*'.repeat(chars.length - 1);
+    return '*'.repeat(Math.max(1, chars.length));
+  }
+  if (category === 'bizno') {
+    const groups = raw.split('-');
+    if (groups.length === 3)
+      return [groups[0], '*'.repeat(groups[1].length), '*'.repeat(groups[2].length)].join('-');
+    return '*'.repeat(raw.length);
+  }
   const digits = raw.replace(/\D/g, '');
   if (category === 'rrn') {
     const dash = raw.indexOf('-');
@@ -236,21 +321,72 @@ export function maskPiiPreview(category: PiiCategory, raw: string): string {
   return [groups[0], ...groups.slice(1).map(group => '*'.repeat(group.length))].join('-');
 }
 
-function collectMatches(text: string, strictRrn: boolean): PatternMatch[] {
+interface MatchOptions {
+  strictRrn: boolean;
+  rrnMode: RrnMaskMode;
+  phoneMode: PhoneMaskMode;
+  includeBizno: boolean;
+  customWords: readonly string[];
+}
+
+function collectMatches(text: string, options: MatchOptions): PatternMatch[] {
+  const { strictRrn, rrnMode, phoneMode, includeBizno, customWords } = options;
   const found: PatternMatch[] = [];
-  const add = (pattern: RegExp, category: PiiCategory, predicate: (raw: string) => boolean) => {
+  const add = (
+    pattern: RegExp,
+    category: PiiCategory,
+    predicate: (raw: string) => boolean,
+    maskRange?: (raw: string, start: number, end: number) => [number, number],
+  ) => {
     pattern.lastIndex = 0;
     for (const match of text.matchAll(pattern)) {
       const raw = match[1];
-      if (predicate(raw))
-        found.push({ category, start: match.index ?? 0, end: (match.index ?? 0) + raw.length, raw });
+      if (!predicate(raw))
+        continue;
+      const start = match.index ?? 0;
+      const end = start + raw.length;
+      const [maskStart, maskEnd] = maskRange ? maskRange(raw, start, end) : [start, end];
+      found.push({ category, start, end, maskStart, maskEnd, raw });
     }
   };
-  add(RRN_PATTERN, 'rrn', raw => isValidRrn(raw, strictRrn));
-  add(PHONE_PATTERN, 'phone', () => true);
+  add(RRN_PATTERN, 'rrn', raw => isValidRrn(raw, strictRrn), (_raw, start, end) => {
+    if (rrnMode === 'full')
+      return [start, end];
+    if (rrnMode === 'rear6')
+      return [start + 8, end];
+    return [start + 7, end];
+  });
+  add(PHONE_PATTERN, 'phone', () => true, (raw, start, end) => {
+    if (phoneMode !== 'middle')
+      return [start, end];
+    const parts = PHONE_MASK_PATTERN.exec(raw);
+    if (!parts)
+      return [start, end];
+    const maskStart = start + parts[1].length;
+    return [maskStart, maskStart + parts[2].length];
+  });
   add(EMAIL_PATTERN, 'email', () => true);
+  if (includeBizno)
+    add(BIZNO_PATTERN, 'bizno', raw => isValidBiznoChecksum(raw));
   add(CARD_PATTERN, 'financial', luhnValid);
   add(ACCOUNT_PATTERN, 'financial', isValidAccount);
+  if (customWords.length > 0) {
+    const foldedText = foldAsciiLower(text);
+    for (const word of customWords) {
+      const foldedWord = foldAsciiLower(word);
+      if (!foldedWord)
+        continue;
+      let pos = 0;
+      while (pos <= foldedText.length - foldedWord.length) {
+        const index = foldedText.indexOf(foldedWord, pos);
+        if (index < 0)
+          break;
+        const end = index + foldedWord.length;
+        found.push({ category: 'custom', start: index, end, maskStart: index, maskEnd: end, raw: text.slice(index, end) });
+        pos = index + word.length;
+      }
+    }
+  }
   found.sort((a, b) => a.start - b.start || CATEGORY_PRIORITY[a.category] - CATEGORY_PRIORITY[b.category] || b.end - a.end);
   const accepted: PatternMatch[] = [];
   for (const candidate of found) {
@@ -343,12 +479,12 @@ function matchRect(match: PatternMatch, line: readonly LineEntry[], segments: re
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   let parts = 0;
   for (const segment of segments) {
-    if (segment.end <= match.start || segment.start >= match.end)
+    if (segment.end <= match.maskStart || segment.start >= match.maskEnd)
       continue;
     const geom = line[segment.entryIndex].geometry;
     const len = segment.text.length;
-    const from = Math.max(0, match.start - segment.start);
-    const to = Math.min(len, match.end - segment.start);
+    const from = Math.max(0, match.maskStart - segment.start);
+    const to = Math.min(len, match.maskEnd - segment.start);
     const rawStartFrac = len > 0 ? from / len : 0;
     const rawEndFrac = len > 0 ? to / len : 1;
     const [weightedStartFrac, weightedEndFrac] = weightedSubstringFraction(segment.text, from, to);
@@ -422,6 +558,10 @@ function splitLines(entries: readonly LineEntry[]): LineEntry[][] {
 /** Detects PII suggestions from PDF text items; returns only masked previews and normalized rectangles. */
 export function detectPiiFromPages(pages: readonly PdfPageText[], options: DetectPiiOptions = {}): PiiScanResult {
   const strictRrn = options.strictRrn === true;
+  const rrnMode = options.rrnMode ?? DEFAULT_RRN_MASK_MODE;
+  const phoneMode = options.phoneMode ?? DEFAULT_PHONE_MASK_MODE;
+  const includeBizno = options.includeBizno === true;
+  const customWords = parseCustomWords(options.customWords ?? []).words;
   const suggestions: PiiSuggestion[] = [];
   let hasTextLayer = false;
   for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
@@ -440,7 +580,7 @@ export function detectPiiFromPages(pages: readonly PdfPageText[], options: Detec
       continue;
     for (const line of splitLines(entries)) {
       const { text, segments } = buildLineSegments(line);
-      for (const match of collectMatches(text, strictRrn)) {
+      for (const match of collectMatches(text, { strictRrn, rrnMode, phoneMode, includeBizno, customWords })) {
         const rect = matchRect(match, line, segments);
         if (!rect)
           continue;

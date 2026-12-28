@@ -1,7 +1,7 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../components/ui/button';
 import { UtilityNotice } from '../../components/UtilitySurface';
-import type { PiiCategory, PiiScanResult, PiiSuggestion } from './piiDetector.ts';
+import { parseCustomWords, type PhoneMaskMode, type PiiCategory, type PiiScanResult, type PiiSuggestion, type RrnMaskMode } from './piiDetector.ts';
 
 export interface PiiCopy {
   title: string;
@@ -17,8 +17,26 @@ export interface PiiCopy {
   categoryRrn: string;
   categoryPhone: string;
   categoryEmail: string;
+  categoryBizno: string;
   categoryFinancial: string;
+  categoryCustom: string;
   strict: string;
+  rrnModeLabel: string;
+  rrnModeRear7: string;
+  rrnModeRear6: string;
+  rrnModeFull: string;
+  rrnGenderNotice: string;
+  phoneModeLabel: string;
+  phoneModeFull: string;
+  phoneModeMiddle: string;
+  includeBizno: string;
+  customWordsLabel: string;
+  customWordsHelp: string;
+  customWordsLimits: string;
+  customWordsIgnoredShort: string;
+  customWordsIgnoredLong: string;
+  customWordsTruncated: string;
+  zoomNotice: string;
   selectAll: string;
   clearSelection: string;
   selectCategory: string;
@@ -35,6 +53,10 @@ interface Props {
   scan: PiiScanResult | null;
   scanning: boolean;
   strict: boolean;
+  rrnMode: RrnMaskMode;
+  phoneMode: PhoneMaskMode;
+  includeBizno: boolean;
+  customWordsText: string;
   selected: ReadonlySet<string>;
   activeId: string;
   disabled?: boolean;
@@ -42,6 +64,10 @@ interface Props {
   isApplied(suggestion: PiiSuggestion): boolean;
   onScan(strict: boolean): void;
   onToggleStrict(next: boolean): void;
+  onRrnModeChange(next: RrnMaskMode): void;
+  onPhoneModeChange(next: PhoneMaskMode): void;
+  onIncludeBiznoChange(next: boolean): void;
+  onCustomWordsChange(next: string): void;
   onToggle(id: string): void;
   onSelectAll(ids: readonly string[], checked: boolean): void;
   onFocus(suggestion: PiiSuggestion): void;
@@ -51,24 +77,56 @@ interface Props {
 const CATEGORIES: readonly PiiCategory[] = ['rrn', 'phone', 'email', 'financial'];
 
 export function PiiSuggestionPanel({
-  kind, scan, scanning, strict, selected, activeId, disabled, labels, isApplied,
-  onScan, onToggleStrict, onToggle, onSelectAll, onFocus, onApply,
+  kind, scan, scanning, strict, rrnMode, phoneMode, includeBizno, customWordsText, selected, activeId, disabled, labels, isApplied,
+  onScan, onToggleStrict, onRrnModeChange, onPhoneModeChange, onIncludeBiznoChange, onCustomWordsChange,
+  onToggle, onSelectAll, onFocus, onApply,
 }: Props) {
   const [filter, setFilter] = useState<PiiCategory | 'all'>('all');
   const [focusedIndex, setFocusedIndex] = useState(0);
   const suggestions = scan?.suggestions ?? [];
-  const counts = {
+  const counts: Record<PiiCategory, number> = {
     rrn: suggestions.filter(item => item.category === 'rrn').length,
     phone: suggestions.filter(item => item.category === 'phone').length,
     email: suggestions.filter(item => item.category === 'email').length,
+    bizno: suggestions.filter(item => item.category === 'bizno').length,
     financial: suggestions.filter(item => item.category === 'financial').length,
+    custom: suggestions.filter(item => item.category === 'custom').length,
   };
-  const visible = filter === 'all' ? suggestions : suggestions.filter(item => item.category === filter);
+  useEffect(() => {
+    if ((filter === 'bizno' && counts.bizno === 0) || (filter === 'custom' && counts.custom === 0))
+      setFilter('all');
+  }, [filter, counts.bizno, counts.custom]);
+  const filterCategories: readonly PiiCategory[] = [
+    ...CATEGORIES,
+    ...(counts.bizno > 0 ? ['bizno'] as const : []),
+    ...(counts.custom > 0 ? ['custom'] as const : []),
+  ];
+  const effectiveFilter = filter === 'all' || counts[filter] > 0 ? filter : 'all';
+  const visible = effectiveFilter === 'all' ? suggestions : suggestions.filter(item => item.category === effectiveFilter);
   const visibleSelected = visible.filter(item => selected.has(item.id)).length;
   const allChecked = visible.length > 0 && visibleSelected === visible.length;
   const applicable = suggestions.filter(item => selected.has(item.id) && !isApplied(item)).length;
-  const categoryLabel = (category: PiiCategory) => labels[`category${category[0].toUpperCase()}${category.slice(1)}` as 'categoryRrn'];
   const rowFocus = Math.min(focusedIndex, Math.max(0, visible.length - 1));
+  const optionsDisabled = Boolean(disabled) || kind !== 'pdf' || scanning;
+  const customParse = parseCustomWords(customWordsText);
+  const customNotices: string[] = [];
+  if (customParse.ignoredShortCount > 0)
+    customNotices.push(labels.customWordsIgnoredShort.replace('{{count}}', String(customParse.ignoredShortCount)));
+  if (customParse.ignoredLongCount > 0)
+    customNotices.push(labels.customWordsIgnoredLong.replace('{{count}}', String(customParse.ignoredLongCount)));
+  if (customParse.truncatedCount > 0)
+    customNotices.push(labels.customWordsTruncated.replace('{{count}}', String(customParse.truncatedCount)));
+
+  const categoryLabel = (category: PiiCategory) => {
+    switch (category) {
+      case 'rrn': return labels.categoryRrn;
+      case 'phone': return labels.categoryPhone;
+      case 'email': return labels.categoryEmail;
+      case 'bizno': return labels.categoryBizno;
+      case 'financial': return labels.categoryFinancial;
+      case 'custom': return labels.categoryCustom;
+    }
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
     const target = event.target as HTMLElement;
@@ -101,6 +159,43 @@ export function PiiSuggestionPanel({
   };
 
   return <div className="redactor-pii-panel">
+    <div className="redactor-pii-options">
+      <div className="redactor-pii-option-row">
+        <label className="redactor-pii-field">
+          <span>{labels.rrnModeLabel}</span>
+          <select data-testid="redactor-rrn-mode" value={rrnMode} disabled={optionsDisabled}
+            onChange={event => onRrnModeChange(event.target.value as RrnMaskMode)}>
+            <option value="rear7">{labels.rrnModeRear7}</option>
+            <option value="rear6">{labels.rrnModeRear6}</option>
+            <option value="full">{labels.rrnModeFull}</option>
+          </select>
+        </label>
+        <p className="redactor-pii-hint">{labels.rrnGenderNotice}</p>
+      </div>
+      <div className="redactor-pii-option-row">
+        <label className="redactor-pii-field">
+          <span>{labels.phoneModeLabel}</span>
+          <select data-testid="redactor-phone-mode" value={phoneMode} disabled={optionsDisabled}
+            onChange={event => onPhoneModeChange(event.target.value as PhoneMaskMode)}>
+            <option value="full">{labels.phoneModeFull}</option>
+            <option value="middle">{labels.phoneModeMiddle}</option>
+          </select>
+        </label>
+      </div>
+      <label className="redactor-pii-check">
+        <input type="checkbox" data-testid="redactor-include-bizno" checked={includeBizno} disabled={optionsDisabled}
+          onChange={event => onIncludeBiznoChange(event.target.checked)} />{labels.includeBizno}
+      </label>
+      <label className="redactor-pii-field">
+        <span>{labels.customWordsLabel}</span>
+        <textarea data-testid="redactor-custom-words" rows={3} value={customWordsText} disabled={optionsDisabled}
+          onChange={event => onCustomWordsChange(event.target.value)} />
+        <span className="redactor-pii-hint">{labels.customWordsHelp}</span>
+      </label>
+      <p className="redactor-pii-hint">{labels.customWordsLimits}</p>
+      {customNotices.length > 0 && <p className="redactor-pii-warning" role="status" data-testid="redactor-custom-words-notice">{customNotices.join(' ')}</p>}
+    </div>
+    <p className="redactor-pii-hint">{labels.zoomNotice}</p>
     <div className="redactor-toolbar">
       <Button type="button" variant="secondary" data-testid="redactor-scan-pii"
         disabled={kind !== 'pdf' || scanning || disabled}
@@ -119,12 +214,14 @@ export function PiiSuggestionPanel({
         .replace('{{rrn}}', String(counts.rrn))
         .replace('{{phone}}', String(counts.phone))
         .replace('{{email}}', String(counts.email))
-        .replace('{{financial}}', String(counts.financial))}</p>
+        .replace('{{bizno}}', String(counts.bizno))
+        .replace('{{financial}}', String(counts.financial))
+        .replace('{{custom}}', String(counts.custom))}</p>
       <div className="redactor-toolbar" role="group" aria-label={labels.categoryAll}>
-        <Button type="button" size="sm" variant={filter === 'all' ? 'default' : 'secondary'} aria-pressed={filter === 'all'}
+        <Button type="button" size="sm" variant={effectiveFilter === 'all' ? 'default' : 'secondary'} aria-pressed={effectiveFilter === 'all'}
           onClick={() => { setFilter('all'); setFocusedIndex(0); }}>{labels.categoryAll}</Button>
-        {CATEGORIES.map(category => <Button key={category} type="button" size="sm"
-          variant={filter === category ? 'default' : 'secondary'} aria-pressed={filter === category}
+        {filterCategories.map(category => <Button key={category} type="button" size="sm"
+          variant={effectiveFilter === category ? 'default' : 'secondary'} aria-pressed={effectiveFilter === category}
           onClick={() => { setFilter(category); setFocusedIndex(0); }}>{categoryLabel(category)}</Button>)}
       </div>
       <label className="redactor-pii-select-all">

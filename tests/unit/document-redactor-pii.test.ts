@@ -209,7 +209,7 @@ test('real PDF label+PII substrings are 100% covered (0pt exposure) across 0/90/
         }));
       const scan = detectPiiFromPages([
         { viewport: { transform: vp.transform as unknown as Matrix6, width: vp.width, height: vp.height }, items },
-      ]);
+      ], { rrnMode: 'full' });
       assert.equal(scan.suggestions.length, cases.length, `rotation ${rotation}: expected ${cases.length} suggestions`);
 
       const [a, b, c, d, e, f] = vp.transform;
