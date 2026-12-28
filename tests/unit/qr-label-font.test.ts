@@ -227,11 +227,11 @@ test("QrBulkPanel keeps a new PDF export lease when an older ZIP export finally 
     oldZipGate.resolve();
     await waitForCondition(() => panel.control.zip.finished);
     assert.equal(pdfButton(panel)?.disabled, true, "older ZIP finally must not release the newer PDF lease");
-    assert.equal(panel.control.messages.length, 0);
+    assert.equal(panel.query('[role="alert"]'), null);
 
     pdfGate.resolve(new Blob(["pdf"]));
     await waitForCondition(() => panel.control.downloads.some(([name]) => name === "worklazy-qr-labels-a4.pdf") && pdfButton(panel)?.disabled === false);
-    assert.equal(panel.control.messages.length, 0);
+    assert.equal(panel.query('[role="alert"]'), null);
   } finally {
     oldZipGate.resolve();
     pdfGate.resolve(new Blob(["pdf"]));
@@ -288,6 +288,99 @@ for (const branch of ["abort", "error"] as const) {
   });
 }
 
+test("QrBulkPanel final task yield lets queued UI cleanup block a completed PDF Blob", async () => {
+  const panel = await mountQrPanel();
+  try {
+    await panel.upload(new File(["synthetic"], "labels.csv", { type: "text/csv" }));
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => pdfButton(panel)?.disabled === false);
+    panel.control.pdf = async () => {
+      setTimeout(() => {
+        void panel.control.zone.onFiles!([new File(["synthetic"], "replacement.csv", { type: "text/csv" })]);
+      }, 0);
+      return new Blob(["completed pdf"]);
+    };
+    await panel.click(PDF_BUTTON);
+    await waitForCondition(() => panel.control.fontDisposals >= 1 && panel.button(GENERATE_BUTTON)?.disabled === false);
+    assert.equal(panel.control.pdfCalls, 1);
+    assert.equal(panel.control.downloads.length, 0, "completed PDF must not download after queued cleanup");
+    assert.equal(panel.query('[role="alert"]'), null);
+    assert.equal(panel.button(CANCEL_BUTTON), undefined);
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => pdfButton(panel)?.disabled === false);
+    assert.equal(panel.control.pdfCalls, 1);
+    assert.equal(panel.query('[role="alert"]'), null);
+  } finally {
+    await panel.close();
+  }
+});
+
+test("QrBulkPanel cleanup preserves replacement storage while old clear and PDF finish late", async () => {
+  const panel = await mountQrPanel();
+  const oldClear = deferred<void>();
+  const oldPdf = deferred<Blob>();
+  let clearRequests = 0;
+  panel.control.clearStorage = index => {
+    clearRequests += 1;
+    return index === 0 && clearRequests === 1 ? oldClear.promise : undefined;
+  };
+  try {
+    await panel.upload(new File(["synthetic"], "labels.csv", { type: "text/csv" }));
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => pdfButton(panel)?.disabled === false);
+    assert.equal(panel.control.storages.length, 1);
+    panel.control.pdf = async () => oldPdf.promise;
+    await panel.click(PDF_BUTTON);
+    await waitForCondition(() => panel.control.pdfCalls === 1);
+
+    let pendingUpload!: Promise<void>;
+    await React.act(async () => {
+      pendingUpload = panel.control.zone.onFiles!([new File(["synthetic"], "pending.csv", { type: "text/csv" })]);
+      await Promise.resolve();
+    });
+    await waitForCondition(() => panel.control.storageClears === 1);
+    assert.equal(panel.control.storages[0].clears, 1);
+    assert.equal(panel.control.storages.length, 1);
+
+    await panel.upload(new File(["synthetic"], "replacement.csv", { type: "text/csv" }));
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => pdfButton(panel)?.disabled === false);
+    assert.equal(panel.control.storages.length, 2);
+    assert.equal(panel.control.storageClears, 1);
+    assert.equal(panel.control.storages[1].clears, 0);
+
+    await React.act(async () => {
+      oldClear.resolve();
+      await pendingUpload;
+    });
+    assert.equal(panel.control.storages.length, 2);
+    assert.equal(panel.control.storageClears, 1);
+    assert.equal(panel.control.storages[1].clears, 0);
+
+    await React.act(async () => {
+      oldPdf.resolve(new Blob(["late pdf"]));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    assert.equal(panel.control.downloads.length, 0, "late old PDF must not download");
+    assert.equal(panel.query('[role="alert"]'), null);
+    assert.equal(panel.control.storages[1].clears, 0);
+
+    panel.control.pdf = async () => new Blob(["new pdf"]);
+    await panel.click(PDF_BUTTON);
+    await waitForCondition(() => panel.control.downloads.some(([name]) => name === "worklazy-qr-labels-a4.pdf"));
+    assert.equal(panel.control.downloads.length, 1);
+    assert.equal(await panel.control.downloads[0][1].text(), "new pdf");
+    assert.ok(panel.control.storages[1].reads > 0, "replacement storage serves the new export");
+    assert.equal(panel.control.storages[1].clears, 0);
+    assert.equal(panel.control.storageClears, 1);
+    assert.equal(panel.query('[role="alert"]'), null);
+  } finally {
+    oldClear.resolve();
+    oldPdf.resolve(new Blob(["old pdf"]));
+    await panel.close();
+  }
+});
+
 function pdfButton(panel: Awaited<ReturnType<typeof mountQrPanel>>) {
   return panel.button(PDF_BUTTON) ?? panel.button(PREPARING_BUTTON);
 }
@@ -314,7 +407,8 @@ interface QrPanelControl {
   zone: { onFiles?: (files: File[]) => void | Promise<void> };
   buttons: Array<{ label: string; disabled: boolean; onClick?: () => void }>;
   downloads: Array<[string, Blob]>;
-  messages: string[];
+  storages: Array<{ writes: Array<[string, Blob]>; reads: number; clears: number }>;
+  clearStorage: (index: number) => void | Promise<void>;
   fontDisposals: number;
   storageClears: number;
   pdfCalls: number;
@@ -329,7 +423,7 @@ async function mountQrPanel() {
   const directory = fs.mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-qr-panel-"));
   const outfile = path.join(directory, "qr-panel.mjs");
   const control: QrPanelControl = {
-    zone: {}, buttons: [], downloads: [], messages: [], fontDisposals: 0, storageClears: 0, pdfCalls: 0,
+    zone: {}, buttons: [], downloads: [], storages: [], clearStorage: async () => undefined, fontDisposals: 0, storageClears: 0, pdfCalls: 0,
     zip: {
       finished: false,
       add: async () => undefined,
@@ -352,12 +446,25 @@ async function mountQrPanel() {
         { sourceRow: 3, sourceColumn: 1, value: "2" }, { sourceRow: 3, sourceColumn: 2, value: "Second" },
       ] }],
     });`,
-    "qr:./qrBulkStorage.ts": `export const inspectQrBulkStorage = async () => ({ kind: "memory" });
-      export const createQrBulkResultStorage = async () => ({
-        write: async () => undefined,
-        read: async () => new Blob(["png"], { type: "image/png" }),
-        clear: async () => { globalThis.__qrPanel.storageClears += 1; },
-      });`,
+    "qr:./qrBulkStorage.ts": `export const inspectQrBulkStorage = async () => ({ kind: "opfs", availableBytes: 1000000000 });
+      export const createQrBulkResultStorage = async () => {
+        const storage = { writes: [], reads: 0, clears: 0,
+          write: async (key, blob) => { storage.writes.push([key, blob]); },
+          read: async (key) => {
+            storage.reads += 1;
+            const found = storage.writes.find(([name]) => name === key);
+            if (!found) throw new Error("missing stored result");
+            return found[1];
+          },
+          clear: async () => {
+            storage.clears += 1;
+            globalThis.__qrPanel.storageClears += 1;
+            await globalThis.__qrPanel.clearStorage(globalThis.__qrPanel.storages.indexOf(storage));
+          },
+        };
+        globalThis.__qrPanel.storages.push(storage);
+        return storage;
+      };`,
     "qr:./qrBulkClient.ts": `export class QrBulkRasterError extends Error {}
       export const createQrBulkRasterClient = async () => ({
         generate: payload => globalThis.__qrPanel.raster.generate(payload),

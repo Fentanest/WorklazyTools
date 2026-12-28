@@ -158,6 +158,8 @@ test("AppShell mounts SEO, analytics, ad isolation and navigation with real read
     assert.doesNotMatch(appShellSource, /VideoIsolationBoundary|videoParentAssetUrl|videoStudioActive/);
     assert.doesNotMatch(appShellSource, /isAdFreePath|adFree/);
     assert.doesNotMatch(appShellSource, /PrivacyConsentBanner|resetPrivacyConsent|consentSettings/);
+    const globalStyles = read("src/styles/global.css");
+    assert.match(globalStyles, /:root\[data-theme\] \.bottom-tabs\.glass-bar\s*\{[^}]*background: var\(--bg-solid\);[^}]*backdrop-filter: none;[^}]*-webkit-backdrop-filter: none;/);
   } finally {
     await shell.close();
   }
