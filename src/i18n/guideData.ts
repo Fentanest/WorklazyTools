@@ -159,6 +159,7 @@ export const toolToGuideKey: Record<string, string> = {
   "text-formatter": "formatter",
   "work-calculator": "work",
   "timezone-calculator": "timezone",
+  "tenure-calculator": "tenure-calculator",
   "payroll-calculator": "payroll",
   "image-privacy": "imagePrivacy",
   "security-tools": "security",

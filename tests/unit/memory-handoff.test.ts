@@ -681,3 +681,16 @@ for (const trigger of ["purge", "timer", "unmount"] as const) test(`P3b ${trigge
     clearRecovery(false); assert.equal(isAutoReloadHeld(), false);
   }); } finally { detach?.(); if (target) closeDelivery(target); if (retained) closeDelivery(retained); clearRecovery(false); context.mock.timers.reset(); }
 });
+
+test("document-generator handoff accepts HWPX templates and data-only batches", () => {
+  const base = { receiverId: "document-generator" as const, entryPath: "/tools/document-generator" };
+  const hwpx = new File(["x"], "T.HWPX"), docx = new File(["w"], "T.docx"), xlsx = new File(["y"], "D.xlsx"), csv = new File(["z"], "E.csv");
+  assert.equal(validateHandoff(input({ ...base, files: [xlsx], roles: ["data"] })), null);
+  assert.equal(validateHandoff(input({ ...base, files: [xlsx, csv], roles: ["data", "data"] })), null);
+  assert.equal(validateHandoff(input({ ...base, files: [hwpx, xlsx], roles: ["template", "data"] })), null);
+  assert.equal(validateHandoff(input({ ...base, files: [docx, csv], roles: ["template", "data"] })), null);
+  assert.equal(validateHandoff(input({ ...base, files: [xlsx, csv], roles: ["template", "data"] })), "roles");
+  assert.equal(validateHandoff(input({ ...base, files: [docx, xlsx], roles: ["data", "data"] })), "roles");
+  assert.equal(validateHandoff(input({ ...base, files: [hwpx], roles: ["data"] })), "roles");
+  assert.equal(validateHandoff(input({ ...base, files: [hwpx] })), "roles");
+});

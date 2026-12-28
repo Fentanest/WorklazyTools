@@ -230,3 +230,20 @@ test("HWP (a)(b)(c) primary editor, PDF fallback, mixed groups and exact count/c
   const preSendPair = mixedFormats.groups[0].candidates.find(item => item.receiverId === "pre-send-check")!;
   assert.deepEqual(preSendPair.roles, ["before", "after"]);
 });
+
+test("HWPX templates pair with spreadsheet data for document-generator mailmerge intake", async () => {
+  for (const dataExt of ["xlsx", "csv"]) {
+    const result = await intakeFiles([file("hwpx"), file(dataExt)]);
+    assert.equal(result.groups[0].kind, "mailmerge");
+    const candidate = result.groups[0].candidates[0];
+    assert.equal(candidate.receiverId, "document-generator");
+    assert.equal(candidate.entryPath, "/tools/document-generator");
+    assert.deepEqual(candidate.roles, ["template", "data"]);
+    assert.equal(candidate.files.length, 2);
+  }
+  assert.equal(acceptsFile("document-generator", file("hwpx")), true);
+  const single = await intakeFiles([file("hwpx")]);
+  assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["hwp-editor", "pre-send-check", "document-markdown", "document-to-pdf"]);
+  const twoTemplates = await intakeFiles([file("hwpx"), file("docx"), file("xlsx")]);
+  assert.ok(!twoTemplates.groups.some(group => group.kind === "mailmerge"));
+});

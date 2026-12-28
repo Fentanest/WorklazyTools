@@ -47,7 +47,8 @@ export type ExcelCleanerRule =
 
 export type Rule<T extends ExcelCleanerRuleType> = { type: T; id: string };
 export type FilterOperator = "equals" | "contains" | "regex" | "empty" | "number-gt" | "number-gte" | "number-lt" | "number-lte" | "number-eq";
-export type ExcelCleanerDateFormat = "yyyy-mm-dd" | "yyyy.mm.dd" | "yyyy/mm/dd" | "yyyymmdd" | "mm/dd/yyyy" | "dd/mm/yyyy" | "yyyy년 mm월 dd일" | "yyyy-mm-dd hh:mm" | "yyyy-mm-dd hh:mm:ss";
+export const KOREAN_DATE_FORMAT = "yyyy년 mm월 dd일" as const;
+export type ExcelCleanerDateFormat = "yyyy-mm-dd" | "yyyy.mm.dd" | "yyyy/mm/dd" | "yyyymmdd" | "mm/dd/yyyy" | "dd/mm/yyyy" | typeof KOREAN_DATE_FORMAT | "yyyy-mm-dd hh:mm" | "yyyy-mm-dd hh:mm:ss";
 
 export interface ExcelCleanerPipeline {
   version: 1;

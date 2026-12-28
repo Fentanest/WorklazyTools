@@ -574,7 +574,11 @@
     "icsSummaryFull": "연차 휴가 (종일)",
     "icsSummaryHalf": "연차 휴가 (반일)",
     "icsDescription": "WorklazyTools에서 로컬로 생성한 휴가 일정",
-    "goldenMore": "더 많은 황금연휴 보기 ({{count}}건)"
+    "goldenMore": "더 많은 황금연휴 보기 ({{count}}건)",
+    "handoffFromTenure": "재직 기간 계산기에서 보낸 값을 적용했습니다.",
+    "handoffFromLeave": "연차 계산기에서 보낸 값을 적용했습니다.",
+    "handoffUndo": "되돌리기",
+    "handoffClose": "닫기"
   },
   "payroll": {
     "title": "급여·주휴수당·퇴직금 계산기",
@@ -719,7 +723,11 @@
     "amountHintWon": "{{value}}원",
     "yearsUnit": "{{years}}년",
     "severanceOptionLabel": "퇴직금 기준",
-    "workplaceSizeHelp": "5인 이상 사업장은 연장·야간·휴일 근로에 1.5배 가산수당을 적용하고, 5인 미만은 가산의무가 없어 1.0배로 계산합니다."
+    "workplaceSizeHelp": "5인 이상 사업장은 연장·야간·휴일 근로에 1.5배 가산수당을 적용하고, 5인 미만은 가산의무가 없어 1.0배로 계산합니다.",
+    "handoffFromTenure": "재직 기간 계산기에서 보낸 값을 적용했습니다.",
+    "handoffFromLeave": "연차 계산기에서 보낸 값을 적용했습니다.",
+    "handoffUndo": "되돌리기",
+    "handoffClose": "닫기"
   },
   "imagePrivacy": {
     "title": "사진 메타데이터 제거",
@@ -3738,7 +3746,7 @@
   },
   "excelCleaner": {
     "title": "Excel 데이터 정리",
-    "description": "여러 Excel·CSV 파일에 28종 정리 규칙을 순서대로 적용하고, 원본을 바꾸지 않은 새 XLSX·CSV와 처리 보고서를 만듭니다.",
+    "description": "여러 Excel·CSV 파일에 공백·중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 한글 금액·법인명 정리까지 31종 정리 규칙을 순서대로 적용하고, 원본을 바꾸지 않은 새 XLSX·CSV와 처리 보고서를 만듭니다.",
     "files": {
       "title": "파일과 시트 선택",
       "description": "파일을 여러 번 추가하고 각 파일에서 정리할 시트와 헤더 행을 고르세요.",

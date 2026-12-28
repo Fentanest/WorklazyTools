@@ -16,7 +16,7 @@ export const fileAccepts = {
   "pre-send-check": { paths: ["/tools/pre-send-check"], extensions: ["hwpx", "hwp", "docx", "doc"], max: 2, kind: "inspection" },
   "excel-cleaner": { paths: ["/tools/excel-cleaner"], extensions: spreadsheets, max: 50, kind: "inspection" },
   "excel-merger": { paths: ["/tools/excel-merger"], extensions: spreadsheets, max: 50, kind: "inspection" },
-  "document-generator": { paths: ["/tools/document-generator"], extensions: ["docx", "xlsx", "csv"], max: 50, kind: "inspection" },
+  "document-generator": { paths: ["/tools/document-generator"], extensions: ["docx", "hwpx", "xlsx", "csv"], max: 50, kind: "inspection" },
   "image-privacy": { paths: ["/tools/image-privacy"], extensions: images, max: 50, kind: "selection" },
   "pdf-organize": { paths: ["/tools/pdf-editor", "/tools/pdf-editor/merge"], extensions: ["pdf"], max: 50, kind: "inspection" },
   "pdf-finish": { paths: ["/tools/pdf-editor/watermark"], extensions: ["pdf"], max: 50, kind: "inspection" },

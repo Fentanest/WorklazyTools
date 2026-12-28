@@ -5,11 +5,11 @@ import { UtilityField, UtilityInput, UtilitySelect } from "../../components/Util
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import { ColumnChipPicker } from "./ColumnChipPicker.tsx";
-import { excelCleanerExtraCopy } from "./excelCleanerExtraCopy.ts";
+import { EXCEL_CLEANER_COMPANY_STYLE_VALUES, excelCleanerExtraCopy } from "./excelCleanerExtraCopy.ts";
 import { syncSplitOutputs, type ColumnOption, type RuleFieldLabels } from "./ruleForm.ts";
-import type { ExcelCleanerDateFormat, ExcelCleanerRule, FilterOperator } from "./types.ts";
+import { KOREAN_DATE_FORMAT, type ExcelCleanerDateFormat, type ExcelCleanerRule, type FilterOperator } from "./types.ts";
 
-const DATE_FORMATS: ExcelCleanerDateFormat[] = ["yyyy-mm-dd", "yyyy.mm.dd", "yyyy/mm/dd", "yyyymmdd", "mm/dd/yyyy", "dd/mm/yyyy", "yyyy년 mm월 dd일", "yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss"];
+const DATE_FORMATS: ExcelCleanerDateFormat[] = ["yyyy-mm-dd", "yyyy.mm.dd", "yyyy/mm/dd", "yyyymmdd", "mm/dd/yyyy", "dd/mm/yyyy", KOREAN_DATE_FORMAT, "yyyy-mm-dd hh:mm", "yyyy-mm-dd hh:mm:ss"];
 const FILTER_OPERATORS: FilterOperator[] = ["equals", "contains", "regex", "empty", "number-gt", "number-gte", "number-lt", "number-lte", "number-eq"];
 const OPTIONLESS_RULES = new Set(["remove-empty-rows", "remove-empty-columns", "unmerge-cells", "unmerge-fill-down", "dedupe-rows"]);
 const COLUMN_TARGET_RULES = new Set(["trim-whitespace", "collapse-spaces", "normalize-newlines", "remove-invisible-chars", "normalize-unicode", "find-replace", "regex-replace", "fill-empty-cells", "convert-numeric-strings"]);
@@ -384,9 +384,9 @@ export function ExcelCleanerRuleFields({ rule, columns, onChange, disabled = fal
             </UtilitySelect>
           </UtilityField>
           <UtilityField><span>{copy.fields.style}</span>
-            <UtilitySelect disabled={disabled} value={rule.style ?? "(주)"} onChange={(event) => update({ style: event.target.value })}>
-              <option value="(주)">{copy.options.companyStyleShort}</option>
-              <option value="주식회사">{copy.options.companyStyleFull}</option>
+            <UtilitySelect disabled={disabled} value={rule.style ?? EXCEL_CLEANER_COMPANY_STYLE_VALUES.short} onChange={(event) => update({ style: event.target.value })}>
+              <option value={EXCEL_CLEANER_COMPANY_STYLE_VALUES.short}>{copy.options.companyStyleShort}</option>
+              <option value={EXCEL_CLEANER_COMPANY_STYLE_VALUES.full}>{copy.options.companyStyleFull}</option>
             </UtilitySelect>
           </UtilityField>
         </div>

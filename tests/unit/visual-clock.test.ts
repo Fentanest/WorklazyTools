@@ -44,11 +44,11 @@ test("visual Date ignores host day/year changes and preserves explicit dates and
 });
 
 test("all states and QA profiles of the four calendar tools and PDF finish receive the same pre-navigation clock", async () => {
-  const clockedTools = ["market-calendar", "payroll-calculator", "pdf-editor", "pre-send-check", "timezone-calculator", "work-calculator"];
+  const clockedTools = ["market-calendar", "payroll-calculator", "pdf-editor", "pre-send-check", "tenure-calculator", "timezone-calculator", "work-calculator"];
   assert.deepEqual(Object.keys(clock.toolReasons).sort(), clockedTools);
   // Three conversion states moved to pdf-converter and do not use a date token.
   // Market Calendar adds initial/bottom states: 6 visual and 16 QA captures.
-  for (const [scenarios, expectedScenarios, expectedCaptures] of [[visualRegressionConfig.scenarios, 24, 100], [qaCaptureScenarios, 16, 128]] as const) {
+  for (const [scenarios, expectedScenarios, expectedCaptures] of [[visualRegressionConfig.scenarios, 26, 106], [qaCaptureScenarios, 18, 144]] as const) {
     let fixedScenarios = 0;
     let fixedCaptures = 0;
     for (const scenario of scenarios) {

@@ -1,3 +1,5 @@
+export const EXCEL_CLEANER_COMPANY_STYLE_VALUES = { short: "(주)", full: "주식회사" } as const;
+
 export type ExcelCleanerExtraLanguage = "ko" | "en";
 
 export interface ExcelCleanerExtraCopy {

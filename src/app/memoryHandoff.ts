@@ -92,8 +92,14 @@ export function validateHandoff(input: HandoffInput): string | null {
   if (input.roles?.some(role => role === "before" || role === "after") &&
     (input.files.length !== 2 || input.roles.length !== 2 || !input.roles.includes("before") || !input.roles.includes("after"))) return "roles";
   if (input.receiverId === "document-generator") {
-    if (input.roles?.length !== input.files.length || input.roles.filter(role => role === "template").length !== 1
-      || !input.roles.includes("data") || input.files.some((file, i) => !((input.roles![i] === "template" ? ["docx"] : ["xlsx", "csv"]).includes(file.name.split(".").pop()?.toLowerCase() ?? "")))) return "roles";
+    if (input.roles?.length !== input.files.length) return "roles";
+    const extensions = input.files.map(file => file.name.split(".").pop()?.toLowerCase() ?? "");
+    const templateCount = input.roles.filter(role => role === "template").length;
+    const dataCount = input.roles.filter(role => role === "data").length;
+    const dataOnly = templateCount === 0 && dataCount === input.roles.length && extensions.every(ext => ["xlsx", "csv"].includes(ext));
+    const templateWithData = templateCount === 1 && dataCount >= 1
+      && input.files.every((_, i) => (input.roles![i] === "template" ? ["docx", "hwpx"] : input.roles![i] === "data" ? ["xlsx", "csv"] : []).includes(extensions[i]));
+    if (!dataOnly && !templateWithData) return "roles";
   }
   if ((input.receiverId === "image-edit" && input.tab !== "edit") || (input.receiverId === "image-batch" && input.tab !== "batch")) return "destination";
   return null;

@@ -113,7 +113,7 @@
       "tagline": "Cover sensitive areas in documents and photos",
       "title": "Redact Personal Info from PDF and Images",
       "shortTitle": "Redact Document",
-      "description": "Safely blackout sensitive personal information on PDF and image files, and save the redacted copies securely.",
+      "description": "Detect resident ID, phone, email and financial number candidates in text PDFs, review and apply them, and save a new copy with every page rasterized so no original text remains.",
       "eyebrow": "DOCUMENT PRIVACY",
       "highlights": [
         "Manual area selection",
@@ -156,12 +156,12 @@
       "tagline": "Clean empty rows, duplicates and spaces",
       "title": "Batch Clean Excel Data",
       "shortTitle": "Excel Cleaner",
-      "description": "Apply 28 different rules such as removing spaces, blank rows, and duplicates to clean up your Excel and CSV files systematically.",
+      "description": "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and company names.",
       "eyebrow": "SPREADSHEET CLEANUP",
       "highlights": [
         "13 structure rules",
-        "7 text rules",
-        "8 filter & value rules",
+        "9 text rules",
+        "9 filter & value rules",
         "Multiple files & reports"
       ],
       "synonyms": ["xls", "xlsx", "remove duplicates", "trim spaces"]
@@ -354,15 +354,29 @@
       "tagline": "Compare city times and plan meetings",
       "title": "World Map Timezone Converter",
       "shortTitle": "Timezone Converter",
-      "description": "Select cities on the world map to compare local times and meeting schedules, automatically accounting for UTC and Daylight Saving Time.",
+      "description": "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving, working-hour overlap and second-best meeting slots, then choose meeting length, copy one-line times or download an .ics file.",
       "eyebrow": "GLOBAL COLLABORATION",
       "highlights": [
-        "World map pins",
+        "44 map pins · 108 cities (+UTC)",
         "Daylight saving time",
-        "Working-hour overlap",
-        "44 major cities"
+        "Working-hour overlap · second-best",
+        "Meeting length · one-line copy · .ics"
       ],
       "synonyms": ["timezone calculator", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
+    },
+    "tenure-calculator": {
+      "tagline": "Combine career periods without double counting",
+      "title": "Tenure Calculator",
+      "shortTitle": "Tenure",
+      "description": "Combine career periods without double counting, apply recognition rates and excluded periods, and get total tenure in years, months and days.",
+      "eyebrow": "CAREER PERIODS",
+      "highlights": [
+        "Combine up to 20 rows",
+        "Recognition rates & exclusions",
+        "Resume & TSV copy",
+        "Handoff to severance & leave"
+      ],
+      "synonyms": ["tenure", "tenure calculator", "work history", "career total", "service period", "employment period"]
     },
     "payroll-calculator": {
       "tagline": "Estimate take-home pay and severance",
@@ -436,28 +450,29 @@
     },
     "document-generator": {
       "tagline": "Generate documents from a template and data",
-      "title": "Batch Generate Word Documents",
+      "title": "Word & HWPX Batch Document Generator",
       "shortTitle": "Word Mail Merge",
-      "description": "Automatically generate multiple individualized Word documents at once by replacing template variables with your Excel data.",
+      "description": "Replace variables in Word (DOCX) or Hangul (HWPX) templates with Excel, CSV or TSV data to generate individual documents for every row at once.",
       "eyebrow": "DOCUMENT AUTOMATION",
       "highlights": [
-        "DOCX template variables",
-        "Multiple Excel and CSV files",
-        "One DOCX per row",
+        "DOCX & HWPX template variables",
+        "Multiple Excel, CSV & TSV files",
+        "One document per row",
         "Sample and result reports"
       ],
-      "synonyms": ["mail merge", "DOCX", "Word"]
+      "synonyms": ["mail merge", "DOCX", "HWPX", "Word"]
     },
     "market-calendar": {
       "tagline": "Check market holidays and trading hours",
       "title": "Stock market calendar",
       "shortTitle": "Stock market calendar",
-      "description": "Check holidays and trading hours for KRX, NXT, NYSE and Nasdaq. U.S. market hours are also shown in Korea time.",
+      "description": "Check holidays and trading hours for KRX, NXT, NYSE and Nasdaq, view the monthly calendar and annual closure and early-close table, and download an .ics calendar. U.S. sessions are also shown in Korea time.",
       "eyebrow": "Market holidays · Trading hours",
       "highlights": [
-        "Market holidays",
+        "Holidays & early closes",
         "Opening and closing times",
-        "U.S. hours in Korea time"
+        "U.S. hours in Korea time",
+        "Annual table & .ics download"
       ],
       "synonyms": ["krx", "nxt", "nyse", "nasdaq", "stock", "market", "calendar", "market holidays", "stock exchange calendar"]
     },

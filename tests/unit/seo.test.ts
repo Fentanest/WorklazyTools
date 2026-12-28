@@ -10,7 +10,7 @@ const toolRoutes = [
   "/tools/pdf-editor/convert", "/tools/hwp-editor", "/tools/office-editor",
   "/tools/pdf-editor/finish", "/tools/pdf-editor/page-numbers", "/tools/pdf-editor/header-footer", "/tools/pdf-editor/watermark", "/tools/pdf-editor/stamp",
   "/tools/video-studio", "/tools/audio-studio", "/tools/image-studio", "/tools/text-tools",
-  "/tools/text-formatter", "/tools/work-calculator", "/tools/timezone-calculator", "/tools/payroll-calculator",
+  "/tools/text-formatter", "/tools/work-calculator", "/tools/timezone-calculator", "/tools/tenure-calculator", "/tools/payroll-calculator",
   "/tools/document-redactor", "/tools/image-privacy", "/tools/security-tools", "/tools/qr-studio", "/tools/qr-studio/bulk", "/tools/data-converter",
 ];
 
@@ -28,7 +28,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/pdf-compare": "PDF 파일 비교 - 화면·텍스트 변경사항 확인 | Worklazy Tools",
       "/tools/excel-compare": "엑셀 파일 비교 - 값·수식·기준 항목별 차이 | Worklazy Tools",
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
-      "/tools/document-generator": "워드 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
+      "/tools/document-generator": "워드·한글(HWPX) 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
       "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
       "/tools/text-tools": "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
     },
@@ -44,7 +44,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/pdf-compare": "PDF Compare | Visual and Extracted Text Differences",
       "/tools/excel-compare": "Excel Compare | Compare XLSX, XLS, XLSB & CSV Files",
       "/tools/excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
-      "/tools/document-generator": "Word Mail Merge | Template-based Bulk Document Generator",
+      "/tools/document-generator": "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools",
       "/tools/office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
       "/tools/text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
     },

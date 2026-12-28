@@ -581,7 +581,11 @@
     "icsSummaryFull": "Annual leave (full day)",
     "icsSummaryHalf": "Annual leave (half day)",
     "icsDescription": "Vacation schedule generated locally by WorklazyTools",
-    "goldenMore": "Show more golden holidays ({{count}})"
+    "goldenMore": "Show more golden holidays ({{count}})",
+    "handoffFromTenure": "Applied the values sent from the tenure calculator.",
+    "handoffFromLeave": "Applied the values sent from the leave calculator.",
+    "handoffUndo": "Undo",
+    "handoffClose": "Close"
   },
   "payroll": {
     "title": "Korean Payroll, Weekly Holiday Pay & Severance Calculator",
@@ -726,7 +730,11 @@
     "amountHintWon": "{{value}} KRW",
     "yearsUnit": "{{years}} yr",
     "severanceOptionLabel": "Severance pay",
-    "workplaceSizeHelp": "Workplaces with 5 or more employees apply a 1.5× premium for overtime, night and holiday work; workplaces under 5 have no premium duty and use 1.0×."
+    "workplaceSizeHelp": "Workplaces with 5 or more employees apply a 1.5× premium for overtime, night and holiday work; workplaces under 5 have no premium duty and use 1.0×.",
+    "handoffFromTenure": "Applied the values sent from the tenure calculator.",
+    "handoffFromLeave": "Applied the values sent from the leave calculator.",
+    "handoffUndo": "Undo",
+    "handoffClose": "Close"
   },
   "imagePrivacy": {
     "title": "Photo Metadata Remover",
@@ -3745,7 +3753,7 @@
   },
   "excelCleaner": {
     "title": "Excel Data Cleaner",
-    "description": "Apply an ordered pipeline of 28 cleanup rules to multiple Excel or CSV files and create new XLSX or CSV results without changing the originals.",
+    "description": "Apply an ordered pipeline of 31 cleanup rules to multiple Excel or CSV files, from spaces and duplicates to phone and business numbers, date formats, Korean amount words and company names, and create new XLSX or CSV results without changing the originals.",
     "files": {
       "title": "Choose files and sheets",
       "description": "Add files repeatedly, then choose the sheets and header row to clean in each file.",

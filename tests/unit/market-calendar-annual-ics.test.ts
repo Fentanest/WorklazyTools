@@ -64,6 +64,8 @@ test('view-only calendar queries are accepted and reflected in the default selec
   assert.equal(isAllowedCalendarSearch(new URLSearchParams('view=annual')), true)
   assert.equal(isAllowedCalendarSearch(new URLSearchParams('venue=krx&year=2026&month=1')), true)
   assert.equal(isAllowedCalendarSearch(new URLSearchParams('view=weekly')), false)
+  assert.deepEqual(safeAnalyticsPage('/ko/tools/market-calendar/', '?view=annual'), { path: '/ko/tools/market-calendar/', title: 'Worklazy Tools · tools · market-calendar' })
+  assert.equal(safeAnalyticsPage('/ko/tools/market-calendar/', '?view=weekly'), null)
   assert.deepEqual(readCalendarSelection(new URLSearchParams('view=annual'), date),
     { venue: 'krx', year: 2026, month: 10, day: 1, view: 'annual' })
   assert.deepEqual(readCalendarSelection(new URLSearchParams('view=monthly'), date),

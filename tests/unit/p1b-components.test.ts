@@ -41,6 +41,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "product-banner/ProductBannerPage.tsx",
     "qr-studio/QrStudioPage.tsx",
     "security-tools/SecurityToolsPage.tsx",
+    "tenure-calculator/TenureCalculatorPage.tsx",
     "text-compare/TextComparePage.tsx",
     "text-formatter/TextFormatterPage.tsx",
     "text-tools/TextToolsPage.tsx",

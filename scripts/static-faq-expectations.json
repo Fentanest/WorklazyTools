@@ -168,5 +168,10 @@
     "slug": "audio-studio",
     "ko": "오디오 구간을 골라 저장할 수 있나요?",
     "en": "Can I pick an audio section and save it?"
+  },
+  "/tools/tenure-calculator": {
+    "slug": "tenure-calculator",
+    "ko": "여러 경력이 겹치면 두 번 더해지나요?",
+    "en": "Is overlapping experience counted twice?"
   }
 }

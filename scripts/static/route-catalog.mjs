@@ -28,6 +28,7 @@ export const TOOL_CATEGORY = {
   "text-formatter": "text-data",
   "work-calculator": "work",
   "timezone-calculator": "work",
+  "tenure-calculator": "work",
   "payroll-calculator": "work",
   "image-privacy": "security-share",
   "security-tools": "security-share",
@@ -42,7 +43,7 @@ export const toolRoutes = ["image-studio", "product-banner",
   "foliotrace", "market-calendar",
   "text-compare", "image-compare", "folder-compare",
   "excel-merger", "excel-compare", "excel-cleaner", "document-generator", "document-compare", "pre-send-check", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
-  "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "payroll-calculator",
+  "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "tenure-calculator", "payroll-calculator",
   "document-redactor", "image-privacy", "security-tools", "qr-studio", "qr-studio/bulk", "data-converter",
 ].filter(id=>isComparisonToolPublished(id));
 export const pdfRoutes = ["pdf-converter/image-to-pdf", "pdf-converter/pdf-to-image", "pdf-converter/document-to-pdf", "pdf-converter/pdf-to-document", "pdf-converter/pdf-to-document/ocr", "pdf-editor/image-to-pdf", "pdf-editor/pdf-to-image", "pdf-editor/convert", "pdf-editor/finish", "pdf-editor/page-numbers", "pdf-editor/header-footer", "pdf-editor/watermark", "pdf-editor/stamp"];

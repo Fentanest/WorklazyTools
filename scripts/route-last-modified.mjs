@@ -37,6 +37,7 @@ export const TOOL_GUIDE_KEYS = {
   "text-formatter": "formatter",
   "work-calculator": "work",
   "timezone-calculator": "timezone",
+  "tenure-calculator": "tenure-calculator",
   "payroll-calculator": "payroll",
   "image-privacy": "imagePrivacy",
   "security-tools": "security",

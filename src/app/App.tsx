@@ -54,6 +54,7 @@ const TextFormatterPage = lazy(() => import("../features/text-formatter/TextForm
 const WorkCalculatorPage = lazy(() => import("../features/work-calculator/WorkCalculatorPage").then((module) => ({ default: module.WorkCalculatorPage })));
 const TimezoneCalculatorPage = lazy(() => import("../features/timezone-calculator/TimezoneCalculatorPage").then((module) => ({ default: module.TimezoneCalculatorPage })));
 const PayrollCalculatorPage = lazy(() => import("../features/payroll-calculator/PayrollCalculatorPage").then((module) => ({ default: module.PayrollCalculatorPage })));
+const TenureCalculatorPage = lazy(() => import("../features/tenure-calculator/TenureCalculatorPage").then((module) => ({ default: module.TenureCalculatorPage })));
 const DocumentRedactorPage = lazy(() => import("../features/document-redactor/DocumentRedactorPage").then(module => ({default: module.DocumentRedactorPage})));
 const ImagePrivacyPage = lazy(() => import("../features/image-privacy/ImagePrivacyPage").then((module) => ({ default: module.ImagePrivacyPage })));
 const SecurityToolsPage = lazy(() => import("../features/security-tools/SecurityToolsPage").then((module) => ({ default: module.SecurityToolsPage })));
@@ -83,6 +84,7 @@ const localizedAliasRoutes = (
     <Route path="work-calculator" element={<LocalizedNavigate to="/tools/work-calculator" />} />
     <Route path="timezone-calculator" element={<LocalizedNavigate to="/tools/timezone-calculator" />} />
     <Route path="payroll-calculator" element={<LocalizedNavigate to="/tools/payroll-calculator" />} />
+    <Route path="tenure-calculator" element={<LocalizedNavigate to="/tools/tenure-calculator" />} />
     <Route path="document-redactor" element={<LocalizedNavigate to="/tools/document-redactor" />} />
     <Route path="document-generator" element={<LocalizedNavigate to="/tools/document-generator" />} />
     <Route path="image-privacy" element={<LocalizedNavigate to="/tools/image-privacy" />} />
@@ -160,6 +162,7 @@ export function App() {
           <Route path="tools/work-calculator" element={<LazyToolRoute label="Workday Calculator"><WorkCalculatorPage /></LazyToolRoute>} />
           <Route path="tools/timezone-calculator" element={<LazyToolRoute label="World Time Planner"><TimezoneCalculatorPage /></LazyToolRoute>} />
           <Route path="tools/payroll-calculator" element={<LazyToolRoute label="Payroll Calculator"><PayrollCalculatorPage /></LazyToolRoute>} />
+          <Route path="tools/tenure-calculator" element={<LazyToolRoute label="Tenure Calculator"><TenureCalculatorPage /></LazyToolRoute>} />
           <Route path="tools/document-redactor" element={<LazyToolRoute label="Document redaction"><DocumentRedactorPage /></LazyToolRoute>} />
           <Route path="tools/image-privacy" element={<LazyToolRoute label="Photo Metadata Remover"><ImagePrivacyPage /></LazyToolRoute>} />
           <Route path="tools/security-tools" element={<LazyToolRoute label="Password Generator"><SecurityToolsPage /></LazyToolRoute>} />

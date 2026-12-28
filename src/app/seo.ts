@@ -98,6 +98,7 @@ const socialImageSlugByPath: Record<string, string> = {
   "/tools/text-formatter": "code-formatter",
   "/tools/work-calculator": "workday-calculator",
   "/tools/timezone-calculator": "world-time-planner",
+  "/tools/tenure-calculator": "tenure-calculator",
   "/tools/payroll-calculator": "payroll-calculator",
   "/tools/image-privacy": "photo-metadata-remover",
   "/tools/security-tools": "password-generator",
@@ -107,13 +108,13 @@ const socialImageSlugByPath: Record<string, string> = {
 };
 
 export const seoByPath: Record<string, SeoDefinition> = {
-  "/tools/market-calendar": { title: "주식시장(증시) 휴장일·거래시간 | KRX·NYSE·Nasdaq 달력 | Worklazy Tools", description: "KRX·NXT·NYSE·Nasdaq 휴장일과 조기폐장, 개장·마감 시간을 확인하세요. 미국 시장은 한국 시간도 함께 보여줍니다." },
+  "/tools/market-calendar": { title: "주식시장(증시) 휴장일·거래시간 | KRX·NYSE·Nasdaq 달력 | Worklazy Tools", description: "KRX·NXT·NYSE·Nasdaq 휴장일과 조기폐장, 개장·마감 시간을 확인하세요. 월 달력과 연간 휴장·조기폐장 표를 보고 .ics 일정 파일로 내려받을 수 있으며 미국 시장은 한국 시간도 함께 보여줍니다.", application: { name: "주식시장 거래 달력", featureList: ["월 달력·연간 휴장·조기폐장 표", "KRX·NXT·NYSE·Nasdaq 거래 시간", "미국 장 한국 시간 표시", "다가오는 휴장·조기폐장 요약", "한국 시간 시작 변경일 안내", ".ics 일정 내려받기"] } },
   "/tools/product-banner": { title: "알리익스프레스 광고 배너 만들기 - Excel·CSV로 HTML·iframe 생성 | Worklazy Tools", description: "알리익스프레스 제휴 상품의 엑셀·CSV 목록으로 5종 HTML·iframe 광고 배너를 만들거나, 배너 주소를 iframe 코드로 변환하세요. 파일과 주소는 브라우저에서 처리합니다.", application: { name: "알리익스프레스 광고 배너 만들기", featureList: ["Excel·CSV 입력", "5종 디자인", "HTML·iframe 코드", "편집용 JSON"] } },
   "/tools/foliotrace": { title: "FolioTrace | 국민연금 공개 공시 추적", description: "국민연금의 국내주식 연말 보유 목록과 이후 DART 공시를 근거로 공개 추적 범위를 살펴봅니다. 실제 계좌 잔고나 전체 자산을 뜻하지 않습니다." },
   "/tools/image-compare": { title: "이미지 비교 - 픽셀·정렬·인식 글자 차이 | Worklazy Tools", description: "PNG·JPEG·WebP의 픽셀과 투명도 차이를 브라우저에서 비교하세요. 정렬 후보, 변경 영역, 인식 글자와 정정 비교를 지원합니다.", application: { name: "이미지 비교", featureList: ["아홉 가지 보기", "정렬 후보의 미리보기와 적용", "변경 영역 검사", "원본을 보존하는 작업 해상도", "로컬 글자 인식과 정정 비교"] } },
   "/tools/folder-compare": { title: "폴더·ZIP 비교 - 파일 내용과 이름 변경 후보 | Worklazy Tools", description: "두 폴더나 ZIP을 읽기 전용으로 비교하세요. 파일 내용 확인, 검증된 이름 변경 후보와 문서·Excel·PDF·이미지·텍스트 상세 비교를 제공합니다.", application: { name: "폴더·ZIP 비교", featureList: ["파일 내용 분할 읽기 비교", "중복 경로 보존", "읽기 전용 폴더·ZIP 입력", "검증된 이름 변경 후보", "선택한 파일 쌍의 상세 비교"] } },
   "/tools/text-compare": { title: "텍스트 비교 - 줄·단어·글자 차이 확인 | Worklazy Tools", description: "두 글과 TXT 파일의 차이를 브라우저에서 비교하세요. 무시 규칙, 변경 줄 복사, 되돌리기와 UTF-8·UTF-16 저장을 지원합니다.", application: { name: "텍스트 비교", featureList: ["줄·단어·글자 비교", "원문을 보존하는 무시 규칙", "선택 변경 적용과 되돌리기", "UTF-8·UTF-16 저장"] } },
-  "/tools/document-redactor": {title: "PDF·이미지 개인정보 가리기 - 직접 영역 선택 | Worklazy Tools", description: "PDF와 이미지 파일에서 민감한 개인정보 영역을 검정색으로 가리고 안전하게 사본을 저장하세요.", application: {name: "개인정보 가리기", featureList: ["직접 영역 선택", "검정 픽셀 마스킹", "모든 PDF 페이지 재생성", "PNG 이미지 저장", "결과 확인"]}},
+  "/tools/document-redactor": {title: "PDF·이미지 개인정보 가리기 - 자동 추천·전 페이지 비식별 | Worklazy Tools", description: "글자를 선택할 수 있는 PDF에서 주민등록번호·전화번호·이메일·금융번호 후보를 자동으로 추천받아 검토해 가리고, 모든 PDF 페이지를 이미지로 다시 그려 원문 글자가 남지 않는 새 사본으로 저장하세요.", application: {name: "개인정보 가리기", featureList: ["PDF 개인정보 후보 자동 추천", "직접 영역 선택", "검정 픽셀 마스킹", "모든 PDF 페이지 재생성", "PNG 이미지 저장", "결과 확인"]}},
   "/": {
     title: "Worklazy",
     description: "설치와 로그인 없이 문서·미디어 편집, 텍스트·데이터 변환, 일정·급여 계산과 보안 도구를 실행하세요. 입력은 브라우저에서 처리합니다.",
@@ -140,16 +141,16 @@ export const seoByPath: Record<string, SeoDefinition> = {
   },
   "/tools/excel-cleaner": {
     title: "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
-    description: "엑셀(Excel)·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리 등 28종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
+    description: "엑셀(Excel)·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 한글 금액·법인명 정리까지 31종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
     application: {
       name: "엑셀 정리",
-      featureList: ["Excel·CSV 다중 파일", "구조 규칙 13종", "텍스트 규칙 7종", "행 필터 3종", "값 변환 5종", "수식 참조 갱신·안전 강등", "XLSX·CSV·ZIP 결과"],
+      featureList: ["Excel·CSV 다중 파일", "구조 규칙 13종", "텍스트 규칙 9종", "행 필터 3종", "값 변환 6종", "수식 참조 갱신·안전 강등", "XLSX·CSV·ZIP 결과"],
     },
   },
   "/tools/document-generator": {
-    title: "워드 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
-    description: "워드 템플릿의 변수를 엑셀 데이터로 치환하여 한 번에 수많은 개별 문서를 자동으로 완성하세요.",
-    application: { name: "워드 메일머지", featureList: ["워드 일괄 생성", "DOCX 템플릿 변수 매핑", "Excel·CSV 여러 파일", "시트·머리글 행 선택", "행별 순차 생성", "개별·ZIP·XLSX 보고서"] },
+    title: "워드·한글(HWPX) 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
+    description: "워드(DOCX)와 한글(HWPX) 템플릿의 변수를 엑셀·CSV·TSV 데이터로 치환하여 한 번에 수많은 개별 문서를 자동으로 완성하세요.",
+    application: { name: "문서 일괄 생성", featureList: ["워드·한글(HWPX) 일괄 생성", "DOCX·HWPX 템플릿 변수 매핑", "Excel·CSV·TSV 여러 파일", "시트·머리글 행 선택", "행별 순차 생성", "개별·ZIP·XLSX 보고서"] },
   },
   "/tools/document-compare": {
     title: "워드·한글 문서 비교 - 수정 전후 차이 확인 | Worklazy Tools",
@@ -322,8 +323,13 @@ export const seoByPath: Record<string, SeoDefinition> = {
   },
   "/tools/timezone-calculator": {
     title: "시차 계산기 - 도시별 시간·회의 시간 비교 | Worklazy Tools",
-    description: "세계지도에서 도시를 선택해 국제 표준 시간대와 서머타임을 반영한 현지 시각 및 회의 시간을 비교하세요.",
-    application: { name: "시차 계산", featureList: ["인터랙티브 세계지도", "44개 주요 도시 핀", "도시 검색", "국제 표준 도시 시간대(IANA)", "서머타임 자동 반영", "최대 6개 도시 비교", "30분 단위 회의 추천"] },
+    description: "지도 핀 44개와 검색 108개 도시(+UTC)에서 도시를 골라 국제 표준 시간대와 서머타임을 반영한 현지 시각, 겹치는 근무 시간과 차선 시간 후보를 비교하고 회의 길이·한 줄 복사·.ics 일정 파일까지 만드세요.",
+    application: { name: "시차 계산", featureList: ["인터랙티브 세계지도", "지도 핀 44개·검색 108개 도시(+UTC)", "국제 표준 도시 시간대(IANA)", "서머타임 자동 반영", "최대 6개 도시 비교", "30분 단위 회의 추천·차선 시간 후보", "회의 길이 30~120분", "한 줄 복사·.ics 다운로드"] },
+  },
+  "/tools/tenure-calculator": {
+    title: "재직 기간 계산기 - 경력 합산·인정 비율·제외 기간 | Worklazy Tools",
+    description: "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율과 제외 기간을 반영해 년·월·일과 인정 일수를 계산하세요. 이력서·Resume·TSV 복사와 퇴직금·연차 계산기 인계를 지원합니다.",
+    application: { name: "재직 기간 계산", featureList: ["최대 20개 경력 행 합산", "겹침 기간 한 번만 반영", "인정 비율 100·80·50%·직접 입력", "제외 기간 0% 처리", "초일·말일 포함 또는 종료일 미포함", "구간별 역력 합산·30일 고정 환산", "국문 이력서·Resume·TSV 복사", "퇴직금·연차 계산기 인계"] },
   },
   "/tools/payroll-calculator": {
     title: "월급 실수령액·주휴수당·퇴직금 간이 계산기 | Worklazy Tools",
@@ -392,7 +398,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "excel-merger": "Excel Merger - Combine Files & Merge Sheets | Worklazy Tools",
   "excel-compare": "Compare Excel Files - Find Differences in Values & Formulas | Worklazy Tools",
   "excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
-  "document-generator": "Batch Word Document Generator - Excel to Word Mail Merge | Worklazy Tools",
+  "document-generator": "Batch Word & HWPX Document Generator - Mail Merge | Worklazy Tools",
   "pdf-editor": "PDF Editor - Reorder, Merge, Split & Convert | Worklazy Tools",
   "document-markdown": "Document to Markdown - MarkItDown | Worklazy Tools",
   "pdf-converter": "PDF Converter - Images and Documents | Worklazy Tools",
@@ -408,6 +414,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "text-formatter": "JSON, SQL & XML Formatter - Align & Indent | Worklazy Tools",
   "work-calculator": "Business Day & PTO Calculator - Working Days | Worklazy Tools",
   "timezone-calculator": "Timezone Converter - Compare World & Meeting Times | Worklazy Tools",
+  "tenure-calculator": "Tenure Calculator - Combine Career Periods & Recognition | Worklazy Tools",
   "payroll-calculator": "Salary, Holiday Pay & Severance Calculator | Worklazy Tools",
   "image-privacy": "Remove Photo Location - Delete EXIF & GPS Data | Worklazy Tools",
   "security-tools": "Password Generator - Secure Random Passwords | Worklazy Tools",
@@ -416,15 +423,17 @@ const englishToolTitles: Record<ToolSlug, string> = {
 };
 
 const englishPageSeo: Record<string, SeoDefinition> = {
-  "/tools/market-calendar": { title: "Stock Market Holidays & Trading Hours | NYSE, Nasdaq & KRX | Worklazy Tools", description: "Check 2026–2027 market holidays, early closes and trading hours for KRX, NXT, NYSE and Nasdaq. View U.S. hours in New York and Korea time." },
+  "/tools/market-calendar": { title: "Stock Market Holidays & Trading Hours | NYSE, Nasdaq & KRX | Worklazy Tools", description: "Check market holidays, early closes and trading hours for KRX, NXT, NYSE and Nasdaq. Browse the annual closure and early-close table, download an .ics calendar, and view U.S. hours in New York and Korea time.", application: { name: "Stock Market Calendar", featureList: ["Monthly calendar and annual closure table", "KRX, NXT, NYSE and Nasdaq trading hours", "U.S. sessions in New York and Korea time", "Upcoming closures and early closes", "Korea-time session start changes", ".ics calendar download"] } },
   "/tools/foliotrace": { title: "FolioTrace | NPS Disclosed Holdings", description: "Explore an estimate based on the Korea National Pension Service year-end domestic equity holdings list and later DART filings. It does not represent actual account balances or total assets." },
-  "/tools/document-redactor": {title: "Document Redaction | Mask PDF and Image Areas", description: "Cover selected PDF, JPG, PNG and WebP areas with black masks and save a new copy. Original files remain unchanged; every PDF page is rasterized.", application: {name: "Document Redaction", featureList: ["Manual area selection", "Solid black pixel masks", "Rasterize every PDF page", "PNG image output", "Review results"]}},
+  "/tools/document-redactor": {title: "Redact PDF & Images - Auto-Recommend PII & Rasterize Every Page | Worklazy Tools", description: "Detect resident ID, phone, email and financial number candidates in text PDFs, review and apply suggestions, and save a new copy with every page rasterized so original text remains.", application: {name: "Document Redaction", featureList: ["Auto-recommend PDF PII candidates", "Manual area selection", "Solid black pixel masks", "Rasterize every PDF page", "PNG image output", "Review results"]}},
   "/": { title: "Worklazy", description: "Edit documents and media, convert text and data, plan work across time zones, and use practical privacy tools without installing software." },
   "/tools": { title: "All Free Browser Tools | Worklazy Tools", description: "Browse free tools for documents, media, text, data, work planning, Korean payroll, privacy and sharing." },
+  "/tools/timezone-calculator": { title: "Timezone Converter - 108 Cities, Second-Best Times & .ics | Worklazy Tools", description: "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving, working-hour overlap and second-best meeting slots, then copy one-line times or download an .ics invitation.", application: { name: "Timezone Converter", featureList: ["44 map pins and 108 searchable cities (+UTC)", "IANA time zones and daylight saving", "Up to 6 cities compared", "Meeting recommendations and second-best slots", "Meeting length 30-120 minutes", "One-line copy and .ics download"] } },
+  "/tools/tenure-calculator": { title: "Tenure Calculator - Combine Career Periods & Recognition | Worklazy Tools", description: "Combine overlapping career periods once, apply recognition rates and excluded periods, and get total tenure in years, months, days plus recognized days with resume copy and handoff to severance or leave calculators.", application: { name: "Tenure Calculator", featureList: ["Combine up to 20 career rows", "Count overlaps once", "Recognition 100/80/50% or custom", "Exclusions at 0%", "Include end date or exclude it", "Calendar-interval or fixed 30-day conversion", "Korean resume, English resume and TSV copy", "Handoff to severance and leave calculators"] } },
   "/tools/excel-merger": { title: "Excel Merger | Combine XLSX, XLS & CSV Files", description: "Combine XLSX, XLS, XLSB, XLSM and CSV files into one XLSX with separate formula and formatting controls for XLSX and XLS input.", application: { name: "Excel Merger", featureList: ["XLSX, XLS, XLSB, XLSM and CSV merging", "Separate-sheet, vertical and horizontal layouts", "Empty-area cleanup", "Independent XLSX formula and formatting preservation", "Independent XLS formula and formatting preservation", "Encrypted input and output"] } },
   "/tools/excel-compare": { title: "Excel Compare | Compare XLSX, XLS, XLSB & CSV Files", description: "Check a suggested header, compare Excel and CSV pairs by position, keys or reconciliation rules, and download a nine-sheet XLSX report.", application: { name: "Excel Compare", featureList: ["XLSX, XLSM, XLS, XLSB, SpreadsheetML and CSV", "Suggested header selection and manual changes", "Position, key and reconciliation matching", "Grouped left and right rows for duplicate keys", "Formula and cached-value comparison", "XLSX and XLSM formatting comparison", "Nine-sheet report per pair", "ZIP for multiple successful pairs"] } },
-  "/tools/excel-cleaner": { title: "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools", description: "Apply 28 ordered structure, text, row-filter, and value-conversion rules to Excel and CSV files, then download cleaned XLSX, CSV, reports, and ZIP results.", application: { name: "Excel Data Cleaner", featureList: ["Multiple Excel and CSV files", "13 structure rules", "7 text rules", "3 row-filter rules", "5 value-conversion rules", "Formula-reference updates and safe fallback", "XLSX, CSV, and ZIP results"] } },
-  "/tools/document-generator": { title: "Word Mail Merge | Template-based Bulk Document Generator", description: "Replace variables in a Word template with Excel data to automatically generate hundreds of individual documents at once, just like Mail Merge.", application: { name: "Template-based Bulk Document Generator", featureList: ["Word Mail Merge", "DOCX template variables", "Multiple Excel and CSV files", "Sheet and header-row selection", "Sample DOCX", "Individual files, ZIP and XLSX reports"] } },
+  "/tools/excel-cleaner": { title: "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools", description: "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and company names, then download cleaned XLSX, CSV, reports, and ZIP results.", application: { name: "Excel Data Cleaner", featureList: ["Multiple Excel and CSV files", "13 structure rules", "9 text rules", "3 row-filter rules", "6 value-conversion rules", "Formula-reference updates and safe fallback", "XLSX, CSV, and ZIP results"] } },
+  "/tools/document-generator": { title: "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools", description: "Replace variables in Word (DOCX) or Hangul (HWPX) templates with Excel, CSV or TSV data to generate individual documents for every row at once.", application: { name: "Document Batch Generator", featureList: ["Word and Hangul (HWPX) batch generation", "DOCX and HWPX template variables", "Multiple Excel, CSV and TSV sources", "Sheet and header-row selection", "One document per row", "Individual files, ZIP and XLSX reports"] } },
   "/tools/pre-send-check": { title: "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools", description: "Run a pre-send check on a report drafted from a predecessor's file. Flag old names, outdated dates, weekday mismatches, tracked changes, comments and author metadata in HWPX, HWP, DOCX and DOC. Files stay in your browser.", application: { name: "Pre-Send Document Check", featureList: ["HWPX, HWP, DOCX and DOC checks", "Old names, departments and contacts", "Impossible dates and weekday mismatches", "Tracked changes, comments and hidden text", "Author and other file properties", "Compare with the predecessor's original", "Format-preserving fixes for HWPX and DOCX", "Checklist copy and Excel export"] } },
   "/tools/pdf-compare": { title: "PDF Compare | Visual and Extracted Text Differences", description: "Compare before-and-after PDF pairs by page, inspect rendered pixel and extracted-text differences, and download XLSX or ZIP reports in your browser.", application: { name: "PDF Compare", featureList: ["Multiple PDF pairs", "Page-number and manual mapping", "Rendered pixel comparison", "Extracted text comparison", "Added and deleted pages", "XLSX and ZIP reports"] } },
   "/tools/qr-studio/bulk": { title: "Bulk QR Code Generator - Excel & CSV | Worklazy Tools", description: "Create a massive number of QR codes all at once using data lists from Excel or CSV files.", application: { name: "Bulk QR Generator", featureList: ["Excel and CSV row mapping", "Seven standard payload types", "Header templates", "Logo and transparent PNG", "Read-back verification", "Incremental ZIP", "A4 and Letter label PDF", "XLSX manifest and failures"] } },
@@ -502,7 +511,7 @@ export const toolSlugByPath: Record<string, ToolSlug> = {
   "/tools/excel-merger": "excel-merger", "/tools/excel-compare": "excel-compare", "/tools/excel-cleaner": "excel-cleaner", "/tools/document-compare": "document-compare", "/tools/pdf-compare": "pdf-compare", "/tools/pdf-editor": "pdf-editor",
   "/tools/hwp-editor": "hwp-editor", "/tools/office-editor": "office-editor", "/tools/video-studio": "video-studio",
   "/tools/audio-studio": "audio-studio", "/tools/image-studio": "image-studio", "/tools/text-tools": "text-tools",
-  "/tools/text-formatter": "text-formatter", "/tools/work-calculator": "work-calculator", "/tools/timezone-calculator": "timezone-calculator",
+  "/tools/text-formatter": "text-formatter", "/tools/work-calculator": "work-calculator", "/tools/timezone-calculator": "timezone-calculator", "/tools/tenure-calculator": "tenure-calculator",
   "/tools/payroll-calculator": "payroll-calculator", "/tools/image-privacy": "image-privacy", "/tools/security-tools": "security-tools",
   "/tools/qr-studio": "qr-studio", "/tools/data-converter": "data-converter", "/tools/document-generator": "document-generator", "/tools/document-redactor": "document-redactor",
   "/tools/pre-send-check": "pre-send-check",

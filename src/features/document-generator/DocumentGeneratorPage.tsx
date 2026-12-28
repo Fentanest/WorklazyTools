@@ -398,7 +398,7 @@ export function DocumentGeneratorPage() {
       setPending(false);
     },
     receive: async (entry, context) => {
-      const template = entry.files.filter((file, index) => entry.roles?.[index] === "template" && /\.docx$/i.test(file.name));
+      const template = entry.files.filter((file, index) => entry.roles?.[index] === "template" && /\.(docx|hwpx)$/i.test(file.name));
       const data = entry.files.filter((file, index) => entry.roles?.[index] === "data" && /\.(xlsx|csv)$/i.test(file.name));
       const rejected = (): DeliveryResult => ({ status: "rejected", accepted: [], rejected: entry.files.map(file => ({ file, reasonCode: "inspection" })) });
       if (entry.roles?.length !== entry.files.length || !entry.files.every(file => acceptsFile("document-generator", file))) return rejected();

@@ -50,7 +50,7 @@ const routes = ["tools/product-banner", "tools/market-calendar",
   "tools/image-studio/resize", "tools/image-studio/mosaic", "tools/image-studio/watermark",
   "tools/pdf-editor/merge", "tools/pdf-editor/split", "tools/pdf-editor/delete", "tools/pdf-editor/rotate", "tools/pdf-editor/ocr",
   "tools/image-compare", "tools/folder-compare", "tools/text-compare", "tools/text-tools", "tools/text-formatter", "tools/work-calculator",
-  "tools/document-redactor", "tools/timezone-calculator", "tools/payroll-calculator", "tools/image-privacy",
+  "tools/document-redactor", "tools/timezone-calculator", "tools/tenure-calculator", "tools/payroll-calculator", "tools/image-privacy",
   "tools/security-tools", "tools/qr-studio", "tools/qr-studio/bulk", "tools/data-converter",
   "about", "changelog", "privacy", "terms", "contact", "licenses",
 ].filter(route=>isComparisonPathPublished(route));
@@ -90,6 +90,7 @@ const socialSlugByRoute = {
   "tools/pdf-editor/merge": "pdf-editor-merge", "tools/pdf-editor/split": "pdf-editor-split", "tools/pdf-editor/delete": "pdf-editor-delete", "tools/pdf-editor/rotate": "pdf-editor-rotate", "tools/pdf-editor/ocr": "pdf-editor-ocr", "tools/text-tools": "text-tools",
   "tools/text-formatter": "code-formatter", "tools/work-calculator": "workday-calculator", "tools/timezone-calculator": "world-time-planner",
   "tools/document-redactor": "document-redactor",
+  "tools/tenure-calculator": "tenure-calculator",
   "tools/payroll-calculator": "payroll-calculator", "tools/image-privacy": "photo-metadata-remover", "tools/security-tools": "password-generator",
   "tools/qr-studio": "qr-studio", "tools/qr-studio/bulk": "qr-bulk", "tools/data-converter": "table-data-converter",
 };

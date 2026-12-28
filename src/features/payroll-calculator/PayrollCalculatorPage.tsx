@@ -38,24 +38,7 @@ const chipClassName = "min-h-9 rounded-full max-[620px]:min-h-11";
 
 function formatRate(rate: number) { return Number((rate * 100).toFixed(3)).toString(); }
 
-function handoffStatusCopy(language: "ko" | "en", sourceTool: FormHandoffSource) {
-  if (language === "ko") {
-    return {
-      message: sourceTool === "tenure-calculator"
-        ? "재직 기간 계산기에서 보낸 값을 적용했습니다."
-        : "연차 계산기에서 보낸 값을 적용했습니다.",
-      undo: "되돌리기",
-      close: "닫기",
-    };
-  }
-  return {
-    message: sourceTool === "tenure-calculator"
-      ? "Applied the values sent from the tenure calculator."
-      : "Applied the values sent from the leave calculator.",
-    undo: "Undo",
-    close: "Close",
-  };
-}
+
 
 interface PayrollHandoffNotice {
   sourceTool: FormHandoffSource;
@@ -441,7 +424,11 @@ export function PayrollCalculatorPage() {
     t("payroll.summaryLine", { label: t("payroll.severanceNetPayLabel"), value: won.format(severance.tax.netSeverance) }),
   ].join("\n") : t("payroll.summaryTitleSeverance");
 
-  const statusCopy = handoffNotice ? handoffStatusCopy(language, handoffNotice.sourceTool) : null;
+  const statusCopy = handoffNotice ? {
+    message: handoffNotice.sourceTool === "tenure-calculator" ? t("payroll.handoffFromTenure") : t("payroll.handoffFromLeave"),
+    undo: t("payroll.handoffUndo"),
+    close: t("payroll.handoffClose"),
+  } : null;
   return <UtilityPage toolId="payroll-calculator">
     <PageHeader intro={<ToolIntro toolId="payroll-calculator" guideSlug="payroll" />} eyebrow="PAYROLL" title={t("payroll.title")} description={t("payroll.description")}><PrivacyBanner compact /></PageHeader>
     {handoffNotice && statusCopy && <div role="status" data-testid="payroll-handoff-status" className="mb-[15px] flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm">

@@ -24,6 +24,7 @@ export function getToolIconTone(toolId: string): IconTone {
     "text-tools": "utility",
     "text-formatter": "utility",
     "work-calculator": "utility",
+    "tenure-calculator": "utility",
     "timezone-calculator": "utility",
     "payroll-calculator": "utility",
     "document-redactor": "utility",

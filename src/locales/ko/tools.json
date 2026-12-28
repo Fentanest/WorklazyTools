@@ -113,7 +113,7 @@
       "tagline": "문서·사진의 민감한 영역 가리기",
       "title": "PDF·이미지 개인정보 가리기",
       "shortTitle": "개인정보 가리기",
-      "description": "PDF와 이미지 파일에서 민감한 개인정보 영역을 검정색으로 가리고 안전하게 사본을 저장하세요.",
+      "description": "글자를 선택할 수 있는 PDF에서 주민등록번호·전화번호·이메일·금융번호 후보를 자동으로 추천하고, 검토해 가린 뒤 모든 페이지를 이미지로 다시 그려 원문이 남지 않는 새 사본으로 저장하세요.",
       "eyebrow": "문서 개인정보",
       "highlights": [
         "직접 영역 선택",
@@ -156,12 +156,12 @@
       "tagline": "빈 행·중복·공백을 한 번에 정리",
       "title": "엑셀 데이터 일괄 정리",
       "shortTitle": "엑셀 정리",
-      "description": "Excel·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리 등 28종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
+      "description": "Excel·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 한글 금액·법인명 정리까지 31종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
       "eyebrow": "스프레드시트 정리",
       "highlights": [
         "구조 규칙 13종",
-        "텍스트 규칙 7종",
-        "필터·값 변환 8종",
+        "텍스트 규칙 9종",
+        "필터·값 변환 9종",
         "다중 파일·보고서"
       ],
       "synonyms": ["엑셀", "xls", "xlsx", "엑셀 중복 제거", "공백 제거", "중복 제거", "빈 행 삭제", "remove duplicates", "trim spaces"]
@@ -364,15 +364,29 @@
       "tagline": "도시별 시각과 회의 가능 시간 비교",
       "title": "세계지도 시차 계산기",
       "shortTitle": "시차 계산",
-      "description": "세계지도에서 도시를 선택해 국제 표준 시간대와 서머타임을 반영한 현지 시각 및 회의 시간을 비교하세요.",
+      "description": "지도 핀 44개와 검색 108개 도시(+UTC)에서 도시를 골라 현지 시각·서머타임·겹치는 근무 시간과 차선 시간 후보를 비교하고, 회의 길이·한 줄 복사·.ics 일정 파일까지 만드세요.",
       "eyebrow": "글로벌 협업",
       "highlights": [
-        "세계지도 도시 핀",
+        "지도 핀 44개·검색 108개 도시(+UTC)",
         "서머타임",
-        "근무시간 중첩",
-        "44개 주요 도시"
+        "근무시간 중첩·차선 후보",
+        "회의 길이·한 줄 복사·.ics"
       ],
       "synonyms": ["timezone calculator", "서머타임", "세계시간", "국제회의", "UTC", "시차", "현지 시각", "미국 시간", "시차 계산기", "세계 시각", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
+    },
+    "tenure-calculator": {
+      "tagline": "경력 기간을 겹침 없이 합산",
+      "title": "재직 기간 계산기",
+      "shortTitle": "재직 기간",
+      "description": "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율·제외 기간을 반영해 년·월·일과 인정 일수를 계산하세요.",
+      "eyebrow": "경력 기간",
+      "highlights": [
+        "최대 20개 경력 합산",
+        "인정 비율·제외 기간",
+        "이력서·Resume·TSV 복사",
+        "퇴직금·연차 계산기 인계"
+      ],
+      "synonyms": ["재직 기간", "근속 기간", "경력 합산", "경력 계산기", "근속 계산기", "tenure", "tenure calculator", "work history", "career total"]
     },
     "payroll-calculator": {
       "tagline": "실수령액·주휴수당·퇴직금 계산",
@@ -446,28 +460,29 @@
     },
     "document-generator": {
       "tagline": "양식과 데이터로 문서 일괄 생성",
-      "title": "워드 문서 일괄 생성",
+      "title": "워드·한글(HWPX) 문서 일괄 생성",
       "shortTitle": "워드 메일머지",
-      "description": "워드 템플릿의 변수를 엑셀 데이터로 치환하여 한 번에 수많은 개별 문서를 자동으로 완성하세요.",
+      "description": "워드(DOCX)·한글(HWPX) 템플릿의 변수를 엑셀·CSV·TSV 데이터로 치환하여 한 번에 수많은 개별 문서를 자동으로 완성하세요.",
       "eyebrow": "문서 자동화",
       "highlights": [
-        "DOCX 템플릿 변수 매핑",
-        "여러 엑셀·CSV 파일",
-        "한 번에 다수의 DOCX 생성",
+        "DOCX·HWPX 템플릿 변수 매핑",
+        "여러 엑셀·CSV·TSV 파일",
+        "한 번에 다수의 문서 생성",
         "미리보기 및 결과 보고서"
       ],
-      "synonyms": ["워드 메일머지", "메일머지", "mail merge", "문서 일괄 생성", "양식 자동 채우기", "DOCX", "Word", "워드 온라인", "엑셀 온라인"]
+      "synonyms": ["워드 메일머지", "메일머지", "mail merge", "문서 일괄 생성", "양식 자동 채우기", "DOCX", "HWPX", "Word", "워드 온라인", "엑셀 온라인"]
     },
     "market-calendar": {
       "tagline": "휴장일과 거래 시간을 한눈에",
       "title": "주식시장 거래 달력",
       "shortTitle": "주식시장 거래 달력",
-      "description": "KRX·NXT·NYSE·Nasdaq의 휴장일과 거래 시간을 확인하세요. 미국 시장은 한국 시간도 함께 보여줍니다.",
+      "description": "KRX·NXT·NYSE·Nasdaq의 휴장일과 거래 시간을 확인하고, 월 달력과 연간 휴장·조기폐장 표를 보고 .ics 일정 파일로 내려받으세요. 미국 시장은 한국 시간도 함께 보여줍니다.",
       "eyebrow": "휴장일 · 거래시간",
       "highlights": [
-        "휴장일",
+        "휴장일·조기폐장",
         "개장·마감 시간",
-        "미국 시장 한국 시간"
+        "미국 시장 한국 시간",
+        "연간 표·.ics 내려받기"
       ],
       "synonyms": ["증시", "휴장일", "krx", "nxt", "nyse", "nasdaq", "stock", "market", "calendar", "market holidays", "stock exchange calendar"]
     },

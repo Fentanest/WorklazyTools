@@ -1191,24 +1191,25 @@
   "timezone": {
     "intro": "Select cities and a date to find overlapping work hours with daylight saving time accounted for.",
     "title": "World Time Zone Map Usage Guide",
-    "description": "The map and city coordinates are included in the site, and selection information is not transmitted outside the browser.",
+    "description": "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving and working-hour overlap, with second-best slots, meeting length, one-line copy and .ics export.",
     "blocks": [
       {
         "title": "Map and City Selection",
         "paragraphs": [
-          "You can select up to 6 cities using pins or city search. After zooming in, drag the map to check pins in dense areas."
+          "Select up to 6 cities using map pins or city search. The map shows 44 major city pins, and search covers 108 cities plus UTC, showing up to 8 results at once. Zoom and drag the map to inspect pins in dense regions."
         ]
       },
       {
         "title": "Daylight Saving Time (DST)",
         "paragraphs": [
-          "Cities like New York, London, and Sydney have different transition dates. The time difference with UTC is calculated using the International standard city time zone (IANA) rules for the selected date."
+          "Cities like New York, London, and Sydney have different transition dates. The time difference with UTC is calculated using the International standard city time zone (IANA) rules for the selected date.",
+          "City cards mark local weekends and Korean public holidays, and show Holiday unverified for years outside the confirmed holiday range."
         ]
       },
       {
         "title": "Meeting Recommendations",
         "paragraphs": [
-          "Displays only the intervals (in 30-minute increments) where all selected cities are within their local 09:00~18:00."
+          "Choose a 30, 60, 90 or 120 minute meeting and get 30-minute recommendations where every selected city is within local 09:00-18:00. When no time overlaps, second-best compromise slots are shown with attendance burden scores."
         ]
       },
       {
@@ -1228,7 +1229,7 @@
         "title": "Scheduling a meeting across Seoul, London and New York",
         "paragraphs": [
           "Set Seoul as the reference city, enter the date and proposed start time, and select London and New York. A morning meeting in Seoul can fall on the previous evening in New York. Include the date and day of the week from each city's card in the invitation so everyone has the same instant, even across midnight.",
-          "Seoul, New York, London and Tokyo are selected when you open the tool. The reference city counts toward the limit of six cities. There are 44 cities with IANA time zones, and search shows up to eight matches at a time. If a participant's city is missing, use a listed city with the same time zone rules on the meeting date."
+          "Trim the list to the actual attendees when many cities are selected. Initially Seoul, New York, London and Tokyo are selected, and up to 6 cities including the reference city can be compared. The map has 44 major city pins, while search covers 108 cities plus UTC with up to 8 results at once. If the city you need is missing, choose a nearby city that follows the same IANA time zone rules on that date."
         ]
       },
       {
@@ -1244,6 +1245,12 @@
           "The sun marks local hours from 09:00 until just before 18:00, and the moon marks hours outside that window. Suggestions check the selected reference date in 30-minute steps. They require at least two cities and show start times that fall inside the working-hours window in every selected city.",
           "If Seoul and New York have no common slot, remove any cities whose teams will skip the meeting. If there is still no overlap, use the cards to find a proposed start near working hours. For recurring meetings, teams can take turns joining early."
         ]
+      },
+      {
+        "title": "One-line copy and calendar (.ics) download",
+        "paragraphs": [
+          "Use Copy one-line to copy the reference and selected city dates, start-end times and UTC offsets in a single line. Download .ics creates a calendar file using the selected meeting length so you can open it in a calendar app and invite attendees."
+        ]
       }
     ],
     "faq": {
@@ -1253,7 +1260,7 @@
       },
       "faq_1": {
         "q": "Can I tap anywhere on the map to find a time zone?",
-        "a": "No. Currently, you can only select major city pins registered with official time zone information and search results."
+        "a": "Map pins are available only for the 44 major cities with registered time zone data. Other cities can be found through search across the 108 cities plus UTC."
       },
       "faq_2": {
         "q": "Are public holidays reflected?",
@@ -1266,6 +1273,10 @@
       "new_faq_4": {
         "q": "Are public holidays also recommended as business hours?",
         "a": "This tool compares time differences and local business hours, but does not reflect national public holidays. Check the holiday status of each region before confirming the meeting."
+      },
+      "new_faq_5": {
+        "q": "How are meeting length and calendar files set?",
+        "a": "Choose a meeting length of 30, 60, 90 or 120 minutes so recommendations, one-line copy and the .ics file include the end time. The .ics file uses the selected date and length and opens as a calendar event."
       }
     }
   },
@@ -2128,7 +2139,7 @@
           "PDF (.pdf) | A new PDF at 150, 200 or 300 DPI, with every page rebuilt as an image | Encrypted PDFs, XFA dynamic-form PDFs and damaged PDFs are refused at once. The result has no text search, copying, digital signatures, links or form fields.",
           "Images (PNG, JPG, JPEG, WebP) | A new PNG with all metadata removed | Animated PNG (APNG), animated WebP, and unsupported formats such as HEIC, GIF and SVG are refused.",
           "How much at once | Up to 20 files, 32 MiB per file and 64 MiB per batch; up to 100 pages per PDF and 200 pages per batch; up to 16 million pixels per image; up to 1,000 boxes per file | A page can be drawn at up to 4,096 × 4,096 pixels. If a large drawing or high-resolution page goes over, lower the DPI or split the document.",
-          "Finding personal data | You draw every box yourself while looking at the page | ID numbers, phone numbers and account numbers are not found for you. A page without boxes is not treated as safe, and personal details in the file name stay there."
+          "Finding personal data | For text PDFs, resident ID, phone, email and financial number candidates are recommended automatically; review and apply the ones to hide | For images or scanned PDFs without a text layer, draw every box yourself. Recommendations can miss items and file names keep any personal details, so check the result again."
         ]
       },
       {
@@ -2170,7 +2181,7 @@
     "faq": {
       "faq_0": {
         "q": "Does it find ID numbers or phone numbers automatically?",
-        "a": "No. You look through each page and draw the boxes yourself. Anything not painted black can still show in the result."
+        "a": "For text PDFs, it detects and recommends resident ID, phone, email and financial number candidates. Review the suggestions, apply the ones to hide, and every page is redrawn as an image so no original text remains. For images or scanned PDFs without a text layer, draw the areas manually."
       },
       "faq_1": {
         "q": "Is the original file changed?",
@@ -2202,7 +2213,7 @@
       },
       "faq_8": {
         "q": "Does it find personal information automatically?",
-        "a": "No. You choose the areas to hide. Personal information outside them can remain, so check the result again."
+        "a": "For text PDFs, it recommends resident ID, phone, email and financial number candidates. Applying the reviewed suggestions rasterizes every page so original text cannot remain. Recommendations can still miss items, so select areas manually for images and scanned PDFs and check the result again."
       },
       "faq_9": {
         "q": "Are the PDF text and signatures preserved?",
@@ -2233,7 +2244,7 @@
     }
   },
   "documentGenerator": {
-    "intro": "Pair a Word template with a spreadsheet to produce a personalized document for each row.",
+    "intro": "Pair a Word (DOCX) or Hangul (HWPX) template with an Excel, CSV or TSV list to generate a separate filled document for each row.",
     "faq": {
       "faq_0": {
         "q": "What happens if there are blanks?",
@@ -2245,7 +2256,7 @@
       },
       "faq_2": {
         "q": "Which templates can I use?",
-        "a": "Use a standard DOCX with simple {name} variables and no loops or conditions. DOCM, encrypted documents and image insertion tags are unsupported."
+        "a": "Use a standard DOCX or HWPX template with simple {name} variables and no loops or conditions. Save legacy HWP templates as HWPX in the HWP editor first. DOCM, encrypted documents and image insertion tags are unsupported."
       },
       "faq_3": {
         "q": "Can formula cells be inserted?",
@@ -2268,15 +2279,15 @@
         "a": "No. An empty value in a mapped column can result in blank content, but not mapping a required column is an issue that must be fixed. Check the sample to ensure no required values are missing."
       }
     },
-    "title": "Word Batch Generator Usage Guide",
-    "description": "Insert a Word template and an Excel list to generate documents per person or per item at once.",
+    "title": "Word and Hangul Document Batch Guide",
+    "description": "Pair a Word (DOCX) or Hangul (HWPX) template with an Excel, CSV or TSV list to generate a personalized document for each row.",
     "blocks": [
       {
         "title": "Use Cases",
         "items": [
-          "Creating training guides per employee",
-          "Generating confirmation documents for each customer",
-          "Creating multiple documents where only name, department, and date change in the same template."
+          "Create training notices for each employee",
+          "Prepare confirmation documents for each customer",
+          "Generate multiple Word or Hangul documents that differ only by name, department or date."
         ]
       },
       {
@@ -2297,7 +2308,8 @@
         "title": "How do I create multiple Word documents with different names using an Excel list?",
         "paragraphs": [
           "If you find yourself copying the same notice and changing the name and department every time, try marking the placeholders in a Word template and connecting an Excel list. This tool creates DOCX files by filling the template with list values without you having to rewrite text or send emails.",
-          "In the Word template, write a pair of curly braces where the values should go, like {Name} for the name and {Department} for the department. In the first row of Excel, write column names like Name and Department, and input the data from the second row onwards. After selecting the files, map each column to a template field, and generate one document first to check the layout, numbers, and dates."
+          "In the Word template, write a pair of curly braces where the values should go, like {Name} for the name and {Department} for the department. In the first row of Excel, write column names like Name and Department, and input the data from the second row onwards. After selecting the files, map each column to a template field, and generate one document first to check the layout, numbers, and dates.",
+          "Hangul templates use HWPX files. Open legacy HWP files in the HWP editor and save them as HWPX first."
         ]
       },
       {
@@ -3318,7 +3330,7 @@
     "layout": "deep",
     "intro": "Pick an exchange and a date to see that market's regular hours in local time, the reason for any holiday, and whether it closes early.",
     "title": "Market Holiday and Trading Hours",
-    "description": "Choose an exchange and a date to see that day's holiday reason and opening and closing times, with US sessions also shown in Korean time.",
+    "description": "Choose an exchange and a date to see that day's holiday reason and opening and closing times, with monthly and annual closure tables and .ics download. US sessions are also shown in Korean time.",
     "blocks": [
       {
         "title": "Korean and US market hours in one place",
@@ -3380,6 +3392,13 @@
           "href": "https://www.krx.co.kr",
           "label": "Open the Korea Exchange guidance"
         }
+      },
+      {
+        "title": "Annual table and .ics export",
+        "paragraphs": [
+          "Switch between the monthly calendar and an annual closures and early-closes table to review non-weekend closures across the year. Unconfirmed days stay marked as undecided, and the summary above the calendar lists upcoming closures and early closes.",
+          "Download calendar (.ics) exports a snapshot at download time and does not update ad-hoc closures automatically. It includes confirmed closures and early closes only, and disables export with an explanation for unconfirmed or stale exchange years. Dates when Korea-time session starts change are shown with before and after times."
+        ]
       }
     ],
     "faq": {
@@ -3402,6 +3421,10 @@
       "stale": {
         "q": "When does the update-delay warning appear?",
         "a": "When the last check of current or future year data is more than 48 hours old. Fixed past data, such as Saturday trading before 1998, never shows it."
+      },
+      "annual_ics": {
+        "q": "What goes into the annual closure table and the .ics file?",
+        "a": "The annual table lists non-weekend closures, early closes and undecided days with the same reasons and times as the monthly calendar. The .ics file is a snapshot with confirmed closures and early closes only, and ad-hoc closures are not updated automatically."
       }
     }
   },
@@ -3621,6 +3644,72 @@
         "q": "Why can bytes differ when detailed comparison shows no changes?",
         "a": "Stored metadata or content outside the selected tool’s scope can differ. Check the detailed tool’s scope and warnings."
       }
+    }
+  },
+  "tenure-calculator": {
+    "intro": "Combine career start and end dates once overlaps are removed and get total tenure and recognized days, recognition rates and exclusions included.",
+    "title": "Tenure Calculator Guide",
+    "description": "Combine career periods without double counting and apply recognition rates and excluded periods to get total tenure in years, months and days.",
+    "blocks": [
+      {
+        "title": "When to use it",
+        "items": [
+          "Summarize total tenure across job changes",
+          "Combine periods with different recognition rates or exclusions",
+          "Copy career history in resume formats"
+        ]
+      },
+      {
+        "title": "How to use it",
+        "items": [
+          "Enter the company, start date and end date, and turn on Currently employed for current jobs.",
+          "Add up to 20 career rows.",
+          "Set a recognition rate (100%, 80%, 50% or custom) and excluded periods for each row.",
+          "Choose whether to include the end date and a year-month-day conversion, then review the result."
+        ]
+      },
+      {
+        "title": "Overlaps and recognized days",
+        "paragraphs": [
+          "Days shared by several career rows are counted once using the highest recognition rate. The overlapping period list shows which ranges overlapped.",
+          "Recognized days sum each date with its recognition rate applied, and excluded periods count as 0%. Exclusions outside a career row apply only where they overlap and show how many were clipped.",
+          "Convert to years, months and days with calendar intervals or fixed 30-day months, and keep, round up at 15 days, or drop the remaining days."
+        ]
+      },
+      {
+        "title": "Results and handoff",
+        "paragraphs": [
+          "The summary shows total tenure, total recognized days and calendar union days. Each row shows calendar days, recognized days and whether service at that company is one year or more. Statutory severance pay is based on continuous service at a single employer, so do not apply the combined total directly.",
+          "Copy the result as a Korean resume, English resume or TSV. The severance and leave calculator buttons on valid rows send only that row's dates and mode through browser memory; company names are not sent.",
+          "Company names and dates are never saved or transmitted."
+        ]
+      }
+    ],
+    "faq": {
+      "faq_0": {
+        "q": "Is overlapping experience counted twice?",
+        "a": "No. Overlapping dates are counted once using the highest recognition rate. Review the overlapping period list to see which ranges overlapped."
+      },
+      "faq_1": {
+        "q": "How are recognition rates and exclusions applied?",
+        "a": "Recognition rates can be 100%, 80%, 50% or a custom value, and excluded periods count as 0%. Exclusions outside a career row apply only where they overlap."
+      },
+      "faq_2": {
+        "q": "Does this combined tenure calculate statutory severance pay?",
+        "a": "No. Statutory severance pay is based on continuous service at one workplace. Use the tenure result for career summaries and the severance calculator with one employer's start and end dates."
+      },
+      "faq_3": {
+        "q": "Are company names and dates saved or sent?",
+        "a": "No. Values are calculated only in browser memory and are never saved or transmitted. Handoff to another calculator sends only dates and mode."
+      }
+    },
+    "pathFaqs": {
+      "/tools/tenure-calculator": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3"
+      ]
     }
   }
 }

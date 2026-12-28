@@ -1,6 +1,48 @@
 {
   "entries": [
     {
+      "date": "2026-12-28",
+      "category": "new",
+      "title": "재직 기간 계산기 출시",
+      "summary": "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율·제외 기간을 반영해 년·월·일과 인정 일수를 계산합니다. 국문 이력서·Resume·TSV 복사와 퇴직금·연차 계산기 인계를 지원합니다.",
+      "toolPath": "/tools/tenure-calculator"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "시차 계산기 도시 검색·회의 도구 확장",
+      "summary": "지도 핀 44개와 검색 108개 도시(+UTC)를 지원하고 차선 시간 후보, 회의 길이 선택, 한 줄 복사와 회의 .ics 다운로드를 추가했습니다.",
+      "toolPath": "/tools/timezone-calculator"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "주식시장 거래 달력 연간 표와 .ics 내보내기",
+      "summary": "월간 달력과 연간 휴장·조기폐장 표를 전환하고, 확정된 휴장·조기폐장 일정을 .ics 파일로 내려받을 수 있습니다.",
+      "toolPath": "/tools/market-calendar"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "문서 일괄 생성의 한글(HWPX) 양식 지원",
+      "summary": "워드(DOCX)뿐 아니라 한글(HWPX) 양식으로도 행마다 문서를 만들 수 있고, Excel·CSV·TSV 데이터와 빈 행·천 단위·날짜 서식 옵션을 지원합니다.",
+      "toolPath": "/tools/document-generator"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Excel 데이터 정리 31종 규칙과 문서 인계",
+      "summary": "전화번호·사업자번호 정리, 날짜 통일, 한글 금액, 법인명 정리 규칙을 추가하고 정리한 파일을 문서 일괄 생성으로 보낼 수 있습니다.",
+      "toolPath": "/tools/excel-cleaner"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "PDF 개인정보 후보 자동 추천",
+      "summary": "글자를 선택할 수 있는 PDF에서 주민등록번호·전화번호·이메일·금융번호 후보를 자동으로 추천하고, 모든 페이지를 이미지로 다시 만들어 원문이 남지 않는 사본을 저장합니다.",
+      "toolPath": "/tools/document-redactor"
+    },
+    {
       "date": "2026-12-27",
       "category": "new",
       "title": "발송 전 문서 점검 출시",

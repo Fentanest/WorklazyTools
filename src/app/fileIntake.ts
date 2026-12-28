@@ -114,7 +114,7 @@ export async function intakeFiles(input: File[]): Promise<FileIntake> {
   const buckets = new Map<FileKind, File[]>();
   for (const item of classified) buckets.set(item.kind, [...(buckets.get(item.kind) ?? []), item.file]);
   const groups = [...buckets].map(([kind, files]) => group(kind, files));
-  const templates = classified.filter(item => extension(item.file) === "docx");
+  const templates = classified.filter(item => ["docx", "hwpx"].includes(extension(item.file)));
   const data = classified.filter(item => ["xlsx", "csv"].includes(extension(item.file)));
   if (templates.length === 1 && data.length >= 1 && data.length <= 49 && data.length + 1 === input.length) {
     const files = [templates[0].file, ...data.map(item => item.file)];

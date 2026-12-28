@@ -54,24 +54,7 @@ function validProfileCompanyHolidays(profile: WorkProfile | undefined, language:
   return [...new Set(valid)].sort();
 }
 
-function handoffStatusCopy(language: "ko" | "en", sourceTool: FormHandoffSource) {
-  if (language === "ko") {
-    return {
-      message: sourceTool === "tenure-calculator"
-        ? "재직 기간 계산기에서 보낸 값을 적용했습니다."
-        : "연차 계산기에서 보낸 값을 적용했습니다.",
-      undo: "되돌리기",
-      close: "닫기",
-    };
-  }
-  return {
-    message: sourceTool === "tenure-calculator"
-      ? "Applied the values sent from the tenure calculator."
-      : "Applied the values sent from the leave calculator.",
-    undo: "Undo",
-    close: "Close",
-  };
-}
+
 
 interface WorkHandoffNotice {
   sourceTool: FormHandoffSource;
@@ -258,7 +241,11 @@ export function WorkCalculatorPage() {
   const annualLabel = leave?.annual?.kind === "prorated" ? t("work.fiscalProrated") : method === "fiscal" ? t("work.fiscalGrant") : t("work.cycleGrant");
   const eventKind = (event: LeaveEvent) => t(`work.eventKinds.${event.kind}`);
 
-  const statusCopy = handoffNotice ? handoffStatusCopy(language, handoffNotice.sourceTool) : null;
+  const statusCopy = handoffNotice ? {
+    message: handoffNotice.sourceTool === "tenure-calculator" ? t("work.handoffFromTenure") : t("work.handoffFromLeave"),
+    undo: t("work.handoffUndo"),
+    close: t("work.handoffClose"),
+  } : null;
   return <UtilityPage toolId="work-calculator" className="work-calculator-page">
     <PageHeader intro={<ToolIntro toolId="work-calculator" guideSlug="work" />} eyebrow="WORK CALCULATOR" title={t("work.title")} description={t("work.description")} />
     {handoffNotice && statusCopy && <div role="status" data-testid="work-handoff-status" className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-muted/40 px-3 py-2 text-sm">

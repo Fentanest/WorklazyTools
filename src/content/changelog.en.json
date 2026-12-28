@@ -1,6 +1,48 @@
 {
   "entries": [
     {
+      "date": "2026-12-28",
+      "category": "new",
+      "title": "Tenure Calculator released",
+      "summary": "Combine career periods without double counting and apply recognition rates and excluded periods to get total tenure and recognized days. Supports Korean resume, English resume and TSV copy with handoff to the severance and leave calculators.",
+      "toolPath": "/tools/tenure-calculator"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Timezone planner search and meeting tools expanded",
+      "summary": "Supports 44 map pins and 108 searchable cities (+UTC), with second-best slots, meeting length selection, one-line copy and meeting .ics download.",
+      "toolPath": "/tools/timezone-calculator"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Stock market calendar annual table and .ics export",
+      "summary": "Switch between the monthly calendar and an annual closures and early-closes table, and download confirmed closures and early closes as an .ics file.",
+      "toolPath": "/tools/market-calendar"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Hangul (HWPX) template support in document batch generator",
+      "summary": "Generate a document for each row from Hangul (HWPX) as well as Word (DOCX) templates, with Excel, CSV and TSV data plus blank-row, thousands-separator and date formatting options.",
+      "toolPath": "/tools/document-generator"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Excel Data Cleaner 31 rules and document handoff",
+      "summary": "Added phone and business number cleanup, date formatting, Korean amount words and company name rules, and send cleaned files directly to the document batch generator.",
+      "toolPath": "/tools/excel-cleaner"
+    },
+    {
+      "date": "2026-12-28",
+      "category": "feature",
+      "title": "Automatic PDF personal data suggestions",
+      "summary": "Detect resident ID, phone, email and financial number candidates in text PDFs, then rasterize every page so original text does not remain in the saved copy.",
+      "toolPath": "/tools/document-redactor"
+    },
+    {
       "date": "2026-12-27",
       "category": "new",
       "title": "Pre-Send Document Check released",

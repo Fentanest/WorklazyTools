@@ -214,8 +214,10 @@ test("work-calculator: leave balance, promotion deadlines, presets, golden holid
     const expectedPayText = await page.getByTestId("work-unused-leave-pay").innerText();
     const expectedDigits = expectedPayText.replace(/[^\d]/g, "");
     await page.getByTestId("work-send-to-payroll").click();
-    await page.waitForURL(/\/ko\/tools\/payroll-calculator\?mode=severance&annualLeavePay=/);
-    await page.getByTestId("payroll-query-notice").waitFor();
+    await page.waitForURL(/\/ko\/tools\/payroll-calculator$/);
+    assert.equal(new URL(page.url()).search, "");
+    const handoffStatus = page.locator('[data-testid="payroll-handoff-status"][role="status"]');
+    await handoffStatus.waitFor();
     const filledLeavePay = (await page.getByTestId("payroll-annual-leave-pay").inputValue()).replace(/[^\d]/g, "");
     assert.equal(filledLeavePay, expectedDigits);
 

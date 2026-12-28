@@ -57,6 +57,7 @@ const migratedToolIds = new Set([
   "document-generator",
   "text-formatter",
   "work-calculator",
+  "tenure-calculator",
   "payroll-calculator",
   "security-tools",
   "image-privacy",
@@ -950,6 +951,7 @@ export const interactionCoveredToolIds = Object.freeze(Object.keys(interactionDe
 export const interactionNotApplicableReasons = Object.freeze({
   "foliotrace": "Its published-data search, sorting, and detail states require a synthetic static dataset; they are reviewed in the isolated FolioTrace preview rather than the generic empty-route visual harness.",
   "market-calendar": "Venue, year, month, and day interactions require a published manifest and SHA-256-matched calendar files. The generic empty-route fixture DSL cannot supply this dataset; loaded-calendar interactions remain in the dedicated MCAL-7 fixture review.",
+  "tenure-calculator": "Its career-row form and handoff actions use no file fixtures; the tenure calculator unit tests and the W2 utility smoke cover the interactions.",
   "document-generator": "Its multi-file DOCX/XLSX generation states use the dedicated synthetic U7 UI harness because the generic visual fixture DSL cannot express the paired template and data inputs.",
   "pdf-compare": "Its paired PDF run, mapping, preview, cancellation, rerun, replacement, and report states use the dedicated synthetic U8 UI harness because the generic visual fixture DSL cannot express two related file inputs and output reopening.",
   "pre-send-check": "Its document inspection, finding, gate, and patch states require generated HWPX/DOCX fixtures and worker runs; they are covered by the dedicated pre-send-check smoke harness rather than the generic empty-route visual fixture.",
