@@ -52,7 +52,7 @@ for(const lang of["ko","en"])for(const theme of["light-coral","dark-coral"])for(
     }
     await fs.writeFile(stem+"-geometry.json",JSON.stringify(alignment,null,2));
     await page.goto(`${base}/${lang}/`,{waitUntil:"domcontentloaded"});
-    const home=page.locator(`[data-ui-component="tool-card"][href="/${lang}/tools/image-studio"]`);await home.waitFor();assert.equal(await home.getByRole("heading").innerText(),name);await position(home);await settle(page);await page.screenshot({path:stem+"-home.png"});
+    const homeFirst=page.locator(`[data-ui-component="tool-card"][href="/${lang}/tools/document-compare"]`);await homeFirst.waitFor();assert.equal(await page.locator(`.home-page [data-ui-component="tool-card"]`).count(),11);await position(homeFirst);await settle(page);await page.screenshot({path:stem+"-home.png"});
     await page.goto(`${base}/${lang}/tools/image-studio/`,{waitUntil:"domcontentloaded"});
     await page.getByRole("heading",{level:1,name,exact:true}).waitFor();await page.getByTestId("library-image-editor").waitFor();await settle(page);
     assert.match(await page.title(),lang==="ko"?/온라인 이미지 편집/:/Online Image Editor/);

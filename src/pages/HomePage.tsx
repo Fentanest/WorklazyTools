@@ -17,35 +17,18 @@ import { localizedPath } from "../i18n/languages";
 import { useAppLanguage } from "../i18n/routing";
 import { useToolCatalog } from "../i18n/useToolCatalog";
 
-const HOME_TOOL_IDS_KO = [
-  "market-calendar",
-  "pdf-editor",
-  "excel-merger",
-  "pre-send-check",
-  "excel-compare",
-  "excel-cleaner",
-  "image-studio",
-  "document-redactor",
+const HOME_TOOL_IDS = [
   "document-compare",
-  "hwp-editor",
-  "text-tools",
-  "qr-studio",
-] as const;
-
-const HOME_TOOL_IDS_EN = [
-  "market-calendar",
-  "pdf-editor",
-  "excel-merger",
   "pre-send-check",
-  "excel-compare",
-  "excel-cleaner",
-  "image-studio",
   "document-redactor",
-  "document-compare",
-  "hwp-editor",
-  "office-editor",
-  "text-tools",
-  "qr-studio",
+  "table-extractor",
+  "document-compressor",
+  "pdf-editor",
+  "pdf-converter",
+  "excel-cleaner",
+  "excel-merger",
+  "market-calendar",
+  "foliotrace",
 ] as const;
 
 export function HomePage() {
@@ -58,9 +41,8 @@ export function HomePage() {
   const guardedNavigate = useGuardedNavigate();
   const navigate = useNavigate();
   const scenarioLabels = new Map(tools.flatMap((tool) => tool.scenarioLabels.map(({ id, label }) => [id, label] as const)));
-  
-  const targetIds = language === "ko" ? HOME_TOOL_IDS_KO : HOME_TOOL_IDS_EN;
-  const featuredTools = targetIds
+
+  const featuredTools = HOME_TOOL_IDS
     .map((id) => tools.find((tool) => tool.id === id))
     .filter((tool): tool is NonNullable<typeof tool> => Boolean(tool));
   const activeRoutineDefinition = activeRoutine ? findRoutineById(activeRoutine.routineId, workDesk.customRoutines) : undefined;

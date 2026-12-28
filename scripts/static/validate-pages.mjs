@@ -151,7 +151,7 @@ export function createPageValidators({
     // The catalog lists all public tools; the home offers a sample and every category.
     const categoryIds = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
     for (const language of ["ko", "en"]) {
-      const homeTools = ["excel-merger", "pdf-editor", "image-studio", "text-tools"].map((slug) => `tools/${slug}`);
+      const homeTools = ["document-compare", "pre-send-check", "document-redactor", "table-extractor"].map((slug) => `tools/${slug}`);
       const catalogTools = routes.filter((route) => /^tools\/[^/]+$/.test(route) || route.startsWith("tools/video-studio/"));
       for (const [hubRoute, expectedRoutes] of [["", homeTools], ["tools", catalogTools]]) {
         const filePath = path.join("dist", language, hubRoute, "index.html");

@@ -38,7 +38,7 @@ export const TOOL_CATEGORY = {
   "data-converter": "spreadsheets",
 };
 
-export const HOME_TOOLS = ["excel-merger", "pdf-editor", "image-studio", "text-tools"];
+export const HOME_TOOLS = ["document-compare", "pre-send-check", "document-redactor", "table-extractor"];
 export const CATEGORY_ORDER = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
 
 export const toolRoutes = ["image-studio", "product-banner",
