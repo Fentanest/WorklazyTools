@@ -200,10 +200,34 @@ test('custom words parse with limits, match literal case-folded ASCII safely, an
   const long = 'a'.repeat(81);
   const parsed = parseCustomWords(`  Acme , acme, , x, 이름, ${long}\nBeta`);
   assert.deepEqual(parsed.words, ['Acme', '이름', 'Beta']);
-  assert.equal(parsed.ignoredShortCount, 2);
+  assert.equal(parsed.ignoredShortCount, 1);
   assert.equal(parsed.ignoredLongCount, 1);
   assert.equal(parsed.truncatedCount, 0);
-  assert.deepEqual(parseCustomWords([' Alpha ', 'alpha', '베타', 'z']), {
+  assert.deepEqual(parseCustomWords('홍길동\n김철수\n'), {
+    words: ['홍길동', '김철수'],
+    ignoredShortCount: 0,
+    ignoredLongCount: 0,
+    truncatedCount: 0,
+  });
+  assert.deepEqual(parseCustomWords('홍길동, '), {
+    words: ['홍길동'],
+    ignoredShortCount: 0,
+    ignoredLongCount: 0,
+    truncatedCount: 0,
+  });
+  assert.deepEqual(parseCustomWords('홍길동,,,김철수'), {
+    words: ['홍길동', '김철수'],
+    ignoredShortCount: 0,
+    ignoredLongCount: 0,
+    truncatedCount: 0,
+  });
+  assert.deepEqual(parseCustomWords('홍길동\nx\n'), {
+    words: ['홍길동'],
+    ignoredShortCount: 1,
+    ignoredLongCount: 0,
+    truncatedCount: 0,
+  });
+  assert.deepEqual(parseCustomWords([' Alpha ', 'alpha', '베타', 'z', '']), {
     words: ['Alpha', '베타'],
     ignoredShortCount: 1,
     ignoredLongCount: 0,

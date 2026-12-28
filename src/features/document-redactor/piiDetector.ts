@@ -244,6 +244,8 @@ export function parseCustomWords(input: string | readonly string[]): CustomWords
   const accepted: string[] = [];
   for (const entry of entries) {
     const word = entry.trim();
+    if (word.length === 0)
+      continue;
     if (word.length < MIN_CUSTOM_WORD_LENGTH) {
       ignoredShortCount++;
       continue;
