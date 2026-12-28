@@ -203,6 +203,7 @@ export function TimezoneCalculatorPage() {
 
   const timelineRows = useMemo(() => buildTimelineRows(baseDayAnchor, selectedEntries, language), [baseDayAnchor, selectedEntries, language]);
   const timelineColumnClasses = TIMELINE_GRID_COLUMNS[timelineRows[0]?.hours.length ?? 24] ?? TIMELINE_GRID_COLUMNS[24];
+  const isCurrentHour = (instantMillis: number) => base.isValid && base.toMillis() >= instantMillis && base.toMillis() < instantMillis + 3_600_000;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -422,7 +423,7 @@ export function TimezoneCalculatorPage() {
             <div className="mb-2 flex items-center gap-2">
               <span className="w-[110px] shrink-0 truncate text-[11px] font-bold text-muted-foreground" title={t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}>{t("timezone.timelineAxis", { city: cityName(baseEntry, language) })}</span>
               <div className={cn("grid flex-1 gap-[2px]", timelineColumnClasses)} aria-hidden="true">
-                {timelineRows[0]?.hours.map((column) => <span className={cn("text-center text-[11px] font-bold tabular-nums", column.instantMillis === base.toMillis() ? "text-sky-700 dark:text-sky-300" : "text-muted-foreground")} key={column.instantMillis}>{column.baseTime.slice(0, 2)}{column.duplicateBaseHour ? ` ${column.offsetNameShort}` : ""}</span>)}
+                {timelineRows[0]?.hours.map((column) => <span className={cn("text-center text-[11px] font-bold tabular-nums", isCurrentHour(column.instantMillis) ? "text-sky-700 dark:text-sky-300" : "text-muted-foreground")} key={column.instantMillis}>{column.baseTime.slice(0, 2)}{column.duplicateBaseHour ? ` ${column.offsetNameShort}` : ""}</span>)}
               </div>
             </div>
             {timelineRows.map(({ entry, hours }) => (
@@ -430,7 +431,7 @@ export function TimezoneCalculatorPage() {
                 <span className="w-[110px] shrink-0 truncate text-xs font-bold text-foreground" title={cityName(entry, language)} aria-label={t("timezone.timelineRow", { city: cityName(entry, language) })}>{cityName(entry, language)}</span>
                 <div className={cn("grid flex-1 gap-[2px]", timelineColumnClasses)}>
                   {hours.map((cell) => {
-                    const isCurrent = cell.instantMillis === base.toMillis();
+                    const isCurrent = isCurrentHour(cell.instantMillis);
                     return <button
                       type="button"
                       key={cell.instantMillis}
