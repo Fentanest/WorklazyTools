@@ -4,9 +4,10 @@ import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { startRecoveryServer } from '../recovery-server.mjs';
+import { createTempOutputDir } from '../helpers/temp-output.mjs';
 
-const out = process.env.IE1_OUTPUT || 'scratch/bg-quality/ui';
-await fs.mkdir(out, { recursive: true });
+const outDir = createTempOutputDir({ envVar: 'IE1_OUTPUT', prefix: 'worklazy-ie1-bg-mask-quality-' });
+const out = outDir.path;
 const server = process.env.TEST_BASE_URL ? null : await startRecoveryServer({ root: 'dist' });
 const base = process.env.TEST_BASE_URL || server.url;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
@@ -64,4 +65,4 @@ try {
       records.push({ lang, error: errorText, width: exported.width, height: exported.height, changedPixels: 0, controlledWorker: true });
     } finally { await context.close(); }
   });
-} finally { await fs.writeFile(`${out}/results.json`, JSON.stringify(records, null, 2)); await browser.close(); await server?.close(); }
+} finally { await fs.writeFile(`${out}/results.json`, JSON.stringify(records, null, 2)); await browser.close(); await server?.close(); await outDir.cleanup(); }
