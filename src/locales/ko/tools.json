@@ -195,16 +195,16 @@
       "synonyms": ["발송 전", "점검", "검수", "전임자", "인수인계", "전임자 파일", "옛 이름", "옛 날짜", "요일", "작성자", "메타데이터", "변경 추적", "메모", "hwpx", "hwp", "docx", "pre-send"]
     },
     "document-compare": {
-      "tagline": "워드·한글 문서의 변경 내용과 교차 비교",
+      "tagline": "워드·한글 문서의 변경 내용 확인",
       "title": "워드·한글 문서 비교",
       "shortTitle": "문서 비교",
-      "description": "DOCX·DOC 또는 HWP·HWPX 문서의 문단·표·서식 차이를 비교하고 Word ↔ HWP/HWPX 교차 짝은 글자와 표 글자를 비교하세요.",
+      "description": "DOCX·DOC 또는 HWP·HWPX 문서의 문단·표·서식 차이를 비교하고 변경된 내용을 쉽게 확인하세요.",
       "eyebrow": "문서 비교",
       "highlights": [
         "Word·HWP 통합",
-        "Word ↔ HWP 교차",
         "이동·분할 판정",
-        "Excel 보고서"
+        "Excel 보고서",
+        "다중 동시 비교"
       ],
       "synonyms": ["문서", "워드", "한글", "docx", "hwp", "diff", "diff checker"]
     },

@@ -195,16 +195,16 @@
       "synonyms": ["pre-send", "preflight", "document inspector", "metadata", "tracked changes", "hwpx", "hwp", "docx", "proofread dates", "predecessor", "old names"]
     },
     "document-compare": {
-      "tagline": "Find changes and cross-format differences in Word and Hangul documents",
+      "tagline": "Find changes in Word and Hangul documents",
       "title": "Compare Word and HWP Documents",
       "shortTitle": "Document Compare",
-      "description": "Compare DOCX, DOC, HWP, or HWPX documents for differences in paragraphs, tables, and formatting. Word ↔ HWP/HWPX cross pairs compare body text and table text.",
+      "description": "Compare DOCX, DOC, HWP, or HWPX documents to easily identify differences in paragraphs, tables, and formatting.",
       "eyebrow": "DOCUMENT COMPARISON",
       "highlights": [
         "Word & HWP together",
-        "Word ↔ HWP cross pairs",
         "Moves & paragraph splits",
-        "Excel report"
+        "Excel report",
+        "Multiple comparisons"
       ],
       "synonyms": ["docx", "hwp", "diff", "diff checker"]
     },
