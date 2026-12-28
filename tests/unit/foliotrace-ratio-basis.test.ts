@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+import * as React from "react";
+import { createRoot } from "react-dom/client";
 
 import type { FilingEvent, Holding } from "../../src/features/foliotrace/contracts.ts";
 import {
@@ -227,21 +231,219 @@ test("event name buttons resolve to the holding key, not the bare stock code", (
   assert.equal(selectionKeyForEvent(cjEvent, [combined]), "001040");
 });
 
-test("the recent-events name button goes through the holding-key resolver", () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const page = fs.readFileSync(path.join(root, "src/features/foliotrace/ui/FolioTracePage.tsx"), "utf8");
-  assert.match(page, /setSelectedCode\(selectionKeyForEvent\(event, snapshot\.holdings\)\)/);
-  assert.doesNotMatch(page, /setSelectedCode\(event\.stockCode/);
+const repoRoot = process.cwd();
+const require = createRequire(import.meta.url);
+let folioPageModule: Promise<any> | undefined;
+
+function loadFolioTracePage() {
+  folioPageModule ??= (async () => {
+    const result = await build({
+      stdin: {
+        contents: 'export { FolioTracePage } from "./src/features/foliotrace/ui/FolioTracePage";',
+        resolveDir: repoRoot,
+        loader: "tsx",
+      },
+      bundle: true,
+      write: false,
+      platform: "node",
+      format: "cjs",
+      jsx: "automatic",
+      logLevel: "silent",
+      external: ["react", "react-dom", "react-dom/*", "react/jsx-runtime", "react/jsx-dev-runtime"],
+      loader: { ".css": "empty" },
+      alias: { "@": path.resolve(repoRoot, "src") },
+      define: { "import.meta.env": JSON.stringify({ BASE_URL: "/", PROD: false }) },
+      plugins: [{
+        name: "folio-test-stubs",
+        setup(builder) {
+          builder.onResolve({ filter: /\/(ToolIntro|GuideBlockItems|HistoryChart|useToolGuideData)$|^\.\/faq$/ }, args => ({
+            path: args.path,
+            namespace: "folio-stub",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "folio-stub" }, () => ({
+            contents: `
+              export function ToolIntro() { return null; }
+              export function GuideBlockItems() { return null; }
+              export function HistoryChart() { return null; }
+              export function useToolGuideData() { return { title: "Guide", description: "", blocks: [] }; }
+              export function getFaqsForPath(lang) {
+                return [{ question: lang === "ko" ? "자주 묻는 질문" : "Frequently asked questions", answer: lang === "ko" ? "답변" : "Answer" }];
+              }
+            `,
+            loader: "js",
+          }));
+        },
+      }],
+    });
+    const module = { exports: {} as Record<string, unknown> };
+    new Function("require", "module", "exports", result.outputFiles[0].text)(require, module, module.exports);
+    return module.exports;
+  })();
+  return folioPageModule;
+}
+
+const TITLE_HOLDING = holding({
+  stockCode: "120110",
+  receiptNo: "20261006000227",
+  titleQuantity: "313381",
+  titleCompanyOwnershipPercent: "3.68",
 });
 
-test("cover figures reach tooltips, history rows, and the detail sheet", () => {
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const page = fs.readFileSync(path.join(root, "src/features/foliotrace/ui/FolioTracePage.tsx"), "utf8");
-  // 툴팁(보유·이벤트)과 상세·이력 표시가 모두 같은 헬퍼를 쓴다. 빼면 표제 표시가 사라진다.
-  assert.match(page, /const title = titleFiguresLine\(h, lang\);/);
-  assert.match(page, /const title = titleFiguresLine\(event, lang\);/);
-  assert.match(page, /\{titleFiguresLine\(e, lang\) && <small className="foliotrace-row-reason">/);
-  assert.match(page, /\{titleFiguresLine\(selected, lang\) && \(/);
+const TITLE_EVENT = event({
+  receiptNo: "20261006000227",
+  receiptDate: "2026-10-06",
+  basisDate: "2026-09-30",
+  stockCode: "120110",
+  titleQuantity: "313381",
+  titleCompanyOwnershipPercent: "3.68",
+});
+
+function folioSnapshot(holdings: Holding[], events: FilingEvent[]) {
+  return {
+    schemaVersion: 1,
+    datasetVersion: "a".repeat(64),
+    portfolio: {
+      id: "nps-kr-disclosed",
+      entityId: "nps",
+      market: "KRX",
+      currency: "KRW",
+      scopeKo: "국민연금 국내주식 보유 추정",
+      scopeEn: "NPS Korean equity holdings estimate",
+      methodologyVersion: "2",
+      legacyCoverage: "verified",
+    },
+    entity: { id: "nps", kind: "institution", nameKo: "국민연금공단", nameEn: "National Pension Service", officialId: null, source: "OpenDART" },
+    valuationTradeDate: "2026-10-06",
+    listingMarketDate: "2026-10-06",
+    filingsCheckedAt: null,
+    generatedAt: "2026-11-15T00:00:00Z",
+    publishedAt: null,
+    latestReceiptDate: "2026-10-06",
+    trackedCount: holdings.length,
+    pricedCount: holdings.filter((item) => item.estimatedValue !== null).length,
+    unresolvedCount: 0,
+    estimatedValue: "1000",
+    valuationCoverage: "partial",
+    filingCoverage: "complete",
+    holdings,
+    events,
+    history: [],
+  };
+}
+
+const DOM_GLOBAL_KEYS = [
+  "window", "document", "navigator", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "CustomEvent",
+  "MutationObserver", "HTMLDialogElement", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame",
+  "IS_REACT_ACT_ENVIRONMENT",
+];
+
+async function mountFolioPage(holdings: Holding[], events: FilingEvent[]) {
+  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
+    url: "https://worklazy.test/ko/tools/foliotrace",
+    pretendToBeVisual: true,
+  });
+  dom.window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent: () => false,
+  })) as typeof dom.window.matchMedia;
+  const saved = new Map<string, PropertyDescriptor | undefined>();
+  for (const key of DOM_GLOBAL_KEYS) saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  const globals: Record<string, unknown> = {
+    window: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    Event: dom.window.Event,
+    MouseEvent: dom.window.MouseEvent,
+    CustomEvent: dom.window.CustomEvent,
+    MutationObserver: dom.window.MutationObserver,
+    HTMLDialogElement: dom.window.HTMLDialogElement,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: dom.window.requestAnimationFrame?.bind(dom.window) ?? ((callback: FrameRequestCallback) => setTimeout(() => callback(Date.now()), 0)),
+    cancelAnimationFrame: dom.window.cancelAnimationFrame?.bind(dom.window) ?? ((id: number) => clearTimeout(id)),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, value });
+  const { FolioTracePage } = await loadFolioTracePage();
+  const reactRoot = createRoot(dom.window.document.getElementById("root")!);
+  try {
+    await React.act(async () => {
+      reactRoot.render(React.createElement(FolioTracePage, {
+        lang: "ko",
+        view: { status: "ready", snapshot: folioSnapshot(holdings, events), stale: false },
+        onRefresh() {},
+      }));
+    });
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+  async function cleanup() {
+    await React.act(async () => { reactRoot.unmount(); });
+    dom.window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete (globalThis as Record<string, unknown>)[key];
+    }
+  }
+  return { dom, document: dom.window.document, unmount: cleanup };
+}
+
+test("the recent-events name button goes through the holding-key resolver", async () => {
+  const page = await mountFolioPage([TITLE_HOLDING], [TITLE_EVENT]);
+  try {
+    const { document } = page;
+    assert.equal(document.querySelector('[data-slot="sheet-content"]'), null, "detail sheet starts closed");
+    const button = document.querySelector<HTMLButtonElement>("#foliotrace-events .foliotrace-name-btn");
+    assert.ok(button, "event name button renders");
+    await React.act(async () => { button.click(); });
+    const sheet = document.querySelector('[data-slot="sheet-content"]');
+    assert.ok(sheet, "clicking the event name opens a detail sheet");
+    const detail = sheet.querySelector(".foliotrace-detail-list");
+    assert.ok(detail, "the matched holding detail sheet opens, not the history-only event sheet");
+    assert.match(sheet.textContent ?? "", /코오롱인더/);
+    assert.match(sheet.textContent ?? "", /120110/);
+    assert.match(sheet.textContent ?? "", /12\.95%/);
+    assert.match(sheet.textContent ?? "", /3,876,947/);
+  } finally {
+    await page.unmount();
+  }
+});
+
+test("cover figures reach tooltips, history rows, and the detail sheet", async () => {
+  const page = await mountFolioPage([TITLE_HOLDING], [TITLE_EVENT]);
+  try {
+    const { document } = page;
+    const cover = "공시 표제(신주인수권 등 포함) 313,381주·3.68%";
+    const holdingTooltips = [...document.querySelectorAll<HTMLElement>(".foliotrace-table [title]")]
+      .map(element => element.getAttribute("title") ?? "");
+    assert.ok(holdingTooltips.some(title => title.includes(cover)), "holding tooltip includes the cover figure line");
+    const eventTooltips = [...document.querySelectorAll<HTMLElement>("#foliotrace-events [title]")]
+      .map(element => element.getAttribute("title") ?? "");
+    assert.ok(eventTooltips.some(title => title.includes(cover)), "event tooltip includes the cover figure line");
+
+    const nameButton = document.querySelector<HTMLButtonElement>(".foliotrace-table .foliotrace-name-btn");
+    assert.ok(nameButton);
+    await React.act(async () => { nameButton.click(); });
+    const sheet = document.querySelector('[data-slot="sheet-content"]');
+    assert.ok(sheet);
+    const detail = sheet.querySelector(".foliotrace-detail-list");
+    assert.ok(detail);
+    assert.ok((detail.textContent ?? "").includes(cover), "detail sheet shows the cover figure line");
+    const historyRows = [...sheet.querySelectorAll<HTMLElement>("ul.foliotrace-events .foliotrace-row-reason")]
+      .map(element => element.textContent ?? "");
+    assert.ok(historyRows.some(row => row.includes(cover)), "filing history row shows the cover figure line");
+  } finally {
+    await page.unmount();
+  }
 });
 
 test("the public-data validator accepts the company-code aggregate and rejects listed-code reuse", async () => {

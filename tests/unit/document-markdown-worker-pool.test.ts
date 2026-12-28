@@ -1,8 +1,32 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import type { MarkdownWorkerMessage } from "../../src/features/document-markdown/markdownWorkerPool.ts";
 import { MarkdownWorkerPool } from "../../src/features/document-markdown/markdownWorkerPool.ts";
+
+async function buildMarkdownWorker(baseUrl: string) {
+  return await build({
+    entryPoints: ["src/features/document-markdown/markdown.worker.ts"],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    logLevel: "silent",
+    define: { "import.meta.env": JSON.stringify({ BASE_URL: baseUrl }) },
+    plugins: [{
+      name: "raw-python",
+      setup(builder) {
+        builder.onResolve({ filter: /convert\.py\?raw$/ }, () => ({ path: "convert.py", namespace: "raw" }));
+        builder.onLoad({ filter: /.*/, namespace: "raw" }, () => ({ contents: "def convert_document(extension): return ''", loader: "text" }));
+      },
+    }],
+  });
+}
 
 class FakeWorker {
   onmessage: ((event: MessageEvent<MarkdownWorkerMessage>) => void) | null = null;
@@ -78,11 +102,121 @@ test("progress messages with the active id are delivered and stale ids are ignor
   ]);
 });
 
-test("markdown worker tags every progress message with the request id", () => {
-  const source = readFileSync("src/features/document-markdown/markdown.worker.ts", "utf8");
-  assert.match(source, /scope\.postMessage\(\{ id, type: "progress", progress: value, phase \}/);
-  assert.match(source, /async function ensureSession\(id: number\)/);
-  assert.equal(/progress\(\d+,\s*"/.test(source), false, "no progress call may omit the request id");
+test("markdown worker tags every progress step and result with the request id", async () => {
+  const tempRoot = mkdtempSync(path.join(tmpdir(), "wl-md-worker-"));
+  const tempBaseUrl = pathToFileURL(`${tempRoot}${path.sep}`).href;
+  const pyodideVersion = JSON.parse(readFileSync("node_modules/pyodide/package.json", "utf8")).version as string;
+  const pyodideDir = path.join(tempRoot, "vendor", "pyodide", pyodideVersion);
+  mkdirSync(pyodideDir, { recursive: true });
+  writeFileSync(path.join(pyodideDir, "pyodide.mjs"), `
+    export async function loadPyodide() {
+      return {
+        async loadPackage(names, options) {
+          if (options && typeof options.messageCallback === "function") options.messageCallback("fake-package");
+        },
+        unpackArchive() {},
+        runPython() {},
+        FS: { writeFile() {}, unlink() {} },
+        globals: {
+          get() {
+            const convert = (extension) => "# converted " + extension;
+            convert.destroy = () => {};
+            return convert;
+          },
+        },
+      };
+    }
+  `);
+  const bundle = await buildMarkdownWorker(tempBaseUrl);
+  const bundlePath = path.join(tempRoot, "worker-bundle.mjs");
+  writeFileSync(bundlePath, bundle.outputFiles[0].text);
+  const archiveBytes = new TextEncoder().encode("fake converters archive");
+  const archiveSha = createHash("sha256").update(archiveBytes).digest("hex");
+  const manifest = {
+    version: "0.1.8",
+    pyodideVersion,
+    pyodidePackages: ["fake-package"],
+    bundle: { file: "converters.zip", sha256: archiveSha, bytes: archiveBytes.byteLength },
+  };
+
+  const globals = globalThis as Record<string, unknown>;
+  const savedSelf = globals.self;
+  const savedFetch = globals.fetch;
+  const messages: MarkdownWorkerMessage[] = [];
+  const worker = {
+    location: { origin: tempBaseUrl, href: `${tempBaseUrl}worker.js` },
+    postMessage: (value: MarkdownWorkerMessage) => messages.push(structuredClone(value)),
+    onmessage: null as null | ((event: MessageEvent<MarkdownWorkerMessage>) => Promise<void>),
+  };
+  globals.self = worker;
+  globals.fetch = async (input: string | URL | Request) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/vendor/markitdown/0.1.8/manifest.json")) return Response.json(manifest);
+    if (url.endsWith("/vendor/markitdown/0.1.8/converters.zip")) return new Response(archiveBytes);
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  try {
+    await import(pathToFileURL(bundlePath).href);
+    assert.equal(typeof worker.onmessage, "function");
+    worker.location.origin = "null";
+
+    messages.length = 0;
+    await worker.onmessage!({ data: { id: 42, buffer: new ArrayBuffer(4), extension: "docx" } } as MessageEvent<MarkdownWorkerMessage>);
+    assert.deepEqual(messages, [
+      { id: 42, type: "progress", progress: 5, phase: "runtime" },
+      { id: 42, type: "progress", progress: 20, phase: "packages" },
+      { id: 42, type: "progress", progress: 35, phase: "packages" },
+      { id: 42, type: "progress", progress: 60, phase: "packages" },
+      { id: 42, type: "progress", progress: 80, phase: "converting" },
+      { id: 42, type: "result", result: "# converted docx" },
+    ]);
+
+    messages.length = 0;
+    await worker.onmessage!({ data: { id: 43, buffer: new ArrayBuffer(4), extension: "docx" } } as MessageEvent<MarkdownWorkerMessage>);
+    assert.deepEqual(messages, [
+      { id: 43, type: "progress", progress: 80, phase: "converting" },
+      { id: 43, type: "result", result: "# converted docx" },
+    ]);
+  } finally {
+    globals.self = savedSelf;
+    globals.fetch = savedFetch;
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+  assert.equal(existsSync(tempRoot), false, "temporary worker bundle directory is removed");
+});
+
+test("markdown worker tags the runtime failure response with the request id", async () => {
+  const bundle = await buildMarkdownWorker("/");
+  const globals = globalThis as Record<string, unknown>;
+  const savedSelf = globals.self;
+  const savedFetch = globals.fetch;
+  const messages: MarkdownWorkerMessage[] = [];
+  const worker = {
+    location: { origin: "https://worker.test", href: "https://worker.test/assets/markdown.worker.js" },
+    postMessage: (value: MarkdownWorkerMessage) => messages.push(structuredClone(value)),
+    onmessage: null as null | ((event: MessageEvent<MarkdownWorkerMessage>) => Promise<void>),
+  };
+  globals.self = worker;
+  globals.fetch = async (input: string | URL | Request) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith("/manifest.json")) return new Response("missing", { status: 404 });
+    throw new Error(`unexpected fetch: ${url}`);
+  };
+  try {
+    await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString("base64")}`);
+    assert.equal(typeof worker.onmessage, "function");
+    for (const id of [42, 43]) {
+      messages.length = 0;
+      await worker.onmessage!({ data: { id, buffer: new ArrayBuffer(4), extension: "docx" } } as MessageEvent<MarkdownWorkerMessage>);
+      assert.deepEqual(messages, [
+        { id, type: "progress", progress: 5, phase: "runtime" },
+        { id, type: "error", code: "RUNTIME_UNAVAILABLE" },
+      ]);
+    }
+  } finally {
+    globals.self = savedSelf;
+    globals.fetch = savedFetch;
+  }
 });
 
 test("abort and worker runtime errors terminate the pooled worker", async () => {

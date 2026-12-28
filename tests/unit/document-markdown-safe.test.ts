@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
+import { build } from "esbuild";
 import { fileAccepts } from "../../src/app/fileAccepts.ts";
 import { MAX_HANDOFF_TEXT_BYTES } from "../../src/app/memoryHandoff.ts";
 import { buildMarkdownTextHandoffInput, getAvailableMarkdownTextTargets } from "../../src/features/document-markdown/handoff.ts";
@@ -70,9 +71,59 @@ test("local Markdown renderer parses headings, tables, lists, quotes, code and i
   assert.equal(table?.type === "table" && table.rows.length, 1);
 });
 
-test("ordered lists render with decimal markers and unordered lists with disc markers", () => {
-  const source = readFileSync("src/features/document-markdown/MarkdownPreview.tsx", "utf8");
-  assert.match(source, /block\.ordered \? "list-decimal" : "list-disc"/);
+async function loadMarkdownPreview() {
+  const result = await build({
+    stdin: {
+      contents: `
+        import * as React from "react";
+        import { renderToStaticMarkup } from "react-dom/server";
+        import { SafeMarkdownPreview } from "./src/features/document-markdown/MarkdownPreview";
+        export function renderSafeMarkdown(markdown, label) {
+          return renderToStaticMarkup(React.createElement(SafeMarkdownPreview, { markdown, label }));
+        }
+      `,
+      resolveDir: process.cwd(),
+      loader: "tsx",
+    },
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "cjs",
+    jsx: "automatic",
+    logLevel: "silent",
+    external: ["react", "react-dom", "react-dom/*", "react/jsx-runtime", "react/jsx-dev-runtime"],
+    plugins: [{
+      name: "surface-stub",
+      setup(builder) {
+        builder.onResolve({ filter: /UtilitySurface$/ }, () => ({ path: "UtilitySurface", namespace: "stub" }));
+        builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+          contents: "exports.UtilityTextarea = () => null;",
+          loader: "js",
+        }));
+      },
+    }],
+  });
+  const module = { exports: {} as Record<string, unknown> };
+  const run = new Function("require", "module", "exports", result.outputFiles[0].text);
+  run(createRequire(import.meta.url), module, module.exports);
+  return module.exports as {
+    renderSafeMarkdown: (markdown: string, label: string) => string;
+  };
+}
+
+test("ordered lists render with decimal markers and unordered lists with disc markers", async () => {
+  const { renderSafeMarkdown } = await loadMarkdownPreview();
+  const orderedHtml = renderSafeMarkdown("1. first\n2. second", "preview");
+  assert.match(orderedHtml, /<ol[^>]*class="[^"]*list-decimal[^"]*"[^>]*>/);
+  assert.match(orderedHtml, /<li[^>]*>.*first.*<\/li>/);
+  assert.match(orderedHtml, /<li[^>]*>.*second.*<\/li>/);
+  const unorderedHtml = renderSafeMarkdown("- alpha\n- beta", "preview");
+  assert.match(unorderedHtml, /<ul[^>]*class="[^"]*list-disc[^"]*"[^>]*>/);
+  assert.match(unorderedHtml, /<li[^>]*>.*alpha.*<\/li>/);
+  assert.match(unorderedHtml, /<li[^>]*>.*beta.*<\/li>/);
+  const rawHtml = renderSafeMarkdown("<script>alert('xss')</script>", "preview");
+  assert.equal(rawHtml.includes("<script"), false);
+  assert.ok(rawHtml.includes("&lt;script&gt;"));
   assert.equal(parseSafeMarkdown("1. first\n2. second")[0].type === "list" &&
     (parseSafeMarkdown("1. first\n2. second")[0] as { ordered: boolean }).ordered, true);
 });
