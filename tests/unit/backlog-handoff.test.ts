@@ -40,6 +40,7 @@ async function mountPage(tool: string, overrides: Record<string, unknown> = {}, 
     if (id.includes("i18n/languages")) return { stripLanguagePrefix: (value: string) => value.replace(/^\/(en|ko)/, "") };
     if (id.includes("i18n/routing")) return { useLocalizedPath: (value: string) => value };
     if (id.includes("AppShell")) return { useMemoryHandoff: () => ({ send() {} }) };
+    if (id === "./excelCleanerExtraCopy.ts") return { excelCleanerExtraCopy: () => ({ rules: {}, presets: {}, defaults: { statusColumn: "status", compareColumn: "compare", koreanAmountColumn: "amount" }, fields: {}, options: {}, summary: { recoveredZeros: "recovered" }, results: { sendDocumentGenerator: "send {{count}}", handoffDescription: "handoff" } }) };
     if (id === "./recipeStore.ts") return { readRecipes: () => ({ recipes: [] }) };
     if (id === "./types.ts") return { EXCEL_CLEANER_RULE_TYPES: [] };
     if (id === "./schema.ts") return { validateExcelCleanerPipeline: () => ({ version: 1, rules: [] }) };

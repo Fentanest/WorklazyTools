@@ -164,6 +164,8 @@ function loadAppBundle() {
       import * as React from "react";
       import { Outlet } from "react-router-dom";
       export function AppShell(){ return React.createElement(Outlet); }
+      export function useGuardedNavigate(){ return () => {}; }
+      export function useMemoryHandoff(){ return { send(){}, reason: null }; }
     `,
     "src/app/chunkRecovery": `
       export function holdAutoReload(){}
