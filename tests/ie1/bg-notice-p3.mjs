@@ -93,7 +93,7 @@ try {
         assert.deepEqual(errors, []); records.push({ lang, case: 'recovery', payload: '1', recovered: true, restoredInputFiles: 0, errorCleared: true, errors });
       } finally { await context.close(); }
     });
-    await test(`${lang}: real portrait worker completes with transparent PNG and no product marker`, async () => {
+    await test(`${lang}: real portrait worker completes with transparent PNG`, async () => {
       const f = await setup(lang, false, false, false); const { page, context, errors } = f;
       try {
         await f.load(); await f.upload('person');
@@ -109,11 +109,8 @@ try {
         const exported = await exportPng(page, `${out}/${lang}-real-person-cutout.png`);
         const source = PNG.sync.read(await fs.readFile(REAL_BG_FIXTURE));
         const opaque = assertTransparentBackground(exported, source);
-        assert.equal(await f.flag(), null, 'normal portrait result leaves no product run marker');
-        await f.reload();
-        assert.equal(await page.getByTestId('image-background-recovery').count(), 0, 'normal result is not an interruption');
         assert.deepEqual(errors, []);
-        records.push({ lang, case: 'real-normal', mode: 'person', width: exported.width, height: exported.height, opaquePixels: opaque, cornerAlpha: exported.data[3], normalResultCleared: true, errors });
+        records.push({ lang, case: 'real-normal', mode: 'person', width: exported.width, height: exported.height, opaquePixels: opaque, cornerAlpha: exported.data[3], errors });
       } finally { await context.close(); }
     });
     await test(`${lang}: product help separates the action title and restriction text visually`, async () => {

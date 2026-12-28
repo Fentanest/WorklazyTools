@@ -143,14 +143,24 @@ test("memory contract uses no persistent storage, URL token, feature imports or 
   assert.deepEqual(used, []);
   const acceptsSource = readFileSync(new URL("../../src/app/fileAccepts.ts", import.meta.url), "utf8");
   const acceptsAst = ts.createSourceFile("fileAccepts.ts", acceptsSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-  const imports: string[] = [];
-  const visitImports = (node: ts.Node) => {
-    if ((ts.isImportDeclaration(node) || (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword))
-      && ts.isStringLiteral(node.moduleSpecifier)) imports.push(node.moduleSpecifier.text);
-    ts.forEachChild(node, visitImports);
+  const collectImports = (tree: ts.SourceFile) => {
+    const specifiers: string[] = [];
+    const add = (node: ts.Expression | undefined) => {
+      specifiers.push(node && ts.isStringLiteralLike(node) ? node.text : `<non-literal:${node?.getText(tree) ?? "missing"}>`);
+    };
+    const visitImports = (node: ts.Node) => {
+      if (ts.isImportDeclaration(node)) add(node.moduleSpecifier);
+      else if (ts.isExportDeclaration(node) && node.moduleSpecifier) add(node.moduleSpecifier);
+      else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0]);
+      ts.forEachChild(node, visitImports);
+    };
+    visitImports(tree);
+    return specifiers;
   };
-  visitImports(acceptsAst);
-  assert.ok(imports.every(specifier => !/(?:^|\/)(?:features|pages)(?:\/|$)/.test(specifier)), imports.join(", "));
+  const imports = collectImports(acceptsAst);
+  assert.ok(imports.every(specifier => !specifier.startsWith("<non-literal:") && !/(?:^|\/)(?:features|pages)(?:\/|$)/.test(specifier)), imports.join(", "));
+  const sample = ts.createSourceFile("sample.ts", 'import a from "./static"; export { a } from "./reexport"; void import("./dynamic"); void import(`./template`); void import(target);', ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  assert.deepEqual(collectImports(sample), ["./static", "./reexport", "./dynamic", "./template", "<non-literal:target>"]);
 });
 
 test("recovery: approved location exit drops deferred assign and releases the result", () => {

@@ -130,14 +130,23 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
 test("(d) intake imports only fileAccepts, never a feature page or network/parser module", () => {
   const source=readFileSync(new URL("../../src/app/fileIntake.ts",import.meta.url),"utf8");
   const ast=ts.createSourceFile("fileIntake.ts",source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
-  const specifiers:string[]=[];
-  const visit=(node:ts.Node)=>{
-    if((ts.isImportDeclaration(node)||(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword))
-      &&ts.isStringLiteral(node.moduleSpecifier))specifiers.push(node.moduleSpecifier.text);
-    ts.forEachChild(node,visit);
+  const collectImports=(tree:ts.SourceFile)=>{
+    const specifiers:string[]=[];
+    const add=(node:ts.Expression|undefined)=>{
+      specifiers.push(node&&ts.isStringLiteralLike(node)?node.text:`<non-literal:${node?.getText(tree)??"missing"}>`);
+    };
+    const visit=(node:ts.Node)=>{
+      if(ts.isImportDeclaration(node))add(node.moduleSpecifier);
+      else if(ts.isExportDeclaration(node)&&node.moduleSpecifier)add(node.moduleSpecifier);
+      else if(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword)add(node.arguments[0]);
+      ts.forEachChild(node,visit);
+    };
+    visit(tree);
+    return specifiers;
   };
-  visit(ast);
-  assert.deepEqual(specifiers,["./fileAccepts.ts"]);
+  assert.deepEqual(collectImports(ast),["./fileAccepts.ts"]);
+  const sample=ts.createSourceFile("sample.ts",'import a from "./static"; export { a } from "./reexport"; void import("./dynamic"); void import(`./template`); void import(target);',ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
+  assert.deepEqual(collectImports(sample),["./static","./reexport","./dynamic","./template","<non-literal:target>"]);
 });
 
 // Only a full, same-format pair is eligible; no subset/truncation or cross-family guesses.
