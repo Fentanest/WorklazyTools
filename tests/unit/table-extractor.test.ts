@@ -184,6 +184,28 @@ test("HWPX and DOCX report tables they cannot import instead of dropping them si
   assert.ok(docxResult.skippedTables.some((item) => item.reason === "textbox-table"));
 });
 
+test("HWPX reports textbox tables nested inside shape elements without importing them as body tables", async () => {
+  const textboxTable = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>글상자 표</hp:t>")}</hp:tr>`);
+  const shapeParagraph = `<hp:p><hp:run><hp:rect><hp:drawText><hp:subList>`
+    + `<hp:p><hp:run>${textboxTable}</hp:run></hp:p>`
+    + `</hp:subList></hp:drawText></hp:rect></hp:run></hp:p>`;
+  const bodyTable = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>본문 표</hp:t>")}</hp:tr>`);
+
+  const shapeOnly = await parseHwpxTables(await makeHwpx(shapeParagraph), { nestedTables: "inline", language: "ko" });
+  assert.equal(shapeOnly.status, "empty");
+  assert.equal(shapeOnly.tables.length, 0);
+  assert.ok(shapeOnly.skippedTables.some((item) => item.reason === "textbox-table" && item.detail === "textbox"));
+
+  const withBody = await parseHwpxTables(
+    await makeHwpx(shapeParagraph + `<hp:p><hp:run>${bodyTable}</hp:run></hp:p>`),
+    { nestedTables: "inline", language: "ko" },
+  );
+  assert.equal(withBody.status, "ok");
+  assert.equal(withBody.tables.length, 1);
+  assert.equal(withBody.tables[0].cells[0].text, "본문 표");
+  assert.ok(withBody.skippedTables.some((item) => item.reason === "textbox-table" && item.detail === "textbox"));
+});
+
 test("DOCX extraction restores gridSpan and vMerge spans with the preceding paragraph title", async () => {
   const tableXml = "<w:tbl><w:tblGrid><w:gridCol w:w=\"100\"/><w:gridCol w:w=\"100\"/><w:gridCol w:w=\"100\"/></w:tblGrid>"
     + wRow(wCell("병합 헤더", { gridSpan: 2 }) + wCell("값"))

@@ -276,9 +276,46 @@ function readTableElement(
   };
 }
 
+const HWPX_SHAPE_ELEMENTS = new Set([
+  "drawtext",
+  "textbox",
+  "rect",
+  "ellipse",
+  "polygon",
+  "container",
+  "arc",
+  "curve",
+  "connectline",
+  "shapeobject",
+]);
+const HWPX_TEXTBOX_ELEMENTS = new Set(["drawtext", "textbox"]);
+
+function skipTextboxTables(element: XmlElement, acc: ExtractionAccumulator): void {
+  const count = findNestedTables(element).length;
+  for (let index = 0; index < count; index += 1) acc.skip("textbox-table", "textbox");
+}
+
+function recordTextboxTables(element: XmlElement, acc: ExtractionAccumulator): void {
+  if (HWPX_TEXTBOX_ELEMENTS.has(localNameOf(element))) {
+    skipTextboxTables(element, acc);
+    return;
+  }
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType !== 1) continue;
+      if (HWPX_TEXTBOX_ELEMENTS.has(localNameOf(child))) {
+        skipTextboxTables(child as XmlElement, acc);
+        continue;
+      }
+      visit(child);
+    }
+  };
+  visit(element);
+}
+
 function findBodyTables(paragraph: XmlElement, acc: ExtractionAccumulator): XmlElement[] {
   const tables: XmlElement[] = [];
-  const visit = (node: XmlNode) => {
+  const visitRun = (node: XmlNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType !== 1) continue;
       const element = child as XmlElement;
@@ -287,16 +324,16 @@ function findBodyTables(paragraph: XmlElement, acc: ExtractionAccumulator): XmlE
         tables.push(element);
         continue;
       }
-      if (name === "drawtext" || name === "textbox") {
-        for (const textboxTable of findNestedTables(element)) {
-          acc.skip("textbox-table", "textbox");
-        }
-        continue;
-      }
-      if (name === "run") visit(element);
+      if (HWPX_SHAPE_ELEMENTS.has(name)) recordTextboxTables(element, acc);
     }
   };
-  visit(paragraph);
+  for (let child = paragraph.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType !== 1) continue;
+    const element = child as XmlElement;
+    const name = localNameOf(element);
+    if (name === "run") visitRun(element);
+    else if (HWPX_SHAPE_ELEMENTS.has(name)) recordTextboxTables(element, acc);
+  }
   return tables;
 }
 
