@@ -573,6 +573,18 @@ test("HWPX and DOCX extract only visible body text from fields, tracked changes 
   ]);
 });
 
+test("HWPX ignores field parameter controls nested inside hp:t", async () => {
+  const fieldInText = `<hp:t>홍길동<hp:fieldBegin type="CLICK_HERE"><hp:parameters>`
+    + `<hp:stringParam name="Direction">9Clickhere:set:45:Direction:wstring:6:성명</hp:stringParam>`
+    + `</hp:parameters></hp:fieldBegin></hp:t>`;
+  const bytes = await makeHwpx(
+    `<hp:p><hp:run>${hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, fieldInText)}</hp:tr>`)}</hp:run></hp:p>`,
+  );
+  const result = await parseHwpxTables(bytes, { nestedTables: "inline", language: "ko" });
+  assert.equal(result.status, "ok");
+  assert.equal(result.tables[0].cells[0].text, "홍길동");
+});
+
 test("HWPX excludes text, breaks, tabs and equations inside tracked-change deletions", async () => {
   const cell = (col: number, paragraphs: string) => `<hp:tc><hp:subList>${paragraphs}</hp:subList>`
     + `<hp:cellAddr colAddr="${col}" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>`;

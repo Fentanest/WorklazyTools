@@ -62,38 +62,33 @@ interface DeleteState {
 
 function readHpTextElement(element: XmlElement, deleteState: DeleteState): string {
   let output = "";
-  const visit = (node: XmlNode) => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 3 || child.nodeType === 4) {
-        if (deleteState.deleteDepth === 0) output += child.nodeValue ?? "";
-        continue;
-      }
-      if (child.nodeType !== 1) continue;
-      const name = localNameOf(child);
-      if (name === "deletebegin") {
-        deleteState.deleteDepth += 1;
-        continue;
-      }
-      if (name === "deleteend") {
-        deleteState.deleteDepth = Math.max(0, deleteState.deleteDepth - 1);
-        continue;
-      }
-      if (name === "linebreak") {
-        if (deleteState.deleteDepth === 0) output += "\n";
-      } else if (name === "tab") {
-        if (deleteState.deleteDepth === 0) output += "\t";
-      } else if (name === "nbspace" || name === "nbsp") {
-        if (deleteState.deleteDepth === 0) output += " ";
-      } else if (name === "fwspace") {
-        if (deleteState.deleteDepth === 0) output += "\u3000";
-      } else if (name === "hyphen") {
-        if (deleteState.deleteDepth === 0) output += "-";
-      } else {
-        visit(child);
-      }
+  for (let child = element.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 3 || child.nodeType === 4) {
+      if (deleteState.deleteDepth === 0) output += child.nodeValue ?? "";
+      continue;
     }
-  };
-  visit(element);
+    if (child.nodeType !== 1) continue;
+    const name = localNameOf(child);
+    if (name === "deletebegin") {
+      deleteState.deleteDepth += 1;
+      continue;
+    }
+    if (name === "deleteend") {
+      deleteState.deleteDepth = Math.max(0, deleteState.deleteDepth - 1);
+      continue;
+    }
+    if (name === "linebreak") {
+      if (deleteState.deleteDepth === 0) output += "\n";
+    } else if (name === "tab") {
+      if (deleteState.deleteDepth === 0) output += "\t";
+    } else if (name === "nbspace" || name === "nbsp") {
+      if (deleteState.deleteDepth === 0) output += " ";
+    } else if (name === "fwspace") {
+      if (deleteState.deleteDepth === 0) output += "\u3000";
+    } else if (name === "hyphen") {
+      if (deleteState.deleteDepth === 0) output += "-";
+    }
+  }
   return output;
 }
 
