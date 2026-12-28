@@ -40,7 +40,7 @@ for(const lang of["ko","en"])for(const theme of["light-coral","dark-coral"])for(
     }
     await position(page.locator("#tool-category-media"));await settle(page);await page.screenshot({path:stem+"-catalog.png"});
     if(width===390){
-      await page.getByRole("button",{name:lang==="ko"?"사이드바 접기/펼치기":"Toggle sidebar",exact:true}).click();
+      await page.getByRole("button",{name:lang==="ko"?"도구 메뉴 열기":"Open tools menu",exact:true}).click();
       const links=page.locator('.sheet-tool-item[href*="/tools/"]');await links.first().waitFor();
       const media=await links.evaluateAll(es=>es.map(e=>e.getAttribute("href")).filter(h=>/\/(image-studio|image-compare|product-banner|audio-studio)$/.test(h)));
       assert.equal(media[0],`/${lang}/tools/image-studio`);
@@ -63,7 +63,7 @@ for(const lang of["ko","en"])for(const theme of["light-coral","dark-coral"])for(
   }finally{await context.close();}
 });
 
-test("generated metadata, feeds, catalog order and sitemap keep the same image-editor URLs",{skip:!!process.env.TEST_BASE_URL},async()=>{
+test("generated metadata, feeds, catalog order and sitemap keep the same image-editor URLs",{skip:process.env.SKIP_DIST_CHECK==="1"},async()=>{
   for(const lang of["ko","en"]){
     const name=lang==="ko"?"이미지 편집":"Image Editor",html=await fs.readFile(`dist/${lang}/tools/image-studio/index.html`,"utf8"),doc=new JSDOM(html).window.document;
     assert.match(doc.title,lang==="ko"?/온라인 이미지 편집/:/Online Image Editor/);
@@ -76,5 +76,13 @@ test("generated metadata, feeds, catalog order and sitemap keep the same image-e
     const rss=new JSDOM(await fs.readFile(`dist/${lang}/rss.xml`,"utf8"),{contentType:"text/xml"}).window.document;
     const item=[...rss.querySelectorAll("item")].find(e=>e.querySelector("link").textContent===`https://worklazy.net/${lang}/tools/image-studio/`);assert.ok(item);assert.match(item.querySelector("title").textContent,lang==="ko"?/이미지 편집/:/Image Editor/);
   }
-  const xml=await fs.readFile("dist/sitemap.xml","utf8");for(const lang of["ko","en"])for(const slug of["image-studio","image-studio/resize","image-studio/mosaic","image-studio/watermark"])assert.ok(xml.includes(`https://worklazy.net/${lang}/tools/${slug}/`));
+  const xml=await fs.readFile("dist/sitemap.xml","utf8");
+  for(const lang of["ko","en"]){
+    assert.ok(xml.includes(`https://worklazy.net/${lang}/tools/image-studio/`));
+    for(const slug of["image-studio/resize","image-studio/mosaic","image-studio/watermark"]){
+      assert.equal(xml.includes(`https://worklazy.net/${lang}/tools/${slug}/`),false,`${slug} must stay excluded from sitemap.xml`);
+      const preset=new JSDOM(await fs.readFile(`dist/${lang}/tools/${slug}/index.html`,"utf8")).window.document;
+      assert.ok(preset.querySelector(`link[rel="canonical"][href="https://worklazy.net/${lang}/tools/image-studio/"]`),`${slug} canonical`);
+    }
+  }
 });

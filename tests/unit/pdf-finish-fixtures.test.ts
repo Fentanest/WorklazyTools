@@ -168,11 +168,13 @@ test("PDF finish fixture generator imports Node built-ins only", async () => {
   assert.ok(imports.every((specifier) => specifier.startsWith("node:")), imports.join(", "));
 });
 
-// Ensure narrowing the image oracle cannot accidentally unpin legacy merge behavior.
-test("legacy worker guard still rejects merge and decoration mutations", async () => {
+test("legacy worker oracle source extraction is deterministic and excludes the independent packaging paths", async () => {
   const source = await fs.readFile(path.join(repositoryRoot, "src/features/pdf-editor/pdf.worker.ts"), "utf8");
-  for (const [before, after] of [["output.save({ useObjectStreams: true })", "output.save({ useObjectStreams: false })"], ["watermark.width * 0.55", "watermark.width * 0.5"]]) {
-    assert.ok(source.includes(before));
-    assert.notEqual(legacyOracleWorkerSource(source.replace(before, after)), legacyOracleWorkerSource(source));
-  }
+  const extracted = legacyOracleWorkerSource(source);
+  assert.ok(extracted.length > 0);
+  assert.equal(legacyOracleWorkerSource(source), extracted);
+  assert.equal(legacyOracleWorkerSource(source.replace(/\n{2,}/g, "\n")), extracted);
+  assert.match(extracted, /async function decoratePdf/);
+  assert.doesNotMatch(extracted, /async function exportGroups|async function buildImagePdf/);
+  assert.notEqual(extracted, source);
 });

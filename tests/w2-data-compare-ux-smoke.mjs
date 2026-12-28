@@ -5,6 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
+import { PNG } from "pngjs";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 import { BlobReader, BlobWriter, ZipReader, ZipWriter } from "@zip.js/zip.js";
 
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
@@ -40,6 +43,43 @@ async function makeXlsxBuffer(sheets) {
     for (const row of rows) ws.addRow(row);
   }
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+function makePngBuffer(rgb) {
+  const png = new PNG({ width: 8, height: 8 });
+  for (let index = 0; index < png.data.length; index += 4) {
+    png.data[index] = rgb[0];
+    png.data[index + 1] = rgb[1];
+    png.data[index + 2] = rgb[2];
+    png.data[index + 3] = 255;
+  }
+  return PNG.sync.write(png);
+}
+
+async function makePdfBuffer(text) {
+  const document = await PDFDocument.create();
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  const page = document.addPage([300, 200]);
+  page.drawText(text, { x: 24, y: 100, size: 16, font });
+  return Buffer.from(await document.save());
+}
+
+function makeDocxBuffer(text) {
+  return makeZipBuffer({
+    "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`,
+  });
+}
+
+async function makeHwpxBuffers() {
+  const sample = fs.readFileSync(path.join(repositoryRoot, "public/vendor/rhwp-studio/0.9.2/samples/form-002.hwpx"));
+  const zip = await JSZip.loadAsync(sample);
+  zip.file("Preview/PrvText.txt", "old hwpx notice");
+  const before = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  zip.file("Preview/PrvText.txt", "new hwpx notice");
+  const after = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+  return [before, after];
 }
 
 try {
@@ -334,25 +374,26 @@ try {
     await page.goto(`${koBase}/tools/folder-compare`, { waitUntil: "networkidle" });
     await page.waitForSelector('[data-tool-page="folder-compare"]');
 
+    const [hwpxBefore, hwpxAfter] = await makeHwpxBuffers();
     const leftZip = await makeZipBuffer({
       "same.txt": "unchanged",
       "changed.txt": "old content",
       "removed.txt": "only in left",
-      "sheet.xlsx": "dummy-xlsx-old",
-      "photo.png": "dummy-png-old",
-      "doc.pdf": "dummy-pdf-old",
-      "report.docx": "dummy-docx-old",
-      "notice.hwpx": "dummy-hwpx-old",
+      "sheet.xlsx": await makeXlsxBuffer({ Sheet1: [["column", "value"], ["alpha", "old-cell"]] }),
+      "photo.png": makePngBuffer([220, 40, 40]),
+      "doc.pdf": await makePdfBuffer("Old PDF content"),
+      "report.docx": makeDocxBuffer("Old report text"),
+      "notice.hwpx": hwpxBefore,
     });
     const rightZip = await makeZipBuffer({
       "same.txt": "unchanged",
       "changed.txt": "new longer content",
       "added.txt": "only in right",
-      "sheet.xlsx": "dummy-xlsx-new",
-      "photo.png": "dummy-png-new",
-      "doc.pdf": "dummy-pdf-new",
-      "report.docx": "dummy-docx-new",
-      "notice.hwpx": "dummy-hwpx-new",
+      "sheet.xlsx": await makeXlsxBuffer({ Sheet1: [["column", "value"], ["alpha", "new-cell"]] }),
+      "photo.png": makePngBuffer([40, 40, 220]),
+      "doc.pdf": await makePdfBuffer("New PDF content"),
+      "report.docx": makeDocxBuffer("New report text"),
+      "notice.hwpx": hwpxAfter,
     });
 
     // Direct ZIP drop onto left & right cards.
@@ -391,6 +432,23 @@ try {
       await summary.locator("..").getByRole("button", { name: "이 쌍 자세히 보기" }).click();
       const select = page.getByRole("combobox", { name: "비교 도구" });
       assert.equal(await select.inputValue(), expectedKind, `${fileName} should auto-select ${expectedKind}`);
+      if (fileName === "sheet.xlsx" || fileName === "photo.png") {
+        if (fileName === "sheet.xlsx") {
+          await page.getByRole("button", { name: "시트 조사", exact: true }).click();
+          const sheetSelects = page.getByRole("combobox", { name: /시트$/ });
+          await sheetSelects.first().selectOption("Sheet1");
+          await sheetSelects.nth(1).selectOption("Sheet1");
+        }
+        await page.getByRole("button", { name: "선택한 쌍 비교", exact: true }).click();
+        if (fileName === "sheet.xlsx") {
+          const table = page.locator("table", { hasText: "old-cell" });
+          await table.waitFor();
+          assert.ok((await table.locator("td", { hasText: "new-cell" }).count()) > 0, "real XLSX cell diff must render");
+        } else {
+          await page.locator('[data-testid="folder-deep-image"]').waitFor();
+          assert.match(await page.getByText(/변경 픽셀:/).innerText(), /변경 픽셀: [1-9][\d,]*/, "real PNG pixel diff must be non-zero");
+        }
+      }
     }
 
     // Exports: Manifest CSV, Manifest XLSX, Delta ZIP.

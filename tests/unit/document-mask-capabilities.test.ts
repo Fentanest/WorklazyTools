@@ -1,4 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import fs from 'node:fs';import path from 'node:path';import {pathToFileURL} from 'node:url';
+import {build} from 'esbuild';
 import {formattingScopeForPair} from '../../src/features/document-compare/documentCompareClient.ts';
 import {defaultFormattingMask} from '../../src/features/document-compare/formattingMask.ts';
 import {documentCapabilities,documentProvenance} from '../../src/features/document-compare/documentCapabilities.ts';
@@ -49,6 +51,49 @@ test('actual sniffed mixed batch dispatch normalizes each pair and preserves ret
   for(const name of ['native-renamed.docx','hwp-renamed.docx'])assert.equal(observed.find(item=>item.names[0]===name)?.options.formattingMask.size,true);
   assert.ok(results[0].result.warnings.some(warning=>warning.includes('DOCX pairs only')));assert.ok(results[2].result.warnings.some(warning=>warning.includes('DOCX pairs only')));assert.equal(options.formattingMask.size,false);
  }finally{globalThis.Worker=originalWorker;}
+});
+test('real HWP worker through compareDocumentFilePairs returns actual diff and formatting-mask warning',async()=>{
+ const {compareDocumentFilePairs}=await import('../../src/features/document-compare/documentCompareClient.ts');
+ const repositoryRoot=path.resolve(import.meta.dirname,'../..');
+ fs.mkdirSync(path.join(repositoryRoot,'node_modules/.cache'),{recursive:true});
+ const directory=fs.mkdtempSync(path.join(repositoryRoot,'node_modules/.cache/worklazy-doc-worker-'));
+ const wasmPath=path.join(repositoryRoot,'node_modules/@rhwp/core/rhwp_bg.wasm');
+ const wasmBytes={name:'rhwp-wasm-bytes',setup(b:any){
+  b.onResolve({filter:/^@rhwp\/core\/rhwp_bg\.wasm\?url$/},()=>({path:'rhwp_bg.wasm',namespace:'rhwp-wasm'}));
+  b.onLoad({filter:/.*/,namespace:'rhwp-wasm'},()=>({contents:`const b=Buffer.from(${JSON.stringify(fs.readFileSync(wasmPath).toString('base64'))},'base64');export default new Uint8Array(b.buffer,b.byteOffset,b.byteLength);`,loader:'js'}));
+ }};
+ const previousWorker=globalThis.Worker,previousSelf=(globalThis as any).self;
+ const worker={postMessage:(message:any)=>{},onmessage:null as any};
+ try{
+  await build({stdin:{contents:'import "./src/features/hwp-compare/hwp-compare.worker.ts";',resolveDir:repositoryRoot,loader:'ts'},outfile:path.join(directory,'worker.mjs'),bundle:true,platform:'node',format:'esm',logLevel:'silent',plugins:[wasmBytes]});
+  (globalThis as any).self=worker;
+  await import(pathToFileURL(path.join(directory,'worker.mjs')).href);
+  let client:any;
+  globalThis.Worker=class{
+   onmessage:((event:MessageEvent)=>void)|null=null;onerror:unknown;onmessageerror:unknown;
+   constructor(){client=this;}
+   postMessage(packet:any){queueMicrotask(()=>worker.onmessage?.({data:packet}));}
+   terminate(){}
+  } as unknown as typeof Worker;
+  worker.postMessage=(message:any)=>queueMicrotask(()=>client?.onmessage?.({data:message}));
+  const fixture=(name:string)=>{
+   const encoded=fs.readFileSync(path.join(repositoryRoot,`tests/fixtures/document-compare/${name}`),'utf8').replace(/\s/g,'');
+   return Buffer.from(encoded,'base64');
+  };
+  const before=new File([fixture('hwp-nested-table-before.hwp.b64')],'nested-before.hwp');
+  const after=new File([fixture('hwp-nested-table-after.hwp.b64')],'nested-after.hwp');
+  const snapshot=JSON.stringify(options);
+  const results=await compareDocumentFilePairs([{beforeFile:before,afterFile:after}],options,undefined,'en');
+  assert.equal(results.length,1);
+  assert.equal(results[0].result.beforeName,'nested-before.hwp');
+  assert.ok(results[0].result.changes.some(change=>change.after.includes('안쪽 가 바뀜')),JSON.stringify(results[0].result.changes));
+  assert.ok(results[0].result.warnings.some(warning=>warning.includes('DOCX pairs only')),JSON.stringify(results[0].result.warnings));
+  assert.equal(JSON.stringify(options),snapshot);
+ }finally{
+  globalThis.Worker=previousWorker;
+  if(previousSelf===undefined)delete (globalThis as any).self;else (globalThis as any).self=previousSelf;
+  fs.rmSync(directory,{recursive:true,force:true});
+ }
 });
 test('numbering mask excludes generated list labels while preserving raw text and default visibility',()=>{
  const fact={supported:{},unsupported:{},history:false};const source={part:'word/document.xml',path:[0],kind:'p',rawText:'Item',normalizedProperties:{pPr:fact}};const run={part:source.part,path:[0,0],kind:'r',paragraphPath:[0],textRange:[0,4] as [number,number],normalizedProperties:{rPr:fact}};

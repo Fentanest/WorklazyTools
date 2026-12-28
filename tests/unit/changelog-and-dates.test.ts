@@ -5,7 +5,11 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import { JSDOM } from "jsdom";
 
 import koChangelog from "../../src/content/changelog.ko.json" with { type: "json" };
 import enChangelog from "../../src/content/changelog.en.json" with { type: "json" };
@@ -64,13 +68,65 @@ test("English changelog copy stays English and free of internal implementation t
   assert.doesNotMatch(koChangelog.entries.map((entry) => `${entry.title}${entry.summary}`).join("\n"), /FFmpeg|WASM|Worker|에이전트|모델명/iu);
 });
 
-test("client JSON-LD lookup resolves preset routes to their canonical date key", () => {
-  // Presets such as /tools/pdf-editor/merge have no map key of their own; the
-  // client must canonicalize before reading __ROUTE_LAST_MODIFIED__, or it
-  // drops the dateModified that the static HTML already published.
-  const source = readFileSync(new URL("../../src/components/RouteSeo.tsx", import.meta.url), "utf8");
-  assert.match(source, /import \{[^}]*canonicalSeoPath[^}]*\} from "\.\.\/app\/seo"/);
-  assert.ok(source.includes("${language}:${canonicalSeoPath(path)}"), "RouteSeo must read the canonical route date");
+test("client JSON-LD lookup resolves preset routes to their canonical date key", async () => {
+  await fs.mkdir(path.join(repositoryRoot, "node_modules/.cache"), { recursive: true });
+  const root = await fs.mkdtemp(path.join(repositoryRoot, "node_modules/.cache/worklazy-route-seo-"));
+  const outfile = path.join(root, "route-seo.mjs");
+  try {
+    await build({
+      entryPoints: [path.join(repositoryRoot, "src/components/RouteSeo.tsx")],
+      outfile,
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      jsx: "automatic",
+      alias: { "@": path.join(repositoryRoot, "src") },
+      external: ["react", "react/jsx-runtime"],
+      define: {
+        __ROUTE_LAST_MODIFIED__: JSON.stringify({ "ko:/tools/pdf-editor": "2026-12-20" }),
+        "import.meta.env.BASE_URL": '"/"',
+        "import.meta.env.VITE_SITE_URL": '"https://worklazy.net/"',
+      },
+      plugins: [{
+        name: "route-seo-test-context",
+        setup(build) {
+          build.onResolve({ filter: /^(react-router-dom|react-i18next|\.\.\/i18n\/config)$/ }, args => ({ path: args.path, namespace: "route-seo-stub" }));
+          build.onLoad({ filter: /.*/, namespace: "route-seo-stub" }, args => ({
+            contents: args.path === "react-router-dom"
+              ? 'export const useLocation = () => ({ pathname: "/ko/tools/pdf-editor/merge" });'
+              : args.path === "react-i18next"
+                ? 'export const useTranslation = () => ({ i18n: { resolvedLanguage: "ko" } });'
+                : 'export const isLanguageReady = () => true;',
+            loader: "js",
+          }));
+        },
+      }],
+      logLevel: "silent",
+    });
+    const { RouteSeo } = await import(pathToFileURL(outfile).href);
+    const dom = new JSDOM('<!doctype html><html lang="ko"><head></head><body><div id="root"></div></body></html>', { url: "https://example.test/ko/tools/pdf-editor/merge" });
+    const saved = new Map(["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    Object.defineProperty(globalThis, "window", { configurable: true, value: dom.window });
+    Object.defineProperty(globalThis, "document", { configurable: true, value: dom.window.document });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
+    const reactRoot = createRoot(dom.window.document.getElementById("root")!);
+    try {
+      await React.act(async () => reactRoot.render(React.createElement(RouteSeo)));
+      const jsonLd = JSON.parse(dom.window.document.getElementById("worklazy-route-jsonld")!.textContent!);
+      assert.equal(jsonLd[0].dateModified, "2026-12-20");
+      assert.equal(jsonLd[0].url, "https://worklazy.net/ko/tools/pdf-editor/");
+      assert.equal(dom.window.document.querySelector('link[rel="canonical"]')?.getAttribute("href"), jsonLd[0].url);
+    } finally {
+      await React.act(async () => reactRoot.unmount());
+      dom.window.close();
+      for (const [key, descriptor] of saved) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    }
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 test("the static generator writes byte-identical sitemap, RSS and changelog pages for the same commit", async () => {

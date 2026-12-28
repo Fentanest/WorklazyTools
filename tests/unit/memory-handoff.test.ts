@@ -131,9 +131,26 @@ test("cancelled pending delivery settles without another timeout invalidation", 
   assert.equal(resets, 1); assert.equal(isAutoReloadHeld(), false); context.mock.timers.reset();
 });
 test("memory contract uses no persistent storage, URL token, feature imports or object URLs", () => {
+  const forbiddenGlobals = new Set(["localStorage", "sessionStorage", "indexedDB", "caches", "createObjectURL", "URLSearchParams"]);
   const source = readFileSync(new URL("../../src/app/memoryHandoff.ts", import.meta.url), "utf8");
-  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|caches\.|createObjectURL|URLSearchParams/);
-  assert.doesNotMatch(readFileSync(new URL("../../src/app/fileAccepts.ts", import.meta.url), "utf8"), /import.*(?:features|pages)/);
+  const ast = ts.createSourceFile("memoryHandoff.ts", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const used: string[] = [];
+  const visitIdentifiers = (node: ts.Node) => {
+    if (ts.isIdentifier(node) && forbiddenGlobals.has(node.text)) used.push(node.text);
+    ts.forEachChild(node, visitIdentifiers);
+  };
+  visitIdentifiers(ast);
+  assert.deepEqual(used, []);
+  const acceptsSource = readFileSync(new URL("../../src/app/fileAccepts.ts", import.meta.url), "utf8");
+  const acceptsAst = ts.createSourceFile("fileAccepts.ts", acceptsSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const imports: string[] = [];
+  const visitImports = (node: ts.Node) => {
+    if ((ts.isImportDeclaration(node) || (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword))
+      && ts.isStringLiteral(node.moduleSpecifier)) imports.push(node.moduleSpecifier.text);
+    ts.forEachChild(node, visitImports);
+  };
+  visitImports(acceptsAst);
+  assert.ok(imports.every(specifier => !/(?:^|\/)(?:features|pages)(?:\/|$)/.test(specifier)), imports.join(", "));
 });
 
 test("recovery: approved location exit drops deferred assign and releases the result", () => {
