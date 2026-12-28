@@ -14,8 +14,7 @@ import { trackedArtifact } from '../../src/features/document-compare/documentCom
 // The redline pass paints a copy of the revised document through the real worker bundle, so this
 // suite drives `hwp-compare.worker.ts` (with `trackedDocument`) exactly as the page does and then
 // reopens the produced HWP/HWPX to read back the marks. Pairs are made from real HWP/HWPX samples
-// that ship with the repository; the 58x22 table pair from the design capture is checked too when
-// that directory is present.
+// that ship with the repository; the 58x22 table pair is also checked.
 const samples = new URL('../../public/vendor/rhwp-studio/0.9.2/samples/', import.meta.url);
 const shiftBefore = fs.readFileSync(new URL('shift-return.hwp', samples));
 const formBefore = fs.readFileSync(new URL('form-002.hwpx', samples));
@@ -164,10 +163,9 @@ function textPair(beforeTexts: string[], afterTexts: string[]) {
   return { before: build(beforeTexts), after: build(afterTexts) };
 }
 
-const opus = '/home/better0101/projects/worklazytools/wt/_captures/opus-design-doccompare-20261210/samples';
-const opusBeforePath = path.join(opus, 'hwp-wide-table-before.hwp');
-const opusAfterPath = path.join(opus, 'hwp-wide-table-after.hwp');
-const opusAvailable = fs.existsSync(opusBeforePath) && fs.existsSync(opusAfterPath);
+const wideTableDirectory = new URL('../fixtures/document-compare/wide-table/', import.meta.url);
+const wideBeforePath = new URL('hwp-wide-table-before.hwp', wideTableDirectory);
+const wideAfterPath = new URL('hwp-wide-table-after.hwp', wideTableDirectory);
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hwp-redline-'));
 const bundle = path.join(directory, 'worker.mjs');
@@ -387,9 +385,9 @@ test('an added paragraph inside a text box is marked through its container path 
   }
 });
 
-test('the 58x22 real table pair keeps every unchanged paragraph and cell while marking the changed ones', { skip: !opusAvailable }, async () => {
-  const beforeBytes = new Uint8Array(fs.readFileSync(opusBeforePath));
-  const afterBytes = new Uint8Array(fs.readFileSync(opusAfterPath));
+test('the 58x22 real table pair keeps every unchanged paragraph and cell while marking the changed ones', async () => {
+  const beforeBytes = new Uint8Array(fs.readFileSync(wideBeforePath));
+  const afterBytes = new Uint8Array(fs.readFileSync(wideAfterPath));
   const entry = await runPair('wide-before.hwp', 'wide-after.hwp', beforeBytes, afterBytes);
   assert.equal(entry.trackedFormat, 'hwp');
   assert.ok(entry.trackedBuffer, 'the redline is produced for the 58x22 table document');

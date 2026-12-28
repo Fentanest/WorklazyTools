@@ -73,15 +73,20 @@ try {
 
         const sampleBase = { tool, locale: profile.locale, theme: profile.theme, viewport: "mobile" };
         if (tool === "security-tools") {
-          const checked = await measureSwitches(page, "[data-testid='password-options'] [data-slot='switch']");
-          if (checked.length !== 4 || checked.some(({ checked: value }) => !value)) {
-            throw new Error(`Expected four checked security switches, received ${JSON.stringify(checked)}.`);
+          const passwordSwitch = "[data-testid='password-options'] [data-slot='switch']";
+          const checked = await measureSwitches(page, passwordSwitch);
+          if (checked.length !== 5 || checked.some(({ checked: value }) => !value)) {
+            throw new Error(`Expected five checked security switches, received ${JSON.stringify(checked)}.`);
           }
           samples.push(...checked.map((sample) => ({ ...sampleBase, control: "password-option", state: "checked", ...sample })));
-          await page.$eval("[data-testid='password-options'] [data-slot='switch']", (element) => element.click());
+          await page.$eval(passwordSwitch, (element) => element.click());
           await page.waitForFunction(() => document.querySelector("[data-testid='password-options'] [data-slot='switch']")?.getAttribute("aria-checked") === "false");
-          const unchecked = await measureSwitches(page, "[data-testid='password-options'] [data-slot='switch']");
-          samples.push({ ...sampleBase, control: "password-option", state: "unchecked", ...unchecked[0] });
+          const toggled = await measureSwitches(page, passwordSwitch);
+          if (toggled.length !== 5 || toggled[0].checked || toggled.slice(1).some(({ checked: value }) => !value)) {
+            throw new Error(`Expected one unchecked and four checked switches after toggle, received ${JSON.stringify(toggled)}.`);
+          }
+          samples.push({ ...sampleBase, control: "password-option", state: "unchecked", ...toggled[0] });
+          samples.push(...toggled.slice(1).map((sample) => ({ ...sampleBase, control: "password-option", state: "checked", ...sample })));
         } else if (tool === "work-calculator") {
           samples.push(...await measureSegmentOptions(page, "[data-testid='work-mode'] [data-ui-component='segmented-control']", { ...sampleBase, control: "work-mode" }));
           await page.waitForSelector("[data-testid='leave-method'] [data-ui-component='segmented-control']", { visible: true });
