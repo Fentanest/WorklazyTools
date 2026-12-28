@@ -61,7 +61,7 @@ try {
     await page.waitForFunction(() => new URLSearchParams(location.search).get("category") === "media" && document.querySelectorAll(".tool-category-section").length === 1);
     await search.fill("PDF");
     await search.press("Enter");
-    await page.waitForFunction(() => !location.search && document.querySelector('[data-testid="tools-search-input"]')?.value === "PDF" && document.querySelector('a.ui-tool-card[href="/ko/tools/pdf-editor"]'));
+    await page.waitForFunction(() => !location.search && document.querySelector('[data-testid="tools-search-input"]')?.value === "PDF" && document.querySelector('a[data-ui-component="tool-card"][href="/ko/tools/pdf-editor"]'));
     await page.waitForLoadState("networkidle");
     const redactor = await context.newPage();
     await redactor.goto(`${server.url}/ko/tools/document-redactor/`, { waitUntil: "domcontentloaded" });

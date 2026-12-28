@@ -224,18 +224,9 @@ test("scanImageDataForColorBoxes finds exact boxes, handles ±1 rounding, and ig
   assert.equal(boxes.idC, undefined);
 });
 
-const SAMPLES_DIR = "/home/better0101/projects/worklazytools/wt/_captures/opus-design-doccompare-20261210/samples";
-const BEFORE_SAMPLE = path.join(SAMPLES_DIR, "docx-wide-table-before.docx");
-const AFTER_SAMPLE = path.join(SAMPLES_DIR, "docx-wide-table-after.docx");
-
-function hasCommand(cmd: string): boolean {
-  try {
-    execFileSync("which", [cmd], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
+const SAMPLES_DIR = new URL("../fixtures/document-compare/wide-table/", import.meta.url);
+const BEFORE_SAMPLE = new URL("docx-wide-table-before.docx", SAMPLES_DIR);
+const AFTER_SAMPLE = new URL("docx-wide-table-after.docx", SAMPLES_DIR);
 
 function ppmToRgba(ppmFile: string): { width: number; height: number; rgba: Uint8ClampedArray } {
   const buf = fs.readFileSync(ppmFile);
@@ -273,11 +264,9 @@ function ppmToRgba(ppmFile: string): { width: number; height: number; rgba: Uint
   return { width, height, rgba };
 }
 
-test("real 58x22 DOCX sample: marked copies render through LibreOffice and recover all 9 change boxes", async (t) => {
-  if (!fs.existsSync(BEFORE_SAMPLE) || !fs.existsSync(AFTER_SAMPLE) || !hasCommand("soffice") || !hasCommand("pdftoppm")) {
-    t.skip("Host LibreOffice or opus-design-doccompare 58x22 DOCX sample not present");
-    return;
-  }
+test("real 58x22 DOCX sample: marked copies render through LibreOffice and recover all 9 change boxes", async () => {
+  assert.ok(fs.existsSync(BEFORE_SAMPLE), "repository fixture docx-wide-table-before.docx must exist");
+  assert.ok(fs.existsSync(AFTER_SAMPLE), "repository fixture docx-wide-table-after.docx must exist");
 
   // Exact 9 changes in the 58x22 DOCX design sample
   const targets: PageOverlayTarget[] = [

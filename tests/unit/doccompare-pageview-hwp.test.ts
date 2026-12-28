@@ -25,10 +25,9 @@ import type {
 } from '../../src/features/word-compare/types.ts';
 
 const FIXTURE_FILE = new URL('../fixtures/document-converters/rich.hwp', import.meta.url);
-const SAMPLE_DIRECTORY = new URL('../../../_captures/opus-design-doccompare-20261210/samples/', import.meta.url);
+const SAMPLE_DIRECTORY = new URL('../fixtures/document-compare/wide-table/', import.meta.url);
 const BEFORE_FILE = new URL('hwp-wide-table-before.hwp', SAMPLE_DIRECTORY);
 const AFTER_FILE = new URL('hwp-wide-table-after.hwp', SAMPLE_DIRECTORY);
-const samplesAvailable = fs.existsSync(BEFORE_FILE) && fs.existsSync(AFTER_FILE);
 
 const wasm = fs.readFileSync(new URL('../../node_modules/@rhwp/core/rhwp_bg.wasm', import.meta.url));
 (globalThis as unknown as { measureTextWidth: (font: string, text: string) => number }).measureTextWidth = (_font, text) => Array.from(String(text)).length * 8;
@@ -217,10 +216,6 @@ async function compareSample() {
 }
 
 test('Original Page View C1 sample: HWP targets, page boxes and single table scan', async (t) => {
-  if (!samplesAvailable) {
-    t.skip('시안 표본(_captures/opus-design-doccompare-20261210/samples)이 없는 환경이라 건너뜁니다.');
-    return;
-  }
   await startSampleWorker();
   const result = await compareSample();
   assert.equal(result.summary.changed, 9);
