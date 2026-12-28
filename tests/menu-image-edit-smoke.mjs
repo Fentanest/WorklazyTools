@@ -63,7 +63,7 @@ for(const lang of["ko","en"])for(const theme of["light-coral","dark-coral"])for(
   }finally{await context.close();}
 });
 
-test("generated metadata, feeds, catalog order and sitemap keep the same image-editor URLs",{skip:!!process.env.TEST_BASE_URL},async()=>{
+test("generated metadata, feeds, catalog order and sitemap keep the same image-editor URLs",{skip:process.env.SKIP_DIST_CHECK==="1"},async()=>{
   for(const lang of["ko","en"]){
     const name=lang==="ko"?"이미지 편집":"Image Editor",html=await fs.readFile(`dist/${lang}/tools/image-studio/index.html`,"utf8"),doc=new JSDOM(html).window.document;
     assert.match(doc.title,lang==="ko"?/온라인 이미지 편집/:/Online Image Editor/);

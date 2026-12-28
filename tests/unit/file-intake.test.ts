@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
+import { build } from "esbuild";
+import ts from "typescript";
 import { intakeFiles, classifyFile } from "../../src/app/fileIntake.ts";
+
+const officeModule = await build({
+  entryPoints: [new URL("../../src/features/office-editor/openInOfficeEditor.ts", import.meta.url).pathname],
+  bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent",
+});
+const { OFFICE_EXTENSIONS } = await import(`data:text/javascript;base64,${Buffer.from(officeModule.outputFiles[0].contents).toString("base64")}`) as { OFFICE_EXTENSIONS: ReadonlySet<string> };
 import { acceptsFile, fileAccepts, isolatedFileAccepts } from "../../src/app/fileAccepts.ts";
 const file = (extension: string, body = "synthetic") => new File([body], `fixture.${extension}`);
 const receivers = async (files: File[]) => (await intakeFiles(files)).groups[0]?.candidates.map(item => item.receiverId) ?? [];
@@ -20,9 +28,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     const result = await intakeFiles(files); assert.deepEqual(result.groups[0].candidates.filter(item => !(item.receiverId in isolatedFileAccepts)).map(item => item.receiverId), expected);
     for (const group of result.groups) for (const item of group.candidates) {
       if (item.receiverId === "office") { assert.equal(item.files.length, 1);
-        const officeSource=readFileSync(new URL("../../src/features/office-editor/openInOfficeEditor.ts",import.meta.url),"utf8");
-        const extensions=[...officeSource.match(/new Set\(\[([^\]]+)\]/)![1].matchAll(/"([^"]+)"/g)].map(match=>match[1]);
-        assert.ok(extensions.includes(item.files[0].name.split(".").pop()!.toLowerCase())); continue; }
+        assert.ok(OFFICE_EXTENSIONS.has(item.files[0].name.split(".").pop()!.toLowerCase())); continue; }
       if (Object.hasOwn(isolatedFileAccepts, item.receiverId)) {
         const rule = isolatedFileAccepts[item.receiverId as keyof typeof isolatedFileAccepts];
         assert.equal(item.entryPath, rule.path); assert.ok(item.files.length <= rule.max);
@@ -123,7 +129,15 @@ test("text, code, audio, archive and PDF single intake rules route to the regist
 });
 test("(d) intake imports only fileAccepts, never a feature page or network/parser module", () => {
   const source=readFileSync(new URL("../../src/app/fileIntake.ts",import.meta.url),"utf8");
-  assert.deepEqual([...source.matchAll(/(?:from\s+|import\s*\()"([^"]+)"/g)].map(match=>match[1]),["./fileAccepts.ts"]);
+  const ast=ts.createSourceFile("fileIntake.ts",source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
+  const specifiers:string[]=[];
+  const visit=(node:ts.Node)=>{
+    if((ts.isImportDeclaration(node)||(ts.isCallExpression(node)&&node.expression.kind===ts.SyntaxKind.ImportKeyword))
+      &&ts.isStringLiteral(node.moduleSpecifier))specifiers.push(node.moduleSpecifier.text);
+    ts.forEachChild(node,visit);
+  };
+  visit(ast);
+  assert.deepEqual(specifiers,["./fileAccepts.ts"]);
 });
 
 // Only a full, same-format pair is eligible; no subset/truncation or cross-family guesses.

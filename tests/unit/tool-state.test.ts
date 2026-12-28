@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import { JSDOM } from "jsdom";
 
 import {
   clearUnsavedWork,
+  getUnsavedWorkGeneration,
   getUnsavedWorkMessageKey,
   grantOneShotSafeTarget,
   hasUnsavedWork,
@@ -12,6 +16,8 @@ import {
   revokeOneShotSafeTarget,
   setUnsavedWork,
   subscribeUnsavedWork,
+  useUnsavedWorkGuard,
+  type UnsavedWorkRegistration,
 } from "../../src/app/toolState.ts";
 import { holdAutoReload, isAutoReloadHeld, recoverChunkError, release } from "../../src/app/chunkRecovery.ts";
 
@@ -390,14 +396,12 @@ test("R5: expired grants never pass, restorable only after a matched consume", (
   assert.equal(isGuardedTarget("/tools/pdf-editor/watermark"), true);
 });
 
-test("R5+N1: hook deps distinguish absent vs empty; no test exports in prod bundle", async () => {
+test("R5+N1: useUnsavedWorkGuard distinguishes absent vs empty safePaths; no test exports in prod bundle", async () => {
   const { readFile } = await import("node:fs/promises");
   const { fileURLToPath } = await import("node:url");
   const path = await import("node:path");
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const source = await readFile(path.join(root, "src/app/toolState.ts"), "utf8");
-  assert.match(source, /safePaths === undefined \? "\\0absent"/);
-  assert.match(source, /function safePathsEqual/);
   assert.doesNotMatch(source, /export function __\w+ForTests/);
   const chunk = await readFile(path.join(root, "src/app/chunkRecovery.ts"), "utf8");
   assert.doesNotMatch(chunk, /export function __\w+ForTests/);
@@ -406,5 +410,43 @@ test("R5+N1: hook deps distinguish absent vs empty; no test exports in prod bund
   assert.doesNotMatch(hosts, /export function __\w+ForTests/);
   for (const name of ["__wlToolStateTestHooks", "__wlPdfHandoffTestHooks"]) {
     assert.match(source + hosts, new RegExp(name));
+  }
+
+  const dom = new JSDOM('<div id="root"></div>', { url: "https://example.test/ko/tools/pdf-editor" });
+  const saved = new Map(["window", "document", "IS_REACT_ACT_ENVIRONMENT"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  Object.defineProperty(globalThis, "window", { configurable: true, value: dom.window });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: dom.window.document });
+  Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
+  function Probe({ registration }: { registration: UnsavedWorkRegistration }) {
+    useUnsavedWorkGuard("pdf-organize", registration.hasWork, registration);
+    return null;
+  }
+  const reactRoot = createRoot(dom.window.document.getElementById("root")!);
+  try {
+    await React.act(async () => reactRoot.render(React.createElement(Probe, {
+      registration: { hasWork: true, kind: "files", scopePath: "/tools/pdf-editor" },
+    })));
+    assert.equal(isGuardedTarget("/tools/pdf-editor/merge"), false, "absent safePaths uses the scope-prefix rule");
+    assert.equal(isGuardedTarget("/tools/text-compare"), true);
+
+    const generation = getUnsavedWorkGeneration();
+    await React.act(async () => reactRoot.render(React.createElement(Probe, {
+      registration: { hasWork: true, kind: "files", scopePath: "/tools/pdf-editor", safePaths: [] },
+    })));
+    assert.equal(isGuardedTarget("/tools/pdf-editor/merge"), true, "empty safePaths replaces the scope-prefix rule with an empty set");
+    assert.ok(getUnsavedWorkGeneration() > generation);
+
+    const emptyGeneration = getUnsavedWorkGeneration();
+    await React.act(async () => reactRoot.render(React.createElement(Probe, {
+      registration: { hasWork: true, kind: "files", scopePath: "/tools/pdf-editor", safePaths: [] },
+    })));
+    assert.equal(getUnsavedWorkGeneration(), emptyGeneration, "a fresh but equal empty array must not re-register");
+  } finally {
+    await React.act(async () => reactRoot.unmount());
+    dom.window.close();
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
   }
 });

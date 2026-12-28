@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
+import * as React from "react";
+import { createRoot } from "react-dom/client";
+import { JSDOM } from "jsdom";
 import { PDFDocument } from "pdf-lib";
-import ts from "typescript";
 
 import coverageInput from "../../scripts/assets/qr-label-font/noto-cjk-sans-2.004-ksx1001-v1/coverage.json" with { type: "json" };
 import {
@@ -16,7 +21,7 @@ import { createQrLabelPdf } from "../../src/features/qr-studio/qrLabelPdf.ts";
 import { QrLabelFontInitError } from "../../src/features/qr-studio/qrLabelFont.ts";
 
 const coverage = qrCoverageSet(coverageInput);
-const qrBulkPanelSource = fs.readFileSync(new URL("../../src/features/qr-studio/QrBulkPanel.tsx", import.meta.url), "utf8");
+const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 
 test("QR font coverage schema is exact, sorted and includes the ellipsis", () => {
   assert.ok(coverage);
@@ -170,129 +175,121 @@ test("only font registration or embedding failures cross the typed font-init bou
   );
 });
 
-test("QR panel product handlers keep an old ZIP finally from releasing a newer PDF lease", async () => {
-  await assertQrExportOwnership(qrBulkPanelSource);
-});
+const PDF_BUTTON = "features:qr.bulk.results.pdf";
+const PREPARING_BUTTON = "features:qr.bulk.results.preparing";
+const ZIP_BUTTON = "features:qr.bulk.results.zip";
+const GENERATE_BUTTON = "primary";
+const CANCEL_BUTTON = "features:qr.bulk.run.cancel";
 
-test("QR export lease regression detects removal of the product ownership guard", async () => {
-  const guard = "    if (!owned) return;";
-  assert.equal(qrBulkPanelSource.split(guard).length - 1, 1);
-  const mutant = qrBulkPanelSource.replace(guard, "    // Mutation control: ownership guard removed");
-  await assert.rejects(
-    assertQrExportOwnership(mutant),
-    (error) => error instanceof assert.AssertionError && error.actual === "" && error.expected === "pdf",
-  );
-});
+test("QrBulkPanel disables PDF export while generation is busy and enables it after completion", async () => {
+  const panel = await mountQrPanel();
+  const rasterGate = deferred<void>();
+  panel.control.raster.generate = async (payload: string) => {
+    if (payload === "2") await rasterGate.promise;
+    return new Blob(["png"], { type: "image/png" });
+  };
+  try {
+    await panel.upload(new File(["synthetic"], "labels.csv", { type: "text/csv" }));
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => panel.button(GENERATE_BUTTON)?.disabled === true && Boolean(panel.button(CANCEL_BUTTON)));
+    assert.equal(panel.query('[data-testid="operation-progress"]')?.getAttribute("data-status"), "running");
+    assert.ok(panel.query('[data-testid="qr-bulk-results"]'), "results appear as rows finish while generation is busy");
+    assert.equal(panel.button(PDF_BUTTON)?.disabled, true, "PDF export must stay disabled while generation is busy");
 
-test("QR panel cancel executes product invalidation and prevents a stale PDF download", async () => {
-  const save = deferred<Blob>();
-  const { panel, deps, stats } = createQrPanelHarness(qrBulkPanelSource);
-  deps.pdfModule = async () => ({
-    createQrLabelPdf: async () => {
-      stats.pdfCalls += 1;
-      return save.promise;
-    },
-  });
-  const pending = panel.downloadPdf();
-  await waitForCondition(() => stats.pdfCalls === 1);
-  assert.equal(panel.state().exporting, "pdf");
-
-  panel.cancel();
-  assert.equal(panel.state().exporting, "");
-  assert.equal(panel.state().active, undefined);
-  assert.equal(stats.disposals, 1);
-  save.resolve(new Blob(["late pdf"]));
-  await pending;
-  assert.deepEqual(panel.events.filter(([type]) => type === "download" || type === "message"), []);
-});
-
-test("QR panel final task yield lets queued cancellation block a completed PDF Blob", async () => {
-  const cancellation = deferred<void>();
-  const { panel, deps, stats } = createQrPanelHarness(qrBulkPanelSource);
-  deps.pdfModule = async () => ({
-    createQrLabelPdf: async () => {
-      stats.pdfCalls += 1;
-      setTimeout(() => {
-        panel.cancel();
-        cancellation.resolve();
-      }, 0);
-      return new Blob(["completed pdf"]);
-    },
-  });
-
-  const pending = panel.downloadPdf();
-  await Promise.all([pending, cancellation.promise]);
-
-  assert.equal(stats.pdfCalls, 1);
-  assert.equal(panel.events.filter(([type]) => type === "download").length, 0);
-  assert.equal(panel.events.filter(([type]) => type === "message").length, 0);
-  assert.equal(panel.state().exporting, "");
-  assert.equal(panel.state().active, undefined);
-  assert.equal(stats.disposals, 1);
-});
-
-test("QR panel cleanup detaches old storage before awaiting clear and preserves replacement storage", async () => {
-  const save = deferred<Blob>();
-  const clear = deferred<void>();
-  const { panel, deps, stats } = createQrPanelHarness(qrBulkPanelSource);
-  const oldStorage = { read: async () => new Blob(["png"]), clear: () => clear.promise };
-  const replacementStorage = { read: async () => new Blob(["new png"]), clear: async () => undefined };
-  panel.setData(sampleQrResults(), oldStorage);
-  deps.pdfModule = async () => ({
-    createQrLabelPdf: async () => {
-      stats.pdfCalls += 1;
-      return save.promise;
-    },
-  });
-  const pendingExport = panel.downloadPdf();
-  await waitForCondition(() => stats.pdfCalls === 1);
-
-  const pendingCleanup = panel.cleanupResults();
-  assert.equal(panel.state().storage, undefined);
-  assert.equal(panel.state().active, undefined);
-  assert.equal(panel.state().exporting, "");
-  panel.setData(sampleQrResults("replacement"), replacementStorage);
-  clear.resolve();
-  await pendingCleanup;
-  assert.equal(panel.state().storage, replacementStorage);
-
-  save.resolve(new Blob(["late pdf"]));
-  await pendingExport;
-  assert.deepEqual(panel.events.filter(([type]) => type === "download" || type === "message"), []);
-});
-
-test("QR run abort and error product branches detach storage before clear and invalidate export", async () => {
-  for (const branch of ["abort", "error"] as const) {
-    const clear = deferred<void>();
-    const storage = { clear: () => clear.promise };
-    const replacementStorage = { clear: async () => undefined };
-    const run = createQrRunDiscardHarness(qrBulkPanelSource, branch, storage);
-    const pending = run.execute();
-    assert.equal(run.state().storage, undefined, branch);
-    assert.equal(run.state().active, undefined, branch);
-    assert.equal(run.state().exporting, "", branch);
-    assert.equal(run.state().controllerAborted, true, branch);
-    assert.equal(run.state().disposals, 1, branch);
-    run.setStorage(replacementStorage);
-    clear.resolve();
-    await pending;
-    assert.equal(run.state().storage, replacementStorage, branch);
-    assert.deepEqual(run.state().results, [], branch);
+    rasterGate.resolve();
+    await waitForCondition(() => panel.query('[data-testid="operation-progress"]')?.getAttribute("data-status") === "success");
+    assert.equal(panel.button(PDF_BUTTON)?.disabled, false);
+  } finally {
+    rasterGate.resolve();
+    await panel.close();
   }
 });
 
-test("QR PDF button product expression disables export while generation is busy", () => {
-  const match = qrBulkPanelSource.match(/disabled=\{([^}]+)\} onClick=\{\(\) => void downloadPdf\(\)\}/);
-  assert.ok(match);
-  const evaluate = new Function("busy", "results", "exporting", "QR_BULK_LIMITS", `return ${match[1]}`);
-  assert.equal(Boolean(evaluate(true, [{}], "", { pdfRows: 2_400 })), true);
-  assert.equal(Boolean(evaluate(false, [{}], "", { pdfRows: 2_400 })), false);
+test("QrBulkPanel keeps a new PDF export lease when an older ZIP export finally fails", async () => {
+  const panel = await mountQrPanel();
+  const oldZipGate = deferred<void>();
+  const pdfGate = deferred<Blob>();
+  panel.control.zip.add = async () => { await oldZipGate.promise; throw new Error("delayed old ZIP failure"); };
+  panel.control.pdf = async () => pdfGate.promise;
+  try {
+    await panel.upload(new File(["synthetic"], "labels.csv", { type: "text/csv" }));
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => panel.button(PDF_BUTTON)?.disabled === false);
+
+    await panel.click(ZIP_BUTTON);
+    assert.equal(pdfButton(panel)?.disabled, true, "PDF export is disabled while ZIP owns the lease");
+    await panel.upload(new File(["synthetic"], "replacement.csv", { type: "text/csv" }));
+    await panel.click(GENERATE_BUTTON);
+    await waitForCondition(() => pdfButton(panel)?.disabled === false);
+
+    await panel.click(PDF_BUTTON);
+    assert.equal(pdfButton(panel)?.disabled, true, "new PDF export owns the lease");
+    oldZipGate.resolve();
+    await waitForCondition(() => panel.control.zip.finished);
+    assert.equal(pdfButton(panel)?.disabled, true, "older ZIP finally must not release the newer PDF lease");
+    assert.equal(panel.control.messages.length, 0);
+
+    pdfGate.resolve(new Blob(["pdf"]));
+    await waitForCondition(() => panel.control.downloads.some(([name]) => name === "worklazy-qr-labels-a4.pdf") && pdfButton(panel)?.disabled === false);
+    assert.equal(panel.control.messages.length, 0);
+  } finally {
+    oldZipGate.resolve();
+    pdfGate.resolve(new Blob(["pdf"]));
+    await panel.close();
+  }
 });
 
-type PanelEvent = [type: string, value: string];
+for (const branch of ["abort", "error"] as const) {
+  test(`QrBulkPanel ${branch} invalidates export and clears result storage`, async () => {
+    const panel = await mountQrPanel();
+    const pdfGate = deferred<Blob>();
+    const nextGate = deferred<Blob>();
+    panel.control.pdf = async () => pdfGate.promise;
+    try {
+      await panel.upload(new File(["synthetic"], "labels.csv", { type: "text/csv" }));
+      await panel.click(GENERATE_BUTTON);
+      await waitForCondition(() => pdfButton(panel)?.disabled === false);
+      await panel.click(PDF_BUTTON);
+      await waitForCondition(() => panel.control.pdfCalls === 1);
+      assert.equal(panel.control.fontDisposals, 0);
 
-function sampleQrResults(storageKey = "stored") {
-  return [{ title: "한글", description: "", storageKey, zipPath: `${storageKey}.png` }];
+      panel.control.raster.generate = async (payload: string) => payload === "2"
+        ? nextGate.promise
+        : new Blob(["png"], { type: "image/png" });
+      if (branch === "error") panel.control.manifest = async () => { throw new Error("manifest-failed"); };
+      await panel.upload(new File(["synthetic"], "next.csv", { type: "text/csv" }));
+      const clearsBeforeRun = panel.control.storageClears;
+      await panel.click(GENERATE_BUTTON);
+      await waitForCondition(() => Boolean(panel.button(CANCEL_BUTTON)));
+      if (branch === "abort") {
+        panel.control.raster.stop = () => nextGate.reject(new DOMException("Aborted", "AbortError"));
+        await panel.click(CANCEL_BUTTON);
+      } else {
+        await React.act(async () => {
+          nextGate.resolve(new Blob(["png"], { type: "image/png" }));
+          await nextGate.promise;
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+      }
+      await waitForCondition(() => panel.query('[role="listitem"]') === null && pdfButton(panel) === undefined);
+      assert.ok(panel.control.fontDisposals > 0, "active export must be invalidated on run abort/error");
+      assert.ok(panel.control.storageClears > clearsBeforeRun, "result storage must be cleared on run abort/error");
+      assert.equal(panel.control.downloads.length, 0, "a stale PDF must not be downloaded");
+      await React.act(async () => {
+        pdfGate.resolve(new Blob(["late pdf"]));
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      assert.equal(panel.control.downloads.length, 0);
+    } finally {
+      nextGate.resolve(new Blob(["png"], { type: "image/png" }));
+      pdfGate.resolve(new Blob(["pdf"]));
+      await panel.close();
+    }
+  });
+}
+
+function pdfButton(panel: Awaited<ReturnType<typeof mountQrPanel>>) {
+  return panel.button(PDF_BUTTON) ?? panel.button(PREPARING_BUTTON);
 }
 
 function deferred<T>() {
@@ -306,190 +303,176 @@ function deferred<T>() {
 }
 
 async function waitForCondition(condition: () => boolean) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
     if (condition()) return;
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
-  throw new Error("Timed out waiting for QR handler checkpoint.");
+  throw new Error("Timed out waiting for QrBulkPanel state.");
 }
 
-async function assertQrExportOwnership(source: string) {
-  const oldZip = deferred<void>();
-  const pdfSave = deferred<Blob>();
-  const { panel, deps, stats } = createQrPanelHarness(source);
-  deps.zipModule = async () => {
-    await oldZip.promise;
-    throw new Error("delayed old ZIP failure");
-  };
-  deps.pdfModule = async () => ({
-    createQrLabelPdf: async () => {
-      stats.pdfCalls += 1;
-      return pdfSave.promise;
+interface QrPanelControl {
+  zone: { onFiles?: (files: File[]) => void | Promise<void> };
+  buttons: Array<{ label: string; disabled: boolean; onClick?: () => void }>;
+  downloads: Array<[string, Blob]>;
+  messages: string[];
+  fontDisposals: number;
+  storageClears: number;
+  pdfCalls: number;
+  zip: { finished: boolean; add: (...args: any[]) => Promise<void>; close: () => Promise<void>; discard: () => Promise<void>; getData: () => Promise<Blob> };
+  pdf: (...args: any[]) => Promise<Blob>;
+  manifest: (...args: any[]) => Promise<Uint8Array>;
+  raster: { generate: (payload: string) => Promise<Blob>; stop: () => void };
+}
+
+async function mountQrPanel() {
+  const directory = fs.mkdtempSync(path.join(repositoryRoot, "node_modules/.cache/worklazy-qr-panel-"));
+  const outfile = path.join(directory, "qr-panel.mjs");
+  const control: QrPanelControl = {
+    zone: {}, buttons: [], downloads: [], messages: [], fontDisposals: 0, storageClears: 0, pdfCalls: 0,
+    zip: {
+      finished: false,
+      add: async () => undefined,
+      close: async () => undefined,
+      discard: async () => undefined,
+      getData: async () => new Blob(["zip"], { type: "application/zip" }),
     },
-  });
-
-  const oldExport = panel.downloadZip();
-  await panel.cleanupResults();
-  panel.setData(sampleQrResults("new"), { read: async () => new Blob(["png"]), clear: async () => undefined });
-  const newExport = panel.downloadPdf();
-  await waitForCondition(() => stats.pdfCalls === 1);
-  oldZip.resolve();
-  await oldExport;
-
-  const duringPdf = panel.state();
-  pdfSave.resolve(new Blob(["pdf"]));
-  await newExport;
-  assert.equal(duringPdf.exporting, "pdf");
-  assert.equal(duringPdf.active?.kind, "pdf");
-  assert.deepEqual(panel.events.filter(([type]) => type === "message"), []);
-  assert.deepEqual(panel.events.filter(([type]) => type === "download"), [["download", "worklazy-qr-labels-a4.pdf"]]);
-}
-
-function createQrPanelHarness(source: string) {
-  const handlerStart = source.indexOf("  const downloadZip = async");
-  const handlerEnd = source.indexOf('\n  return <div data-testid="qr-bulk-page"');
-  const cancelStart = source.indexOf("  const cancel = () =>");
-  const cancelEnd = source.indexOf("  const downloadResult = async");
-  const cleanupStart = source.indexOf("  async function cleanupResults()");
-  const cleanupEnd = source.indexOf("\n}\n\nfunction PayloadFields");
-  assert.ok([handlerStart, handlerEnd, cancelStart, cancelEnd, cleanupStart, cleanupEnd].every((index) => index >= 0));
-  let handlers = source.slice(handlerStart, handlerEnd)
-    + source.slice(cancelStart, cancelEnd)
-    + source.slice(cleanupStart, cleanupEnd);
-  handlers = handlers
-    .replaceAll('import("./qrLabelFont.ts")', "deps.fontModule()")
-    .replaceAll('import("./qrLabelPdf.ts")', "deps.pdfModule()")
-    .replaceAll('import("@zip.js/zip.js")', "deps.zipModule()")
-    .replaceAll('import("../../utils/zipArchive.ts")', "deps.writerModule()")
-    .replaceAll("import.meta.env.BASE_URL", '"/"')
-    .replaceAll("window.location.origin", '"https://example.test"');
-  const setup = `
-    const mountedRef = { current: true };
-    const exportSequenceRef = { current: 0 };
-    const activeExportRef = { current: undefined };
-    const fontLoaderRef = { current: undefined };
-    const canceledRef = { current: false };
-    const rasterRef = { current: undefined };
-    const storageRef = { current: undefined };
-    const QR_BULK_LIMITS = { pdfRows: 2400 };
-    const operation = { reset() {} };
-    const events = [];
-    let results = [];
-    let pdfPreset = "a4";
-    let exporting = "";
-    const t = (key) => key;
-    const onCompleted = undefined;
-    const setExporting = (value) => { exporting = value; events.push(["exporting", value]); };
-    const setMessage = (value) => events.push(["message", value]);
-    const downloadBlob = (_blob, name) => events.push(["download", name]);
-    const setResults = (value) => { results = value; };
-    const setFailures = () => {};
-    const setManifest = () => {};
-    const setResultPage = () => {};
-  `;
-  const returned = `
+    pdf: async () => new Blob(["pdf"]),
+    manifest: async () => new Uint8Array([80, 75]),
+    raster: {
+      generate: async (payload: string) => { void payload; return new Blob(["png"], { type: "image/png" }); },
+      stop: () => {},
+    },
+  };
+  const stubs: Record<string, string> = {
+    "qr:../spreadsheet-core/inputAdapter.ts": `export const parseSpreadsheetInput = async () => ({
+      sheets: [{ name: "Sheet1", rowCount: 3, columnCount: 2, cells: [
+        { sourceRow: 1, sourceColumn: 1, value: "ID" }, { sourceRow: 1, sourceColumn: 2, value: "Label" },
+        { sourceRow: 2, sourceColumn: 1, value: "1" }, { sourceRow: 2, sourceColumn: 2, value: "First" },
+        { sourceRow: 3, sourceColumn: 1, value: "2" }, { sourceRow: 3, sourceColumn: 2, value: "Second" },
+      ] }],
+    });`,
+    "qr:./qrBulkStorage.ts": `export const inspectQrBulkStorage = async () => ({ kind: "memory" });
+      export const createQrBulkResultStorage = async () => ({
+        write: async () => undefined,
+        read: async () => new Blob(["png"], { type: "image/png" }),
+        clear: async () => { globalThis.__qrPanel.storageClears += 1; },
+      });`,
+    "qr:./qrBulkClient.ts": `export class QrBulkRasterError extends Error {}
+      export const createQrBulkRasterClient = async () => ({
+        generate: payload => globalThis.__qrPanel.raster.generate(payload),
+        stop: () => globalThis.__qrPanel.raster.stop(),
+      });`,
+    "qr:./qrLabelFont.ts": `export class QrLabelFontInitError extends Error {}
+      export const selectQrLabelFont = async () => "subset";
+      export const createQrLabelFontLoader = () => ({
+        acquire: async () => ({ kind: "subset", bytes: new ArrayBuffer(1) }),
+        load: async () => ({ kind: "full", bytes: new ArrayBuffer(1) }),
+        evict() {}, dispose() { globalThis.__qrPanel.fontDisposals += 1; },
+      });`,
+    "qr:./qrLabelPdf.ts": `export const createQrLabelPdf = async (...args) => {
+      globalThis.__qrPanel.pdfCalls += 1;
+      return globalThis.__qrPanel.pdf(...args);
+    };`,
+    "qr:@zip.js/zip.js": `export class BlobWriter { constructor(type) { this.type = type; } async getData() { return globalThis.__qrPanel.zip.getData(); } }`,
+    "qr:../../utils/zipArchive.ts": `export const createIncrementalZipArchiveWriter = () => ({
+      add: (...args) => globalThis.__qrPanel.zip.add(...args),
+      close: () => globalThis.__qrPanel.zip.close(),
+      discard: () => { globalThis.__qrPanel.zip.finished = true; return globalThis.__qrPanel.zip.discard(); },
+    });`,
+    "qr:../../utils/blobDownload.ts": 'export const downloadBlob = (blob, name) => globalThis.__qrPanel.downloads.push([name, blob]);',
+    "qr:../../utils/xlsxReport.ts": 'export const writeXlsxReport = (...args) => globalThis.__qrPanel.manifest(...args);',
+    "qr:react-i18next": 'export const useTranslation = () => { globalThis.__qrPanel.buttons = []; return { t: key => key, i18n: { language: "ko" } }; };',
+    "qr:../../components/FileDropProvider": 'import * as React from "react"; export const FileInput = props => React.createElement("input", props);',
+    "qr:../../components/OperationProgress": 'import * as React from "react"; export const OperationProgress = ({ status, message }) => React.createElement("div", { "data-testid": "operation-progress", "data-status": status, "data-message": message });',
+    "qr:../../components/ui": `import * as React from "react";
+      export const FileDropZone = props => { globalThis.__qrPanel.zone.onFiles = props.onFiles; return React.createElement("div", { "data-testid": "drop-zone" }); };
+      export const SectionCard = ({ children }) => React.createElement("div", null, children);
+      export const ToggleRow = () => null;
+      export const formatBytes = value => String(value);
+      export const PrimaryButton = ({ children, onClick, disabled }) => {
+        globalThis.__qrPanel.buttons = globalThis.__qrPanel.buttons.filter(button => button.label !== "primary");
+        globalThis.__qrPanel.buttons.push({ label: "primary", disabled, onClick });
+        return React.createElement("button", { "data-testid": "qr-primary", disabled, onClick }, children);
+      };`,
+    "qr:../../components/ui/button": `import * as React from "react";
+      const labelOf = node => typeof node === "string" ? node : Array.isArray(node) ? node.map(labelOf).find(Boolean) || "" : "";
+      export const Button = ({ children, onClick, disabled }) => {
+        const label = labelOf(children);
+        globalThis.__qrPanel.buttons = globalThis.__qrPanel.buttons.filter(button => button.label !== label);
+        globalThis.__qrPanel.buttons.push({ label, disabled, onClick });
+        return React.createElement("button", { disabled, onClick }, children);
+      };`,
+  };
+  (globalThis as any).__qrPanel = control;
+  let dom: JSDOM | undefined;
+  let reactRoot: ReturnType<typeof createRoot> | undefined;
+  let saved: Map<string, PropertyDescriptor | undefined> | undefined;
+  try {
+    await build({
+      entryPoints: [path.join(repositoryRoot, "src/features/qr-studio/QrBulkPanel.tsx")],
+      outfile,
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      jsx: "automatic",
+      alias: { "@": path.join(repositoryRoot, "src") },
+      external: ["react", "react/jsx-runtime", "lucide-react", "clsx", "tailwind-merge", "class-variance-authority", "crypto", "buffer", "process", "stream"],
+      define: { "import.meta.env.BASE_URL": '"/"' },
+      banner: { js: 'import { createRequire as __wlCreateRequire } from "node:module"; const require = __wlCreateRequire(import.meta.url);' },
+      plugins: [{
+        name: "qr-panel-stubs",
+        setup(b) {
+          b.onResolve({ filter: /.*/ }, args => stubs[`qr:${args.path}`] ? { path: `qr:${args.path}`, namespace: "qr-stub" } : null);
+          b.onLoad({ filter: /.*/, namespace: "qr-stub" }, args => ({ contents: stubs[args.path], loader: "js" }));
+        },
+      }],
+      logLevel: "silent",
+    });
+    const { QrBulkPanel } = await import(pathToFileURL(outfile).href);
+    dom = new JSDOM('<div id="root"></div>', { url: "https://example.test/ko/tools/qr-studio/bulk" });
+    saved = new Map(["window", "document", "navigator", "IS_REACT_ACT_ENVIRONMENT"].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+    Object.defineProperty(globalThis, "window", { configurable: true, value: dom.window });
+    Object.defineProperty(globalThis, "document", { configurable: true, value: dom.window.document });
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: dom.window.navigator });
+    Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", { configurable: true, value: true });
+    reactRoot = createRoot(dom.window.document.getElementById("root")!);
+    await React.act(async () => reactRoot!.render(React.createElement(QrBulkPanel)));
+    const query = (selector: string) => dom!.window.document.querySelector(selector) as HTMLElement | null;
     return {
-      downloadZip, downloadPdf, cleanupResults, cancel, events, activeExportRef,
-      setData(nextResults, storage) { results = nextResults; storageRef.current = storage; },
-      state() { return { active: activeExportRef.current, exporting, storage: storageRef.current }; },
-    };
-  `;
-  const compiled = ts.transpileModule(setup + handlers + returned, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText;
-  const stats = { pdfCalls: 0, disposals: 0, evictions: 0, fontLoads: [] as string[] };
-  const loader = {
-    async acquire(kind: string) {
-      stats.fontLoads.push(kind);
-      return { kind, bytes: new ArrayBuffer(1) };
-    },
-    async load(kind: string) {
-      stats.fontLoads.push(kind);
-      return { kind, bytes: new ArrayBuffer(1) };
-    },
-    evict() { stats.evictions += 1; },
-    dispose() { stats.disposals += 1; },
-  };
-  const deps = {
-    fontModule: async () => ({ selectQrLabelFont, QrLabelFontInitError, createQrLabelFontLoader: () => loader }),
-    pdfModule: async () => ({
-      createQrLabelPdf: async () => {
-        stats.pdfCalls += 1;
-        return new Blob(["pdf"]);
+      control,
+      query,
+      button: (label: string) => control.buttons.find(button => button.label === label),
+      async upload(file: File) {
+        assert.ok(control.zone.onFiles);
+        await React.act(async () => { await control.zone.onFiles!([file]); });
       },
-    }),
-    zipModule: async () => ({
-      BlobWriter: class {
-        async getData() { return new Blob(["zip"]); }
+      async click(label: string) {
+        const button = control.buttons.find(item => item.label === label);
+        assert.ok(button && !button.disabled, `${label} button must be enabled`);
+        await React.act(async () => { button.onClick?.(); await new Promise(resolve => setTimeout(resolve, 0)); });
       },
-    }),
-    writerModule: async () => ({
-      createIncrementalZipArchiveWriter: () => ({
-        add: async () => undefined,
-        close: async () => undefined,
-        discard: async () => undefined,
-      }),
-    }),
-  };
-  const panel = new Function("deps", compiled)(deps) as {
-    downloadZip: () => Promise<void>;
-    downloadPdf: () => Promise<void>;
-    cleanupResults: () => Promise<void>;
-    cancel: () => void;
-    events: PanelEvent[];
-    setData: (results: ReturnType<typeof sampleQrResults>, storage: { read: () => Promise<Blob>; clear: () => Promise<void> }) => void;
-    state: () => { active?: { kind: "zip" | "pdf" }; exporting: string; storage?: unknown };
-  };
-  panel.setData(sampleQrResults(), { read: async () => new Blob(["png"]), clear: async () => undefined });
-  return { panel, deps, stats };
-}
-
-function createQrRunDiscardHarness(
-  source: string,
-  branch: "abort" | "error",
-  storage: { clear: () => Promise<void> },
-) {
-  const runStart = source.indexOf("  const run = async");
-  const runEnd = source.indexOf("  const cancel = () =>");
-  const runSource = source.slice(runStart, runEnd);
-  const branchMatch = runSource.match(/if \(error instanceof DOMException && error\.name === "AbortError"\) \{\n([\s\S]*?)\n      \} else \{\n([\s\S]*?)\n      \}\n    \} finally/);
-  assert.ok(branchMatch);
-  const invalidateStart = source.indexOf("  function invalidateExport()");
-  const invalidateEnd = source.indexOf('\n\n  return <div data-testid="qr-bulk-page"');
-  assert.ok(invalidateStart >= 0 && invalidateEnd > invalidateStart);
-  const invalidate = source.slice(invalidateStart, invalidateEnd);
-  const body = branch === "abort" ? branchMatch[1] : branchMatch[2];
-  const factorySource = `
-    const controller = new AbortController();
-    const activeExportRef = { current: { token: 1, controller, kind: "pdf" } };
-    const exportSequenceRef = { current: 1 };
-    const fontLoaderRef = { current: { dispose() { disposals += 1; } } };
-    const storageRef = { current: storage };
-    let exporting = "pdf", disposals = 0, results = [{}];
-    const setExporting = (value) => { exporting = value; };
-    const setResults = (value) => { results = value; };
-    const setFailures = () => {};
-    const setManifest = () => {};
-    const operation = { fail() {} };
-    const t = (key) => key;
-    const rasterError = () => "raster-error";
-    const translate = (key) => key;
-    ${invalidate}
-    async function execute() { const error = new DOMException("Aborted", "AbortError"); ${body} }
-    return {
-      execute,
-      setStorage(value) { storageRef.current = value; },
-      state() { return { storage: storageRef.current, active: activeExportRef.current, exporting, disposals, results, controllerAborted: controller.signal.aborted }; },
+      async close() {
+        await React.act(async () => reactRoot!.unmount());
+        dom!.window.close();
+        delete (globalThis as any).__qrPanel;
+        for (const [key, descriptor] of saved!) {
+          if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+          else Reflect.deleteProperty(globalThis, key);
+        }
+        fs.rmSync(directory, { recursive: true, force: true });
+      },
     };
-  `;
-  const compiled = ts.transpileModule(factorySource, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText;
-  return new Function("storage", compiled)(storage) as {
-    execute: () => Promise<void>;
-    setStorage: (value: unknown) => void;
-    state: () => { storage?: unknown; active?: unknown; exporting: string; disposals: number; results: unknown[]; controllerAborted: boolean };
-  };
+  } catch (error) {
+    if (reactRoot) await React.act(async () => reactRoot!.unmount()).catch(() => {});
+    dom?.window.close();
+    delete (globalThis as any).__qrPanel;
+    if (saved) for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    fs.rmSync(directory, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 type Failure = "http" | "network" | "body" | "empty" | "truncated" | "html" | "sha";
