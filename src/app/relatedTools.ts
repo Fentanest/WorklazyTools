@@ -45,7 +45,7 @@ export const RELATED_TOOLS: Record<string, string[]> = {
   "/tools/video-studio/trim": ["/tools/video-studio/merge", "/tools/video-studio/extract-audio", "/tools/audio-studio/trim"],
   "/tools/video-studio/merge": ["/tools/video-studio/trim", "/tools/video-studio/extract-audio", "/tools/audio-studio"],
   "/tools/video-studio/extract-audio": ["/tools/video-studio/trim", "/tools/audio-studio/trim", "/tools/audio-studio"],
-  "/tools/audio-studio": ["/tools/audio-studio/trim", "/tools/image-studio", "/tools/video-studio"],
+  "/tools/audio-studio": ["/tools/video-studio", "/tools/image-studio", "/tools/pdf-editor"],
   "/tools/audio-studio/trim": ["/tools/audio-studio", "/tools/image-studio", "/tools/image-studio/resize"],
   "/tools/image-studio": ["/tools/image-privacy", "/tools/pdf-converter/image-to-pdf", "/tools/document-redactor"],
   "/tools/image-studio/resize": ["/tools/image-studio", "/tools/image-studio/mosaic", "/tools/image-studio/watermark"],
@@ -60,7 +60,7 @@ export const RELATED_TOOLS: Record<string, string[]> = {
   "/tools/document-redactor": ["/tools/image-privacy", "/tools/image-studio/mosaic", "/tools/pdf-editor", "/tools/pre-send-check"],
   "/tools/image-privacy": ["/tools/document-redactor", "/tools/image-studio", "/tools/security-tools", "/tools/pre-send-check"],
   "/tools/security-tools": ["/tools/image-privacy", "/tools/qr-studio", "/tools/document-redactor"],
-  "/tools/qr-studio": ["/tools/qr-studio/bulk", "/tools/security-tools", "/tools/image-studio"],
+  "/tools/qr-studio": ["/tools/security-tools", "/tools/image-studio", "/tools/document-generator"],
   "/tools/qr-studio/bulk": ["/tools/qr-studio", "/tools/excel-merger", "/tools/document-generator"],
   "/tools/data-converter": ["/tools/excel-cleaner", "/tools/excel-merger", "/tools/text-tools"],
 };

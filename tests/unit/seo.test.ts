@@ -183,12 +183,12 @@ test("document-redactor SEO and FAQs describe partial masking, literal words and
   const koText = collect(ko);
   const enText = collect(en);
 
-  for (const phrase of ["뒤 7자리", "성별 자리 다음 6자리", "전화번호 가운데 자리", "최대 50개", "새로고침", "체크섬", "모든 페이지를 이미지로", "확대 미리보기", "메타데이터"]) {
+  for (const phrase of ["뒤 7자리", "성별 자리 다음 6자리", "전화번호 전체 가리기(기본)", "전화번호 가운데 자리", "최대 50개", "새로고침", "체크섬", "모든 페이지를 이미지로", "확대 미리보기", "메타데이터"]) {
     assert.ok(koText.includes(phrase), `Korean document-redactor copy lacks ${phrase}`);
   }
   assert.match(en.description, /so no original text remains\./);
   assert.match(enText, /Korea-specific standard/);
-  for (const phrase of ["last 7 digits", "6 digits after the gender digit", "middle digits", "up to 50", "cleared on reload", "checksum", "every page", "metadata", "Zoom"]) {
+  for (const phrase of ["last 7 digits", "6 digits after the gender digit", "full masking", "middle digits", "up to 50", "cleared on reload", "checksum", "every page", "metadata", "Zoom"]) {
     assert.ok(enText.includes(phrase), `English document-redactor copy lacks ${phrase}`);
   }
   assert.doesNotMatch(`${en.title}\n${enText}`, /[\uAC00-\uD7A3]/);
@@ -205,7 +205,7 @@ test("RELATED_TOOLS covers every public tool with balanced inbound links to the 
     const targets = RELATED_TOOLS[key] ?? [];
     assert.ok(targets.length >= 2 && targets.length <= 4, `${key} has ${targets.length} related tools`);
     assert.ok(targets.every((target) => publishedPaths.has(canonicalSeoPath(target))), `${key} links to an unpublished route`);
-    assert.ok(!targets.includes(key), `${key} links to itself`);
+    assert.ok(!targets.some((target) => canonicalSeoPath(target) === key), `${key} links to itself canonically`);
     assert.equal(new Set(targets.map(canonicalSeoPath)).size, targets.length, `${key} has canonical duplicates`);
   }
   const inbound = new Map<string, number>();

@@ -2146,7 +2146,7 @@
         "title": "How do partial masks and literal words work?",
         "span": "full",
         "paragraphs": [
-          "Partial redaction hides the last 7 digits of a resident registration number by default, or the 6 digits after the gender digit, plus the middle digits of a phone number. Zoom into the preview before applying to confirm which characters will be covered.",
+          "Partial redaction hides the last 7 digits of a resident registration number by default (or the 6 digits after the gender digit), while phone numbers default to full masking with an option to cover only the middle digits. Zoom into the preview before applying to confirm which characters will be covered.",
           "The literal word list accepts up to 50 comma- or line-break-separated terms. The list lives only in browser memory and is cleared on reload, and words split across line breaks or present only in scanned PDFs may be missed.",
           "Business registration numbers use a National Tax Service checksum under the Korea-specific standard and are off by default. Review the highlighted matches in the zoomed preview before applying them."
         ]
@@ -2190,7 +2190,7 @@
     "faq": {
       "faq_0": {
         "q": "Does it partially mask resident IDs or phone numbers automatically?",
-        "a": "In text PDFs, it recommends covering the last 7 digits of a resident registration number by default, the 6 digits after the gender digit, or the middle digits of a phone number. You can also list up to 50 literal words separated by commas or line breaks and enable business registration number checks using the National Tax Service checksum (Korea-specific standard, off by default). Zoom into the preview before applying; every page is redrawn as an image so no original text or metadata remains."
+        "a": "In text PDFs, resident registration numbers default to covering the last 7 digits (with an option for the 6 digits after the gender digit), while phone numbers default to full masking (with an option for the middle digits). You can also list up to 50 literal words separated by commas or line breaks and enable business registration number checks using the National Tax Service checksum (Korea-specific standard, off by default). Zoom into the preview before applying; every page is redrawn as an image so no original text or metadata remains."
       },
       "faq_1": {
         "q": "Is the original file changed?",
@@ -2222,7 +2222,7 @@
       },
       "faq_8": {
         "q": "How do partial redaction, literal words and business registration numbers work?",
-        "a": "In text PDFs, partial redaction covers the last 7 digits of a resident registration number by default, the 6 digits after the gender digit, or the middle digits of a phone number. Up to 50 literal words separated by commas or line breaks stay in browser memory only and clear on reload; scanned PDFs and words split across line breaks are a limitation. Business registration numbers use the National Tax Service checksum (Korea-specific standard, off by default). Zoom in on the preview before applying. Every page is redrawn as an image and rechecked so no original text or metadata remains."
+        "a": "In text PDFs, resident registration numbers default to covering the last 7 digits (with an option for the 6 digits after the gender digit), and phone numbers default to full masking (with an option for the middle digits). Up to 50 literal words separated by commas or line breaks stay in browser memory only and clear on reload; scanned PDFs and words split across line breaks are a limitation. Business registration numbers use the National Tax Service checksum (Korea-specific standard, off by default). Zoom in on the preview before applying. Every page is redrawn as an image and rechecked so no original text or metadata remains."
       },
       "faq_9": {
         "q": "Are the PDF text and signatures preserved?",
