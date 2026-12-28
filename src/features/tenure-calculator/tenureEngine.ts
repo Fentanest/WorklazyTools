@@ -125,23 +125,15 @@ function applyRemainder(duration: TenureDuration, remainderMode: TenureRemainder
 
 function inverseCalendarSnap(startIso: string, endIso: string): TenureDuration {
   const boundaryEnd = addIsoDays(endIso, 1);
-  let cursor = startIso;
-  let years = 0;
-  let months = 0;
-  for (let guard = 0; guard < 400; guard++) {
-    const next = nextPeriodBoundary(cursor, 12);
-    if (next > boundaryEnd) break;
-    years += 1;
-    cursor = next;
-  }
+  let totalMonths = 0;
   for (let guard = 0; guard < 4_800; guard++) {
-    const next = nextPeriodBoundary(cursor, 1);
+    const next = nextPeriodBoundary(startIso, totalMonths + 1);
     if (next > boundaryEnd) break;
-    months += 1;
-    cursor = next;
+    totalMonths += 1;
   }
-  const days = dateOrdinal(boundaryEnd) - dateOrdinal(cursor);
-  return { years, months, days };
+  const anchor = totalMonths === 0 ? startIso : nextPeriodBoundary(startIso, totalMonths);
+  const days = dateOrdinal(boundaryEnd) - dateOrdinal(anchor);
+  return { years: Math.floor(totalMonths / 12), months: totalMonths % 12, days };
 }
 
 function calendarDurationFromRateMap(
@@ -331,6 +323,7 @@ export function calculateTenure(
   const singleSnap = validParsed.length === 1
     && activeRows.length === 1
     && includeEnd
+    && durationMode !== "fixed-30"
     && validParsed[0].rateBp === 10_000
     && validParsed[0].exclusions.length === 0;
   if (singleSnap) {

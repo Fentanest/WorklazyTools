@@ -5,6 +5,7 @@ export type ExcelCleanerExtraLanguage = "ko" | "en";
 export interface ExcelCleanerExtraCopy {
   rules: Record<string, string>;
   presets: Record<string, string>;
+  presetSkippedRules: string;
   defaults: {
     statusColumn: string;
     compareColumn: string;
@@ -30,6 +31,7 @@ const KO: ExcelCleanerExtraCopy = {
   presets: {
     "kr-tax-accounting": "경리·세무 명단 정리",
   },
+  presetSkippedRules: "일치하는 열이 없어 건너뛴 규칙: {{rules}}",
   defaults: {
     statusColumn: "사업자번호 검증",
     compareColumn: "법인명 대조",
@@ -73,6 +75,7 @@ const EN: ExcelCleanerExtraCopy = {
   presets: {
     "kr-tax-accounting": "Korean accounting and tax list cleanup",
   },
+  presetSkippedRules: "Skipped rules with no matching column: {{rules}}",
   defaults: {
     statusColumn: "Business number check",
     compareColumn: "Company name (compare)",

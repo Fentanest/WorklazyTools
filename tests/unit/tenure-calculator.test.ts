@@ -30,6 +30,23 @@ test("single continuous 100% rows use inverse calendar snap boundaries", () => {
   assert.equal(shortMonth.recognizedDays, 29);
 });
 
+test("29th-31st start dates keep the start-day anchor across short months", () => {
+  assert.deepEqual(calculateTenure([{ start: "2025-01-30", end: "2025-12-29" }]).duration, { years: 0, months: 11, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2026-01-30", end: "2026-03-29" }]).duration, { years: 0, months: 2, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2023-01-30", end: "2026-04-14" }]).duration, { years: 3, months: 2, days: 16 });
+  assert.deepEqual(calculateTenure([{ start: "2023-01-30", end: "2026-04-14" }], { remainderMode: "round-up-15" }).duration, { years: 3, months: 3, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2024-02-29", end: "2028-02-28" }]).duration, { years: 4, months: 0, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2026-01-01", end: "2026-12-31" }]).duration, { years: 1, months: 0, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2024-02-29", end: "2025-02-28" }]).duration, { years: 1, months: 0, days: 0 });
+  assert.deepEqual(calculateTenure([{ start: "2026-01-31", end: "2026-02-28" }]).duration, { years: 0, months: 1, days: 0 });
+});
+
+test("single 100% row honors the fixed-30 duration mode", () => {
+  const fixed = calculateTenure([{ start: "2026-01-01", end: "2026-12-31" }], { durationMode: "fixed-30" });
+  assert.equal(fixed.recognizedDays, 365);
+  assert.deepEqual(fixed.duration, { years: 1, months: 0, days: 5 });
+});
+
 test("overlapping rows use max basis points and extract exact overlap ranges", () => {
   const result = calculateTenure([
     { start: "2026-01-01", end: "2026-01-10", recognitionPercent: 100 },

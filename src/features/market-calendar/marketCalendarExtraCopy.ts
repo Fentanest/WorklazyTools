@@ -5,6 +5,7 @@ export interface MarketCalendarExtraCopy {
   summaryNext: string;
   summaryUpcoming: string;
   summaryEmpty: string;
+  summaryUnverified: string;
   dateColumn: string;
   statusColumn: string;
   detailColumn: string;
@@ -27,6 +28,7 @@ const ko: MarketCalendarExtraCopy = {
   summaryNext: "다음 휴장·조기폐장",
   summaryUpcoming: "다가오는 휴장·조기폐장",
   summaryEmpty: "예정된 휴장·조기폐장 일정이 없습니다.",
+  summaryUnverified: "확인이 필요해 예정 일정을 표시하지 않습니다.",
   dateColumn: "날짜",
   statusColumn: "상태",
   detailColumn: "사유",
@@ -49,6 +51,7 @@ const en: MarketCalendarExtraCopy = {
   summaryNext: "Next closure or early close",
   summaryUpcoming: "Upcoming closures and early closes",
   summaryEmpty: "No scheduled closures or early closes.",
+  summaryUnverified: "Upcoming events are hidden until the schedule is verified.",
   dateColumn: "Date",
   statusColumn: "Status",
   detailColumn: "Reason",
@@ -66,6 +69,14 @@ const en: MarketCalendarExtraCopy = {
 
 export function marketCalendarExtraCopy(language: string): MarketCalendarExtraCopy {
   return language.startsWith("ko") ? ko : en;
+}
+
+export function marketCalendarSummaryEmptyCopy(
+  language: string,
+  scope: { included: boolean; validity: string } | undefined,
+): string {
+  const copy = marketCalendarExtraCopy(language);
+  return scope?.included && scope.validity === "valid" ? copy.summaryEmpty : copy.summaryUnverified;
 }
 
 export function formatExtraCopy(template: string, values: Record<string, string | number>): string {

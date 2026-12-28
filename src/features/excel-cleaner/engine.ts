@@ -507,15 +507,31 @@ function parseDate(value: SpreadsheetScalar, hint: "auto" | "serial" | "text", d
 }
 
 function parseDateText(text: string): Date | undefined {
-  const match = text.match(/^(\d{4})[-./]?(\d{1,2})[-./]?(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u)
-    ?? text.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u);
-  if (!match) return undefined;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const hour = match[4] === undefined ? 0 : Number(match[4]);
-  const minute = match[5] === undefined ? 0 : Number(match[5]);
-  const second = match[6] === undefined ? 0 : Number(match[6]);
+  let year: number;
+  let month: number;
+  let day: number;
+  let hour: number;
+  let minute: number;
+  let second: number;
+  const separated = text.match(/^(\d{4})\s*([-./])\s*(\d{1,2})\s*\2\s*(\d{1,2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u);
+  if (separated) {
+    year = Number(separated[1]);
+    month = Number(separated[3]);
+    day = Number(separated[4]);
+    hour = separated[5] === undefined ? 0 : Number(separated[5]);
+    minute = separated[6] === undefined ? 0 : Number(separated[6]);
+    second = separated[7] === undefined ? 0 : Number(separated[7]);
+  } else {
+    const match = text.match(/^(\d{4})(\d{2})(\d{2})(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u)
+      ?? text.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/u);
+    if (!match) return undefined;
+    year = Number(match[1]);
+    month = Number(match[2]);
+    day = Number(match[3]);
+    hour = match[4] === undefined ? 0 : Number(match[4]);
+    minute = match[5] === undefined ? 0 : Number(match[5]);
+    second = match[6] === undefined ? 0 : Number(match[6]);
+  }
   if (hour > 23 || minute > 59 || second > 59) return undefined;
   const result = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   if (result.getUTCFullYear() !== year || result.getUTCMonth() + 1 !== month || result.getUTCDate() !== day) return undefined;

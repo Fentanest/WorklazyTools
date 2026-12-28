@@ -11,7 +11,7 @@ import {
 } from '../../src/features/market-calendar/marketCalendarAnnual.ts'
 import { dateDescriptions, koreaSessionRange, sessionDetails, type CalendarTextKey } from '../../src/features/market-calendar/calendarDisplay.ts'
 import type { CalendarManifest, CalendarRow } from '../../src/features/market-calendar/loadCalendar.ts'
-import { marketCalendarExtraCopy } from '../../src/features/market-calendar/marketCalendarExtraCopy.ts'
+import { marketCalendarExtraCopy, marketCalendarSummaryEmptyCopy } from '../../src/features/market-calendar/marketCalendarExtraCopy.ts'
 import { safeAnalyticsPage } from '../../src/app/publicService.ts'
 import ko from '../../src/locales/ko/features.json' with { type: 'json' }
 import en from '../../src/locales/en/features.json' with { type: 'json' }
@@ -151,6 +151,21 @@ test('ICS export is unavailable for stale, held, and excluded scopes', () => {
   assert.throws(() => buildMarketCalendarIcs({
     manifest: makeManifest({ validity: 'stale' }), rows: [], venue: 'nyse', year: 2026, language: 'ko', text: text('ko'),
   }), /Calendar export unavailable/)
+})
+
+test('summary empty copy distinguishes verified no-event scope from unverified scopes', () => {
+  assert.equal(marketCalendarSummaryEmptyCopy('ko', { included: true, validity: 'valid' }), '예정된 휴장·조기폐장 일정이 없습니다.')
+  assert.equal(marketCalendarSummaryEmptyCopy('ko', { included: true, validity: 'stale' }), '확인이 필요해 예정 일정을 표시하지 않습니다.')
+  assert.equal(marketCalendarSummaryEmptyCopy('ko', { included: true, validity: 'held' }), '확인이 필요해 예정 일정을 표시하지 않습니다.')
+  assert.equal(marketCalendarSummaryEmptyCopy('ko', { included: false, validity: 'valid' }), '확인이 필요해 예정 일정을 표시하지 않습니다.')
+  assert.equal(marketCalendarSummaryEmptyCopy('ko', undefined), '확인이 필요해 예정 일정을 표시하지 않습니다.')
+  assert.equal(marketCalendarSummaryEmptyCopy('en', { included: true, validity: 'valid' }), 'No scheduled closures or early closes.')
+  for (const scope of [{ included: true, validity: 'stale' }, { included: true, validity: 'held' }, { included: false, validity: 'valid' }, undefined]) {
+    const copy = marketCalendarSummaryEmptyCopy('en', scope)
+    assert.equal(copy, 'Upcoming events are hidden until the schedule is verified.')
+    assert.doesNotMatch(copy, /[가-힣]/)
+  }
+  assert.doesNotMatch(JSON.stringify(marketCalendarExtraCopy('en')), /[가-힣]/)
 })
 
 test('upcoming summary lists at most five valid-scope closures and early closes from today', () => {

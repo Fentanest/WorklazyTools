@@ -183,53 +183,31 @@ function nodeNameOf(node: XmldomNode): string {
 }
 
 function splitTextElement(textElement: XmldomElement): void {
-  const parent = textElement.parentNode;
-  if (!parent) return;
   const document = textElement.ownerDocument;
   if (!document) return;
   const prefix = textElement.prefix || 'hp';
-  const groups: Array<Array<XmldomNode | string>> = [[]];
   let hasNewline = false;
-  const pushText = (value: string) => {
-    const normalized = value.replace(/\r\n?/g, '\n');
-    if (!normalized.includes('\n')) {
-      if (normalized) groups[groups.length - 1].push(normalized);
-      return;
-    }
-    hasNewline = true;
-    const parts = normalized.split('\n');
-    parts.forEach((part, index) => {
-      if (index > 0) groups.push([]);
-      if (part) groups[groups.length - 1].push(part);
-    });
-  };
   for (let child = textElement.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType === 3 || child.nodeType === 4) pushText(child.nodeValue ?? '');
-    else if (child.nodeType === 1) groups[groups.length - 1].push(child);
+    if ((child.nodeType === 3 || child.nodeType === 4) && /[\r\n]/.test(child.nodeValue ?? '')) {
+      hasNewline = true;
+      break;
+    }
   }
   if (!hasNewline) return;
-  const replacements: XmldomElement[] = [];
-  groups.forEach((group, index) => {
-    if (index > 0) {
-      const breakElement = document.createElementNS(HP_NS, `${prefix}:lineBreak`);
-      replacements.push(breakElement);
+  const children: XmldomNode[] = [];
+  for (let child = textElement.firstChild; child; child = child.nextSibling) children.push(child);
+  for (const child of children) textElement.removeChild(child);
+  for (const child of children) {
+    if (child.nodeType !== 3 && child.nodeType !== 4) {
+      textElement.appendChild(child);
+      continue;
     }
-    const text = document.createElementNS(HP_NS, `${prefix}:t`);
-    if (textElement.attributes) {
-      for (let indexAttr = 0; indexAttr < textElement.attributes.length; indexAttr++) {
-        const attribute = textElement.attributes.item(indexAttr);
-        if (!attribute) continue;
-        text.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value);
-      }
-    }
-    for (const part of group) {
-      if (typeof part === 'string') text.appendChild(document.createTextNode(part));
-      else text.appendChild(part);
-    }
-    replacements.push(text);
-  });
-  for (const replacement of replacements) parent.insertBefore(replacement, textElement);
-  parent.removeChild(textElement);
+    const parts = (child.nodeValue ?? '').replace(/\r\n?/g, '\n').split('\n');
+    parts.forEach((part, index) => {
+      if (index > 0) textElement.appendChild(document.createElementNS(HP_NS, `${prefix}:lineBreak`));
+      if (part) textElement.appendChild(document.createTextNode(part));
+    });
+  }
 }
 
 function removeDirectLineSegments(paragraph: XmldomElement): void {

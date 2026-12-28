@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { DOMParser } from '@xmldom/xmldom';
+import initRhwp, { HwpDocument } from '@rhwp/core';
 import * as XLSX from 'xlsx';
 
 import {
@@ -29,6 +30,8 @@ const decoder = new TextDecoder();
 const HP = 'http://www.hancom.co.kr/hwpml/2011/paragraph';
 const TINY_PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0]);
 
+await initRhwp({ module_or_path: await fs.readFile(new URL('../../node_modules/@rhwp/core/rhwp_bg.wasm', import.meta.url)) });
+
 function parse(xml: string) {
   return new DOMParser({ onError: () => { throw Error('XML_INVALID'); } }).parseFromString(xml, 'application/xml');
 }
@@ -54,19 +57,46 @@ test('linesegarray is removed only from replaced paragraphs', () => {
   assert.equal(paragraphs[0].getElementsByTagNameNS(HP_NS, 't').item(0)?.textContent, '이름 홍길동');
 });
 
-test('line breaks in replacement values split inside the same run with hp:lineBreak', () => {
-  const xml = `<hp:p xmlns:hp="${HP}"><hp:run charPrIDRef="3"><hp:t>{값}</hp:t></hp:run></hp:p>`;
+test('line breaks in replacement values stay inside the hp:t element as hp:lineBreak', () => {
+  const xml = `<hp:p xmlns:hp="${HP}"><hp:run charPrIDRef="3"><hp:t id="text-1">{값}</hp:t></hp:run></hp:p>`;
   for (const [value, lines] of [['줄1\n줄2', ['줄1', '줄2']], ['a\r\n\r\nb', ['a', '', 'b']]] as const) {
     const rendered = renderHwpxSectionXml(xml, { 값: value }).xml;
     assert.match(rendered, /hp:lineBreak/);
     const dom = parse(rendered);
     const runs = Array.from(dom.getElementsByTagNameNS(HP_NS, 'run'));
     assert.equal(runs.length, 1);
-    const children = Array.from(runs[0].childNodes).filter((node: any) => node.nodeType === 1) as any[];
-    const texts = children.filter(child => child.localName === 't').map(child => child.textContent);
-    assert.deepEqual(texts, [...lines]);
-    assert.equal(children.filter(child => child.localName === 'lineBreak').length, lines.length - 1);
-    assert.equal(children.every(child => child.namespaceURI === HP_NS && child.prefix === 'hp'), true);
+    const runChildren = Array.from(runs[0].childNodes).filter((node: any) => node.nodeType === 1) as any[];
+    assert.equal(runChildren.length, 1);
+    assert.equal(runChildren[0].localName, 't');
+    assert.equal(runChildren[0].getAttribute('id'), 'text-1');
+    assert.equal(runChildren[0].namespaceURI, HP_NS);
+    assert.equal(runChildren[0].prefix, 'hp');
+    const textChildren = Array.from(runChildren[0].childNodes) as any[];
+    assert.equal(textChildren.filter((child: any) => child.nodeType === 1 && child.localName === 'lineBreak').length, lines.length - 1);
+    assert.equal(textChildren.filter((child: any) => child.nodeType === 1).every((child: any) => child.namespaceURI === HP_NS && child.prefix === 'hp'), true);
+    const extracted: string[] = [''];
+    for (const child of textChildren) {
+      if (child.nodeType === 1 && child.localName === 'lineBreak') extracted.push('');
+      else if (child.nodeType === 3 || child.nodeType === 4) extracted[extracted.length - 1] += child.nodeValue ?? '';
+    }
+    assert.deepEqual(extracted, [...lines]);
+  }
+});
+
+test('replacement line breaks survive in @rhwp/core paragraph text', async () => {
+  const sample = await readHwpxZip(new Uint8Array(await (await createSampleHwpxTemplate('ko')).arrayBuffer()));
+  const rendered = await renderHwpxTemplateBytes(sample, { 연번: '1', 성명: '서울시 중구\n세종대로 110', 과정명: '문서 자동화', 수료일: '2026-03-05' });
+  const output = await readHwpxZip(rendered);
+  const preview = output.find(entry => entry.filename === 'Preview/PrvText.txt');
+  assert.ok(preview);
+  assert.ok(decoder.decode(preview.bytes).includes('서울시 중구\n세종대로 110'));
+  const doc = new HwpDocument(rendered);
+  try {
+    const text = String(JSON.parse(doc.getTextFileText()));
+    assert.ok(text.includes('서울시 중구\n세종대로 110'));
+    assert.equal(text.includes('서울시 중구세종대로 110'), false);
+  } finally {
+    doc.free();
   }
 });
 

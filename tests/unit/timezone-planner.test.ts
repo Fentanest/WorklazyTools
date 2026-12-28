@@ -304,6 +304,16 @@ test("meeting ICS uses UTC DTSTART/DTEND, folds at 75 octets and links a query-f
   assert.match(koIcs.replace(/\r\n /g, ""), /URL:https:\/\/worklazy\.net\/ko\/tools\/timezone-calculator\//);
 });
 
+test("meeting ICS normalizes start seconds and milliseconds to :00", async () => {
+  const { buildMeetingIcs } = await import("../../src/features/timezone-calculator/meetingIcs.ts");
+  const base = DateTime.fromISO("2026-01-15T14:00:47.321", { zone: "Asia/Seoul" });
+  const ics = buildMeetingIcs(base, entry("seoul"), [entry("seoul")], "en", 60, new Date("2026-01-01T00:00:00Z"));
+  const unfolded = ics.replace(/\r\n /g, "");
+  assert.match(unfolded, /DTSTART:20260115T050000Z/);
+  assert.match(unfolded, /DTEND:20260115T060000Z/);
+  assert.doesNotMatch(unfolded, /20260115T050047Z|20260115T060047Z/);
+});
+
 test("Korean holiday badges cover 2026-03-01 and mark years past HOLIDAY_RECORDED_THROUGH unverified", async () => {
   const { cityDateBadges } = await import("../../src/features/timezone-calculator/timezoneExtraCopy.ts");
   const { HOLIDAY_RECORDED_THROUGH } = await import("../../src/features/work-calculator/holidayData.ts");

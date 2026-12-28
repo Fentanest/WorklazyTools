@@ -529,7 +529,7 @@ test("visual rule defaults cover all 31 rule types and lineage tracks generated 
   assert.deepEqual(activeColumnsFor(columns, drafts).map((column) => column.id), ["number", "column:1", "column:2", "constant"]);
 });
 
-test("starter presets auto-match headers, fall back to the first column, and switch CSV safe options", () => {
+test("starter presets auto-match headers, skip unmatched rules, and switch CSV safe options", () => {
   const matched = [
     { id: "column:1", name: "고객명" },
     { id: "column:2", name: "연락처" },
@@ -544,8 +544,8 @@ test("starter presets auto-match headers, fall back to the first column, and swi
   assert.deepEqual((shop.pipeline.rules[3] as Extract<ExcelCleanerRule, { type: "dedupe-by-columns" }>).columnIds, ["column:3"]);
   const fallbackColumns = [{ id: "column:1", name: "기타" }, { id: "column:2", name: "비고" }];
   const fallbackShop = buildPresetPipeline("shop-orders", fallbackColumns);
-  assert.deepEqual((fallbackShop.pipeline.rules[2] as Extract<ExcelCleanerRule, { type: "format-phone-number" }>).columnIds, ["column:1"]);
-  assert.deepEqual((fallbackShop.pipeline.rules[3] as Extract<ExcelCleanerRule, { type: "dedupe-by-columns" }>).columnIds, ["column:1"]);
+  assert.deepEqual(fallbackShop.pipeline.rules.map((rule) => rule.type), ["trim-whitespace", "collapse-spaces"]);
+  assert.deepEqual(fallbackShop.skippedRules, ["format-phone-number", "dedupe-by-columns"]);
   const client = buildPresetPipeline("client-directory", [{ id: "column:1", name: "상호" }, { id: "column:2", name: "사업자번호" }, { id: "column:3", name: "등록일자" }]);
   validateExcelCleanerPipeline(client.pipeline);
   assert.deepEqual((client.pipeline.rules[1] as Extract<ExcelCleanerRule, { type: "format-business-number" }>).columnIds, ["column:2"]);
@@ -631,6 +631,40 @@ test("invalid calendar dates fail without rollover and Korean date format emits 
   const isoSheet = model([["2026-03-05"]]);
   runExcelCleanerPipeline([isoSheet], pipeline([{ type: "unify-date-format", id: rid(103), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" }]));
   assert.equal((isoSheet.rows[0].cells["column:1"].value as Date).toISOString(), "2026-03-05T00:00:00.000Z");
+
+  const partial = ["2026-12", "2026.12", "2026/12", "202612", "2026-11", "2026-10", "2026-02-30", "2026.2.30"];
+  const partialSheet = model(partial.map((value) => [value]));
+  const partialResult = runExcelCleanerPipeline([partialSheet], pipeline([{ type: "unify-date-format", id: rid(113), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" }]));
+  assert.equal(partialResult.summary.conversionFailures, partial.length);
+  assert.equal(partialResult.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, partial.length);
+  assert.deepEqual(partialSheet.rows.map((row) => row.cells["column:1"].value), partial);
+
+  const spacedSheet = model([["2026. 12. 25"]]);
+  const spacedResult = runExcelCleanerPipeline([spacedSheet], pipeline([{ type: "unify-date-format", id: rid(114), columnIds: ["column:1"], outputFormat: "yyyy-mm-dd" }]));
+  assert.equal(spacedResult.summary.conversionFailures, 0);
+  assert.equal((spacedSheet.rows[0].cells["column:1"].value as Date).toISOString(), "2026-12-25T00:00:00.000Z");
+});
+
+test("kr-tax-accounting preset skips rules with no matching column and leaves the No column untouched", () => {
+  const columns = [
+    { id: "column:1", name: "No" }, { id: "column:2", name: "상호" },
+    { id: "column:3", name: "사업자번호" }, { id: "column:4", name: "전화번호" }, { id: "column:5", name: "금액" },
+  ];
+  const preset = buildPresetPipeline("kr-tax-accounting", columns, "ko");
+  assert.deepEqual(preset.skippedRules, ["unify-date-format", "pad-leading-zeros"]);
+  assert.deepEqual(preset.pipeline.rules.map((rule) => rule.type), [
+    "trim-whitespace", "collapse-spaces", "format-phone-number", "format-business-number",
+    "normalize-company-name", "add-korean-amount-column",
+  ]);
+  const sheet = model([
+    [1, "가나다", "1234567891", "01012345678", "1,000"],
+    [2, "라마바", "1234567892", "01012345679", "2,000"],
+  ]);
+  const result = runExcelCleanerPipeline([sheet], preset.pipeline);
+  assert.equal(result.ruleStats.some((stats) => stats.type === "unify-date-format" || stats.type === "pad-leading-zeros"), false);
+  assert.deepEqual(sheet.rows.map((row) => row.cells["column:1"].value), [1, 2]);
+  assert.ok(sheet.rows.every((row) => typeof row.cells["column:1"].value === "number"));
+  assert.equal(result.summary.conversionFailures, 0);
 });
 
 test("business number checksum derives status column and keeps text number format", () => {

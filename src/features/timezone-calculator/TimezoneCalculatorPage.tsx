@@ -253,7 +253,7 @@ export function TimezoneCalculatorPage() {
   };
 
   const useCurrentTime = () => {
-    const now = DateTime.now().setZone(baseEntry.zone);
+    const now = DateTime.now().setZone(baseEntry.zone).set({ second: 0, millisecond: 0 });
     setInstantOverride(now.toMillis());
     setDate(now.toISODate() ?? "");
     setTime(now.toFormat("HH:mm"));

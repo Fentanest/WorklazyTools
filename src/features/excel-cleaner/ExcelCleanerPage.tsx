@@ -231,7 +231,10 @@ export function ExcelCleanerPage() {
       setDrafts(result.pipeline.rules.map((rule) => ({ key: rule.id, rule, enabled: true })));
       if (result.output) setOutput(result.output);
       if (result.csvSafeMode !== undefined) setCsvSafeMode(result.csvSafeMode);
-      setPipelineMessage(undefined);
+      const skipped = result.skippedRules ?? [];
+      setPipelineMessage(skipped.length
+        ? copy.presetSkippedRules.replace("{{rules}}", skipped.map((type) => extraText(`features:excelCleaner.rules.${type}`, copy.rules[type] ?? type)).join(", "))
+        : undefined);
       markPreviewStale();
       setLiveMessage(extraText("features:excelCleaner.presets.applied", language === "en" ? "{{name}} preset applied. Recalculate the preview." : "{{name}} 프리셋을 적용했습니다. 미리보기를 다시 계산해 주세요.").replace("{{name}}", extraText(`features:excelCleaner.presets.${preset}`, copy.presets[preset] ?? preset)));
     } catch {

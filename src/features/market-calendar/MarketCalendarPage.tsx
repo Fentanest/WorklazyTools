@@ -11,7 +11,7 @@ import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type
 import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection, type CalendarViewMode } from './calendarSelection'
 import { annualCalendarEntries, buildMarketCalendarIcs, calendarIcsAvailability, isoDateFromCompact, kstDateStamp, kstSessionStartChanges, marketCalendarIcsFilename, upcomingMarketEvents } from './marketCalendarAnnual'
-import { formatExtraCopy, marketCalendarExtraCopy } from './marketCalendarExtraCopy'
+import { formatExtraCopy, marketCalendarExtraCopy, marketCalendarSummaryEmptyCopy } from './marketCalendarExtraCopy'
 import './market-calendar.css'
 
 export function MarketCalendarPage() {
@@ -133,7 +133,7 @@ export function MarketCalendarPage() {
                 year: Number(row.date.slice(0, 4)), month: Number(row.date.slice(4, 6)), day: Number(row.date.slice(6, 8)), view: 'monthly',
               })}>{eventLine(row)}</button>
             </li>)}</ul>
-          </> : <p className="mcal-summary-empty">{extra.summaryEmpty}</p>}
+          </> : <p className="mcal-summary-empty">{marketCalendarSummaryEmptyCopy(i18n.language, scope)}</p>}
         </div>
         {kstChanges.length > 0 && <div className="mcal-kst-changes" role="note">
           {kstChanges.map(change => <p key={change.date}>{formatExtraCopy(extra.kstChange, {

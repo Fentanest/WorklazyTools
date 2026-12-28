@@ -1,5 +1,5 @@
 import { excelCleanerExtraCopy, type ExcelCleanerExtraLanguage } from "./excelCleanerExtraCopy.ts";
-import type { ExcelCleanerPipeline, ExcelCleanerRule } from "./types.ts";
+import type { ExcelCleanerPipeline, ExcelCleanerRule, ExcelCleanerRuleType } from "./types.ts";
 
 export const EXCEL_CLEANER_PRESET_IDS = ["shop-orders", "client-directory", "report-table", "csv-safe", "kr-tax-accounting"] as const;
 export type ExcelCleanerPresetId = typeof EXCEL_CLEANER_PRESET_IDS[number];
@@ -13,6 +13,7 @@ export interface PresetBuildResult {
   pipeline: ExcelCleanerPipeline;
   output?: "csv";
   csvSafeMode?: boolean;
+  skippedRules?: ExcelCleanerRuleType[];
 }
 
 const PHONE_HEADERS = ["연락처", "전화", "휴대폰", "phone", "mobile", "tel"];
@@ -23,44 +24,56 @@ const COMPANY_HEADERS = ["상호", "회사명", "법인명", "company"];
 const POSTAL_HEADERS = ["우편", "postal", "zip"];
 const AMOUNT_HEADERS = ["금액", "amount", "결제"];
 
-function matchColumn(columns: readonly PresetColumn[], keywords: readonly string[]): string {
+function findMatchingColumn(columns: readonly PresetColumn[], keywords: readonly string[]): string | undefined {
   if (!columns.length) throw new Error("COLUMNS_REQUIRED");
   const normalized = columns.map((column) => ({ id: column.id, name: column.name.trim().toLocaleLowerCase() }));
   const matched = normalized.find((column) => keywords.some((keyword) => column.name.includes(keyword.toLocaleLowerCase())));
-  return (matched ?? normalized[0]).id;
+  return matched?.id;
 }
 
 function newId() { return crypto.randomUUID(); }
 
 function buildRules(preset: ExcelCleanerPresetId, columns: readonly PresetColumn[], language: ExcelCleanerExtraLanguage): PresetBuildResult {
+  const skippedRules: ExcelCleanerRuleType[] = [];
+  const withColumn = (type: ExcelCleanerRuleType, keywords: readonly string[], build: (columnId: string) => ExcelCleanerRule): ExcelCleanerRule[] => {
+    const columnId = findMatchingColumn(columns, keywords);
+    if (columnId === undefined) {
+      skippedRules.push(type);
+      return [];
+    }
+    return [build(columnId)];
+  };
   switch (preset) {
     case "shop-orders": {
       return {
+        skippedRules,
         pipeline: {
           version: 1,
           rules: [
             { type: "trim-whitespace", id: newId() },
             { type: "collapse-spaces", id: newId() },
-            { type: "format-phone-number", id: newId(), columnIds: [matchColumn(columns, PHONE_HEADERS)], style: "dash", recoverDroppedZero: true },
-            { type: "dedupe-by-columns", id: newId(), columnIds: [matchColumn(columns, ORDER_HEADERS)], keep: "first" },
+            ...withColumn("format-phone-number", PHONE_HEADERS, (columnId) => ({ type: "format-phone-number", id: newId(), columnIds: [columnId], style: "dash", recoverDroppedZero: true })),
+            ...withColumn("dedupe-by-columns", ORDER_HEADERS, (columnId) => ({ type: "dedupe-by-columns", id: newId(), columnIds: [columnId], keep: "first" })),
           ] satisfies ExcelCleanerRule[],
         },
       };
     }
     case "client-directory": {
       return {
+        skippedRules,
         pipeline: {
           version: 1,
           rules: [
             { type: "trim-whitespace", id: newId() },
-            { type: "format-business-number", id: newId(), columnIds: [matchColumn(columns, BUSINESS_HEADERS)], style: "dash" },
-            { type: "unify-date-format", id: newId(), columnIds: [matchColumn(columns, DATE_HEADERS)], outputFormat: "yyyy-mm-dd", inputHint: "auto" },
+            ...withColumn("format-business-number", BUSINESS_HEADERS, (columnId) => ({ type: "format-business-number", id: newId(), columnIds: [columnId], style: "dash" })),
+            ...withColumn("unify-date-format", DATE_HEADERS, (columnId) => ({ type: "unify-date-format", id: newId(), columnIds: [columnId], outputFormat: "yyyy-mm-dd", inputHint: "auto" })),
           ] satisfies ExcelCleanerRule[],
         },
       };
     }
     case "report-table": {
       return {
+        skippedRules,
         pipeline: {
           version: 1,
           rules: [
@@ -75,6 +88,7 @@ function buildRules(preset: ExcelCleanerPresetId, columns: readonly PresetColumn
       return {
         output: "csv",
         csvSafeMode: true,
+        skippedRules,
         pipeline: {
           version: 1,
           rules: [
@@ -87,17 +101,18 @@ function buildRules(preset: ExcelCleanerPresetId, columns: readonly PresetColumn
     case "kr-tax-accounting": {
       const copy = excelCleanerExtraCopy(language);
       return {
+        skippedRules,
         pipeline: {
           version: 1,
           rules: [
             { type: "trim-whitespace", id: newId() },
             { type: "collapse-spaces", id: newId() },
-            { type: "format-phone-number", id: newId(), columnIds: [matchColumn(columns, PHONE_HEADERS)], style: "dash", recoverDroppedZero: true },
-            { type: "format-business-number", id: newId(), columnIds: [matchColumn(columns, BUSINESS_HEADERS)], style: "dash", addStatusColumn: true, statusColumnName: copy.defaults.statusColumn },
-            { type: "unify-date-format", id: newId(), columnIds: [matchColumn(columns, DATE_HEADERS)], outputFormat: "yyyy-mm-dd", inputHint: "auto" },
-            { type: "normalize-company-name", id: newId(), columnIds: [matchColumn(columns, COMPANY_HEADERS)], mode: "compare-column", style: "(주)", outputName: copy.defaults.compareColumn },
-            { type: "pad-leading-zeros", id: newId(), columnIds: [matchColumn(columns, POSTAL_HEADERS)], mode: "postal5" },
-            { type: "add-korean-amount-column", id: newId(), columnId: matchColumn(columns, AMOUNT_HEADERS), style: "formal", outputColumnId: `derived:amount:${newId()}`, outputName: copy.defaults.koreanAmountColumn },
+            ...withColumn("format-phone-number", PHONE_HEADERS, (columnId) => ({ type: "format-phone-number", id: newId(), columnIds: [columnId], style: "dash", recoverDroppedZero: true })),
+            ...withColumn("format-business-number", BUSINESS_HEADERS, (columnId) => ({ type: "format-business-number", id: newId(), columnIds: [columnId], style: "dash", addStatusColumn: true, statusColumnName: copy.defaults.statusColumn })),
+            ...withColumn("unify-date-format", DATE_HEADERS, (columnId) => ({ type: "unify-date-format", id: newId(), columnIds: [columnId], outputFormat: "yyyy-mm-dd", inputHint: "auto" })),
+            ...withColumn("normalize-company-name", COMPANY_HEADERS, (columnId) => ({ type: "normalize-company-name", id: newId(), columnIds: [columnId], mode: "compare-column", style: "(주)", outputName: copy.defaults.compareColumn })),
+            ...withColumn("pad-leading-zeros", POSTAL_HEADERS, (columnId) => ({ type: "pad-leading-zeros", id: newId(), columnIds: [columnId], mode: "postal5" })),
+            ...withColumn("add-korean-amount-column", AMOUNT_HEADERS, (columnId) => ({ type: "add-korean-amount-column", id: newId(), columnId, style: "formal", outputColumnId: `derived:amount:${newId()}`, outputName: copy.defaults.koreanAmountColumn })),
           ] satisfies ExcelCleanerRule[],
         },
       };

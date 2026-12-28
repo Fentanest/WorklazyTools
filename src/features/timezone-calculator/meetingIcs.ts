@@ -15,20 +15,21 @@ export function buildMeetingIcs(
   now: Date = new Date(),
 ): string {
   if (!base.isValid) throw new RangeError("Invalid meeting start time");
-  const start = new Date(base.toMillis());
-  const end = new Date(base.plus({ minutes: durationMinutes }).toMillis());
+  const normalizedBase = base.set({ second: 0, millisecond: 0 });
+  const start = new Date(normalizedBase.toMillis());
+  const end = new Date(normalizedBase.plus({ minutes: durationMinutes }).toMillis());
   const dtStart = formatIcsUtcTimestamp(start);
   const dtEnd = formatIcsUtcTimestamp(end);
   const url = `https://worklazy.net/${language}/tools/timezone-calculator/`;
   const summary = language === "en" ? "Meeting times (WorklazyTools)" : "회의 시각 (WorklazyTools)";
   const lines = [
-    `${TIMEZONE_EXTRA_COPY[language].reference} ${cityName(baseCity, language)} ${localDateLabel(base, language)} ${timeRangeLabel(base, base.plus({ minutes: durationMinutes }), language)} UTC${base.toFormat("ZZ")}`,
+    `${TIMEZONE_EXTRA_COPY[language].reference} ${cityName(baseCity, language)} ${localDateLabel(normalizedBase, language)} ${timeRangeLabel(normalizedBase, normalizedBase.plus({ minutes: durationMinutes }), language)} UTC${normalizedBase.toFormat("ZZ")}`,
   ];
   const seen = new Set<string>();
   for (const city of [baseCity, ...cities]) {
     if (seen.has(city.id)) continue;
     seen.add(city.id);
-    const local = base.setZone(city.zone).setLocale(language);
+    const local = normalizedBase.setZone(city.zone).setLocale(language);
     if (!local.isValid) continue;
     lines.push(`${cityName(city, language)} ${localDateLabel(local, language)} ${timeRangeLabel(local, local.plus({ minutes: durationMinutes }), language)} UTC${local.toFormat("ZZ")}`);
   }
@@ -40,7 +41,7 @@ export function buildMeetingIcs(
     "PRODID:-//WorklazyTools//Timezone Calculator//EN",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
-    `UID:${dtStart}.${base.toMillis()}@worklazy.net`,
+    `UID:${dtStart}.${normalizedBase.toMillis()}@worklazy.net`,
     `DTSTAMP:${formatIcsUtcTimestamp(now)}`,
     `DTSTART:${dtStart}`,
     `DTEND:${dtEnd}`,
