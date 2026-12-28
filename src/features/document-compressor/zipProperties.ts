@@ -103,6 +103,86 @@ function countElements(xml: string, name: string): number {
   return count;
 }
 
+const LEGACY_COMMENT_PATTERN = /^xl\/comments[^/]*\.xml$/iu;
+const COMMENT_DIRECTORY_PATTERN = /^xl\/comments\/[^/]+\.xml$/iu;
+const THREADED_COMMENT_PATTERN = /^xl\/threadedComments\/[^/]+\.xml$/iu;
+
+function isLegacyCommentPart(filename: string): boolean {
+  return LEGACY_COMMENT_PATTERN.test(filename) || COMMENT_DIRECTORY_PATTERN.test(filename);
+}
+
+function normalizeCommentRef(value: string | null | undefined): string {
+  return (value ?? "").trim().toUpperCase();
+}
+
+function resolveRelationshipTarget(relsFilename: string, target: string): string {
+  const cleaned = target.replace(/\\/gu, "/");
+  if (cleaned.startsWith("/")) return cleaned.slice(1).toLowerCase();
+  const match = /^(.*)\/_rels\/[^/]+$/iu.exec(relsFilename);
+  const segments = match && match[1] ? match[1].split("/").filter(Boolean) : [];
+  for (const segment of cleaned.split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") segments.pop();
+    else segments.push(segment);
+  }
+  return segments.join("/").toLowerCase();
+}
+
+function collectThreadedRefs(entry: ArchiveEntry | undefined): Set<string> {
+  const refs = new Set<string>();
+  if (!entry) return refs;
+  const document = parseXmlStrict(decodeUtf8(entry.bytes));
+  for (const element of allElements(document)) {
+    if (localNameOf(element).toLowerCase() !== "threadedcomment") continue;
+    const ref = normalizeCommentRef(element.getAttribute("ref"));
+    if (ref) refs.add(ref);
+  }
+  return refs;
+}
+
+function linkedThreadedRefsByLegacyPart(entries: readonly ArchiveEntry[]): Map<string, Set<string>> {
+  const entriesByLowerPath = new Map(entries.map((entry) => [entry.filename.toLowerCase(), entry]));
+  const linked = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    if (!/^xl\/worksheets\/_rels\/[^/]+\.rels$/iu.test(entry.filename)) continue;
+    const document = parseXmlStrict(decodeUtf8(entry.bytes));
+    const legacyParts: string[] = [];
+    const threadedParts: string[] = [];
+    for (const element of allElements(document)) {
+      if (localNameOf(element).toLowerCase() !== "relationship") continue;
+      const target = element.getAttribute("Target");
+      if (!target) continue;
+      const resolved = resolveRelationshipTarget(entry.filename, target);
+      if (THREADED_COMMENT_PATTERN.test(resolved)) threadedParts.push(resolved);
+      else if (isLegacyCommentPart(resolved)) legacyParts.push(resolved);
+    }
+    if (!legacyParts.length || !threadedParts.length) continue;
+    const refs = new Set<string>();
+    for (const threadedPart of threadedParts) {
+      for (const ref of collectThreadedRefs(entriesByLowerPath.get(threadedPart))) refs.add(ref);
+    }
+    for (const legacyPart of legacyParts) {
+      const existing = linked.get(legacyPart) ?? new Set<string>();
+      for (const ref of refs) existing.add(ref);
+      linked.set(legacyPart, existing);
+    }
+  }
+  return linked;
+}
+
+function countLegacyComments(xml: string, linkedThreadedRefs: ReadonlySet<string>): number {
+  const document = parseXmlStrict(xml);
+  let count = 0;
+  for (const element of allElements(document)) {
+    if (localNameOf(element).toLowerCase() !== "comment") continue;
+    const ref = normalizeCommentRef(element.getAttribute("ref"));
+    if (ref && linkedThreadedRefs.has(ref)) continue;
+    if ((element.textContent ?? "").includes("[Threaded comment]")) continue;
+    count += 1;
+  }
+  return count;
+}
+
 function notesSlideHasBodyText(xml: string): boolean {
   const document = parseXmlStrict(xml);
   for (const element of allElements(document)) {
@@ -139,12 +219,16 @@ export function countHiddenInfo(entries: readonly ArchiveEntry[], format: ZipDoc
     return counts;
   }
   if (format === "xlsx") {
+    const linkedThreadedRefs = linkedThreadedRefsByLegacyPart(entries);
     for (const entry of entries) {
-      if (/^xl\/comments[^/]*\.xml$/iu.test(entry.filename) || /^xl\/comments\/[^/]+\.xml$/iu.test(entry.filename)) {
-        counts.comments += countElements(decodeUtf8(entry.bytes), "comment");
+      if (isLegacyCommentPart(entry.filename)) {
+        counts.comments += countLegacyComments(
+          decodeUtf8(entry.bytes),
+          linkedThreadedRefs.get(entry.filename.toLowerCase()) ?? new Set<string>(),
+        );
         continue;
       }
-      if (/^xl\/threadedComments\/[^/]+\.xml$/iu.test(entry.filename)) {
+      if (THREADED_COMMENT_PATTERN.test(entry.filename)) {
         counts.comments += countElements(decodeUtf8(entry.bytes), "threadedComment");
       }
     }

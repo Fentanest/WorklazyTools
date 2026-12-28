@@ -573,6 +573,82 @@ test("HWPX and DOCX extract only visible body text from fields, tracked changes 
   ]);
 });
 
+test("HWPX excludes text, breaks, tabs and equations inside tracked-change deletions", async () => {
+  const cell = (col: number, paragraphs: string) => `<hp:tc><hp:subList>${paragraphs}</hp:subList>`
+    + `<hp:cellAddr colAddr="${col}" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>`;
+  const row = `<hp:tr>`
+    + cell(0, `<hp:p><hp:run><hp:t>2,000<hp:deleteBegin Id="1" TcId="1"/>1,000<hp:deleteEnd Id="1" TcId="1" paraend="0"/></hp:t></hp:run></hp:p>`)
+    + cell(1, `<hp:p><hp:run><hp:t>송<hp:deleteBegin Id="2" TcId="1"/>정  철</hp:t></hp:run>`
+      + `<hp:run><hp:t><hp:deleteEnd Id="2" TcId="1" paraend="0"/>유철</hp:t></hp:run></hp:p>`)
+    + cell(2, `<hp:p><hp:run><hp:t>앞<hp:deleteBegin Id="3" TcId="1"/>지운줄<hp:lineBreak/>지운탭<hp:tab/>끝지움</hp:t></hp:run></hp:p>`
+      + `<hp:p><hp:run><hp:t><hp:deleteEnd Id="3" TcId="1" paraend="1"/>남김</hp:t></hp:run></hp:p>`)
+    + `</hp:tr>`;
+  const bytes = await makeHwpx(`<hp:p><hp:run>${hwpxTable(1, 3, row)}</hp:run></hp:p>`);
+  const result = await parseHwpxTables(bytes, { nestedTables: "inline", language: "ko" });
+  assert.equal(result.status, "ok");
+  const cells = cellsOf(result.tables[0]);
+  assert.equal(cells.get("0:0")?.text, "2,000");
+  assert.equal(cells.get("0:1")?.text, "송유철");
+  assert.equal(cells.get("0:2")?.text, "앞\n남김");
+});
+
+test("HWPX reports textbox tables inside table cells and nested textboxes once", async () => {
+  const textboxTable = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>글상자 표</hp:t>")}</hp:tr>`);
+  const cellContent = `<hp:t>바깥값</hp:t><hp:rect><hp:drawText><hp:subList>`
+    + `<hp:p><hp:run>${textboxTable}</hp:run></hp:p>`
+    + `</hp:subList></hp:drawText></hp:rect>`;
+  const outerTable = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, cellContent)}</hp:tr>`);
+  const cellResult = await parseHwpxTables(
+    await makeHwpx(`<hp:p><hp:run>${outerTable}</hp:run></hp:p>`),
+    { nestedTables: "inline", language: "ko" },
+  );
+  assert.equal(cellResult.status, "ok");
+  assert.equal(cellResult.tables.length, 1);
+  assert.equal(cellResult.tables[0].cells[0].text, "바깥값");
+  assert.equal(cellResult.skippedTables.filter((item) => item.reason === "textbox-table").length, 1);
+
+  const nestedShape = `<hp:p><hp:run><hp:drawText><hp:subList>`
+    + `<hp:p><hp:run><hp:rect><hp:drawText><hp:subList>`
+    + `<hp:p><hp:run>${textboxTable}</hp:run></hp:p>`
+    + `</hp:subList></hp:drawText></hp:rect></hp:run></hp:p>`
+    + `</hp:subList></hp:drawText></hp:run></hp:p>`;
+  const nestedResult = await parseHwpxTables(await makeHwpx(nestedShape), { nestedTables: "inline", language: "ko" });
+  assert.equal(nestedResult.status, "empty");
+  assert.equal(nestedResult.skippedTables.filter((item) => item.reason === "textbox-table").length, 1);
+});
+
+test("HWPX keeps equation script text in cells and drops deleted equations", async () => {
+  const equationCell = hwpxCell(
+    0,
+    0,
+    {},
+    `<hp:equation><hp:shapeComment>수식입니다.</hp:shapeComment><hp:script>&lt;=</hp:script></hp:equation><hp:t> 25°</hp:t>`,
+  );
+  const equationOnlyCell = hwpxCell(
+    0,
+    0,
+    {},
+    "<hp:equation><hp:script>{1} over {2}</hp:script></hp:equation>",
+  );
+  const deletedEquationCell = hwpxCell(
+    0,
+    0,
+    {},
+    `<hp:deleteBegin Id="5" TcId="1"/><hp:equation><hp:script>rm OLD</hp:script></hp:equation><hp:deleteEnd Id="5" TcId="1"/><hp:t>남음</hp:t>`,
+  );
+  const bytes = await makeHwpx(
+    `<hp:p><hp:run>${hwpxTable(1, 1, `<hp:tr>${equationCell}</hp:tr>`)}</hp:run></hp:p>`
+    + `<hp:p><hp:run>${hwpxTable(1, 1, `<hp:tr>${equationOnlyCell}</hp:tr>`)}</hp:run></hp:p>`
+    + `<hp:p><hp:run>${hwpxTable(1, 1, `<hp:tr>${deletedEquationCell}</hp:tr>`)}</hp:run></hp:p>`,
+  );
+  const result = await parseHwpxTables(bytes, { nestedTables: "inline", language: "ko" });
+  assert.equal(result.status, "ok");
+  assert.equal(result.tables.length, 3);
+  assert.equal(result.tables[0].cells[0].text, "<= 25°");
+  assert.equal(result.tables[1].cells[0].text, "{1} over {2}");
+  assert.equal(result.tables[2].cells[0].text, "남음");
+});
+
 test("HWPX separate nested tables preserves inner tables inside empty outer frames", async () => {
   const inner = hwpxTable(2, 2, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>안쪽A</hp:t>")}${hwpxCell(0, 1, {}, "<hp:t>안쪽B</hp:t>")}</hp:tr>`
     + `<hp:tr>${hwpxCell(1, 0, {}, "<hp:t>안쪽C</hp:t>")}${hwpxCell(1, 1, {}, "<hp:t>99</hp:t>")}</hp:tr>`);
