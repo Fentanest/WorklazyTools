@@ -324,7 +324,6 @@ export function calculateTenure(
   let duration: TenureDuration;
   const singleSnap = validParsed.length === 1
     && activeRows.length === 1
-    && includeEnd
     && durationMode !== "fixed-30"
     && validParsed[0].rateBp === 10_000
     && validParsed[0].exclusions.length === 0;

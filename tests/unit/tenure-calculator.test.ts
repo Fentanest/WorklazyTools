@@ -142,6 +142,24 @@ test("remainder options and includeEnd switch follow arithmetic choices", () => 
   assert.deepEqual(exclusive.duration, { years: 0, months: 0, days: 9 });
 });
 
+test("single continuous rows with includeEnd off keep calendar snap boundaries", () => {
+  const fullYear = calculateTenure([{ start: "2025-01-01", end: "2025-12-31" }], { includeEnd: false });
+  assert.equal(fullYear.recognizedDays, 364);
+  assert.deepEqual(fullYear.duration, { years: 0, months: 11, days: 30 });
+
+  const month = calculateTenure([{ start: "2026-01-01", end: "2026-01-31" }], { includeEnd: false });
+  assert.equal(month.recognizedDays, 30);
+  assert.deepEqual(month.duration, { years: 0, months: 0, days: 30 });
+
+  const year = calculateTenure([{ start: "2025-01-01", end: "2026-01-01" }], { includeEnd: false });
+  assert.equal(year.recognizedDays, 365);
+  assert.deepEqual(year.duration, { years: 1, months: 0, days: 0 });
+
+  const sameDay = calculateTenure([{ start: "2025-01-01", end: "2025-01-01" }], { includeEnd: false });
+  assert.equal(sameDay.recognizedDays, 0);
+  assert.deepEqual(sameDay.duration, { years: 0, months: 0, days: 0 });
+});
+
 test("invalid rows keep row-level error codes while valid rows still calculate", () => {
   const result = calculateTenure([
     { start: "2026-01-01", end: "2026-01-10" },

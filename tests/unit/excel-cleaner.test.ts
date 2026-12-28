@@ -653,12 +653,22 @@ test("numeric eight-digit dates parse as YYYYMMDD while invalid and extreme seri
   assert.equal(validResult.errors.length, 0);
   assert.equal((validSheet.rows[0].cells["column:1"].value as Date).toISOString(), "2026-12-25T00:00:00.000Z");
 
-  const invalid = [20260230, -5, 99999999];
+  const invalid = [202612, 0, 20260230, -5, 99999999];
   const invalidSheet = model(invalid.map((value) => [value]));
   const invalidResult = runExcelCleanerPipeline([invalidSheet], pipeline([{ ...numericRule, id: rid(116) }]));
   assert.equal(invalidResult.summary.conversionFailures, invalid.length);
   assert.equal(invalidResult.errors.filter((item) => item.reason === "CONVERSION_FAILED").length, invalid.length);
   assert.deepEqual(invalidSheet.rows.map((row) => row.cells["column:1"].value), invalid);
+
+  const serial1900Sheet = model([[45351]]);
+  const serial1900Result = runExcelCleanerPipeline([serial1900Sheet], pipeline([{ ...numericRule, id: rid(117) }]));
+  assert.equal(serial1900Result.summary.conversionFailures, 0);
+  assert.equal((serial1900Sheet.rows[0].cells["column:1"].value as Date).toISOString(), "2024-02-29T00:00:00.000Z");
+
+  const serial1904Sheet = model([[43889]]);
+  const serial1904Result = runExcelCleanerPipeline([serial1904Sheet], pipeline([{ ...numericRule, id: rid(118) }]), { date1904: true });
+  assert.equal(serial1904Result.summary.conversionFailures, 0);
+  assert.equal((serial1904Sheet.rows[0].cells["column:1"].value as Date).toISOString(), "2024-02-29T00:00:00.000Z");
 });
 
 test("kr-tax-accounting preset skips rules with no matching column and leaves the No column untouched", () => {

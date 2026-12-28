@@ -503,8 +503,8 @@ function parseDate(value: SpreadsheetScalar, hint: "auto" | "serial" | "text", d
       return parseDateText(String(value));
     }
     if (hint === "text") return undefined;
-    const maxSerial = date1904 ? 2_957_004 : 2_958_466;
-    if (value < 0 || value >= maxSerial) return undefined;
+    const maxSerial = date1904 ? 108_113 : 109_575;
+    if (value < 1 || value >= maxSerial) return undefined;
     const epoch = date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
     const result = new Date(epoch + value * 86_400_000);
     return Number.isNaN(result.getTime()) ? undefined : result;
