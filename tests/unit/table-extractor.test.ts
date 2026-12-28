@@ -104,6 +104,20 @@ test("HWPX extraction restores merged cell coordinates and preceding paragraph t
   assert.equal(cells.get("2:1")?.text, "끝");
 });
 
+test("HWPX uses the paragraph title text when the table precedes it in the same paragraph", async () => {
+  const twoCellRow = (left: string, right: string) => `<hp:tr>${hwpxCell(0, 0, {}, `<hp:t>${left}</hp:t>`)}${hwpxCell(0, 1, {}, `<hp:t>${right}</hp:t>`)}</hp:tr>`;
+  const bytes = await makeHwpx(
+    hwpxParagraph("인증기관 지정기준")
+      + `<hp:p><hp:run>${hwpxTable(1, 2, twoCellRow("조직", "인력"))}</hp:run><hp:run><hp:t>1. 조직 및 인력</hp:t></hp:run></hp:p>`
+      + `<hp:p><hp:run>${hwpxTable(1, 2, twoCellRow("사무실", "검정실"))}</hp:run><hp:run><hp:t>2. 시설</hp:t></hp:run></hp:p>`,
+  );
+  const result = await parseHwpxTables(bytes, { nestedTables: "inline", language: "ko" });
+  assert.equal(result.status, "ok");
+  assert.equal(result.tables.length, 2);
+  assert.equal(result.tables[0].title, "1. 조직 및 인력");
+  assert.equal(result.tables[1].title, "2. 시설");
+});
+
 test("HWPX nested tables flatten inline by default and split into separate tables on request", async () => {
   const inner = hwpxTable(2, 2, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>안쪽A</hp:t>")}${hwpxCell(0, 1, {}, "<hp:t>안쪽B</hp:t>")}</hp:tr>`
     + `<hp:tr>${hwpxCell(1, 0, {}, "<hp:t>안쪽C</hp:t>")}${hwpxCell(1, 1, {}, "<hp:t>99</hp:t>")}</hp:tr>`);

@@ -406,11 +406,15 @@ function processSection(
       continue;
     }
     if (name === "p") {
-      for (const piece of paragraphPieces(child, deleteState, acc)) {
-        if (piece.kind === "text") {
-          if (piece.text) state.lastParagraphText = piece.text;
-          continue;
-        }
+      const pieces = paragraphPieces(child, deleteState, acc);
+      const textParts: string[] = [];
+      for (const piece of pieces) {
+        if (piece.kind === "text") textParts.push(piece.text);
+      }
+      const text = normalizeExtractedText(textParts.join("\n"));
+      if (text) state.lastParagraphText = text;
+      for (const piece of pieces) {
+        if (piece.kind !== "table") continue;
         const title = state.lastParagraphText || defaultTableTitle(state.tableNumber + 1, options.language);
         state.lastParagraphText = "";
         processTable(piece.element, title);
