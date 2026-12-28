@@ -131,14 +131,6 @@ function hasDescendant(root: XmlNode, names: ReadonlySet<string>): boolean {
   return found;
 }
 
-function paragraphText(paragraph: XmlElement, deleteState: DeleteState): string {
-  const parts: string[] = [];
-  for (const piece of paragraphPieces(paragraph, deleteState)) {
-    if (piece.kind === "text") parts.push(piece.text);
-  }
-  return normalizeExtractedText(parts.join("\n"));
-}
-
 function tableAddress(cell: XmlElement, rowIndex: number, fallbackColumn: number) {
   const address = firstChildElement(cell, "celladdr");
   const span = firstChildElement(cell, "cellspan");
@@ -238,12 +230,14 @@ function paragraphPieces(
       return true;
     }
     if (HWPX_SHAPE_ELEMENTS.has(name)) {
-      if (acc) recordTextboxTables(element, acc);
+      if (acc && deleteState.deleteDepth === 0) recordTextboxTables(element, acc);
       return true;
     }
     if (allowTable && name === "tbl") {
-      flush();
-      pieces.push({ kind: "table", element });
+      if (deleteState.deleteDepth === 0) {
+        flush();
+        pieces.push({ kind: "table", element });
+      }
       return true;
     }
     return false;
@@ -383,30 +377,6 @@ function recordTextboxTables(element: XmlElement, acc: ExtractionAccumulator): v
   visit(element);
 }
 
-function findBodyTables(paragraph: XmlElement, acc: ExtractionAccumulator): XmlElement[] {
-  const tables: XmlElement[] = [];
-  const visitRun = (node: XmlNode) => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType !== 1) continue;
-      const element = child as XmlElement;
-      const name = localNameOf(element);
-      if (name === "tbl") {
-        tables.push(element);
-        continue;
-      }
-      if (HWPX_SHAPE_ELEMENTS.has(name)) recordTextboxTables(element, acc);
-    }
-  };
-  for (let child = paragraph.firstChild; child; child = child.nextSibling) {
-    if (child.nodeType !== 1) continue;
-    const element = child as XmlElement;
-    const name = localNameOf(element);
-    if (name === "run") visitRun(element);
-    else if (HWPX_SHAPE_ELEMENTS.has(name)) recordTextboxTables(element, acc);
-  }
-  return tables;
-}
-
 function addTable(outcome: TableReadOutcome, acc: ExtractionAccumulator): void {
   if (outcome.table) acc.add(outcome.table);
   for (const nested of outcome.nested) acc.add(nested);
@@ -427,18 +397,27 @@ function processSection(
   };
   for (const child of childElements(root)) {
     const name = localNameOf(child);
+    if (name === "deletebegin") {
+      deleteState.deleteDepth += 1;
+      continue;
+    }
+    if (name === "deleteend") {
+      deleteState.deleteDepth = Math.max(0, deleteState.deleteDepth - 1);
+      continue;
+    }
     if (name === "p") {
-      const text = paragraphText(child, deleteState);
-      if (text) state.lastParagraphText = text;
-      const tables = findBodyTables(child, acc);
-      for (const table of tables) {
+      for (const piece of paragraphPieces(child, deleteState, acc)) {
+        if (piece.kind === "text") {
+          if (piece.text) state.lastParagraphText = piece.text;
+          continue;
+        }
         const title = state.lastParagraphText || defaultTableTitle(state.tableNumber + 1, options.language);
         state.lastParagraphText = "";
-        processTable(table, title);
+        processTable(piece.element, title);
       }
       continue;
     }
-    if (name === "tbl") {
+    if (name === "tbl" && deleteState.deleteDepth === 0) {
       const title = state.lastParagraphText || defaultTableTitle(state.tableNumber + 1, options.language);
       state.lastParagraphText = "";
       processTable(child, title);
