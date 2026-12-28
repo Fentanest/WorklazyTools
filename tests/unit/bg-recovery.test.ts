@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { IOS_PRODUCT_RUN_KEY, ProductRecoveryMarker } from '../../src/features/image-studio/bgRemoval/recovery.ts';
+import { manifest } from '../../src/features/image-studio/bgRemoval/assets.ts';
 import { BackgroundRemovalController } from '../../src/features/image-studio/bgRemoval/controller.ts';
-
-const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 
 function storage() {
   const values = new Map<string, string>();
@@ -87,40 +85,55 @@ for (const mode of ['risk-cancel', 'consent-cancel', 'consent-error', 'cancel-pe
 });
 
 test('controller marker lifecycle: iOS product normal completion clears the flag', async () => {
-  await environment(ios, async store => {
-    let markerDuringConsent = false;
-    let markerDuringWorker = false;
-    const worker: { onmessage: ((event: MessageEvent) => void) | null; onerror: (() => void) | null; postMessage(request: { runId: number }): void; terminate(): void } = {
-      onmessage: null,
-      onerror: null,
-      postMessage(request) {
-        markerDuringWorker = store.getItem(IOS_PRODUCT_RUN_KEY) === '1';
-        setTimeout(() => worker.onmessage?.({ data: { type: 'result', runId: request.runId, blob: new Blob(['result']) } } as MessageEvent), 0);
-      },
-      terminate() {},
-    };
-    const controller = new BackgroundRemovalController({ baseUrl: 'https://local.test/', cacheStorage: null,
-      productSupported: async () => true,
-      confirmProductRisk: () => true,
-      confirm: () => {
-        markerDuringConsent = store.getItem(IOS_PRODUCT_RUN_KEY) === '1';
-        return true;
-      },
-      fetcher: (async input => {
-        const relativePath = new URL(String(input)).pathname.replace(/^\//, '');
-        return new Response(await readFile(path.join(repositoryRoot, 'dist', relativePath)));
-      }) as typeof fetch,
-      workerFactory: () => worker as unknown as Worker,
+  const model = manifest.models.find(item => item.id === 'product')!;
+  const runtime = manifest.runtimes.find(item => item.id === model.runtime)!;
+  const modelBytes = new Uint8Array([1, 2, 3, 4]);
+  const runtimeBytes = new Uint8Array([5, 6, 7, 8]);
+  const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+  const originalModel = { bytes: model.bytes, sha256: model.sha256 };
+  const originalRuntime = { bytes: runtime.bytes, sha256: runtime.sha256 };
+  model.bytes = modelBytes.byteLength;
+  model.sha256 = sha256(modelBytes);
+  runtime.bytes = runtimeBytes.byteLength;
+  runtime.sha256 = sha256(runtimeBytes);
+  try {
+    await environment(ios, async store => {
+      let markerDuringConsent = false;
+      let markerDuringWorker = false;
+      const worker: { onmessage: ((event: MessageEvent) => void) | null; onerror: (() => void) | null; postMessage(request: { runId: number }): void; terminate(): void } = {
+        onmessage: null,
+        onerror: null,
+        postMessage(request) {
+          markerDuringWorker = store.getItem(IOS_PRODUCT_RUN_KEY) === '1';
+          setTimeout(() => worker.onmessage?.({ data: { type: 'result', runId: request.runId, blob: new Blob(['result']) } } as MessageEvent), 0);
+        },
+        terminate() {},
+      };
+      const controller = new BackgroundRemovalController({ baseUrl: 'https://local.test/', cacheStorage: null,
+        productSupported: async () => true,
+        confirmProductRisk: () => true,
+        confirm: () => {
+          markerDuringConsent = store.getItem(IOS_PRODUCT_RUN_KEY) === '1';
+          return true;
+        },
+        fetcher: (async input => new Response(String(input).endsWith(model.url) ? modelBytes : runtimeBytes)) as typeof fetch,
+        workerFactory: () => worker as unknown as Worker,
+      });
+      try {
+        const result = await controller.removeBackground(new Blob(['input']), { mode: 'product' });
+        assert.ok(result instanceof Blob);
+        assert.equal(markerDuringConsent, true, 'flag is set while the product run is active');
+        assert.equal(markerDuringWorker, true, 'flag stays set while the worker runs');
+        assert.equal(store.getItem(IOS_PRODUCT_RUN_KEY), null, 'normal completion removes the flag');
+        assert.equal(new ProductRecoveryMarker(() => store).hasInterrupted(), false);
+      } finally {
+        controller.dispose();
+      }
     });
-    try {
-      const result = await controller.removeBackground(new Blob(['input']), { mode: 'product' });
-      assert.ok(result instanceof Blob);
-      assert.equal(markerDuringConsent, true, 'flag is set while the product run is active');
-      assert.equal(markerDuringWorker, true, 'flag stays set while the worker runs');
-      assert.equal(store.getItem(IOS_PRODUCT_RUN_KEY), null, 'normal completion removes the flag');
-      assert.equal(new ProductRecoveryMarker(() => store).hasInterrupted(), false);
-    } finally {
-      controller.dispose();
-    }
-  });
+  } finally {
+    model.bytes = originalModel.bytes;
+    model.sha256 = originalModel.sha256;
+    runtime.bytes = originalRuntime.bytes;
+    runtime.sha256 = originalRuntime.sha256;
+  }
 });
