@@ -16,11 +16,11 @@ import { extractHwpTables } from "../../src/features/table-extractor/hwpTablePar
 import { parseHwpxTables } from "../../src/features/table-extractor/hwpxTableParser.ts";
 import { buildXlsxBuffer, sanitizeSheetName } from "../../src/features/table-extractor/tableExport.ts";
 import { buildCsv, buildSelectedTsv, buildTsv, transformCellText, transformTable } from "../../src/features/table-extractor/tableTransform.ts";
-import type { ExtractedTable, TableCell } from "../../src/features/table-extractor/types.ts";
+import type { ExtractedTable, TableCell, TableExportLayout, TableMergeMode } from "../../src/features/table-extractor/types.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HWPX_NS = 'xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section"';
-const WORD_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+const WORD_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
 
 const wasm = readFileSync(path.join(ROOT, "node_modules/@rhwp/core/rhwp_bg.wasm"));
 await initRhwp({ module_or_path: wasm });
@@ -85,7 +85,7 @@ function cellsOf(table: ExtractedTable): Map<string, TableCell> {
 
 test("HWPX extraction restores merged cell coordinates and preceding paragraph title", async () => {
   const rows = `<hp:tr>${hwpxCell(0, 0, { colSpan: 2 }, "<hp:t>항목</hp:t>")}${hwpxCell(0, 2, {}, "<hp:t>값</hp:t>")}</hp:tr>`
-    + `<hp:tr>${hwpxCell(1, 0, { rowSpan: 2 }, "<hp:t>첫줄</hp:t><hp:lineBreak/><hp:t>둘째줄</hp:t>")}${hwpxCell(1, 1, {}, "<hp:t>가운데</hp:t>")}${hwpxCell(1, 2, {}, "<hp:t>42</hp:t>")}</hp:tr>`
+    + `<hp:tr>${hwpxCell(1, 0, { rowSpan: 2 }, "<hp:t>첫줄<hp:lineBreak/>둘째줄</hp:t>")}${hwpxCell(1, 1, {}, "<hp:t>가운데</hp:t>")}${hwpxCell(1, 2, {}, "<hp:t>42</hp:t>")}</hp:tr>`
     + `<hp:tr>${hwpxCell(2, 1, {}, "<hp:t>끝</hp:t>")}${hwpxCell(2, 2, {}, "<hp:t>값2</hp:t>")}</hp:tr>`;
   const bytes = await makeHwpx(hwpxParagraph("2026년 매출 요약")
     + `<hp:p><hp:run>${hwpxTable(3, 3, rows)}</hp:run></hp:p>`);
@@ -182,6 +182,28 @@ test("HWPX and DOCX report tables they cannot import instead of dropping them si
   const docxResult = await parseDocxTables(docxTextbox, { nestedTables: "inline", language: "ko" });
   assert.equal(docxResult.status, "empty");
   assert.ok(docxResult.skippedTables.some((item) => item.reason === "textbox-table"));
+});
+
+test("HWPX reports textbox tables nested inside shape elements without importing them as body tables", async () => {
+  const textboxTable = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>글상자 표</hp:t>")}</hp:tr>`);
+  const shapeParagraph = `<hp:p><hp:run><hp:rect><hp:drawText><hp:subList>`
+    + `<hp:p><hp:run>${textboxTable}</hp:run></hp:p>`
+    + `</hp:subList></hp:drawText></hp:rect></hp:run></hp:p>`;
+  const bodyTable = hwpxTable(1, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>본문 표</hp:t>")}</hp:tr>`);
+
+  const shapeOnly = await parseHwpxTables(await makeHwpx(shapeParagraph), { nestedTables: "inline", language: "ko" });
+  assert.equal(shapeOnly.status, "empty");
+  assert.equal(shapeOnly.tables.length, 0);
+  assert.ok(shapeOnly.skippedTables.some((item) => item.reason === "textbox-table" && item.detail === "textbox"));
+
+  const withBody = await parseHwpxTables(
+    await makeHwpx(shapeParagraph + `<hp:p><hp:run>${bodyTable}</hp:run></hp:p>`),
+    { nestedTables: "inline", language: "ko" },
+  );
+  assert.equal(withBody.status, "ok");
+  assert.equal(withBody.tables.length, 1);
+  assert.equal(withBody.tables[0].cells[0].text, "본문 표");
+  assert.ok(withBody.skippedTables.some((item) => item.reason === "textbox-table" && item.detail === "textbox"));
 });
 
 test("DOCX extraction restores gridSpan and vMerge spans with the preceding paragraph title", async () => {
@@ -493,4 +515,153 @@ test("primary table extraction worker and its imported modules never reference @
   const hwpWorker = readFileSync(path.join(ROOT, "src/features/table-extractor/tableHwp.worker.ts"), "utf8");
   assert.ok(hwpWorker.includes("createRhwpInitializer"));
   assert.ok(hwpWorker.includes("document?.free()"));
+});
+
+test("HWPX reads line breaks, tabs and spacing inside hp:t in Hancom structure", async () => {
+  const rows = `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>서울시 중구<hp:lineBreak/>세종대로 110</hp:t>")}`
+    + `${hwpxCell(0, 1, {}, "<hp:t>성명<hp:tab/>홍길동</hp:t>")}</hp:tr>`
+    + `<hp:tr>${hwpxCell(1, 0, {}, "<hp:t>가<hp:nbSpace/>나<hp:fwSpace/>다<hp:hyphen/>라<hp:titleMark/>마</hp:t>")}`
+    + `${hwpxCell(1, 1, {}, "<hp:lineBreak/><hp:tab/>")}</hp:tr>`;
+  const bytes = await makeHwpx(hwpxParagraph("주소") + `<hp:p><hp:run>${hwpxTable(2, 2, rows)}</hp:run></hp:p>`);
+  const result = await parseHwpxTables(bytes, { nestedTables: "inline", language: "ko" });
+  assert.equal(result.status, "ok");
+  const cells = cellsOf(result.tables[0]);
+  assert.equal(cells.get("0:0")?.text, "서울시 중구\n세종대로 110");
+  assert.equal(cells.get("0:1")?.text, "성명\t홍길동");
+  assert.equal(cells.get("1:0")?.text, "가 나\u3000다-라마");
+});
+
+test("HWPX and DOCX extract only visible body text from fields, tracked changes and drawings", async () => {
+  const clickHere = `<hp:ctrl><hp:fieldBegin type="CLICK_HERE"><hp:parameters>`
+    + `<hp:stringParam name="Direction">9Clickhere:set:45:Direction:wstring:6:성명</hp:stringParam>`
+    + `</hp:parameters></hp:fieldBegin></hp:ctrl>`;
+  const hwpxBody = hwpxParagraph("신상 정보")
+    + `<hp:p><hp:linesegarray><hp:lineseg text="무시"/></hp:linesegarray>`
+    + `<hp:run>${clickHere}</hp:run><hp:run><hp:t>홍길동</hp:t></hp:run><hp:run><hp:ctrl><hp:fieldEnd/></hp:ctrl></hp:run></hp:p>`
+    + `<hp:p><hp:run>${clickHere}<hp:t>김영희</hp:t></hp:run></hp:p>`
+    + `<hp:p><hp:run>${hwpxTable(2, 1, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>홍길동</hp:t>")}</hp:tr>`
+      + `<hp:tr>${hwpxCell(1, 0, {}, "<hp:t>김영희</hp:t>")}</hp:tr>`)}</hp:run></hp:p>`;
+  const hwpxResult = await parseHwpxTables(await makeHwpx(hwpxBody), { nestedTables: "inline", language: "ko" });
+  assert.equal(hwpxResult.status, "ok");
+  assert.deepEqual(hwpxResult.tables[0].cells.map((cell) => cell.text), ["홍길동", "김영희"]);
+
+  const sumField = `<w:r><w:fldChar w:fldCharType="begin"/></w:r>`
+    + `<w:r><w:instrText xml:space="preserve"> =SUM(ABOVE) \\# "#,##0" </w:instrText></w:r>`
+    + `<w:r><w:fldChar w:fldCharType="separate"/></w:r>`
+    + `<w:r><w:t>12,300,000</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const linkField = `<w:r><w:fldChar w:fldCharType="begin"/></w:r>`
+    + `<w:r><w:instrText xml:space="preserve"> HYPERLINK "mailto:kim@example.com" </w:instrText></w:r>`
+    + `<w:r><w:fldChar w:fldCharType="separate"/></w:r>`
+    + `<w:r><w:t>kim@example.com</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const trackedChange = `<w:del><w:r><w:delText>1,000</w:delText></w:r></w:del>`
+    + `<w:ins><w:r><w:t>2,000</w:t></w:r></w:ins>`;
+  const floatingDrawing = `<w:r><w:drawing><wp:anchor><wp:positionH><wp:posOffset>127000</wp:posOffset></wp:positionH>`
+    + `<wp:positionV><wp:posOffset>-25400</wp:posOffset></wp:positionV></wp:anchor></w:drawing></w:r>`
+    + `<w:r><w:t>홍길동 (인)</w:t></w:r>`;
+  const docxRows = wRow([sumField, linkField, trackedChange, floatingDrawing]
+    .map((content) => `<w:tc><w:p>${content}</w:p></w:tc>`).join(""));
+  const docxResult = await parseDocxTables(
+    await makeDocx(`<w:tbl><w:tblGrid><w:gridCol w:w="100"/><w:gridCol w:w="100"/><w:gridCol w:w="100"/><w:gridCol w:w="100"/></w:tblGrid>${docxRows}</w:tbl>`),
+    { nestedTables: "inline", language: "ko" },
+  );
+  assert.equal(docxResult.status, "ok");
+  assert.deepEqual(docxResult.tables[0].cells.map((cell) => cell.text), [
+    "12,300,000",
+    "kim@example.com",
+    "2,000",
+    "홍길동 (인)",
+  ]);
+});
+
+test("HWPX separate nested tables preserves inner tables inside empty outer frames", async () => {
+  const inner = hwpxTable(2, 2, `<hp:tr>${hwpxCell(0, 0, {}, "<hp:t>안쪽A</hp:t>")}${hwpxCell(0, 1, {}, "<hp:t>안쪽B</hp:t>")}</hp:tr>`
+    + `<hp:tr>${hwpxCell(1, 0, {}, "<hp:t>안쪽C</hp:t>")}${hwpxCell(1, 1, {}, "<hp:t>99</hp:t>")}</hp:tr>`);
+  const frameCell = (content: string) => `<hp:tc><hp:subList><hp:p><hp:run>${content}</hp:run></hp:p></hp:subList>`
+    + `<hp:cellAddr colAddr="0" rowAddr="0"/><hp:cellSpan colSpan="1" rowSpan="1"/></hp:tc>`;
+  const middleFrame = hwpxTable(1, 1, `<hp:tr>${frameCell(inner)}</hp:tr>`);
+  const outerFrame = hwpxTable(1, 1, `<hp:tr>${frameCell(middleFrame)}</hp:tr>`);
+  const bytes = await makeHwpx(hwpxParagraph("틀 표 제목") + `<hp:p><hp:run>${outerFrame}</hp:run></hp:p>`);
+
+  const separate = await parseHwpxTables(bytes, { nestedTables: "separate", language: "ko" });
+  assert.equal(separate.status, "ok");
+  assert.equal(separate.tables.length, 1);
+  assert.equal(separate.skippedTables.length, 0);
+  assert.equal(separate.tables[0].rowCount, 2);
+  assert.equal(separate.tables[0].colCount, 2);
+  assert.equal(cellsOf(separate.tables[0]).get("0:0")?.text, "안쪽A");
+  assert.equal(cellsOf(separate.tables[0]).get("1:1")?.text, "99");
+
+  const inline = await parseHwpxTables(bytes, { nestedTables: "inline", language: "ko" });
+  assert.equal(inline.status, "ok");
+  assert.equal(inline.tables.length, 1);
+  assert.equal(inline.tables[0].cells[0].text, "안쪽A | 안쪽B 안쪽C | 99");
+});
+
+test("XLSX export survives trailing quotes, surrogate pairs and reserved sheet names", async () => {
+  const namedTable = (title: string): ExtractedTable => ({
+    title,
+    rowCount: 1,
+    colCount: 1,
+    cells: [{ row: 0, col: 0, rowSpan: 1, colSpan: 1, text: "값" }],
+  });
+  const options: { layout: TableExportLayout; mergeMode: TableMergeMode; convertNumbers: boolean } = {
+    layout: "multi-sheet",
+    mergeMode: "preserve",
+    convertNumbers: false,
+  };
+  const loadNames = async (tables: ExtractedTable[]): Promise<string[]> => {
+    const buffer = await buildXlsxBuffer(tables, options);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    return workbook.worksheets.map((sheet) => sheet.name);
+  };
+
+  const quoteNames = await loadNames([namedTable("A".repeat(30) + "'끝")]);
+  assert.equal(quoteNames.length, 1);
+  assert.equal(quoteNames[0], "A".repeat(30));
+
+  const surrogatePrefix = "A".repeat(27) + "\u{F03C5}😀";
+  const surrogateNames = await loadNames([namedTable(surrogatePrefix + "1"), namedTable(surrogatePrefix + "2")]);
+  assert.equal(surrogateNames.length, 2);
+  for (const name of surrogateNames) {
+    assert.ok(name.length <= 31, name);
+    assert.equal(name.endsWith("'"), false);
+    assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(name), false);
+  }
+  assert.ok(surrogateNames[1].endsWith("_2"));
+
+  const historyNames = await loadNames([namedTable("History"), namedTable("history")]);
+  assert.equal(historyNames.length, 2);
+  assert.equal(historyNames.every((name) => !/^history$/i.test(name)), true);
+  assert.equal(new Set(historyNames.map((name) => name.toLowerCase())).size, 2);
+});
+
+test("HWP textbox tables are reported as skipped instead of silent empty output", () => {
+  const fixtureBase64 = readFileSync(
+    path.join(ROOT, "tests/fixtures/document-compare/hwp-textbox-table-before.hwp.b64"),
+    "utf8",
+  ).replace(/\s+/g, "");
+  const document = new HwpDocument(Uint8Array.from(atob(fixtureBase64), (char) => char.charCodeAt(0)));
+  let result: ReturnType<typeof extractHwpTables>;
+  try {
+    result = extractHwpTables(document, { nestedTables: "inline", language: "ko" });
+  } finally {
+    document.free();
+  }
+  assert.equal(result.status, "empty");
+  assert.ok(result.skippedTables.filter((item) => item.reason === "textbox-table").length >= 1);
+});
+
+test("year-month strings and long integers stay text when number conversion is on", () => {
+  for (const text of ["2026.10", "2025.01", "1234567890123456", "9007199254740993"]) {
+    const converted = transformCellText(text, true, true);
+    assert.equal(converted.isText, true, text);
+    assert.equal(converted.value, text, text);
+    assert.equal(converted.numFmt, "@", text);
+  }
+  for (const [text, expected] of [["12.50", 12.5], ["1,234,567", 1234567], ["-42.5", -42.5]] as const) {
+    const converted = transformCellText(text, true, true);
+    assert.equal(converted.isText, false, text);
+    assert.equal(converted.value, expected, text);
+  }
 });

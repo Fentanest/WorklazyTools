@@ -20,25 +20,42 @@ const MAX_SHEET_NAME_LENGTH = 31;
 const SHEET_NAME_FORBIDDEN = /[\[\]:*?/\\]/g;
 const SHEET_NAME_CONTROL = /[\u0000-\u001f\u007f]/g;
 
-function truncateSheetName(value: string, length: number): string {
-  return Array.from(value).slice(0, Math.max(0, length)).join("");
+function truncateUtf16(value: string, maxUnits: number): string {
+  const limit = Math.max(0, maxUnits);
+  if (value.length <= limit) return value;
+  const lastUnit = value.charCodeAt(limit - 1);
+  const cut = limit >= 1 && lastUnit >= 0xd800 && lastUnit <= 0xdbff ? limit - 1 : limit;
+  return value.slice(0, cut);
+}
+
+function cleanEdgeQuotes(value: string): string {
+  return value.trim().replace(/^'+|'+$/g, "").trim();
+}
+
+function isReservedSheetName(value: string): boolean {
+  return /^history$/i.test(value);
 }
 
 export function sanitizeSheetName(rawName: string, used: Set<string>, fallback = "Sheet"): string {
-  let base = String(rawName ?? "")
-    .replace(SHEET_NAME_FORBIDDEN, " ")
-    .replace(SHEET_NAME_CONTROL, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^'+|'+$/g, "");
-  if (!base) base = fallback;
-  let candidate = truncateSheetName(base, MAX_SHEET_NAME_LENGTH) || fallback;
+  const cleaned = cleanEdgeQuotes(truncateUtf16(
+    String(rawName ?? "")
+      .replace(SHEET_NAME_FORBIDDEN, " ")
+      .replace(SHEET_NAME_CONTROL, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+    MAX_SHEET_NAME_LENGTH,
+  ));
+  const safeBase = !cleaned
+    ? (isReservedSheetName(fallback) ? "Sheet" : fallback)
+    : (isReservedSheetName(cleaned) ? `${cleaned}_1` : cleaned);
+  let candidate = cleanEdgeQuotes(truncateUtf16(safeBase, MAX_SHEET_NAME_LENGTH)) || "Sheet";
   let sequence = 1;
   while (used.has(candidate.toLocaleLowerCase("en-US"))) {
     sequence += 1;
     const suffix = `_${sequence}`;
-    const trimmedBase = truncateSheetName(base, MAX_SHEET_NAME_LENGTH - suffix.length) || fallback;
-    candidate = `${trimmedBase}${suffix}`;
+    const trimmedBase = cleanEdgeQuotes(truncateUtf16(safeBase, MAX_SHEET_NAME_LENGTH - suffix.length));
+    const next = isReservedSheetName(trimmedBase) ? `${trimmedBase}_1${suffix}` : `${trimmedBase}${suffix}`;
+    candidate = cleanEdgeQuotes(truncateUtf16(next, MAX_SHEET_NAME_LENGTH)) || suffix;
   }
   used.add(candidate.toLocaleLowerCase("en-US"));
   return candidate;

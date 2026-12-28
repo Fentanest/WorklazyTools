@@ -7,6 +7,7 @@ import type {
 } from "./types.ts";
 
 const DATE_PATTERN = /^(?:\d{4}|\d{2})[./-]\d{1,2}[./-]\d{1,2}$/;
+const YEAR_MONTH_PATTERN = /^(?:19|20|21)\d{2}\.(?:0[1-9]|1[0-2])$/;
 const PLAIN_NUMBER_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 const COMMA_NUMBER_PATTERN = /^(?:0|[1-9]\d{0,2})(?:,\d{3})+(?:\.\d+)?$/;
 const ACCOUNTING_PATTERN = /^\((\d{1,3}(?:,\d{3})*|\d+)\)$/;
@@ -24,12 +25,19 @@ function isNumericLike(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   if (DATE_PATTERN.test(trimmed)) return false;
+  if (YEAR_MONTH_PATTERN.test(trimmed)) return false;
   if (hasProtectedLeadingZero(trimmed)) return false;
   if (HYPHEN_NUMBER_PATTERN.test(trimmed)) return false;
   return PLAIN_NUMBER_PATTERN.test(trimmed)
     || COMMA_NUMBER_PATTERN.test(trimmed)
     || ACCOUNTING_PATTERN.test(trimmed)
     || PERCENT_PATTERN.test(trimmed);
+}
+
+function hasSafeNumericPrecision(numericText: string, numericValue: number): boolean {
+  const digitCount = numericText.replace(/[^0-9]/g, "").length;
+  if (digitCount >= 16) return false;
+  return numericText.includes(".") || Number.isSafeInteger(numericValue);
 }
 
 function columnMajorityNumeric(table: ExtractedTable): boolean[] {
@@ -69,31 +77,38 @@ export function transformCellText(
   if (FORMULA_START_PATTERN.test(trimmed)) {
     if (convertNumbers && SAFE_NEGATIVE_NUMBER_PATTERN.test(trimmed)) {
       const digits = trimmed.slice(1);
-      if (!/^0\d/.test(digits)) return { value: Number(trimmed), isText: false };
+      if (!/^0\d/.test(digits)) {
+        const numericValue = Number(trimmed);
+        if (Number.isFinite(numericValue) && hasSafeNumericPrecision(trimmed, numericValue)) {
+          return { value: numericValue, isText: false };
+        }
+      }
     }
     return asText;
   }
   if (!convertNumbers) return asText;
-  if (DATE_PATTERN.test(trimmed)) return asText;
+  if (DATE_PATTERN.test(trimmed) || YEAR_MONTH_PATTERN.test(trimmed)) return asText;
   if (hasProtectedLeadingZero(trimmed)) return asText;
   if (HYPHEN_NUMBER_PATTERN.test(trimmed)) return asText;
   const accounting = ACCOUNTING_PATTERN.exec(trimmed);
   if (accounting) {
     if (!columnAllowsAccountingOrPercent) return asText;
     const numericValue = Number(accounting[1].replace(/,/g, ""));
-    if (!Number.isFinite(numericValue)) return asText;
+    if (!Number.isFinite(numericValue) || !hasSafeNumericPrecision(accounting[1], numericValue)) return asText;
     return { value: -numericValue, isText: false };
   }
   const percent = PERCENT_PATTERN.exec(trimmed);
   if (percent) {
     if (!columnAllowsAccountingOrPercent) return asText;
     const numericValue = Number(percent[1]);
-    if (!Number.isFinite(numericValue)) return asText;
+    if (!Number.isFinite(numericValue) || !hasSafeNumericPrecision(percent[1], numericValue)) return asText;
     return { value: numericValue / 100, isText: false, numFmt: percentFormat(trimmed) };
   }
   if (PLAIN_NUMBER_PATTERN.test(trimmed) || COMMA_NUMBER_PATTERN.test(trimmed)) {
     const numericValue = Number(trimmed.replace(/,/g, ""));
-    if (Number.isFinite(numericValue)) return { value: numericValue, isText: false };
+    if (Number.isFinite(numericValue) && hasSafeNumericPrecision(trimmed, numericValue)) {
+      return { value: numericValue, isText: false };
+    }
   }
   return asText;
 }

@@ -516,8 +516,16 @@ export function TableExtractorPage() {
       <OperationProgress status={operation.status} progress={operation.progress} message={operation.message} logs={operation.logs} accent="blue" />
 
       {result?.status === "empty" && (
-        <UtilityNotice className="my-4" kind="info" title={L("문서에 표가 없음", "No tables in the document")}>
-          <span>{L("문서는 정상적으로 열렸지만 추출할 표가 없습니다.", "The document opened correctly but contains no tables to extract.")}</span>
+        <UtilityNotice
+          className="my-4"
+          kind="info"
+          title={result.skippedTables.length > 0
+            ? L("추출할 수 있는 본문 표가 없고 가져오지 못한 표가 있습니다", "No extractable body tables were found; see the skipped tables below.")
+            : L("문서에 표가 없음", "No tables in the document")}
+        >
+          <span>{result.skippedTables.length > 0
+            ? L("본문 표를 찾지 못했으며 가져오지 못한 표가 아래에 있습니다.", "No body tables could be extracted; see the skipped tables below.")
+            : L("문서는 정상적으로 열렸지만 추출할 표가 없습니다.", "The document opened correctly but contains no tables to extract.")}</span>
         </UtilityNotice>
       )}
 

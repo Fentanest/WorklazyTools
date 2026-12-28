@@ -15,23 +15,6 @@ import {
   type TableExtractionOptions,
 } from "./types.ts";
 
-const BLOCKED_TEXT_ELEMENTS = new Set([
-  "shapecomment",
-  "header",
-  "footer",
-  "masterpage",
-  "secpr",
-  "linesegarray",
-  "footnote",
-  "endnote",
-  "memo",
-  "hiddencomment",
-  "caption",
-  "drawtext",
-  "textbox",
-  "tbl",
-]);
-
 interface TableReadOutcome {
   table: ExtractedTable | null;
   nested: ExtractedTable[];
@@ -73,8 +56,25 @@ function parseInteger(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
-function textContentOf(element: XmlElement): string {
-  return element.textContent ?? "";
+function readHpTextElement(element: XmlElement): string {
+  let output = "";
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3 || child.nodeType === 4) {
+        output += child.nodeValue ?? "";
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const name = localNameOf(child);
+      if (name === "linebreak") output += "\n";
+      else if (name === "tab") output += "\t";
+      else if (name === "nbspace" || name === "nbsp") output += " ";
+      else if (name === "fwspace") output += "\u3000";
+      else if (name === "hyphen") output += "-";
+    }
+  };
+  visit(element);
+  return output;
 }
 
 function parseXml(text: string, label: string): XmlElement {
@@ -109,37 +109,11 @@ function hasDescendant(root: XmlNode, names: ReadonlySet<string>): boolean {
 }
 
 function paragraphText(paragraph: XmlElement): string {
-  let output = "";
-  const visit = (node: XmlNode) => {
-    for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 3 || child.nodeType === 4) {
-        output += child.nodeValue ?? "";
-        continue;
-      }
-      if (child.nodeType !== 1) continue;
-      const name = localNameOf(child);
-      if (BLOCKED_TEXT_ELEMENTS.has(name) || name.startsWith("markpen")) continue;
-      if (name === "t") {
-        output += textContentOf(child as XmlElement);
-        continue;
-      }
-      if (name === "tab") {
-        output += " ";
-        continue;
-      }
-      if (name === "linebreak") {
-        output += "\n";
-        continue;
-      }
-      if (name === "nbspace" || name === "nbsp") {
-        output += " ";
-        continue;
-      }
-      visit(child);
-    }
-  };
-  visit(paragraph);
-  return normalizeExtractedText(output);
+  const parts: string[] = [];
+  for (const piece of paragraphPieces(paragraph)) {
+    if (piece.kind === "text") parts.push(piece.text);
+  }
+  return normalizeExtractedText(parts.join("\n"));
 }
 
 function tableAddress(cell: XmlElement, rowIndex: number, fallbackColumn: number) {
@@ -196,12 +170,8 @@ function paragraphPieces(paragraph: XmlElement): Array<{ kind: "text"; text: str
     buffer = "";
     if (text) pieces.push({ kind: "text", text });
   };
-  const visit = (node: XmlNode) => {
+  const visitRun = (node: XmlNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === 3 || child.nodeType === 4) {
-        buffer += child.nodeValue ?? "";
-        continue;
-      }
       if (child.nodeType !== 1) continue;
       const element = child as XmlElement;
       const name = localNameOf(element);
@@ -210,23 +180,23 @@ function paragraphPieces(paragraph: XmlElement): Array<{ kind: "text"; text: str
         pieces.push({ kind: "table", element });
         continue;
       }
-      if (BLOCKED_TEXT_ELEMENTS.has(name) || name.startsWith("markpen")) continue;
       if (name === "t") {
-        buffer += textContentOf(element);
-        continue;
-      }
-      if (name === "tab" || name === "nbspace" || name === "nbsp") {
-        buffer += " ";
+        buffer += readHpTextElement(element);
         continue;
       }
       if (name === "linebreak") {
         buffer += "\n";
         continue;
       }
-      visit(element);
+      if (name === "tab") {
+        buffer += "\t";
+        continue;
+      }
     }
   };
-  visit(paragraph);
+  for (let child = paragraph.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 1 && localNameOf(child) === "run") visitRun(child);
+  }
   flush();
   return pieces;
 }
@@ -268,12 +238,14 @@ function readTableElement(
           }
           const nestedTitle = `${title} (${rowNumber(address.row)} ${columnNumber(address.col)})`;
           const outcome = readTableElement(piece.element, nestedTitle, acc, options);
-          if (!outcome.table) continue;
+          const tables = outcome.table ? [outcome.table, ...outcome.nested] : outcome.nested;
           if (options.nestedTables === "inline") {
-            const flattened = formatNestedTableText(outcome.table);
-            if (flattened) paragraphParts.push(flattened);
+            for (const table of tables) {
+              const flattened = formatNestedTableText(table);
+              if (flattened) paragraphParts.push(flattened);
+            }
           } else {
-            nested.push(outcome.table, ...outcome.nested);
+            nested.push(...tables);
           }
         }
         const paragraphTextValue = normalizeExtractedText(paragraphParts.join("\n"));
@@ -288,15 +260,15 @@ function readTableElement(
   rowCount = Math.max(rowCount, rows.length);
   if (!cells.length || rowCount <= 0 || colCount <= 0) {
     acc.skip("empty-table", title);
-    return { table: null, nested: [] };
+    return { table: null, nested };
   }
   if (!hasText && hasPicture) {
-    acc.skip("picture-table", title);
-    return { table: null, nested: [] };
+    if (!nested.length) acc.skip("picture-table", title);
+    return { table: null, nested };
   }
   if (!hasText) {
-    acc.skip("empty-table", title);
-    return { table: null, nested: [] };
+    if (!nested.length) acc.skip("empty-table", title);
+    return { table: null, nested };
   }
   return {
     table: { title, rowCount, colCount, cells },
@@ -304,9 +276,46 @@ function readTableElement(
   };
 }
 
+const HWPX_SHAPE_ELEMENTS = new Set([
+  "drawtext",
+  "textbox",
+  "rect",
+  "ellipse",
+  "polygon",
+  "container",
+  "arc",
+  "curve",
+  "connectline",
+  "shapeobject",
+]);
+const HWPX_TEXTBOX_ELEMENTS = new Set(["drawtext", "textbox"]);
+
+function skipTextboxTables(element: XmlElement, acc: ExtractionAccumulator): void {
+  const count = findNestedTables(element).length;
+  for (let index = 0; index < count; index += 1) acc.skip("textbox-table", "textbox");
+}
+
+function recordTextboxTables(element: XmlElement, acc: ExtractionAccumulator): void {
+  if (HWPX_TEXTBOX_ELEMENTS.has(localNameOf(element))) {
+    skipTextboxTables(element, acc);
+    return;
+  }
+  const visit = (node: XmlNode) => {
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType !== 1) continue;
+      if (HWPX_TEXTBOX_ELEMENTS.has(localNameOf(child))) {
+        skipTextboxTables(child as XmlElement, acc);
+        continue;
+      }
+      visit(child);
+    }
+  };
+  visit(element);
+}
+
 function findBodyTables(paragraph: XmlElement, acc: ExtractionAccumulator): XmlElement[] {
   const tables: XmlElement[] = [];
-  const visit = (node: XmlNode) => {
+  const visitRun = (node: XmlNode) => {
     for (let child = node.firstChild; child; child = child.nextSibling) {
       if (child.nodeType !== 1) continue;
       const element = child as XmlElement;
@@ -315,17 +324,16 @@ function findBodyTables(paragraph: XmlElement, acc: ExtractionAccumulator): XmlE
         tables.push(element);
         continue;
       }
-      if (name === "drawtext" || name === "textbox") {
-        for (const textboxTable of findNestedTables(element)) {
-          acc.skip("textbox-table", "textbox");
-        }
-        continue;
-      }
-      if (BLOCKED_TEXT_ELEMENTS.has(name)) continue;
-      visit(element);
+      if (HWPX_SHAPE_ELEMENTS.has(name)) recordTextboxTables(element, acc);
     }
   };
-  visit(paragraph);
+  for (let child = paragraph.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType !== 1) continue;
+    const element = child as XmlElement;
+    const name = localNameOf(element);
+    if (name === "run") visitRun(element);
+    else if (HWPX_SHAPE_ELEMENTS.has(name)) recordTextboxTables(element, acc);
+  }
   return tables;
 }
 
