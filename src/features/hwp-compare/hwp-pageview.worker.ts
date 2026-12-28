@@ -13,28 +13,24 @@ import type {
 } from "./hwpPageViewClient";
 import { extractHwpPageViewData, renderHwpPageSvg, type HwpPageViewLanguage } from "./hwpPageViewCore";
 import { isOutOfMemory, outOfMemoryMessage } from "../document-compare/memoryFailure";
+import { createRhwpInitializer } from "../../utils/rhwpInit.ts";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
-let initialization: Promise<unknown> | undefined;
+const ensureRhwp = createRhwpInitializer(() => {
+  const scope = globalThis as typeof globalThis & { measureTextWidth?: (font: string, text: string) => number };
+  scope.measureTextWidth = (font, text) => {
+    if (typeof OffscreenCanvas === "undefined") return String(text).length * 7;
+    const canvas = new OffscreenCanvas(1, 1);
+    const context = canvas.getContext("2d");
+    if (!context) return String(text).length * 7;
+    context.font = font || "10pt sans-serif";
+    return context.measureText(String(text)).width;
+  };
+  return initRhwp({ module_or_path: rhwpWasmUrl });
+});
 let beforeDoc: HwpDocument | undefined;
 let afterDoc: HwpDocument | undefined;
 let currentLanguage: HwpPageViewLanguage = "ko";
-
-function ensureRhwp() {
-  if (!initialization) {
-    const scope = globalThis as typeof globalThis & { measureTextWidth?: (font: string, text: string) => number };
-    scope.measureTextWidth = (font, text) => {
-      if (typeof OffscreenCanvas === "undefined") return String(text).length * 7;
-      const canvas = new OffscreenCanvas(1, 1);
-      const context = canvas.getContext("2d");
-      if (!context) return String(text).length * 7;
-      context.font = font || "10pt sans-serif";
-      return context.measureText(String(text)).width;
-    };
-    initialization = initRhwp({ module_or_path: rhwpWasmUrl });
-  }
-  return initialization;
-}
 
 function L(language: HwpPageViewLanguage, korean: string, english: string) {
   return language === "en" ? english : korean;

@@ -26,6 +26,7 @@ export function OfficeEditorPage() {
 
 
  const appPath = useLocalizedPath("/tools/office-editor/app/");
+ const markdownPath = useLocalizedPath("/tools/document-markdown");
  const appDocumentPath = withSiteBasePath(appPath, import.meta.env.BASE_URL);
  const downloadSize = formatBytes(OFFICE_DOWNLOAD_BYTES);
  const [handoffBusy, setHandoffBusy] = useState(false);
@@ -90,9 +91,12 @@ export function OfficeEditorPage() {
     <small className="text-center text-xs text-muted-foreground">{handoffBusy ? L("집중 편집 화면으로 이동하는 중…", "Opening the focused editor workspace…") : L("DOCX·DOC·ODT·XLSX·XLS·ODS·PPTX·PPT·ODP · 한 파일", "DOCX, DOC, ODT, XLSX, ODS, PPTX, PPT or ODP · one file")}</small>
     {handoffError && <UtilityNotice className="justify-center text-center" kind="error" role="alert">{handoffError}</UtilityNotice>}
    </div>
+   <div className="mt-2 text-center">
+    <Link to={markdownPath} data-testid="office-to-markdown-link" className="text-sm font-bold text-primary underline">{L("편집 없이 내용만 빠르게 보기 → 문서 → Markdown", "View content quickly without editing → Document to Markdown")}</Link>
+   </div>
   </UtilitySectionCard>
 
-  <Card className="flex items-start gap-2.5 rounded-2xl border-primary/20 bg-primary/10 p-3.5 text-primary shadow-none dark:text-primary"><ShieldCheck className="mt-0.5 shrink-0" size={16} /><span className="flex flex-col gap-0.5"><strong className="text-[13px] text-foreground">{L("문서는 현재 브라우저 안에서만 열고 저장합니다.", "Documents are opened and saved only in your current browser.")}</strong><small className="text-xs leading-relaxed text-muted-foreground">{L("매크로 실행과 외부 문서 갱신은 열 때 차단합니다. 중요한 문서는 저장한 파일을 원래 프로그램에서도 확인하세요.", "Macro execution and external document updates are blocked on open. Verify important saved files in their original application.")}</small></span></Card>
+  <Card className="flex items-start gap-2.5 rounded-2xl border-primary/20 bg-primary/10 p-3.5 text-primary shadow-none dark:text-primary"><ShieldCheck className="mt-0.5 shrink-0" size={16} /><span className="flex flex-col gap-0.5"><strong className="text-[13px] text-foreground">{L("문서는 현재 브라우저 안에서만 열고 저장합니다.", "Documents are opened and saved only in your current browser.")}</strong><small className="text-xs leading-relaxed text-muted-foreground">{L("파일은 브라우저 안에서만 처리되며 서버로 업로드되지 않습니다.", "Files are processed only inside your browser with no server upload.")}</small><small className="text-xs leading-relaxed text-muted-foreground">{L("매크로 실행과 외부 문서 갱신은 열 때 차단합니다. 중요한 문서는 저장한 파일을 원래 프로그램에서도 확인하세요.", "Macro execution and external document updates are blocked on open. Verify important saved files in their original application.")}</small></span></Card>
 
   <ToolGuideWrapper slug="officeEditor" />
  </UtilityPage>;

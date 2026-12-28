@@ -54,6 +54,8 @@ export interface DocumentCompareSessionValue {
   setFormattingMask: Dispatch<SetStateAction<FormattingMask>>;
   formatting: boolean;
   setFormatting: Dispatch<SetStateAction<boolean>>;
+  ignoreAutoNumbering: boolean;
+  setIgnoreAutoNumbering: Dispatch<SetStateAction<boolean>>;
   tables: boolean;
   setTables: Dispatch<SetStateAction<boolean>>;
   metadata: boolean;
@@ -114,6 +116,7 @@ export function DocumentCompareSessionProvider() {
   const [revisionAuthor, setRevisionAuthor] = useState("Worklazy Tools");
   const [formattingMask, setFormattingMask] = useState<FormattingMask>({...defaultFormattingMask});
   const [formatting, setFormatting] = useState(true);
+  const [ignoreAutoNumbering, setIgnoreAutoNumbering] = useState(true);
   const [tables, setTables] = useState(true);
   const [metadata, setMetadata] = useState(true);
   const [isolatedReturnUrl, setIsolatedReturnUrl] = useState<string | undefined>(undefined);
@@ -157,6 +160,7 @@ export function DocumentCompareSessionProvider() {
       setRevisionAuthor(snapshot.revisionAuthor);
       setFormattingMask(snapshot.formattingMask);
       setFormatting(snapshot.formatting);
+      setIgnoreAutoNumbering(snapshot.ignoreAutoNumbering ?? true);
       setTables(snapshot.tables);
       setMetadata(snapshot.metadata);
       setIsolatedReturnUrl(snapshot.returnUrl);
@@ -206,6 +210,8 @@ export function DocumentCompareSessionProvider() {
     setFormattingMask,
     formatting,
     setFormatting,
+    ignoreAutoNumbering,
+    setIgnoreAutoNumbering,
     tables,
     setTables,
     metadata,

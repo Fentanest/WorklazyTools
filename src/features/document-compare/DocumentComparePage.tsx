@@ -34,6 +34,7 @@ import { fileKey, useDocumentCompareSession } from "./documentCompareSession";
 import { DocumentFileColumn } from "./DocumentFileColumn";
 import { DocumentPairingPreview } from "./DocumentPairingPreview";
 import { isSupportedDocumentName } from "./filePairs";
+import { familyByExtension, getDocumentFileFamily } from "./documentFormat";
 import { useDocumentPairFiles } from "./useDocumentPairFiles";
 
 export function DocumentComparePage() {
@@ -148,6 +149,22 @@ export function DocumentComparePage() {
       ? L(`DOCX·DOC·HWP·HWPX가 아닌 파일을 제외했습니다: ${rejected.map((file) => file.name).join(", ")}`, `Files other than DOCX, DOC, HWP, and HWPX were excluded: ${rejected.map((file) => file.name).join(", ")}`)
       : null);
   };
+
+  const [hasCrossPair, setHasCrossPair] = useState(() => session.beforeFiles.some((before, index) => {
+    const after = session.afterFiles[index];
+    const beforeFamily = familyByExtension(before.name);
+    return Boolean(after && beforeFamily && beforeFamily !== familyByExtension(after.name));
+  }));
+  useEffect(() => {
+    let active = true;
+    const pairs = session.beforeFiles.map((before, index) => ({ before, after: session.afterFiles[index] }))
+      .filter((pair): pair is { before: File; after: File } => Boolean(pair.after));
+    void Promise.all(pairs.map(async ({ before, after }) => {
+      const [beforeFamily, afterFamily] = await Promise.all([getDocumentFileFamily(before), getDocumentFileFamily(after)]);
+      return Boolean(beforeFamily && afterFamily && beforeFamily !== afterFamily);
+    })).then((flags) => { if (active) setHasCrossPair(flags.some(Boolean)); }).catch(() => {});
+    return () => { active = false; };
+  }, [session.beforeFiles, session.afterFiles]);
 
   useEffect(() => {
     let active=true;
@@ -287,11 +304,11 @@ export function DocumentComparePage() {
       </div>
     </UtilityNotice>}
     {hasFiles && <UtilityNotice kind="info" className="mb-3" data-handoff-order>{ht("u5CompareHandoff.order")}</UtilityNotice>}
-      <PageHeader intro={<ToolIntro toolId="document-compare" guideSlug="documentCompare" />} eyebrow="DOCUMENT TOOL" title={L("문서 비교", "Document Compare")} description={L("DOCX·DOC 또는 HWP·HWPX 문서 쌍을 같은 메뉴에서 정확히 비교하세요.", "Compare DOCX/DOC or HWP/HWPX document pairs accurately from one tool.")}>
+      <PageHeader intro={<ToolIntro toolId="document-compare" guideSlug="documentCompare" />} eyebrow="DOCUMENT TOOL" title={L("문서 비교", "Document Compare")} description={L("DOCX·DOC·HWP·HWPX 문서 쌍은 물론 Word와 HWP/HWPX의 이종 조합도 같은 메뉴에서 비교하세요.", "Compare DOCX, DOC, HWP, HWPX pairs as well as Word ↔ HWP/HWPX combinations from one tool.")}>
         <PrivacyBanner compact />
       </PageHeader>
 
-      <UtilitySectionCard step={1} title={L("비교할 문서", "Documents to compare")} description={L("같은 번호의 파일끼리 비교합니다. Word와 HWP는 서로 짝지을 수 없습니다.", "Files at the same position are paired. Word and HWP documents cannot be paired together.")}>
+      <UtilitySectionCard step={1} title={L("비교할 문서", "Documents to compare")} description={L("같은 번호의 파일끼리 비교합니다. Word와 HWP/HWPX를 짝지으면 글자와 표 글자만 비교합니다.", "Files at the same position are paired. Word ↔ HWP/HWPX pairs compare body text and table text only.")}>
         <div className="grid grid-cols-2 gap-3.5 max-[720px]:grid-cols-1" data-testid="document-file-grid">
           <DocumentFileColumn disabled={loading}
             files={session.beforeFiles}
@@ -310,7 +327,7 @@ export function DocumentComparePage() {
             files={session.afterFiles}
             side="after"
             sideLabel={L("수정 후", "After")}
-            hint={L("같은 계열 문서끼리 짝지어 주세요", "Pair files from the same document family")}
+            hint={L("Word ↔ HWP/HWPX 교차 짝도 가능", "Word ↔ HWP/HWPX cross pairs are supported")}
             accept=".docx,.doc,.hwp,.hwpx"
             accent="blue"
             onFiles={(files) => updateFiles(files, "after")}
@@ -327,6 +344,7 @@ export function DocumentComparePage() {
         {!pairingError && session.beforeFiles.length > 0 && <DocumentPairingPreview beforeFiles={session.beforeFiles} afterFiles={session.afterFiles} language={language} />}
       </UtilitySectionCard>
 
+      {hasCrossPair && <UtilityNotice className="mt-4" kind="info" data-testid="cross-format-compare-notice">{L("Word ↔ HWP/HWPX 조합은 글자와 표 글자만 비교합니다. 서식·그림·변경 추적 문서·원본 쪽 보기는 제공하지 않습니다.", "Word ↔ HWP/HWPX pairs compare body text and table text only. Formatting, images, tracked-change files, and Original Page View are unavailable.")}</UtilityNotice>}
       <div className="mt-4 grid grid-cols-2 gap-4 max-[720px]:grid-cols-1" data-testid="document-options-grid">
         <SectionCard className="!m-0" step={2} title={L("결과 형식", "Output formats")}>
           <div className="divide-y divide-border [&_[data-ui-component=toggle-row]]:min-h-[45px]" data-testid="document-output-options">
@@ -364,6 +382,7 @@ export function DocumentComparePage() {
         </SectionCard>
         <SectionCard className="!m-0" step={3} title={L("비교 범위", "Comparison scope")}>
           <div className="divide-y divide-border [&_[data-ui-component=toggle-row]]:min-h-[45px]" data-testid="document-scope-options">
+            <ToggleRow label={L("자동 번호·글머리 무시", "Ignore auto numbering and bullets")} description={L("Word와 HWP/HWPX 이종 비교에서 문단·셀 줄 머리의 자동 번호와 글머리 기호를 제외합니다.", "Exclude automatic numbering and bullet markers at line starts when comparing Word with HWP/HWPX.")} checked={session.ignoreAutoNumbering} onChange={(checked) => { session.setIgnoreAutoNumbering(checked); resetOutput(); }} />
             <ToggleRow label={L("서식 변경 포함", "Include formatting changes")} checked={session.formatting} onChange={(checked) => { session.setFormatting(checked); resetOutput(); }} />
             <fieldset className="grid grid-cols-2 gap-2 px-3 py-2" disabled={!session.formatting || nativeOnly}>
               <legend className="text-xs text-muted-foreground">{L("세부 서식 선택 (DOCX 쌍 전용)", "Formatting groups (DOCX pairs only)")}</legend>

@@ -17,6 +17,7 @@ import type { HwpCompareOptions, HwpWorkerPairResult } from "./hwpWorkerClient";
 import { buildHwpRedline } from "./hwpRedline";
 import { isOutOfMemory, outOfMemoryMessage } from "../document-compare/memoryFailure";
 import { screenResult } from "../document-compare/screenResult";
+import { createRhwpInitializer } from "../../utils/rhwpInit.ts";
 import {
   addressablePath,
   addressableStep,
@@ -62,6 +63,10 @@ interface PairPayload {
   beforePassword?: string;
   afterPassword?: string;
 }
+
+type HwpWorkerRequest =
+  | { type: "pairs" | undefined; pairs: PairPayload[]; options: HwpCompareOptions; language?: "ko" | "en" }
+  | { type: "extract-model"; name: string; buffer: ArrayBuffer; password?: string; options: HwpCompareOptions; language?: "ko" | "en" };
 
 interface HwpParagraph extends ComparisonRecord {}
 
@@ -117,17 +122,37 @@ interface HwpModel extends ComparisonModel {
 }
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
-let initialization: Promise<unknown> | undefined;
+const ensureRhwp = createRhwpInitializer(() => {
+  const scope = globalThis as typeof globalThis & { measureTextWidth?: (font: string, text: string) => number };
+  scope.measureTextWidth = (font, text) => {
+    if (typeof OffscreenCanvas === "undefined") return String(text).length * 7;
+    const canvas = new OffscreenCanvas(1, 1);
+    const context = canvas.getContext("2d");
+    if (!context) return String(text).length * 7;
+    context.font = font || "10pt sans-serif";
+    return context.measureText(String(text)).width;
+  };
+  return initRhwp({ module_or_path: rhwpWasmUrl });
+});
 let currentLanguage: "ko" | "en" = "ko";
 const L = (ko: string, english: string) => currentLanguage === "en" ? english : ko;
 const pathAddressErrorMessage = "문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.";
 const addressErrorMessage = () => L("문서 구조 걷기의 컨테이너 주소를 읽지 못했습니다.", "A container address from the document walk could not be read.");
 const noteInfoErrorMessage = () => L("footnote info 응답을 해석하지 못했습니다.", "footnote info response could not be read.");
 
-worker.onmessage = async (event: MessageEvent<{ pairs: PairPayload[]; options: HwpCompareOptions; language?: "ko" | "en" }>) => {
+worker.onmessage = async (event: MessageEvent<HwpWorkerRequest>) => {
   try {
     currentLanguage = event.data.language === "en" ? "en" : "ko";
     await ensureRhwp();
+    if (event.data.type === "extract-model") {
+      const { name, buffer, password, options } = event.data;
+      const model = parseDocument(name, buffer, password, options);
+      const format = sniffDocumentFormat(buffer) === "hwpx" ? "hwpx" : "hwp";
+      model.capabilities = documentCapabilities(format, model);
+      model.provenance = await documentProvenance(buffer, buffer);
+      worker.postMessage({ type: "model", model });
+      return;
+    }
     const { pairs, options } = event.data;
     const results: HwpWorkerPairResult[] = [];
     for (let index = 0; index < pairs.length; index += 1) {
@@ -183,22 +208,6 @@ worker.onmessage = async (event: MessageEvent<{ pairs: PairPayload[]; options: H
     worker.postMessage({ type: "error", error: { message: userMessage(failure), stage: failure.stage } });
   }
 };
-
-function ensureRhwp() {
-  if (!initialization) {
-    const scope = globalThis as typeof globalThis & { measureTextWidth?: (font: string, text: string) => number };
-    scope.measureTextWidth = (font, text) => {
-      if (typeof OffscreenCanvas === "undefined") return String(text).length * 7;
-      const canvas = new OffscreenCanvas(1, 1);
-      const context = canvas.getContext("2d");
-      if (!context) return String(text).length * 7;
-      context.font = font || "10pt sans-serif";
-      return context.measureText(String(text)).width;
-    };
-    initialization = initRhwp({ module_or_path: rhwpWasmUrl });
-  }
-  return initialization;
-}
 
 function parseDocument(name: string, buffer: ArrayBuffer, password: string | undefined, options: HwpCompareOptions): HwpModel {
   let document: HwpDocument;

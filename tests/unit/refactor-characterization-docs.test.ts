@@ -405,7 +405,9 @@ test("document compare computes diffs, sequence alignment, format sniffing and p
   assert.deepEqual(validateDocumentPairFormats("docx", "docx", "en"), {
     before: "docx", after: "docx", family: "word", trackedDocxEligible: true,
   });
-  assert.throws(() => validateDocumentPairFormats("docx", "hwp", "en"), /Word and HWP documents cannot be compared/);
+  assert.deepEqual(validateDocumentPairFormats("docx", "hwp", "en"), {
+    before: "docx", after: "hwp", family: "cross", trackedDocxEligible: false,
+  });
   assert.throws(() => validateDocumentPairFormats("encrypted-office", "docx", "en"), /Password-protected Word files are not supported/);
   assert.deepEqual(validateDocumentPairFormats("hwp", "hwpx", "en"), {
     before: "hwp", after: "hwpx", family: "hwp", trackedDocxEligible: false,
