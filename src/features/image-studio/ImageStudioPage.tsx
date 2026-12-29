@@ -207,10 +207,10 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
 
       <UtilityNotice className="image-format-notice mb-2">{t("image.heic")}</UtilityNotice>
       {(tab === "batch" || tab === "collage" || tab === "gif") && <UtilityNotice className="image-worker-notice mb-2">{t("image.offscreen")}</UtilityNotice>}
-      <p className="mb-2 text-xs text-muted-foreground" data-testid="image-studio-layer-editor-link">
+      {!(tab === "editor" && editorFileLoaded) && <p className="mb-2 text-xs text-muted-foreground" data-testid="image-studio-layer-editor-link">
         {language === "ko" ? "레이어·마스크·PSD 편집이 필요하면 " : "Need layers, masks, or PSD editing? "}
         <Link to={photoEditorPath} className="font-bold text-primary underline">{language === "ko" ? "레이어 사진 편집기 (베타)" : "Layered Photo Editor (Beta)"}</Link>
-      </p>
+      </p>}
 
       {(notReceived || recoveryFiles.length > 0) && <UtilityNotice role="status" className="mb-3" data-testid="image-handoff-recovery">
         <p>{recoveryFiles.length ? commonT("handoff.partial", { count: recoveryFiles.length }) : commonT("handoff.notReceived")}</p>

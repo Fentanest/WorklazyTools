@@ -212,7 +212,6 @@ export async function validatePinnedAssets({
   if (!notFound.includes('name="robots" content="noindex, nofollow"') || !notFound.includes('id="root"')) throw new Error("GitHub Pages SPA 404 fallback is missing or indexable.");
   if (!robots.includes("https://worklazy.net/sitemap.xml")) throw new Error("robots.txt does not use the custom root domain.");
   if (sitemap.includes("/worklazytools/")) throw new Error("sitemap.xml still contains the repository subpath.");
-  if (sitemap.includes("/tools/photo-editor/app/")) throw new Error("sitemap.xml contains the photo editor workspace route.");
   if (sitemap.includes("/tools/office-editor/app/") || sitemap.includes("/tools/photo-editor/app/") || sitemap.includes("/tools/excel-merger/xls-preserve/") || sitemap.includes("/tools/document-compare/page-view/") || sitemap.includes("/tools/word-compare/") || sitemap.includes("/tools/hwp-compare/") || sitemap.includes("/tools/text-merger/")) throw new Error("sitemap.xml contains a workspace or retired route.");
   if (!VIDEO_STUDIO_PUBLIC && sitemap.includes("/tools/video-studio/")) throw new Error("sitemap.xml contains unpublished Video Studio routes.");
   if (!sitemap.includes('xmlns:xhtml=') || !sitemap.includes('hreflang="x-default"')) throw new Error("sitemap.xml is missing multilingual alternate links.");

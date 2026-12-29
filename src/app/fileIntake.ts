@@ -21,23 +21,17 @@ const documentFamily = (ext: string) => ext === "hwp" || ext === "hwpx" ? "hangu
 
 export async function classifyFile(file: File): Promise<{ file: File; kind: FileKind }> {
   let ext = extension(file);
-  if (!ext || ext === "psd") {
+  if (!ext) {
     const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
     const ascii = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
-    if (ext === "psd" || ascii(0, 4) === "8BPS") {
-      if (!ext) {
-        ext = "psd";
-        file = new File([file], `${file.name}.psd`, { type: file.type, lastModified: file.lastModified });
-      }
-    } else if (!ext) {
-      if (ascii(0, 4) === "%PDF") ext = "pdf";
-      else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ext = "jpg";
-      else if ([137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value)) ext = "png";
-      else if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") ext = "webp";
-      // Receivers intentionally share an extension contract. Add the sniffed
-      // suffix locally so preflight and the existing tool parser agree.
-      if (ext) file = new File([file], `${file.name}.${ext}`, { type: file.type, lastModified: file.lastModified });
-    }
+    if (ascii(0, 4) === "8BPS") ext = "psd";
+    else if (ascii(0, 4) === "%PDF") ext = "pdf";
+    else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ext = "jpg";
+    else if ([137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value)) ext = "png";
+    else if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") ext = "webp";
+    // Receivers intentionally share an extension contract. Add the sniffed
+    // suffix locally so preflight and the existing tool parser agree.
+    if (ext) file = new File([file], `${file.name}.${ext}`, { type: file.type, lastModified: file.lastModified });
   }
   const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : ext === "psd" || images.includes(ext) ? "image"
     : [...office, ...fileAccepts["document-compare"].extensions, ...fileAccepts["hwp-editor"].extensions].includes(ext) ? "office"
