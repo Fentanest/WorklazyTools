@@ -42,3 +42,5 @@ public/data/foliotrace/
 
 /public/vendor/bg-removal/
 /public/vendor/onnxruntime-web/
+public/vendor/photocraft/
+.cache/photocraft/

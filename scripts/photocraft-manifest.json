@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "version": "0.25.0",
+  "archive": {
+    "fileName": "photocraft-web-0.25.0.zip",
+    "url": "https://github.com/storytold/photocraft/releases/download/v0.25.0/photocraft-web-0.25.0.zip",
+    "cachePath": ".cache/photocraft/0.25.0/photocraft-web-0.25.0.zip",
+    "bytes": 45074034,
+    "sha256": "8a6709a9627548561374e3d9b07675b28686254c18fe6851835d8c08aaa20c92",
+    "prefix": "photocraft-web-0.25.0/"
+  },
+  "outputDir": "public/vendor/photocraft/0.25.0",
+  "fontSources": {
+    "NanumGothic-Regular.ttf": {
+      "cachePaths": [
+        ".cache/zetaoffice/2026-08-25/NanumGothic-Regular.ttf",
+        "public/vendor/zetaoffice/2026-10-07/NanumGothic-Regular.ttf"
+      ],
+      "url": "https://raw.githubusercontent.com/google/fonts/6a003b5eb672dc8bf5bff5937cf5863f8b175445/ofl/nanumgothic/NanumGothic-Regular.ttf"
+    },
+    "NanumGothic-OFL.txt": {
+      "cachePaths": [
+        ".cache/zetaoffice/2026-08-25/NanumGothic-OFL.txt",
+        "public/vendor/zetaoffice/2026-10-07/NanumGothic-OFL.txt"
+      ],
+      "url": "https://raw.githubusercontent.com/google/fonts/6a003b5eb672dc8bf5bff5937cf5863f8b175445/ofl/nanumgothic/OFL.txt"
+    }
+  },
+  "files": {
+    ".htaccess": {
+      "bytes": 1070,
+      "sha256": "40c9f4b97f53eadd2dd722bd60d12b6772cc3a2008d77643cec08ca00bce6e2d",
+      "source": "archive"
+    },
+    "ATTRIBUTION.md": {
+      "bytes": 33979,
+      "sha256": "57bb9cb3c7f00ee3b4719aad0dabbfb7ab825b5a87219141c0b1ffd0d3057aa3",
+      "source": "archive"
+    },
+    "HOSTING.md": {
+      "bytes": 14384,
+      "sha256": "499a3be77113c79b097955bd85c48b465a49c101352e3449e44546de607c39fc",
+      "source": "archive"
+    },
+    "LICENSE-APACHE": {
+      "bytes": 10174,
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "source": "archive"
+    },
+    "LICENSE-MIT": {
+      "bytes": 1102,
+      "sha256": "1a8f66d8a86b146f5336fa0d4b1186576c8aa98e60823080c85c7811cfd810af",
+      "source": "archive"
+    },
+    "NOTICE": {
+      "bytes": 18334,
+      "sha256": "3aaf574034a89a144f1bf3e3808bb04bff646e80d945e89a798539d242e74ccb",
+      "source": "archive"
+    },
+    "README.md": {
+      "bytes": 40427,
+      "sha256": "19bc58bfbf53c32bf4a460cc96bb1d3f0f153d479f19998d7f7ad16224f37984",
+      "source": "archive"
+    },
+    "_headers": {
+      "bytes": 859,
+      "sha256": "af6c86f2a263003cc5fdf846300c2b5746e09012fde218f01b54179005057b23",
+      "source": "archive"
+    },
+    "app/parts.txt": {
+      "bytes": 139,
+      "sha256": "fe71744bacf1c958402d27086df91956475d66e1b130ecd52b73b8d71bfe023f",
+      "source": "archive"
+    },
+    "app/photocraft-web-c8420535a5bee45c.part-aa": {
+      "bytes": 20971520,
+      "sha256": "6a04ddf0ad63937ef646cf35dd4b91de59d7e9b9aef89eae4537212db7d7fd41",
+      "source": "archive"
+    },
+    "app/photocraft-web-c8420535a5bee45c.part-ab": {
+      "bytes": 20971520,
+      "sha256": "754c9d6b53c0d2cac8f09b9e040b885de7f2f9f40d2ad23d4732f0275e00ebaf",
+      "source": "archive"
+    },
+    "app/photocraft-web-c8420535a5bee45c.part-ac": {
+      "bytes": 2995736,
+      "sha256": "8695ed737b3283864c390351b6d404086b0fa58cd155233304f98b68c539bbd7",
+      "source": "archive"
+    },
+    "app/photocraft-web.js": {
+      "bytes": 199856,
+      "sha256": "a89dcd8000e6d5d5053d429ae760416a59c3225a1178945a3cbbc3aeeb9f152d",
+      "source": "archive"
+    },
+    "app/snippets/eframe-d31a8450ea12dfc1/inline0.js": {
+      "bytes": 280,
+      "sha256": "22a98f9d0c5a0532d291bdc9a3050439420b3d11143b4568fcfd3c66fff36995",
+      "source": "archive"
+    },
+    "index.html": {
+      "bytes": 3782,
+      "sha256": "bafc64ae4c33c063c4a7bdf7c334c22b6372b545504aab6e6e642a84f9daa769",
+      "source": "archive"
+    },
+    "photocraft-web-boot-b0f6667c94d60fd.js": {
+      "bytes": 27324,
+      "sha256": "88f5483432454b4a56ddf408657dbd74b29ae4160f16aca486c03b967cad0f18",
+      "source": "archive"
+    },
+    "photocraft-web-boot-b0f6667c94d60fd_bg.wasm": {
+      "bytes": 116599,
+      "sha256": "f24d261a519bbdf02ad75cfe64d721c4853b34824a8af7d69553805ef2db2921",
+      "source": "archive"
+    },
+    "snippets/eframe-d31a8450ea12dfc1/inline0.js": {
+      "bytes": 280,
+      "sha256": "22a98f9d0c5a0532d291bdc9a3050439420b3d11143b4568fcfd3c66fff36995",
+      "source": "archive"
+    },
+    "fonts/NanumGothic-Regular.ttf": {
+      "bytes": 2054744,
+      "sha256": "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31",
+      "source": "font"
+    },
+    "fonts/NanumGothic-OFL.txt": {
+      "bytes": 4534,
+      "sha256": "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f",
+      "source": "font"
+    },
+    "fonts/manifest.txt": {
+      "bytes": 341,
+      "sha256": "4b0e5b5a208297b3fe2c60c0886f02b475aefe0f37519b15dc7b8d31c384e12c",
+      "source": "generated"
+    }
+  }
+}
