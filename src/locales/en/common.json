@@ -178,6 +178,7 @@
         "image-edit": "Edit image",
         "image-batch": "Batch edit images",
         "image-privacy": "Remove image metadata",
+        "photo-editor": "Layered Photo Editor (Beta)",
         "office": "Open in Office",
         "hwp-editor": "$t(tools:items.hwp-editor.title)",
         "excel-compare": "$t(u5CompareHandoff.receivers.excel-compare)",

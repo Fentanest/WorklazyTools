@@ -2,13 +2,14 @@ import { ArrowLeft, Download, FileText, LoaderCircle, RefreshCw, Repeat2 } from 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
+import { hasDocumentHandoff, takeDocumentHandoff } from "../../app/documentHandoff";
 import { useUnsavedWorkGuard } from "../../app/toolState";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { UtilityNotice } from "../../components/UtilitySurface";
 import { useAppLanguage, useLocalizedPath } from "../../i18n/routing";
 import { cn } from "../../lib/utils";
-import { takePhotoEditorHandoff } from "./photoEditorHandoff";
 import { photoEditorMessages, shouldShowPhotoCraftLanguageHint } from "./photoEditorMessages";
 import {
   injectFileDropToPhotoCraft,
@@ -44,20 +45,40 @@ export function PhotoEditorAppPage() {
   const bootAbortRef = useRef<AbortController | undefined>(undefined);
   const startedAtRef = useRef(0);
   const injectedFileRef = useRef<File | undefined>(undefined);
+  const statusRef = useRef<BootStatus>("loading");
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   useEffect(() => {
     let cancelled = false;
-    void takePhotoEditorHandoff()
-      .then((file) => {
-        if (!cancelled && file) setHandoffFile(file);
-      })
-      .catch(() => {
-        if (!cancelled) setNotice(messages.handoffError);
-      });
+    if (hasDocumentHandoff("photo-editor")) {
+      void takeDocumentHandoff<{ file: File }>("photo-editor")
+        .then((payload) => {
+          if (!cancelled && payload?.file) setHandoffFile(payload.file);
+        })
+        .catch(() => {
+          if (!cancelled) setNotice(messages.handoffError);
+        });
+    }
     return () => {
       cancelled = true;
     };
   }, [messages.handoffError]);
+
+  useHandoffReceiver("photo-editor", {
+    kind: "inspection",
+    invalidate: () => {},
+    receive: (entry, context) => {
+      const file = entry.files[0];
+      if (!file || context.signal.aborted) {
+        return { status: "rejected", accepted: [], rejected: file ? [{ file, reasonCode: "closed" }] : [] };
+      }
+      setHandoffFile(file);
+      return { status: "accepted", accepted: [file], rejected: [] };
+    },
+  });
 
   useUnsavedWorkGuard("photo-editor", Boolean(handoffFile), { kind: "files", scopePath: "/tools/photo-editor/app" });
 
@@ -320,7 +341,7 @@ export function PhotoEditorAppPage() {
             className="block h-[max(680px,calc(100vh-170px))] w-full border-0 bg-[#262626]"
             onLoad={() => {
               const iframe = iframeRef.current;
-              if (iframe) startBootWatch(iframe);
+              if (iframe && statusRef.current === "ready") startBootWatch(iframe);
             }}
           />
         </div>

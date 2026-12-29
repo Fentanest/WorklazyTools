@@ -21,7 +21,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner"]],
     [[file("docx"),file("csv")], ["document-generator"]],
     [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown", "document-compressor"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
-    [[file("webp")], ["image-edit", "image-privacy", "image-batch"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
+    [[file("webp")], ["image-edit", "photo-editor", "image-privacy", "image-batch"]], [[file("psd")], ["photo-editor"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
     ...[["docx", ["office", "pre-send-check", "table-extractor", "document-compressor"]], ["doc", ["office", "pre-send-check", "table-extractor"]], ["pptx", ["office", "document-compressor"]], ...["odt","ppt","odp","ods"].map(ext => [ext, ["office"]])].map(([ext, expected]) => [[file(ext as string)], expected as string[]] as [File[], string[]]),
   ];
   for (const [files, expected] of rows) {
@@ -54,15 +54,16 @@ test("(c) count boundaries 0/1/2/49/50/51 and template+49/50 data; never truncat
   assert.ok(!(await receivers([file("docx"),file("xlsm")])).includes("document-generator"));
   assert.ok(!(await receivers([file("docx"),file("docx"),file("xlsx")])).includes("document-generator"));
 });
-test("(c) case, WebP, extensionless magic: WAV/ZIP/CFB stay other; only no-extension reads 12 bytes", async () => {
+test("(c) case, WebP, PSD, extensionless magic: WAV/ZIP/CFB stay other; only no-extension or PSD sniffs bytes", async () => {
   assert.deepEqual(await receivers([file("XLSX")]),["excel-cleaner","office","document-compressor","document-to-pdf"]);
-  for (const [body, kind, suffix] of [["%PDF-test","pdf","pdf"],["RIFF0000WEBP","image","webp"],["RIFF0000WAVE","other", ""],["PK\x03\x04","other", ""],["other","other", ""]]) {
+  for (const [body, kind, suffix] of [["%PDF-test","pdf","pdf"],["RIFF0000WEBP","image","webp"],["8BPS0000image","image","psd"],["RIFF0000WAVE","other", ""],["PK\x03\x04","other", ""],["other","other", ""]]) {
     const result = await classifyFile(new File([body],"no-extension")); assert.equal(result.kind,kind);
     if(suffix) assert.ok(result.file.name.endsWith(`.${suffix}`));
   }
   for (const [bytes, suffix] of [[[255,216,255],"jpg"],[[137,80,78,71,13,10,26,10],"png"],[[208,207,17,224,161,177,26,225],""] ] as [number[],string][]) {
     const result = await classifyFile(new File([new Uint8Array(bytes)],"raw")); assert.equal(result.kind,suffix?"image":"other");
   }
+  assert.deepEqual(await receivers([new File(["8BPS0000image"],"layered")]), ["photo-editor"]);
   const named=file("unknown","%PDF"); named.slice=()=>{throw Error("must not sniff named file")}; assert.equal((await classifyFile(named)).kind,"other");
   const raw=new File(["%PDF"],"raw"); const original=raw.slice.bind(raw); let sliceArgs: unknown[]=[];
   raw.slice=(...args)=>{sliceArgs=args; return original(...args)}; await classifyFile(raw); assert.deepEqual(sliceArgs,[0,12]);

@@ -38,6 +38,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "pdf-compare/PdfComparePage.tsx",
     "pdf-converter/PdfConverterPage.tsx",
     "pdf-editor/PdfEditorPage.tsx",
+    "photo-editor/PhotoEditorLandingPage.tsx",
     "pre-send-check/PreSendCheckPage.tsx",
     "product-banner/ProductBannerPage.tsx",
     "qr-studio/QrStudioPage.tsx",

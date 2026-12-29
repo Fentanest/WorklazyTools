@@ -21,6 +21,16 @@
     "indexable": false
   },
   {
+    "path": "/tools/photo-editor/app",
+    "locales": [
+      "ko",
+      "en"
+    ],
+    "purpose": "isolated-workspace",
+    "owner": "photo-editor",
+    "indexable": false
+  },
+  {
     "path": "/tools/excel-merger/xls-preserve",
     "locales": [
       "ko",

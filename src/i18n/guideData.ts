@@ -152,6 +152,7 @@ export const toolToGuideKey: Record<string, string> = {
   "document-markdown": "documentMarkdown",
   "hwp-editor": "hwpEditor",
   "office-editor": "officeEditor",
+  "photo-editor": "photoEditor",
   "video-studio": "video.page",
   "audio-studio": "audio",
   "image-studio": "image",

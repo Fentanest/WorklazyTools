@@ -81,6 +81,7 @@ const migratedToolIds = new Set([
   "document-markdown",
   "video-studio",
   "image-studio",
+  "photo-editor",
 ]);
 
 const DEFAULT_READY_SELECTOR = ".page:not(.tool-route-loading)";
@@ -959,6 +960,7 @@ export const interactionNotApplicableReasons = Object.freeze({
   "pre-send-check": "Its document inspection, finding, gate, and patch states require generated HWPX/DOCX fixtures and worker runs; they are covered by the dedicated pre-send-check smoke harness rather than the generic empty-route visual fixture.",
   "table-extractor": "Its extraction and export states require generated HWPX/HWP/DOCX/DOC fixtures and worker runs; the initial and mobile-bottom surfaces cover its static layout here.",
   "document-compressor": "Its analysis and compression states require generated document archives and worker runs; the initial and mobile-bottom surfaces cover its static layout here.",
+  "photo-editor": "Its landing page is captured in initial and mobile-bottom states; the workspace boots the 45 MB WebGL2 PhotoCraft iframe and is verified by tests/photocraft-smoke.mjs instead of the generic visual harness.",
 });
 
 const QA_STATE_TYPES = new Set(["initial", "bottom", "interaction"]);

@@ -1,5 +1,11 @@
-export const PHOTO_EDITOR_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp"]);
-export const PHOTO_EDITOR_IMAGE_ACCEPT = ".png,.jpg,.jpeg,.webp,.gif,.bmp";
+import type { NavigateFunction } from "react-router-dom";
+
+import { hasAdScriptPresent } from "../../app/adEligibility";
+import { navigateWithDocumentHandoff, stageDocumentHandoff } from "../../app/documentHandoff";
+import { stageHandoff } from "../../app/memoryHandoff";
+
+export const PHOTO_EDITOR_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "psd"]);
+export const PHOTO_EDITOR_IMAGE_ACCEPT = ".png,.jpg,.jpeg,.webp,.psd";
 export const PHOTO_EDITOR_APP_PATH = "/tools/photo-editor/app";
 
 export type PhotoEditorHandoffErrorCode = "unsupported" | "unavailable";
@@ -16,24 +22,29 @@ export function isPhotoEditorImageFile(file: File): boolean {
   return PHOTO_EDITOR_IMAGE_EXTENSIONS.has(file.name.split(".").pop()?.toLowerCase() ?? "");
 }
 
-let pendingFile: File | undefined;
-
-export function stagePhotoEditorHandoff(file: File): void {
-  pendingFile = file;
-}
-
-export async function takePhotoEditorHandoff(): Promise<File | undefined> {
-  const file = pendingFile;
-  pendingFile = undefined;
-  return file;
+export interface PhotoEditorHandoffOptions {
+  navigate: NavigateFunction;
+  source: string;
 }
 
 export async function openInPhotoEditor(
   file: File,
-  appDocumentPath: string,
-  navigate: (href: string) => void = (href) => window.location.assign(href),
+  appRoutePath: string,
+  appDocumentUrl: string,
+  options: PhotoEditorHandoffOptions,
 ): Promise<void> {
   if (!isPhotoEditorImageFile(file)) throw new PhotoEditorHandoffError("unsupported");
-  stagePhotoEditorHandoff(file);
-  navigate(appDocumentPath);
+  if (hasAdScriptPresent()) {
+    await stageDocumentHandoff("photo-editor", appDocumentUrl, { file }, () => true);
+    navigateWithDocumentHandoff("photo-editor", () => window.location.assign(appDocumentUrl));
+    return;
+  }
+  const token = stageHandoff({
+    receiverId: "photo-editor",
+    entryPath: PHOTO_EDITOR_APP_PATH,
+    files: [file],
+    origin: "user-input",
+    source: options.source,
+  });
+  options.navigate(appRoutePath, { state: { wlHandoff: token } });
 }

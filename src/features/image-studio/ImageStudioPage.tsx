@@ -6,6 +6,7 @@ import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
 import { ImageIcon, Images, LayoutGrid, Sparkles } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import { OperationProgress } from "../../components/OperationProgress";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
@@ -17,6 +18,7 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { cn } from "../../lib/utils";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
+import { useLocalizedPath } from "../../i18n/routing";
 import { BatchImagePanel, CollagePanel, GifPanel } from "./ImageProcessingPanels";
 import { filterRasterImages } from "./imageStudioShared";
 import { IMAGE_EDITOR_ENGINE } from "../../app/publicServiceConfig.mjs";
@@ -55,6 +57,7 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
   const activeController = useRef<AbortController | undefined>(undefined);
 
   const language = i18n.language === "en" ? "en" : "ko";
+  const photoEditorPath = useLocalizedPath("/tools/photo-editor");
   const [visited, setVisited] = useState<Set<StudioTab>>(() => new Set(["editor"]));
   const [editorDirty, setEditorDirty] = useState(false);
   const [editorFileLoaded, setEditorFileLoaded] = useState(false);
@@ -204,6 +207,10 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
 
       <UtilityNotice className="image-format-notice mb-2">{t("image.heic")}</UtilityNotice>
       {(tab === "batch" || tab === "collage" || tab === "gif") && <UtilityNotice className="image-worker-notice mb-2">{t("image.offscreen")}</UtilityNotice>}
+      <p className="mb-2 text-xs text-muted-foreground" data-testid="image-studio-layer-editor-link">
+        {language === "ko" ? "레이어·마스크·PSD 편집이 필요하면 " : "Need layers, masks, or PSD editing? "}
+        <Link to={photoEditorPath} className="font-bold text-primary underline">{language === "ko" ? "레이어 사진 편집기 (베타)" : "Layered Photo Editor (Beta)"}</Link>
+      </p>
 
       {(notReceived || recoveryFiles.length > 0) && <UtilityNotice role="status" className="mb-3" data-testid="image-handoff-recovery">
         <p>{recoveryFiles.length ? commonT("handoff.partial", { count: recoveryFiles.length }) : commonT("handoff.notReceived")}</p>

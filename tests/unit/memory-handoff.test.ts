@@ -489,7 +489,7 @@ const legacyFileReceivers = [
 const newFileReceivers = [
   "text-tools", "text-merger", "text-compare", "text-formatter", "data-converter", "audio-studio",
   "video-studio", "folder-compare", "document-markdown", "pre-send-check",
-  "table-extractor", "document-compressor",
+  "table-extractor", "document-compressor", "photo-editor",
 ];
 const registeredTextReceivers = ["text-tools-text", "text-compare-text"] as const;
 
@@ -567,7 +567,7 @@ test("registered text receivers validate, enforce size limits, deliver accepted 
 
 test("registered file receiver definitions remain file-only and their file paths/tabs validate", () => {
   assert.equal(legacyFileReceivers.length, 16);
-  assert.equal(newFileReceivers.length, 12);
+  assert.equal(newFileReceivers.length, 13);
   assert.deepEqual(Object.keys(fileAccepts).sort(), [...legacyFileReceivers, ...newFileReceivers, ...registeredTextReceivers].sort());
   for (const id of [...legacyFileReceivers, ...newFileReceivers]) {
     const definition = fileAccepts[id as keyof typeof fileAccepts] as HandoffReceiverDefinition;

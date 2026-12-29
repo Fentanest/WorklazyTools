@@ -566,6 +566,8 @@ const S8_ENTRIES = [
 
   { path: "/ko/tools/office-editor/", landing: true, expectAds: true },
   { path: "/ko/tools/office-editor/app/", expectAds: false },
+  { path: "/ko/tools/photo-editor/", expectAds: true },
+  { path: "/ko/tools/photo-editor/app/", expectAds: false },
   { path: "/ko/tools/excel-merger/xls-preserve/", expectAds: false },
   { path: "/ko/tools/document-redactor/" },
   { path: "/en/tools/pdf-editor/merge/" },

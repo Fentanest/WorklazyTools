@@ -1,6 +1,6 @@
 import { FileUp, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { intakeFiles, type FileIntake, type IntakeCandidate } from "../app/fileIntake";
 import { VIDEO_STUDIO_PUBLIC } from "../app/publicService";
@@ -11,6 +11,7 @@ import { useAppLanguage } from "../i18n/routing";
 import { localizedPath } from "../i18n/languages";
 import { withSiteBasePath } from "../app/siteBasePath";
 import { openInOfficeEditor } from "../features/office-editor/openInOfficeEditor";
+import { openInPhotoEditor } from "../features/photo-editor/photoEditorHandoff";
 import { consumeLaunchedFiles, subscribeLaunchQueue } from "../pwa/launchQueueConsumer";
 import { useClipboardImages } from "../features/image-studio/imageStudioShared";
 import { Button } from "./ui/button";
@@ -22,6 +23,7 @@ export function HomeDropzone() {
   const language = useAppLanguage();
   const sender = useMemoryHandoff();
   const request = useGuardedNavigate();
+  const navigate = useNavigate();
   const root = useRef<HTMLElement>(null);
   const selected = useRef<File[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -63,6 +65,11 @@ export function HomeDropzone() {
     } else if (item.receiverId === "office") {
       setBusy(true); setFailed(false);
       try { await openInOfficeEditor(item.files[0], withSiteBasePath(localizedPath(language, item.entryPath), import.meta.env.BASE_URL)); }
+      catch { setFailed(true); setBusy(false); }
+    } else if (item.receiverId === "photo-editor") {
+      setBusy(true); setFailed(false);
+      const appPath = localizedPath(language, item.entryPath);
+      try { await openInPhotoEditor(item.files[0], appPath, withSiteBasePath(appPath, import.meta.env.BASE_URL), { navigate, source: "home" }); }
       catch { setFailed(true); setBusy(false); }
     } else sender.send({ ...item, receiverId: item.receiverId as import("../app/fileAccepts").ReceiverId, origin: "user-input", source: "home" });
   };

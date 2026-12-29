@@ -199,7 +199,7 @@ test("document-redactor SEO and FAQs describe partial masking, literal words and
 
 test("RELATED_TOOLS covers every public tool with balanced inbound links to the new tools", () => {
   const publishedPaths = new Set(tools.map((tool) => canonicalSeoPath(tool.path)));
-  assert.equal(tools.length, 34);
+  assert.equal(tools.length, 35);
   for (const tool of tools) {
     const key = canonicalSeoPath(tool.path);
     const targets = RELATED_TOOLS[key] ?? [];

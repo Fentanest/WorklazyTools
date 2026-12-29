@@ -21,18 +21,25 @@ const documentFamily = (ext: string) => ext === "hwp" || ext === "hwpx" ? "hangu
 
 export async function classifyFile(file: File): Promise<{ file: File; kind: FileKind }> {
   let ext = extension(file);
-  if (!ext) {
+  if (!ext || ext === "psd") {
     const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
     const ascii = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
-    if (ascii(0, 4) === "%PDF") ext = "pdf";
-    else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ext = "jpg";
-    else if ([137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value)) ext = "png";
-    else if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") ext = "webp";
-    // Receivers intentionally share an extension contract. Add the sniffed
-    // suffix locally so preflight and the existing tool parser agree.
-    if (ext) file = new File([file], `${file.name}.${ext}`, { type: file.type, lastModified: file.lastModified });
+    if (ext === "psd" || ascii(0, 4) === "8BPS") {
+      if (!ext) {
+        ext = "psd";
+        file = new File([file], `${file.name}.psd`, { type: file.type, lastModified: file.lastModified });
+      }
+    } else if (!ext) {
+      if (ascii(0, 4) === "%PDF") ext = "pdf";
+      else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) ext = "jpg";
+      else if ([137,80,78,71,13,10,26,10].every((value, index) => bytes[index] === value)) ext = "png";
+      else if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") ext = "webp";
+      // Receivers intentionally share an extension contract. Add the sniffed
+      // suffix locally so preflight and the existing tool parser agree.
+      if (ext) file = new File([file], `${file.name}.${ext}`, { type: file.type, lastModified: file.lastModified });
+    }
   }
-  const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : images.includes(ext) ? "image"
+  const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : ext === "psd" || images.includes(ext) ? "image"
     : [...office, ...fileAccepts["document-compare"].extensions, ...fileAccepts["hwp-editor"].extensions].includes(ext) ? "office"
     : textFiles.includes(ext) ? "text" : codeFiles.includes(ext) ? "code" : audioFiles.includes(ext) ? "audio" : zipFiles.includes(ext) ? "archive"
     : videoFiles.includes(ext) || /^(mpeg|mpg|ogv)$/.test(ext) ? "video" : "other";
@@ -79,8 +86,21 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
   } else if (kind === "video") {
     if (files.every(file => videoFiles.includes(extension(file)))) candidates.push(candidate("video-studio", files));
   } else if (kind === "image") {
-    candidates.push(candidate(files.length === 1 ? "image-edit" : "image-batch", files, { tab: files.length === 1 ? "edit" : "batch" }), candidate("image-privacy", files));
-    if (files.length === 1) { candidates.push(candidate("image-batch", files, { tab: "batch" })); hint = "image"; }
+    const firstExt = extension(first);
+    if (files.length === 1 && firstExt === "psd") {
+      candidates.push(candidate("photo-editor", files, { entryPath: "/tools/photo-editor/app" }));
+      hint = "image";
+    } else if (files.length === 1) {
+      candidates.push(
+        candidate("image-edit", files, { tab: "edit" }),
+        candidate("photo-editor", files, { entryPath: "/tools/photo-editor/app" }),
+        candidate("image-privacy", files),
+        candidate("image-batch", files, { tab: "batch" }),
+      );
+      hint = "image";
+    } else if (files.every(file => images.includes(extension(file)))) {
+      candidates.push(candidate("image-batch", files, { tab: "batch" }), candidate("image-privacy", files));
+    }
   } else if (kind === "office" && files.length === 1 && fileAccepts["hwp-editor"].extensions.some(ext => ext === extension(first))) {
     candidates.push(candidate("hwp-editor", files));
     if (preSendFiles.includes(extension(first))) candidates.push(candidate("pre-send-check", files));

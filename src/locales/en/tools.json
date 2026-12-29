@@ -295,6 +295,20 @@
       ],
       "synonyms": ["png", "jpg", "image resizer", "pixelate", "mosaic", "resize", "blur", "face mosaic", "photo editor"]
     },
+    "photo-editor": {
+      "tagline": "Edit layers, masks and PSD files in your browser",
+      "title": "Layered Photo Editor (Beta)",
+      "shortTitle": "Layered Photo Editor",
+      "description": "Edit images with layers, masks, text and filters in a browser editor powered by PhotoCraft, and open or save PNG, JPG, WebP and PSD files locally without uploading to a server.",
+      "eyebrow": "LAYERED PHOTO EDITOR",
+      "highlights": [
+        "Layer and mask editing",
+        "Text and filters",
+        "PNG, JPG, WebP and PSD",
+        "Open and save PSD"
+      ],
+      "synonyms": ["layered photo editor", "layer editor", "photoshop", "psd", "PhotoCraft", "mask", "photo editor"]
+    },
     "text-tools": {
       "tagline": "Clean up text, check Korean writing and merge TXT files",
       "title": "Text Cleanup & Merge",

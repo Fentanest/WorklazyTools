@@ -221,6 +221,33 @@ try {
     } finally { await context.close(); }
   }
 
+  {
+    const { context, page, external } = await trackedContext(false, "block");
+    try {
+      await page.goto(`${server.url}/ko/tools/photo-editor/app/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__naverViews?.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"));
+      const result = await counts(page);
+      assert.deepEqual([result.google, result.naver, result.adScripts], [1, 1, 0]);
+      assert.equal(result.views[0].page_path, "/ko/tools/photo-editor/app/");
+      assert.equal(external.filter((url) => url.includes("/pagead/js/adsbygoogle.js")).length, 0);
+      console.log("PASS photo-editor workspace: one GA/Naver page view and no ad script");
+    } finally { await context.close(); }
+  }
+
+  {
+    const { context, page, external } = await trackedContext(false, "block");
+    try {
+      const sentinel = "secret-photo-workspace-param";
+      await page.goto(`${server.url}/ko/tools/photo-editor/app/?file=${sentinel}`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-tool-page="photo-editor-app"]');
+      await page.waitForTimeout(500);
+      const result = await counts(page);
+      assert.deepEqual([result.google, result.naver, result.adScripts, result.googleScripts, result.naverScripts], [0, 0, 0, 0, 0]);
+      assert.ok(external.every((url) => !url.includes(sentinel)));
+      console.log("PASS photo-editor workspace query: no analytics or ad scripts");
+    } finally { await context.close(); }
+  }
+
   for (const workspace of ["office-editor/app", "excel-merger/xls-preserve"]) {
     const { context, page, external } = await trackedContext(false, "allow");
     const documents = [];

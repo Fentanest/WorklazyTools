@@ -4,6 +4,7 @@ import { clearAllWorkDeskData } from "../app/workDeskStore";
 import { FileLock2, Globe2, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { clearRecipes } from "../features/excel-cleaner/recipeStore";
+import { clearPhotoCraftBrowserStorage, type PhotoCraftStorageClearStatus } from "../features/photo-editor/photocraftBridge";
 import { Button } from "../components/ui/button";
 import { useTranslation } from "react-i18next";
 
@@ -21,6 +22,7 @@ export function PrivacyPage() {
   const { t } = useTranslation("pages");
   const [clearStatus, setClearStatus] = useState<"ok" | "storage">();
   const [workDeskStatus, setWorkDeskStatus] = useState<"ok" | "storage">();
+  const [photoEditorStatus, setPhotoEditorStatus] = useState<PhotoCraftStorageClearStatus>();
   const personal = usePersonalization();
   const sections = t("privacy.sections", { returnObjects: true }) as PolicySection[];
   return (
@@ -56,6 +58,20 @@ export function PrivacyPage() {
             {t("privacy.workDesk.clear")}
           </Button>
           {workDeskStatus && <p role="status">{t(`privacy.workDesk.${workDeskStatus}`)}</p>}
+        </section>
+        <section data-testid="privacy-photocraft-storage">
+          <h2>{t("privacy.photoEditorStorage.title")}</h2>
+          <p>{t("privacy.photoEditorStorage.description")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void clearPhotoCraftBrowserStorage().then(({ status }) => setPhotoEditorStatus(status));
+            }}
+          >
+            {t("privacy.photoEditorStorage.clear")}
+          </Button>
+          {photoEditorStatus && <p role="status">{t(`privacy.photoEditorStorage.${photoEditorStatus}`)}</p>}
         </section>
         <section>
           <h2>{t("privacy.providerLinksTitle")}</h2>

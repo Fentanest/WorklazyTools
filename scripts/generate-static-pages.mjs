@@ -10,6 +10,7 @@ import {
   videoChildRoutes,
   localizedRoutes,
   officeAppRoute,
+  photoEditorAppRoute,
   excelPreserveRoute,
   comparePageViewRoute,
   retiredCompareRoutes,
@@ -93,6 +94,7 @@ const {
   renderPage,
   renderLanding,
   renderOfficeApp,
+  renderPhotoEditorApp,
   renderComparePageViewApp,
   renderExcelPreserveApp,
   renderRedirect,
@@ -138,6 +140,11 @@ for (const language of languages) {
   const directory = path.join(outputDirectory, language, officeAppRoute);
   await fs.mkdir(directory, { recursive: true });
   await fs.writeFile(path.join(directory, "index.html"), renderOfficeApp(sourceHtml, language));
+}
+for (const language of languages) {
+  const directory = path.join(outputDirectory, language, photoEditorAppRoute);
+  await fs.mkdir(directory, { recursive: true });
+  await fs.writeFile(path.join(directory, "index.html"), renderPhotoEditorApp(sourceHtml, language));
 }
 for (const language of languages) {
   const directory = path.join(outputDirectory, language, excelPreserveRoute);

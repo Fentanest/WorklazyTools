@@ -93,6 +93,7 @@ const socialImageSlugByPath: Record<string, string> = {
   "/tools/audio-studio/trim": "audio-studio-trim",
   "/tools/hwp-editor": "hwp-editor",
   "/tools/office-editor": "office-editor",
+  "/tools/photo-editor": "photo-editor",
   "/tools/video-studio": "video-studio",
   "/tools/audio-studio": "audio-studio",
   "/tools/image-studio": "image-studio",
@@ -308,6 +309,11 @@ export const seoByPath: Record<string, SeoDefinition> = {
     description: "이미지 크기 조절, 자르기, 모자이크, 필터 적용 및 자유 그리기 기능을 제공하는 다목적 이미지 편집기입니다.",
     application: { name: "이미지 편집", featureList: ["사진·레이어 통합 편집", "선택 영역 모자이크·블러", "블러 강도 조절", "연필·붓·지우개", "Undo·Redo", "자르기·이미지·캔버스 크기 조절", "내보내기 크기 지정", "텍스트·도형·스티커 레이어", "인물·사물 배경 제거", "SVG·JSON·템플릿 병합 내보내기", "일괄 리사이즈", "워터마크", "콜라주", "GIF 애니메이션"] },
   },
+  "/tools/photo-editor": {
+    title: "레이어 사진 편집기 (베타) - 무료 브라우저 레이어·마스크·PSD 편집 | Worklazy Tools",
+    description: "레이어와 마스크, 문자, 필터로 이미지를 편집하고 PNG·JPG·WebP·PSD 파일을 열고 저장하세요. 모든 처리는 브라우저 안에서만 이루어지며 서버로 업로드하지 않습니다.",
+    application: { name: "레이어 사진 편집기 (베타)", featureList: ["레이어·마스크 편집", "문자·필터", "PNG·JPG·WebP·PSD 열기", "PSD·PNG 저장", "100% 브라우저 로컬 처리", "약 45 MB 첫 다운로드 안내"] },
+  },
   "/tools/text-tools": {
     title: "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
     description: "공백·줄바꿈·중복 줄을 정리하고 한국어 문장을 검사하거나 TXT 파일과 메모를 원하는 순서와 구분자로 합치세요.",
@@ -411,6 +417,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "pdf-compare": "Compare PDF Files - Check Visual & Text Differences | Worklazy Tools",
   "hwp-editor": "HWP Viewer & Editor - Open and Edit HWP/HWPX Online | Worklazy Tools",
   "office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
+  "photo-editor": "Layered Photo Editor (Beta) - Free Browser Layers, Masks & PSD | Worklazy Tools",
   "video-studio": "Online Video Editor - Trim, Merge & Convert | Worklazy Tools",
   "audio-studio": "Online Audio Editor - Mute, Trim & Pitch Shift | Worklazy Tools",
   "image-studio": "Online Image Editor - Crop, Draw & Collage | Worklazy Tools",
@@ -479,6 +486,11 @@ seoByPath["/tools/document-compressor"] = {
   description: "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞추세요. PPTX·XLSX·PDF는 파일 속성 비우기를 선택할 수 있습니다.",
   application: { name: "문서 용량 줄이기", featureList: ["형식 유지 압축", "삽입 그림 재압축", "목표 용량 프리셋·직접 입력", "압축 전후 자가검증", "브라우저 내 처리"] },
 };
+englishPageSeo["/tools/photo-editor"] = {
+  title: "Layered Photo Editor (Beta) - Free Browser Layers, Masks & PSD | Worklazy Tools",
+  description: "Edit images with layers, masks, text, and filters and open or save PNG, JPG, WebP, and PSD files. Everything runs only inside your browser and is never uploaded to a server.",
+  application: { name: "Layered Photo Editor (Beta)", featureList: ["Layer and mask editing", "Text and filters", "Open PNG, JPG, WebP and PSD", "Save PSD and PNG", "100% local browser processing", "About 45 MB first download notice"] },
+};
 englishPageSeo["/tools/document-compare"] = {
   title: "Compare Word & HWP Documents - Cross-Format Text & Table Check | Worklazy Tools",
   description: "Compare DOCX, DOC, HWP and HWPX documents before and after a revision. Word ↔ HWP/HWPX cross pairs compare body text and table text.",
@@ -538,7 +550,7 @@ export const toolSlugByPath: Record<string, ToolSlug> = {
   "/tools/product-banner": "product-banner",
   "/tools/foliotrace": "foliotrace",
   "/tools/excel-merger": "excel-merger", "/tools/excel-compare": "excel-compare", "/tools/excel-cleaner": "excel-cleaner", "/tools/document-compare": "document-compare", "/tools/pdf-compare": "pdf-compare", "/tools/pdf-editor": "pdf-editor",
-  "/tools/hwp-editor": "hwp-editor", "/tools/office-editor": "office-editor", "/tools/video-studio": "video-studio",
+  "/tools/hwp-editor": "hwp-editor", "/tools/office-editor": "office-editor", "/tools/photo-editor": "photo-editor", "/tools/video-studio": "video-studio",
   "/tools/audio-studio": "audio-studio", "/tools/image-studio": "image-studio", "/tools/text-tools": "text-tools",
   "/tools/text-formatter": "text-formatter", "/tools/work-calculator": "work-calculator", "/tools/timezone-calculator": "timezone-calculator", "/tools/tenure-calculator": "tenure-calculator",
   "/tools/payroll-calculator": "payroll-calculator", "/tools/image-privacy": "image-privacy", "/tools/security-tools": "security-tools",

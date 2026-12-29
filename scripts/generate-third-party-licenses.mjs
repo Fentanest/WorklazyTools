@@ -31,6 +31,7 @@ const sections = [
   `rhwp Studio / @rhwp/core / @rhwp/editor ${versionOf("@rhwp/core")} — MIT; bundled component/font notices: /vendor/rhwp-studio/${versionOf("@rhwp/core")}/notices/THIRD_PARTY_LICENSES.md`,
   "Nanum Gothic — SIL Open Font License 1.1 — https://github.com/google/fonts/tree/main/ofl/nanumgothic",
   "Noto Sans KR label font Sans2.004 — SIL Open Font License 1.1 — https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans/SubsetOTF/KR",
+  "PhotoCraft 0.25.0 — MIT OR Apache-2.0 — https://github.com/storytold/photocraft",
   "JSDoc legacy Word reader snapshot 821695a — 0BSD — https://github.com/Alpaq92/JSDoc",
   `Twemoji graphics ${stickerManifest.version} — CC BY 4.0 — https://github.com/jdecked/twemoji/tree/${stickerManifest.commit}/assets/svg`,
 ];
@@ -50,6 +51,13 @@ sections.push("", "=".repeat(78), "Nanum Gothic", "Declared license: SIL Open Fo
 
 const notoQrLicense = await fs.readFile(path.join(projectRoot, "public", "vendor", "qr-label-font", "noto-cjk-sans-2.004", "OFL.txt"), "utf8");
 sections.push("", "=".repeat(78), "Noto Sans KR label font", "Declared license: SIL Open Font License 1.1", "", "--- LICENSE ---", notoQrLicense.trim().replace(/[ \t]+$/gm, ""));
+
+const photoCraftDirectory = path.join(projectRoot, "public", "vendor", "photocraft", "0.25.0");
+sections.push("", "=".repeat(78), "PhotoCraft 0.25.0", "Declared license: MIT OR Apache-2.0", "Source: https://github.com/storytold/photocraft");
+for (const fileName of ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "ATTRIBUTION.md"]) {
+  const content = await fs.readFile(path.join(photoCraftDirectory, fileName), "utf8");
+  sections.push("", `--- ${fileName} ---`, content.trim().replace(/[ \t]+$/gm, ""));
+}
 
 const stickerLicense = await fs.readFile(path.join(projectRoot, "public", "vendor", "emoji", stickerManifest.version, stickerManifest.license.file), "utf8");
 sections.push("", "=".repeat(78), `Twemoji graphics ${stickerManifest.version}`, "Declared license: CC BY 4.0", "", `--- ${stickerManifest.license.sourcePath} ---`, stickerLicense.trim().replace(/[ \t]+$/gm, ""));
@@ -162,6 +170,9 @@ function buildRootNotices() {
     "- Tesseract OCR engine resources and Korean/English trained data are copied into",
     "  the same GitHub Pages deployment and loaded on demand by Tesseract.js. Their",
     "  respective upstream licenses continue to apply.",
+    "- PhotoCraft 0.25.0 is hosted locally and loaded on demand for the layered photo editor.",
+    "  It is distributed under MIT OR Apache-2.0 with its LICENSE-MIT, LICENSE-APACHE,",
+    "  NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/photocraft>",
     "- Google AdSense is an external service and is governed by Google's terms; it is",
     "  not part of the Worklazy source-code license.",
     "",

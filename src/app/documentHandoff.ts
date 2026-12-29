@@ -1,7 +1,7 @@
 const DATABASE = "worklazy-document-transition";
 const STORE = "handoffs";
 const TTL_MS = 30_000;
-const DOCUMENT_HANDOFF_OWNERS = ["document-compare", "hwp-editor"] as const;
+const DOCUMENT_HANDOFF_OWNERS = ["document-compare", "hwp-editor", "photo-editor"] as const;
 export type DocumentHandoffOwner = (typeof DOCUMENT_HANDOFF_OWNERS)[number];
 
 interface HandoffToken {

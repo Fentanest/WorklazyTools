@@ -1,7 +1,8 @@
 import { AlertTriangle, Download, Image as ImageIcon, Info, MonitorUp, ShieldCheck } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { ToolIntro } from "../../components/ToolIntro";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -29,8 +30,22 @@ export function PhotoEditorLandingPage() {
   const appPath = useLocalizedPath("/tools/photo-editor/app/");
   const quickEditorPath = useLocalizedPath("/tools/image-studio");
   const appDocumentPath = withSiteBasePath(appPath, import.meta.env.BASE_URL);
+  const navigate = useNavigate();
   const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffError, setHandoffError] = useState<string>();
+
+  const forwardFile = useCallback(async (file: File) => {
+    setHandoffBusy(true);
+    setHandoffError(undefined);
+    try {
+      await openInPhotoEditor(file, appPath, appDocumentPath, { navigate, source: "photo-editor-landing" });
+      return true;
+    } catch {
+      setHandoffBusy(false);
+      setHandoffError(messages.handoffError);
+      return false;
+    }
+  }, [appDocumentPath, appPath, messages.handoffError, navigate]);
 
   const openFiles = async (files: File[]) => {
     const file = files.at(-1);
@@ -39,15 +54,23 @@ export function PhotoEditorLandingPage() {
       setHandoffError(messages.unsupportedFile);
       return;
     }
-    setHandoffBusy(true);
-    setHandoffError(undefined);
-    try {
-      await openInPhotoEditor(file, appDocumentPath);
-    } catch {
-      setHandoffBusy(false);
-      setHandoffError(messages.handoffError);
-    }
+    await forwardFile(file);
   };
+
+  useHandoffReceiver("photo-editor", {
+    kind: "inspection",
+    invalidate: () => { setHandoffBusy(false); },
+    receive: async (entry, context) => {
+      const file = entry.files[0];
+      if (!file || context.signal.aborted) {
+        return { status: "rejected", accepted: [], rejected: file ? [{ file, reasonCode: "closed" }] : [] };
+      }
+      const forwarded = await forwardFile(file);
+      return forwarded
+        ? { status: "accepted", accepted: [file], rejected: [] }
+        : { status: "rejected", accepted: [], rejected: [{ file, reasonCode: "unavailable" }] };
+    },
+  });
 
   return <UtilityPage toolId="photo-editor">
     <PageHeader

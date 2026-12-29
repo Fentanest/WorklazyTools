@@ -48,6 +48,7 @@ export const RELATED_TOOLS: Record<string, string[]> = {
   "/tools/audio-studio": ["/tools/video-studio", "/tools/image-studio", "/tools/pdf-editor"],
   "/tools/audio-studio/trim": ["/tools/audio-studio", "/tools/image-studio", "/tools/image-studio/resize"],
   "/tools/image-studio": ["/tools/image-privacy", "/tools/pdf-converter/image-to-pdf", "/tools/document-redactor"],
+  "/tools/photo-editor": ["/tools/image-studio", "/tools/image-privacy", "/tools/image-compare"],
   "/tools/image-studio/resize": ["/tools/image-studio", "/tools/image-studio/mosaic", "/tools/image-studio/watermark"],
   "/tools/image-studio/mosaic": ["/tools/image-studio", "/tools/image-studio/resize", "/tools/document-redactor"],
   "/tools/image-studio/watermark": ["/tools/image-studio", "/tools/image-studio/resize", "/tools/image-studio/mosaic"],

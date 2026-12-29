@@ -118,10 +118,10 @@ export function photoEditorMessages(language: PhotoEditorLanguage): PhotoEditorM
       : "The editor opens in a dedicated workspace. Drop one image file to place it automatically once preparation finishes.",
     openApp: ko ? "편집 화면 열기" : "Open editor workspace",
     dropHint: ko ? "이미지 파일 한 개를 놓거나 선택하세요." : "Drop or choose one image file.",
-    fileTypeHint: ko ? "PNG · JPG · WEBP · GIF · BMP · 한 파일" : "PNG · JPG · WEBP · GIF · BMP · one file",
+    fileTypeHint: ko ? "PNG · JPG · WEBP · PSD · 한 파일" : "PNG · JPG · WEBP · PSD · one file",
     unsupportedFile: ko
-      ? "PNG, JPG, WEBP, GIF 또는 BMP 이미지 파일 한 개를 선택해 주세요."
-      : "Choose one PNG, JPG, WEBP, GIF, or BMP image file.",
+      ? "PNG, JPG, WEBP 또는 PSD 이미지 파일 한 개를 선택해 주세요."
+      : "Choose one PNG, JPG, WEBP, or PSD image file.",
     handoffError: ko
       ? "선택한 이미지를 편집 화면으로 넘기지 못했습니다. 다시 시도해 주세요."
       : "The selected image could not be passed to the editor. Please try again.",

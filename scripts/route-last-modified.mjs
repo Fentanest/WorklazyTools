@@ -32,6 +32,7 @@ export const TOOL_GUIDE_KEYS = {
   "pdf-compare": "pdfCompare",
   "hwp-editor": "hwpEditor",
   "office-editor": "officeEditor",
+  "photo-editor": "photoEditor",
   "video-studio": "video.page",
   "audio-studio": "audio",
   "image-studio": "image",

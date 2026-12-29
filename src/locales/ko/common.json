@@ -178,6 +178,7 @@
         "image-edit": "이미지 편집",
         "image-batch": "이미지 일괄 편집",
         "image-privacy": "이미지 개인정보 제거",
+        "photo-editor": "레이어 사진 편집기 (베타)",
         "office": "Office에서 열기",
         "hwp-editor": "$t(tools:items.hwp-editor.title)",
         "excel-compare": "$t(u5CompareHandoff.receivers.excel-compare)",

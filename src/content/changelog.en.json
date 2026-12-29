@@ -2,6 +2,13 @@
   "entries": [
     {
       "date": "2026-12-29",
+      "category": "new",
+      "title": "Layered Photo Editor (Beta) added",
+      "summary": "Added a PhotoCraft-based layered photo editor for editing images with layers, masks, text and filters, and for opening and saving PNG, JPG, WebP and PSD files in your browser. There is no autosave, so you export edits to a file yourself.",
+      "toolPath": "/tools/photo-editor"
+    },
+    {
+      "date": "2026-12-29",
       "category": "feature",
       "title": "Larger image editing workspace",
       "summary": "Loading an image now compacts the page around a larger canvas and adds wide view, close image and Ctrl+S quick download.",

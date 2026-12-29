@@ -46,6 +46,7 @@ const exceptionPaths = new Set(exceptionList.map((entry) => String(entry.path).r
 const EXPECTED_EXCEPTIONS = new Set([
   "tools/document-compare/results/:pairNumber", // session-only, no static
   "tools/office-editor/app", // isolated, noindex
+  "tools/photo-editor/app", // isolated, noindex
   "tools/excel-merger/xls-preserve", // isolated, noindex
   "tools/word-compare", // retired redirect
   "tools/hwp-compare", // retired redirect

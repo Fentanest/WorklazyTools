@@ -295,6 +295,20 @@
       ],
       "synonyms": ["사진", "사진 크기 줄이기", "사진 크기 조절", "사진 모자이크", "사진 워터마크 넣기", "이미지", "png", "jpg", "리사이즈", "image resizer", "블러", "얼굴 모자이크", "pixelate", "mosaic", "resize", "blur", "face mosaic"]
     },
+    "photo-editor": {
+      "tagline": "레이어·마스크·PSD 브라우저 사진 편집",
+      "title": "레이어 사진 편집기 (베타)",
+      "shortTitle": "레이어 사진 편집기",
+      "description": "PhotoCraft 기반 브라우저 편집기에서 레이어·마스크·문자·필터로 이미지를 편집하고 PNG·JPG·WebP·PSD 파일을 열고 저장하세요. 파일은 서버로 업로드하지 않고 브라우저 안에서 처리합니다.",
+      "eyebrow": "레이어 사진 편집",
+      "highlights": [
+        "레이어·마스크 편집",
+        "문자·필터",
+        "PNG·JPG·WebP·PSD",
+        "PSD 열기·저장"
+      ],
+      "synonyms": ["레이어 사진 편집기", "레이어 편집", "포토샵", "photoshop", "psd", "PhotoCraft", "마스크", "사진 편집"]
+    },
     "text-tools": {
       "tagline": "공백·줄 정돈과 한국어 검사, TXT 병합",
       "title": "텍스트 정돈·병합",

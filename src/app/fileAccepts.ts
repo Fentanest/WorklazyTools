@@ -23,6 +23,7 @@ export const fileAccepts = {
   "pdf-organize": { paths: ["/tools/pdf-editor", "/tools/pdf-editor/merge"], extensions: ["pdf"], max: 50, kind: "inspection" },
   "pdf-finish": { paths: ["/tools/pdf-editor/watermark"], extensions: ["pdf"], max: 50, kind: "inspection" },
   "image-edit": { paths: ["/tools/image-studio", "/tools/image-studio/resize", "/tools/image-studio/mosaic", "/tools/image-studio/watermark"], extensions: images, max: 1, kind: "inspection" },
+  "photo-editor": { paths: ["/tools/photo-editor", "/tools/photo-editor/app"], extensions: ["jpg", "jpeg", "png", "webp", "psd"], max: 1, kind: "inspection" },
   "image-batch": { paths: ["/tools/image-studio"], extensions: images, max: 50, kind: "selection" },
   "image-to-pdf": { paths: ["/tools/pdf-converter/image-to-pdf"], extensions: images, max: 50, kind: "inspection" },
   "pdf-to-image": { paths: ["/tools/pdf-converter/pdf-to-image"], extensions: ["pdf"], max: 1, kind: "inspection" },

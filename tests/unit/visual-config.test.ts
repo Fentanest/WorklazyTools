@@ -93,7 +93,7 @@ test("visual regression scenario manifest covers every available tool and state 
   )));
   assert.equal(new Set(names).size, names.length, "stateId must prevent scenario captures from overwriting each other");
   // Measured merged scenarios: calendar +6, comparison tools +21, HWP English net +3.
-  assert.equal(names.length, VIDEO_STUDIO_PUBLIC ? 352 : 344);
+  assert.equal(names.length, VIDEO_STUDIO_PUBLIC ? 358 : 350);
   const calendarScenarios = toolScenarios.filter(({ toolId }) => toolId === "market-calendar");
   assert.deepEqual(calendarScenarios.map(({ stateType }) => stateType), ["initial", "bottom"]);
   assert.ok(calendarScenarios.every(({ readySelector, assertSelector }) => (
@@ -117,8 +117,8 @@ test("visual regression scenario manifest covers every available tool and state 
     ].filter((name) => !names.includes(name)),
     [],
   );
-  assert.equal(qaCaptureScenarios.length, VIDEO_STUDIO_PUBLIC ? 119 : 115);
-  assert.equal(qaCaptureScenarios.flatMap(({ profiles }) => profiles).length, VIDEO_STUDIO_PUBLIC ? 952 : 920);
+  assert.equal(qaCaptureScenarios.length, VIDEO_STUDIO_PUBLIC ? 121 : 117);
+  assert.equal(qaCaptureScenarios.flatMap(({ profiles }) => profiles).length, VIDEO_STUDIO_PUBLIC ? 968 : 936);
   for (const toolId of ["image-compare", "folder-compare"]) assert.deepEqual(qaCaptureScenarios.filter(item => item.toolId === toolId).map(({ stateType }) => stateType), ["initial", "bottom", "interaction"]);
   assert.deepEqual(qaCaptureScenarios.filter(({ toolId }) => toolId === "text-compare").map(({ stateType }) => stateType), ["initial", "bottom", "interaction"]);
   const b1QaScenarios = qaCaptureScenarios.filter(({ toolId, path }) => [

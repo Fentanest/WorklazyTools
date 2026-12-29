@@ -64,6 +64,11 @@
     "ko": "처음 실행 용량이 큰 이유는 무엇인가요?",
     "en": "Why is the first start large?"
   },
+  "/tools/photo-editor": {
+    "slug": "photo-editor",
+    "ko": "PSD 파일도 열 수 있나요?",
+    "en": "Can I open PSD files?"
+  },
   "/tools/video-studio": {
     "slug": "video-studio",
     "ko": "한 그룹의 영상 구간을 다른 그룹에도 적용할 수 있나요?",

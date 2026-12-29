@@ -122,6 +122,22 @@ export function createHtmlRenderers({
       .replace('<div id="root"></div>', `<div id="root"><main class="${staticFallbackClass}"><h1>${escapeHtml(isKo ? "오피스 편집 작업 화면을 준비하는 중" : "Preparing the office editor workspace")}</h1></main></div>`);
   }
 
+  function renderPhotoEditorApp(template, language) {
+    const isKo = language === "ko";
+    const title = isKo ? "레이어 사진 편집기 작업 화면 | Worklazy Tools" : "Layered Photo Editor Workspace | Worklazy Tools";
+    const canonical = absolute(language, "tools/photo-editor");
+    const head = [
+      `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
+      languageModulePreload(language),
+    ].filter(Boolean).join("\n    ");
+    return template
+      .replace(/<html[^>]*>/, `<html lang="${language}">`)
+      .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
+      .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/>/, '<meta name="robots" content="noindex, nofollow" />')
+      .replace("</head>", `    ${head}\n  </head>`)
+      .replace('<div id="root"></div>', `<div id="root"><main class="${staticFallbackClass}"><h1>${escapeHtml(isKo ? "레이어 사진 편집기 작업 화면을 준비하는 중" : "Preparing the layered photo editor workspace")}</h1></main></div>`);
+  }
+
   function renderComparePageViewApp(template, language) {
     const isKo = language === "ko";
     const title = isKo ? "문서 비교 원본 쪽 보기 | Worklazy Tools" : "Document Comparison Original Page View | Worklazy Tools";
@@ -236,6 +252,7 @@ export function createHtmlRenderers({
     renderPage,
     renderLanding,
     renderOfficeApp,
+    renderPhotoEditorApp,
     renderComparePageViewApp,
     renderExcelPreserveApp,
     renderRedirect,

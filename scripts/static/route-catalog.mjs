@@ -26,6 +26,7 @@ export const TOOL_CATEGORY = {
   "video-studio": "media",
   "audio-studio": "media",
   "image-studio": "media",
+  "photo-editor": "media",
   "text-tools": "text-data",
   "text-formatter": "text-data",
   "work-calculator": "work",
@@ -41,7 +42,7 @@ export const TOOL_CATEGORY = {
 export const HOME_TOOLS = ["document-compare", "pre-send-check", "document-redactor", "table-extractor"];
 export const CATEGORY_ORDER = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
 
-export const toolRoutes = ["image-studio", "product-banner",
+export const toolRoutes = ["image-studio", "photo-editor", "product-banner",
   "foliotrace", "market-calendar",
   "text-compare", "image-compare", "folder-compare",
   "excel-merger", "excel-compare", "excel-cleaner", "table-extractor", "document-generator", "document-compare", "pre-send-check", "document-compressor", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
@@ -54,6 +55,7 @@ export const videoChildRoutes = VIDEO_STUDIO_PUBLIC ? VIDEO_DIRECT_PATHS.slice(1
 export const coreDirectRoutes = ["tools/pdf-editor/merge", "tools/pdf-editor/split", "tools/pdf-editor/delete", "tools/pdf-editor/rotate", "tools/pdf-editor/ocr", "tools/image-studio/resize", "tools/image-studio/mosaic", "tools/image-studio/watermark", "tools/audio-studio/trim"];
 export const localizedRoutes = [...coreDirectRoutes, ...videoChildRoutes,"", "tools", ...toolRoutes.map((slug) => `tools/${slug}`), ...pdfRoutes.map((slug) => `tools/${slug}`), ...pageRoutes, "error"];
 export const officeAppRoute = "tools/office-editor/app";
+export const photoEditorAppRoute = "tools/photo-editor/app";
 export const excelPreserveRoute = "tools/excel-merger/xls-preserve";
 export const comparePageViewRoute = "tools/document-compare/page-view";
 export const retiredCompareRoutes = ["tools/word-compare", "tools/hwp-compare"];

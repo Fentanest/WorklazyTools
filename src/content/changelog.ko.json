@@ -2,6 +2,13 @@
   "entries": [
     {
       "date": "2026-12-29",
+      "category": "new",
+      "title": "레이어 사진 편집기 (베타) 추가",
+      "summary": "PhotoCraft 기반 레이어 사진 편집기를 추가했습니다. 레이어·마스크·문자·필터로 이미지를 편집하고 PNG·JPG·WebP·PSD 파일을 브라우저에서 열고 저장하며, 자동 저장이 없어 직접 파일로 내보냅니다.",
+      "toolPath": "/tools/photo-editor"
+    },
+    {
+      "date": "2026-12-29",
       "category": "feature",
       "title": "이미지 편집 작업대 확장",
       "summary": "이미지를 불러오면 캔버스를 넓게 쓰도록 작업대를 압축하고, 넓게 보기와 이미지 닫기, Ctrl+S 단축 다운로드를 추가했습니다.",

@@ -64,6 +64,8 @@ const QrStudioPage = lazy(() => import("../features/qr-studio/QrStudioPage").the
 const DataConverterPage = lazy(() => import("../features/data-converter/DataConverterPage").then((module) => ({ default: module.DataConverterPage })));
 const OfficeEditorPage = lazy(() => import("../features/office-editor/OfficeEditorPage").then((module) => ({ default: module.OfficeEditorPage })));
 const OfficeEditorAppPage = lazy(() => import("../features/office-editor/OfficeEditorAppPage").then((module) => ({ default: module.OfficeEditorAppPage })));
+const PhotoEditorLandingPage = lazy(() => import("../features/photo-editor/PhotoEditorLandingPage").then((module) => ({ default: module.PhotoEditorLandingPage })));
+const PhotoEditorAppPage = lazy(() => import("../features/photo-editor/PhotoEditorAppPage").then((module) => ({ default: module.PhotoEditorAppPage })));
 const MarketCalendarPage = lazy(() => import("../features/market-calendar/MarketCalendarPage").then(module => ({ default: module.MarketCalendarPage })));
 const FolioTraceRoute = lazy(() => import("../features/foliotrace/FolioTraceRoute").then((module) => ({ default: module.FolioTraceRoute })));
 const VideoStudioPage = __VIDEO_STUDIO_PUBLIC__ ? lazy(() => import("../features/video-studio/VideoStudioPage").then((module) => ({ default: module.VideoStudioPage }))) : null;
@@ -145,6 +147,8 @@ export function App() {
           <Route path="tools/hwp-editor" element={<LazyToolRoute label="HWP editor"><HwpEditorPage /></LazyToolRoute>} />
           <Route path="tools/office-editor" element={<LazyToolRoute label="Office editor"><OfficeEditorPage /></LazyToolRoute>} />
           <Route path="tools/office-editor/app" element={<LazyToolRoute label="Office editor workspace"><OfficeEditorAppPage /></LazyToolRoute>} />
+          <Route path="tools/photo-editor" element={<LazyToolRoute label="Layered Photo Editor"><PhotoEditorLandingPage /></LazyToolRoute>} />
+          <Route path="tools/photo-editor/app" element={<LazyToolRoute label="Layered Photo Editor Workspace"><PhotoEditorAppPage /></LazyToolRoute>} />
           {__VIDEO_STUDIO_PUBLIC__ && VideoStudioPage ? <>
             <Route path="tools/video-studio" element={<LazyToolRoute label="Video Studio"><VideoStudioPage /></LazyToolRoute>} />
             <Route path="tools/video-studio/trim" element={<LazyToolRoute label="Video Studio"><VideoStudioPage preset={{ purpose: "trim", allGroupsOneFile: false, outputMode: "individual", outputFormat: "mp4", audioMode: "copy" }} /></LazyToolRoute>} />
@@ -305,7 +309,7 @@ function ToolRouteLoading({ tool }: { tool: string }) {
     setAdIneligible("routePending", true);
     return () => setAdIneligible("routePending", false);
   }, []);
-  const koreanToolNames: Record<string, string> = { "Image Editor": "이미지 편집", "PDF converter": "PDF 변환", "Image to PDF": "이미지 → PDF", "PDF to image": "PDF → 이미지", "Document to PDF": "문서 → PDF", "PDF to document": "PDF → 문서", "PDF OCR": "PDF 문자 인식", "Document to Markdown": "문서 → Markdown", "PDF Tools": "PDF 도구", "Pre-send document check": "발송 전 문서 점검" };
+  const koreanToolNames: Record<string, string> = { "Image Editor": "이미지 편집", "PDF converter": "PDF 변환", "Image to PDF": "이미지 → PDF", "PDF to image": "PDF → 이미지", "Document to PDF": "문서 → PDF", "PDF to document": "PDF → 문서", "PDF OCR": "PDF 문자 인식", "Document to Markdown": "문서 → Markdown", "PDF Tools": "PDF 도구", "Pre-send document check": "발송 전 문서 점검", "Layered Photo Editor": "레이어 사진 편집기", "Layered Photo Editor Workspace": "레이어 사진 편집기 작업 화면" };
   const localizedTool = i18n.resolvedLanguage?.startsWith("ko") ? koreanToolNames[tool] ?? tool : tool;
   return <div className="page tool-page page-enter tool-route-loading min-h-screen" role="status">{t("status.loadingTool", { tool: localizedTool })}</div>;
 }

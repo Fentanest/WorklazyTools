@@ -3863,5 +3863,85 @@
         "faq_3"
       ]
     }
+  },
+  "photoEditor": {
+    "intro": "Edit photos with layers, masks, text and filters and open or save PNG, JPG, WebP and PSD files locally in your browser.",
+    "title": "Layered Photo Editor (Beta) guide",
+    "description": "Learn the features of the PhotoCraft-based layered photo editor and what to check before editing.",
+    "blocks": [
+      {
+        "title": "Before you start",
+        "paragraphs": [
+          "This tool is in beta, so editing results and behavior may change without notice. The first run downloads about 45 MB of editor files, and later visits reuse the files saved in your browser."
+        ]
+      },
+      {
+        "title": "Autosave and browser processing",
+        "paragraphs": [
+          "There is no autosave, so closing the tab while editing loses your work. Export your edits to a file directly from the editor when you are ready to keep them.",
+          "Everything is processed 100% inside your browser and files are never uploaded to a server."
+        ]
+      },
+      {
+        "title": "Supported formats and saving",
+        "paragraphs": [
+          "Open one PNG, JPG, WebP or PSD image file to edit layers, masks, text and filters, then save a new file. The original file is never overwritten.",
+          "A re-saved PSD keeps its layer structure and preview, but it may not be byte-identical to the original. Keep important originals separately and check the saved result."
+        ]
+      },
+      {
+        "title": "Workspace and tool handoff",
+        "paragraphs": [
+          "Choose Open editor workspace or drop one image file on the introduction page to move to the editor workspace. Once the workspace is ready, the file is inserted automatically; preparation has no time limit and shows status and elapsed seconds.",
+          "If you need to place the file again, use Insert again in the top bar. Use Download to my device to keep the original on your device. You can change the editor language in Edit → Preferences inside the editor."
+        ]
+      },
+      {
+        "title": "Mobile, touch and accessibility",
+        "paragraphs": [
+          "A desktop with a larger screen and a mouse and keyboard is recommended. On mobile and touch devices the 45 MB download is blocked and the quick image editor is offered first.",
+          "Screen readers are not supported. If you need screen reading, use the quick image editor instead."
+        ]
+      },
+      {
+        "title": "If preparation stops or a file does not appear",
+        "paragraphs": [
+          "If a message says the editor files could not be downloaded, check your connection and browser storage, then press Try again. While preparing, you can press Cancel to stop the download.",
+          "If the editor is ready but the image is not visible, press Insert again. Check that the format is supported and try a small image that is not damaged."
+        ]
+      }
+    ],
+    "faq": {
+      "faq_0": {
+        "q": "Can I open PSD files?",
+        "a": "Yes. You can open and edit one PNG, JPG, WebP or PSD file and export a new file. A saved PSD may not be byte-identical to the original, so keep important originals separately."
+      },
+      "faq_1": {
+        "q": "Why is the first run large?",
+        "a": "The layered editor and Korean font must be downloaded into your browser first. The first run downloads about 45 MB, and later visits reuse the files saved in your browser."
+      },
+      "faq_2": {
+        "q": "Is my work saved automatically?",
+        "a": "No. There is no autosave, so closing the tab while editing loses your work. Export your edits to a file from the editor."
+      },
+      "faq_3": {
+        "q": "Can I use it on mobile?",
+        "a": "On mobile and touch devices the 45 MB download is blocked and the quick image editor is offered first. You can still choose to open the layered editor anyway."
+      }
+    },
+    "pathFaqs": {
+      "/tools/photo-editor": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3"
+      ],
+      "/tools/photo-editor/app": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3"
+      ]
+    }
   }
 }

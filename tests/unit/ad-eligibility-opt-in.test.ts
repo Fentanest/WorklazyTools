@@ -128,6 +128,8 @@ const pageStubExports: Record<string, string> = {
   "src/features/data-converter/DataConverterPage": "DataConverterPage",
   "src/features/office-editor/OfficeEditorPage": "OfficeEditorPage",
   "src/features/office-editor/OfficeEditorAppPage": "OfficeEditorAppPage",
+  "src/features/photo-editor/PhotoEditorLandingPage": "PhotoEditorLandingPage",
+  "src/features/photo-editor/PhotoEditorAppPage": "PhotoEditorAppPage",
   "src/features/market-calendar/MarketCalendarPage": "MarketCalendarPage",
   "src/features/foliotrace/FolioTraceRoute": "FolioTraceRoute",
   "src/features/video-studio/VideoStudioPage": "VideoStudioPage",
