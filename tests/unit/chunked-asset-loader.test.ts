@@ -323,10 +323,12 @@ test("aborted signal stops before fetching and during a part stream with AbortEr
 });
 
 test("Cloudflare Pages limit checker passes split gzip assets and rejects violating trees", async () => {
+  const headersSource = await fs.readFile(fileURLToPath(new URL("../../public/_headers", import.meta.url)), "utf8");
   await withTempDir("wlt-cf-limits-pass-", async (root) => {
     const dist = path.join(root, "dist");
     await fs.mkdir(path.join(dist, "assets"), { recursive: true });
     await fs.writeFile(path.join(dist, "index.html"), "<!doctype html><title>ok</title>");
+    await fs.writeFile(path.join(dist, "_headers"), headersSource);
 
     const plainSource = path.join(dist, "assets", "plain.bin");
     await fs.writeFile(plainSource, sampleBytes(600, 13));
@@ -343,9 +345,10 @@ test("Cloudflare Pages limit checker passes split gzip assets and rejects violat
     });
 
     const summary = await checkCfPagesLimits(dist);
-    const expectedFiles = 1 + (plainManifest.parts.length + 1) + (gzipManifest.parts.length + 1);
+    const expectedFiles = 2 + (plainManifest.parts.length + 1) + (gzipManifest.parts.length + 1);
     assert.equal(summary.files, expectedFiles);
     assert.equal(summary.partsManifests, 2);
+    assert.equal(summary.headersRules, 11);
     assert.equal(summary.limitBytes, 974 * 1024 * 1024);
     assert.equal(summary.maxFileLimitBytes, 24 * 1024 * 1024);
     assert.equal(summary.totalMiB, Number((summary.totalBytes / (1024 * 1024)).toFixed(3)));
@@ -358,6 +361,7 @@ test("Cloudflare Pages limit checker passes split gzip assets and rejects violat
     const dist = path.join(root, "dist");
     await fs.mkdir(dist);
     await fs.writeFile(path.join(dist, "index.html"), "ok");
+    await fs.writeFile(path.join(dist, "_headers"), headersSource);
     const handle = await fs.open(path.join(dist, "big.bin"), "w");
     try {
       await handle.truncate(CF_PAGES_MAX_FILE_BYTES + 1);
@@ -371,6 +375,7 @@ test("Cloudflare Pages limit checker passes split gzip assets and rejects violat
     const dist = path.join(root, "dist");
     await fs.mkdir(dist);
     await fs.writeFile(path.join(dist, "index.html"), "ok");
+    await fs.writeFile(path.join(dist, "_headers"), headersSource);
     await fs.writeFile(path.join(dist, "_worker.js"), "export default { fetch() {} };");
     await assert.rejects(checkCfPagesLimits(dist), /_worker\.js/);
   });
@@ -378,6 +383,7 @@ test("Cloudflare Pages limit checker passes split gzip assets and rejects violat
   await withTempDir("wlt-cf-limits-original-", async (root) => {
     const dist = path.join(root, "dist");
     await fs.mkdir(dist);
+    await fs.writeFile(path.join(dist, "_headers"), headersSource);
     const sourcePath = path.join(dist, "remain.bin");
     await fs.writeFile(sourcePath, sampleBytes(300, 17));
     await chunkFileToParts(sourcePath, { maxPartBytes: 100 });
@@ -388,6 +394,7 @@ test("Cloudflare Pages limit checker passes split gzip assets and rejects violat
   await withTempDir("wlt-cf-limits-corrupt-", async (root) => {
     const dist = path.join(root, "dist");
     await fs.mkdir(dist);
+    await fs.writeFile(path.join(dist, "_headers"), headersSource);
     const sourcePath = path.join(dist, "corrupt.bin");
     await fs.writeFile(sourcePath, sampleBytes(300, 19));
     await chunkFileToParts(sourcePath, { maxPartBytes: 100 });

@@ -22,8 +22,8 @@ for (const base of ["/", "/worklazytools/"]) {
     },
   });
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: `https://example.test${base}ko/tools/text-tools/?tab=merge`,
-    referrer: `https://example.test${base}ko/tools/`,
+    url: `https://worklazy.net${base}ko/tools/text-tools/?tab=merge`,
+    referrer: `https://worklazy.net${base}ko/tools/`,
   });
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;

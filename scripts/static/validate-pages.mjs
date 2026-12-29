@@ -509,7 +509,7 @@ export function createPageValidators({
       // canvas or script obfuscation).
       const operatorEmail = "lazydevfenta@gmail.com";
       const operatorStart = language === "ko" ? "2026년 8월" : "August 2026";
-      const privacyDate = language === "ko" ? "2026년 12월 29일" : "December 29, 2026";
+      const privacyDate = language === "ko" ? "2026년 12월 30일" : "December 30, 2026";
       for (const route of ["about", "contact", "privacy"]) {
         const filePath = path.join("dist", language, route, "index.html");
         const document = new JSDOM(await fs.readFile(filePath, "utf8")).window.document;

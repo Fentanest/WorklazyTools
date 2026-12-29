@@ -222,10 +222,21 @@ jobs:
         # Includes FolioTrace/calendar additions above. No upload on a budget failure.
         run: node scripts/check-pages-budget.mjs dist
 
+      - name: Check Cloudflare Pages static limits and headers
+        run: node scripts/check-cf-pages-limits.mjs dist
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          retention-days: 1
+
+      - name: Upload static site bundle for Cloudflare Pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-dist
+          path: dist
+          include-hidden-files: true
           retention-days: 1
 
       - name: Clean this run's leftovers on the persistent runner
@@ -434,4 +445,133 @@ jobs:
             echo "::warning::runner cleanup finished with failures (see above); job result unchanged"
           fi
           # Warnings only: cleanup must never change the job result.
+          exit 0
+
+  deploy-cf-pages:
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'schedule' || inputs.mode == 'deploy'
+    permissions:
+      contents: read
+    runs-on: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.runner == 'github-hosted' && '["ubuntu-latest"]' || '["self-hosted","Linux","X64","235"]') }}
+    steps:
+      - name: Check this run is still the newest main
+        id: fresh
+        env:
+          EXPECTED_SOURCE: ${{ github.sha }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          latest=$(git ls-remote "https://github.com/${GH_REPO}.git" refs/heads/main | cut -f1)
+          printf '%s' "$latest" | grep -qE '^[0-9a-f]{40}$'
+          if [ "$latest" = "$EXPECTED_SOURCE" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else echo "current=false" >> "$GITHUB_OUTPUT"; echo "::notice::main moved to $latest; the newer run deploys"; fi
+
+      - name: Require Cloudflare Pages credentials
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN_PRESENT: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          CLOUDFLARE_ACCOUNT_ID_PRESENT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$CLOUDFLARE_API_TOKEN_PRESENT" != "true" ]; then echo "::error::CLOUDFLARE_API_TOKEN is not set; refusing to deploy to Cloudflare Pages"; exit 1; fi
+          if [ "$CLOUDFLARE_ACCOUNT_ID_PRESENT" != "true" ]; then echo "::error::CLOUDFLARE_ACCOUNT_ID is not set; refusing to deploy to Cloudflare Pages"; exit 1; fi
+
+      - name: Checkout verification script
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Remove dist leftovers before artifact download
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        run: rm -rf dist
+
+      - name: Download static site bundle
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/download-artifact@v4
+        with:
+          name: site-dist
+          path: dist
+
+      - name: Verify Cloudflare Pages static limits and headers
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        run: node scripts/check-cf-pages-limits.mjs dist
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.fresh.outputs.current == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.149.0 pages deploy dist --project-name=worklazytools --branch=main --commit-hash="${GITHUB_SHA}" --commit-dirty=true
+
+      - name: Clean downloaded dist and temp leftovers on the persistent runner
+        if: always()
+        run: |
+          set -u
+          cleanup_failed=0
+          du_log() {
+            local du_status=0 du_out=""
+            du_out=$(du -sh "$1" 2>&1) || du_status=$?
+            if [ -n "$du_out" ]; then echo "$du_out"; fi
+            if [ "$du_status" -ne 0 ]; then
+              echo "::warning::du reported errors for $1 (exit $du_status; size above may be partial)"
+              cleanup_failed=1
+            fi
+          }
+          echo "=== disk before runner cleanup ==="
+          df -h
+          echo "--- this job dist and RUNNER_TEMP leftovers ---"
+          if [ -e dist ]; then
+            du_log dist
+            rm_status=0
+            rm_err=$(rm -rf dist 2>&1) || rm_status=$?
+            if [ -e dist ]; then
+              echo "::warning::failed to remove dist (rm exit $rm_status): $rm_err"
+              cleanup_failed=1
+            else
+              echo "removed: dist"
+              if [ "$rm_status" -ne 0 ]; then
+                echo "::warning::rm for dist exited $rm_status but the path is gone: $rm_err"
+                cleanup_failed=1
+              fi
+            fi
+          else
+            echo "dist: absent, skipping"
+          fi
+          echo
+          echo "--- this job RUNNER_TEMP contents ---"
+          if [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ]; then
+            du_log "$RUNNER_TEMP"
+            echo "entries before removal:"
+            find "$RUNNER_TEMP" -mindepth 1 -maxdepth 1 -print 2>&1 | head -30
+            find_status=0
+            find_err=$(find "$RUNNER_TEMP" -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>&1) || find_status=$?
+            if [ "$find_status" -ne 0 ]; then
+              echo "::warning::RUNNER_TEMP cleanup errors (find exit $find_status): $find_err"
+              cleanup_failed=1
+            elif [ -n "$find_err" ]; then
+              echo "RUNNER_TEMP cleanup notes: $find_err"
+            fi
+            leftover=$(find "$RUNNER_TEMP" -mindepth 1 -maxdepth 1 -print 2>&1 | head -30)
+            if [ -n "$leftover" ]; then
+              echo "::warning::RUNNER_TEMP still has entries after cleanup:"
+              echo "$leftover"
+              cleanup_failed=1
+            else
+              echo "RUNNER_TEMP contents removed (this job temp only, directory itself kept)"
+            fi
+          else
+            echo "RUNNER_TEMP missing; skipping"
+          fi
+          echo
+          echo "=== disk after runner cleanup ==="
+          df -h
+          if [ "$cleanup_failed" -ne 0 ]; then
+            echo "::warning::runner cleanup finished with failures (see above); job result unchanged"
+          fi
           exit 0

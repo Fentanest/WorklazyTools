@@ -53,7 +53,7 @@ repeated in this summary.
 - Xenova/modnet @ fa2fa546052fba4c08921230a26cc69a333fca12 — Apache-2.0; https://raw.githubusercontent.com/ZHKKKe/MODNet/28165a451e4610c9d77cfdf925a94610bb2810fb/LICENSE
 - studioludens/birefnet-lite-512 @ 962e67969ec6acec9c19fab76acee4f5e22e990c — MIT; https://huggingface.co/studioludens/birefnet-lite-512/raw/962e67969ec6acec9c19fab76acee4f5e22e990c/LICENSE
 
-- Pyodide 0.29.4 is copied into the Worklazy Tools GitHub Pages deployment and
+- Pyodide 0.29.4 is copied into the Worklazy Tools static deployment and
   loaded from the same origin for Word comparison and Markdown extraction. It is distributed under
   MPL-2.0. Source: <https://github.com/pyodide/pyodide>
 - Microsoft MarkItDown 0.1.8 official document converters (MIT) are hosted locally.
@@ -64,7 +64,7 @@ repeated in this summary.
   and Pyodide's versioned lock. Their included license texts are in the deployed bundle.
   Source: <https://github.com/microsoft/markitdown>. This is not all upstream extras.
 - Tesseract OCR engine resources and Korean/English trained data are copied into
-  the same GitHub Pages deployment and loaded on demand by Tesseract.js. Their
+  the same static deployment and loaded on demand by Tesseract.js. Their
   respective upstream licenses continue to apply.
 - PhotoCraft 0.25.0 is hosted locally and loaded on demand for the layered photo editor.
   It is distributed under MIT OR Apache-2.0 with its LICENSE-MIT, LICENSE-APACHE,

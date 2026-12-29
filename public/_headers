@@ -1,0 +1,42 @@
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/data/*
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/service-worker.js
+  ! Cache-Control
+  Cache-Control: no-cache, must-revalidate
+
+/*/coi-serviceworker.js
+  ! Cache-Control
+  Cache-Control: no-cache, must-revalidate
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+  Cross-Origin-Resource-Policy: same-origin
+
+/assets/hero/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400, must-revalidate
+
+/vendor/*
+  Cross-Origin-Resource-Policy: same-origin
+
+/vendor/*.part-:part
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/vendor/photocraft/*
+  Content-Security-Policy: connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; frame-src 'none'; form-action 'none'
+
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:branch.:project.pages.dev/*
+  X-Robots-Tag: noindex

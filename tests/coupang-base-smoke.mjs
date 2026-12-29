@@ -25,7 +25,7 @@ for (const base of ["/", "/worklazytools/"]) {
     for (const language of ["ko", "en"]) {
       for (const mobile of [false, true]) {
         const dom = new JSDOM(`<html lang="${language}"><body><div id="root"></div></body></html>`, {
-          url: `https://example.test${base}${language}/tools/text-tools/`,
+          url: `https://worklazy.net${base}${language}/tools/text-tools/`,
         });
         globalThis.window = dom.window;
         globalThis.document = dom.window.document;

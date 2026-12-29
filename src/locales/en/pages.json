@@ -122,7 +122,7 @@
     "description": "How local file processing differs from network requests used to operate this site.",
     "principleTitle": "Core principle",
     "principle": "Documents, file passwords and generated results are not uploaded to or stored on a Worklazy Tools server.",
-    "date": "Effective December 29, 2026",
+    "date": "Effective December 30, 2026",
     "providerLinksTitle": "Provider information and your choice",
     "providerLinksDescription": "The providers' official pages explain their data practices and available choices. You can also use browser cookie and content-blocking settings.",
     "googlePolicyLink": "Google Privacy Policy",
@@ -154,14 +154,14 @@
       {
         "title": "3. Ordinary network information",
         "paragraphs": [
-          "Loading this static site and the analytics or advertising services below can expose ordinary request information such as IP address, browser type and request time to GitHub Pages and those providers. This is separate from work-file contents."
+          "Loading this static site and the analytics or advertising services below can expose ordinary request information such as IP address, browser type and request time to the static hosting provider (Cloudflare Pages; standby rollback path: GitHub Pages) and those providers. This is separate from work-file contents."
         ]
       },
       {
         "title": "4. Self-hosted editing and processing components",
         "paragraphs": [
           "Official rhwp JavaScript, WebAssembly, UI and fonts are bundled as pinned static assets. HWP files move to the same-site editor iframe through an in-browser MessageChannel, not an upload request.",
-          "Word comparison, PDF OCR, FFmpeg and LibreOffice-based editor files are served from this GitHub Pages deployment. Office editor files are a pinned snapshot whose size and SHA-256 are verified at build time. A first offline visit cannot start features whose required files are not yet cached.",
+          "Word comparison, PDF OCR, FFmpeg and LibreOffice-based editor files are served from the same origin as this site. Office editor files are a pinned snapshot whose size and SHA-256 are verified at build time. A first offline visit cannot start features whose required files are not yet cached.",
           "Choosing a Google font in the image editor may send a font request and ordinary connection information to Google Fonts. Images and entered text are not sent. Default and system fonts do not require external requests.",
           "Background removal shows the size of missing model and runtime files before you choose Download from this site (about 41 MB for portraits or 127 MB for objects and products). Verified assets may be kept in Cache Storage (worklazy-models-v1). Use Delete saved models in the editor or clear browser site data to remove them. If storage is unavailable, processing still uses the downloaded files and they must be downloaded again next time. Your images and results are never stored in this cache.",
           "The layered photo editor serves the PhotoCraft 0.25.0 static WebAssembly bundle and the NanumGothic Korean font directly from this site and runs only inside your browser with no external communication from the editor itself."

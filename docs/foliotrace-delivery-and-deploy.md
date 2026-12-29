@@ -71,6 +71,14 @@
 
 **안전 장치**: 비밀값 없음·체크아웃 실패·구조 불일치·검증 실패는 모두 빌드 단계에서 멈춰 사이트는 이전 배포를 유지한다. main push·일일 예약 실행은 배포 직전 `main`이 더 새로워졌으면 배포하지 않고(새 실행이 배포) 알림만 남긴다.
 
+## Cloudflare Pages 병행 배포 및 14일 롤백 창
+
+- `deploy-site.yml`의 `build` 잡은 빌드·검증 뒤 `node scripts/check-cf-pages-limits.mjs dist`로 Cloudflare Pages 정적 한도와 `_headers` 규칙을 확인하고, GitHub Pages용 아티팩트와 함께 `site-dist` 아티팩트(`actions/upload-artifact@v4`, `retention-days: 1`, `include-hidden-files: true`)를 올린다.
+- 기존 `jobs.deploy`(GitHub Pages)는 그대로 보존한다. Cloudflare Pages 배포에 문제가 생기면 대기 롤백본으로 쓸 수 있게 유지한다.
+- 새 `jobs.deploy-cf-pages` 잡은 `build` 뒤에 실행되며, 최신 main 확인·자격 증명(`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`) 확인·`site-dist` 내려받기·정적 한도와 헤더 재검증을 거쳐 `npx --yes wrangler@4.149.0 pages deploy dist --project-name=worklazytools --branch=main ...`로 배포한다. 정리 단계는 `if: always()`로 내려받은 `dist`와 `RUNNER_TEMP`를 지우고 경고만 남긴다.
+- 스테이징 `worklazytools.pages.dev`는 `_headers`의 `X-Robots-Tag: noindex`로 색인을 막고, 정식 호스트 `worklazy.net`이 아닌 호스트에서는 광고(AdSense)·방문 분석(GA4/Naver)·쿠팡 파트너스 로더가 모두 차단되는지 확인한다.
+- 전환 뒤에도 이전 배포로 되돌릴 수 있는 14일 롤백 창을 둔다. 롤백 창이 끝나기 전에는 GitHub Pages 대기 경로와 배포 자격 증명·아티팩트 보존 설정을 유지한다.
+
 ## 이력(총액 그래프) 새로 시작
 옛 공개본의 `history`(8건)는 이어받지 않는다. 새 생산자는 첫 전달부터 새 이력을 쌓는다. 화면은 이미 "같은 방식으로 계산한 기록이 더 쌓이면 추이를 보여 드립니다"(기록 1건) / "같은 계산 기준의 실제 기록이 두 번 이상 쌓이면 표시합니다"(설명)를 쓰므로 별도의 "집계 기준 변경" 표기를 추가하지 않았다.
 
