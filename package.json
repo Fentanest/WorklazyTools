@@ -72,7 +72,7 @@
     "test:bg-removal:browser": "node tests/ie1/bg-removal-browser-e2e.mjs"
   },
   "dependencies": {
-    "@ascentsparksoftware/react-image-editor": "file:vendor/react-image-editor/ascentsparksoftware-react-image-editor-1.3.0-worklazy.5.tgz",
+    "@ascentsparksoftware/react-image-editor": "file:vendor/react-image-editor/ascentsparksoftware-react-image-editor-1.3.0-worklazy.6.tgz",
     "@bentopdf/pymupdf-wasm": "0.11.16",
     "@ffmpeg/core": "0.12.10",
     "@ffmpeg/ffmpeg": "0.12.15",

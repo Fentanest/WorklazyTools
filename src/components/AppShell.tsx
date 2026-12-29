@@ -534,6 +534,7 @@ export function AppShell() {
       return;
     }
     setTransientSidebarCollapsed(false);
+    if (sidebarCollapsed) setTransientDismissed(true);
     setSidebarCollapsed((collapsed) => {
       const next = !collapsed;
       try {

@@ -13,8 +13,13 @@ const metrics = [];
 before(async () => {
   server = await startRecoveryServer({ root: 'dist', port: 0 });
   browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-  const png = new PNG({ width: 960, height: 640 });
-  png.data.fill(210);
+  const png = new PNG({ width: 1200, height: 800 });
+  for (let i = 0; i < png.data.length; i += 4) {
+    png.data[i] = 200;
+    png.data[i + 1] = 200;
+    png.data[i + 2] = 200;
+    png.data[i + 3] = 255;
+  }
   imageBuffer = PNG.sync.write(png);
 });
 
@@ -52,7 +57,7 @@ async function openPage(viewport, options = {}) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(30000);
-  await page.goto(`${server.url}/en/tools/image-studio/`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${server.url}/${options.lang ?? 'en'}/tools/image-studio/`, { waitUntil: 'domcontentloaded' });
   await page.locator('.asp-image-editor .lower-canvas').waitFor();
   await settle(page);
   return { context, page };
@@ -63,6 +68,50 @@ async function loadImage(page, name = 'fixture.png') {
   await page.waitForFunction(() => !document.querySelector('[data-testid=image-editor-add-to-batch]')?.disabled);
   await page.waitForFunction(() => document.querySelector('[data-testid=image-editor-workspace] .lower-canvas'));
   await settle(page);
+}
+
+function pixelBounds(png, background = 200, tolerance = 12) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < png.height; y++) {
+    for (let x = 0; x < png.width; x++) {
+      const index = (y * png.width + x) * 4;
+      if (Math.abs(png.data[index] - background) > tolerance || Math.abs(png.data[index + 1] - background) > tolerance || Math.abs(png.data[index + 2] - background) > tolerance) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  assert.ok(maxX >= minX && maxY >= minY, 'exported image must contain edited pixels');
+  return [minX, minY, maxX, maxY];
+}
+
+function assertBoundsClose(actual, expected, label, tolerance = 2) {
+  assert.equal(actual.length, expected.length, label);
+  for (let i = 0; i < actual.length; i++) {
+    assert.ok(Math.abs(actual[i] - expected[i]) <= tolerance, `${label}: [${actual}] vs [${expected}] at ${i}`);
+  }
+}
+
+async function downloadPng(page, trigger) {
+  const pending = page.waitForEvent('download');
+  await trigger();
+  const download = await pending;
+  const png = PNG.sync.read(await fs.readFile(await download.path()));
+  await page.waitForTimeout(50);
+  return png;
+}
+
+async function downloadButtonPng(page) {
+  return downloadPng(page, () => page.locator('[data-testid=image-editor-export-action] button').click());
+}
+
+async function ctrlSPng(page) {
+  return downloadPng(page, () => page.keyboard.press('Control+s'));
 }
 
 async function measure(page) {
@@ -287,6 +336,173 @@ test('image studio workspace expansion', async t => {
     }
   });
 
+  await t.test('wide view toggle preserves edited pixels and saves on first attempt', async () => {
+    const { context, page } = await openPage({ width: 1440, height: 900 });
+    try {
+      await loadImage(page);
+      await page.waitForFunction(() => document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      const editor = page.locator('[data-testid=library-image-editor]');
+      await editor.locator('.asp-rail__slot > button').filter({ hasText: /^Redact$/ }).first().click();
+      await editor.getByRole('button', { name: 'Solid', exact: true }).click();
+      for (const [label, value] of [['Left', '80'], ['Top', '80'], ['Width', '150'], ['Height', '100']]) {
+        await editor.getByRole('spinbutton', { name: label, exact: true }).fill(value);
+      }
+      await editor.getByRole('button', { name: 'Apply redaction', exact: true }).click();
+      await settle(page);
+      const bboxRedact = pixelBounds(await downloadButtonPng(page));
+
+      await editor.locator('.asp-rail__slot > button').filter({ hasText: /^Draw$/ }).first().click();
+      const canvasBox = await page.locator('.asp-workspace__canvas .upper-canvas').boundingBox();
+      assert.ok(canvasBox, 'drawing canvas is visible');
+      await page.mouse.move(canvasBox.x + canvasBox.width * 0.2, canvasBox.y + canvasBox.height * 0.15);
+      await page.mouse.down();
+      await page.mouse.move(canvasBox.x + canvasBox.width * 0.3, canvasBox.y + canvasBox.height * 0.25, { steps: 12 });
+      await page.mouse.up();
+      await settle(page);
+      const bboxDrawn = pixelBounds(await downloadButtonPng(page));
+      assert.notDeepEqual(bboxDrawn, bboxRedact, 'draw stroke changes exported bounds');
+
+      await editor.locator('.asp-rail__slot > button').filter({ hasText: /^Text$/ }).first().click();
+      await editor.locator('#asp-text-input').fill('Wide view text');
+      await editor.locator('.asp-text-add .asp-btn-accent').click();
+      await settle(page);
+      const bboxFull = pixelBounds(await downloadButtonPng(page));
+      assert.notDeepEqual(bboxFull, bboxDrawn, 'text changes exported bounds');
+
+      const toggle = page.locator('[data-testid=image-editor-wide-toggle]');
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+      await toggle.click();
+      await page.waitForFunction(() => !document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      await page.waitForTimeout(100);
+      const bboxToggled = pixelBounds(await ctrlSPng(page));
+      assertBoundsClose(bboxToggled, bboxFull, 'first Ctrl+S after wide toggle');
+
+      await editor.locator('.asp-topbar button[aria-label="Undo"]').click();
+      await page.waitForFunction(() => !document.querySelector('.asp-topbar button[aria-label="Redo"]')?.disabled);
+      await settle(page);
+      const bboxUndo = pixelBounds(await downloadButtonPng(page));
+      assertBoundsClose(bboxUndo, bboxDrawn, 'undo keeps earlier edit coordinates');
+      assert.notDeepEqual(bboxUndo, bboxFull, 'undo removes the last edit');
+
+      await editor.locator('.asp-topbar button[aria-label="Redo"]').click();
+      await page.waitForFunction(() => !document.querySelector('.asp-topbar button[aria-label="Undo"]')?.disabled);
+      await settle(page);
+      const bboxRedo = pixelBounds(await downloadButtonPng(page));
+      assertBoundsClose(bboxRedo, bboxFull, 'redo restores edit coordinates');
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await settle(page);
+      await page.waitForTimeout(100);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await settle(page);
+      await page.waitForTimeout(100);
+      const bboxResize = pixelBounds(await downloadButtonPng(page));
+      assertBoundsClose(bboxResize, bboxFull, 'window resize keeps edit coordinates');
+
+      await toggle.click();
+      await settle(page);
+      await toggle.click();
+      await settle(page);
+      await page.waitForTimeout(100);
+      const bboxToggleDownload = pixelBounds(await downloadButtonPng(page));
+      assertBoundsClose(bboxToggleDownload, bboxFull, 'first download click after wide toggle');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await t.test('wide view toggle keeps an active crop frame inside the source image', async () => {
+    const { context, page } = await openPage({ width: 1440, height: 900 });
+    try {
+      await loadImage(page);
+      await page.waitForFunction(() => document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      const editor = page.locator('[data-testid=library-image-editor]');
+      await editor.locator('.asp-rail__slot > button').filter({ hasText: /^Crop & rotate$/ }).first().click();
+      await page.locator('[data-testid=image-editor-wide-toggle]').click();
+      await page.waitForFunction(() => !document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      await page.waitForTimeout(100);
+      await editor.getByRole('button', { name: 'Apply crop', exact: true }).click();
+      await settle(page);
+      const png = await downloadButtonPng(page);
+      assert.ok(png.width > 0 && png.height > 0 && png.width <= 1200 && png.height <= 800, `crop result ${png.width}x${png.height} must fit inside 1200x800`);
+      let transparent = 0;
+      for (let i = 3; i < png.data.length; i += 4) if (png.data[i] === 0) transparent++;
+      assert.equal(transparent, 0, 'crop result has no transparent padding');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await t.test('persisted collapsed sidebar opens on the first toggle click', async () => {
+    const { context, page } = await openPage({ width: 1440, height: 900 }, { collapsed: true });
+    try {
+      await loadImage(page);
+      assert.equal(await page.evaluate(() => localStorage.getItem('worklazy:sidebar-collapsed')), '1');
+      assert.equal(await page.evaluate(() => document.querySelector('.app-shell').classList.contains('wl-collapsed')), true);
+      await page.locator('.wl-topbar button[aria-expanded]').first().click();
+      await page.waitForFunction(() => localStorage.getItem('worklazy:sidebar-collapsed') === '0');
+      await page.waitForFunction(() => !document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      await loadImage(page, 'second.png');
+      await settle(page);
+      assert.equal(await page.evaluate(() => document.querySelector('.app-shell').classList.contains('wl-collapsed')), false, 'second file keeps the opened sidebar');
+      assert.equal(await page.evaluate(() => localStorage.getItem('worklazy:sidebar-collapsed')), '0');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await t.test('redaction hint shows the full localized advice at every viewport', async () => {
+    const expected = {
+      en: 'Blur and pixelation do not guarantee irreversible concealment. Use solid redaction for sensitive information.',
+      ko: '흐림·모자이크는 복원 불가를 보장하지 않습니다. 민감정보에는 단색 가리기를 권장합니다.',
+    };
+    for (const lang of ['ko', 'en']) {
+      for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [390, 844]]) {
+        const mobile = width <= 820;
+        const { context, page } = await openPage({ width, height }, { mobile, lang });
+        try {
+          await loadImage(page);
+          if (!mobile) await page.waitForFunction(() => document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+          await settle(page);
+          const metrics = await page.evaluate(() => {
+            const hint = document.querySelector('[data-testid=image-editor-redaction-hint]');
+            const text = hint?.querySelector('.leading-relaxed');
+            if (!hint || !text) return null;
+            const style = getComputedStyle(text);
+            const rect = text.getBoundingClientRect();
+            return {
+              textOverflow: style.textOverflow,
+              text: text.innerText,
+              scrollWidth: text.scrollWidth,
+              clientWidth: text.clientWidth,
+              scrollHeight: text.scrollHeight,
+              clientHeight: text.clientHeight,
+              visible: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) !== 0 && rect.width > 0 && rect.height > 0,
+              rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
+              innerWidth,
+              innerHeight,
+            };
+          });
+          const label = `${lang} ${width}x${height}`;
+          assert.ok(metrics, `redaction hint exists at ${label}`);
+          assert.equal(metrics.visible, true, `redaction hint visible at ${label}`);
+          assert.notEqual(metrics.textOverflow, 'ellipsis', `no ellipsis at ${label}`);
+          assert.ok(metrics.scrollWidth <= metrics.clientWidth + 1, `hint width fits at ${label}: ${metrics.scrollWidth}/${metrics.clientWidth}`);
+          assert.ok(metrics.scrollHeight <= metrics.clientHeight + 1, `hint height fits at ${label}: ${metrics.scrollHeight}/${metrics.clientHeight}`);
+          assert.ok(metrics.text.includes(expected[lang]), `full localized hint rendered at ${label}: ${metrics.text}`);
+          assert.ok(metrics.rect.left >= -1 && metrics.rect.right <= metrics.innerWidth + 1 && metrics.rect.top >= -1 && metrics.rect.bottom <= metrics.innerHeight + 1, `hint stays within viewport at ${label}: ${JSON.stringify(metrics.rect)}`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  });
+
   await t.test('Ctrl+S downloads only from an active loaded editor', async () => {
     const { context, page } = await openPage({ width: 1280, height: 900 });
     try {
@@ -304,6 +520,18 @@ test('image studio workspace expansion', async t => {
       assert.ok(stat.size > 0, 'Ctrl+S download has bytes');
       assert.match(download.suggestedFilename(), /-edited\.png$/);
       downloads = [];
+
+      await page.keyboard.press('Control+k');
+      await page.locator('.topbar-search-popup').waitFor();
+      await page.keyboard.press('Control+s');
+      await page.waitForTimeout(400);
+      assert.equal(downloads.length, 0, 'Ctrl+S must not download while the tool search popup is open');
+      await page.keyboard.press('Escape');
+      await page.locator('.topbar-search-popup').waitFor({ state: 'hidden' });
+
+      await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, repeat: true, bubbles: true })));
+      await page.waitForTimeout(400);
+      assert.equal(downloads.length, 0, 'repeated Ctrl+S keydown must not download');
 
       await page.locator('[data-testid=image-studio-tabs] button').nth(1).click();
       await settle(page);

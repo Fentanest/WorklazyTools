@@ -228,7 +228,7 @@
   white-space: nowrap;
 }
 .image-studio-page[data-editor-loaded="true"] .image-editor-redaction-hint {
-  flex: 1 1 220px;
+  flex: 1 0 100%;
   min-width: 0;
   margin: 0 !important;
   padding: 0 !important;
@@ -243,9 +243,9 @@
 .image-studio-page[data-editor-loaded="true"] .image-editor-redaction-hint > div > div:first-child { display: none !important; }
 .image-studio-page[data-editor-loaded="true"] .image-editor-redaction-hint .leading-relaxed {
   line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 .image-studio-page[data-editor-loaded="true"] .library-image-editor-root > .image-editor-top-row { order: 2; }

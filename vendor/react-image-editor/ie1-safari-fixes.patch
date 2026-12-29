@@ -1,4 +1,5 @@
 diff --git a/package-lock.json b/package-lock.json
+index 6df7424..7eaf0dc 100644
 --- a/package-lock.json
 +++ b/package-lock.json
 @@ -5979,7 +5979,7 @@
@@ -6,11 +7,12 @@ diff --git a/package-lock.json b/package-lock.json
      "packages/react-image-editor": {
        "name": "@ascentsparksoftware/react-image-editor",
 -      "version": "1.1.0",
-+      "version": "1.3.0-worklazy.5",
++      "version": "1.3.0-worklazy.6",
        "license": "MIT",
        "dependencies": {
          "fabric": "^7.4.0",
 diff --git a/packages/react-image-editor/package.json b/packages/react-image-editor/package.json
+index 010f498..b0d3ff6 100644
 --- a/packages/react-image-editor/package.json
 +++ b/packages/react-image-editor/package.json
 @@ -1,7 +1,7 @@
@@ -18,23 +20,62 @@ diff --git a/packages/react-image-editor/package.json b/packages/react-image-edi
    "name": "@ascentsparksoftware/react-image-editor",
 -  "version": "1.3.0",
 -  "description": "Standalone, themeable React 19 image editor built on Fabric.js v7 (MIT). A free, open-source alternative to commercial image editors — crop, rotate, filters, draw, text, redact, export.",
-+  "version": "1.3.0-worklazy.5",
++  "version": "1.3.0-worklazy.6",
 +  "description": "Standalone, themeable React 19 image editor built on Fabric.js v7 (MIT). A free, open-source alternative to commercial image editors \u2014 crop, rotate, filters, draw, text, redact, export.",
    "keywords": [
      "react",
      "image-editor",
 diff --git a/packages/react-image-editor/src/controller/editor-controller.ts b/packages/react-image-editor/src/controller/editor-controller.ts
+index 62c2181..cb7c9a3 100644
 --- a/packages/react-image-editor/src/controller/editor-controller.ts
 +++ b/packages/react-image-editor/src/controller/editor-controller.ts
-@@ -306,6 +306,7 @@
+@@ -306,6 +306,8 @@ export class EditorController {
    private focusWithin = false;
    private lastHistorySignal = '';
    private lastDirty: boolean | undefined;
 +  private lastOutputSize = '';
++  private resizing = false;
    private initialToolApplied = false;
    /** Tears down an in-flight ruler→guide drag; also called on destroy. */
    private guideDraftCleanup: (() => void) | null = null;
-@@ -683,6 +684,9 @@
+@@ -650,7 +652,26 @@ export class EditorController {
+   private observeResize(stage: HTMLElement): void {
+     this.resizeObserver = new ResizeObserver(() => {
+       const { width, height } = stageSize(stage);
+-      this.engine?.setSize(width, height);
++      const engine = this.engine;
++      if (!engine) {
++        return;
++      }
++      this.resizing = true;
++      try {
++        engine.setSize(width, height);
++        if (this.lastHistorySignal) {
++          const signal = { canUndo: engine.canUndo, canRedo: engine.canRedo, index: engine.historyIndex, length: engine.historyEntries.length };
++          this.lastHistorySignal = JSON.stringify(signal) + engine.documentRevision;
++          const size = engine.getOutputSize();
++          const sizeKey = `${size.width}x${size.height}`;
++          if (sizeKey !== this.lastOutputSize) {
++            this.lastOutputSize = sizeKey;
++            this.props.onOutputSizeChange?.(size);
++          }
++        }
++      } finally {
++        this.resizing = false;
++      }
+     });
+     this.resizeObserver.observe(stage);
+   }
+@@ -667,7 +688,7 @@ export class EditorController {
+ 
+   private sync(): void {
+     const engine = this.engine;
+-    if (!engine) {
++    if (!engine || this.resizing) {
+       return;
+     }
+     this.patch({
+@@ -683,6 +704,9 @@ export class EditorController {
      if (key !== this.lastHistorySignal) { this.lastHistorySignal = key; this.props.onHistoryChange?.(signal); }
      const dirty = engine.isDirty;
      if (dirty !== this.lastDirty) { this.lastDirty = dirty; this.props.onDirtyChange?.(dirty); }
@@ -42,9 +83,9 @@ diff --git a/packages/react-image-editor/src/controller/editor-controller.ts b/p
 +    const sizeKey = `${size.width}x${size.height}`;
 +    if (sizeKey !== this.lastOutputSize) { this.lastOutputSize = sizeKey; this.props.onOutputSizeChange?.(size); }
    }
-
+ 
    /** Mirror the engine's zoom value and its honest slider bounds for the current interaction. */
-@@ -976,6 +980,7 @@
+@@ -976,6 +1000,7 @@ export class EditorController {
        drawing,
        { color: this.state.annotationColor, strokeWidth: this.state.annotationWidth },
        tool === 'highlighter',
@@ -52,7 +93,7 @@ diff --git a/packages/react-image-editor/src/controller/editor-controller.ts b/p
      );
      // Text tool: click the canvas to drop an editable text box.
      this.engine.setTextMode(tool === 'text');
-@@ -1189,9 +1194,10 @@
+@@ -1189,9 +1214,10 @@ export class EditorController {
        return;
      }
      this.patch({ pickerOpen: false });
@@ -64,7 +105,7 @@ diff --git a/packages/react-image-editor/src/controller/editor-controller.ts b/p
      } catch (error) {
        this.emitError('template-save-failed', error);
      }
-@@ -1234,15 +1240,18 @@
+@@ -1234,15 +1260,18 @@ export class EditorController {
        return;
      }
      this.patch({ exportOpen: false });
@@ -86,7 +127,7 @@ diff --git a/packages/react-image-editor/src/controller/editor-controller.ts b/p
      } catch (error) {
        this.emitError('export-failed', error);
      }
-@@ -1631,7 +1640,7 @@
+@@ -1631,7 +1660,7 @@ export class EditorController {
        return;
      }
      const mode = this.state.activeTool === 'selectsubject' ? 'subject' : 'replace';
@@ -96,7 +137,9 @@ diff --git a/packages/react-image-editor/src/controller/editor-controller.ts b/p
        .removeImageBackground(mode)
        .then((ok) => {
 diff --git a/packages/react-image-editor/src/engine/alpha.spec.ts b/packages/react-image-editor/src/engine/alpha.spec.ts
---- a/packages/react-image-editor/src/engine/alpha.spec.ts
+new file mode 100644
+index 0000000..31b3160
+--- /dev/null
 +++ b/packages/react-image-editor/src/engine/alpha.spec.ts
 @@ -0,0 +1,26 @@
 +import { describe, expect, it } from 'vitest';
@@ -126,7 +169,9 @@ diff --git a/packages/react-image-editor/src/engine/alpha.spec.ts b/packages/rea
 +  });
 +});
 diff --git a/packages/react-image-editor/src/engine/alpha.ts b/packages/react-image-editor/src/engine/alpha.ts
---- a/packages/react-image-editor/src/engine/alpha.ts
+new file mode 100644
+index 0000000..349bb34
+--- /dev/null
 +++ b/packages/react-image-editor/src/engine/alpha.ts
 @@ -0,0 +1,11 @@
 +/** Inspect the actual output surface, with bounded readback instead of a second full RGBA buffer. */
@@ -141,17 +186,18 @@ diff --git a/packages/react-image-editor/src/engine/alpha.ts b/packages/react-im
 +  return false;
 +}
 diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/react-image-editor/src/engine/editor-engine.ts
+index b2d2f18..ccc169a 100644
 --- a/packages/react-image-editor/src/engine/editor-engine.ts
 +++ b/packages/react-image-editor/src/engine/editor-engine.ts
-@@ -45,6 +45,7 @@
+@@ -45,6 +45,7 @@ import {
  } from '../types/editor.types';
-
+ 
  import type { IntegrationOptions, ExportPath } from '../types/integration.types';
 +import { hasCanvasTransparency } from './alpha';
  import { assertLocalTemplate, checkPixels, hasConcealment, validateLimits, EditorOperationError } from './integration';
-
+ 
  export interface EngineOptions extends IntegrationOptions {
-@@ -200,7 +201,7 @@
+@@ -200,7 +201,7 @@ export interface ArtboardSize {
  /** Progress of an in-browser AI operation (model fetch + inference). */
  export interface AiProgress {
    /** `'loading'` while fetching the model, `'processing'` during inference, `'done'`. */
@@ -160,7 +206,7 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
    /** 0–1 within the current stage (best-effort; some stages report no total). */
    readonly progress: number;
  }
-@@ -486,7 +487,9 @@
+@@ -486,7 +487,9 @@ export class EditorEngine {
        if (path) {
          path.set('aspId', this.nextId());
        }
@@ -171,15 +217,15 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
        this.notifyLayers();
      });
      // When a web font finishes loading, re-render so any text already set to it
-@@ -1469,41 +1472,69 @@
-
+@@ -1469,41 +1472,69 @@ export class EditorEngine {
+ 
    /** Render the output region to a data URL at its target pixel size. */
    private artboardDataUrl(format: RasterExportFormat, quality: number): string {
 +    // JPEG matting is final-surface only: report source alpha before it is lost.
 +    if (format === 'jpeg') return this.renderOutputDataUrl(format, quality);
      return this.withExportFill(format, () => this.renderOutputDataUrl(format, quality));
    }
-
+ 
    private renderOutputDataUrl(format: RasterExportFormat, quality: number): string {
      const rect = this.outputRect();
      if (!rect) {
@@ -208,8 +254,8 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
 -      }),
 +      this.encodeRasterOutput(format, quality, multiplier, { left: rect.left, top: rect.top, width, height }),
      );
-+  }
-+
+   }
+ 
 +  /** JPEG cannot carry alpha; fill the completed scene, including erased holes. */
 +  private encodeRasterOutput(
 +    format: RasterExportFormat,
@@ -236,8 +282,8 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
 +    const visit = (object: Fabric.FabricObject): boolean => object.get('aspRole') === 'eraser'
 +      || (object.isType('group', 'activeselection') && (object as Fabric.Group).getObjects().some(visit));
 +    return this.canvas.getObjects().some(visit);
-   }
-
++  }
++
    /** The render multiplier for the current output region. */
    private exportMultiplierFor(rect: FrameRect): number {
 -    if (!this.cropRegion) {
@@ -252,8 +298,8 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
        target: this.exportTarget,
        maxPixels: this.integration.resolutionLimits?.cropMaxPixels,
      });
-@@ -1534,10 +1565,13 @@
-
+@@ -1534,10 +1565,13 @@ export class EditorEngine {
+ 
    /** Pixel size of the delivered export (crop region at its export scale, else artboard preset). */
    private outputSize(): { width: number; height: number } | null {
 -    if (this.cropRegion) {
@@ -268,9 +314,9 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
 +  getOutputSize(): AspExportTarget {
 +    return this.outputSize() ?? { width: this.canvas.getWidth(), height: this.canvas.getHeight() };
    }
-
+ 
    /**
-@@ -1548,7 +1582,7 @@
+@@ -1548,7 +1582,7 @@ export class EditorEngine {
     */
    private drawArtboardMask(): void {
      const cropping = this.cropFrame !== null || this.imageCropActive;
@@ -279,7 +325,7 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
      if (!rect) {
        return;
      }
-@@ -1629,7 +1663,13 @@
+@@ -1629,7 +1663,13 @@ export class EditorEngine {
      if (this.cropRegion) {
        return this.cropRegion;
      }
@@ -292,9 +338,142 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
 +    }
 +    return null;
    }
-
+ 
    /** The live crop frame's rectangle in scene coordinates (bakes its scale). */
-@@ -2287,13 +2327,24 @@
+@@ -1756,6 +1796,132 @@ export class EditorEngine {
+     image.setCoords();
+   }
+ 
++  /**
++   * Re-project every scene object, crop frame/region and manual guide from the
++   * base image's previous fitted pose to its current fitted pose.
++   */
++  private transformSceneFromBase(ox: number, oy: number, nx: number, ny: number, k: number): void {
++    if (!this.baseImage || this.imageCropActive || !Number.isFinite(k) || k <= 0) {
++      return;
++    }
++    if (Math.abs(nx - ox) <= 1e-6 && Math.abs(ny - oy) <= 1e-6 && Math.abs(k - 1) <= 1e-6) {
++      return;
++    }
++    const activeObjects = this.canvas.getActiveObjects();
++    if (activeObjects.length > 0) {
++      this.canvas.discardActiveObject();
++    }
++    for (const object of this.canvas.getObjects()) {
++      if (object === this.baseImage) {
++        continue;
++      }
++      const scaleX = object.scaleX ?? 1;
++      const scaleY = object.scaleY ?? 1;
++      const left = object.left ?? 0;
++      const top = object.top ?? 0;
++      if (object === this.cropFrame || object.get('aspRole') === 'redact-marquee') {
++        object.set({
++          width: (object.width ?? 0) * scaleX * k,
++          height: (object.height ?? 0) * scaleY * k,
++          left: nx + (left - ox) * k,
++          top: ny + (top - oy) * k,
++          scaleX: 1,
++          scaleY: 1,
++        });
++      } else {
++        const next: Record<string, number> = {
++          left: nx + (left - ox) * k,
++          top: ny + (top - oy) * k,
++          scaleX: scaleX * k,
++          scaleY: scaleY * k,
++        };
++        if (object.strokeUniform && object.strokeWidth) {
++          next['strokeWidth'] = object.strokeWidth * k;
++        }
++        object.set(next);
++      }
++      object.setCoords();
++    }
++    if (this.cropRegion) {
++      const region = this.cropRegion;
++      this.cropRegion = {
++        left: nx + (region.left - ox) * k,
++        top: ny + (region.top - oy) * k,
++        width: region.width * k,
++        height: region.height * k,
++      };
++    }
++    if (this.manualGuides.length > 0) {
++      this.manualGuides = this.manualGuides.map((guide) => ({
++        ...guide,
++        pos: Math.round(guide.orientation === 'h' ? ny + (guide.pos - oy) * k : nx + (guide.pos - ox) * k),
++      }));
++      this.notifyGuides();
++    }
++    if (activeObjects.length > 0) {
++      this.setActive(activeObjects);
++    }
++  }
++
++  /** Re-project a serialized snapshot from the old fitted base pose to the new one. */
++  private transformSnapshotFromBase(state: string, ox: number, oy: number, nx: number, ny: number, k: number, newScale: number): string {
++    if (!state || !Number.isFinite(k) || k <= 0) {
++      return state;
++    }
++    let composite: EditorSnapshot;
++    try {
++      composite = JSON.parse(state) as EditorSnapshot;
++    } catch {
++      return state;
++    }
++    const json = composite.json as { objects?: Array<Record<string, unknown>> };
++    const objects = Array.isArray(json.objects) ? json.objects : [];
++    const round = (value: number): number => Number(value.toFixed(4));
++    for (const object of objects) {
++      const left = typeof object['left'] === 'number' ? object['left'] : 0;
++      const top = typeof object['top'] === 'number' ? object['top'] : 0;
++      const scaleX = typeof object['scaleX'] === 'number' ? object['scaleX'] : 1;
++      const scaleY = typeof object['scaleY'] === 'number' ? object['scaleY'] : 1;
++      if (object['aspId'] === 'base') {
++        object['left'] = round(nx);
++        object['top'] = round(ny);
++        object['scaleX'] = round(Math.sign(scaleX || 1) * newScale);
++        object['scaleY'] = round(Math.sign(scaleY || 1) * newScale);
++      } else if (object['aspRole'] === 'cropframe' || object['aspRole'] === 'redact-marquee') {
++        object['width'] = round((typeof object['width'] === 'number' ? object['width'] : 0) * scaleX * k);
++        object['height'] = round((typeof object['height'] === 'number' ? object['height'] : 0) * scaleY * k);
++        object['left'] = round(nx + (left - ox) * k);
++        object['top'] = round(ny + (top - oy) * k);
++        object['scaleX'] = 1;
++        object['scaleY'] = 1;
++      } else {
++        object['left'] = round(nx + (left - ox) * k);
++        object['top'] = round(ny + (top - oy) * k);
++        object['scaleX'] = round(scaleX * k);
++        object['scaleY'] = round(scaleY * k);
++        if (object['strokeUniform'] === true && typeof object['strokeWidth'] === 'number') {
++          object['strokeWidth'] = round(object['strokeWidth'] * k);
++        }
++      }
++    }
++    if (composite.cropRegion) {
++      const region = composite.cropRegion;
++      composite.cropRegion = {
++        left: nx + (region.left - ox) * k,
++        top: ny + (region.top - oy) * k,
++        width: region.width * k,
++        height: region.height * k,
++      };
++    }
++    if (composite.guides) {
++      composite.guides = composite.guides.map((guide) => ({
++        ...guide,
++        pos: Math.round(guide.orientation === 'h' ? ny + (guide.pos - oy) * k : nx + (guide.pos - ox) * k),
++      }));
++    }
++    return JSON.stringify(composite);
++  }
++
+   // ---- transforms ----------------------------------------------------------
+ 
+   /** Rotate the image by a signed multiple of 90°. */
+@@ -2287,13 +2453,24 @@ export class EditorEngine {
     * translucent and wider so strokes read as a highlight over the underlying
     * content rather than an opaque line.
     */
@@ -321,7 +500,7 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
        brush.color = translucent(style.color, 0.35);
        brush.width = style.strokeWidth * 2;
      } else {
-@@ -2568,7 +2619,7 @@
+@@ -2568,7 +2745,7 @@ export class EditorEngine {
            "with provideAspBackgroundRemoval(() => import('@imgly/background-removal')).",
        );
      }
@@ -330,9 +509,36 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
      const { removeBackground } = await this.bgRemovalLoader();
      const cutoutBlob = await removeBackground(source, {
        progress: (key: string, current: number, total: number) => {
-@@ -3115,18 +3166,21 @@
+@@ -2868,6 +3045,10 @@ export class EditorEngine {
+     const composite = JSON.parse(state) as EditorSnapshot;
+     await this.canvas.loadFromJSON(composite.json);
+     this.baseImage = this.findBaseImage();
++    const baseImage = this.baseImage;
++    const oldLeft = baseImage?.left ?? 0;
++    const oldTop = baseImage?.top ?? 0;
++    const oldScale = Math.abs(baseImage?.scaleX ?? 1);
+     this.cropRegion = composite.cropRegion ?? null;
+     this.artboard = composite.artboard ?? null;
+     this.rotation = composite.rotation;
+@@ -2882,6 +3063,15 @@ export class EditorEngine {
+         this.setLocked(object, true);
+       }
+     }
++    if (baseImage && !this.imageCropActive && oldScale > 0) {
++      this.fitBaseImage();
++      const newLeft = baseImage.left ?? 0;
++      const newTop = baseImage.top ?? 0;
++      const newScale = Math.abs(baseImage.scaleX ?? 1);
++      if (Math.abs(newLeft - oldLeft) > 1e-6 || Math.abs(newTop - oldTop) > 1e-6 || Math.abs(newScale - oldScale) > 1e-6) {
++        this.transformSceneFromBase(oldLeft, oldTop, newLeft, newTop, newScale / oldScale);
++      }
++    }
+     this.canvas.requestRenderAll();
+     this.notifyLayers();
+     this.notifyGuides();
+@@ -3115,18 +3305,21 @@ export class EditorEngine {
    }
-
+ 
    /** A fresh one-image scene, rendered from a detached copy; the editor is never flattened. */
 -  async flattenScene(target = { width: this.canvas.getWidth(), height: this.canvas.getHeight() }): Promise<EditorEngine> {
 +  async flattenScene(target?: AspExportTarget): Promise<EditorEngine> {
@@ -355,7 +561,7 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
        copy.renderAll();
        const src = copy.getElement().toDataURL('image/png');
        const merged = await EditorEngine.create(document.createElement('canvas'), { width, height });
-@@ -3174,16 +3228,29 @@
+@@ -3174,16 +3367,29 @@ export class EditorEngine {
        return new Blob([JSON.stringify(this.canvas.toJSON())], { type: cfg.mimeType });
      }
      if (cfg.kind === 'vector') {
@@ -385,22 +591,54 @@ diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/
 +    if (blob.type !== cfg.mimeType) throw new EditorOperationError('export-format-unsupported', 'This browser cannot encode this image format. Choose PNG or JPEG.');
 +    return blob;
    }
-
+ 
    /**
-@@ -3324,6 +3391,9 @@
+@@ -3253,9 +3459,29 @@ export class EditorEngine {
+   /** Resize the editing surface. */
+   setSize(width: number, height: number): void {
+     checkPixels(width, height, this.integration.resolutionLimits?.workMaxPixels);
++    if (width === this.canvas.getWidth() && height === this.canvas.getHeight()) {
++      return;
++    }
+     const wasClean = !this.isDirty;
++    const image = this.baseImage;
++    const transformable = Boolean(image) && !this.imageCropActive;
++    const ox = image?.left ?? 0;
++    const oy = image?.top ?? 0;
++    const oldScale = Math.abs(image?.scaleX ?? 1);
+     this.canvas.setDimensions({ width, height });
+-    this.fitBaseImage();
++    if (transformable && image && oldScale > 0) {
++      this.fitBaseImage();
++      const nx = image.left ?? 0;
++      const ny = image.top ?? 0;
++      const newScale = Math.abs(image.scaleX ?? 1);
++      if (Math.abs(nx - ox) > 1e-6 || Math.abs(ny - oy) > 1e-6 || Math.abs(newScale - oldScale) > 1e-6) {
++        const k = newScale / oldScale;
++        this.transformSceneFromBase(ox, oy, nx, ny, k);
++        if (!wasClean) {
++          this.baseline = this.transformSnapshotFromBase(this.baseline, ox, oy, nx, ny, k, newScale);
++        }
++      }
++    }
+     if (wasClean) this.markClean();
+     this.canvas.requestRenderAll();
    }
+@@ -3325,6 +3551,9 @@ function layerLabel(object: Fabric.FabricObject): string {
    if (role === 'redaction') {
      return 'Redaction';
-+  }
+   }
 +  if (role === 'eraser') {
 +    return 'Eraser stroke';
-   }
++  }
    if (object.isType('image')) {
      return object.get('aspId') === 'base' ? 'Background' : 'Image';
+   }
 diff --git a/packages/react-image-editor/src/engine/export-scale.ts b/packages/react-image-editor/src/engine/export-scale.ts
+index 191402f..07743bb 100644
 --- a/packages/react-image-editor/src/engine/export-scale.ts
 +++ b/packages/react-image-editor/src/engine/export-scale.ts
-@@ -22,6 +22,8 @@
+@@ -22,6 +22,8 @@ export interface ExportScaleInput {
    readonly regionHeight: number;
    /** Source image pixels per scene unit — `1 / baseImage.scaleX`; 1 when unknown. */
    readonly sourcePerScene: number;
@@ -409,7 +647,7 @@ diff --git a/packages/react-image-editor/src/engine/export-scale.ts b/packages/r
    /** Host-requested export width in real pixels, when one was declared. */
    readonly target?: { readonly width: number } | null;
    /** Override the bitmap area cap (defaults to {@link MAX_EXPORT_PIXELS}). */
-@@ -46,7 +48,9 @@
+@@ -46,7 +48,9 @@ export function exportMultiplier(input: ExportScaleInput): number {
    }
    // Floor at 1: a cropped export must never come out smaller than the region
    // already is on screen, even when the source is a scaled-up thumbnail.
@@ -420,10 +658,135 @@ diff --git a/packages/react-image-editor/src/engine/export-scale.ts b/packages/r
    const wanted =
      target && isPositive(target.width)
        ? Math.min(target.width / regionWidth, sourceLimit)
+diff --git a/packages/react-image-editor/src/engine/set-size.spec.ts b/packages/react-image-editor/src/engine/set-size.spec.ts
+new file mode 100644
+index 0000000..11d1fb7
+--- /dev/null
++++ b/packages/react-image-editor/src/engine/set-size.spec.ts
+@@ -0,0 +1,118 @@
++import { beforeAll, describe, expect, it } from 'vitest';
++import { EditorEngine } from './editor-engine';
++
++function fakeContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
++  const target: Record<string, unknown> = { canvas };
++  return new Proxy(target, {
++    get(obj, prop) {
++      if (prop in obj) return obj[prop];
++      if (prop === 'measureText') return () => ({ width: 10 });
++      if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => ({ addColorStop() {} });
++      if (prop === 'createPattern') return () => ({});
++      if (prop === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });
++      if (prop === 'getLineDash') return () => [];
++      return () => undefined;
++    },
++    set(obj, prop, value) { obj[prop as string] = value; return true; },
++  }) as unknown as CanvasRenderingContext2D;
++}
++
++beforeAll(() => {
++  HTMLCanvasElement.prototype.getContext = function getContext() { return fakeContext(this); } as unknown as HTMLCanvasElement['getContext'];
++});
++
++describe('EditorEngine setSize', () => {
++  it('projects objects, crop frame/region, guides and history coordinates', async () => {
++    const canvas = document.createElement('canvas');
++    const engine = await EditorEngine.create(canvas, { width: 1200, height: 800 });
++    const fabric = await import('fabric');
++    const internal = engine as unknown as Record<string, any>;
++    const baseEl = document.createElement('img');
++    baseEl.width = 1200;
++    baseEl.height = 800;
++    const base = new fabric.FabricImage(baseEl);
++    base.set({ width: 1200, height: 800, src: '' });
++    base.set('aspId', 'base');
++    base.set({ originX: 'center', originY: 'center', left: 600, top: 400, scaleX: 0.92, scaleY: 0.92 });
++    internal.baseImage = base;
++    internal.canvas.add(base);
++    internal.history.reset('Opened image', internal.snapshot());
++    engine.markClean();
++
++    internal.cropFrame = new fabric.Rect({ left: 100, top: 120, width: 400, height: 300, originX: 'left', originY: 'top', scaleX: 1, scaleY: 1 });
++    internal.canvas.add(internal.cropFrame);
++    engine.applyCropRegion();
++    engine.addManualGuide('h', 240);
++    engine.addShape('rect', { color: '#ff0000', strokeWidth: 4 });
++    internal.canvas.getObjects().at(-1).set({ strokeUniform: true });
++    internal.placeText('Hello', 300, 250, { color: '#ffffff', fontSize: 24 }, false);
++    engine.addRedactionMarqueeAt(400, 300);
++    await engine.applyRedaction('solid');
++
++    const objectsAtStart = engine.getLayers().length;
++    const beforeData = JSON.parse(internal.snapshot());
++
++    engine.setSize(1000, 700);
++    const nx = 500;
++    const ny = 350;
++    const newScale = Math.min(1000 / 1200, 700 / 800) * 0.92;
++    const k = newScale / 0.92;
++    expect(base.left).toBeCloseTo(nx, 6);
++    expect(base.top).toBeCloseTo(ny, 6);
++    expect(base.scaleX).toBeCloseTo(newScale, 6);
++
++    for (const original of beforeData.json.objects) {
++      if (original.aspId === 'base') continue;
++      const current: any = internal.canvas.getObjects().find((o: any) => o.aspId === original.aspId);
++      expect(current, `object ${original.aspId}`).toBeTruthy();
++      expect(current.left).toBeCloseTo(nx + (original.left - 600) * k, 6);
++      expect(current.top).toBeCloseTo(ny + (original.top - 400) * k, 6);
++      expect(current.scaleX).toBeCloseTo(original.scaleX * k, 6);
++      expect(current.scaleY).toBeCloseTo(original.scaleY * k, 6);
++      if (original.strokeUniform && original.strokeWidth) {
++        expect(current.strokeWidth).toBeCloseTo(original.strokeWidth * k, 6);
++      }
++    }
++    expect(internal.cropRegion.left).toBeCloseTo(nx + (100 - 600) * k, 6);
++    expect(internal.cropRegion.top).toBeCloseTo(ny + (120 - 400) * k, 6);
++    expect(internal.cropRegion.width).toBeCloseTo(400 * k, 6);
++    expect(internal.cropRegion.height).toBeCloseTo(300 * k, 6);
++    expect(engine.getManualGuides()[0].pos).toBe(Math.round(ny + (240 - 400) * k));
++
++    await engine.undo();
++    expect(base.left).toBeCloseTo(nx, 6);
++    expect(base.scaleX).toBeCloseTo(newScale, 6);
++    expect(internal.canvas.getObjects().some((o: any) => o.aspRole === 'redaction')).toBe(false);
++    const redactionBefore = beforeData.json.objects.find((o: any) => o.aspRole === 'redaction');
++    const shapeBefore = beforeData.json.objects.find((o: any) => o.aspId !== 'base' && o.aspId !== redactionBefore.aspId && o.type !== 'Textbox');
++    const shapeAfterUndo: any = internal.canvas.getObjects().find((o: any) => o.aspId === shapeBefore.aspId);
++    expect(shapeAfterUndo.left).toBeCloseTo(nx + (shapeBefore.left - 600) * k, 6);
++    expect(shapeAfterUndo.top).toBeCloseTo(ny + (shapeBefore.top - 400) * k, 6);
++    expect(internal.cropRegion.left).toBeCloseTo(nx + (100 - 600) * k, 6);
++
++    await engine.redo();
++    expect(base.left).toBeCloseTo(nx, 6);
++    expect(base.scaleX).toBeCloseTo(newScale, 6);
++    expect(engine.getLayers().length).toBe(objectsAtStart);
++    const redactionAfterRedo: any = internal.canvas.getObjects().find((o: any) => o.aspRole === 'redaction');
++    expect(redactionAfterRedo.left).toBeCloseTo(nx + (redactionBefore.left - 600) * k, 6);
++    expect(redactionAfterRedo.top).toBeCloseTo(ny + (redactionBefore.top - 400) * k, 6);
++    expect(redactionAfterRedo.width).toBeCloseTo(redactionBefore.width, 6);
++
++    await engine.reset();
++    expect(internal.canvas.getObjects().length).toBe(1);
++    expect(engine.isDirty).toBe(false);
++
++    engine.beginCrop(null);
++    const frame = internal.cropFrame;
++    const frameBefore = { left: frame.left, top: frame.top, width: frame.width, height: frame.height };
++    engine.setSize(1200, 800);
++    const kBack = 0.92 / newScale;
++    expect(frame.left).toBeCloseTo(600 + (frameBefore.left - nx) * kBack, 6);
++    expect(frame.top).toBeCloseTo(400 + (frameBefore.top - ny) * kBack, 6);
++    expect(frame.width).toBeCloseTo(frameBefore.width * kBack, 6);
++    expect(frame.height).toBeCloseTo(frameBefore.height * kBack, 6);
++    expect(frame.scaleX).toBe(1);
++    expect(frame.scaleY).toBe(1);
++  });
++});
 diff --git a/packages/react-image-editor/src/i18n.tsx b/packages/react-image-editor/src/i18n.tsx
+index 33b99e0..b5f8fa9 100644
 --- a/packages/react-image-editor/src/i18n.tsx
 +++ b/packages/react-image-editor/src/i18n.tsx
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
    'engine-init-failed': 'Could not initialize the editor.',
    'load-failed': 'Could not load the image.',
    'export-failed': 'Could not export the image.',
@@ -432,19 +795,21 @@ diff --git a/packages/react-image-editor/src/i18n.tsx b/packages/react-image-edi
    'template-load-failed': 'Could not load the template.',
    'template-remote-source': 'Templates may only contain data: or blob: sources.',
 diff --git a/packages/react-image-editor/src/index.ts b/packages/react-image-editor/src/index.ts
+index 083a2a1..30d991b 100644
 --- a/packages/react-image-editor/src/index.ts
 +++ b/packages/react-image-editor/src/index.ts
-@@ -96,3 +96,5 @@
-
+@@ -96,3 +96,5 @@ export {
+ 
  export type { IntegrationOptions, ResolutionLimits, FontResolver, ExportPath, ExportDecision, BeforeExportContext, HistoryChange } from './types/integration.types';
  export { ERROR_MESSAGES, KOREAN_LABELS } from './i18n';
 +
 +export { hasCanvasTransparency } from './engine/alpha';
 diff --git a/packages/react-image-editor/src/samples/sample-images.ts b/packages/react-image-editor/src/samples/sample-images.ts
+index a09d4fc..2eb7f66 100644
 --- a/packages/react-image-editor/src/samples/sample-images.ts
 +++ b/packages/react-image-editor/src/samples/sample-images.ts
-@@ -80,5 +80,11 @@
-
+@@ -80,5 +80,11 @@ function renderGradient(stops: readonly GradientStop[]): string {
+ 
  /** Build the sample image set. Call lazily (needs the DOM). */
  export function buildSampleImages(): SampleImage[] {
 -  return GRADIENTS.map((g) => ({ key: g.key, label: g.label, dataUrl: renderGradient(g.stops) }));
@@ -457,6 +822,7 @@ diff --git a/packages/react-image-editor/src/samples/sample-images.ts b/packages
 +  ];
  }
 diff --git a/packages/react-image-editor/src/styles/image-editor.css b/packages/react-image-editor/src/styles/image-editor.css
+index 46fc1b7..2049f5c 100644
 --- a/packages/react-image-editor/src/styles/image-editor.css
 +++ b/packages/react-image-editor/src/styles/image-editor.css
 @@ -690,3 +690,19 @@
@@ -480,6 +846,7 @@ diff --git a/packages/react-image-editor/src/styles/image-editor.css b/packages/
 +  font-size: 11px;
 +}
 diff --git a/packages/react-image-editor/src/styles/options-panel.css b/packages/react-image-editor/src/styles/options-panel.css
+index dc60ded..f876865 100644
 --- a/packages/react-image-editor/src/styles/options-panel.css
 +++ b/packages/react-image-editor/src/styles/options-panel.css
 @@ -500,3 +500,11 @@
@@ -495,9 +862,10 @@ diff --git a/packages/react-image-editor/src/styles/options-panel.css b/packages
 +  .asp-options-panel .asp-ai-bar--indeterminate > span { animation: none; }
 +}
 diff --git a/packages/react-image-editor/src/types/integration.types.ts b/packages/react-image-editor/src/types/integration.types.ts
+index bff2815..96ea187 100644
 --- a/packages/react-image-editor/src/types/integration.types.ts
 +++ b/packages/react-image-editor/src/types/integration.types.ts
-@@ -22,6 +22,14 @@
+@@ -22,6 +22,14 @@ export interface ResolutionLimits {
    readonly limitUrlInputs?: boolean;
  }
  export interface IntegrationOptions {
@@ -513,9 +881,10 @@ diff --git a/packages/react-image-editor/src/types/integration.types.ts b/packag
    /** Entire scene output size for flattening; defaults to the working surface size. */
    readonly flattenTarget?: AspExportTarget;
 diff --git a/packages/react-image-editor/src/ui/ImageEditor.tsx b/packages/react-image-editor/src/ui/ImageEditor.tsx
+index 25a6dd8..bd85844 100644
 --- a/packages/react-image-editor/src/ui/ImageEditor.tsx
 +++ b/packages/react-image-editor/src/ui/ImageEditor.tsx
-@@ -595,6 +595,7 @@
+@@ -595,6 +595,7 @@ export function ImageEditor({
                aiStage={state.aiStage}
                aiProgress={state.aiProgress}
                onRunAi={() => controller.runAi()}
@@ -523,7 +892,7 @@ diff --git a/packages/react-image-editor/src/ui/ImageEditor.tsx b/packages/react
                textBold={state.textBold}
                textItalic={state.textItalic}
                textUnderline={state.textUnderline}
-@@ -899,11 +900,12 @@
+@@ -899,11 +900,12 @@ function ImageMenu({
                    key={sample.key}
                    type="button"
                    className="asp-sample"
@@ -538,9 +907,10 @@ diff --git a/packages/react-image-editor/src/ui/ImageEditor.tsx b/packages/react
              </div>
              <label className="asp-upload">
 diff --git a/packages/react-image-editor/src/ui/OptionsPanel.tsx b/packages/react-image-editor/src/ui/OptionsPanel.tsx
+index 58ae82f..1b9e6d3 100644
 --- a/packages/react-image-editor/src/ui/OptionsPanel.tsx
 +++ b/packages/react-image-editor/src/ui/OptionsPanel.tsx
-@@ -194,6 +194,7 @@
+@@ -194,6 +194,7 @@ export interface AspOptionsPanelProps {
    readonly onApplyRedaction?: () => void;
    readonly onMagicToleranceChange?: (value: number) => void;
    readonly onRunAi?: () => void;
@@ -548,7 +918,7 @@ diff --git a/packages/react-image-editor/src/ui/OptionsPanel.tsx b/packages/reac
    readonly onAnnotationColorChange?: (color: string) => void;
    /** Live size change (slider drag) — apply without committing history. */
    readonly onSizeInput?: (value: number) => void;
-@@ -290,6 +291,7 @@
+@@ -290,6 +291,7 @@ export function AspOptionsPanel({
    onApplyRedaction,
    onMagicToleranceChange,
    onRunAi,
@@ -556,35 +926,35 @@ diff --git a/packages/react-image-editor/src/ui/OptionsPanel.tsx b/packages/reac
    onAnnotationColorChange,
    onSizeInput,
    onSizeCommit,
-@@ -787,7 +789,7 @@
+@@ -787,7 +789,7 @@ export function AspOptionsPanel({
                </>
              )}
-
+ 
 -            <div>
 +            {activeTool !== 'eraser' && <div>
                <span className="asp-field-label">{isText ? 'Text color' : 'Color'}</span>
                <div className="asp-mt">
                  <AspColorField
-@@ -796,7 +798,8 @@
+@@ -796,7 +798,8 @@ export function AspOptionsPanel({
                    onColorChange={(color) => onAnnotationColorChange?.(color)}
                  />
                </div>
 -            </div>
 +            </div>}
 +            {activeTool === 'eraser' && <p className="asp-hint">Erase layers below to transparency. Layers added above remain visible.</p>}
-
+ 
              {isShape && (
                <div>
-@@ -963,7 +966,7 @@
+@@ -963,7 +966,7 @@ export function AspOptionsPanel({
                </>
              )}
-
+ 
 -            <p className="asp-hint">
 +            {activeTool !== 'eraser' && <p className="asp-hint">
                <AspIcon name="info" size={13} />{' '}
                {fromSelection ? (
                  <>
-@@ -982,7 +985,7 @@
+@@ -982,7 +985,7 @@ export function AspOptionsPanel({
                ) : (
                  <>Draw directly on the canvas. Manage objects in the Layers panel.</>
                )}
@@ -592,8 +962,8 @@ diff --git a/packages/react-image-editor/src/ui/OptionsPanel.tsx b/packages/reac
 +            </p>}
            </div>
          )}
-
-@@ -1105,22 +1108,22 @@
+ 
+@@ -1105,22 +1108,22 @@ export function AspOptionsPanel({
              </p>
              <button
                type="button"

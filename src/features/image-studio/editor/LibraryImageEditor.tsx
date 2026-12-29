@@ -54,6 +54,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const [sidebarState, setSidebarState] = useState({ persistedCollapsed: false, transientActive: false, dismissed: false });
   const manualWideChoice = useRef<'on' | 'off' | null>(null);
   const requestedWide = useRef(false);
+  const prevPersistedCollapsed = useRef<boolean | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
   useMobileImageRail(root, generation, active);
   const latestGeneration = useRef(generation); latestGeneration.current = generation;
@@ -199,6 +200,8 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     const onState = (event: Event) => {
       const detail = (event as CustomEvent<{ persistedCollapsed: boolean; transientActive: boolean; dismissed: boolean }>).detail;
       if (!detail) return;
+      if (prevPersistedCollapsed.current === true && detail.persistedCollapsed === false) manualWideChoice.current = 'off';
+      prevPersistedCollapsed.current = detail.persistedCollapsed;
       setSidebarState(previous => previous.persistedCollapsed === detail.persistedCollapsed && previous.transientActive === detail.transientActive && previous.dismissed === detail.dismissed ? previous : detail);
       if (detail.dismissed) manualWideChoice.current = 'off';
       if (!detail.transientActive) requestedWide.current = false;
@@ -424,9 +427,11 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.isComposing) return;
       if (!((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) || event.key.toLowerCase() !== 's') return;
       if (!fileLoaded || loading || bgBusy || exportPrompt || consent || riskConsent || closePromptOpen) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], [role="dialog"]:not(dialog), [role="alertdialog"]:not(dialog), .topbar-search-popup')) return;
+      if (event.target instanceof Element && event.target.closest('[data-testid="global-tool-search"]')) return;
       event.preventDefault();
       commitRef.current('download');
     };
@@ -436,7 +441,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const sectionClasses = fileLoaded
     ? 'image-editor-workbench gap-0 overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none ring-0 !mt-0 mb-0'
     : 'ui-section-card group/card flex flex-col gap-0 overflow-visible rounded-4xl bg-card py-6 text-sm text-card-foreground shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10 p-6 !mt-0 mb-[15px]';
-  const compactEditorHeight = fileLoaded ? 'clamp(420px, calc(100dvh - 222px), 860px)' : 640;
+  const compactEditorHeight = fileLoaded ? 'clamp(400px, calc(100dvh - 242px), 860px)' : 640;
   return <section className={sectionClasses} data-ui-component={fileLoaded ? undefined : 'section-card'} data-slot={fileLoaded ? undefined : 'card'}>
     {!fileLoaded && <div className="ui-section-heading mb-5"><div><h2 className="font-heading font-medium">{t('image.editor.title')}</h2><p className="text-muted-foreground">{t('image.library.description')}</p></div></div>}
     <div ref={root} data-testid="library-image-editor" className="library-image-editor-root">
