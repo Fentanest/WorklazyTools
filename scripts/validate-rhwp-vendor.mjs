@@ -39,6 +39,12 @@ if (missing.length || unexpected.length) {
   throw new Error(`rhwp vendor 파일 집합이 manifest와 다릅니다: missing=[${missing.join(", ")}], unexpected=[${unexpected.join(", ")}]`);
 }
 
+const rawWasmFiles = actualPaths.filter((relative) => /(^|\/)rhwp_bg[^/]*\.wasm$/i.test(relative));
+if (rawWasmFiles.length) throw new Error(`rhwp vendor에 원시 WASM 파일이 남아 있습니다: ${rawWasmFiles.join(", ")}`);
+if (expectedPaths.includes("wasm/rhwp_bg.wasm.parts.json")) {
+  await validateChunkedWasm(vendorRoot, path.join(vendorRoot, "wasm", "rhwp_bg.wasm.parts.json"), projectRoot);
+}
+
 const pwaFiles = actualPaths.filter((relative) => isPwaArtifact(path.posix.basename(relative)));
 if (pwaFiles.length) throw new Error(`rhwp Studio PWA 파일이 남아 있습니다: ${pwaFiles.join(", ")}`);
 const studioPluginFiles = actualPaths.filter((relative) => /(^|\/)studio-plugin-[^/]+\.js$/.test(relative));
@@ -78,6 +84,53 @@ function isPwaArtifact(fileName) {
     || fileName === "sw.js"
     || fileName === "manifest.webmanifest"
     || /^workbox-.*\.js$/.test(fileName);
+}
+
+async function validateChunkedWasm(vendorRoot, manifestPath, projectRoot) {
+  const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error("rhwp WASM 조각 manifest가 올바르지 않습니다.");
+  }
+  if (manifest.schemaVersion !== 1 || manifest.originalName !== "rhwp_bg.wasm") {
+    throw new Error("rhwp WASM 조각 manifest 스키마가 올바르지 않습니다.");
+  }
+  if (!Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= 0 || !/^[0-9a-f]{64}$/.test(manifest.sha256 ?? "")) {
+    throw new Error("rhwp WASM 조각 manifest 크기 또는 해시가 올바르지 않습니다.");
+  }
+  if (!Array.isArray(manifest.parts) || manifest.parts.length === 0) {
+    throw new Error("rhwp WASM 조각 manifest에 조각이 없습니다.");
+  }
+
+  const maxPartBytes = 24 * 1024 * 1024;
+  const totalHash = createHash("sha256");
+  let assembledBytes = 0;
+  for (const [index, part] of manifest.parts.entries()) {
+    if (!part || typeof part.file !== "string" || !part.file || part.file.includes("/") || part.file.includes("\\") || part.file.includes("..") || !Number.isSafeInteger(part.bytes) || part.bytes <= 0 || !/^[0-9a-f]{64}$/.test(part.sha256 ?? "")) {
+      throw new Error(`rhwp WASM 조각 manifest의 ${index}번 조각 메타데이터가 올바르지 않습니다.`);
+    }
+    if (part.bytes > maxPartBytes) throw new Error(`rhwp WASM 조각이 24 MiB를 초과합니다: ${part.file}`);
+    const bytes = await fs.readFile(path.join(vendorRoot, "wasm", part.file));
+    if (bytes.byteLength !== part.bytes) throw new Error(`rhwp WASM 조각 크기가 다릅니다: ${part.file}`);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    if (sha256 !== part.sha256) throw new Error(`rhwp WASM 조각 해시가 다릅니다: ${part.file}`);
+    totalHash.update(bytes);
+    assembledBytes += bytes.byteLength;
+  }
+  if (assembledBytes !== manifest.totalBytes || totalHash.digest("hex") !== manifest.sha256) {
+    throw new Error("rhwp WASM 조각을 연결한 전체 크기 또는 해시가 manifest와 다릅니다.");
+  }
+
+  const coreWasmPath = path.join(projectRoot, "node_modules", "@rhwp", "core", "rhwp_bg.wasm");
+  let coreWasmBytes;
+  try {
+    coreWasmBytes = await fs.readFile(coreWasmPath);
+  } catch (error) {
+    if (error?.code === "ENOENT") return;
+    throw error;
+  }
+  if (coreWasmBytes.byteLength !== manifest.totalBytes || createHash("sha256").update(coreWasmBytes).digest("hex") !== manifest.sha256) {
+    throw new Error("설치된 @rhwp/core WASM과 rhwp WASM 조각 manifest가 일치하지 않습니다.");
+  }
 }
 
 async function listFiles(root, excludedNames) {

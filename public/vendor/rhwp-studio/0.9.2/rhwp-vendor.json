@@ -17,9 +17,9 @@
   "withoutHwpCtrl": true,
   "networkPolicy": "same-origin-only",
   "files": {
-    "assets/canvaskit-renderer-DqXfLYSe.js": {
+    "assets/canvaskit-renderer-DICD2trx.js": {
       "bytes": 343953,
-      "sha256": "35d328d5d38fb8b0085ecec8d5ef17a40eb07879828d316aeec8c289d9ece9fa"
+      "sha256": "ac0dfd7c31a5cbc10219a3cf241aa0ad536ba201dfb52343c8c0b7e9dd1ea9d2"
     },
     "assets/canvaskit-SCAxUyCS.wasm": {
       "bytes": 7317345,
@@ -29,21 +29,17 @@
       "bytes": 10795,
       "sha256": "362aeb39d03f4e7deb5d308c25cf45c42e39847f7704a93de2954df232ea68e8"
     },
-    "assets/import-worker-ByIRznnn.js": {
-      "bytes": 165196,
-      "sha256": "39267337c47eed5081284a875704bfe5553a7e92e7a76f9fcef9ba91852c3b2e"
+    "assets/import-worker-Cwauff5J.js": {
+      "bytes": 166889,
+      "sha256": "3b5f2f4f9d3d8a174bd9135845f094ebfc707fd6a0bfe70a155619cbf1c2e0fe"
     },
-    "assets/index-CSfuBPpC.js": {
-      "bytes": 2441277,
-      "sha256": "2e73ee3c259f51110bf72e623aae0cbc60f3145bcdf37e00bfb66ce3ab76d595"
+    "assets/index-cvh9zaS9.js": {
+      "bytes": 2442976,
+      "sha256": "c35cb96fbd6bc85830e56a3fe0c77281b6b45ab11fa1ca5168656507d706f5ad"
     },
     "assets/index-Rvhji_zj.css": {
       "bytes": 126984,
       "sha256": "b6771807a979212af1278c5c3ade9f0dac032ff3bced414cd6dc1b73f490d542"
-    },
-    "assets/rhwp_bg-C2qpuzHU.wasm": {
-      "bytes": 29232856,
-      "sha256": "a26dc0eace2b4b4a59844eb334c9efacb31e4be4483e20c73aa0360c7db7ecb5"
     },
     "favicon.ico": {
       "bytes": 911,
@@ -351,7 +347,7 @@
     },
     "index.html": {
       "bytes": 88883,
-      "sha256": "9e79c2f44cb179cd9c39d9fdb391e12728e2920c8ce5c69d6df4341c386ce3ca"
+      "sha256": "426eaabf24cf521f1e75412ffad0894c428b696269354e15bff2de0a285694c4"
     },
     "LICENSE.rhwp.txt": {
       "bytes": 1072,
@@ -701,22 +697,6 @@
       "bytes": 1559,
       "sha256": "6b701b51ed8c880ded99a3d21c5a7b3541ef3d53d7d494b71009e1f8b383747f"
     },
-    "rhwp_bg.wasm": {
-      "bytes": 29232856,
-      "sha256": "a26dc0eace2b4b4a59844eb334c9efacb31e4be4483e20c73aa0360c7db7ecb5"
-    },
-    "rhwp_bg.wasm.d.ts": {
-      "bytes": 86282,
-      "sha256": "3b2b4e9e4cadb02438d4c710daca45f5e7ddabe702ec57ded427c542709bc0c7"
-    },
-    "rhwp.d.ts": {
-      "bytes": 253314,
-      "sha256": "13476f0776f1c20454f12be57164f5c754a8ebd033f7783691d1d40d8f13fe31"
-    },
-    "rhwp.js": {
-      "bytes": 645027,
-      "sha256": "ad677db3d85c6c1142e65fd374c2f0d5853c0e4fbf580c608098ac24c4b2b7a0"
-    },
     "samples/basic/KTX.hwp": {
       "bytes": 66048,
       "sha256": "6c1a027d67b33c03f469b56548b4c7d6bca36b1c1190c7cc5eac88e35c403cf1"
@@ -796,6 +776,18 @@
     "THIRD_PARTY_LICENSES.md": {
       "bytes": 35202,
       "sha256": "8baadf88fe0fd48aa54b8a3180a626d04052b2c1c6f54204f9058f9ff783491e"
+    },
+    "wasm/rhwp_bg.wasm.a26dc0ea.part-00": {
+      "bytes": 16777216,
+      "sha256": "185baa7be6370ca493a2554bb25a99c3ed311932d34e24398280975de9a6f179"
+    },
+    "wasm/rhwp_bg.wasm.a26dc0ea.part-01": {
+      "bytes": 12455640,
+      "sha256": "ade3ecdf6f85ce95df9cc45a9270d0fa8833dded8d0c8d9b82f75b40b3e5ac8f"
+    },
+    "wasm/rhwp_bg.wasm.parts.json": {
+      "bytes": 552,
+      "sha256": "372281086de17a499eba5b97e3fa7335d937599dbf22b930f7b94af678ef311d"
     }
   }
 }

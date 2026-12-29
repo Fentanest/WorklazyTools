@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "originalName": "rhwp_bg.wasm",
+  "mimeType": "application/wasm",
+  "totalBytes": 29232856,
+  "sha256": "a26dc0eace2b4b4a59844eb334c9efacb31e4be4483e20c73aa0360c7db7ecb5",
+  "parts": [
+    {
+      "file": "rhwp_bg.wasm.a26dc0ea.part-00",
+      "bytes": 16777216,
+      "sha256": "185baa7be6370ca493a2554bb25a99c3ed311932d34e24398280975de9a6f179"
+    },
+    {
+      "file": "rhwp_bg.wasm.a26dc0ea.part-01",
+      "bytes": 12455640,
+      "sha256": "ade3ecdf6f85ce95df9cc45a9270d0fa8833dded8d0c8d9b82f75b40b3e5ac8f"
+    }
+  ]
+}

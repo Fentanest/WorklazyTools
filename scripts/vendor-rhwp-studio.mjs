@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { chunkFileToParts } from "./lib/chunk-asset.mjs";
 
 const execFileAsync = promisify(execFile);
 const projectRoot = path.resolve(import.meta.dirname, "..");
@@ -69,8 +70,7 @@ try {
   for (const fileName of wasmFiles) {
     await fs.copyFile(path.join(corePackageRoot, fileName), path.join(sourceRoot, "pkg", fileName));
   }
-  await fs.copyFile(path.join(corePackageRoot, "rhwp.js"), path.join(studioRoot, "public", "rhwp.js"));
-  await fs.copyFile(path.join(corePackageRoot, "rhwp_bg.wasm"), path.join(studioRoot, "public", "rhwp_bg.wasm"));
+  await patchStudioWasmLoader(path.join(sourceRoot, "pkg", "rhwp.js"));
 
   if (!(await exists(path.join(studioRoot, "node_modules")))) {
     await run("npm", ["ci", "--ignore-scripts"], { cwd: studioRoot });
@@ -89,6 +89,14 @@ try {
   await fs.rm(outputRoot, { recursive: true, force: true });
   await fs.mkdir(path.dirname(outputRoot), { recursive: true });
   await fs.cp(path.join(studioRoot, "dist"), outputRoot, { recursive: true, dereference: true });
+
+  for (const fileName of ["rhwp.js", "rhwp_bg.wasm", "rhwp.d.ts", "rhwp_bg.wasm.d.ts"]) {
+    await fs.rm(path.join(outputRoot, fileName), { force: true });
+  }
+  const singleWasmFiles = await findSingleWasmFiles(outputRoot);
+  if (singleWasmFiles.length) {
+    throw new Error(`rhwp Studio 출력에 단일 WASM 파일이 남아 있습니다: ${singleWasmFiles.join(", ")}`);
+  }
 
   const removedPwaFiles = await removePwaArtifacts(outputRoot);
   const remainingPwaFiles = await findPwaArtifacts(outputRoot);
@@ -131,6 +139,15 @@ try {
   // notices (including original PDFs). Preserve the full published directory.
   await fs.cp(path.join(corePackageRoot, "notices"), path.join(outputRoot, "notices"), { recursive: true });
 
+  const wasmOutputDir = path.join(outputRoot, "wasm");
+  await fs.mkdir(wasmOutputDir, { recursive: true });
+  await fs.copyFile(path.join(corePackageRoot, "rhwp_bg.wasm"), path.join(wasmOutputDir, "rhwp_bg.wasm"));
+  const chunkManifest = await chunkFileToParts(path.join(wasmOutputDir, "rhwp_bg.wasm"), { mimeType: "application/wasm" });
+  const remainingSingleWasmFiles = await findSingleWasmFiles(outputRoot);
+  if (remainingSingleWasmFiles.length) {
+    throw new Error(`rhwp Studio 출력에 단일 WASM 파일이 남아 있습니다: ${remainingSingleWasmFiles.join(", ")}`);
+  }
+
   const files = await describeFiles(outputRoot, new Set(["rhwp-vendor.json"]));
   const manifest = {
     name: "rhwp-studio",
@@ -150,8 +167,70 @@ try {
   const totalBytes = Object.values(files).reduce((sum, file) => sum + file.bytes, 0);
   console.log(`Vendored rhwp Studio ${version} (${commit.slice(0, 12)}) → ${path.relative(projectRoot, outputRoot)}`);
   console.log(`Snapshot: ${Object.keys(files).length} files, ${totalBytes} bytes; removed ${removedPwaFiles.length} PWA files; withoutHwpCtrl=${withoutHwpCtrl}`);
+  console.log(`Chunked WASM: ${chunkManifest.parts.length} parts, ${chunkManifest.totalBytes} bytes, sha256=${chunkManifest.sha256}`);
 } finally {
   if (temporaryRoot) await fs.rm(temporaryRoot, { recursive: true, force: true });
+}
+
+async function patchStudioWasmLoader(pkgRhwpJsPath) {
+  const source = await fs.readFile(pkgRhwpJsPath, "utf8");
+  const defaultLoader = `    if (module_or_path === undefined) {
+        module_or_path = new URL('rhwp_bg.wasm', import.meta.url);
+    }`;
+  const matches = source.split(defaultLoader).length - 1;
+  if (matches !== 1) {
+    throw new Error(`pkg/rhwp.js의 기본 WASM 로더 매칭이 ${matches}회입니다(정확히 1회 필요).`);
+  }
+  const chunkedLoader = `    const __worklazyLoadChunkedRhwpWasm = async () => {
+        const manifestUrl = typeof document !== "undefined" && document.baseURI
+            ? new URL("./wasm/rhwp_bg.wasm.parts.json", document.baseURI).href
+            : new URL("../wasm/rhwp_bg.wasm.parts.json", self.location.href).href;
+        const hex = (buffer) => Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        const manifestResponse = await fetch(manifestUrl);
+        if (!manifestResponse.ok) throw new Error("failed to fetch chunked Wasm manifest: " + manifestResponse.status);
+        const manifest = await manifestResponse.json();
+        if (!manifest || manifest.schemaVersion !== 1 || !Number.isSafeInteger(manifest.totalBytes) || manifest.totalBytes <= 0 || !/^[0-9a-f]{64}$/.test(manifest.sha256 ?? "") || !Array.isArray(manifest.parts) || manifest.parts.length === 0) {
+            throw new Error("invalid chunked Wasm manifest");
+        }
+        let declaredBytes = 0;
+        for (const part of manifest.parts) {
+            if (!part || typeof part.file !== "string" || !part.file || part.file.includes("/") || part.file.includes("\\\\") || part.file.includes("..") || !Number.isSafeInteger(part.bytes) || part.bytes <= 0 || !/^[0-9a-f]{64}$/.test(part.sha256 ?? "")) {
+                throw new Error("invalid chunked Wasm manifest part");
+            }
+            declaredBytes += part.bytes;
+        }
+        if (declaredBytes !== manifest.totalBytes) throw new Error("chunked Wasm manifest byte sum mismatch");
+        const bytes = new Uint8Array(manifest.totalBytes);
+        let offset = 0;
+        for (const part of manifest.parts) {
+            const response = await fetch(new URL(part.file, manifestUrl).href);
+            if (!response.ok) throw new Error("failed to fetch chunked Wasm part " + part.file + ": " + response.status);
+            const reader = response.body.getReader();
+            let loaded = 0;
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (!value || value.byteLength === 0) continue;
+                if (loaded + value.byteLength > part.bytes || offset + value.byteLength > manifest.totalBytes) {
+                    throw new Error("chunked Wasm part " + part.file + " exceeds declared size");
+                }
+                bytes.set(value, offset);
+                offset += value.byteLength;
+                loaded += value.byteLength;
+            }
+            if (loaded !== part.bytes) throw new Error("chunked Wasm part " + part.file + " truncated");
+            const partDigest = await crypto.subtle.digest("SHA-256", bytes.subarray(offset - loaded, offset));
+            if (hex(partDigest) !== part.sha256) throw new Error("chunked Wasm part " + part.file + " SHA-256 mismatch");
+        }
+        if (offset !== manifest.totalBytes) throw new Error("chunked Wasm total byte mismatch");
+        const totalDigest = await crypto.subtle.digest("SHA-256", bytes);
+        if (hex(totalDigest) !== manifest.sha256) throw new Error("chunked Wasm SHA-256 mismatch");
+        return bytes;
+    };
+    if (module_or_path === undefined) {
+        module_or_path = __worklazyLoadChunkedRhwpWasm();
+    }`;
+  await fs.writeFile(pkgRhwpJsPath, source.replace(defaultLoader, chunkedLoader));
 }
 
 async function run(command, args, options = {}) {
@@ -190,6 +269,22 @@ async function findPwaArtifacts(root) {
       const absolute = path.join(directory, entry.name);
       if (entry.isDirectory()) await visit(absolute);
       if (entry.isFile() && isPwaArtifact(entry.name)) {
+        matches.push(path.relative(root, absolute).split(path.sep).join("/"));
+      }
+    }
+  };
+  await visit(root);
+  return matches.sort((left, right) => left.localeCompare(right));
+}
+
+async function findSingleWasmFiles(root) {
+  const matches = [];
+  const visit = async (directory) => {
+    const entries = await fs.readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const absolute = path.join(directory, entry.name);
+      if (entry.isDirectory()) await visit(absolute);
+      if (entry.isFile() && /(^|\/)rhwp_bg[^/]*\.wasm$/i.test(entry.name)) {
         matches.push(path.relative(root, absolute).split(path.sep).join("/"));
       }
     }
