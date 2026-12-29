@@ -1970,6 +1970,10 @@
       "failed": "Image processing failed."
     },
     "library": {
+      "wideView": "Wide view",
+      "wideViewExit": "Exit wide view",
+      "closeImage": "Close image",
+      "closeConfirm": "Your edits will be discarded. Close this image?",
       "loading": "Preparing the image editor.",
       "description": "Crop, resize, conceal, add text and remove backgrounds in one editor.",
       "loadFailed": "Could not load the image. Select a JPG, PNG or WebP file again.",

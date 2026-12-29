@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useTranslation } from 'react-i18next';
 import { FileDropZone } from '../../../components/ui';
 import { Button } from '../../../components/ui/button';
-import { UtilityNotice, UtilitySectionCard } from '../../../components/UtilitySurface';
+import { UtilityNotice } from '../../../components/UtilitySurface';
 import type { IntakeContext } from '../../../app/memoryHandoff';
 import { setUnsavedWork } from '../../../app/toolState';
 import type { ImageEditorDirectHandle } from '../ImageStudioPage';
@@ -23,7 +23,7 @@ import { useMobileImageRail } from './useMobileImageRail';
 
 interface Props {
   active: boolean; preset?: ImageDirectPreset; handleRef: React.MutableRefObject<ImageEditorDirectHandle | undefined>;
-  onDirty: (dirty: boolean) => void; onEditedResult: (file: File) => void;
+  onDirty: (dirty: boolean) => void; onEditedResult: (file: File) => void; onFileLoaded?: (loaded: boolean) => void;
   batchCount: number; batchNotice?: 'added' | 'limit';
 }
 type PendingDecision<T> = { resolve: (value: T) => void };
@@ -41,7 +41,7 @@ const subscribePrimaryPointer = (notify: () => void) => {
 };
 const serverPrimaryPointer = () => false;
 
-export default function LibraryImageEditor({ active, preset, handleRef, onDirty, onEditedResult, batchCount, batchNotice }: Props) {
+export default function LibraryImageEditor({ active, preset, handleRef, onDirty, onEditedResult, onFileLoaded, batchCount, batchNotice }: Props) {
   const { t, i18n } = useTranslation('features');
   const { t: sendT } = useTranslation('common');
   const { preparedSend, reason: sendReason, prepareAndSend, retryPrepared, downloadPrepared, invalidatePrepared, captureSendRevision } = useImageSend();
@@ -49,17 +49,26 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const language = i18n.language === 'en' ? 'en' : 'ko';
   const root = useRef<HTMLDivElement>(null);
   const [source, setSource] = useState<PreparedImage>();
+  const [isMobileViewport, setIsMobileViewport] = useState(() => typeof matchMedia === 'function' && matchMedia('(max-width: 820px)').matches);
+  const [closePromptOpen, setClosePromptOpen] = useState(false);
+  const [sidebarState, setSidebarState] = useState({ persistedCollapsed: false, transientActive: false, dismissed: false });
+  const manualWideChoice = useRef<'on' | 'off' | null>(null);
+  const requestedWide = useRef(false);
   const [generation, setGeneration] = useState(0);
   useMobileImageRail(root, generation, active);
   const latestGeneration = useRef(generation); latestGeneration.current = generation;
   const lastStableSource = useRef<PreparedImage | undefined>(undefined);
   const [selectedPreset, setSelectedPreset] = useState(preset);
   const [loaded, setLoaded] = useState(false);
+  const fileLoaded = Boolean(source && (loaded || lastStableSource.current));
+  const wideActive = !sidebarState.persistedCollapsed && sidebarState.transientActive && !sidebarState.dismissed;
   const [stripMetadata, setStripMetadata] = useState(true);
   const [outputSize, setOutputSize] = useState<PixelSize>();
   const [nativeOutputSize, setNativeOutputSize] = useState<PixelSize>();
   const [ratioLocked, setRatioLocked] = useState(true);
   const documentRevision = useRef(0);
+  const historySignature = useRef('');
+  const dirtyRef = useRef(false);
   const pendingCommits = useRef<{ version: number; revision: number; destination: 'result' | 'batch' | 'download' | 'privacy' | 'pdf'; size?: PixelSize; outputFormat: ImageOutputFormat; sendRevision: number; stripMetadata: boolean }[]>([]);
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -177,6 +186,62 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   }, []);
 
   useEffect(() => { invalidatePrepared(); clearFeedback(); }, [outputFormat, outputSize?.width, outputSize?.height, stripMetadata, invalidatePrepared, clearFeedback]);
+  useEffect(() => {
+    onFileLoaded?.(fileLoaded);
+  }, [fileLoaded, onFileLoaded]);
+  useEffect(() => {
+    const query = matchMedia('(max-width: 820px)');
+    const sync = () => setIsMobileViewport(query.matches);
+    sync(); query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+  useEffect(() => {
+    const onState = (event: Event) => {
+      const detail = (event as CustomEvent<{ persistedCollapsed: boolean; transientActive: boolean; dismissed: boolean }>).detail;
+      if (!detail) return;
+      setSidebarState(previous => previous.persistedCollapsed === detail.persistedCollapsed && previous.transientActive === detail.transientActive && previous.dismissed === detail.dismissed ? previous : detail);
+      if (detail.dismissed) manualWideChoice.current = 'off';
+      if (!detail.transientActive) requestedWide.current = false;
+    };
+    window.addEventListener('worklazy:sidebar-transient-state', onState);
+    window.dispatchEvent(new window.CustomEvent('worklazy:sidebar-transient-query'));
+    return () => {
+      window.removeEventListener('worklazy:sidebar-transient-state', onState);
+      window.dispatchEvent(new window.CustomEvent('worklazy:sidebar-transient', { detail: { active: false, source: 'auto' } }));
+    };
+  }, []);
+  const dispatchTransientSidebar = useCallback((activeValue: boolean, source: 'auto' | 'manual') => {
+    requestedWide.current = activeValue;
+    window.dispatchEvent(new window.CustomEvent('worklazy:sidebar-transient', { detail: { active: activeValue, source } }));
+  }, []);
+  useEffect(() => {
+    if (isMobileViewport || !active || !fileLoaded || sidebarState.persistedCollapsed) {
+      if (requestedWide.current) dispatchTransientSidebar(false, 'auto');
+      return;
+    }
+    if (manualWideChoice.current === 'off') {
+      if (requestedWide.current) dispatchTransientSidebar(false, 'auto');
+      return;
+    }
+    if (!sidebarState.transientActive) dispatchTransientSidebar(true, 'auto');
+  }, [isMobileViewport, active, fileLoaded, sidebarState.persistedCollapsed, sidebarState.transientActive, dispatchTransientSidebar]);
+  const toggleWide = () => {
+    const next = !wideActive;
+    manualWideChoice.current = next ? 'on' : 'off';
+    dispatchTransientSidebar(next, 'manual');
+  };
+  const performCloseFile = () => {
+    setClosePromptOpen(false);
+    cancel(); clearFeedback(); invalidatePrepared();
+    lastStableSource.current = undefined;
+    setSource(undefined); setResult(undefined); setOutputSize(undefined); setNativeOutputSize(undefined);
+    dirtyRef.current = false; setDirty(false); setHasHistoryInput(false); setLoaded(false); setHasTemplateInput(false); setResultPlan('');
+    setGeneration(value => value + 1);
+  };
+  const closeFile = () => {
+    if (dirty || hasHistoryInput) { setClosePromptOpen(true); return; }
+    performCloseFile();
+  };
 
   const receive = async (file: File, context?: IntakeContext, preserveOutputFormat = false) => {
     if (!filterRasterImages([file]).length || context?.signal.aborted) return false;
@@ -352,43 +417,66 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   };
   const displayedError = errorCode?.startsWith('bg-') ? messages[language][errorCode as keyof typeof messages.ko] || error : error;
   const shrink = source && actualShrinkNotice(source.original, source.decoded, language);
-  return <UtilitySectionCard title={t('image.editor.title')} description={t('image.library.description')}>
-    <div ref={root} data-testid="library-image-editor">
+  useEffect(() => {
+    if (!active) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) || event.key.toLowerCase() !== 's') return;
+      if (!fileLoaded || loading || bgBusy || exportPrompt || consent || riskConsent) return;
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      commit('download');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [active, fileLoaded, loading, bgBusy, exportPrompt, consent, riskConsent, commit]);
+  const sectionClasses = fileLoaded
+    ? 'image-editor-workbench gap-0 overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none ring-0 !mt-0 mb-0'
+    : 'ui-section-card group/card flex flex-col gap-0 overflow-visible rounded-4xl bg-card py-6 text-sm text-card-foreground shadow-md ring-1 ring-foreground/5 p-6 !mt-0 mb-[15px]';
+  const compactEditorHeight = fileLoaded ? 'clamp(420px, calc(100dvh - 222px), 860px)' : 640;
+  return <section className={sectionClasses} data-ui-component={fileLoaded ? undefined : 'section-card'}>
+    <div ref={root} data-testid="library-image-editor" className="library-image-editor-root">
       {recoveryNotice && <UtilityNotice role="status" className="mb-3" data-testid="image-background-recovery">
         <p>{productRecoveryMessages[language].body}</p><Button type="button" variant="ghost" onClick={() => setRecoveryNotice(false)}>{productRecoveryMessages[language].dismiss}</Button>
       </UtilityNotice>}
-      <FileDropZone files={source ? [source.file] : []} disabled={loading || bgBusy} accept={RASTER_IMAGE_ACCEPT} hint={t('image.editor.hint')} onFiles={files => { const next = filterRasterImages(files).at(-1); if (next) void receiveRef.current(next); }} accent="sky" />
-      <ClipboardHint mode="replace" />
       {shrink && <UtilityNotice role="status" className="mt-2" data-testid="image-editor-shrink">{shrink}</UtilityNotice>}
       {displayedError && <div className="mt-2"><h3 tabIndex={-1} data-testid="image-editor-operation-error" className="mb-1 text-sm font-medium">{t('image.library.operationErrorTitle')}</h3><UtilityNotice kind="error" role="alert">{displayedError}{mode === 'product' && (errorCode === 'bg-inference-failed' || errorCode === 'bg-unsupported' || errorCode === 'bg-product-device-restricted') && <Button className="ml-2" type="button" variant="outline" onClick={() => {
         modeChosen.current = true; modeRef.current = 'person'; setMode('person'); setError(''); setErrorCode(undefined); setNotice(t('image.library.retryReady'));
       }}>{t('image.library.retryPerson')}</Button>}</UtilityNotice></div>}
       {notice && <UtilityNotice role="status" className="mt-2">{notice}</UtilityNotice>}
-      <UtilityNotice className="mt-2">{t('image.library.redactionHint')}</UtilityNotice>
-      <div className="my-3 flex flex-wrap items-center gap-2" data-testid="image-background-controls">
-        <label className="flex min-h-11 items-center gap-2 text-sm">{t('image.library.backgroundMode')}<select aria-describedby={productRestricted ? 'image-background-product-restriction' : undefined} className="min-h-11 rounded-xl border border-border bg-background px-3" value={mode} disabled={bgBusy} onChange={event => { setRecoveryNotice(false); clearFeedback(); clearProductRestrictionError(); modeChosen.current = true; modeRef.current = event.target.value as BgMode; setMode(modeRef.current); }}>
-          <option value="person">{t('image.library.person')}</option><option value="product" disabled={productRestricted}>{t('image.library.product')}</option>
-        </select></label>
-        <Button type="button" variant="outline" onClick={() => {
-          cancel(); clearFeedback(); const revision = noticeRevision.current; const controller = bg.current;
-          void controller?.clearStoredModels().then(ok => { if (ok && activeRef.current && controller === bg.current && revision === noticeRevision.current) { setNotice(t('image.library.modelsCleared')); transientFeedback.current = true; } });
-        }}>{t('image.library.clearModels')}</Button>
-        {bgBusy && <><span role="status">{t(bgPhase === 'download' ? 'image.library.downloadProgress' : bgPhase === 'preparing' ? 'image.library.backgroundPreparing' : 'image.library.backgroundProcessing', { progress })}</span><Button type="button" variant="secondary" onClick={cancelBackgroundRemoval}>{t('image.cancel')}</Button></>}
+      <div className="image-editor-top-row">
+        <FileDropZone files={source ? [source.file] : []} disabled={loading || bgBusy} accept={RASTER_IMAGE_ACCEPT} hint={t('image.editor.hint')} onFiles={files => { const next = filterRasterImages(files).at(-1); if (next) void receiveRef.current(next); }} accent="sky" />
+        {fileLoaded && !sidebarState.persistedCollapsed && !isMobileViewport && <Button type="button" variant="outline" data-testid="image-editor-wide-toggle" aria-pressed={wideActive} onClick={toggleWide}>{wideActive ? t('image.library.wideViewExit') : t('image.library.wideView')}</Button>}
+        {fileLoaded && <Button type="button" variant="outline" data-testid="image-editor-close-file" onClick={closeFile}>{t('image.library.closeImage')}</Button>}
+        <div className="my-3 flex flex-wrap items-center gap-2" data-testid="image-background-controls">
+          <label className="flex min-h-11 items-center gap-2 text-sm">{t('image.library.backgroundMode')}<select aria-describedby={productRestricted ? 'image-background-product-restriction' : undefined} className="min-h-11 rounded-xl border border-border bg-background px-3" value={mode} disabled={bgBusy} onChange={event => { setRecoveryNotice(false); clearFeedback(); clearProductRestrictionError(); modeChosen.current = true; modeRef.current = event.target.value as BgMode; setMode(modeRef.current); }}>
+            <option value="person">{t('image.library.person')}</option><option value="product" disabled={productRestricted}>{t('image.library.product')}</option>
+          </select></label>
+          <Button type="button" variant="outline" onClick={() => {
+            cancel(); clearFeedback(); const revision = noticeRevision.current; const controller = bg.current;
+            void controller?.clearStoredModels().then(ok => { if (ok && activeRef.current && controller === bg.current && revision === noticeRevision.current) { setNotice(t('image.library.modelsCleared')); transientFeedback.current = true; } });
+          }}>{t('image.library.clearModels')}</Button>
+          {bgBusy && <><span role="status">{t(bgPhase === 'download' ? 'image.library.downloadProgress' : bgPhase === 'preparing' ? 'image.library.backgroundPreparing' : 'image.library.backgroundProcessing', { progress })}</span><Button type="button" variant="secondary" onClick={cancelBackgroundRemoval}>{t('image.cancel')}</Button></>}
+        </div>
+        <UtilityNotice density="compact" className="image-editor-redaction-hint" data-testid="image-editor-redaction-hint">{t('image.library.redactionHint')}</UtilityNotice>
       </div>
       {productRestricted && <UtilityNotice kind="warning" role="status" id="image-background-product-restriction" data-testid="image-background-product-restriction">{messages[language]['bg-product-device-restricted']}</UtilityNotice>}
-      <p className="mb-2 text-sm text-muted-foreground">{t('image.library.magicWandHint')}</p>
-      <p className="mb-3 text-sm text-muted-foreground">{t('image.library.templateHelp')}</p>
-      <fieldset className="mb-3 rounded-xl border border-border p-3" data-testid="image-editor-png-size">
-        <legend className="px-1 text-sm font-medium">{t('image.library.pngSize')}</legend>
-        <p className="mb-2 text-xs text-muted-foreground">{t('image.library.pngSizeHelp')}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          {(['width','height'] as const).map(axis => <label key={axis} className="flex items-center gap-2 text-sm">{t(axis === 'width' ? 'image.editor.dimensionWidth' : 'image.editor.dimensionHeight')}<input className="min-h-11 w-24 rounded-lg border border-border bg-background px-2" type="number" disabled={!loaded || loading || bgBusy} min={1} max={policy.resolutionLimits.inputMaxDimension} placeholder="auto" value={outputSize?.[axis] ?? ''} onChange={event => changeOutputSize(axis, Number(event.target.value))} /></label>)}
-          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={ratioLocked} onChange={event => setRatioLocked(event.target.checked)} />{t('image.library.keepRatio')}</label>
-          {outputSize && <Button type="button" variant="ghost" onClick={() => { setOutputSize(undefined); }}>{t('image.library.autoSize')}</Button>}
-        </div>
-      </fieldset>
-      <p id="image-mobile-rail-hint" className="mobile-image-rail-hint text-xs text-muted-foreground">{t('image.library.mobileRailHint')}</p>
-      <div ref={editorArea} className="library-image-editor" data-testid="image-editor-workspace" onClickCapture={event => {
+      <div className="image-editor-aux-block">
+        <ClipboardHint mode="replace" />
+        <p className="mb-2 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.magicWandHint')}</p>
+        <p className="mb-3 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.templateHelp')}</p>
+        <p className="mb-2 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.outputFormatHelp')}</p>
+        <fieldset className="image-editor-size-block mb-3 rounded-xl border border-border p-3" data-testid="image-editor-png-size">
+          <legend className="px-1 text-sm font-medium">{t('image.library.pngSize')}</legend>
+          <p className="image-editor-size-help mb-2 text-xs text-muted-foreground">{t('image.library.pngSizeHelp')}</p>
+          <div className="image-editor-size-row flex flex-wrap items-center gap-3">
+            {(['width','height'] as const).map(axis => <label key={axis} className="flex items-center gap-2 text-sm">{t(axis === 'width' ? 'image.editor.dimensionWidth' : 'image.editor.dimensionHeight')}<input className="min-h-11 w-24 rounded-lg border border-border bg-background px-2" type="number" disabled={!loaded || loading || bgBusy} min={1} max={policy.resolutionLimits.inputMaxDimension} placeholder="auto" value={outputSize?.[axis] ?? ''} onChange={event => changeOutputSize(axis, Number(event.target.value))} /></label>)}
+            <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={ratioLocked} onChange={event => setRatioLocked(event.target.checked)} />{t('image.library.keepRatio')}</label>
+            {outputSize && <Button type="button" variant="ghost" onClick={() => { setOutputSize(undefined); }}>{t('image.library.autoSize')}</Button>}
+          </div>
+        </fieldset>
+        <p id="image-mobile-rail-hint" className="mobile-image-rail-hint text-xs text-muted-foreground">{t('image.library.mobileRailHint')}</p>
+      </div>
+      <div ref={editorArea} className="library-image-editor image-editor-canvas-block" data-testid="image-editor-workspace" onClickCapture={event => {
         // Opening tools or touching the canvas is not a new operation. Native
         // format selection is; actual edits are observed below and in history.
         if (event.target instanceof Element && event.target.closest('.asp-fmt')) clearFeedback();
@@ -406,7 +494,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
           event.stopPropagation(); const file = input.files?.[0]; input.value = ''; if (file) void receiveRef.current(file);
         }
       }}>
-        <ImageEditor key={generation} src={source?.file ?? null} mode="full" height={640} themeMode={theme} baseColor={theme === 'dark' ? '#18181b' : '#ffffff'} accentColor="#0284c7"
+        <ImageEditor key={generation} src={source?.file ?? null} mode="full" height={compactEditorHeight} themeMode={theme} baseColor={theme === 'dark' ? '#18181b' : '#ffffff'} accentColor="#0284c7"
           exportFormats={FORMATS} exportQuality={92} jpegExportQuality={95} commitFormat="png" showCommit commitLabel={t('image.library.makeResult')}
           resolutionLimits={policy.resolutionLimits} exportArea="image" exportFileName={exportFileName} onCancelBackgroundRemoval={cancelBackgroundRemoval} onOutputSizeChange={size => { if (generation === latestGeneration.current) setNativeOutputSize(old => old?.width === size.width && old?.height === size.height ? old : size); }} initialTool={initialTool(selectedPreset)} initialRedactMode="pixelate" fontResolver={fontResolver}
           onJpegTransparencyChange={hasTransparency => { if (generation === latestGeneration.current) setJpegTransparencyNotice(hasTransparency); }}
@@ -418,13 +506,25 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
               // Clear the fork's sample text before exposing readiness or resolving the handoff.
               // Otherwise a fast edit can race the next-frame initialization.
               if (selectedPreset?.purpose === 'watermark') clearWatermarkDraft();
-              setJpegTransparencyNotice(false); lastStableSource.current = source; bg.current?.onImageReplaced(); setLoaded(true); setResult(undefined); setDirty(false);
+              setJpegTransparencyNotice(false); lastStableSource.current = source; bg.current?.onImageReplaced(); dirtyRef.current = false; setLoaded(true); setResult(undefined); setDirty(false);
               loadedAck.current?.resolve(true); loadedAck.current = undefined; setLoading(false);
             };
             if (selectedPreset?.purpose === 'watermark') requestAnimationFrame(ready); else ready();
           }}
-          onDirtyChange={value => { if (generation !== latestGeneration.current) return; setDirty(value); if (value) setResult(undefined); }}
-          onHistoryChange={state => { if (generation === latestGeneration.current) { setJpegTransparencyNotice(false); if (transientFeedback.current) clearFeedback(); else noticeRevision.current++; documentRevision.current++; setHasHistoryInput(state.length > 1); invalidatePrepared(); setResult(undefined); } }}
+          onDirtyChange={value => {
+            if (generation !== latestGeneration.current) return;
+            if (value && !dirtyRef.current) documentRevision.current++;
+            dirtyRef.current = value;
+            setDirty(value); if (value) setResult(undefined);
+          }}
+          onHistoryChange={state => {
+            if (generation !== latestGeneration.current) return;
+            const signature = `${state.canUndo ? 1 : 0}:${state.canRedo ? 1 : 0}:${state.index}:${state.length}`;
+            const changed = signature !== historySignature.current;
+            historySignature.current = signature;
+            if (changed || dirtyRef.current) documentRevision.current++;
+            setJpegTransparencyNotice(false); if (transientFeedback.current) clearFeedback(); else noticeRevision.current++; setHasHistoryInput(state.length > 1); invalidatePrepared(); setResult(undefined);
+          }}
           onSaved={blob => { if (generation === latestGeneration.current) void saved(blob); }} suppressHandledErrorToast onError={failure => {
             if (generation !== latestGeneration.current) return true;
             saving.current = false; destination.current = 'result'; pendingCommits.current = []; loadedAck.current?.resolve(false); loadedAck.current = undefined; setLoading(false);
@@ -433,31 +533,38 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
           }} />
         {backgroundCancelled && <UtilityNotice role="status" announce="polite" data-testid="image-background-cancelled" className="sticky bottom-20 z-10 mt-2 bg-background shadow-md">{t('image.library.cancelled')}</UtilityNotice>}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-result-actions">
-        <Button variant="outline" type="button" data-testid="image-editor-add-to-batch" aria-disabled={adding} className={adding ? 'opacity-60' : ''} disabled={!loaded || loading || bgBusy} onClick={() => commit('batch')}>{t('image.handoff.add', { count: batchCount })}</Button>
-        {batchNotice && <span role="status">{t(`image.handoff.${batchNotice}`)}</span>}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-send-actions" data-prepared-send={!!preparedSend}>
-        <p className="w-full text-sm text-muted-foreground">{t('image.library.outputFormatHelp')}</p>
-        <div role="group" aria-label={t('image.editor.format')} className="flex gap-1">
-          {(['png','jpeg','webp'] as const).map(format => <Button key={format} type="button" variant={outputFormat === format ? 'secondary' : 'outline'} aria-pressed={outputFormat === format} onClick={() => { clearFeedback(); setOutputFormat(format); }}>{format === 'jpeg' ? 'JPG' : format === 'webp' ? 'WebP' : 'PNG'}</Button>)}
+      <div className="image-editor-action-row">
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-send-actions" data-prepared-send={!!preparedSend}>
+          <div role="group" aria-label={t('image.editor.format')} className="flex gap-1">
+            {(['png','jpeg','webp'] as const).map(format => <Button key={format} type="button" variant={outputFormat === format ? 'secondary' : 'outline'} aria-pressed={outputFormat === format} onClick={() => { clearFeedback(); setOutputFormat(format); }}>{format === 'jpeg' ? 'JPG' : format === 'webp' ? 'WebP' : 'PNG'}</Button>)}
+          </div>
+          <div className="image-editor-metadata-card w-full rounded-xl border border-border bg-muted/30 p-3">
+            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm">
+              <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-background" data-testid="image-export-strip-metadata" checked={stripMetadata} onChange={event => { clearFeedback(); setStripMetadata(event.target.checked); }} />
+              <span className="image-editor-metadata-label"><strong className="block">{t('image.library.exportStripMetadata')}</strong><span className="image-editor-metadata-help mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t(stripMetadata ? 'image.library.exportStripMetadataHelp' : 'image.library.exportStripMetadataOff')}</span></span>
+            </label>
+          </div>
+          <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={!loaded || loading || bgBusy} onClick={() => commit('privacy')}>{sendT('sendTo.privacy')}</Button>
+          <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={!loaded || loading || bgBusy} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>
+          {sendReason && preparedSend && <div role="alert" className="w-full"><p>{sendT('sendTo.failed')}</p><Button type="button" variant="outline" onClick={downloadPrepared}>{sendT('sendTo.download')}</Button><Button type="button" variant="outline" onClick={retryPrepared}>{sendT('sendTo.retry')}</Button></div>}
         </div>
-        <div className="w-full rounded-xl border border-border bg-muted/30 p-3">
-          <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm">
-            <input type="checkbox" className="mt-0.5 size-5 shrink-0 rounded border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 focus-visible:ring-offset-2 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-background" data-testid="image-export-strip-metadata" checked={stripMetadata} onChange={event => { clearFeedback(); setStripMetadata(event.target.checked); }} />
-            <span><strong className="block">{t('image.library.exportStripMetadata')}</strong><span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{t(stripMetadata ? 'image.library.exportStripMetadataHelp' : 'image.library.exportStripMetadataOff')}</span></span>
-          </label>
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-result-actions">
+          <Button variant="outline" type="button" data-testid="image-editor-add-to-batch" aria-disabled={adding} className={adding ? 'opacity-60' : ''} disabled={!loaded || loading || bgBusy} onClick={() => commit('batch')}>{t('image.handoff.add', { count: batchCount })}</Button>
+          {batchNotice && <span role="status">{t(`image.handoff.${batchNotice}`)}</span>}
         </div>
-        <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={!loaded || loading || bgBusy} onClick={() => commit('privacy')}>{sendT('sendTo.privacy')}</Button>
-        <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={!loaded || loading || bgBusy} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>
-        {sendReason && preparedSend && <div role="alert" className="w-full"><p>{sendT('sendTo.failed')}</p><Button type="button" variant="outline" onClick={downloadPrepared}>{sendT('sendTo.download')}</Button><Button type="button" variant="outline" onClick={retryPrepared}>{sendT('sendTo.retry')}</Button></div>}
+        <div className="mt-3" data-testid="image-editor-export-action"><Button type="button" variant="outline" disabled={!loaded || loading || bgBusy} onClick={() => commit('download')}>{t('image.editor.download')}</Button></div>
       </div>
       {jpegTransparencyNotice && <p role="status" data-testid="image-jpeg-transparency" className="mt-2 text-sm text-muted-foreground">{t('image.library.jpegTransparency')}</p>}
-      <div className="mt-3" data-testid="image-editor-export-action"><Button type="button" variant="outline" disabled={!loaded || loading || bgBusy} onClick={() => commit('download')}>{t('image.editor.download')}</Button></div>
       {result && resultUrl && resultPlan === resultPlanKey(outputFormat, outputSize) && <div className="mt-3 rounded-xl border border-border p-3" data-testid="image-editor-export-result" data-width={resultSize?.width} data-height={resultSize?.height}><div data-testid="image-editor-result">
         <img src={resultUrl} onLoad={event => { const image = event.currentTarget; if (image.currentSrc === resultUrl) setResultSize({ width: image.naturalWidth, height: image.naturalHeight }); }} alt={t('image.library.resultAlt')} className="max-h-64 max-w-full object-contain" />
         <a className="mt-2 inline-flex min-h-11 items-center text-primary underline" href={resultUrl} download={result.name}>{t('image.editor.download')}</a>
       </div></div>}
+      {closePromptOpen && <DecisionDialog title={t('image.library.closeImage')} onCancel={() => setClosePromptOpen(false)}>
+        <p>{t('image.library.closeConfirm')}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button autoFocus onClick={performCloseFile}>{t('image.library.closeImage')}</Button><Button variant="ghost" onClick={() => setClosePromptOpen(false)}>{t('image.cancel')}</Button>
+        </div>
+      </DecisionDialog>}
       {exportPrompt && <DecisionDialog title={t('image.library.exportWarningTitle')} onCancel={() => finishExport('cancel')}>
         <p>{t('image.library.exportWarning')}</p><div className="mt-4 flex flex-wrap gap-2">
           <Button autoFocus onClick={() => finishExport('flatten')}>{t('image.library.flatten')}</Button><Button variant="outline" onClick={() => finishExport('proceed')}>{t('image.library.proceed')}</Button><Button variant="ghost" onClick={() => finishExport('cancel')}>{t('image.cancel')}</Button>
@@ -473,7 +580,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
         <div className="mt-4 flex gap-2"><Button autoFocus onClick={() => finishConsent(true)}>{t('image.library.download')}</Button><Button variant="ghost" onClick={() => finishConsent(false)}>{t('image.cancel')}</Button></div>
       </DecisionDialog>}
     </div>
-  </UtilitySectionCard>;
+  </section>;
 }
 
 function DecisionDialog({ title, onCancel, children }: { title: string; onCancel: () => void; children: React.ReactNode }) {

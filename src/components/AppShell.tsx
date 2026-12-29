@@ -127,6 +127,7 @@ export function AppShell() {
     window.addEventListener("worklazy-focus", onFocus);
     return () => window.removeEventListener("worklazy-focus", onFocus);
   }, []);
+  const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -135,11 +136,52 @@ export function AppShell() {
       return false;
     }
   });
+  const [transientSidebarCollapsed, setTransientSidebarCollapsed] = useState(false);
+  const [transientDismissed, setTransientDismissed] = useState(false);
+  const effectiveSidebarCollapsed = sidebarCollapsed || (transientSidebarCollapsed && !transientDismissed);
+  const sidebarStateRef = useRef({ persistedCollapsed: sidebarCollapsed, transientSidebarCollapsed, transientDismissed });
+  sidebarStateRef.current = { persistedCollapsed: sidebarCollapsed, transientSidebarCollapsed, transientDismissed };
+  const publishSidebarState = useCallback(() => {
+    const current = sidebarStateRef.current;
+    window.dispatchEvent(new window.CustomEvent("worklazy:sidebar-transient-state", {
+      detail: {
+        persistedCollapsed: current.persistedCollapsed,
+        transientActive: !current.persistedCollapsed && current.transientSidebarCollapsed && !current.transientDismissed,
+        dismissed: current.transientDismissed,
+      },
+    }));
+  }, []);
+  useEffect(() => {
+    publishSidebarState();
+  }, [sidebarCollapsed, transientSidebarCollapsed, transientDismissed, publishSidebarState]);
+  useEffect(() => {
+    const onQuery = () => publishSidebarState();
+    const onTransient = (event: Event) => {
+      const detail = (event as CustomEvent<{ active?: boolean; source?: "auto" | "manual" }>).detail;
+      if (!detail || typeof detail.active !== "boolean") return;
+      if (detail.active) {
+        setTransientSidebarCollapsed(true);
+        setTransientDismissed(false);
+      } else {
+        setTransientSidebarCollapsed(false);
+        setTransientDismissed(false);
+      }
+    };
+    window.addEventListener("worklazy:sidebar-transient-query", onQuery);
+    window.addEventListener("worklazy:sidebar-transient", onTransient);
+    return () => {
+      window.removeEventListener("worklazy:sidebar-transient-query", onQuery);
+      window.removeEventListener("worklazy:sidebar-transient", onTransient);
+    };
+  }, [publishSidebarState]);
+  useEffect(() => {
+    setTransientSidebarCollapsed(false);
+    setTransientDismissed(false);
+  }, [location.pathname]);
   const { t } = useTranslation("common");
   const language = useAppLanguage();
   const { toolCategories, tools } = useToolCatalog();
   const { isDark, accent, toggleColorScheme, toggleAccentFamily } = useWorklazyTheme();
-  const location = useLocation();
   const navigate = useNavigate();
   // Unsaved-work guard. The registry is consulted *before* the route
   // changes so "stay" keeps the tool state untouched. Works for sidebar
@@ -487,6 +529,10 @@ export function AppShell() {
       setMobileMenuOpen(true);
       return;
     }
+    if (!sidebarCollapsed && transientSidebarCollapsed && !transientDismissed) {
+      setTransientDismissed(true);
+      return;
+    }
     setSidebarCollapsed((collapsed) => {
       const next = !collapsed;
       try {
@@ -515,7 +561,9 @@ export function AppShell() {
     <GuardedNavigateContext.Provider value={requestGuardedNavigate}>
     <FileDropProvider routeKey={location.pathname}>
       <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} triggerId="mobile-navigation-trigger">
-      <div className={cn("app-shell", sidebarCollapsed && "wl-collapsed", focusMode === "editor" && "editor-mode")}
+      <div className={cn("app-shell", effectiveSidebarCollapsed && "wl-collapsed", focusMode === "editor" && "editor-mode")}
+        data-sidebar-persisted-collapsed={sidebarCollapsed ? "true" : "false"}
+        data-sidebar-transient={(!sidebarCollapsed && transientSidebarCollapsed && !transientDismissed) ? "true" : "false"}
         onFocusCapture={event => revealShellFocus(event.target)}
         onKeyUpCapture={revealShellTab}>
       <RouteSeo />
@@ -524,7 +572,7 @@ export function AppShell() {
       <AnalyticsLoader ready={pageReady} />
       <AdSenseLoader ready={adReady} terminalIneligible={terminalAdState} />
       <a href="#main-content" className="wl-skip-link" onClick={focusMainContent}>{t("navigation.skipToContent")}</a>
-      <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")} inert={sidebarCollapsed || undefined}>
+      <aside className="sidebar glass-panel" aria-label={t("navigation.primaryLabel")} inert={effectiveSidebarCollapsed || undefined}>
         <AppShellSidebarBody language={language} toolCategories={toolCategories} tools={tools} />
       </aside>
 
@@ -555,7 +603,7 @@ export function AppShell() {
         </div>
       </header>
 
-      {focusMode !== "editor" && <TopBar isMobileViewport={isMobileViewport} isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={sidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} onOpenWorkDesk={() => setWorkDeskOpen(true)} />}
+      {focusMode !== "editor" && <TopBar isMobileViewport={isMobileViewport} isDark={isDark} accent={accent} onToggleColorScheme={toggleColorScheme} onToggleAccent={toggleAccentFamily} onToggleSidebar={toggleSidebar} sidebarCollapsed={effectiveSidebarCollapsed} onGuardedNavigate={requestGuardedNavigate} onOpenWorkDesk={() => setWorkDeskOpen(true)} />}
 
       <main className={`main-content${redactorActive ? " redactor-main-content" : ""}`} id="main-content" tabIndex={-1}>
         <HandoffRecoveryHost />

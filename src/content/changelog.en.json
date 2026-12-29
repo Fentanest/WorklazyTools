@@ -2,6 +2,13 @@
   "entries": [
     {
       "date": "2026-12-29",
+      "category": "feature",
+      "title": "Larger image editing workspace",
+      "summary": "Loading an image now compacts the page around a larger canvas and adds wide view, close image and Ctrl+S quick download.",
+      "toolPath": "/tools/image-studio"
+    },
+    {
+      "date": "2026-12-29",
       "category": "fix",
       "title": "Stable range editing in Split PDF",
       "summary": "Fixed page cards shifting or the range view disappearing while editing ranges in Split PDF, and made it possible to remove a page from its range box or select a range by clicking it.",
