@@ -1,8 +1,10 @@
 import { ArrowLeft, Download, FileText, LoaderCircle, RefreshCw, Repeat2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { hasDocumentHandoff, takeDocumentHandoff } from "../../app/documentHandoff";
+import { acceptsFile } from "../../app/fileAccepts";
+import { stageHandoff } from "../../app/memoryHandoff";
 import { useUnsavedWorkGuard } from "../../app/toolState";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { Button } from "../../components/ui/button";
@@ -24,6 +26,7 @@ type BootStatus = "loading" | "ready" | "error" | "cancelled";
 export function PhotoEditorAppPage() {
   const language = useAppLanguage();
   const messages = useMemo(() => photoEditorMessages(language), [language]);
+  const navigate = useNavigate();
   const landingPath = useLocalizedPath("/tools/photo-editor/");
   const quickEditorPath = useLocalizedPath("/tools/image-studio");
   const iframeUrl = useMemo(() => photocraftIframeUrl(import.meta.env.BASE_URL), []);
@@ -80,7 +83,8 @@ export function PhotoEditorAppPage() {
     },
   });
 
-  useUnsavedWorkGuard("photo-editor", Boolean(handoffFile), { kind: "files", scopePath: "/tools/photo-editor/app" });
+  const editorReady = !gateActive && frameActive && status === "ready";
+  useUnsavedWorkGuard("photo-editor", Boolean(handoffFile) || editorReady, { kind: "files", scopePath: "/tools/photo-editor/app" });
 
   useEffect(() => {
     if (status !== "loading") return;
@@ -180,6 +184,22 @@ export function PhotoEditorAppPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
   };
 
+  const openQuickEditor = () => {
+    if (!handoffFile || !acceptsFile("image-edit", handoffFile)) {
+      navigate(quickEditorPath);
+      return;
+    }
+    const token = stageHandoff({
+      receiverId: "image-edit",
+      entryPath: "/tools/image-studio",
+      files: [handoffFile],
+      tab: "edit",
+      origin: "user-input",
+      source: "photo-editor-mobile-gate",
+    });
+    navigate(quickEditorPath, { state: { wlHandoff: token } });
+  };
+
   const reinject = () => {
     const iframe = iframeRef.current;
     if (!iframe || !handoffFile || status !== "ready") {
@@ -210,9 +230,15 @@ export function PhotoEditorAppPage() {
           <h1 className="font-heading text-2xl font-medium">{messages.mobileGateTitle}</h1>
           <p className="text-sm leading-relaxed text-muted-foreground">{messages.mobileGateDescription}</p>
           <div className="flex flex-wrap gap-2">
-            <Button render={<Link to={quickEditorPath} />} className="min-h-11 rounded-xl font-bold" data-testid="photo-editor-mobile-quick">
-              {messages.mobileQuickLink}
-            </Button>
+            {handoffFile && acceptsFile("image-edit", handoffFile) ? (
+              <Button type="button" className="min-h-11 rounded-xl font-bold" data-testid="photo-editor-mobile-quick" onClick={openQuickEditor}>
+                {messages.mobileQuickLink}
+              </Button>
+            ) : (
+              <Button render={<Link to={quickEditorPath} />} className="min-h-11 rounded-xl font-bold" data-testid="photo-editor-mobile-quick">
+                {messages.mobileQuickLink}
+              </Button>
+            )}
             <Button type="button" variant="secondary" className="min-h-11 rounded-xl font-bold" data-testid="photo-editor-mobile-proceed" onClick={() => setMobileProceed(true)}>
               {messages.mobileProceed}
             </Button>

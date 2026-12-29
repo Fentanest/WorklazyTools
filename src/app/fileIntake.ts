@@ -1,6 +1,6 @@
 import { fileAccepts, isolatedFileAccepts, type IsolatedReceiverId, type ReceiverId } from "./fileAccepts.ts";
 
-export type FileKind = "spreadsheet" | "pdf" | "image" | "office" | "video" | "text" | "code" | "audio" | "archive" | "other";
+export type FileKind = "spreadsheet" | "pdf" | "image" | "psd" | "office" | "video" | "text" | "code" | "audio" | "archive" | "other";
 export interface IntakeCandidate { receiverId: ReceiverId | IsolatedReceiverId | "office"; entryPath: string; files: File[]; roles?: ("template" | "data" | "before" | "after")[]; tab?: "edit" | "batch" }
 export interface IntakeGroup { kind: FileKind | "mailmerge"; files: File[]; candidates: IntakeCandidate[]; hint?: "excel" | "data" | "pdf" | "image" | "template" }
 export interface FileIntake { groups: IntakeGroup[]; count: number; tooMany: boolean; mixed: boolean }
@@ -33,7 +33,7 @@ export async function classifyFile(file: File): Promise<{ file: File; kind: File
     // suffix locally so preflight and the existing tool parser agree.
     if (ext) file = new File([file], `${file.name}.${ext}`, { type: file.type, lastModified: file.lastModified });
   }
-  const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : ext === "psd" || images.includes(ext) ? "image"
+  const kind = sheets.includes(ext) ? "spreadsheet" : ext === "pdf" ? "pdf" : ext === "psd" ? "psd" : images.includes(ext) ? "image"
     : [...office, ...fileAccepts["document-compare"].extensions, ...fileAccepts["hwp-editor"].extensions].includes(ext) ? "office"
     : textFiles.includes(ext) ? "text" : codeFiles.includes(ext) ? "code" : audioFiles.includes(ext) ? "audio" : zipFiles.includes(ext) ? "archive"
     : videoFiles.includes(ext) || /^(mpeg|mpg|ogv)$/.test(ext) ? "video" : "other";
@@ -79,12 +79,13 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     if (files.length === 2) candidates.push(candidate("folder-compare", files, { roles: ["before", "after"] }));
   } else if (kind === "video") {
     if (files.every(file => videoFiles.includes(extension(file)))) candidates.push(candidate("video-studio", files));
-  } else if (kind === "image") {
-    const firstExt = extension(first);
-    if (files.length === 1 && firstExt === "psd") {
+  } else if (kind === "psd") {
+    if (files.length === 1) {
       candidates.push(candidate("photo-editor", files, { entryPath: "/tools/photo-editor/app" }));
       hint = "image";
-    } else if (files.length === 1) {
+    }
+  } else if (kind === "image") {
+    if (files.length === 1) {
       candidates.push(
         candidate("image-edit", files, { tab: "edit" }),
         candidate("photo-editor", files, { entryPath: "/tools/photo-editor/app" }),
@@ -92,7 +93,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
         candidate("image-batch", files, { tab: "batch" }),
       );
       hint = "image";
-    } else if (files.every(file => images.includes(extension(file)))) {
+    } else {
       candidates.push(candidate("image-batch", files, { tab: "batch" }), candidate("image-privacy", files));
     }
   } else if (kind === "office" && files.length === 1 && fileAccepts["hwp-editor"].extensions.some(ext => ext === extension(first))) {

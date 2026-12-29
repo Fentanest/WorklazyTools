@@ -160,6 +160,7 @@
         "spreadsheet": "엑셀·CSV",
         "pdf": "PDF",
         "image": "이미지",
+        "psd": "PSD 파일",
         "office": "문서·슬라이드",
         "text": "텍스트 파일",
         "code": "JSON·코드",

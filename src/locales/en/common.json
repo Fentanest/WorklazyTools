@@ -160,6 +160,7 @@
         "spreadsheet": "Excel · CSV",
         "pdf": "PDF",
         "image": "Images",
+        "psd": "PSD files",
         "office": "Documents · Slides",
         "text": "Text files",
         "code": "JSON · Code",

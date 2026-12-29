@@ -56,7 +56,7 @@ test("(c) count boundaries 0/1/2/49/50/51 and template+49/50 data; never truncat
 });
 test("(c) case, WebP, PSD, extensionless magic: WAV/ZIP/CFB stay other; only no-extension or PSD sniffs bytes", async () => {
   assert.deepEqual(await receivers([file("XLSX")]),["excel-cleaner","office","document-compressor","document-to-pdf"]);
-  for (const [body, kind, suffix] of [["%PDF-test","pdf","pdf"],["RIFF0000WEBP","image","webp"],["8BPS0000image","image","psd"],["RIFF0000WAVE","other", ""],["PK\x03\x04","other", ""],["other","other", ""]]) {
+  for (const [body, kind, suffix] of [["%PDF-test","pdf","pdf"],["RIFF0000WEBP","image","webp"],["8BPS0000image","psd","psd"],["RIFF0000WAVE","other", ""],["PK\x03\x04","other", ""],["other","other", ""]]) {
     const result = await classifyFile(new File([body],"no-extension")); assert.equal(result.kind,kind);
     if(suffix) assert.ok(result.file.name.endsWith(`.${suffix}`));
   }
@@ -79,6 +79,33 @@ test("mixed groups forward only their own files; supported video routes to video
   for (const ext of ["mpeg","mpg","ogv"]) assert.deepEqual(await receivers([file(ext)]),[]);
   assert.deepEqual(await receivers([file("mp4"),file("mpeg")]),[]);
 });
+test("PSD stays a separate intake kind so PNG plus PSD keeps both recommendation groups", async () => {
+  const png = file("png");
+  const psd = file("psd");
+  const mixed = await intakeFiles([png, psd]);
+  assert.equal(mixed.mixed, true);
+  assert.equal(mixed.groups.length, 2);
+  const imageGroup = mixed.groups.find(group => group.kind === "image")!;
+  const psdGroup = mixed.groups.find(group => group.kind === "psd")!;
+  assert.deepEqual(imageGroup.files, [png]);
+  assert.deepEqual(psdGroup.files, [psd]);
+  assert.deepEqual(imageGroup.candidates.filter(item => !(item.receiverId in isolatedFileAccepts)).map(item => item.receiverId),
+    ["image-edit", "photo-editor", "image-privacy", "image-batch"]);
+  assert.deepEqual(psdGroup.candidates.map(item => item.receiverId), ["photo-editor"]);
+  assert.equal(psdGroup.candidates[0].entryPath, "/tools/photo-editor/app");
+  assert.equal(imageGroup.hint, "image");
+  assert.equal(psdGroup.hint, "image");
+  for (const input of [psd, new File(["8BPS0000image"], "layered")]) {
+    const classified = await classifyFile(input);
+    assert.equal(classified.kind, "psd");
+    const result = await intakeFiles([input]);
+    assert.equal(result.groups.length, 1);
+    assert.equal(result.groups[0].kind, "psd");
+    assert.equal(result.groups[0].hint, "image");
+    assert.deepEqual(result.groups[0].candidates.map(item => item.receiverId), ["photo-editor"]);
+  }
+});
+
 test("text, code, audio, archive and PDF single intake rules route to the registered receivers", async () => {
   for (const ext of ["txt", "md", "log"]) {
     const single = await intakeFiles([file(ext)]);
