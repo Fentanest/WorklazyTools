@@ -105,7 +105,7 @@ async function openHeldOverlap(targetPage = page) {
   await targetPage.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
   await targetPage.waitForFunction(() => document.querySelectorAll('[data-testid="pdf-range-section-range-input"]').length === 2);
   await targetPage.getByTestId("pdf-range-section-range-input").nth(1).fill("3-5");
-  await targetPage.getByText("Overlaps another range. Finish editing to view in the standard grid.").waitFor();
+  await targetPage.getByText("Overlaps another range. Finish editing to switch to the all-page view.").waitFor();
 }
 
 try {
@@ -188,7 +188,7 @@ try {
   await page.locator(".pdf-range-group").nth(2).locator(".pdf-range-activate").click();
   await activeGroup.locator("input").last().fill("4-5");
   await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
-  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  await page.getByText("Pages included in more than one range are shown in the all-page view.").waitFor();
   assert.equal(await page.getByLabel("Group by range", { exact: true }).isDisabled(), true);
   assert.deepEqual(await card("B1").locator(".pdf-group-badges b").allTextContents(), ["2", "3"]);
   assert.deepEqual(await card("B1").locator(".pdf-group-file-labels span").allTextContents(), ["middle", "last"]);
@@ -550,12 +550,12 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.value), value);
   };
   await inlineSection().fill("1-3");
-  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  await page.getByText("Overlaps another range. Finish editing to switch to the all-page view.", { exact: true }).waitFor();
   assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-3");
   await assertHeldLayout("1-3");
   await inlineSection().fill("1-");
   assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-");
-  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  await page.getByText("Overlaps another range. Finish editing to switch to the all-page view.", { exact: true }).waitFor();
   await assertHeldLayout("1-");
   await inlineSection().fill("a");
   await holdSections.nth(0).getByText("Check the format of page range 'a'.", { exact: true }).waitFor();
@@ -572,10 +572,10 @@ try {
   assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
   await assertHeldLayout("");
   await inlineSection().fill("1-3");
-  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  await page.getByText("Overlaps another range. Finish editing to switch to the all-page view.", { exact: true }).waitFor();
   await inlineSection().press("Enter");
   await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
-  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  await page.getByText("Pages included in more than one range are shown in the all-page view.").waitFor();
   assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-3");
   await page.locator('.pdf-range-group[data-active="true"] input').last().fill("1-2");
   await page.waitForFunction(() => document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').length === 2);
@@ -593,7 +593,7 @@ try {
   await inlineSection().fill("1-2");
   assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isEnabled(), true);
   await inlineSection().fill("1-3");
-  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  await page.getByText("Overlaps another range. Finish editing to switch to the all-page view.", { exact: true }).waitFor();
   assert.equal(await holdSections.count(), 2);
   await inlineSection().blur();
   await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
@@ -629,7 +629,7 @@ try {
   assert.equal(await p4Sections.count(), 2);
   assert.equal(await p4Sections.nth(0).locator(".pdf-page-card").count(), 1);
   assert.equal(await page.getByTestId("pdf-unassigned-section").locator(".pdf-page-card").count(), 2);
-  assert.equal(await page.getByText("Pages included in more than one range are shown in the standard grid.").count(), 0);
+  assert.equal(await page.getByText("Pages included in more than one range are shown in the all-page view.").count(), 0);
   console.log("ok 16 - clicking a checkbox inside an inactive section activates that section and moves the page out without overlap");
 
   // ⑰ interactive controls inside another section do not activate it.
@@ -701,7 +701,7 @@ try {
   const heldZipLink = page.getByTestId("pdf-download");
   await heldZipLink.waitFor({ timeout: 120000 });
   await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
-  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  await page.getByText("Pages included in more than one range are shown in the all-page view.").waitFor();
   const heldZipBytes = await heldZipLink.evaluate(async (link) => Array.from(new Uint8Array(await (await fetch(link.href)).arrayBuffer())));
   const heldZip = await JSZip.loadAsync(Buffer.from(heldZipBytes));
   const heldZipPdfNames = Object.keys(heldZip.files).filter((name) => name.endsWith(".pdf"));
@@ -795,7 +795,7 @@ try {
   await page.mouse.move(heldCreateBox.x + heldCreateBox.width / 2 - 180, heldCreateBox.y + heldCreateBox.height / 2 + 160, { steps: 8 });
   await page.mouse.up();
   await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
-  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  await page.getByText("Pages included in more than one range are shown in the all-page view.").waitFor();
   assert.equal(await page.getByTestId("pdf-download").count(), 0);
   assert.equal(await page.locator(".ui-operation-progress.ui-status-running").count(), 0);
   assert.equal(await page.locator(".pdf-page-card").count(), 5);

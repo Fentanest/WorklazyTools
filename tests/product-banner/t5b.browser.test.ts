@@ -140,7 +140,7 @@ test("M02 sample: ko/en, light/dark, 1440/375; five designs, local images and pr
     await clickButton(text.sample);
     assert.equal(await rows(page).count(), 0);
     assert.equal(await page.getByRole("button", { name: text.copyHtml, exact: true }).isEnabled(), false);
-    assert.match(await page.getByTestId("preview-data-label").innerText(), /개발용 샘플|Development sample/u);
+    assert.match(await page.getByTestId("preview-data-label").innerText(), /미리보기용 예시 상품|Preview sample products/u);
     for (const design of DESIGN_IDS) {
       await page.getByLabel(text.design, { exact: true }).selectOption(design);
       const frame = await frameFor(page, '[data-testid="sample-preview"]');

@@ -269,7 +269,7 @@ export function TableExtractorPage() {
         ({ progress, phase }) => {
           if (active.current !== controller) return;
           const message = phase === "runtime"
-            ? L("HWP 해석 엔진을 불러옵니다. 첫 실행은 시간이 걸릴 수 있습니다.", "Loading the HWP engine. The first run may take a while.")
+            ? L("한글(HWP) 읽기 도구를 불러오는 중입니다. 첫 실행은 잠시 시간이 걸릴 수 있습니다.", "Loading the Hangul (HWP) reader. The first run may take a moment.")
             : phase === "reading"
               ? L("문서 파일을 읽고 있습니다.", "Reading the document file.")
               : L("문서의 표 구조를 추출하고 있습니다.", "Extracting table structures.");

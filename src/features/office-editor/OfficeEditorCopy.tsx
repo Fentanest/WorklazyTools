@@ -12,8 +12,8 @@ export function editorError(reason: unknown, language: "ko" | "en") {
         : "현재 접속 환경에서는 편집기를 실행할 수 없습니다. 신뢰 가능한 HTTPS 환경이나 서버 포트 전달이 필요합니다.";
     case "isolation-required":
       return language === "en"
-        ? "The editor cannot be started in this environment. Cross-origin isolation headers (COOP/COEP) are required."
-        : "현재 접속 환경에서는 편집기를 실행할 수 없습니다. 브라우저 격리 헤더(COOP/COEP)가 필요합니다.";
+        ? "The office editor cannot start under the current browser security settings. Refresh the page in a recent version of Chrome, Edge, or Safari and try again."
+        : "현재 브라우저 보안 설정에서는 오피스 편집기를 열 수 없습니다. 최신 Chrome·Edge·Safari에서 새로고침해 다시 시도해 주세요.";
     case "cache-unavailable":
       return language === "en"
         ? "Browser storage is unavailable. Allow site storage and retry."

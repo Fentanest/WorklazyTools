@@ -244,8 +244,8 @@ export function PageView({
 
   const guide = kind === "hwp"
     ? L(
-      "한글 원본 쪽은 rhwp(사이트의 한글 엔진)로 그린 모양입니다. 컴퓨터에 없는 글꼴은 비슷한 글꼴로 그려 줄 바꿈이 조금 다를 수 있습니다.",
-      "Hangul pages are drawn by rhwp (this site's Hangul engine). Fonts missing on your computer are substituted, so line breaks may differ slightly.",
+      "한글 문서를 브라우저에서 직접 그려 보여 주는 화면입니다. 컴퓨터에 없는 글꼴은 비슷한 글꼴로 바뀌어 줄 바꿈이 조금 다를 수 있습니다.",
+      "Hangul pages are rendered directly in your browser. Fonts missing on your computer are substituted, so line breaks may differ slightly.",
     )
     : L(
       "워드 원본 쪽은 사이트의 문서 변환기(LibreOffice)로 그린 모양입니다. Word와 글꼴·줄 바꿈이 조금 다를 수 있습니다. 바뀐 위치를 표시하기 위해 해당 칸에 연한 바탕색이 입혀집니다.",

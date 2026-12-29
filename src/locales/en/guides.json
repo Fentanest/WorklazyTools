@@ -13,7 +13,7 @@
       {
         "title": "Embedding",
         "paragraphs": [
-          "Direct HTML can conflict with host styles. Iframes provide stronger isolation. Automatic rotation requires JavaScript. CSP, iframe and srcdoc filtering can restrict embedding. Banner text and the language of its builder link follow the Banner language setting. Changing the editor language or loading an editing file preserves the saved banner language. Support for untested platforms is not confirmed."
+          "Direct HTML can conflict with host styles. Iframes provide stronger isolation. Automatic rotation requires JavaScript. CSP, iframe and srcdoc filtering can restrict embedding. Banner text and the language of its builder link follow the Banner language setting. Changing the editor language or loading an editing file preserves the saved banner language. Some blog or store platforms restrict embedded code, so check the live preview after publishing."
         ]
       },
       {
@@ -1163,7 +1163,7 @@
       },
       "new_faq_5": {
         "q": "Can I change the address inside the QR after making it?",
-        "a": "The generated image contains the content from when it was made. If the content changes, you must create and replace it with a new QR image. Do not instruct that this tool provides redirection management features for linked servers."
+        "a": "The generated image contains the content from when it was made. If the content changes, create and replace it with a new QR image. Dynamic QR links that change the destination URL later are not supported."
       },
       "new_faq_6": {
         "q": "It scans well on the screen, but poorly on the printout.",
@@ -1256,7 +1256,7 @@
     "faq": {
       "faq_0": {
         "q": "Does it connect to an external map server while using the map?",
-        "a": "No. The Natural Earth-based world map and city coordinates are distributed together as static assets."
+        "a": "No. The world map and city location data are bundled with the site, so no external map server is called."
       },
       "faq_1": {
         "q": "Can I tap anywhere on the map to find a time zone?",
@@ -2766,7 +2766,7 @@
       },
       "new_faq_1": {
         "q": "Are Image Conversion and OCR the same feature?",
-        "a": "Image Conversion saves the visible appearance of pages as PNG or JPG, while OCR reads the shapes of text in an image to treat them as text data. We do not advise using OCR to restore text that disappeared during conversion."
+        "a": "Image Conversion saves the visible appearance of pages as PNG or JPG, while OCR reads the shapes of text in an image to treat them as text data. OCR is not a substitute for restoring text that disappeared during conversion."
       },
       "faq_20": {
         "q": "Can I apply the same finishings to several PDFs at once?",
@@ -3063,7 +3063,7 @@
       },
       "new_faq_1": {
         "q": "Are Image Conversion and OCR the same feature?",
-        "a": "Image Conversion saves the visible appearance of pages as PNG or JPG, while OCR reads the shapes of text in an image to treat them as text data. We do not advise using OCR to restore text that disappeared during conversion."
+        "a": "Image Conversion saves the visible appearance of pages as PNG or JPG, while OCR reads the shapes of text in an image to treat them as text data. OCR is not a substitute for restoring text that disappeared during conversion."
       }
     },
     "pathFaqs": {
@@ -3362,7 +3362,7 @@
         "paragraphs": [
           "The KRX regular session, NXT's pre-market, main and after-market sessions, the US switch between EDT and EST, and early closes on NYSE and Nasdaq all pile up. A US close can fall in the early hours of the next day in Korea, so it is easy to put an earnings release, an order or a deadline at the wrong time.",
           "This calendar shows the published schedules of KRX, NXT, NYSE and Nasdaq by each exchange's local date. US exchanges are shown in both New York time and Korean time (KST), including when the date changes in Korea.",
-          "What you see comes from yearly schedule files that passed a SHA-256 hash check. A day that is not confirmed yet stays marked as undecided instead of being filled in with normal weekday hours; for those days, check the exchange notice yourself."
+          "What you see comes from verified yearly exchange schedule data. A day that is not confirmed yet stays marked as undecided instead of being filled in with normal weekday hours; for those days, check the exchange notice yourself."
         ]
       },
       {
@@ -3638,7 +3638,7 @@
         "title": "Comparing a delivery ZIP against a backup",
         "paragraphs": [
           "Place last month's delivery ZIP on the left and the revised ZIP or folder on the right. Start with entries found on one side to spot missing or newly added deliverables, then compare the contents of files with matching paths. For a renamed file, check both paths in the rename candidates and confirm that they refer to the item you expected.",
-          "The comparison uses read-only snapshots. The detailed view opens one selected pair, with a 4 MiB per-file limit for text and 16 MiB each for Excel, images, PDFs, Word and Hangul documents. If an entry exceeds that limit, check its status in the folder list and extract the necessary portion into a separate file for deeper review."
+          "Folder comparison reads your files without modifying the originals. The detailed view opens one selected pair, with a 4 MiB per-file limit for text and 16 MiB each for Excel, images, PDFs, Word and Hangul documents. If an entry exceeds that limit, check its status in the folder list and extract the necessary portion into a separate file for deeper review."
         ]
       },
       {
@@ -3899,7 +3899,7 @@
       {
         "title": "Mobile, touch and accessibility",
         "paragraphs": [
-          "A desktop with a larger screen and a mouse and keyboard is recommended. On mobile and touch devices the 45 MB download is blocked and the quick image editor is offered first.",
+          "Best experienced on a desktop with a larger screen, mouse, and keyboard. On phones and tablets, we recommend starting with the lighter quick image editor to avoid a ~45 MB download.",
           "Screen readers are not supported. If you need screen reading, use the quick image editor instead."
         ]
       },
@@ -3926,7 +3926,7 @@
       },
       "faq_3": {
         "q": "Can I use it on mobile?",
-        "a": "On mobile and touch devices the 45 MB download is blocked and the quick image editor is offered first. You can still choose to open the layered editor anyway."
+        "a": "On mobile and touch devices, we recommend the lighter quick image editor first to save about 45 MB of download data. You can still choose to open the layered editor anyway whenever needed."
       }
     },
     "pathFaqs": {

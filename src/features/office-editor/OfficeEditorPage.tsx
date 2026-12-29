@@ -67,10 +67,10 @@ export function OfficeEditorPage() {
   </PageHeader>
 
   <UtilityNotice className="my-3" kind="info" data-testid="office-size-notice">
-   <span>{L(`첫 실행 시 약 264MB(${downloadSize})의 편집 자산을 내려받습니다. 안정적인 인터넷과 충분한 저장 공간이 필요하며, 데스크톱(1280px 이상 권장) 브라우저 사용을 권장합니다.`, `Initial setup downloads about 264 MB (${downloadSize}) of editor assets. A stable connection and enough storage are required; desktop browsers (1280px or wider) are recommended.`)}</span>
+   <span>{L(`첫 실행 시 약 264MB(${downloadSize})의 편집기 파일을 내려받습니다. 안정적인 인터넷과 충분한 저장 공간이 필요하며, 데스크톱(1280px 이상) 환경을 권장합니다.`, `Initial setup downloads about 264 MB (${downloadSize}) of editor files. A stable connection and enough storage are required; desktop browsers (1280px or wider) are recommended.`)}</span>
   </UtilityNotice>
 
-  <UtilitySectionCard title={L("데스크톱형 오피스 화면", "Desktop-style office workspace")} description={L(`편집 화면에 진입하면 편집에 필요한 대용량 자산을 먼저 내려받습니다. 첫 준비에는 약 ${downloadSize}의 저장 공간과 안정적인 인터넷 연결이 필요합니다.`, `Large assets download automatically when you enter the workspace. Initial setup needs about ${downloadSize} of storage and a stable connection.`)}>
+  <UtilitySectionCard title={L("데스크톱형 오피스 화면", "Desktop-style office workspace")} description={L(`편집 화면에 들어가면 필요한 프로그램 파일을 먼저 내려받습니다. 첫 준비에는 약 ${downloadSize}의 저장 공간과 안정적인 인터넷 연결이 필요합니다.`, `Required editor files download automatically when you enter the workspace. Initial setup needs about ${downloadSize} of storage and a stable connection.`)}>
    <div className="mt-4 grid grid-cols-3 gap-2.5 max-[620px]:grid-cols-1" data-testid="office-format-grid">
     <FormatCard icon={<FileEdit size={23} />} name="Writer" extensions="DOCX · DOC · ODT" />
     <FormatCard icon={<FileSpreadsheet size={23} />} name="Calc" extensions="XLSX · XLS · ODS" />

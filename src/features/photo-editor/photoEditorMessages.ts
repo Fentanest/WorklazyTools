@@ -43,8 +43,8 @@ export const PHOTO_EDITOR_NOTICES: readonly PhotoEditorNoticeCopy[] = [
   },
   {
     id: "desktop",
-    ko: "큰 화면과 마우스·키보드가 있는 데스크톱 환경을 권장합니다. 모바일·터치 기기에서는 45 MB 다운로드를 막고 대안을 안내합니다.",
-    en: "A desktop with a larger screen and mouse and keyboard is recommended. Mobile and touch devices block the 45 MB download and offer an alternative.",
+    ko: "큰 화면과 마우스·키보드가 있는 PC에서 가장 편하게 사용할 수 있습니다. 모바일·태블릿에서는 데이터 부담(약 45 MB)을 줄이기 위해 가벼운 이미지 편집기를 먼저 권해 드립니다.",
+    en: "Best experienced on a desktop with a larger screen, mouse, and keyboard. On phones and tablets, we recommend starting with the lighter quick image editor to avoid a ~45 MB download.",
   },
   {
     id: "screen-reader",
@@ -114,8 +114,8 @@ export function photoEditorMessages(language: PhotoEditorLanguage): PhotoEditorM
     quickEditorLink: ko ? "빠른 이미지 편집으로 이동" : "Open quick image editor",
     startTitle: ko ? "레이어 사진 편집기 열기" : "Open the layered photo editor",
     startDescription: ko
-      ? "편집 화면은 별도 작업 공간에서 열립니다. 이미지 파일 한 개를 놓으면 준비가 끝난 뒤 자동으로 넣습니다."
-      : "The editor opens in a dedicated workspace. Drop one image file to place it automatically once preparation finishes.",
+      ? "편집 화면은 별도 작업 공간에서 열립니다. 이미지 파일 한 개를 올려 두면 준비가 끝난 뒤 바로 열립니다."
+      : "The editor opens in a dedicated workspace. Drop one image file to open it automatically as soon as the editor is ready.",
     openApp: ko ? "편집 화면 열기" : "Open editor workspace",
     dropHint: ko ? "이미지 파일 한 개를 놓거나 선택하세요." : "Drop or choose one image file.",
     fileTypeHint: ko ? "PNG · JPG · WEBP · PSD · 한 파일" : "PNG · JPG · WEBP · PSD · one file",
@@ -137,16 +137,16 @@ export function photoEditorMessages(language: PhotoEditorLanguage): PhotoEditorM
     reopen: ko ? "다시 열기" : "Open again",
     reinject: ko ? "다시 넣기" : "Insert again",
     reinjectPending: ko
-      ? "편집기가 준비되면 파일을 자동으로 다시 넣습니다."
-      : "The file will be inserted again automatically when the editor is ready.",
+      ? "편집기가 준비되면 선택한 이미지를 자동으로 다시 엽니다."
+      : "Your image will open automatically once the editor is ready.",
     downloadHandoff: ko ? "내 기기로 내려받기" : "Download to my device",
-    fileInjected: ko ? "이미지를 편집 화면에 넣었습니다." : "The image was placed in the editor.",
+    fileInjected: ko ? "이미지를 불러왔습니다." : "Image loaded into the editor.",
     injectFailed: ko
-      ? "이미지를 편집 화면에 넣지 못했습니다. [다시 넣기]를 눌러 주세요."
-      : "The image could not be placed in the editor. Press Insert again.",
+      ? "이미지를 바로 열지 못했습니다. [다시 넣기]를 눌러 주세요."
+      : "Could not open the image automatically. Press Insert again.",
     navigationRecovered: ko
-      ? "편집 화면의 주소가 바뀌어 원래 화면으로 되돌렸습니다."
-      : "The editor navigated elsewhere, so it was returned to the editor screen.",
+      ? "다른 페이지로 이동하려 해 편집 화면을 유지했습니다."
+      : "Kept you on the editor screen after an unexpected navigation.",
     bootDownloadError: ko
       ? "편집 파일을 내려받지 못했습니다. 인터넷 연결과 저장 공간을 확인한 뒤 다시 시도해 주세요."
       : "The editor files could not be downloaded. Check your connection and storage, then try again.",
@@ -159,8 +159,8 @@ export function photoEditorMessages(language: PhotoEditorLanguage): PhotoEditorM
       : "You can change the editor language in Edit → Preferences inside the editor.",
     mobileGateTitle: ko ? "모바일·터치 환경에서는 빠른 편집을 권장합니다" : "Quick editing is recommended on mobile and touch devices",
     mobileGateDescription: ko
-      ? "레이어 사진 편집기는 약 45 MB를 내려받고 큰 화면과 마우스·키보드를 권장합니다. 모바일에서는 편집 화면을 열지 않았습니다."
-      : "The layered photo editor downloads about 45 MB and is best used with a larger screen and mouse and keyboard. On mobile, the editor has not been opened.",
+      ? "레이어 사진 편집기는 첫 실행 시 약 45 MB를 내려받으며 큰 화면과 마우스·키보드 환경에 최적화되어 있습니다. 모바일에서는 가벼운 빠른 이미지 편집기를 이용해 보세요."
+      : "The layered photo editor downloads about 45 MB on first launch and is designed for a larger screen with a mouse and keyboard. On mobile, try the lighter quick image editor first.",
     mobileQuickLink: ko ? "빠른 이미지 편집으로 가기" : "Go to quick image editor",
     mobileProceed: ko ? "그래도 레이어 편집기 열기 (약 45 MB)" : "Open layered editor anyway (about 45 MB)",
     cancelledTitle: ko ? "편집기 준비를 취소했습니다" : "Editor preparation was cancelled",
