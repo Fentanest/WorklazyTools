@@ -3,6 +3,7 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
 
 import { workerMessage } from "../../i18n/workerMessages";
+import { resolveFfmpegCoreWasmBlobUrl } from "../video-studio/videoFfmpegRuntime.ts";
 import { buildAtempoFilter, removeSilenceRegions } from "./audioPcm";
 import type { AudioClipboardData, AudioProcessorRequest, AudioProcessorResult, AudioVoiceEffectSettings } from "./types";
 
@@ -356,10 +357,16 @@ function getFfmpeg() {
       const normalized = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
       progress(35 + Math.round(normalized * 45), message("converting", { percent: Math.round(normalized * 100) }));
     });
-    ffmpegLoadPromise = ffmpeg.load({ coreURL, wasmURL, classWorkerURL }).then(() => {
-      sharedFfmpeg = ffmpeg;
-      return ffmpeg;
-    }).catch((error) => {
+    ffmpegLoadPromise = (async () => {
+      const wasmBlob = await resolveFfmpegCoreWasmBlobUrl(wasmURL);
+      try {
+        await ffmpeg.load({ coreURL, wasmURL: wasmBlob.url, classWorkerURL });
+        sharedFfmpeg = ffmpeg;
+        return ffmpeg;
+      } finally {
+        wasmBlob.revoke();
+      }
+    })().catch((error) => {
       ffmpeg.terminate();
       ffmpegLoadPromise = undefined;
       throw error;

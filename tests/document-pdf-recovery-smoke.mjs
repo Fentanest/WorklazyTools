@@ -1,6 +1,7 @@
 // UI regression: real Office client deadlines over a controlled Worker protocol.
 // This does not claim that the native Office engine converts the input.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -28,7 +29,26 @@ async function prepare(language, mode) {
     if (url.origin === new URL(base).origin || ['blob:', 'data:'].includes(url.protocol)) return route.continue();
     external.push(url.href); return route.abort();
   });
-  await context.route('**/vendor/libreoffice-converter/2.3.1/*.gz', route => route.fulfill({ body: Buffer.from([0, 0]) }));
+  const stubGzipBytes = Buffer.from([0, 0]);
+  const stubGzipSha256 = createHash('sha256').update(stubGzipBytes).digest('hex');
+  await context.route('**/vendor/libreoffice-converter/2.3.1/*.gz*', route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('.parts.json')) {
+      const originalName = path.basename(pathname).slice(0, -'.parts.json'.length);
+      return route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          originalName,
+          mimeType: 'application/gzip',
+          totalBytes: stubGzipBytes.length,
+          sha256: stubGzipSha256,
+          parts: [{ file: `${originalName}.${stubGzipSha256.slice(0, 8)}.part-00`, bytes: stubGzipBytes.length, sha256: stubGzipSha256 }],
+        }),
+      });
+    }
+    return route.fulfill({ body: stubGzipBytes });
+  });
   await context.route(url => url.pathname.endsWith('/vendor/libreoffice-converter/2.3.1/browser.worker.global.js'), route => route.fulfill({
     contentType: 'text/javascript', headers: { 'Cross-Origin-Embedder-Policy': 'require-corp' },
     body: `let converts=0;self.postMessage({type:'loaded'});self.onmessage=({data:m})=>{

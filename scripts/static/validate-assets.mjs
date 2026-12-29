@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { verifyChunkedAssetManifest } from "../lib/chunk-asset.mjs";
 
 export async function loadAndValidateRuntimeContracts() {
   const { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, COMPARISON_TOOL_IDS } = await import("../../src/app/publicServiceConfig.mjs");
@@ -66,14 +67,12 @@ export async function validatePinnedAssets({
     fs.stat("dist/vendor/tesseract/7.0.0/lang/kor.traineddata.gz"),
   ]);
   const [audioCore, audioWorker] = await Promise.all([
-    fs.stat("dist/vendor/ffmpeg-audio/single/ffmpeg-core.wasm"),
+    verifyChunkedAssetManifest("dist/vendor/ffmpeg-audio/single/ffmpeg-core.wasm.parts.json"),
     fs.stat("dist/vendor/ffmpeg-audio/ffmpeg-worker.js"),
   ]);
-  if (audioCore.size < 30_000_000 || audioWorker.size < 1_000) throw new Error("Shared Audio Studio FFmpeg runtime is incomplete.");
+  if (audioCore.totalBytes < 30_000_000 || audioWorker.size < 1_000) throw new Error("Shared Audio Studio FFmpeg runtime is incomplete.");
   const officeAssets = [
     ["soffice.js", 858124, "5143e5354f470b87f86ba272bcfef857bd13e6f07b59666e48a7ccb89643cd77"],
-    ["soffice.wasm", 161667499, "9ebd9a487e849a24b9c69f843ebdb451709c27b7722c010e36846433474a5bd4"],
-    ["soffice.data", 99520604, "3dab0a5448e599dccc1b1e69f4f86ea9eb30777c3f1ed7b9c386a5f4163e361c"],
     ["soffice.data.js.metadata", 215180, "5d9d909d0b9b38443c0f19704032d0fc12d654f6c9c24c2c3b237739c4848ae3"],
     ["NanumGothic-Regular.ttf", 2054744, "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31"],
     ["NanumGothic-OFL.txt", 4534, "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f"],
@@ -83,6 +82,41 @@ export async function validatePinnedAssets({
     const bytes = await fs.readFile(filePath);
     if (bytes.length !== expectedSize || createHash("sha256").update(bytes).digest("hex") !== expectedHash) {
       throw new Error(`Pinned office asset verification failed in static output: ${name}`);
+    }
+  }
+  for (const [name, expectedSize, expectedHash] of [
+    ["soffice.wasm.parts.json", 161667499, "9ebd9a487e849a24b9c69f843ebdb451709c27b7722c010e36846433474a5bd4"],
+    ["soffice.data.parts.json", 99520604, "3dab0a5448e599dccc1b1e69f4f86ea9eb30777c3f1ed7b9c386a5f4163e361c"],
+  ]) {
+    await verifyChunkedAssetManifest(path.join("dist", "vendor", "zetaoffice", "2026-10-07", name), {
+      expectedBytes: expectedSize,
+      expectedSha256: expectedHash,
+    });
+  }
+  const converterRoot = path.join("dist", "vendor", "libreoffice-converter", "2.3.1");
+  for (const [name, expectedUncompressedSha256] of [
+    ["soffice.wasm.gz.parts.json", "2d23fd5845e169e16e3979db37ba11aefa77e474c6db38815531800a63a3c5d5"],
+    ["soffice.data.gz.parts.json", "c837ad74b017f5226eb5d027f7c2dcbff913eea2eb762e875f875ca992f57a3e"],
+  ]) {
+    const verified = await verifyChunkedAssetManifest(path.join(converterRoot, name), { verifyUncompressedSha256: true });
+    if (!verified.manifest.uncompressedSha256) throw new Error(`LibreOffice chunked asset missing uncompressed hash: ${name}`);
+    if (verified.manifest.uncompressedSha256 !== expectedUncompressedSha256) {
+      throw new Error(`LibreOffice uncompressed asset hash mismatch: ${name}`);
+    }
+  }
+  const backgroundManifest = JSON.parse(await fs.readFile("src/features/image-studio/bgRemoval/model.manifest.json", "utf8"));
+  for (const asset of [...backgroundManifest.models, ...backgroundManifest.runtimes]) {
+    if (!asset.parts?.length) continue;
+    const verified = await verifyChunkedAssetManifest(path.join("dist", `${asset.url}.parts.json`), {
+      expectedBytes: asset.bytes,
+      expectedSha256: asset.sha256,
+    });
+    if (verified.manifest.parts.length !== asset.parts.length) throw new Error(`Chunked asset parts contract mismatch: ${asset.id}`);
+    for (const [index, expected] of asset.parts.entries()) {
+      const actual = verified.manifest.parts[index];
+      if (actual.file !== expected.file || actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) {
+        throw new Error(`Chunked asset part mismatch: ${asset.id}`);
+      }
     }
   }
   const qrLabelAssets = [
@@ -167,8 +201,8 @@ export async function validatePinnedAssets({
       throw new Error(`${language} video page is missing its standard public page metadata.`);
     }
   }
-  const sharedAudioCore = await fs.stat("dist/vendor/ffmpeg-audio/single/ffmpeg-core.wasm");
-  if (sharedAudioCore.size < 30_000_000) throw new Error("Shared FFmpeg single-core runtime is incomplete for Video Studio.");
+  const sharedAudioCore = await verifyChunkedAssetManifest("dist/vendor/ffmpeg-audio/single/ffmpeg-core.wasm.parts.json");
+  if (sharedAudioCore.totalBytes < 30_000_000) throw new Error("Shared FFmpeg single-core runtime is incomplete for Video Studio.");
   } else {
     for (const root of ["dist/tools/video-studio", "dist/ko/tools/video-studio", "dist/en/tools/video-studio"]) {
       if (await fs.stat(root).then(() => true, () => false)) throw new Error(`Unpublished video output remains: ${root}`);

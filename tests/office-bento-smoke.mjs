@@ -121,7 +121,7 @@ try {
   assert.equal(lifecycle.beforeLoadingWorkers, lifecycle.afterLoadingWorkers, 'loading cancellation started a Worker');
   for (let retry = 0; retry < 20 && liveWorkers().length; retry++) await page.waitForTimeout(100);
   assert.equal(liveWorkers().length, 0, 'Office worker survived explicit release');
-  await page.route('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz', route => route.fulfill({ status: 503, body: 'unavailable' }));
+  await page.route('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz*', route => route.fulfill({ status: 503, body: 'unavailable' }));
   const initFailure = await page.evaluate(async input => {
     const { convertOfficePdf } = await import('/src/features/pdf-converter/officePdfClient.ts');
     try { await convertOfficePdf(new File([new Uint8Array(input)], 'init-fail.docx'), new AbortController().signal, () => {}); }
@@ -129,7 +129,7 @@ try {
     return 'unexpected-success';
   }, [...nextInput]);
   assert.equal(initFailure, 'asset-download-failed');
-  await page.unroute('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz');
+  await page.unroute('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz*');
   const afterFailure = await page.evaluate(async input => {
     const { convertOfficePdf, releaseOfficePdfSession } = await import('/src/features/pdf-converter/officePdfClient.ts');
     const output = await convertOfficePdf(new File([new Uint8Array(input)], 'after-init-fail.docx'), new AbortController().signal, () => {});

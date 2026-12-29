@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { chunkFileToParts } from "./lib/chunk-asset.mjs";
 
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const publicVendorRoot = path.join(projectRoot, "public", "vendor");
@@ -56,11 +57,14 @@ async function copySharedAudioRuntime() {
   const destination = path.join(publicVendorRoot, "ffmpeg-audio");
   const workerSource = path.join(projectRoot, "node_modules", "@ffmpeg", "ffmpeg", "dist", "esm");
   const coreSource = path.join(projectRoot, "node_modules", "@ffmpeg", "core", "dist", "esm");
-  await fs.mkdir(path.join(destination, "single"), { recursive: true });
+  const singleDirectory = path.join(destination, "single");
+  await fs.rm(singleDirectory, { recursive: true, force: true });
+  await fs.mkdir(singleDirectory, { recursive: true });
   await Promise.all([
     ["worker.js", "ffmpeg-worker.js"], ["const.js", "const.js"], ["errors.js", "errors.js"],
   ].map(([source, target]) => fs.copyFile(path.join(workerSource, source), path.join(destination, target))));
-  await Promise.all(["ffmpeg-core.js", "ffmpeg-core.wasm"].map((name) => fs.copyFile(path.join(coreSource, name), path.join(destination, "single", name))));
+  await Promise.all(["ffmpeg-core.js", "ffmpeg-core.wasm"].map((name) => fs.copyFile(path.join(coreSource, name), path.join(singleDirectory, name))));
+  await chunkFileToParts(path.join(singleDirectory, "ffmpeg-core.wasm"), { mimeType: "application/wasm" });
 }
 
 async function vendorZetaOffice() {
@@ -114,7 +118,12 @@ async function vendorZetaOffice() {
     fs.copyFile(path.join(projectRoot, "src", "features", "office-editor", "office_thread.js"), path.join(destination, "office_thread.js")),
   ]);
   await fs.writeFile(path.join(destination, "manifest.json"), `${JSON.stringify({ version, assets, editorFontAssets, fontLicenseAssets }, null, 2)}\n`);
-  await fs.rm(path.join(publicVendorRoot, "zetaoffice", "2026-08-26"), { recursive: true, force: true });
+  await chunkFileToParts(path.join(destination, "soffice.wasm"), { mimeType: "application/wasm" });
+  await chunkFileToParts(path.join(destination, "soffice.data"), { mimeType: "application/octet-stream" });
+  const zetaOfficeRoot = path.join(publicVendorRoot, "zetaoffice");
+  for (const entry of await fs.readdir(zetaOfficeRoot)) {
+    if (entry !== version) await fs.rm(path.join(zetaOfficeRoot, entry), { recursive: true, force: true });
+  }
 }
 
 async function matchesAsset(filePath, asset) {
@@ -156,11 +165,8 @@ async function copyBackgroundRemovalRuntimes() {
   const installed = JSON.parse(await fs.readFile(path.join(projectRoot, 'node_modules/onnxruntime-web/package.json'), 'utf8'));
   const selected = manifest.runtimes.filter(asset => process.env.BG_REMOVAL_MODELS !== 'person' || asset.id === 'wasm');
   const destination = path.join(projectRoot, 'public/vendor/onnxruntime-web', manifest.ortVersion);
+  await fs.rm(destination, { recursive: true, force: true });
   await fs.mkdir(destination, { recursive: true });
-  // Drop obsolete variants, including the superseded jsep file, before copying only pinned runtimes.
-  for (const name of await fs.readdir(destination)) {
-    if (!selected.some(asset => asset.file === name)) await fs.rm(path.join(destination, name), { force: true });
-  }
   for (const asset of selected) {
     if (installed.version !== manifest.ortVersion || lock.packages['node_modules/onnxruntime-web'].integrity !== asset.packageIntegrity)
       throw new Error('ORT package version/integrity contract changed');
@@ -169,5 +175,15 @@ async function copyBackgroundRemovalRuntimes() {
       throw new Error(`Pinned ORT runtime mismatch: ${asset.file}`);
     const target = path.join(projectRoot, 'public', asset.url);
     await fs.mkdir(path.dirname(target), { recursive: true }); await fs.writeFile(target, bytes);
+    if (asset.parts?.length) {
+      const generated = await chunkFileToParts(target, { mimeType: 'application/wasm' });
+      if (generated.parts.length !== asset.parts.length) throw new Error(`Pinned ORT chunk parts mismatch: ${asset.file}`);
+      for (let index = 0; index < asset.parts.length; index += 1) {
+        const expected = asset.parts[index];
+        const actual = generated.parts[index];
+        if (actual.file !== expected.file || actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256)
+          throw new Error(`Pinned ORT chunk parts mismatch: ${asset.file}`);
+      }
+    }
   }
 }

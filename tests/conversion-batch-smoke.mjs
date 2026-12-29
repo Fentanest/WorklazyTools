@@ -81,11 +81,11 @@ test('canceling held Bento Office WASM loading releases work and converts the ne
   // This controlled request hold must bypass the production service-worker cache.
   // The preview server still supplies the actual COOP/COEP headers.
   let held; let ready;const reached=new Promise(resolve=>{ready=resolve;});
-  await context.route('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz',route=>{if(!held){held=route;ready();}else void route.continue();});
+  await context.route('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz*',route=>{if(!held){held=route;ready();}else void route.continue();});
   await add(page,['rich.docx','sample.xlsx']);await page.getByRole('button',{name:'Convert queued files',exact:true}).click();
   let timer; try { await Promise.race([reached,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Bento Office WASM request not reached')),30000);})]); } finally { clearTimeout(timer); }
   const before=page.workers().map(worker=>worker.url());
-  await page.getByTestId('batch-row').first().getByRole('button',{name:'Cancel',exact:true}).click();await context.unroute('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz');await held.abort().catch(()=>{});
+  await page.getByTestId('batch-row').first().getByRole('button',{name:'Cancel',exact:true}).click();await context.unroute('**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz*');await held.abort().catch(()=>{});
   await page.waitForFunction(()=>document.querySelectorAll('[data-testid=batch-row][data-state=running],[data-testid=batch-row][data-state=pending]').length===0);
   assert.deepEqual(await page.getByTestId('batch-row').evaluateAll(rows=>rows.map(row=>row.dataset.state)),['cancelled','success']);
   for(let attempt=0;attempt<30 && page.workers().length;attempt++) await new Promise(resolve=>setTimeout(resolve,100));assert.equal(page.workers().length,0);

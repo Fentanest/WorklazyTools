@@ -139,7 +139,7 @@ test('cancel stops a cold download and permits a subsequent conversion', async (
     if (url.origin === new URL(base).origin || ['blob:', 'data:'].includes(url.protocol)) return route.continue();
     return route.abort();
   });
-  const wasmRoute = '**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz';
+  const wasmRoute = '**/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz*';
   let resolveHeld;
   const heldRequest = new Promise(resolve => { resolveHeld = resolve; });
   await context.route(wasmRoute, route => { held = route; resolveHeld(); });

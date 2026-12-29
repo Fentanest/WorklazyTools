@@ -44,7 +44,7 @@ import {
 import { taskForVideoJob } from "./videoOutputEstimate.ts";
 import { createAudioConcatFfmpegArguments, createAudioMaskFilterGraph } from "./videoHybridAudio.ts";
 import { resolveMaskRangesForInput } from "./videoRanges.ts";
-import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
+import { resolveFfmpegCoreWasmBlobUrl, resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 import { offloadConcatSegment, withMountedConcatSegments, type ConcatSegmentBlob } from "./videoConcatSegments";
 import { workerMessage as featureMessage } from "../../i18n/workerMessages";
 import { persistVideoWorkerResult } from "./videoResultStorage.worker";
@@ -164,16 +164,20 @@ async function processRequest(request: VideoWorkerStartRequest) {
     validateRequest(request);
     progress(3, featureMessage(currentLanguage, "video.messages.video.loadingTheVideoEngineTheFirstRunMay"));
     const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, worker.location.origin, worker.location.pathname);
+    let wasmBlob: { url: string; revoke: () => void } | undefined;
     try {
+      wasmBlob = await resolveFfmpegCoreWasmBlobUrl(runtimeUrls.singleWasmURL);
       await ffmpeg.load({
         coreURL: runtimeUrls.singleCoreURL,
-        wasmURL: runtimeUrls.singleWasmURL,
+        wasmURL: wasmBlob.url,
         classWorkerURL: runtimeUrls.classWorkerURL,
       });
     } catch {
       ffmpeg.terminate();
       ffmpeg = undefined;
       throw new UserFacingVideoError(featureMessage(currentLanguage, "video.messages.video.unableToLoadVideoEngine"));
+    } finally {
+      wasmBlob?.revoke();
     }
     progress(20, featureMessage(currentLanguage, "video.messages.video.engineReadyPreparingGroupOutputs", { p0: featureMessage(currentLanguage, "video.messages.video.engineSingleThreaded") }));
 

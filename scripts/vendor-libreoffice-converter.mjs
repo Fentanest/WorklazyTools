@@ -6,6 +6,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
 import { patchNativeThreadReadiness } from "./libreoffice-native-threads.mjs";
+import { chunkFileToParts } from "./lib/chunk-asset.mjs";
 
 // BentoPDF's checked-in public WASM files match its asset-introduction lock at
 // @matbee/libreoffice-converter 2.3.1, even though its later HEAD lock advanced.
@@ -40,7 +41,9 @@ try {
     if (hash.digest("hex") !== expected) throw new Error(`LibreOffice asset mismatch: ${relative}`);
     const name = path.basename(relative);
     if (name.endsWith(".wasm") || name.endsWith(".data")) {
-      await pipeline(createReadStream(input), createGzip({ level: 9, mtime: 0 }), createWriteStream(path.join(staging, `${name}.gz`)));
+      const gzPath = path.join(staging, `${name}.gz`);
+      await pipeline(createReadStream(input), createGzip({ level: 9, mtime: 0 }), createWriteStream(gzPath));
+      await chunkFileToParts(gzPath, { mimeType: "application/gzip", extra: { uncompressedSha256: expected } });
     } else if (name === "browser.worker.global.js") {
       const original = await fs.readFile(input, "utf8");
       if (original.split(workerPingAnchor).length !== 2) throw new Error("LibreOffice worker cleanup probe anchor changed");

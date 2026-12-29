@@ -16,6 +16,18 @@
       "bytes": 25888640,
       "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9",
       "url": "vendor/bg-removal/person/fa2fa546052fba4c08921230a26cc69a333fca12/model.onnx",
+      "parts": [
+        {
+          "file": "model.onnx.07c308cf.part-00",
+          "bytes": 16777216,
+          "sha256": "1558087ae9e6b56265b087f0d878d6c01c9ce6746354888485e3e043257af332"
+        },
+        {
+          "file": "model.onnx.07c308cf.part-01",
+          "bytes": 9111424,
+          "sha256": "33f2801044516eec06feaabe557d2b15cf36ea0002cb5a3f1c0567f60073f50b"
+        }
+      ],
       "runtime": "wasm",
       "processor": "modnet",
       "license": {
@@ -42,6 +54,38 @@
       "bytes": 98484532,
       "sha256": "eff9216bb2f9d3f023d9c2b7196845a7485739ab1f231593633e4d2344ffc516",
       "url": "vendor/bg-removal/product/962e67969ec6acec9c19fab76acee4f5e22e990c/model_fp16.onnx",
+      "parts": [
+        {
+          "file": "model_fp16.onnx.eff9216b.part-00",
+          "bytes": 16777216,
+          "sha256": "a9dc5a2f05ed99dc484664c314eca7cc887cf2dd2170595834a89b493ae73945"
+        },
+        {
+          "file": "model_fp16.onnx.eff9216b.part-01",
+          "bytes": 16777216,
+          "sha256": "da403a4cea24369f565a9966c03a2d150fa62f571268e8bf45a5792b2cf5725a"
+        },
+        {
+          "file": "model_fp16.onnx.eff9216b.part-02",
+          "bytes": 16777216,
+          "sha256": "a986be4d4e900b41466e2ae1eac75d7dd0a18bc846e9b144766be6fba59f213b"
+        },
+        {
+          "file": "model_fp16.onnx.eff9216b.part-03",
+          "bytes": 16777216,
+          "sha256": "fb2f97c0b4ddc5b8cbdf34ac9bf9d1b9de4c904fa10cb9f5ac253d831e45d91a"
+        },
+        {
+          "file": "model_fp16.onnx.eff9216b.part-04",
+          "bytes": 16777216,
+          "sha256": "81e11533b3b0a7d02b3d8c5f53da9a2f7689fa7bf12d468541ff3e9f9bdd8212"
+        },
+        {
+          "file": "model_fp16.onnx.eff9216b.part-05",
+          "bytes": 14598452,
+          "sha256": "aad1fd51b68ca195b20a8c54b810f75db1e1bec89a35ff7e590db6afa5f8b056"
+        }
+      ],
       "runtime": "webgpu",
       "processor": "birefnet",
       "license": {
@@ -76,6 +120,18 @@
       "bytes": 28747738,
       "sha256": "ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec",
       "url": "vendor/onnxruntime-web/1.31.1/ort-wasm-simd-threaded.asyncify.wasm",
+      "parts": [
+        {
+          "file": "ort-wasm-simd-threaded.asyncify.wasm.ca319e95.part-00",
+          "bytes": 16777216,
+          "sha256": "273f77c856c0eae1945c74e67aa0a655cf96eaa9665f05c3e33d9b4a6930bfd3"
+        },
+        {
+          "file": "ort-wasm-simd-threaded.asyncify.wasm.ca319e95.part-01",
+          "bytes": 11970522,
+          "sha256": "26d616bf5474508679753aef352929a74a42209b3ff179487d952f0ae58017a2"
+        }
+      ],
       "package": "onnxruntime-web",
       "version": "1.31.1",
       "packageIntegrity": "sha512-5GeH+bWQ+HxM10z7erGlsWqryrwMbSvm/1tkIsKTT48g0fI19VXVVC435t4t7VsPdSQeS7NmuZPXrQ73k82URw=="

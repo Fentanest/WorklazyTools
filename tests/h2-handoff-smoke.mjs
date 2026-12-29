@@ -57,14 +57,14 @@ test('warm actual XLS preservation input without merging',async()=>{const p=awai
 test('manual XLS preparation cancel keeps the existing error/reset behavior',async()=>{
  const p=await page(),held=[];
  await p.goto(base+'/en/');await p.evaluate(async()=>{for(const key of await caches.keys())await caches.delete(key);});
- const gate=route=>held.push(route);await context.route('**/vendor/zetaoffice/**/soffice.wasm',gate);
+ const gate=route=>held.push(route);await context.route('**/vendor/zetaoffice/**/soffice.wasm*',gate);
  try{
   await home(p,[{name:'cancel.xls',buffer:xls}],'xls-preserve');
   await p.getByRole('button',{name:'Cancel XLS preparation',exact:true}).click();
   await p.locator('[data-handoff-recovery]').waitFor();
   assert.equal(await p.locator('[data-testid=excel-file-status][data-state=checking]').count(),0);
   assert.ok(await p.locator('[data-testid=excel-file-status][data-state=error]').count()>0);
- }finally{await context.unroute('**/vendor/zetaoffice/**/soffice.wasm',gate);for(const route of held)await route.abort().catch(()=>{});await p.close();}
+ }finally{await context.unroute('**/vendor/zetaoffice/**/soffice.wasm*',gate);for(const route of held)await route.abort().catch(()=>{});await p.close();}
 });
 for(const id of ids)test('home whole-document handoff succeeds: '+id,async()=>{const p=await page();try{
  await home(p,[{name:names[id],buffer:fixtures()[id]}],id);await ready(p,id,names[id]);assert.equal((await records(p)).length,0);

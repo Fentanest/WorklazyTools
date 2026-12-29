@@ -1,4 +1,5 @@
 import { WorkerBrowserConverter, type InputFormat } from "@matbee/libreoffice-converter/browser";
+import { ChunkedAssetError, fetchChunkedAssetBytes, sha256Hex } from "../../lib/chunkedAssetLoader";
 
 // Adapted from BentoPDF src/js/utils/libreoffice-loader.ts at
 // 3a5f146d1b89d54dc7ca576aa6797c8bd3e42b97. The package is pinned to
@@ -120,16 +121,32 @@ export class BentoOfficeLoader {
   }
 
   private async objectUrl(name: string, mimeType: string) {
-    const response = await fetch(new URL(name, this.assetBase), { signal: this.controller.signal });
-    if (!response.ok) throw new Error("asset-download-failed");
-    let blob = await response.blob();
-    const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-    if (head[0] === 0x1f && head[1] === 0x8b) {
-      blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"), { signal: this.controller.signal })).blob();
+    try {
+      let result;
+      try {
+        result = await fetchChunkedAssetBytes(new URL(`${name}.parts.json`, this.assetBase).href, { signal: this.controller.signal });
+      } catch (error) {
+        if (typeof error === "object" && error !== null && (error as { name?: unknown }).name === "AbortError") throw error;
+        if (error instanceof ChunkedAssetError) throw new Error("asset-download-failed");
+        throw new Error("asset-download-failed");
+      }
+      const { bytes, manifest } = result;
+      let outputBytes = bytes;
+      if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+        if (!manifest.uncompressedSha256) throw new Error("asset-download-failed");
+        const decompressed = new Uint8Array(await new Response(
+          new Blob([bytes as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"), { signal: this.controller.signal }),
+        ).arrayBuffer());
+        if (await sha256Hex(decompressed) !== manifest.uncompressedSha256) throw new Error("asset-download-failed");
+        outputBytes = decompressed;
+      }
+      this.controller.signal.throwIfAborted();
+      const url = URL.createObjectURL(new Blob([outputBytes as unknown as BlobPart], { type: mimeType }));
+      this.urls.add(url);
+      return url;
+    } catch (error) {
+      if (typeof error === "object" && error !== null && (error as { name?: unknown }).name === "AbortError") throw error;
+      throw new Error("asset-download-failed");
     }
-    this.controller.signal.throwIfAborted();
-    const url = URL.createObjectURL(new Blob([blob], { type: mimeType }));
-    this.urls.add(url);
-    return url;
   }
 }

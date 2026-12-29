@@ -2,7 +2,7 @@
 
 import { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 import { FEATURE_MESSAGE_TOKEN_PREFIX, workerMessage as featureMessage } from "../../i18n/workerMessages";
-import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
+import { resolveFfmpegCoreWasmBlobUrl, resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 
@@ -22,11 +22,16 @@ worker.onmessage = async (event: MessageEvent<{ file: File; language?: "ko" | "e
     const file = event.data.file;
     if (!(file instanceof File) || !file.size) throw new Error(featureMessage(language, "video.messages.videoProbe.unableToReadTheVideoFile"));
     worker.postMessage({ type: "progress", message: featureMessage(language, "video.messages.videoProbe.browserPreviewIsUnavailableInspectingVideoMetadataDirectly") });
-    await ffmpeg.load({
-      coreURL: runtimeUrls.singleCoreURL,
-      wasmURL: runtimeUrls.singleWasmURL,
-      classWorkerURL: runtimeUrls.classWorkerURL,
-    });
+    const wasmBlob = await resolveFfmpegCoreWasmBlobUrl(runtimeUrls.singleWasmURL);
+    try {
+      await ffmpeg.load({
+        coreURL: runtimeUrls.singleCoreURL,
+        wasmURL: wasmBlob.url,
+        classWorkerURL: runtimeUrls.classWorkerURL,
+      });
+    } finally {
+      wasmBlob.revoke();
+    }
     await ffmpeg.createDir(mountPoint);
     const extension = file.name.split(".").pop()?.replace(/[^a-z0-9]/gi, "").toLowerCase() || "video";
     const sourceName = `source.${extension}`;

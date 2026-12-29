@@ -2,7 +2,7 @@
 
 import { FFmpeg, FFFSType } from "@ffmpeg/ffmpeg";
 import { createHybridAudioFfmpegArguments, estimateHybridAudioBytes, parseHybridAudioBitrate } from "./videoHybridAudio.ts";
-import { resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
+import { resolveFfmpegCoreWasmBlobUrl, resolveVideoFfmpegRuntimeUrls } from "./videoFfmpegRuntime.ts";
 import type { VideoTask, VideoWorkerInput } from "./types.ts";
 
 const scope = self as DedicatedWorkerGlobalScope;
@@ -113,11 +113,16 @@ async function start(request: StartRequest) {
 async function loadFfmpeg() {
   const instance = new FFmpeg();
   const runtimeUrls = resolveVideoFfmpegRuntimeUrls(import.meta.env.BASE_URL, scope.location.origin, scope.location.pathname);
-  await instance.load({
-    coreURL: runtimeUrls.singleCoreURL,
-    wasmURL: runtimeUrls.singleWasmURL,
-    classWorkerURL: runtimeUrls.classWorkerURL,
-  });
+  const wasmBlob = await resolveFfmpegCoreWasmBlobUrl(runtimeUrls.singleWasmURL);
+  try {
+    await instance.load({
+      coreURL: runtimeUrls.singleCoreURL,
+      wasmURL: wasmBlob.url,
+      classWorkerURL: runtimeUrls.classWorkerURL,
+    });
+  } finally {
+    wasmBlob.revoke();
+  }
   return instance;
 }
 

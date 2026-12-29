@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { chunkFileToParts } from './lib/chunk-asset.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await fs.readFile(path.join(root, 'src/features/image-studio/bgRemoval/model.manifest.json'), 'utf8'));
@@ -32,9 +33,18 @@ for (const model of selected) {
       await fs.rename(temporary, cache);
     } finally { await fs.rm(temporary, { force: true }); }
   }
+  if (!Array.isArray(model.parts) || model.parts.length === 0) throw new Error(`Missing chunked parts contract: ${model.id}`);
   await fs.mkdir(path.dirname(destination), { recursive: true });
   await fs.copyFile(cache, destination);
   if (!(await matches(destination, model))) throw new Error(`Vendored model mismatch: ${model.id}`);
+  const generated = await chunkFileToParts(destination, { mimeType: 'application/octet-stream' });
+  if (generated.parts.length !== model.parts.length) throw new Error(`Background model chunk parts mismatch: ${model.id}`);
+  for (let index = 0; index < model.parts.length; index += 1) {
+    const expected = model.parts[index];
+    const actual = generated.parts[index];
+    if (actual.file !== expected.file || actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256)
+      throw new Error(`Background model chunk parts mismatch: ${model.id}`);
+  }
   console.log(`Background model verified: ${model.id} ${model.bytes} bytes ${model.sha256}`);
 }
 if (process.env.BG_REMOVAL_MODELS === 'person') await fs.rm(path.join(root, 'public/vendor/bg-removal/product'), { recursive: true, force: true });
