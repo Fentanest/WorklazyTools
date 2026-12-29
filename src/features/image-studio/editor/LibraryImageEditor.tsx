@@ -1,6 +1,6 @@
 import { ImageEditor, ERROR_MESSAGES, type BeforeExportContext, type ExportDecision } from '@ascentsparksoftware/react-image-editor';
 import '@ascentsparksoftware/react-image-editor/styles.css';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FileDropZone } from '../../../components/ui';
 import { Button } from '../../../components/ui/button';
@@ -60,7 +60,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   const lastStableSource = useRef<PreparedImage | undefined>(undefined);
   const [selectedPreset, setSelectedPreset] = useState(preset);
   const [loaded, setLoaded] = useState(false);
-  const fileLoaded = Boolean(source && (loaded || lastStableSource.current));
+  const fileLoaded = Boolean(source);
   const wideActive = !sidebarState.persistedCollapsed && sidebarState.transientActive && !sidebarState.dismissed;
   const [stripMetadata, setStripMetadata] = useState(true);
   const [outputSize, setOutputSize] = useState<PixelSize>();
@@ -186,7 +186,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
   }, []);
 
   useEffect(() => { invalidatePrepared(); clearFeedback(); }, [outputFormat, outputSize?.width, outputSize?.height, stripMetadata, invalidatePrepared, clearFeedback]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onFileLoaded?.(fileLoaded);
   }, [fileLoaded, onFileLoaded]);
   useEffect(() => {
@@ -195,7 +195,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     sync(); query.addEventListener('change', sync);
     return () => query.removeEventListener('change', sync);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onState = (event: Event) => {
       const detail = (event as CustomEvent<{ persistedCollapsed: boolean; transientActive: boolean; dismissed: boolean }>).detail;
       if (!detail) return;
@@ -214,7 +214,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     requestedWide.current = activeValue;
     window.dispatchEvent(new window.CustomEvent('worklazy:sidebar-transient', { detail: { active: activeValue, source } }));
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isMobileViewport || !active || !fileLoaded || sidebarState.persistedCollapsed) {
       if (requestedWide.current) dispatchTransientSidebar(false, 'auto');
       return;
@@ -534,6 +534,8 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
           }}
           onSaved={blob => { if (generation === latestGeneration.current) void saved(blob); }} suppressHandledErrorToast onError={failure => {
             if (generation !== latestGeneration.current) return true;
+            const pendingLoad = Boolean(loadedAck.current);
+            if (pendingLoad) setSource(lastStableSource.current);
             saving.current = false; destination.current = 'result'; pendingCommits.current = []; loadedAck.current?.resolve(false); loadedAck.current = undefined; setLoading(false);
             if (!failure.code.endsWith('cancelled')) { setErrorCode(failure.code); setError(messages[language][failure.code as keyof typeof messages.ko] || labels[ERROR_MESSAGES[failure.code]] || t('image.library.failed')); }
             return true;
