@@ -4,7 +4,7 @@ import { getSeoDefinition } from "../../app/seo";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
 import { ImageIcon, Images, LayoutGrid, Sparkles } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { OperationProgress } from "../../components/OperationProgress";
@@ -178,7 +178,7 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
   useEffect(() => () => activeController.current?.abort(), []);
 
   const compactEditor = tab === "editor" && editorFileLoaded;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const page = pageElement.current?.closest<HTMLElement>('[data-tool-page="image-studio"]');
     if (!page) return;
     if (compactEditor) page.dataset.editorLoaded = "true";

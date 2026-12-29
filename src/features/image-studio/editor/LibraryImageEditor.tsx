@@ -236,6 +236,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     lastStableSource.current = undefined;
     setSource(undefined); setResult(undefined); setOutputSize(undefined); setNativeOutputSize(undefined);
     dirtyRef.current = false; setDirty(false); setHasHistoryInput(false); setLoaded(false); setHasTemplateInput(false); setResultPlan('');
+    historySignature.current = '';
     setGeneration(value => value + 1);
   };
   const closeFile = () => {
@@ -254,6 +255,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       if (request !== version.current || context?.signal.aborted) return false;
       setUnsavedWork('image-studio', { hasWork: true, kind: 'files', scopePath: '/tools/image-studio' });
       if (preserveOutputFormat && ['image/png', 'image/jpeg', 'image/webp'].includes(prepared.file.type)) setOutputFormat(prepared.file.type.slice(6) as ImageOutputFormat);
+      historySignature.current = '';
       setLoaded(false); setHasTemplateInput(false); setSource(prepared); setGeneration(value => value + 1);
       return await new Promise<boolean>(resolve => { loadedAck.current = { resolve, version: request }; });
     } catch (cause) {
@@ -415,25 +417,28 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
     const button = editorArea.current?.querySelector<HTMLButtonElement>('.asp-commit');
     if (button) button.click(); else { saving.current = false; destination.current = 'result'; setError(t('image.library.exportFailed')); }
   };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
   const displayedError = errorCode?.startsWith('bg-') ? messages[language][errorCode as keyof typeof messages.ko] || error : error;
   const shrink = source && actualShrinkNotice(source.original, source.decoded, language);
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) || event.key.toLowerCase() !== 's') return;
-      if (!fileLoaded || loading || bgBusy || exportPrompt || consent || riskConsent) return;
+      if (!fileLoaded || loading || bgBusy || exportPrompt || consent || riskConsent || closePromptOpen) return;
       if (document.querySelector('dialog[open]')) return;
       event.preventDefault();
-      commit('download');
+      commitRef.current('download');
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [active, fileLoaded, loading, bgBusy, exportPrompt, consent, riskConsent, commit]);
+  }, [active, fileLoaded, loading, bgBusy, exportPrompt, consent, riskConsent, closePromptOpen]);
   const sectionClasses = fileLoaded
     ? 'image-editor-workbench gap-0 overflow-visible rounded-none border-0 bg-transparent p-0 shadow-none ring-0 !mt-0 mb-0'
-    : 'ui-section-card group/card flex flex-col gap-0 overflow-visible rounded-4xl bg-card py-6 text-sm text-card-foreground shadow-md ring-1 ring-foreground/5 p-6 !mt-0 mb-[15px]';
+    : 'ui-section-card group/card flex flex-col gap-0 overflow-visible rounded-4xl bg-card py-6 text-sm text-card-foreground shadow-md ring-1 ring-foreground/5 dark:ring-foreground/10 p-6 !mt-0 mb-[15px]';
   const compactEditorHeight = fileLoaded ? 'clamp(420px, calc(100dvh - 222px), 860px)' : 640;
-  return <section className={sectionClasses} data-ui-component={fileLoaded ? undefined : 'section-card'}>
+  return <section className={sectionClasses} data-ui-component={fileLoaded ? undefined : 'section-card'} data-slot={fileLoaded ? undefined : 'card'}>
+    {!fileLoaded && <div className="ui-section-heading mb-5"><div><h2 className="font-heading font-medium">{t('image.editor.title')}</h2><p className="text-muted-foreground">{t('image.library.description')}</p></div></div>}
     <div ref={root} data-testid="library-image-editor" className="library-image-editor-root">
       {recoveryNotice && <UtilityNotice role="status" className="mb-3" data-testid="image-background-recovery">
         <p>{productRecoveryMessages[language].body}</p><Button type="button" variant="ghost" onClick={() => setRecoveryNotice(false)}>{productRecoveryMessages[language].dismiss}</Button>
@@ -445,8 +450,10 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
       {notice && <UtilityNotice role="status" className="mt-2">{notice}</UtilityNotice>}
       <div className="image-editor-top-row">
         <FileDropZone files={source ? [source.file] : []} disabled={loading || bgBusy} accept={RASTER_IMAGE_ACCEPT} hint={t('image.editor.hint')} onFiles={files => { const next = filterRasterImages(files).at(-1); if (next) void receiveRef.current(next); }} accent="sky" />
+        {!fileLoaded && <ClipboardHint mode="replace" />}
         {fileLoaded && !sidebarState.persistedCollapsed && !isMobileViewport && <Button type="button" variant="outline" data-testid="image-editor-wide-toggle" aria-pressed={wideActive} onClick={toggleWide}>{wideActive ? t('image.library.wideViewExit') : t('image.library.wideView')}</Button>}
         {fileLoaded && <Button type="button" variant="outline" data-testid="image-editor-close-file" onClick={closeFile}>{t('image.library.closeImage')}</Button>}
+        <UtilityNotice density={fileLoaded ? 'compact' : 'normal'} className="image-editor-redaction-hint mt-2" data-testid="image-editor-redaction-hint">{t('image.library.redactionHint')}</UtilityNotice>
         <div className="my-3 flex flex-wrap items-center gap-2" data-testid="image-background-controls">
           <label className="flex min-h-11 items-center gap-2 text-sm">{t('image.library.backgroundMode')}<select aria-describedby={productRestricted ? 'image-background-product-restriction' : undefined} className="min-h-11 rounded-xl border border-border bg-background px-3" value={mode} disabled={bgBusy} onChange={event => { setRecoveryNotice(false); clearFeedback(); clearProductRestrictionError(); modeChosen.current = true; modeRef.current = event.target.value as BgMode; setMode(modeRef.current); }}>
             <option value="person">{t('image.library.person')}</option><option value="product" disabled={productRestricted}>{t('image.library.product')}</option>
@@ -457,14 +464,13 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
           }}>{t('image.library.clearModels')}</Button>
           {bgBusy && <><span role="status">{t(bgPhase === 'download' ? 'image.library.downloadProgress' : bgPhase === 'preparing' ? 'image.library.backgroundPreparing' : 'image.library.backgroundProcessing', { progress })}</span><Button type="button" variant="secondary" onClick={cancelBackgroundRemoval}>{t('image.cancel')}</Button></>}
         </div>
-        <UtilityNotice density="compact" className="image-editor-redaction-hint" data-testid="image-editor-redaction-hint">{t('image.library.redactionHint')}</UtilityNotice>
       </div>
       {productRestricted && <UtilityNotice kind="warning" role="status" id="image-background-product-restriction" data-testid="image-background-product-restriction">{messages[language]['bg-product-device-restricted']}</UtilityNotice>}
       <div className="image-editor-aux-block">
-        <ClipboardHint mode="replace" />
+        {fileLoaded && <ClipboardHint mode="replace" />}
         <p className="mb-2 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.magicWandHint')}</p>
         <p className="mb-3 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.templateHelp')}</p>
-        <p className="mb-2 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.outputFormatHelp')}</p>
+        {fileLoaded && <p className="mb-2 text-sm text-muted-foreground image-editor-aux-text">{t('image.library.outputFormatHelp')}</p>}
         <fieldset className="image-editor-size-block mb-3 rounded-xl border border-border p-3" data-testid="image-editor-png-size">
           <legend className="px-1 text-sm font-medium">{t('image.library.pngSize')}</legend>
           <p className="image-editor-size-help mb-2 text-xs text-muted-foreground">{t('image.library.pngSizeHelp')}</p>
@@ -522,6 +528,7 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
             const signature = `${state.canUndo ? 1 : 0}:${state.canRedo ? 1 : 0}:${state.index}:${state.length}`;
             const changed = signature !== historySignature.current;
             historySignature.current = signature;
+            if (!changed && !dirtyRef.current) { setHasHistoryInput(state.length > 1); return; }
             if (changed || dirtyRef.current) documentRevision.current++;
             setJpegTransparencyNotice(false); if (transientFeedback.current) clearFeedback(); else noticeRevision.current++; setHasHistoryInput(state.length > 1); invalidatePrepared(); setResult(undefined);
           }}
@@ -534,7 +541,12 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
         {backgroundCancelled && <UtilityNotice role="status" announce="polite" data-testid="image-background-cancelled" className="sticky bottom-20 z-10 mt-2 bg-background shadow-md">{t('image.library.cancelled')}</UtilityNotice>}
       </div>
       <div className="image-editor-action-row">
+        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-result-actions">
+          <Button variant="outline" type="button" data-testid="image-editor-add-to-batch" aria-disabled={adding} className={adding ? 'opacity-60' : ''} disabled={!loaded || loading || bgBusy} onClick={() => commit('batch')}>{t('image.handoff.add', { count: batchCount })}</Button>
+          {batchNotice && <span role="status">{t(`image.handoff.${batchNotice}`)}</span>}
+        </div>
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-send-actions" data-prepared-send={!!preparedSend}>
+          {!fileLoaded && <p className="w-full text-sm text-muted-foreground">{t('image.library.outputFormatHelp')}</p>}
           <div role="group" aria-label={t('image.editor.format')} className="flex gap-1">
             {(['png','jpeg','webp'] as const).map(format => <Button key={format} type="button" variant={outputFormat === format ? 'secondary' : 'outline'} aria-pressed={outputFormat === format} onClick={() => { clearFeedback(); setOutputFormat(format); }}>{format === 'jpeg' ? 'JPG' : format === 'webp' ? 'WebP' : 'PNG'}</Button>)}
           </div>
@@ -547,10 +559,6 @@ export default function LibraryImageEditor({ active, preset, handleRef, onDirty,
           <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-privacy" disabled={!loaded || loading || bgBusy} onClick={() => commit('privacy')}>{sendT('sendTo.privacy')}</Button>
           <Button type="button" className="h-auto min-h-11 whitespace-normal" data-testid="image-send-to-pdf" disabled={!loaded || loading || bgBusy} onClick={() => commit('pdf')}>{sendT('sendTo.imagePdf')}</Button>
           {sendReason && preparedSend && <div role="alert" className="w-full"><p>{sendT('sendTo.failed')}</p><Button type="button" variant="outline" onClick={downloadPrepared}>{sendT('sendTo.download')}</Button><Button type="button" variant="outline" onClick={retryPrepared}>{sendT('sendTo.retry')}</Button></div>}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="image-editor-result-actions">
-          <Button variant="outline" type="button" data-testid="image-editor-add-to-batch" aria-disabled={adding} className={adding ? 'opacity-60' : ''} disabled={!loaded || loading || bgBusy} onClick={() => commit('batch')}>{t('image.handoff.add', { count: batchCount })}</Button>
-          {batchNotice && <span role="status">{t(`image.handoff.${batchNotice}`)}</span>}
         </div>
         <div className="mt-3" data-testid="image-editor-export-action"><Button type="button" variant="outline" disabled={!loaded || loading || bgBusy} onClick={() => commit('download')}>{t('image.editor.download')}</Button></div>
       </div>
