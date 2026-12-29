@@ -360,17 +360,30 @@ try {
       await page.waitForURL(/\/ko\/tools\/photo-editor\/app\/?$/, { timeout: 15_000 });
       await waitFileStatus(page, "network.png");
       await waitReady(page);
+      await sleep(600);
       const frame = await photoFrame(page);
       const canvas = frame.locator("#photocraft_canvas");
+      const initialCanvas = await canvasHash(frame);
       await canvas.click({ position: { x: 400, y: 300 } });
       await canvas.press("Control+f");
-      await sleep(400);
+      await sleep(500);
+      const paletteCanvas = await canvasHash(frame);
+      assert.notEqual(paletteCanvas, initialCanvas, "Ctrl+F must open the PhotoCraft command palette");
+      await canvas.click({ position: { x: 800, y: 15 } });
       await page.keyboard.type("Remove Background");
-      await sleep(400);
+      await sleep(500);
+      assert.notEqual(await canvasHash(frame), paletteCanvas, "typing must update the command palette search");
       const beforeCommand = await canvasHash(frame);
       await page.keyboard.press("Enter");
-      await sleep(2_500);
-      assert.notEqual(await canvasHash(frame), beforeCommand, "Remove Background command must run and redraw the canvas");
+      let commandChanged = false;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        await sleep(100);
+        if (await canvasHash(frame) !== beforeCommand) {
+          commandChanged = true;
+          break;
+        }
+      }
+      assert.ok(commandChanged, "Remove Background command must run and redraw the canvas");
       assert.equal(await page.locator('[data-testid="photo-editor-boot-error"]').count(), 0);
       assert.equal(await page.evaluate(() => window.__photoPreferenceHostWrites), 0, "host must not call localStorage.setItem for photocraft.preferences");
       const openerWrapped = await page.evaluate(() => {
@@ -412,10 +425,10 @@ try {
       await page.locator('[data-testid="photo-editor-mobile-proceed"]').click();
       await page.waitForSelector('[data-testid="photo-editor-iframe"]', { timeout: 5_000 });
       for (let attempt = 0; attempt < 50; attempt += 1) {
-        if (tracked.photoRequests.some((url) => /photocraft-web-boot|\.part-aa/.test(url))) break;
+        if (tracked.photoRequests.some((url) => url.includes("/vendor/photocraft/0.25.0/"))) break;
         await sleep(100);
       }
-      assert.ok(tracked.photoRequests.some((url) => /photocraft-web-boot|\.part-aa/.test(url)), "proceeding must start loading the iframe assets");
+      assert.ok(tracked.photoRequests.some((url) => url.includes("/vendor/photocraft/0.25.0/")), "proceeding must start loading the iframe document");
       console.log("PASS 7 mobile gate blocks downloads and proceed starts iframe load");
     } finally {
       await tracked.context.close();
