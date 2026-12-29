@@ -452,6 +452,9 @@ try {
   await pointerSections.nth(0).locator(".pdf-range-section-activate").click();
   assert.equal(await page.evaluate(() => window.__scrollCalls), 0);
   assert.equal(await pointerSections.nth(0).getAttribute("data-active"), "true");
+  await page.getByTestId("pdf-range-chip").nth(0).click();
+  await page.waitForFunction(() => window.__scrollCalls > 0);
+  assert.ok(await page.evaluate(() => window.__scrollCalls) > 0, "top range chip click must keep scrolling the target section");
   await pointerSections.nth(0).locator('[data-testid="pdf-range-save-single"]').focus();
   for (let step = 0; step < 2; step += 1) {
     await page.keyboard.press("Tab");
@@ -543,6 +546,9 @@ try {
   await assertHeldLayout("1-");
   await inlineSection().fill("a");
   await holdSections.nth(0).getByText("Check the format of page range 'a'.", { exact: true }).waitFor();
+  const invalidHeaderText = await holdSections.nth(0).locator("div").first().innerText();
+  assert.doesNotMatch(invalidHeaderText, /a · /);
+  assert.equal(await holdSections.nth(0).locator("div").first().locator("span").filter({ hasText: " · " }).count(), 0);
   assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "a");
   assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
   assert.equal(await holdSections.nth(0).locator('[data-testid="pdf-range-save-single"]').isDisabled(), true);

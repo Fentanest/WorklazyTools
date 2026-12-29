@@ -1091,9 +1091,10 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                 )) : rangeSectionsEnabled ? (
                   <>
                     {displayedEvaluatedRanges.map((row, index) => {
+                      const liveRow = evaluatedRanges[index] ?? row;
                       const tone = pdfRangeTone(index);
                       const active = row.id === activeRange?.id;
-                      return <section key={row.id} className={cn("pdf-range-section min-w-0 rounded-xl border p-3", tone.border, tone.surface, active && tone.active)} data-range-section-id={row.id} data-active={active || undefined} data-invalid={row.error ? "true" : undefined} onClick={(event) => activateRangeSection(row, event)}>
+                      return <section key={row.id} className={cn("pdf-range-section min-w-0 rounded-xl border p-3", tone.border, tone.surface, active && tone.active)} data-range-section-id={row.id} data-active={active || undefined} data-invalid={row.error ? "true" : undefined} onClick={(event) => activateRangeSection(liveRow, event)}>
                         <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2">
                           <button type="button" className="pdf-range-section-activate flex min-w-0 shrink-0 items-center gap-1.5 rounded-lg px-1 py-0.5 text-left text-xs font-bold text-foreground" onClick={() => { if (!locked) setActiveRangeId(row.id); }} aria-pressed={active} disabled={locked}>
                             <b className={cn("grid size-6 shrink-0 place-items-center rounded-lg border text-xs", tone.badge)}>{index + 1}</b>
@@ -1110,13 +1111,13 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                           <label className="flex min-w-0 flex-1 basis-28 items-center rounded-lg border border-border bg-card px-2 py-1">
                             <UtilityInput data-testid="pdf-range-section-range-input" className="h-6 min-w-0 flex-1 border-0 bg-transparent px-0 text-xs focus-visible:ring-0" value={row.range} disabled={locked || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.inlineRangeAria", { p0: index + 1 })} aria-invalid={row.rangeError ? true : undefined} placeholder={featureMessage(language, "pdf.messages.PdfOrganizePanel.eG135")} onFocus={() => { setActiveRangeId(row.id); setInlineEditingRangeId(row.id); setCommittedIndexesByRange(snapshotRangeIndexes(displayedEvaluatedRanges, pages.length)); }} onBlur={() => setInlineEditingRangeId((current) => current === row.id ? null : current)} onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); event.currentTarget.blur(); }} onChange={(event) => updateRangeRow(row.id, "range", event.target.value)} />
                           </label>
-                          {row.indexes.length > 0 && <span className="min-w-0 text-[11px] font-semibold text-muted-foreground">{rangeSummaryText(row, language)}</span>}
-                          {holdingOverlap && inlineEditingRangeId === row.id && <em className="basis-full text-xs text-amber-700 not-italic dark:text-amber-300">{featureMessage(language, "pdf.messages.PdfOrganizePanel.inlineOverlapPendingNotice")}</em>}
+                          {liveRow.indexes.length > 0 && <span className="min-w-0 text-[11px] font-semibold text-muted-foreground">{rangeSummaryText(liveRow, language)}</span>}
+                          {holdingOverlap && inlineEditingRangeId === row.id && <em role="status" className="basis-full text-xs text-amber-700 not-italic dark:text-amber-300">{featureMessage(language, "pdf.messages.PdfOrganizePanel.inlineOverlapPendingNotice")}</em>}
                           {row.error && <em className="basis-full text-xs text-destructive not-italic">{row.error}</em>}
                         </div>
                         <div className="mb-3 flex flex-wrap items-center gap-1.5">
                           {index > 0 && <Button type="button" size="xs" variant="outline" className="min-h-[30px]" onClick={() => mergeRangeWithPrevious(row.id)} disabled={locked}>{featureMessage(language, "pdf.messages.PdfOrganizePanel.mergeWithPrevious")}</Button>}
-                          <Button type="button" size="xs" variant="secondary" className="min-h-[30px]" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(row)} disabled={locked || !!row.error || row.indexes.length === 0} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.saveThisRangeOnly")}</span></Button>
+                          <Button type="button" size="xs" variant="secondary" className="min-h-[30px]" data-testid="pdf-range-save-single" data-range-id={row.id} onClick={() => void saveSingleRange(liveRow)} disabled={locked || !!liveRow.error || liveRow.indexes.length === 0} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.saveRangeAria", { p0: index + 1 })}><Save size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.saveThisRangeOnly")}</span></Button>
                           <Button type="button" size="xs" variant="destructive" className="min-h-[30px]" onClick={() => removeRange(row.id)} disabled={locked || rangeRows.length === 1} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRange", { p0: index + 1 })}><Trash2 size={14} /><span>{featureMessage(language, "pdf.messages.PdfOrganizePanel.deleteRangeShort")}</span></Button>
                         </div>
                         <div className="pdf-range-section-grid grid grid-cols-[repeat(auto-fill,minmax(166px,1fr))] gap-3 max-[620px]:grid-cols-2">
