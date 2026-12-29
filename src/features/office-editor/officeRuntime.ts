@@ -1,3 +1,5 @@
+import { OFFICE_ASSET_VERSION, OFFICE_CORE_ASSETS } from "./officeAssets";
+
 interface OfficeModule {
   canvas: HTMLCanvasElement;
   uno_scripts: string[];
@@ -35,6 +37,11 @@ export async function launchOfficeRuntime(
     if (!response.ok) throw new Error("asset-download-failed");
     return { name, bytes: new Uint8Array(await response.arrayBuffer()) };
   }));
+  const cachedChunkedUrls = await resolveCachedChunkedUrls(assetBaseUrl);
+  const revokeCachedChunkedUrls = () => {
+    for (const url of cachedChunkedUrls.values()) URL.revokeObjectURL(url);
+    cachedChunkedUrls.clear();
+  };
   const mainScriptUrlOrBlob = new Blob(
     [`importScripts('${new URL("soffice.js", assetBaseUrl).href}');`],
     { type: "text/javascript" },
@@ -45,17 +52,23 @@ export async function launchOfficeRuntime(
       new URL("zeta.js", assetBaseUrl).href,
       new URL("office_thread.js", assetBaseUrl).href,
     ],
-    locateFile: (path) => new URL(path, assetBaseUrl).href,
+    locateFile: (path) => cachedChunkedUrls.get(path) ?? new URL(path, assetBaseUrl).href,
     mainScriptUrlOrBlob,
     ...(editorFonts.length ? { preRun: [() => installEditorFonts(editorFonts)] } : {}),
   };
 
-  await loadClassicScript(new URL("soffice.js", assetBaseUrl).href);
-  const port = await Promise.race([
-    globalThis.Module.uno_main,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("office-operation-timeout")), 30000))
-  ]);
-  if (!port) throw new Error("office-start-failed");
+  let port: MessagePort | undefined;
+  try {
+    await loadClassicScript(new URL("soffice.js", assetBaseUrl).href);
+    port = await Promise.race([
+      globalThis.Module.uno_main,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("office-operation-timeout")), 30000))
+    ]);
+    if (!port) throw new Error("office-start-failed");
+  } catch (error) {
+    revokeCachedChunkedUrls();
+    throw error;
+  }
   const waiters = new Map<string, Array<{ resolve: () => void; reject: (reason: Error) => void }>>();
   const received = new Set<string>();
   const waitFor = (command: string, timeoutMs = 90_000) => new Promise<void>((resolve, reject) => {
@@ -82,7 +95,11 @@ export async function launchOfficeRuntime(
       failures.forEach((callback) => callback.reject(new Error(command)));
     }
   };
-  await waitFor("ready");
+  try {
+    await waitFor("ready");
+  } finally {
+    revokeCachedChunkedUrls();
+  }
   let fileName = "document.odt";
   let spreadsheetConversionSequence = 0;
 
@@ -148,6 +165,19 @@ export async function launchOfficeRuntime(
       }
     },
   };
+}
+
+async function resolveCachedChunkedUrls(assetBaseUrl: string) {
+  const urls = new Map<string, string>();
+  if (navigator.serviceWorker?.controller || !("caches" in window)) return urls;
+  const cache = await caches.open(`worklazy-office-${OFFICE_ASSET_VERSION}`);
+  for (const asset of OFFICE_CORE_ASSETS) {
+    if (!("chunked" in asset) || !asset.chunked) continue;
+    const response = await cache.match(new URL(asset.name, assetBaseUrl).href);
+    if (!response) throw new Error("asset-download-failed");
+    urls.set(asset.name, URL.createObjectURL(await response.blob()));
+  }
+  return urls;
 }
 
 function installEditorFonts(fonts: Array<{ name: string; bytes: Uint8Array }>) {
