@@ -66,6 +66,9 @@ repeated in this summary.
 - Tesseract OCR engine resources and Korean/English trained data are copied into
   the same GitHub Pages deployment and loaded on demand by Tesseract.js. Their
   respective upstream licenses continue to apply.
+- PhotoCraft 0.25.0 is hosted locally and loaded on demand for the layered photo editor.
+  It is distributed under MIT OR Apache-2.0 with its LICENSE-MIT, LICENSE-APACHE,
+  NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/photocraft>
 - Google AdSense is an external service and is governed by Google's terms; it is
   not part of the Worklazy source-code license.
 

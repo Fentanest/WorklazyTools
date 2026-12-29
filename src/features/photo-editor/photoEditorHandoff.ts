@@ -35,8 +35,9 @@ export async function openInPhotoEditor(
 ): Promise<void> {
   if (!isPhotoEditorImageFile(file)) throw new PhotoEditorHandoffError("unsupported");
   if (hasAdScriptPresent()) {
-    await stageDocumentHandoff("photo-editor", appDocumentUrl, { file }, () => true);
-    navigateWithDocumentHandoff("photo-editor", () => window.location.assign(appDocumentUrl));
+    const destinationUrl = new URL(appDocumentUrl, window.location.href).href;
+    await stageDocumentHandoff("photo-editor", destinationUrl, { file }, () => true);
+    navigateWithDocumentHandoff("photo-editor", () => window.location.assign(destinationUrl));
     return;
   }
   const token = stageHandoff({
