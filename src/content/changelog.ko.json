@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-29",
+      "category": "fix",
+      "title": "PDF 구간 나누기 편집 안정화",
+      "summary": "PDF 나누기에서 구간을 입력하는 동안 페이지 카드가 튀거나 구간 보기가 사라지는 문제를 고치고, 각 구간 상자에서 페이지를 바로 빼거나 구간을 클릭해 선택할 수 있게 했습니다.",
+      "toolPath": "/tools/pdf-editor"
+    },
+    {
       "date": "2026-12-28",
       "category": "new",
       "title": "표 엑셀 추출기 출시",

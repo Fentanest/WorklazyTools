@@ -18,6 +18,7 @@ export interface RangeRow {
 export interface EvaluatedRangeRow extends RangeRow {
   indexes: number[];
   error: string;
+  rangeError: string;
 }
 
 export function rangeSummaryText(row: EvaluatedRangeRow, language: AppLanguage) {
@@ -83,13 +84,55 @@ export function evaluateRangeRows(rows: RangeRow[], pageCount: number, language:
   const normalizedNames = rows.map((row) => normalizeOutputName(row.name, "").replace(/\.pdf$/i, "").toLocaleLowerCase());
   return rows.map((row, index) => {
     let indexes: number[] = [];
-    let error = "";
+    let rangeError = "";
     try { indexes = parsePageRange(row.range, pageCount, language); }
-    catch (reason) { error = reason instanceof Error ? reason.message : featureMessage(language, "pdf.messages.PdfOrganizePanel.checkThePageRange"); }
+    catch (reason) { rangeError = reason instanceof Error ? reason.message : featureMessage(language, "pdf.messages.PdfOrganizePanel.checkThePageRange"); }
+    let error = rangeError;
     if (rows.length > 1 && !row.name.trim()) error = featureMessage(language, "pdf.messages.PdfOrganizePanel.enterAnOutputFileName");
     else if (normalizedNames.filter((name) => name === normalizedNames[index]).length > 1) error = featureMessage(language, "pdf.messages.PdfOrganizePanel.thisFileNameDuplicatesAnotherRange");
-    return { ...row, indexes, error };
+    return { ...row, indexes, error, rangeError };
   });
+}
+
+export function snapshotRangeIndexes(rows: readonly Pick<EvaluatedRangeRow, "id" | "indexes">[], pageCount: number): Record<string, number[]> {
+  const snapshot: Record<string, number[]> = {};
+  for (const row of rows) snapshot[row.id] = row.indexes.filter((index) => Number.isInteger(index) && index >= 0 && index < pageCount);
+  return snapshot;
+}
+
+export function rangeIndexSnapshotsEqual(left: Readonly<Record<string, readonly number[]>>, right: Readonly<Record<string, readonly number[]>>) {
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  return leftKeys.every((key) => {
+    const leftValues = left[key];
+    const rightValues = right[key];
+    return Boolean(rightValues) && leftValues.length === rightValues.length && leftValues.every((value, index) => value === rightValues[index]);
+  });
+}
+
+export function resolveRangeSectionDisplay(
+  rows: readonly EvaluatedRangeRow[],
+  committedIndexesByRange: Readonly<Record<string, readonly number[]>>,
+  holding: boolean,
+  pageCount: number,
+): EvaluatedRangeRow[] {
+  return rows.map((row) => {
+    const source = holding ? committedIndexesByRange[row.id] ?? [] : row.indexes;
+    const indexes = source.filter((index) => Number.isInteger(index) && index >= 0 && index < pageCount);
+    return { ...row, indexes };
+  });
+}
+
+export function shouldFocusInlineRangeOnSectionClick(options: {
+  pointerType?: string;
+  coarsePointer: boolean;
+  empty: boolean;
+  error: boolean;
+}) {
+  const coarse = options.pointerType === "touch" || (options.pointerType !== "pen" && options.coarsePointer);
+  if (!coarse) return true;
+  return options.empty || options.error;
 }
 
 export function toPagePlan(page: PdfPageItem) {

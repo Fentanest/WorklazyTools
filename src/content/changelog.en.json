@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-29",
+      "category": "fix",
+      "title": "Stable range editing in Split PDF",
+      "summary": "Fixed page cards shifting or the range view disappearing while editing ranges in Split PDF, and made it possible to remove a page from its range box or select a range by clicking it.",
+      "toolPath": "/tools/pdf-editor"
+    },
+    {
       "date": "2026-12-28",
       "category": "new",
       "title": "Table Extractor released",

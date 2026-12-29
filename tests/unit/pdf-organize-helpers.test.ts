@@ -89,3 +89,61 @@ test("organize selection helpers toggle IDs, apply ranges, and include anchor sp
   assert.deepEqual(helpers.pageIdsBetweenAnchor(pages, undefined, "p3"), ["p3"]);
   assert.deepEqual(helpers.toPagePlan({ ...page("p7"), sourcePageIndex: 4, rotation: 90 }), { sourceId: "src", pageIndex: 4, rotation: 90 });
 });
+
+test("organize range evaluation separates range syntax errors from file name errors", async () => {
+  const helpers = await loadOrganizeHelpers();
+  const evaluated = helpers.evaluateRangeRows([
+    { id: "r1", name: "first", range: "1-2" },
+    { id: "r2", name: "second", range: "not-a-range" },
+  ], 5, "en");
+  assert.equal(evaluated[0].rangeError, "");
+  assert.equal(evaluated[0].error, "");
+  assert.equal(evaluated[1].rangeError, "Check the format of page range 'not-a-range'.");
+  assert.equal(evaluated[1].error, evaluated[1].rangeError);
+  const named = helpers.evaluateRangeRows([
+    { id: "r1", name: "same", range: "1" },
+    { id: "r2", name: "same", range: "2" },
+  ], 5, "en");
+  assert.equal(named[0].rangeError, "");
+  assert.equal(named[0].error, "This file name duplicates another range.");
+  const unnamed = helpers.evaluateRangeRows([
+    { id: "r1", name: "", range: "1" },
+    { id: "r2", name: "other", range: "2" },
+  ], 5, "en");
+  assert.equal(unnamed[0].rangeError, "");
+  assert.equal(unnamed[0].error, "Enter an output file name.");
+});
+
+test("organize range display snapshot holds the last valid layout while editing", async () => {
+  const helpers = await loadOrganizeHelpers();
+  const rows = helpers.evaluateRangeRows([
+    { id: "r1", name: "first", range: "1-2" },
+    { id: "r2", name: "second", range: "4-5" },
+  ], 5, "en");
+  const snapshot = helpers.snapshotRangeIndexes(rows, 5);
+  assert.deepEqual(snapshot, { r1: [0, 1], r2: [3, 4] });
+  assert.deepEqual(helpers.snapshotRangeIndexes([{ id: "r", indexes: [0, 2, 5, -1, 1.5] }], 5), { r: [0, 2] });
+  assert.equal(helpers.rangeIndexSnapshotsEqual(snapshot, { r1: [0, 1], r2: [3, 4] }), true);
+  assert.equal(helpers.rangeIndexSnapshotsEqual(snapshot, { r1: [0, 2], r2: [3, 4] }), false);
+  const live = helpers.evaluateRangeRows([
+    { id: "r1", name: "first", range: "1-3" },
+    { id: "r2", name: "second", range: "4-5" },
+  ], 5, "en");
+  assert.deepEqual(helpers.resolveRangeSectionDisplay(live, snapshot, true, 5).map((row) => row.indexes), [[0, 1], [3, 4]]);
+  assert.deepEqual(helpers.resolveRangeSectionDisplay(live, snapshot, false, 5).map((row) => row.indexes), [[0, 1, 2], [3, 4]]);
+  assert.deepEqual(helpers.resolveRangeSectionDisplay(live, { r1: [0, 1, 9] }, true, 5).map((row) => row.indexes), [[0, 1], []]);
+});
+
+test("organize section click focus rule distinguishes fine pointers from touch", async () => {
+  const helpers = await loadOrganizeHelpers();
+  const mouse = { pointerType: "mouse", coarsePointer: false, empty: false, error: false };
+  const penOnCoarse = { pointerType: "pen", coarsePointer: true, empty: false, error: false };
+  const touch = { pointerType: "touch", coarsePointer: true, empty: false, error: false };
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick(mouse), true);
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick(penOnCoarse), true);
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick({ ...mouse, coarsePointer: true }), false);
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick(touch), false);
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick({ ...touch, coarsePointer: false }), false);
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick({ ...touch, empty: true }), true);
+  assert.equal(helpers.shouldFocusInlineRangeOnSectionClick({ ...touch, error: true }), true);
+});

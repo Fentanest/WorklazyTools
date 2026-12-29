@@ -406,8 +406,277 @@ try {
   assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isEnabled(), true);
   console.log("ok 13 - empty or duplicate inline filenames keep pages in their section while marking invalid and blocking export");
 
+  // ⑭ section box click activation, pointer-specific focus, keyboard rules, and empty header summary.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await page.locator(".pdf-range-group input").last().fill("1-2");
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await page.locator(".pdf-range-group input").last().fill("not-a-range");
+  const pointerSections = page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+  assert.equal(await pointerSections.count(), 3);
+  const pointerSectionIds = await pointerSections.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-range-section-id")));
+  const emptyHeaderText = await pointerSections.nth(1).evaluate((node) => node.firstElementChild?.textContent || "");
+  assert.doesNotMatch(emptyHeaderText, /Empty range/);
+  assert.match(await pointerSections.nth(0).evaluate((node) => node.firstElementChild?.textContent || ""), /1-2 · 2 pages/);
+  assert.match(await page.getByTestId("pdf-range-chip").nth(1).innerText(), /Empty range/);
+  for (const index of [0, 1, 2]) {
+    const attributes = await pointerSections.nth(index).evaluate((node) => ({ role: node.getAttribute("role"), hasTabIndex: node.hasAttribute("tabindex") }));
+    assert.equal(attributes.role, null);
+    assert.equal(attributes.hasTabIndex, false);
+  }
+  await page.evaluate(() => {
+    window.__scrollCalls = 0;
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (...args) { window.__scrollCalls += 1; return original.apply(this, args); };
+  });
+  const focusedSection = async () => page.evaluate(() => ({
+    testid: document.activeElement?.getAttribute("data-testid") || null,
+    sectionId: document.activeElement?.closest(".pdf-range-section")?.getAttribute("data-range-section-id") || null,
+  }));
+  await pointerSections.nth(0).locator("div").first().locator("span").filter({ hasText: "1-2 · 2 pages" }).click();
+  assert.equal(await pointerSections.nth(0).getAttribute("data-active"), "true");
+  assert.deepEqual(await focusedSection(), { testid: "pdf-range-section-range-input", sectionId: pointerSectionIds[0] });
+  assert.equal(await page.evaluate(() => window.__scrollCalls), 0);
+  await pointerSections.nth(1).getByText("Empty range", { exact: true }).click();
+  assert.equal(await pointerSections.nth(1).getAttribute("data-active"), "true");
+  assert.deepEqual(await focusedSection(), { testid: "pdf-range-section-range-input", sectionId: pointerSectionIds[1] });
+  assert.equal(await page.evaluate(() => window.__scrollCalls), 0);
+  await pointerSections.nth(2).locator("em").first().click();
+  assert.equal(await pointerSections.nth(2).getAttribute("data-active"), "true");
+  assert.deepEqual(await focusedSection(), { testid: "pdf-range-section-range-input", sectionId: pointerSectionIds[2] });
+  assert.equal(await page.evaluate(() => window.__scrollCalls), 0);
+  await pointerSections.nth(0).locator(".pdf-range-section-activate").click();
+  assert.equal(await page.evaluate(() => window.__scrollCalls), 0);
+  assert.equal(await pointerSections.nth(0).getAttribute("data-active"), "true");
+  await pointerSections.nth(0).locator('[data-testid="pdf-range-save-single"]').focus();
+  for (let step = 0; step < 2; step += 1) {
+    await page.keyboard.press("Tab");
+    const tabState = await page.evaluate(() => ({
+      tag: document.activeElement?.tagName || "",
+      activeId: document.querySelector('.pdf-range-section[data-active="true"]')?.getAttribute("data-range-section-id") || null,
+    }));
+    assert.equal(tabState.tag, "BUTTON");
+    assert.equal(tabState.activeId, pointerSectionIds[0]);
+  }
+  const touchContext = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const touchPage = await touchContext.newPage();
+  touchPage.setDefaultTimeout(60_000);
+  await touchPage.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(base).origin) return route.continue();
+    return route.abort("blockedbyclient");
+  });
+  await touchPage.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await touchPage.locator('input[type="file"]').first().setInputFiles(fixtures);
+  await touchPage.waitForFunction(() => document.querySelectorAll(".pdf-page-card").length === 5);
+  await touchPage.locator(".pdf-mobile-output-summary").tap();
+  await touchPage.locator('.pdf-output-sidebar-shell[data-open="true"] .pdf-output-workspace').waitFor({ visible: true });
+  await touchPage.getByRole("radio", { name: /One PDF per range/ }).tap();
+  await touchPage.waitForSelector(".pdf-range-group");
+  await touchPage.locator('.pdf-range-group[data-active="true"] input').last().fill("1-2");
+  await touchPage.locator(".pdf-multi-range-actions button").last().tap();
+  await touchPage.locator(".pdf-multi-range-actions button").last().tap();
+  await touchPage.locator('.pdf-range-group[data-active="true"] input').last().fill("not-a-range");
+  await touchPage.keyboard.press("Escape");
+  await touchPage.waitForFunction(() => document.querySelector(".pdf-output-sidebar-shell")?.getAttribute("data-open") !== "true");
+  await touchPage.waitForFunction(() => document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').length === 3);
+  const touchSections = touchPage.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+  const touchSectionIds = await touchSections.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-range-section-id")));
+  const touchFocus = async () => touchPage.evaluate(() => ({
+    testid: document.activeElement?.getAttribute("data-testid") || null,
+    sectionId: document.activeElement?.closest(".pdf-range-section")?.getAttribute("data-range-section-id") || null,
+  }));
+  await touchSections.nth(0).locator("div").first().locator("span").filter({ hasText: "1-2 · 2 pages" }).tap();
+  assert.equal(await touchSections.nth(0).getAttribute("data-active"), "true");
+  assert.equal((await touchFocus()).testid, null);
+  await touchSections.nth(1).getByText("Empty range", { exact: true }).tap();
+  assert.equal(await touchSections.nth(1).getAttribute("data-active"), "true");
+  assert.deepEqual(await touchFocus(), { testid: "pdf-range-section-range-input", sectionId: touchSectionIds[1] });
+  await touchSections.nth(2).locator("em").first().tap();
+  assert.equal(await touchSections.nth(2).getAttribute("data-active"), "true");
+  assert.deepEqual(await touchFocus(), { testid: "pdf-range-section-range-input", sectionId: touchSectionIds[2] });
+  await touchContext.close();
+  console.log("ok 14 - section clicks activate without scrolling, focus inline range input by pointer type, and empty headers drop the duplicate badge");
+
+  // ⑮ inline range sync and committed layout hold while typing.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").count(), 1);
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").first().inputValue(), "1-5");
+  await page.locator(".pdf-range-group input").last().fill("1-2");
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").first().inputValue(), "1-2");
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await page.locator(".pdf-range-group input").last().fill("3-4");
+  const holdSections = page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+  assert.equal(await holdSections.count(), 2);
+  const sectionCardIds = (locator) => locator.locator(".pdf-page-card").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-page-id")));
+  const firstHeldCards = await sectionCardIds(holdSections.nth(0));
+  const secondHeldCards = await sectionCardIds(holdSections.nth(1));
+  const heldUnassigned = await sectionCardIds(page.getByTestId("pdf-unassigned-section"));
+  const heldSectionId = await holdSections.nth(0).getAttribute("data-range-section-id");
+  const inlineSection = () => page.getByTestId("pdf-range-section-range-input").nth(0);
+  await inlineSection().click();
+  await page.evaluate((id) => { window.__heldSection = document.querySelector(`.pdf-range-section[data-range-section-id="${id}"]`); }, heldSectionId);
+  const assertHeldLayout = async (value) => {
+    assert.equal(await holdSections.count(), 2);
+    assert.deepEqual(await sectionCardIds(holdSections.nth(0)), firstHeldCards);
+    assert.deepEqual(await sectionCardIds(holdSections.nth(1)), secondHeldCards);
+    assert.deepEqual(await sectionCardIds(page.getByTestId("pdf-unassigned-section")), heldUnassigned);
+    assert.equal(await page.evaluate((id) => window.__heldSection === document.querySelector(`.pdf-range-section[data-range-section-id="${id}"]`), heldSectionId), true);
+    assert.equal((await focusedSection()).testid, "pdf-range-section-range-input");
+    assert.equal(await page.evaluate(() => document.activeElement?.value), value);
+  };
+  await inlineSection().fill("1-3");
+  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-3");
+  await assertHeldLayout("1-3");
+  await inlineSection().fill("1-");
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-");
+  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  await assertHeldLayout("1-");
+  await inlineSection().fill("a");
+  await holdSections.nth(0).getByText("Check the format of page range 'a'.", { exact: true }).waitFor();
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "a");
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
+  assert.equal(await holdSections.nth(0).locator('[data-testid="pdf-range-save-single"]').isDisabled(), true);
+  await assertHeldLayout("a");
+  await inlineSection().fill("");
+  await holdSections.nth(0).getByText("Enter a page range.", { exact: true }).waitFor();
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "");
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isDisabled(), true);
+  await assertHeldLayout("");
+  await inlineSection().fill("1-3");
+  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  await inlineSection().press("Enter");
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
+  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-3");
+  await page.locator('.pdf-range-group[data-active="true"] input').last().fill("1-2");
+  await page.waitForFunction(() => document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').length === 2);
+  await inlineSection().click();
+  await inlineSection().fill("1");
+  assert.equal(await holdSections.nth(0).locator(".pdf-page-card").count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").locator(".pdf-page-card").count(), 2);
+  await inlineSection().fill("1-2");
+  assert.equal(await holdSections.nth(0).locator(".pdf-page-card").count(), 2);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").locator(".pdf-page-card").count(), 1);
+  await inlineSection().fill("a");
+  await holdSections.nth(0).getByText("Check the format of page range 'a'.", { exact: true }).waitFor();
+  assert.equal(await holdSections.nth(0).locator(".pdf-page-card").count(), 2);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").locator(".pdf-page-card").count(), 1);
+  await inlineSection().fill("1-2");
+  assert.equal(await page.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").isEnabled(), true);
+  await inlineSection().fill("1-3");
+  await page.getByText("Overlaps another range. Finish editing to view in the standard grid.", { exact: true }).waitFor();
+  assert.equal(await holdSections.count(), 2);
+  await inlineSection().blur();
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
+  await page.locator('.pdf-range-group[data-active="true"] input').last().fill("1-2");
+  await page.waitForFunction(() => document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').length === 2);
+  await inlineSection().click();
+  await inlineSection().fill("1-2");
+  await inlineSection().press("Enter");
+  await page.waitForFunction(() => !document.querySelector('[data-testid="pdf-range-section-range-input"]:focus'));
+  await page.locator('.pdf-range-group[data-active="true"] input').last().fill("1-3");
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
+  console.log("ok 15 - inline range input syncs both ways and holds the committed layout during overlap and range errors");
+
+  // ⑯ inactive section card checkbox removes its page into excluded pages without overlap.
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await page.locator(".pdf-range-group input").last().fill("1-2");
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await page.locator(".pdf-range-group input").last().fill("3-4");
+  const p4Sections = page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+  const p4FirstCard = p4Sections.nth(0).locator(".pdf-page-card").first();
+  const p4FirstCardId = await p4FirstCard.getAttribute("data-page-id");
+  assert.equal(await p4FirstCard.locator('input[type="checkbox"]').isChecked(), true);
+  assert.equal(await p4FirstCard.getAttribute("data-editing-target"), null);
+  assert.equal(await p4Sections.nth(1).locator(".pdf-page-card").first().getAttribute("data-editing-target"), "true");
+  await p4FirstCard.locator('input[type="checkbox"]').click();
+  await page.waitForFunction((id) => Boolean(document.querySelector(`[data-testid="pdf-unassigned-section"] [data-page-id="${id}"]`)), p4FirstCardId);
+  assert.equal(await p4Sections.nth(0).getAttribute("data-active"), "true");
+  assert.equal(await page.locator(".pdf-range-group").nth(0).getAttribute("data-active"), "true");
+  assert.equal(await page.locator(".pdf-range-group").nth(0).locator("input").last().inputValue(), "2");
+  assert.equal(await p4Sections.count(), 2);
+  assert.equal(await p4Sections.nth(0).locator(".pdf-page-card").count(), 1);
+  assert.equal(await page.getByTestId("pdf-unassigned-section").locator(".pdf-page-card").count(), 2);
+  assert.equal(await page.getByText("Pages included in more than one range are shown in the standard grid.").count(), 0);
+  console.log("ok 16 - clicking a checkbox inside an inactive section activates that section and moves the page out without overlap");
+
+  // ⑰ interactive controls inside another section do not activate it.
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await page.locator(".pdf-range-group input").last().fill("1-2");
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await page.locator(".pdf-range-group input").last().fill("3-4");
+  const excludeSections = page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+  await excludeSections.nth(0).locator(".pdf-range-section-activate").click();
+  assert.equal(await excludeSections.nth(0).getAttribute("data-active"), "true");
+  const assertFirstRangeActive = async () => {
+    assert.equal(await excludeSections.nth(0).getAttribute("data-active"), "true");
+    assert.equal(await excludeSections.nth(1).getAttribute("data-active"), null);
+  };
+  const [rangeDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    excludeSections.nth(1).locator('[data-testid="pdf-range-save-single"]').click(),
+  ]);
+  assert.match(rangeDownload.suggestedFilename(), /\.pdf$/);
+  await page.waitForFunction(() => !document.querySelector(".ui-operation-progress.ui-status-running"));
+  await assertFirstRangeActive();
+  const secondSectionCard = excludeSections.nth(1).locator(".pdf-page-card").first();
+  await secondSectionCard.locator('[data-page-action="rotate"]').click();
+  await assertFirstRangeActive();
+  await secondSectionCard.locator(".pdf-thumbnail-frame").click();
+  await page.locator(".pdf-lightbox").waitFor({ state: "visible" });
+  await assertFirstRangeActive();
+  await page.locator(".pdf-lightbox-close").click();
+  await page.waitForFunction(() => !document.querySelector(".pdf-lightbox"));
+  await assertFirstRangeActive();
+  console.log("ok 17 - save, rotate, and expand controls in another section leave the active range unchanged");
+
+  // ⑱ Korean range copy and mobile overflow with inline range inputs.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto(`${base}/ko/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /여러 범위별 PDF/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await page.getByText("여러 범위별 PDF", { exact: true }).waitFor();
+  await page.getByText("출력 구간 설정", { exact: true }).first().waitFor();
+  assert.ok(await page.getByRole("button", { name: "구간 추가", exact: true }).count() >= 1);
+  await page.locator(".pdf-range-group input").last().fill("1-2");
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "구간 추가", exact: true }).click();
+  await page.locator(".pdf-range-group input").last().fill("3-4");
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").first().getAttribute("aria-label"), "1번 구간 페이지 범위");
+  assert.equal(await page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').count(), 2);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await noHorizontalOverflow();
+    const koreanOverflow = await page.evaluate(() => {
+      const chipBar = document.querySelector('[data-testid="pdf-range-chip-bar"]');
+      return {
+        chipBar: chipBar ? chipBar.scrollWidth - chipBar.clientWidth : 0,
+        sections: [...document.querySelectorAll(".pdf-range-section")].map((node) => node.scrollWidth - node.clientWidth),
+      };
+    });
+    assert.ok(koreanOverflow.chipBar <= 1, `Korean chip bar overflows at ${width}px: ${koreanOverflow.chipBar}`);
+    assert.ok(koreanOverflow.sections.every((delta) => delta <= 1), `Korean range sections overflow at ${width}px: ${koreanOverflow.sections}`);
+  }
+  console.log("ok 18 - Korean range copy renders and inline range section headers fit at 390px and 320px");
+
   assert.deepEqual(errors, []);
-  console.log(`1..13\n# tests 13\n# pass 13\n# fail 0\nEvidence: ${out}`);
+  console.log(`1..18\n# tests 18\n# pass 18\n# fail 0\nEvidence: ${out}`);
 } catch (error) {
   await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
   console.error("Errors:", errors, "Evidence:", out);

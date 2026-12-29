@@ -212,7 +212,11 @@ async function testPdfTools(page, fixtures, tempDir) {
   groupRows = await page.$$(".pdf-range-group");
   if (groupRows.length !== 2) throw new Error(`Expected a second PDF range row after adding one, got ${groupRows.length}.`);
   await page.$eval(".pdf-page-card:first-child .pdf-page-select input", (checkbox) => checkbox.click());
-  await page.$eval(".pdf-page-card:nth-child(2) .pdf-page-select input", (checkbox) => checkbox.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true })));
+  await page.$$eval(".pdf-range-group .pdf-range-activate", (buttons) => buttons[1].click());
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group")[1]?.getAttribute("data-active") === "true");
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="pdf-unassigned-section"] .pdf-page-card').length === 2, { timeout: 5_000 });
+  await page.$eval('[data-testid="pdf-unassigned-section"] .pdf-page-card:first-child .pdf-page-select input', (checkbox) => checkbox.click());
+  await page.$eval('[data-testid="pdf-unassigned-section"] .pdf-page-card:first-child .pdf-page-select input', (checkbox) => checkbox.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true })));
   groupInputs = await page.$$(".pdf-range-group input");
   try {
     await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group")[1]?.querySelectorAll("input")[1]?.value === "1-2", { timeout: 5_000 });
@@ -223,9 +227,16 @@ async function testPdfTools(page, fixtures, tempDir) {
     }));
     throw new Error(`Visual PDF range selection did not update the active range: ${JSON.stringify(rangeState)}\n${reason.message || reason}`);
   }
+  await page.$$eval(".pdf-range-group .pdf-range-activate", (buttons) => buttons[0].click());
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group")[0]?.getAttribute("data-active") === "true");
+  groupInputs = await page.$$(".pdf-range-group input");
+  await replaceInputValue(page, groupInputs[1], "1");
   const firstGroups = await page.$$eval(".pdf-page-card:first-child .pdf-group-badges b", (badges) => badges.map((badge) => badge.textContent));
   const secondGroups = await page.$$eval(".pdf-page-card:nth-child(2) .pdf-group-badges b", (badges) => badges.map((badge) => badge.textContent));
   if (firstGroups.join(",") !== "1,2" || secondGroups.join(",") !== "2") throw new Error(`PDF range badges are incorrect: first=${firstGroups}, second=${secondGroups}`);
+  await page.$$eval(".pdf-range-group .pdf-range-activate", (buttons) => buttons[1].click());
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group")[1]?.getAttribute("data-active") === "true");
+  groupInputs = await page.$$(".pdf-range-group input");
   await replaceInputValue(page, groupInputs[1], "2, 1");
   await clickPrimaryAction(page);
   await waitForResult(page);

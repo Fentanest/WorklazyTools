@@ -3019,6 +3019,8 @@
         "rangeEditingBanner": "Editing range {{p0}} ({{p1}})",
         "rangeSectionSummary": "{{p0}} · {{p1}} pages",
         "rangeEmpty": "Empty range",
+        "inlineRangeAria": "Range {{p0}} page range",
+        "inlineOverlapPendingNotice": "Overlaps another range. Finish editing to view in the standard grid.",
         "mergeWithPrevious": "Merge with previous",
         "saveThisRangeOnly": "Save this range",
         "saveRangeAria": "Save range {{p0}} as PDF",
