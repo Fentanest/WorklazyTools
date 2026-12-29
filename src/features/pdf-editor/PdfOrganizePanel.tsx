@@ -36,6 +36,7 @@ import {
   UNASSIGNED_SECTION_ID,
   collectRangeRowPageIndexes,
   createRangeRow,
+  decideInlineRangeBlurAction,
   evaluateRangeRows,
   pageIdsBetweenAnchor,
   rangeIndexSnapshotsEqual,
@@ -54,6 +55,12 @@ import {
   type RangeRow,
 } from "./pdfOrganizeHelpers.ts";
 import { SummaryRow } from "./PdfOrganizeSummary.tsx";
+
+const INLINE_RANGE_INPUT_SELECTOR = '[data-testid="pdf-range-section-range-input"]';
+
+function isInlineRangeInput(target: EventTarget | null): target is HTMLInputElement {
+  return target instanceof HTMLInputElement && target.matches(INLINE_RANGE_INPUT_SELECTOR);
+}
 
 export type PdfOrganizeOutputMode = OutputMode;
 
@@ -107,6 +114,22 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   }), [rangeRowState, pages]);
   const [activeRangeId, setActiveRangeId] = useState(() => rangeRowState[0].id);
   const [inlineEditingRangeId, setInlineEditingRangeId] = useState<string | null>(null);
+  const pointerBlurWindowRef = useRef(false);
+  const pendingInlineBlurRef = useRef(false);
+  const pendingBlurFrameRef = useRef<number | null>(null);
+  const cancelPendingBlurFrame = useCallback(() => {
+    if (pendingBlurFrameRef.current === null) return;
+    cancelAnimationFrame(pendingBlurFrameRef.current);
+    pendingBlurFrameRef.current = null;
+  }, []);
+  const flushDeferredInlineBlur = useCallback(() => {
+    cancelPendingBlurFrame();
+    pointerBlurWindowRef.current = false;
+    if (!pendingInlineBlurRef.current) return;
+    pendingInlineBlurRef.current = false;
+    if (isInlineRangeInput(document.activeElement)) return;
+    setInlineEditingRangeId(null);
+  }, [cancelPendingBlurFrame]);
   const [committedIndexesByRange, setCommittedIndexesByRange] = useState<Record<string, number[]>>({});
   const sourceGroups = useMemo(() => groupPdfPagesBySource(pages), [pages]);
   const dragStateRef = useRef({ movePageIds, sourceGroups, outputMode });
@@ -336,6 +359,42 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     if (rangeRows.some((row) => row.id === activeRangeId)) return;
     if (rangeRows[0]) setActiveRangeId(rangeRows[0].id);
   }, [activeRangeId, rangeRows]);
+
+  useEffect(() => {
+    if (inlineEditingRangeId === null) return;
+    const beginPointerGesture = () => {
+      cancelPendingBlurFrame();
+      pointerBlurWindowRef.current = true;
+    };
+    const clearPointerGesture = () => {
+      pointerBlurWindowRef.current = false;
+    };
+    const finishPointerGesture = () => {
+      cancelPendingBlurFrame();
+      pendingBlurFrameRef.current = requestAnimationFrame(() => {
+        pendingBlurFrameRef.current = null;
+        flushDeferredInlineBlur();
+      });
+    };
+    const flushNow = () => flushDeferredInlineBlur();
+    window.addEventListener("pointerdown", beginPointerGesture, true);
+    window.addEventListener("mousedown", beginPointerGesture, true);
+    window.addEventListener("keydown", clearPointerGesture, true);
+    window.addEventListener("mouseup", finishPointerGesture, true);
+    window.addEventListener("click", flushNow);
+    window.addEventListener("pointercancel", flushNow, true);
+    window.addEventListener("blur", flushNow);
+    return () => {
+      window.removeEventListener("pointerdown", beginPointerGesture, true);
+      window.removeEventListener("mousedown", beginPointerGesture, true);
+      window.removeEventListener("keydown", clearPointerGesture, true);
+      window.removeEventListener("mouseup", finishPointerGesture, true);
+      window.removeEventListener("click", flushNow);
+      window.removeEventListener("pointercancel", flushNow, true);
+      window.removeEventListener("blur", flushNow);
+      cancelPendingBlurFrame();
+    };
+  }, [cancelPendingBlurFrame, flushDeferredInlineBlur, inlineEditingRangeId]);
 
   useEffect(() => {
     if (holdingInlineLayout) return;
@@ -763,6 +822,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
       orderIds: pagesRef.current.map((page) => page.id),
     };
     setRangeRows(rows.filter((row) => row.id !== id).map((row) => row.id === previous.id ? mergedRow : row));
+    if (inlineEditingRangeId === id) setInlineEditingRangeId(null);
     setActiveRangeId(previous.id);
     setError("");
     invalidateResult();
@@ -1109,7 +1169,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                             <span className="min-w-0 flex-1 basis-40 truncate text-xs font-bold text-foreground" title={outputName}>{outputName}</span>
                           )}
                           <label className="flex min-w-0 flex-1 basis-28 items-center rounded-lg border border-border bg-card px-2 py-1">
-                            <UtilityInput data-testid="pdf-range-section-range-input" className="h-6 min-w-0 flex-1 border-0 bg-transparent px-0 text-xs focus-visible:ring-0" value={row.range} disabled={locked || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.inlineRangeAria", { p0: index + 1 })} aria-invalid={row.rangeError ? true : undefined} placeholder={featureMessage(language, "pdf.messages.PdfOrganizePanel.eG135")} onFocus={() => { setActiveRangeId(row.id); setInlineEditingRangeId(row.id); setCommittedIndexesByRange(snapshotRangeIndexes(displayedEvaluatedRanges, pages.length)); }} onBlur={() => setInlineEditingRangeId((current) => current === row.id ? null : current)} onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); event.currentTarget.blur(); }} onChange={(event) => updateRangeRow(row.id, "range", event.target.value)} />
+                            <UtilityInput data-testid="pdf-range-section-range-input" className="h-6 min-w-0 flex-1 border-0 bg-transparent px-0 text-xs focus-visible:ring-0" value={row.range} disabled={locked || quickSplitOpen} aria-label={featureMessage(language, "pdf.messages.PdfOrganizePanel.inlineRangeAria", { p0: index + 1 })} aria-invalid={row.rangeError ? true : undefined} placeholder={featureMessage(language, "pdf.messages.PdfOrganizePanel.eG135")} onFocus={() => { cancelPendingBlurFrame(); pendingInlineBlurRef.current = false; setActiveRangeId(row.id); setInlineEditingRangeId(row.id); setCommittedIndexesByRange(snapshotRangeIndexes(displayedEvaluatedRanges, pages.length)); }} onBlur={(event) => { const action = decideInlineRangeBlurAction({ relatedTargetIsInlineRangeInput: isInlineRangeInput(event.relatedTarget), pointerGestureActive: pointerBlurWindowRef.current }); if (action === "keep") return; if (action === "defer") { pendingInlineBlurRef.current = true; return; } cancelPendingBlurFrame(); pendingInlineBlurRef.current = false; pointerBlurWindowRef.current = false; setInlineEditingRangeId((current) => current === row.id ? null : current); }} onKeyDown={(event) => { if (event.key !== "Enter") return; event.preventDefault(); pointerBlurWindowRef.current = false; pendingInlineBlurRef.current = false; event.currentTarget.blur(); }} onChange={(event) => updateRangeRow(row.id, "range", event.target.value)} />
                           </label>
                           {liveRow.indexes.length > 0 && <span className="min-w-0 text-[11px] font-semibold text-muted-foreground">{rangeSummaryText(liveRow, language)}</span>}
                           {holdingOverlap && inlineEditingRangeId === row.id && <em role="status" className="basis-full text-xs text-amber-700 not-italic dark:text-amber-300">{featureMessage(language, "pdf.messages.PdfOrganizePanel.inlineOverlapPendingNotice")}</em>}

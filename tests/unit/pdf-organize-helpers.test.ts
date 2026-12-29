@@ -134,6 +134,14 @@ test("organize range display snapshot holds the last valid layout while editing"
   assert.deepEqual(helpers.resolveRangeSectionDisplay(live, { r1: [0, 1, 9] }, true, 5).map((row) => row.indexes), [[0, 1], []]);
 });
 
+test("organize inline range blur action keeps range input handoff and defers pointer gestures", async () => {
+  const helpers = await loadOrganizeHelpers();
+  assert.equal(helpers.decideInlineRangeBlurAction({ relatedTargetIsInlineRangeInput: true, pointerGestureActive: false }), "keep");
+  assert.equal(helpers.decideInlineRangeBlurAction({ relatedTargetIsInlineRangeInput: true, pointerGestureActive: true }), "keep");
+  assert.equal(helpers.decideInlineRangeBlurAction({ relatedTargetIsInlineRangeInput: false, pointerGestureActive: true }), "defer");
+  assert.equal(helpers.decideInlineRangeBlurAction({ relatedTargetIsInlineRangeInput: false, pointerGestureActive: false }), "commit");
+});
+
 test("organize section click focus rule distinguishes fine pointers from touch", async () => {
   const helpers = await loadOrganizeHelpers();
   const mouse = { pointerType: "mouse", coarsePointer: false, empty: false, error: false };

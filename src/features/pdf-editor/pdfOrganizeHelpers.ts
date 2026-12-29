@@ -124,6 +124,18 @@ export function resolveRangeSectionDisplay(
   });
 }
 
+export function decideInlineRangeBlurAction({
+  relatedTargetIsInlineRangeInput,
+  pointerGestureActive,
+}: {
+  relatedTargetIsInlineRangeInput: boolean;
+  pointerGestureActive: boolean;
+}): "keep" | "defer" | "commit" {
+  if (relatedTargetIsInlineRangeInput) return "keep";
+  if (pointerGestureActive) return "defer";
+  return "commit";
+}
+
 export function shouldFocusInlineRangeOnSectionClick(options: {
   pointerType?: string;
   coarsePointer: boolean;

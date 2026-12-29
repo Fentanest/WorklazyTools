@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
+import JSZip from "jszip";
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib";
 import { createTempOutputDir } from "./helpers/temp-output.mjs";
 
@@ -94,6 +95,18 @@ async function dragPage(handleLocator, targetLocator, before = true) {
   await page.waitForTimeout(250);
 }
 const pageOrder = () => cards.evaluateAll((nodes) => nodes.map((node) => `${node.querySelector(".pdf-page-source strong").textContent[0]}${node.querySelector(".pdf-page-source small").textContent.match(/\d+/)[0]}`));
+async function openHeldOverlap(targetPage = page) {
+  await targetPage.setViewportSize({ width: 1280, height: 1000 });
+  await targetPage.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await targetPage.locator('input[type="file"]').first().setInputFiles(fixtures);
+  await targetPage.waitForFunction(() => document.querySelectorAll(".pdf-page-card").length === 5);
+  await targetPage.getByRole("radio", { name: /One PDF per range/ }).click();
+  await targetPage.waitForSelector(".pdf-range-group");
+  await targetPage.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await targetPage.waitForFunction(() => document.querySelectorAll('[data-testid="pdf-range-section-range-input"]').length === 2);
+  await targetPage.getByTestId("pdf-range-section-range-input").nth(1).fill("3-5");
+  await targetPage.getByText("Overlaps another range. Finish editing to view in the standard grid.").waitFor();
+}
 
 try {
   // ④ direct /split entry stays a single unsplit range and starts quick split with no boundaries.
@@ -681,8 +694,115 @@ try {
   }
   console.log("ok 18 - Korean range copy renders and inline range section headers fit at 390px and 320px");
 
+  // Held overlap: a single click on a range action or another inline range input must not be lost.
+  await openHeldOverlap();
+  assert.equal(await rangeSections.count(), 2);
+  await page.getByRole("button", { name: "Create PDF ZIP", exact: true }).click();
+  const heldZipLink = page.getByTestId("pdf-download");
+  await heldZipLink.waitFor({ timeout: 120000 });
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
+  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  const heldZipBytes = await heldZipLink.evaluate(async (link) => Array.from(new Uint8Array(await (await fetch(link.href)).arrayBuffer())));
+  const heldZip = await JSZip.loadAsync(Buffer.from(heldZipBytes));
+  const heldZipPdfNames = Object.keys(heldZip.files).filter((name) => name.endsWith(".pdf"));
+  assert.equal(heldZipPdfNames.length, 2, "Create PDF ZIP must include both ranges on the first click");
+  const heldZipPageCounts = [];
+  for (const name of heldZipPdfNames) heldZipPageCounts.push((await PDFDocument.load(await heldZip.file(name).async("uint8array"))).getPageCount());
+  assert.deepEqual(heldZipPageCounts.sort((left, right) => left - right), [3, 5]);
+  assert.equal(await page.locator(".pdf-page-card").count(), 5);
+  console.log("ok 19 - held overlap first click on Create PDF ZIP exports both ranges and switches to the standard grid");
+
+  await openHeldOverlap();
+  await rangeSections.nth(1).getByRole("button", { name: "Delete range 2", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').length === 1);
+  assert.equal(await page.locator(".pdf-range-group").count(), 1);
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").count(), 1);
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").inputValue(), "1-5");
+  console.log("ok 20 - held overlap first click on Delete range removes the range immediately");
+
+  await openHeldOverlap();
+  await rangeSections.nth(1).getByRole("button", { name: "Merge with previous", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-group").length === 1);
+  await page.waitForFunction(() => document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])').length === 1);
+  assert.equal(await page.locator('.pdf-range-group[data-active="true"] input').last().inputValue(), "1-5");
+  console.log("ok 21 - held overlap first click on Merge with previous merges the ranges immediately");
+
+  await openHeldOverlap();
+  const heldSaveWaiting = page.waitForEvent("download");
+  await rangeSections.nth(1).locator('[data-testid="pdf-range-save-single"]').click();
+  const heldSave = await heldSaveWaiting;
+  assert.equal(heldSave.suggestedFilename(), "split-02.pdf");
+  const heldSavePath = path.join(out, "held-overlap-split-02.pdf");
+  await heldSave.saveAs(heldSavePath);
+  const heldSaveBytes = await fs.readFile(heldSavePath);
+  assert.equal((await PDFDocument.load(heldSaveBytes)).getPageCount(), 3);
+  assert.match((await outputText(heldSaveBytes))[0], /Gamma/);
+  console.log("ok 22 - held overlap first click on Save range downloads split-02.pdf immediately");
+
+  await openHeldOverlap();
+  const heldFirstInput = page.getByTestId("pdf-range-section-range-input").nth(0);
+  const heldFirstSectionId = await rangeSections.nth(0).getAttribute("data-range-section-id");
+  await heldFirstInput.click();
+  assert.equal(await rangeSections.count(), 2);
+  assert.deepEqual(await focusedSection(), { testid: "pdf-range-section-range-input", sectionId: heldFirstSectionId });
+  await page.keyboard.press("Control+A");
+  await page.keyboard.type("1-2");
+  await page.waitForFunction(() => {
+    const sections = [...document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])')];
+    return sections.length === 2 && sections[0].querySelectorAll(".pdf-page-card").length === 2 && sections[1].querySelectorAll(".pdf-page-card").length === 3;
+  });
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").nth(0).inputValue(), "1-2");
+  assert.equal(await page.getByTestId("pdf-range-section-range-input").nth(1).inputValue(), "3-5");
+
+  const heldTouchContext = await browser.newContext({ viewport: { width: 1280, height: 1000 }, hasTouch: true });
+  const heldTouchPage = await heldTouchContext.newPage();
+  heldTouchPage.setDefaultTimeout(60_000);
+  await heldTouchPage.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(base).origin) return route.continue();
+    return route.abort("blockedbyclient");
+  });
+  try {
+    await openHeldOverlap(heldTouchPage);
+    const heldTouchSections = heldTouchPage.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+    const heldTouchFirstSectionId = await heldTouchSections.nth(0).getAttribute("data-range-section-id");
+    await heldTouchPage.getByTestId("pdf-range-section-range-input").nth(0).tap();
+    assert.equal(await heldTouchSections.count(), 2);
+    assert.deepEqual(await heldTouchPage.evaluate(() => ({
+      testid: document.activeElement?.getAttribute("data-testid") || null,
+      sectionId: document.activeElement?.closest(".pdf-range-section")?.getAttribute("data-range-section-id") || null,
+    })), { testid: "pdf-range-section-range-input", sectionId: heldTouchFirstSectionId });
+    await heldTouchPage.keyboard.press("Control+A");
+    await heldTouchPage.keyboard.type("1-2");
+    await heldTouchPage.waitForFunction(() => {
+      const sections = [...document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])')];
+      return sections.length === 2 && sections[0].querySelectorAll(".pdf-page-card").length === 2 && sections[1].querySelectorAll(".pdf-page-card").length === 3;
+    });
+    assert.equal(await heldTouchPage.getByTestId("pdf-range-section-range-input").nth(0).inputValue(), "1-2");
+    assert.equal(await heldTouchPage.getByTestId("pdf-range-section-range-input").nth(1).inputValue(), "3-5");
+  } finally {
+    await heldTouchContext.close();
+  }
+  console.log("ok 23 - held overlap first click on range 1 inline input keeps both sections and edits to 1-2 in mouse and touch contexts");
+
+  await openHeldOverlap();
+  const heldCreateButton = page.getByRole("button", { name: "Create PDF ZIP", exact: true });
+  await heldCreateButton.scrollIntoViewIfNeeded();
+  const heldCreateBox = await heldCreateButton.boundingBox();
+  assert.ok(heldCreateBox);
+  await page.mouse.move(heldCreateBox.x + heldCreateBox.width / 2, heldCreateBox.y + heldCreateBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(heldCreateBox.x + heldCreateBox.width / 2 - 180, heldCreateBox.y + heldCreateBox.height / 2 + 160, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelectorAll(".pdf-range-section").length === 0);
+  await page.getByText("Pages included in more than one range are shown in the standard grid.").waitFor();
+  assert.equal(await page.getByTestId("pdf-download").count(), 0);
+  assert.equal(await page.locator(".ui-operation-progress.ui-status-running").count(), 0);
+  assert.equal(await page.locator(".pdf-page-card").count(), 5);
+  console.log("ok 24 - held overlap pointer drag off the export button does not export and exits to the standard grid");
+
   assert.deepEqual(errors, []);
-  console.log(`1..18\n# tests 18\n# pass 18\n# fail 0\nEvidence: ${out}`);
+  console.log(`1..24\n# tests 24\n# pass 24\n# fail 0\nEvidence: ${out}`);
 } catch (error) {
   await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
   console.error("Errors:", errors, "Evidence:", out);
