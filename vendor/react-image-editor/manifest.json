@@ -8,8 +8,8 @@
   "files": [
     {
       "file": "ascentsparksoftware-react-image-editor-1.3.0-worklazy.6.tgz",
-      "bytes": 285690,
-      "sha256": "67b32e95a20d555439fe571def3794877b5d0ea0fb22c2e037ecc8d7cc466f43"
+      "bytes": 285728,
+      "sha256": "9183878b84404aa4825c11434b2d4982ef812599af8095a38d1bec077be3634f"
     },
     {
       "file": "source-263b8cf.tar.gz",
@@ -18,8 +18,8 @@
     },
     {
       "file": "ie1-safari-fixes.patch",
-      "bytes": 47306,
-      "sha256": "c406aeee5c4f9fa0d5fab9a1de78524b431279845bba5519775d7079e7ed468b"
+      "bytes": 53992,
+      "sha256": "05d9dbb6d7f5faa47ccf8b2e07ca3912fa8a2aec2be013ea50200205a19b765f"
     }
   ],
   "packageFile": "ascentsparksoftware-react-image-editor-1.3.0-worklazy.6.tgz",

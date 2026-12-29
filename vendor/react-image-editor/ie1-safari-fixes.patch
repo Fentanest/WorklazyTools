@@ -185,6 +185,100 @@ index 0000000..349bb34
 +  }
 +  return false;
 +}
+diff --git a/packages/react-image-editor/src/engine/delta-history.spec.ts b/packages/react-image-editor/src/engine/delta-history.spec.ts
+index f9c8c52..a63b0e4 100644
+--- a/packages/react-image-editor/src/engine/delta-history.spec.ts
++++ b/packages/react-image-editor/src/engine/delta-history.spec.ts
+@@ -121,6 +121,67 @@ describe('DeltaHistory', () => {
+     expect(h.first.state).toBe(snap(0));
+   });
+ 
++  it('keeps earlier coordinates intact when replaying projected edits through undo and redo', () => {
++    const sceneObject = (aspId: string, left: number, top: number, width: number, height: number, scaleX = 1, scaleY = 1, text?: string): Record<string, unknown> =>
++      text === undefined
++        ? { aspId, left, top, width, height, scaleX, scaleY }
++        : { aspId, left, top, width, height, scaleX, scaleY, text };
++    const scene = (objects: Record<string, unknown>[]): string => JSON.stringify({ json: { objects } });
++    const base = scene([sceneObject('base', 0, 0, 1200, 800, 0.92, 0.92)]);
++    const redacted = scene([
++      sceneObject('base', 0, 0, 1200, 800, 0.92, 0.92),
++      sceneObject('redaction', 80, 80, 150, 100),
++    ]);
++    const projected = scene([
++      sceneObject('base', 50, 40, 1200, 800, 0.7667, 0.7667),
++      sceneObject('redaction', 66.3, 73.2, 150, 100, 0.8333, 0.8333),
++    ]);
++    const withText = scene([
++      sceneObject('base', 50, 40, 1200, 800, 0.7667, 0.7667),
++      sceneObject('redaction', 66.3, 73.2, 150, 100, 0.8333, 0.8333),
++      sceneObject('text', 300, 250, 100, 40, 1, 1, 'Note'),
++    ]);
++
++    const h = new DeltaHistory('Opened image', base);
++    h.push('Redact', redacted);
++    h.push('Wide view resize', projected);
++    h.push('Text', withText);
++
++    expect(h.current.state).toBe(withText);
++    h.undo();
++    expect(h.current.state).toBe(projected);
++    h.redo();
++    expect(h.current.state).toBe(withText);
++    h.undo();
++    expect(h.current.state).toBe(projected);
++    h.undo();
++    expect(h.current.state).toBe(redacted);
++  });
++
++  it('keeps earlier coordinates intact when replaying a moved object through undo and redo', () => {
++    const sceneObject = (aspId: string, left: number, top: number): Record<string, unknown> => ({ aspId, left, top });
++    const scene = (objects: Record<string, unknown>[]): string => JSON.stringify({ json: { objects } });
++    const base = scene([sceneObject('base', 0, 0)]);
++    const added = scene([sceneObject('base', 0, 0), sceneObject('redaction', 80, 80)]);
++    const moved = scene([sceneObject('base', 0, 0), sceneObject('redaction', 300, 220)]);
++    const withText = scene([sceneObject('base', 0, 0), sceneObject('redaction', 300, 220), sceneObject('text', 300, 250)]);
++
++    const h = new DeltaHistory('Opened image', base);
++    h.push('Redact', added);
++    h.push('Move redaction', moved);
++    h.push('Text', withText);
++
++    expect(h.current.state).toBe(withText);
++    h.undo();
++    expect(h.current.state).toBe(moved);
++    h.redo();
++    expect(h.current.state).toBe(withText);
++    h.undo();
++    expect(h.current.state).toBe(moved);
++    h.undo();
++    expect(h.current.state).toBe(added);
++  });
++
+   it('stores compact deltas, not full snapshots, for incremental edits', () => {
+     const big = 'y'.repeat(5000);
+     const base = JSON.stringify({ json: { objects: [{ aspId: 'a', blob: big }] }, n: 0 });
+diff --git a/packages/react-image-editor/src/engine/delta-history.ts b/packages/react-image-editor/src/engine/delta-history.ts
+index 3b4b05c..2611af8 100644
+--- a/packages/react-image-editor/src/engine/delta-history.ts
++++ b/packages/react-image-editor/src/engine/delta-history.ts
+@@ -146,14 +146,15 @@ export class DeltaHistory {
+ 
+   /**
+    * Replay the delta chain from the base (index 0) up to `targetIndex`. The
+-   * base is deep-cloned first so patching never mutates retained state.
++   * base and each delta are deep-cloned so patching never mutates retained
++   * history.
+    */
+   private reconstruct(targetIndex: number): SceneState {
+     let obj = this.differ.clone(this.stack[0].full) as SceneState;
+     for (let i = 1; i <= targetIndex; i++) {
+       const delta = this.stack[i].delta;
+       if (delta !== undefined) {
+-        obj = this.differ.patch(obj, delta) as SceneState;
++        obj = this.differ.patch(obj, this.differ.clone(delta) as Delta) as SceneState;
+       }
+     }
+     return obj;
 diff --git a/packages/react-image-editor/src/engine/editor-engine.ts b/packages/react-image-editor/src/engine/editor-engine.ts
 index b2d2f18..ccc169a 100644
 --- a/packages/react-image-editor/src/engine/editor-engine.ts
@@ -660,10 +754,10 @@ index 191402f..07743bb 100644
        ? Math.min(target.width / regionWidth, sourceLimit)
 diff --git a/packages/react-image-editor/src/engine/set-size.spec.ts b/packages/react-image-editor/src/engine/set-size.spec.ts
 new file mode 100644
-index 0000000..11d1fb7
+index 0000000..a68bbf6
 --- /dev/null
 +++ b/packages/react-image-editor/src/engine/set-size.spec.ts
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,160 @@
 +import { beforeAll, describe, expect, it } from 'vitest';
 +import { EditorEngine } from './editor-engine';
 +
@@ -780,6 +874,48 @@ index 0000000..11d1fb7
 +    expect(frame.height).toBeCloseTo(frameBefore.height * kBack, 6);
 +    expect(frame.scaleX).toBe(1);
 +    expect(frame.scaleY).toBe(1);
++  });
++
++  it('keeps added object coordinates after resize, further edit and undo/redo/undo', async () => {
++    const canvas = document.createElement('canvas');
++    const engine = await EditorEngine.create(canvas, { width: 1200, height: 800 });
++    const fabric = await import('fabric');
++    const internal = engine as unknown as Record<string, any>;
++    const baseEl = document.createElement('img');
++    baseEl.width = 1200;
++    baseEl.height = 800;
++    const base = new fabric.FabricImage(baseEl);
++    base.set({ width: 1200, height: 800, src: '' });
++    base.set('aspId', 'base');
++    base.set({ originX: 'center', originY: 'center', left: 600, top: 400, scaleX: 0.92, scaleY: 0.92 });
++    internal.baseImage = base;
++    internal.canvas.add(base);
++    internal.history.reset('Opened image', internal.snapshot());
++    engine.markClean();
++
++    engine.addRedactionMarqueeAt(400, 300);
++    await engine.applyRedaction('solid');
++    engine.setSize(1000, 700);
++    const resized: any = internal.canvas.getObjects().find((o: any) => o.aspRole === 'redaction');
++    const expected = { left: resized.left, top: resized.top, scaleX: resized.scaleX, scaleY: resized.scaleY, width: resized.width, height: resized.height };
++
++    internal.placeText('Note', 300, 250, { color: '#ffffff', fontSize: 24 }, false);
++    await engine.undo();
++    const afterUndoText: any = internal.canvas.getObjects().find((o: any) => o.aspRole === 'redaction');
++    expect(afterUndoText.left).toBeCloseTo(expected.left, 6);
++    expect(afterUndoText.top).toBeCloseTo(expected.top, 6);
++    expect(afterUndoText.scaleX).toBeCloseTo(expected.scaleX, 6);
++    expect(afterUndoText.scaleY).toBeCloseTo(expected.scaleY, 6);
++
++    await engine.redo();
++    await engine.undo();
++    const afterUndoRedoUndo: any = internal.canvas.getObjects().find((o: any) => o.aspRole === 'redaction');
++    expect(afterUndoRedoUndo.left).toBeCloseTo(expected.left, 6);
++    expect(afterUndoRedoUndo.top).toBeCloseTo(expected.top, 6);
++    expect(afterUndoRedoUndo.scaleX).toBeCloseTo(expected.scaleX, 6);
++    expect(afterUndoRedoUndo.scaleY).toBeCloseTo(expected.scaleY, 6);
++    expect(afterUndoRedoUndo.width).toBeCloseTo(expected.width, 6);
++    expect(afterUndoRedoUndo.height).toBeCloseTo(expected.height, 6);
 +  });
 +});
 diff --git a/packages/react-image-editor/src/i18n.tsx b/packages/react-image-editor/src/i18n.tsx

@@ -8,11 +8,10 @@ import { startRecoveryServer } from './recovery-server.mjs';
 let browser;
 let server;
 let imageBuffer;
+let sensitiveImageBuffer;
 const metrics = [];
 
-before(async () => {
-  server = await startRecoveryServer({ root: 'dist', port: 0 });
-  browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+function greyImage() {
   const png = new PNG({ width: 1200, height: 800 });
   for (let i = 0; i < png.data.length; i += 4) {
     png.data[i] = 200;
@@ -20,7 +19,23 @@ before(async () => {
     png.data[i + 2] = 200;
     png.data[i + 3] = 255;
   }
-  imageBuffer = PNG.sync.write(png);
+  return png;
+}
+
+before(async () => {
+  server = await startRecoveryServer({ root: 'dist', port: 0 });
+  browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  imageBuffer = PNG.sync.write(greyImage());
+  const sensitive = greyImage();
+  for (let y = 350; y < 450; y++) {
+    for (let x = 540; x < 660; x++) {
+      const index = (y * sensitive.width + x) * 4;
+      sensitive.data[index] = 255;
+      sensitive.data[index + 1] = 0;
+      sensitive.data[index + 2] = 0;
+    }
+  }
+  sensitiveImageBuffer = PNG.sync.write(sensitive);
 });
 
 after(async () => {
@@ -63,8 +78,8 @@ async function openPage(viewport, options = {}) {
   return { context, page };
 }
 
-async function loadImage(page, name = 'fixture.png') {
-  await page.locator('[data-testid=library-image-editor] input[type=file]').first().setInputFiles({ name, mimeType: 'image/png', buffer: imageBuffer });
+async function loadImage(page, name = 'fixture.png', buffer = imageBuffer) {
+  await page.locator('[data-testid=library-image-editor] input[type=file]').first().setInputFiles({ name, mimeType: 'image/png', buffer });
   await page.waitForFunction(() => !document.querySelector('[data-testid=image-editor-add-to-batch]')?.disabled);
   await page.waitForFunction(() => document.querySelector('[data-testid=image-editor-workspace] .lower-canvas'));
   await settle(page);
@@ -88,6 +103,14 @@ function pixelBounds(png, background = 200, tolerance = 12) {
   }
   assert.ok(maxX >= minX && maxY >= minY, 'exported image must contain edited pixels');
   return [minX, minY, maxX, maxY];
+}
+
+function countSensitivePixels(png) {
+  let count = 0;
+  for (let i = 0; i < png.data.length; i += 4) {
+    if (png.data[i] > 180 && png.data[i + 1] < 80 && png.data[i + 2] < 80) count++;
+  }
+  return count;
 }
 
 function assertBoundsClose(actual, expected, label, tolerance = 2) {
@@ -408,6 +431,63 @@ test('image studio workspace expansion', async t => {
       await page.waitForTimeout(100);
       const bboxToggleDownload = pixelBounds(await downloadButtonPng(page));
       assertBoundsClose(bboxToggleDownload, bboxFull, 'first download click after wide toggle');
+    } finally {
+      await context.close();
+    }
+  });
+
+  await t.test('inner solid redaction survives wide view toggle, text edit and undo-redo-undo', async () => {
+    const { context, page } = await openPage({ width: 1440, height: 900 });
+    try {
+      await loadImage(page, 'sensitive.png', sensitiveImageBuffer);
+      await page.waitForFunction(() => document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      const editor = page.locator('[data-testid=library-image-editor]');
+      await editor.locator('.asp-rail__slot > button').filter({ hasText: /^Redact$/ }).first().click();
+      await editor.getByRole('button', { name: 'Solid', exact: true }).click();
+      const canvasSize = await page.locator('.asp-workspace__canvas .lower-canvas').evaluate(el => ({ width: el.width, height: el.height }));
+      const region = {
+        Left: Math.round(canvasSize.width / 2 - 90),
+        Top: Math.round(canvasSize.height / 2 - 70),
+        Width: 180,
+        Height: 140,
+      };
+      for (const [label, value] of Object.entries(region)) {
+        await editor.getByRole('spinbutton', { name: label, exact: true }).fill(String(value));
+      }
+      await editor.getByRole('button', { name: 'Apply redaction', exact: true }).click();
+      await settle(page);
+      const appliedPng = await downloadButtonPng(page);
+      const bboxApplied = pixelBounds(appliedPng);
+      assert.ok(bboxApplied[0] > 10 && bboxApplied[1] > 10 && bboxApplied[2] < 1189 && bboxApplied[3] < 789, `redaction sits inside the image: ${bboxApplied}`);
+      assert.equal(countSensitivePixels(appliedPng), 0, 'applied solid redaction hides every sensitive pixel');
+
+      const toggle = page.locator('[data-testid=image-editor-wide-toggle]');
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+      await toggle.click();
+      await page.waitForFunction(() => !document.querySelector('.app-shell')?.classList.contains('wl-collapsed'));
+      await settle(page);
+      await page.waitForTimeout(100);
+
+      await editor.locator('.asp-rail__slot > button').filter({ hasText: /^Text$/ }).first().click();
+      await editor.locator('#asp-text-input').fill('Undo redo text');
+      await editor.locator('.asp-text-add .asp-btn-accent').click();
+      await settle(page);
+
+      await editor.locator('.asp-topbar button[aria-label="Undo"]').click();
+      await page.waitForFunction(() => !document.querySelector('.asp-topbar button[aria-label="Redo"]')?.disabled);
+      await settle(page);
+      await editor.locator('.asp-topbar button[aria-label="Redo"]').click();
+      await page.waitForFunction(() => !document.querySelector('.asp-topbar button[aria-label="Undo"]')?.disabled);
+      await settle(page);
+      await editor.locator('.asp-topbar button[aria-label="Undo"]').click();
+      await page.waitForFunction(() => !document.querySelector('.asp-topbar button[aria-label="Redo"]')?.disabled);
+      await settle(page);
+
+      const finalPng = await downloadButtonPng(page);
+      const bboxFinal = pixelBounds(finalPng);
+      assertBoundsClose(bboxFinal, bboxApplied, 'undo-redo-undo keeps redaction coordinates', 2);
+      assert.equal(countSensitivePixels(finalPng), 0, 'undo-redo-undo exposes zero hidden sensitive pixels');
     } finally {
       await context.close();
     }
