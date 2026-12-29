@@ -801,8 +801,50 @@ try {
   assert.equal(await page.locator(".pdf-page-card").count(), 5);
   console.log("ok 24 - held overlap pointer drag off the export button does not export and exits to the standard grid");
 
+  // ⑲ invalid or cleared inline range input must not let a card drag duplicate cards.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto(`${base}/en/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await uploadFixtures();
+  await page.getByRole("radio", { name: /One PDF per range/ }).click();
+  await page.waitForSelector(".pdf-range-group");
+  await page.locator(".pdf-range-group input").last().fill("1-2");
+  await page.getByTestId("pdf-range-chip-bar").getByRole("button", { name: "Add range", exact: true }).click();
+  await page.locator(".pdf-range-group input").last().fill("3-4");
+  const guardSections = page.locator('.pdf-range-section:not([data-testid="pdf-unassigned-section"])');
+  const guardInlineRange = (index) => page.getByTestId("pdf-range-section-range-input").nth(index);
+  assert.equal(await guardSections.count(), 2);
+  assert.equal(await page.locator(".pdf-page-card").count(), 5);
+  const sectionPageOrder = (locator) => locator.locator(".pdf-page-card").evaluateAll((nodes) => nodes.map((node) => `${node.querySelector(".pdf-page-source strong").textContent[0]}${node.querySelector(".pdf-page-source small").textContent.match(/\d+/)[0]}`));
+  const uniqueCardCount = () => page.locator(".pdf-page-card").evaluateAll((nodes) => new Set(nodes.map((node) => node.getAttribute("data-page-id"))).size);
+  for (const invalidValue of ["", "a"]) {
+    await guardInlineRange(0).click();
+    await guardInlineRange(0).fill(invalidValue);
+    await dragPage(guardSections.nth(0).locator(".pdf-page-card").first().locator(".pdf-drag-handle"), guardSections.nth(1).locator(".pdf-page-card").first());
+    assert.equal(await page.locator(".pdf-page-card").count(), 5, `dragging with inline range ${JSON.stringify(invalidValue)} must keep five cards`);
+    assert.equal(await uniqueCardCount(), 5, `dragging with inline range ${JSON.stringify(invalidValue)} must not duplicate a card`);
+    await guardInlineRange(0).fill("1-2");
+    await page.waitForFunction(() => {
+      const sections = [...document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])')];
+      return sections.length === 2 && sections[0].querySelectorAll(".pdf-page-card").length === 2 && sections[1].querySelectorAll(".pdf-page-card").length === 2;
+    });
+    assert.deepEqual(await sectionPageOrder(guardSections.nth(0)), ["A1", "A2"]);
+    assert.equal(await page.locator(".pdf-page-card").count(), 5);
+    assert.equal(await uniqueCardCount(), 5);
+    await guardInlineRange(0).press("Enter");
+    await page.waitForFunction(() => !document.querySelector('[data-testid="pdf-range-section-range-input"]:focus'));
+  }
+  await dragPage(guardSections.nth(0).locator(".pdf-page-card").first().locator(".pdf-drag-handle"), guardSections.nth(1).locator(".pdf-page-card").first());
+  await page.waitForFunction(() => {
+    const sections = [...document.querySelectorAll('.pdf-range-section:not([data-testid="pdf-unassigned-section"])')];
+    return sections.length === 2 && sections[0].querySelectorAll(".pdf-page-card").length === 1 && sections[1].querySelectorAll(".pdf-page-card").length === 3;
+  }, null, { timeout: 15000 });
+  assert.equal(await guardSections.nth(0).locator(".pdf-page-card").count(), 1);
+  assert.equal(await guardSections.nth(1).locator(".pdf-page-card").count(), 3);
+  assert.equal(await page.locator(".pdf-page-card").count(), 5);
+  console.log("ok 25 - dragging a card during inline range errors keeps five cards and normal cross-section drag still works");
+
   assert.deepEqual(errors, []);
-  console.log(`1..24\n# tests 24\n# pass 24\n# fail 0\nEvidence: ${out}`);
+  console.log(`1..25\n# tests 25\n# pass 25\n# fail 0\nEvidence: ${out}`);
 } catch (error) {
   await page.screenshot({ path: path.join(out, "failure.png"), fullPage: true }).catch(() => {});
   console.error("Errors:", errors, "Evidence:", out);

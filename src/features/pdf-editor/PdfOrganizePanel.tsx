@@ -502,8 +502,8 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   }, [invalidateResult, locked, pages.length, quickSplitOpen, groupByFile, rangeSectionsEnabled, rangeSectionKey]);
 
   useEffect(() => {
-    sortableInstancesRef.current.forEach((instance) => instance.option("disabled", holdingOverlap));
-  }, [holdingOverlap, invalidateResult, locked, pages.length, quickSplitOpen, groupByFile, rangeSectionsEnabled, rangeSectionKey]);
+    sortableInstancesRef.current.forEach((instance) => instance.option("disabled", holdingInlineLayout));
+  }, [holdingInlineLayout, invalidateResult, locked, pages.length, quickSplitOpen, groupByFile, rangeSectionsEnabled, rangeSectionKey]);
 
   const acquireInput = async (nextFiles: File[], context?: IntakeContext): Promise<DeliveryResult | undefined> => {
     const incoming = nextFiles.filter((file) => !sources.some((source) => source.file === file));
