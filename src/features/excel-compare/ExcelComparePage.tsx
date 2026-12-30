@@ -353,7 +353,7 @@ export function ExcelComparePage() {
 
    <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
     {t("features:excelCompare.lookupCrossLink")}
-    <Link className="font-semibold text-primary hover:underline" to={lookupPath}>{t("features:excelCompare.lookupCrossLinkAction")}</Link>
+    <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-[var(--brand-strong)]" to={lookupPath}>{t("features:excelCompare.lookupCrossLinkAction")}</Link>
    </p>
 
    <UtilitySectionCard step={1} title={t("features:excelCompare.pairs.title")} description={t("features:excelCompare.pairs.description")}>

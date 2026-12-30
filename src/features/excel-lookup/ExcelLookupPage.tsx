@@ -290,6 +290,7 @@ export function ExcelLookupPage() {
   };
 
   const loadFile = async (side: "reference" | "target", file: File) => {
+    handoffEpoch.current++;
     const generation = ++parseGeneration.current;
     setParseError(undefined);
     setParseBusy(side);
@@ -306,6 +307,7 @@ export function ExcelLookupPage() {
   };
 
   const applyPaste = (side: "reference" | "target", parsed: ParsedClipboardTable) => {
+    handoffEpoch.current++;
     const width = Math.max(parsed.columnCount, parsed.rows.reduce((max, row) => Math.max(max, row.length), 0));
     const rows = parsed.rows.map((row) => Array.from({ length: width }, (_, index) => row[index] ?? ""));
     const sheetName = tr("excelLookup.pasteSheetName");

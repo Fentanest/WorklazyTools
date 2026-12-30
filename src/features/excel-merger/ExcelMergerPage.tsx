@@ -590,7 +590,7 @@ export function ExcelMergerPage() {
       {!preserveLegacyXls && (
         <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
           {t("excel.lookupCrossLink")}
-          <Link className="font-semibold text-primary hover:underline" to={lookupPath}>
+          <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-[var(--brand-strong)]" to={lookupPath}>
             {t("excel.lookupCrossLinkAction")}
           </Link>
         </p>
