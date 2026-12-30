@@ -40,10 +40,15 @@ scope.onmessage = (event: MessageEvent<Request>) => {
           const pageIndexes = Array.from({ length: doc.pageCount }, (_, index) => index);
           const inspected = await (pdf as PyMuPDF & { inspectTextLayers(input: Blob, pages: number[]): Promise<Array<{ pageIndex: number; imageCoverage: number; visibleCharacters: number }>> })
             .inspectTextLayers(request.pdf, pageIndexes);
-          const maxImageCoverage = inspected.reduce((max, profile) => Math.max(max, Number(profile.imageCoverage) || 0), 0);
-          const totalVisibleCharacters = inspected.reduce((sum, profile) => sum + (Number(profile.visibleCharacters) || 0), 0);
-          const scannedLikely = maxImageCoverage >= 0.55 || totalVisibleCharacters === 0;
-          scope.postMessage({ id: request.id, type: "result", tables, pageCount: doc.pageCount, scannedLikely, maxImageCoverage, totalVisibleCharacters });
+          const pageProfiles = inspected.map((profile) => ({
+            page: (Number(profile.pageIndex) || 0) + 1,
+            imageCoverage: Number(profile.imageCoverage) || 0,
+            visibleCharacters: Number(profile.visibleCharacters) || 0,
+          }));
+          const maxImageCoverage = pageProfiles.reduce((max, profile) => Math.max(max, profile.imageCoverage), 0);
+          const totalVisibleCharacters = pageProfiles.reduce((sum, profile) => sum + profile.visibleCharacters, 0);
+          const scannedLikely = tables.length === 0 && (maxImageCoverage >= 0.55 || totalVisibleCharacters === 0);
+          scope.postMessage({ id: request.id, type: "result", tables, pageCount: doc.pageCount, scannedLikely, maxImageCoverage, totalVisibleCharacters, pageProfiles });
         } finally { doc.close(); }
       } else if (request.type === "profile-pages") {
         const profiles = await (pdf as PyMuPDF & { inspectTextLayers(input: Blob, pages: number[]): Promise<unknown[]> }).inspectTextLayers(request.pdf, request.pages);
