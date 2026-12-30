@@ -24,7 +24,7 @@ export async function createSearchablePdf(
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const base = new URL(import.meta.env.BASE_URL, window.location.origin);
-  const response = await fetch(new URL("vendor/zetaoffice/2026-10-07/NanumGothic-Regular.ttf", base), { signal });
+  const response = await fetch(new URL("vendor/fonts/nanumgothic/NanumGothic-Regular.ttf", base), { signal });
   if (!response.ok) throw new Error("OCR_FONT_UNAVAILABLE");
   const font = await pdf.embedFont(await response.arrayBuffer(), { subset: false });
   const warnings: string[] = [];

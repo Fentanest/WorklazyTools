@@ -30,8 +30,7 @@ import { inspectExcelFiles, mergeExcelFiles } from "./excelWorkerClient";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { stripLanguagePrefix } from "../../i18n/languages";
 import { useLocalizedPath } from "../../i18n/routing";
-import { prepareOfficeAssets } from "../office-editor/officeAssetLoader";
-import { launchOfficeRuntime, type OfficeRuntime } from "../office-editor/officeRuntime";
+import { convertOfficeXlsx, hasActiveOfficeSession, releaseOfficePdfSession } from "../pdf-converter/officePdfClient";
 import type { ExcelInspectionResult, MergeMode, SheetNameRule, SheetSelectionMode, VerticalStrategy } from "./types";
 import { requiresLegacySpreadsheetConversion, xlsPreserveError } from "./xlsPreserve";
 import {
@@ -112,15 +111,12 @@ export function ExcelMergerPage() {
   }, [mergeMode, sheetSelectionMode, sheetNameRule, trimEmptyEdges, sheetTrimRows, sheetTrimColumns, sheetTrimThreshold, skipHeaderRows, csvEncoding, xlsxFormulas, xlsxFormatting, verticalStrategy, includeSourceFile, includeSourceSheet, selectedColumnKeys, summaryEnabled, summaryGroupColumns, summaryValueColumns, summaryMetrics, result]);
   const mergeControllerRef = useRef<AbortController | undefined>(undefined);
   const precisionControllerRef = useRef<AbortController | undefined>(undefined);
-  const converterCanvasRef = useRef<HTMLCanvasElement>(null);
-  const officeRuntimeRef = useRef<OfficeRuntime | undefined>(undefined);
-  const assetUiRef = useRef({ fileNumber: 0, percent: -1 });
-
   useEffect(() => () => {
     mergeControllerRef.current?.abort();
     precisionControllerRef.current?.abort();
     if (result?.url) URL.revokeObjectURL(result.url);
   }, [result?.url]);
+  useEffect(() => () => { releaseOfficePdfSession(); }, []);
 
   const encryptedCount = entries.filter((entry) => entry.encrypted).length;
   const inspecting = entries.some((entry) => entry.inspection === "checking");
@@ -297,7 +293,6 @@ export function ExcelMergerPage() {
     const cancel = () => controller.abort(); context?.signal.addEventListener("abort", cancel, { once: true });
     if (!currentIntake()) { context?.signal.removeEventListener("abort", cancel); return []; }
     setPrecisionPreparing(true);
-    assetUiRef.current = { fileNumber: 0, percent: -1 };
     operation.start(t("excel.xlsPreserve.status.checking"));
     const additionIds = new Set(additions.map((entry) => entry.id));
     const failEntries = (ids: Set<string>, message: string) => {
@@ -305,48 +300,78 @@ export function ExcelMergerPage() {
         ? { ...entry, inspection: "error", error: message }
         : entry));
     };
+    let uiStage: "idle" | "downloading" | "preparing" | "converting" = "idle";
+    let uiPercent = -1;
+    let uiMessage = "";
     try {
-      if (!crossOriginIsolated || typeof SharedArrayBuffer === "undefined" || !converterCanvasRef.current) {
+      if (!crossOriginIsolated || typeof SharedArrayBuffer === "undefined") {
         throw new Error("isolation-required");
       }
-      let runtime = officeRuntimeRef.current;
-      if (!runtime) {
-        const assetBaseUrl = await prepareOfficeAssets(({ loaded, total, fileNumber, fileCount, cached }) => {
-          if (!currentIntake()) return;
-          const percent = Math.max(2, Math.min(74, Math.round((loaded / Math.max(1, total)) * 74)));
-          if (assetUiRef.current.fileNumber === fileNumber && assetUiRef.current.percent === percent) return;
-          const message = cached
-            ? t("excel.xlsPreserve.status.cached", { fileNumber, fileCount })
-            : t("excel.xlsPreserve.status.downloading", { loaded: formatBytes(loaded), total: formatBytes(total), fileNumber, fileCount });
-          if (assetUiRef.current.fileNumber === fileNumber) operation.updateCurrent(percent, message);
-          else operation.update(percent, message);
-          assetUiRef.current = { fileNumber, percent };
-        }, controller.signal, "converter");
-        if (!checkIntake()) return [];
-        operation.update(78, t("excel.xlsPreserve.status.preparing"));
-        runtime = await launchOfficeRuntime(converterCanvasRef.current, assetBaseUrl);
-        if (!checkIntake()) return [];
-        officeRuntimeRef.current = runtime;
-      } else {
-        operation.update(78, t("excel.xlsPreserve.status.reusing"));
-      }
-
       const convertedById = new Map<string, File>();
       const degradedIds = new Set<string>();
+      if (hasActiveOfficeSession()) {
+        operation.update(78, t("excel.xlsPreserve.status.reusing"));
+        uiStage = "preparing";
+        uiPercent = 78;
+      }
       for (let index = 0; index < legacyAdditions.length; index += 1) {
         if (controller.signal.aborted) throw controller.signal.reason ?? new DOMException("Cancelled", "AbortError");
         const entry = legacyAdditions[index];
-        const progress = 80 + Math.round((index / Math.max(1, legacyAdditions.length)) * 14);
-        operation.update(progress, t("excel.xlsPreserve.status.converting", { current: index + 1, total: legacyAdditions.length, name: entry.file.name }));
+        const startPercent = 80 + Math.round((index / Math.max(1, legacyAdditions.length)) * 14);
+        const endPercent = 80 + Math.round(((index + 1) / Math.max(1, legacyAdditions.length)) * 14);
+        const convertingMessage = t("excel.xlsPreserve.status.converting", { current: index + 1, total: legacyAdditions.length, name: entry.file.name });
         try {
-          const converted = await runtime.convertLegacySpreadsheet(entry.file);
+          const converted = await convertOfficeXlsx(entry.file, controller.signal, (value, detail) => {
+            if (!currentIntake()) return;
+            if (detail?.phase === "downloading" && detail.loaded !== undefined && detail.total) {
+              const percent = Math.max(2, Math.min(74, Math.round(2 + ((value - 2) / 57) * 72)));
+              if (uiStage === "downloading" && percent <= uiPercent) return;
+              const message = t("excel.xlsPreserve.status.downloading", {
+                loaded: formatBytes(detail.loaded),
+                total: formatBytes(detail.total),
+                fileNumber: detail.fileNumber ?? 1,
+                fileCount: detail.fileCount ?? 2,
+              });
+              if (uiStage === "downloading") operation.updateCurrent(percent, message);
+              else operation.update(percent, message);
+              uiStage = "downloading";
+              uiPercent = percent;
+              uiMessage = message;
+              return;
+            }
+            if (detail?.phase === "initializing") {
+              if (uiStage === "preparing") return;
+              operation.update(78, t("excel.xlsPreserve.status.preparing"));
+              uiStage = "preparing";
+              uiPercent = 78;
+              return;
+            }
+            if (detail?.phase === "converting") {
+              const ratio = Math.max(0, Math.min(1, (value - 90) / 10));
+              const percent = Math.min(94, Math.max(startPercent, startPercent + Math.round(ratio * (endPercent - startPercent))));
+              if (uiStage === "converting" && uiMessage === convertingMessage && percent <= uiPercent) return;
+              if (uiStage === "converting" && uiMessage === convertingMessage) operation.updateCurrent(percent, convertingMessage);
+              else operation.update(percent, convertingMessage);
+              uiStage = "converting";
+              uiPercent = percent;
+              uiMessage = convertingMessage;
+            }
+          });
           if (!checkIntake()) return [];
           convertedById.set(entry.id, new File([converted.bytes], converted.fileName, {
             type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             lastModified: entry.file.lastModified,
           }));
         } catch (reason) {
-          if (controller.signal.aborted || (reason instanceof DOMException && reason.name === "AbortError")) throw reason;
+          if (controller.signal.aborted || (typeof reason === "object" && reason !== null && (reason as { name?: unknown }).name === "AbortError")) throw reason;
+          const code = reason instanceof Error ? reason.message : "";
+          const recoverableValue = typeof reason === "object" && reason !== null ? (reason as { recoverable?: unknown }).recoverable : undefined;
+          const degrade = recoverableValue !== false
+            && (recoverableValue === true || code === "convert-failed" || code === "office-convert-verification-failed")
+            && code !== "isolation-required"
+            && code !== "asset-download-failed"
+            && code !== "office-operation-timeout";
+          if (!degrade) throw reason;
           degradedIds.add(entry.id);
         }
       }
@@ -1020,7 +1045,6 @@ export function ExcelMergerPage() {
         </div>
       </details>
       <ToolGuideWrapper slug="excel" />
-      {preserveLegacyXls && <canvas ref={converterCanvasRef} id="qtcanvas" className="pointer-events-none fixed size-px opacity-0" aria-hidden="true" />}
       </div>
     </div></UtilityPage>
   );

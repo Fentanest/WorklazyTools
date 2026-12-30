@@ -194,7 +194,7 @@ for (const prefix of ["", ...languages]) {
   await fs.writeFile(path.join(directory, "index.html"), renderRedirect(sourceHtml, `${canonical}?tab=merge`, canonical));
 }
 
-const officeCoiSourceText = await fs.readFile(path.join(sourceRoot, "src/features/office-editor/office_coi_serviceworker.js"), "utf8");
+const officeCoiSourceText = await fs.readFile(path.join(sourceRoot, "src/lib/coi-serviceworker.js"), "utf8");
 // Video Studio shares the public page contract without document-scoped COOP/COEP workers; its
 // workers and FFmpeg single core are emitted once at the base-level tools/video-studio/workers and
 // vendor/ffmpeg-audio paths.
