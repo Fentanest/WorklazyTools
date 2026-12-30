@@ -1191,7 +1191,7 @@
   "timezone": {
     "intro": "Select cities and a date to find overlapping work hours with daylight saving time accounted for.",
     "title": "World Time Zone Map Usage Guide",
-    "description": "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving and working-hour overlap, with second-best slots, meeting length, one-line copy and .ics export.",
+    "description": "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving and working-hour overlap, with balanced biweekly rotation (Week A/Week B) when hours do not overlap, meeting length, English one-line copy and .ics export.",
     "blocks": [
       {
         "title": "Map and City Selection",
@@ -1207,9 +1207,9 @@
         ]
       },
       {
-        "title": "Meeting Recommendations",
+        "title": "Meeting Recommendations and Biweekly Rotation",
         "paragraphs": [
-          "Choose a 30, 60, 90 or 120 minute meeting and get 30-minute recommendations where every selected city is within local 09:00-18:00. When no time overlaps, second-best compromise slots are shown with attendance burden scores."
+          "Choose a 30, 60, 90 or 120 minute meeting and get 30-minute recommendations where every selected city is within local 09:00-18:00. When regular hours do not overlap, second-best slots and a balanced biweekly rotation pair (Week A and Week B) are suggested to split inconvenient hours fairly."
         ]
       },
       {
@@ -1222,7 +1222,7 @@
       {
         "title": "Examples and Selection Help",
         "paragraphs": [
-          "Example sentence format: \"Seoul: [Month] [Day] [Time] / Other City: [Month] [Day] [Time]\". Use actual selection results instead of fixed time difference numbers, and separately indicate cities with different dates."
+          "Selecting cities displays each location's local calendar date and time together. Check whether any city falls on the previous or next day, and confirm the actual selection shown on screen before sending invitations."
         ]
       },
       {
@@ -1243,13 +1243,13 @@
         "title": "When the meeting suggestions are empty",
         "paragraphs": [
           "The sun marks local hours from 09:00 until just before 18:00, and the moon marks hours outside that window. Suggestions check the selected reference date in 30-minute steps. They require at least two cities and show start times that fall inside the working-hours window in every selected city.",
-          "If Seoul and New York have no common slot, remove any cities whose teams will skip the meeting. If there is still no overlap, use the cards to find a proposed start near working hours. For recurring meetings, teams can take turns joining early."
+          "When cities such as Seoul and New York share no regular-hour overlap, review the second-best compromise slots or use the balanced biweekly rotation option (Week A and Week B) so teams alternate early or evening sessions across two weeks."
         ]
       },
       {
-        "title": "One-line copy and calendar (.ics) download",
+        "title": "One-line copy, English copy and calendar (.ics) download",
         "paragraphs": [
-          "Use Copy one-line to copy the reference and selected city dates, start-end times and UTC offsets in a single line. Download .ics creates a calendar file using the selected meeting length so you can open it in a calendar app and invite attendees."
+          "Use Copy one-line to copy the reference and selected city dates, start-end times and UTC offsets in a single line, or Copy English one-line even from the Korean screen to share an English summary with international attendees. Download .ics creates a calendar file using the selected meeting length."
         ]
       }
     ],
@@ -1268,7 +1268,7 @@
       },
       "new_faq_3": {
         "q": "Is it an error if no overlapping times appear?",
-        "a": "The designated business hours may not simultaneously overlap across all selected cities. Check the number of cities or the meeting date, and negotiate available times separately with the participants."
+        "a": "Regular working hours may not overlap across every selected city at once. When that happens, the planner lists second-best compromise slots and suggests a balanced biweekly rotation pair (Week A and Week B) to share inconvenient hours."
       },
       "new_faq_4": {
         "q": "Are public holidays also recommended as business hours?",
@@ -1277,6 +1277,10 @@
       "new_faq_5": {
         "q": "How are meeting length and calendar files set?",
         "a": "Choose a meeting length of 30, 60, 90 or 120 minutes so recommendations, one-line copy and the .ics file include the end time. The .ics file uses the selected date and length and opens as a calendar event."
+      },
+      "new_faq_6": {
+        "q": "Can I copy an English one-line summary directly from the Korean screen?",
+        "a": "Yes. Use Copy English one-line next to the regular one-line copy button to copy English city names, dates, times and UTC offsets without switching the page language."
       }
     }
   },
@@ -1595,6 +1599,13 @@
         "paragraphs": [
           "Use two or more images for a vertical, horizontal or grid collage, or for a GIF with at least 20 ms per frame and 128, 192 or 256 colors. Batch, collage and GIF outputs are limited to 12,000 pixels per side and 80 million pixels in total. If the output exceeds a limit, reduce the width or use fewer images in the collage."
         ]
+      },
+      {
+        "title": "Split tab: auto margin detection, even grid and vertical detail-page slicing",
+        "paragraphs": [
+          "Open the fifth Split tab to divide one image by auto-detected margins, an even grid, or vertical height for long detail pages. Vertical slicing defaults to 0px overlap for seamless rejoining and includes an A4 portrait ratio auto-height preset.",
+          "Adjust cut lines or exclude unwanted pieces in the preview, then download a single file when 1 piece is selected or a ZIP when 2 or more pieces are selected, or send the pieces directly to Image to PDF."
+        ]
       }
     ],
     "faq": {
@@ -1657,6 +1668,10 @@
       "new_faq_14": {
         "q": "Does smaller size mean a smaller file?",
         "a": "Usually, but it depends on the format and quality settings. For multiple images, check the quality settings in the batch tab."
+      },
+      "new_faq_15": {
+        "q": "Can I slice a tall detail-page image into pieces or send them to PDF?",
+        "a": "Yes. Open the fifth Split tab to choose auto margin detection, an even grid, or vertical height slicing (0px default overlap and an A4 portrait ratio preset), exclude unwanted pieces, download a single image for 1 piece or a ZIP for 2+, or hand the pieces directly to Image to PDF."
       }
     },
     "pathFaqs": {
@@ -1685,7 +1700,8 @@
         "faq_10",
         "new_faq_12",
         "new_faq_13",
-        "new_faq_14"
+        "new_faq_14",
+        "new_faq_15"
       ]
     },
     "pathBlocks": {
@@ -2212,7 +2228,7 @@
         "paragraphs": [
           "Partial redaction hides the last 7 digits of a resident registration number by default (or the 6 digits after the gender digit), while phone numbers default to full masking with an option to cover only the middle digits. Zoom into the preview before applying to confirm which characters will be covered.",
           "The literal word list accepts up to 50 comma- or line-break-separated terms. The list lives only in browser memory and is cleared on reload, and words split across line breaks or present only in scanned PDFs may be missed.",
-          "Business registration numbers use a National Tax Service checksum under the Korea-specific standard and are off by default. Review the highlighted matches in the zoomed preview before applying them."
+          "Business registration numbers use a National Tax Service checksum under the Korea-specific standard and are off by default. Resident, foreigner and business registration numbers also recognize single-space and en-dash (–) separators when checksum validation passes (tilde ~ excluded); review the highlighted matches in the zoomed preview before applying them."
         ]
       },
       {
@@ -2286,7 +2302,7 @@
       },
       "faq_8": {
         "q": "How do partial redaction, literal words and business registration numbers work?",
-        "a": "In text PDFs, resident registration numbers default to covering the last 7 digits (with an option for the 6 digits after the gender digit), and phone numbers default to full masking (with an option for the middle digits). Up to 50 literal words separated by commas or line breaks stay in browser memory only and clear on reload; scanned PDFs and words split across line breaks are a limitation. Business registration numbers use the National Tax Service checksum (Korea-specific standard, off by default). Zoom in on the preview before applying. Every page is redrawn as an image and rechecked so no original text or metadata remains."
+        "a": "In text PDFs, resident registration numbers default to covering the last 7 digits (with an option for the 6 digits after the gender digit), and phone numbers default to full masking (with an option for the middle digits). Up to 50 literal words separated by commas or line breaks stay in browser memory only and clear on reload; scanned PDFs and words split across line breaks are a limitation. Business registration numbers use the National Tax Service checksum (Korea-specific standard, off by default), and resident, foreigner and business registration numbers also accept single-space and en-dash (–) separators when valid by checksum (tilde ~ excluded). Zoom in on the preview before applying. Every page is redrawn as an image and rechecked so no original text or metadata remains."
       },
       "faq_9": {
         "q": "Are the PDF text and signatures preserved?",
@@ -2697,6 +2713,14 @@
         "paragraphs": [
           "Common task examples: Try \"Combine 3 submission documents into one\" → Merge feature, \"Save only pages 2-4 of a contract\" → Split/Extract feature, \"Convert entire pages to PNG\" → Image conversion, \"Search words in a scanned document\" → OCR feature."
         ]
+      },
+      {
+        "title": "File bookmarks, A4 fitting and bottom page-number cover",
+        "paragraphs": [
+          "When merging two or more PDFs, you can create automatic bookmarks at each file's first page, open the bookmarks pane when the PDF opens, and edit bookmark titles inline. Detailed bookmarks from the source files are not carried over; a new file-by-file table of contents is created.",
+          "Turn on Fit non-standard pages to A4 to scale only non-A4 pages proportionally and center them on A4 (keeping landscape A4 by default or fitting inside portrait A4), while A4 pages keep their links and annotations. Fitting non-standard pages flattens links and form fields on those pages into ordinary pages.",
+          "After merging, choose Continue to add page numbers to jump straight to full page numbering. To replace old bottom page numbers, enable the white bottom margin cover (% or pt) and confirm the required first, middle and last page previews before saving. Because the white cover is for printing and viewing only, underlying text remains in the file — use the personal data redaction tool to remove sensitive information completely."
+        ]
       }
     ],
     "faq": {
@@ -2855,6 +2879,14 @@
       "faq_25": {
         "q": "Does a stamp image need a transparent background?",
         "a": "No. Both PNG and JPG images can be placed. A white-background image can stamp a white box as well, so use a transparent PNG when you want no background."
+      },
+      "faq_26": {
+        "q": "Can I add per-file bookmarks and fit non-standard pages to A4 when merging PDFs?",
+        "a": "Yes. Merging two or more PDFs offers automatic first-page file bookmarks, open-bookmarks-pane view and inline title editing; detailed source bookmarks are not carried over. You can also fit only non-standard pages proportionally centered on A4 (keep landscape A4 or fit portrait), with links and forms flattened on fitted pages."
+      },
+      "faq_27": {
+        "q": "Can I cover old page numbers and renumber a merged PDF in one flow?",
+        "a": "Yes. Continue in one click after merging to add page numbers, turn on the white bottom margin cover (% or pt), and confirm the first, middle and last page previews before saving. Because the white cover is for printing and viewing only and leaves underlying text in the file, use personal data redaction for sensitive text."
       }
     },
     "pathFaqs": {
@@ -2862,7 +2894,9 @@
         "faq_0",
         "faq_1",
         "new_faq_0",
-        "new_faq_1"
+        "new_faq_1",
+        "faq_26",
+        "faq_27"
       ],
       "/tools/pdf-editor/finish": [
         "faq_2",
@@ -3449,7 +3483,7 @@
         "items": [
           "KRX (Korea Exchange) | Opening auction, regular session and closing auction in Korean time; past years with a split regular session are shown on one line | Public years from 1985 onward are covered. Saturday trading up to December 5, 1998 is taken into account, so earlier Saturday closures are labeled as holidays rather than weekends. Same-day changes such as CSAT day, the first trading day of the year or temporary holidays should be checked against the exchange notice.",
           "NXT (Nextrade) | Pre-market, main market and after-market in Korean time | Days without a pre-market, such as the first trading day of the year, show a note. Only the period since launch is covered, and not every broker supports every NXT session, so check your broker's order hours.",
-          "NYSE (New York Stock Exchange) | Regular session in New York time and Korean time, including date changes | Early closes (such as a 13:00 ET close), substitute holidays, national days of mourning and historical closures such as Hurricane Sandy are labeled. US pre-market and after-hours trading follow different hours from the regular session, so check with your broker.",
+          "NYSE (New York Stock Exchange) | Regular session in New York time and Korean time, including date changes | Early closes (such as a 13:00 ET close), substitute holidays, national days of mourning and historical closures such as Hurricane Sandy are labeled. For orders outside the regular session, check with your broker.",
           "Nasdaq | Regular session and overnight session (including a start on the previous day), in New York and Korean time | If the Nasdaq annual calendar shows only a generic closure, the NYSE holiday name for that day is added for reference. Overnight session hours and rollout dates may change with later exchange notices."
         ]
       },
@@ -3491,10 +3525,10 @@
         }
       },
       {
-        "title": "Annual table and .ics export",
+        "title": "Annual table, upcoming D-n summary and .ics export",
         "paragraphs": [
-          "Switch between the monthly calendar and an annual closures and early-closes table to review non-weekend closures across the year. Unconfirmed days stay marked as undecided, and the summary above the calendar lists upcoming closures and early closes.",
-          "Download calendar (.ics) exports a snapshot at download time and does not update ad-hoc closures automatically. It includes confirmed closures and early closes only, and disables export with an explanation for unconfirmed or stale exchange years. Dates when Korea-time session starts change are shown with before and after times."
+          "Switch between the monthly calendar and an annual closures and early-closes table to review non-weekend closures across the year. Above the calendar, the first upcoming event shows a D-n countdown badge (D-Day on the day itself), and a one-line 30-day advance notice appears whenever the Korea-time (KST) regular-session start shifts.",
+          "Download calendar (.ics) exports a snapshot at download time and does not update ad-hoc closures automatically. It includes confirmed closures and early closes only, and disables export with an explanation for unconfirmed or stale exchange years."
         ]
       }
     ],
@@ -3522,6 +3556,10 @@
       "annual_ics": {
         "q": "What goes into the annual closure table and the .ics file?",
         "a": "The annual table lists non-weekend closures, early closes and undecided days with the same reasons and times as the monthly calendar. The .ics file is a snapshot with confirmed closures and early closes only, and ad-hoc closures are not updated automatically."
+      },
+      "upcoming_preview": {
+        "q": "When do the D-n badge and the Korea-time session-start change notice appear?",
+        "a": "For verified exchange schedules, the first upcoming closure or early close shows a D-n badge (D-Day on that date), and if a daylight-saving or schedule change shifts the Korea-time (KST) regular-session start within the next 30 days, a one-line notice shows the effective date and before-and-after times."
       }
     }
   },
@@ -3746,7 +3784,7 @@
   "tenure-calculator": {
     "intro": "Combine career start and end dates once overlaps are removed and get total tenure and recognized days, recognition rates and exclusions included.",
     "title": "Tenure Calculator Guide",
-    "description": "Combine career periods without double counting and apply recognition rates and excluded periods to get total tenure in years, months and days.",
+    "description": "Combine career periods without double counting, apply recognition rates and excluded periods, inspect a horizontal mini timeline, and copy per-row short resume lines.",
     "blocks": [
       {
         "title": "When to use it",
@@ -3774,10 +3812,10 @@
         ]
       },
       {
-        "title": "Results and handoff",
+        "title": "Mini timeline, short row copy and handoff",
         "paragraphs": [
-          "The summary shows total tenure, total recognized days and calendar union days. Each row shows calendar days, recognized days and whether service at that company is one year or more. Statutory severance pay is based on continuous service at a single employer, so do not apply the combined total directly.",
-          "Copy the result as a Korean resume, English resume or TSV. The severance and leave calculator buttons on valid rows send only that row's dates and mode through browser memory; company names are not sent.",
+          "Alongside total tenure, recognized days and calendar union days, a read-only horizontal mini timeline displays employed, gap, overlap and excluded segments across your career history. Statutory severance pay is based on continuous service at a single employer, so do not apply the combined total directly.",
+          "Copy the full summary as a Korean resume, English resume or TSV, or copy a single row as a short Korean line (YYYY.MM ~ YYYY.MM) or English line (Mar 2021 – Aug 2023 (2 yrs 6 mos)). The severance and leave calculator buttons send only that row's dates and mode through browser memory; company names are not sent.",
           "Company names and dates are never saved or transmitted."
         ]
       }
@@ -3785,7 +3823,7 @@
     "faq": {
       "faq_0": {
         "q": "Is overlapping experience counted twice?",
-        "a": "No. Overlapping dates are counted once using the highest recognition rate. Review the overlapping period list to see which ranges overlapped."
+        "a": "No. Overlapping dates are counted once using the highest recognition rate. Review the overlapping period list and the read-only horizontal mini timeline to see which ranges overlapped."
       },
       "faq_1": {
         "q": "How are recognition rates and exclusions applied?",
@@ -3798,6 +3836,10 @@
       "faq_3": {
         "q": "Are company names and dates saved or sent?",
         "a": "No. Values are calculated only in browser memory and are never saved or transmitted. Handoff to another calculator sends only dates and mode."
+      },
+      "faq_4": {
+        "q": "Can I copy a single career row in a compact resume format?",
+        "a": "Yes. Each valid row includes short copy buttons for Korean (YYYY.MM ~ YYYY.MM) and English (Mar 2021 – Aug 2023 (2 yrs 6 mos)) one-line resume entries."
       }
     },
     "pathFaqs": {
@@ -3805,7 +3847,8 @@
         "faq_0",
         "faq_1",
         "faq_2",
-        "faq_3"
+        "faq_3",
+        "faq_4"
       ]
     }
   },
@@ -3906,7 +3949,7 @@
       {
         "title": "File properties and keeping the original",
         "paragraphs": [
-          "For PPTX, XLSX and PDF files you can optionally clear file properties, and separately choose whether to clear the author and last saved by fields. For a PDF with a digital signature, the page warns first that saving again invalidates the existing signature.",
+          "For PPTX, XLSX and PDF files, the analysis section shows a one-line summary of detected document property names only, never exposing the actual property values. You can optionally clear file properties, separately choose whether to clear the author and last saved by fields, and in PPTX and XLSX also opt in to clearing Company, Manager and total editing time (docProps/app.xml, off by default). For a PDF with a digital signature, the page warns first that saving again invalidates the existing signature.",
           "The original file is never changed; only a new copy is provided for download. For PDFs the page count and per-page text item counts are verified before and after compression, and download is blocked if self-verification fails."
         ]
       },
@@ -3927,8 +3970,8 @@
         "a": "DOCX, PPTX, XLSX, HWPX and PDF files up to 100 MiB each are supported. Convert legacy .hwp, .doc, .ppt or .xls files to a current format first."
       },
       "faq_1": {
-        "q": "Can I clear file properties in PPTX, XLSX or PDF files?",
-        "a": "Yes. Select clear file properties for PPTX, XLSX or PDF files, and optionally choose whether to clear the author and last saved by fields as well."
+        "q": "Can I inspect and clear file properties in PPTX, XLSX or PDF files?",
+        "a": "Yes. PPTX, XLSX and PDF files show a one-line summary of detected property names without exposing actual values. Turn on clear file properties to clear metadata, choose whether to clear author and last saved by, and in PPTX and XLSX optionally clear Company, Manager and total editing time (docProps/app.xml, off by default)."
       },
       "faq_2": {
         "q": "Are files or results sent to a server?",

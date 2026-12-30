@@ -182,18 +182,18 @@
       "synonyms": ["엑셀", "xls", "xlsx", "vlookup", "xlookup", "엑셀 값 찾기", "기준 열 매칭", "lookup", "lookup and fill"]
     },
     "pdf-editor": {
-      "tagline": "PDF 페이지 정리부터 번호·스탬프까지",
+      "tagline": "파일별 책갈피·비규격 A4 맞춤·전체 쪽 번호까지",
       "title": "PDF 페이지 편집",
       "shortTitle": "PDF 편집",
-      "description": "PDF 페이지를 병합·분할·추출·회전하고 페이지 번호·워터마크·스탬프를 추가하세요.",
+      "description": "여러 PDF 병합 시 파일별 첫 쪽 자동 책갈피·목차 창 펼치기·제목 편집과 비규격 페이지 중앙 A4 맞춤을 지원하고, 1클릭 전체 쪽 번호 달기 및 기존 번호 하단 흰색 덮기(3장 미리보기 확인)로 이어갑니다.",
       "eyebrow": "PDF 페이지·마무리",
       "highlights": [
-        "체크 선택·연속 분할",
-        "번호·워터마크",
-        "회전·순서 변경",
-        "머리글·스탬프"
+        "파일별 첫 쪽 책갈피·목차",
+        "비규격 페이지 중앙 A4 맞춤",
+        "기존 번호 덮고 쪽 번호",
+        "분할·회전·워터마크·도장"
       ],
-      "synonyms": ["피디에프", "pdf", "PDF 나누기", "PDF 자르기", "PDF 직인", "쪽번호", "stamp", "watermark"]
+      "synonyms": ["피디에프", "pdf", "PDF 나누기", "PDF 자르기", "PDF 직인", "쪽번호", "책갈피", "목차", "stamp", "watermark"]
     },
     "pre-send-check": {
       "tagline": "보내기 전, 옛 이름·날짜와 숨은 정보 확인",
@@ -295,18 +295,18 @@
       "synonyms": ["음악 자르기", "mp3 cutter", "오디오", "mp3", "음악", "녹음", "music cutter"]
     },
     "image-studio": {
-      "tagline": "이미지 크기 조절·모자이크·그리기",
+      "tagline": "이미지 크기 조절·모자이크·그리기·분할",
       "title": "이미지 편집",
       "shortTitle": "이미지 편집",
-      "description": "이미지 크기 조절, 자르기, 모자이크, 필터 적용 및 자유 그리기 기능을 제공하는 다목적 이미지 편집기입니다.",
+      "description": "이미지 자르기·크기 조절·모자이크·그리기와 일괄 편집, 콜라주, GIF에 더해 분할 탭에서 여백 자동 감지·균등 격자·상세페이지 세로 높이 분할(겹침 0px, A4 세로 비율, 이미지→PDF 연결)을 제공합니다.",
       "eyebrow": "이미지 편집",
       "highlights": [
         "영역 모자이크·블러",
         "이미지·그리기 통합",
         "이미지·캔버스 크기",
-        "출력 크기 지정",
+        "여백·격자·세로 분할",
         "도형·스티커 레이어",
-        "콜라주·GIF"
+        "콜라주·GIF·ZIP"
       ],
       "synonyms": ["사진", "사진 크기 줄이기", "사진 크기 조절", "사진 모자이크", "사진 워터마크 넣기", "이미지", "png", "jpg", "리사이즈", "image resizer", "블러", "얼굴 모자이크", "pixelate", "mosaic", "resize", "blur", "face mosaic"]
     },
@@ -390,30 +390,30 @@
       "synonyms": ["work calculator", "연차", "연차수당", "공휴일", "대체공휴일", "황금연휴", "근무일수", "수습기간", "휴가", "연차 계산기", "영업일 계산기", "annual leave", "pto", "public holiday", "business days", "working days", "probation"]
     },
     "timezone-calculator": {
-      "tagline": "도시별 시각과 회의 가능 시간 비교",
+      "tagline": "도시별 시각과 격주 교대 회의 시간 비교",
       "title": "세계지도 시차 계산기",
       "shortTitle": "시차 계산",
-      "description": "지도 핀 44개와 검색 108개 도시(+UTC)에서 도시를 골라 현지 시각·서머타임·겹치는 근무 시간과 차선 시간 후보를 비교하고, 회의 길이·한 줄 복사·.ics 일정 파일까지 만드세요.",
+      "description": "지도 핀 44개와 검색 108개 도시(+UTC)에서 현지 시각·서머타임·겹치는 근무 시간과 차선 후보를 비교하고, 정규 근무시간 겹침이 없을 때 격주 교대(A주/B주) 추천과 영문 한 줄 복사·.ics 파일을 제공합니다.",
       "eyebrow": "글로벌 협업",
       "highlights": [
         "지도 핀 44개·검색 108개 도시(+UTC)",
-        "서머타임",
-        "근무시간 중첩·차선 후보",
-        "회의 길이·한 줄 복사·.ics"
+        "서머타임·근무시간 중첩",
+        "격주 교대(A주/B주) 추천",
+        "한·영 한 줄 복사·.ics"
       ],
       "synonyms": ["timezone calculator", "서머타임", "세계시간", "국제회의", "UTC", "시차", "현지 시각", "미국 시간", "시차 계산기", "세계 시각", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
     },
     "tenure-calculator": {
-      "tagline": "경력 기간을 겹침 없이 합산",
+      "tagline": "경력 기간을 겹침 없이 합산하고 타임라인 확인",
       "title": "재직 기간 계산기",
       "shortTitle": "재직 기간",
-      "description": "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율·제외 기간을 반영해 년·월·일과 인정 일수를 계산하세요.",
+      "description": "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율·제외 기간을 반영해 년·월·일과 인정 일수를 계산하세요. 재직·공백·겹침·제외 수평 미니 타임라인과 행별 국·영문 이력서 단축 복사를 지원합니다.",
       "eyebrow": "경력 기간",
       "highlights": [
         "최대 20개 경력 합산",
-        "인정 비율·제외 기간",
-        "이력서·Resume·TSV 복사",
-        "퇴직금·연차 계산기로 바로 연결"
+        "수평 미니 타임라인",
+        "행별 국·영문 단축 복사",
+        "퇴직금·연차 계산기 연결"
       ],
       "synonyms": ["재직 기간", "근속 기간", "경력 합산", "경력 계산기", "근속 계산기", "tenure", "tenure calculator", "work history", "career total"]
     },
@@ -520,26 +520,26 @@
       "tagline": "형식을 유지한 채 목표 용량에 맞추기",
       "title": "문서 용량 줄이기",
       "shortTitle": "문서 압축",
-      "description": "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞춥니다. PPTX·XLSX·PDF는 파일 속성 비우기를 선택할 수 있습니다.",
+      "description": "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞춥니다. PPTX·XLSX·PDF의 감지된 문서 속성 이름만 1줄로 요약하며, PPTX·XLSX에서는 회사·관리자·총 편집 시간(docProps/app.xml) 비우기도 선택할 수 있습니다.",
       "eyebrow": "문서 압축",
       "highlights": [
-        "형식 유지 압축",
-        "삽입 그림 재압축",
-        "목표 용량 프리셋",
-        "브라우저 내 처리"
+        "형식 유지·삽입 그림 재압축",
+        "감지된 속성 이름 1줄 요약",
+        "회사·관리자·편집 시간 선택 비우기",
+        "목표 용량 프리셋·자가검증"
       ],
       "synonyms": ["문서 압축", "용량 줄이기", "pdf 압축", "pptx 압축", "xlsx 압축", "hwpx 압축", "compress document", "reduce size"]
     },
     "market-calendar": {
-      "tagline": "휴장일과 거래 시간을 한눈에",
+      "tagline": "휴장일·거래 시간과 D-n 요약을 한눈에",
       "title": "주식시장 거래 달력",
       "shortTitle": "주식시장 거래 달력",
-      "description": "KRX·NXT·NYSE·Nasdaq의 휴장일과 거래 시간을 확인하고, 월 달력과 연간 휴장·조기폐장 표를 보고 .ics 일정 파일로 내려받으세요. 미국 시장은 한국 시간도 함께 보여줍니다.",
+      "description": "KRX·NXT·NYSE·Nasdaq의 휴장일·조기폐장과 거래 시간을 확인하고, 다가오는 요약 첫 줄 D-n(D-Day) 배지와 30일 내 한국 시간(KST) 정규장 시작 시각 변경 예고, 월 달력·연간 표와 .ics 일정 내려받기를 이용하세요.",
       "eyebrow": "휴장일 · 거래시간",
       "highlights": [
-        "휴장일·조기폐장",
-        "개장·마감 시간",
-        "미국 시장 한국 시간",
+        "휴장일·조기폐장·D-n 배지",
+        "30일 내 한국 시간 변경 예고",
+        "미국 시장 한국 시간(KST)",
         "연간 표·.ics 내려받기"
       ],
       "synonyms": ["증시", "휴장일", "krx", "nxt", "nyse", "nasdaq", "stock", "market", "calendar", "market holidays", "stock exchange calendar"]

@@ -1,6 +1,34 @@
 {
   "entries": [
     {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "PDF Page Editor: file bookmarks, A4 page fitting and bottom number cover",
+      "summary": "Added automatic first-page file bookmarks when merging two or more PDFs, open-bookmarks-pane view, inline title editing (with a notice that detailed source bookmarks are not carried over), and proportional centered A4 fitting for non-standard pages only (keep landscape A4 or fit portrait, with a flattening notice). Continue in one click to add full page numbers and cover existing bottom page numbers in white (% or pt, with mandatory first, middle and last page preview confirmation).",
+      "toolPath": "/tools/pdf-editor"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "Image Editor: Split tab for margin detection, grids and vertical slicing",
+      "summary": "Added a fifth Split tab supporting auto-detected margins, even grids and vertical height slicing for long detail pages (0px default overlap and A4 portrait ratio preset). Exclude unwanted pieces, download a single file for 1 piece or a ZIP for 2 or more, or send pieces straight to Image to PDF.",
+      "toolPath": "/tools/image-studio"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "Timezone, Tenure Calculator and Stock Market Calendar planning updates",
+      "summary": "Added balanced biweekly rotation (Week A/Week B) recommendations when regular hours do not overlap plus English one-line copy in the Time Zone Calculator, a read-only horizontal mini timeline (employed, gap, overlap and excluded ranges) and per-row short resume copy in the Tenure Calculator, and a D-n (D-Day) badge on the next upcoming event with a 30-day Korea-time (KST) regular-session shift notice in the Stock Market Calendar.",
+      "toolPath": "/tools/timezone-calculator"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "Document Redactor separator checks and Document Compressor property options",
+      "summary": "Document Redactor now recognizes single-space and en-dash (–) separators in resident, foreigner and business registration numbers when checksum validation passes (tilde ~ excluded). Document Compressor summarizes detected property names in PPTX, XLSX and PDF on one line without exposing values, and adds an opt-in checkbox to clear Company, Manager and total editing time (docProps/app.xml) in PPTX and XLSX.",
+      "toolPath": "/tools/document-compressor"
+    },
+    {
       "date": "2026-12-30",
       "category": "feature",
       "title": "Excel Compare: paste two lists and save highlighted cells",

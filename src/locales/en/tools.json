@@ -182,18 +182,18 @@
       "synonyms": ["excel", "xls", "xlsx", "vlookup", "xlookup", "lookup", "lookup and fill", "join spreadsheets", "fill columns"]
     },
     "pdf-editor": {
-      "tagline": "Organize PDF pages, add numbers and stamps",
+      "tagline": "File bookmarks, A4 page fitting and full numbering",
       "title": "Edit PDF Pages",
       "shortTitle": "PDF Editor",
-      "description": "Merge, split, extract, and rotate PDF pages, then add page numbers, watermarks, or stamps.",
+      "description": "Merge PDFs with automatic first-page file bookmarks, open-bookmarks-pane view, inline title editing and proportional A4 fitting for non-standard pages, then continue in one click to add page numbers and cover old bottom numbers in white.",
       "eyebrow": "PDF PAGES & FINISHING",
       "highlights": [
-        "Checkbox & continuous ranges",
-        "Page numbers and watermarks",
-        "Rotate & reorder",
-        "Headers & stamps"
+        "First-page file bookmarks",
+        "Non-standard page A4 fit",
+        "Bottom cover & page numbers",
+        "Split, rotate, watermarks & stamps"
       ],
-      "synonyms": ["pdf", "stamp", "watermark"]
+      "synonyms": ["pdf", "bookmarks", "page numbers", "stamp", "watermark"]
     },
     "pre-send-check": {
       "tagline": "Catch leftover names, dates and hidden info before sending",
@@ -295,18 +295,18 @@
       "synonyms": ["mp3 cutter", "mp3", "music cutter"]
     },
     "image-studio": {
-      "tagline": "Resize, mosaic and draw on images",
+      "tagline": "Resize, mosaic, draw and split images",
       "title": "Image Editor",
       "shortTitle": "Image Editor",
-      "description": "A versatile image editor providing image resizing, cropping, mosaic, filtering, and free-hand drawing features.",
+      "description": "Crop, resize, mosaic, filter and draw on images, batch-resize, build collages and GIFs, or split images by auto-detected margins, even grids and vertical detail-page height (0px default overlap, A4 portrait preset, Image to PDF handoff).",
       "eyebrow": "IMAGE EDITING",
       "highlights": [
         "Region mosaic & blur",
         "Image & drawing editor",
         "Image & canvas resize",
-        "Exact export size",
+        "Margin, grid & height split",
         "Shape & sticker layers",
-        "Collages & GIFs"
+        "Collages, GIFs & ZIP"
       ],
       "synonyms": ["png", "jpg", "image resizer", "pixelate", "mosaic", "resize", "blur", "face mosaic", "photo editor"]
     },
@@ -380,30 +380,30 @@
       "synonyms": ["work calculator", "annual leave", "pto", "public holiday", "business days", "working days", "probation", "vacation"]
     },
     "timezone-calculator": {
-      "tagline": "Compare city times and plan meetings",
+      "tagline": "Compare city times and biweekly meeting options",
       "title": "World Map Timezone Converter",
       "shortTitle": "Timezone Converter",
-      "description": "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving, working-hour overlap and second-best meeting slots, then choose meeting length, copy one-line times or download an .ics file.",
+      "description": "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving, working-hour overlap and second-best slots, with balanced biweekly rotation (Week A/Week B) when hours do not overlap, English one-line copy and .ics export.",
       "eyebrow": "GLOBAL COLLABORATION",
       "highlights": [
         "44 map pins · 108 cities (+UTC)",
-        "Daylight saving time",
-        "Working-hour overlap · second-best",
-        "Meeting length · one-line copy · .ics"
+        "Daylight saving & overlap",
+        "Biweekly rotation (Week A/B)",
+        "One-line copy & .ics"
       ],
       "synonyms": ["timezone calculator", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
     },
     "tenure-calculator": {
-      "tagline": "Combine career periods without double counting",
+      "tagline": "Combine career periods with a mini timeline",
       "title": "Tenure Calculator",
       "shortTitle": "Tenure",
-      "description": "Combine career periods without double counting, apply recognition rates and excluded periods, and get total tenure in years, months and days.",
+      "description": "Combine career periods without double counting, apply recognition rates and excluded periods, inspect employed, gap, overlap and excluded ranges on a horizontal mini timeline, and copy per-row short resume lines.",
       "eyebrow": "CAREER PERIODS",
       "highlights": [
         "Combine up to 20 rows",
-        "Recognition rates & exclusions",
-        "Resume & TSV copy",
-        "Continue to severance & leave calculators"
+        "Horizontal mini timeline",
+        "Per-row short resume copy",
+        "Severance & leave handoff"
       ],
       "synonyms": ["tenure", "tenure calculator", "work history", "career total", "service period", "employment period"]
     },
@@ -510,26 +510,26 @@
       "tagline": "Reach a target size while keeping the file format",
       "title": "Reduce Document Size",
       "shortTitle": "Document Compressor",
-      "description": "Recompress images in DOCX, PPTX, XLSX, HWPX and PDF files while keeping their formats to reach a target size. For PPTX, XLSX and PDF, you can optionally clear file properties.",
+      "description": "Recompress images in DOCX, PPTX, XLSX, HWPX and PDF files while keeping their formats to reach a target size. Summarizes detected property names in PPTX, XLSX and PDF without showing values, with opt-in clearing of Company, Manager and total editing time (docProps/app.xml) in PPTX and XLSX.",
       "eyebrow": "DOCUMENT COMPRESSOR",
       "highlights": [
-        "Keep the file format",
-        "Recompress images",
-        "Target size presets",
-        "Local browser processing"
+        "Format-preserving recompression",
+        "Detected property-name summary",
+        "Opt-in Company & editing-time clear",
+        "Target presets & verification"
       ],
       "synonyms": ["document compressor", "reduce document size", "compress pdf", "compress pptx", "compress xlsx", "compress hwpx", "document size"]
     },
     "market-calendar": {
-      "tagline": "Check market holidays and trading hours",
+      "tagline": "Check market holidays, trading hours and D-n countdowns",
       "title": "Stock market calendar",
       "shortTitle": "Stock market calendar",
-      "description": "Check holidays and trading hours for KRX, NXT, NYSE and Nasdaq, view the monthly calendar and annual closure and early-close table, and download an .ics calendar. U.S. sessions are also shown in Korea time.",
+      "description": "Check holidays, early closes and trading hours for KRX, NXT, NYSE and Nasdaq, see a D-n (D-Day) badge on the next upcoming event and a 30-day advance notice for Korea-time (KST) regular-session start changes, and download an .ics calendar.",
       "eyebrow": "Market holidays · Trading hours",
       "highlights": [
-        "Holidays & early closes",
-        "Opening and closing times",
-        "U.S. hours in Korea time",
+        "Holidays, early closes & D-n badge",
+        "30-day Korea-time shift notice",
+        "U.S. hours in Korea time (KST)",
         "Annual table & .ics download"
       ],
       "synonyms": ["krx", "nxt", "nyse", "nasdaq", "stock", "market", "calendar", "market holidays", "stock exchange calendar"]
