@@ -1433,6 +1433,7 @@
       "average": "Average",
       "count": "Count",
       "summaryExcludedNotice": "{{count}} numeric cell(s) stored as text were excluded from the total, matching Excel SUMIFS rules",
+      "summarySelectionRequired": "Select a group column, a value column, and at least one metric to create the summary sheet.",
       "vbaTitle": "Folder merge VBA snippet (reference)",
       "vbaNoMacro": "Excel files created by this tool do not contain macros.",
       "vbaSecurityNotice": "Macros (VBA) from external sources can trigger security warnings; use them only in files you trust.",

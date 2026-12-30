@@ -28,9 +28,9 @@ export interface SummaryBuildResult {
   worksheet: ExcelJS.Worksheet;
   textNumericExcludedCount: number;
   summaryRowCount: number;
+  mergedGroupCellDetected: boolean;
 }
 
-const NUMERIC_TEXT_PATTERN = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?$/u;
 type MetricKey = "sum" | "average" | "count";
 
 interface DataRow {
@@ -43,6 +43,9 @@ interface GroupRecord {
   keys: string[];
   rowIndexes: number[];
 }
+
+const NUMERIC_TEXT_PATTERN = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?$/u;
+const NUMERIC_LIKE_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 function scalarFromValue(value: unknown): SummaryScalar {
   if (value === null || value === undefined) return null;
@@ -60,7 +63,12 @@ function scalarFromValue(value: unknown): SummaryScalar {
   return String(value);
 }
 
+function isMergeSlaveCell(cell: ExcelJS.Cell): boolean {
+  return cell.type === ExcelJS.ValueType.Merge || (cell.isMerged && cell !== cell.master);
+}
+
 function readCellScalar(cell: ExcelJS.Cell): SummaryScalar {
+  if (isMergeSlaveCell(cell)) return null;
   return scalarFromValue(cell.value);
 }
 
@@ -70,12 +78,12 @@ function scalarText(value: SummaryScalar): string {
   return String(value);
 }
 
-function scalarKey(value: SummaryScalar): string {
-  if (value === null) return "";
+function groupKeyForScalar(value: SummaryScalar): string {
+  if (value === null || value === "") return "blank";
   if (value instanceof Date) return `date:${value.getTime()}`;
-  if (typeof value === "number") return `number:${value}`;
+  if (typeof value === "number") return `number:${Object.is(value, -0) ? 0 : value}`;
   if (typeof value === "boolean") return `boolean:${value}`;
-  return `string:${value}`;
+  return `string:${value.toLowerCase()}`;
 }
 
 function isNumericText(value: SummaryScalar): boolean {
@@ -84,12 +92,28 @@ function isNumericText(value: SummaryScalar): boolean {
   return text.length > 0 && NUMERIC_TEXT_PATTERN.test(text);
 }
 
+function isNumericLikeString(value: SummaryScalar): boolean {
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  return text.length > 0 && NUMERIC_LIKE_PATTERN.test(text) && Number.isFinite(Number(text));
+}
+
 function isNumericValue(value: SummaryScalar): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isEmptyScalar(value: SummaryScalar): boolean {
-  return value === null || (typeof value === "string" && value.trim() === "");
+function isEmptyGroupScalar(value: SummaryScalar): boolean {
+  return value === null || value === "";
+}
+
+function needsLiteralCriteria(value: string): boolean {
+  return /[*?~]/.test(value) || /^[=<>]/.test(value);
+}
+
+function criteriaLiteral(value: string): string {
+  const escaped = value.replace(/~/g, "~~").replace(/\*/g, "~*").replace(/\?/g, "~?");
+  const prefixed = /^[=<>]/.test(escaped) ? `=${escaped}` : escaped;
+  return `"${prefixed.replace(/"/g, '""')}"`;
 }
 
 function metricLabel(metric: MetricKey, localize: (ko: string, en: string) => string): string {
@@ -104,6 +128,12 @@ function enabledMetrics(metrics: SummaryMetrics): MetricKey[] {
   if (metrics.average) list.push("average");
   if (metrics.count) list.push("count");
   return list;
+}
+
+export function hasValidSummarySelection(options: Pick<SummarySheetOptions, "groupColumns" | "valueColumns" | "metrics">): boolean {
+  return options.groupColumns.length > 0
+    && options.valueColumns.length > 0
+    && Object.values(options.metrics).some(Boolean);
 }
 
 export function buildSummaryWorksheet(
@@ -123,7 +153,7 @@ export function buildSummaryWorksheet(
   for (let row = rowCount; row >= 2; row -= 1) {
     let hasValue = false;
     for (let column = 1; column <= columnCount; column += 1) {
-      if (!isEmptyScalar(readCellScalar(dataSheet.getCell(row, column)))) { hasValue = true; break; }
+      if (!isEmptyGroupScalar(readCellScalar(dataSheet.getCell(row, column)))) { hasValue = true; break; }
     }
     if (hasValue) { lastDataRow = row; break; }
   }
@@ -148,15 +178,45 @@ export function buildSummaryWorksheet(
   }
 
   const groupColumnNumbers = groupColumns.map((name) => headerColumn.get(name)!);
+  let mergedGroupCellDetected = false;
+  for (const columnNumber of groupColumnNumbers) {
+    for (let row = 2; row <= lastDataRow; row += 1) {
+      if (isMergeSlaveCell(dataSheet.getCell(row, columnNumber))) {
+        mergedGroupCellDetected = true;
+        break;
+      }
+    }
+    if (mergedGroupCellDetected) break;
+  }
+
+  const colHasNumericString = new Map<number, boolean>();
+  const colHasNumber = new Map<number, boolean>();
+  const colHasBoolean = new Map<number, boolean>();
+  for (const columnNumber of groupColumnNumbers) {
+    let hasNumericString = false;
+    let hasNumber = false;
+    let hasBoolean = false;
+    for (const row of rows) {
+      const value = row.cells[columnNumber - 1] ?? null;
+      if (isNumericLikeString(value)) hasNumericString = true;
+      else if (typeof value === "number" && Number.isFinite(value)) hasNumber = true;
+      else if (typeof value === "boolean") hasBoolean = true;
+    }
+    colHasNumericString.set(columnNumber, hasNumericString);
+    colHasNumber.set(columnNumber, hasNumber);
+    colHasBoolean.set(columnNumber, hasBoolean);
+  }
+
   const groups: GroupRecord[] = [];
   const groupLookup = new Map<string, GroupRecord>();
   for (const row of rows) {
-    const keys = groupColumnNumbers.map((columnNumber) => scalarKey(row.cells[columnNumber - 1] ?? null));
+    const values = groupColumnNumbers.map((columnNumber) => row.cells[columnNumber - 1] ?? null);
+    const keys = values.map((value) => groupKeyForScalar(value));
     const combined = keys.join("\u001f");
     let group = groupLookup.get(combined);
     if (!group) {
       group = {
-        values: groupColumnNumbers.map((columnNumber) => row.cells[columnNumber - 1] ?? null),
+        values,
         keys,
         rowIndexes: [],
       };
@@ -193,12 +253,46 @@ export function buildSummaryWorksheet(
     groups.forEach((group, groupIndex) => {
       const summaryRow = groupIndex + 2;
       group.values.forEach((value, index) => {
-        worksheet.getCell(summaryRow, index + 1).value = value;
+        const cell = worksheet.getCell(summaryRow, index + 1);
+        if (isEmptyGroupScalar(value)) {
+          cell.value = options.localize("(빈칸)", "(Blank)");
+        } else {
+          cell.value = value;
+          if (typeof value === "string") cell.numFmt = "@";
+        }
       });
-      const criteria = groupLetters.map((letter) => `$${letter}${summaryRow}`);
-      const criteriaPairs: string[] = [];
+      const generalCriteriaArgs = group.values.map((value, index) => {
+        if (isEmptyGroupScalar(value)) return "\"=\"";
+        if (typeof value === "string" && needsLiteralCriteria(value)) return criteriaLiteral(value);
+        return `$${groupLetters[index]}${summaryRow}`;
+      });
+      const criteriaPairs = groupRanges.flatMap((range, index) => [range, generalCriteriaArgs[index]]);
+      const condTerms: string[] = [];
       groupRanges.forEach((range, index) => {
-        criteriaPairs.push(range, criteria[index]);
+        const value = group.values[index];
+        const cellRef = `$${groupLetters[index]}${summaryRow}`;
+        if (isEmptyGroupScalar(value)) {
+          condTerms.push(`--(${range}="")`);
+        } else if (typeof value === "string") {
+          condTerms.push(`--(${range}=${cellRef})`, `--ISTEXT(${range})`);
+        } else if (typeof value === "number") {
+          condTerms.push(`--(${range}=${cellRef})`, `--ISNUMBER(${range})`);
+        } else if (typeof value === "boolean") {
+          condTerms.push(`--(${range}=${cellRef})`, `--ISLOGICAL(${range})`);
+        } else {
+          condTerms.push(`--(${range}=${cellRef})`, `--ISNUMBER(${range})`);
+        }
+      });
+      const needsExactType = group.values.some((value, index) => {
+        const columnNumber = groupColumnNumbers[index];
+        if (isNumericLikeString(value)) return true;
+        if (typeof value === "number") {
+          return Boolean(colHasNumericString.get(columnNumber) || colHasBoolean.get(columnNumber));
+        }
+        if (typeof value === "boolean") {
+          return Boolean(colHasNumber.get(columnNumber) || colHasNumericString.get(columnNumber));
+        }
+        return false;
       });
 
       let summaryColumn = groupColumns.length + 1;
@@ -211,14 +305,26 @@ export function buildSummaryWorksheet(
             const value = rows[rowNumber - 2]?.cells[valueColumnNumber - 1] ?? null;
             if (isNumericValue(value)) numericValues.push(value);
           }
+          const numericSum = numericValues.reduce((total, value) => total + value, 0);
           let result: number;
           let formula: string;
-          if (metric === "sum") {
-            result = numericValues.reduce((total, value) => total + value, 0);
+          if (needsExactType) {
+            if (metric === "sum") {
+              result = numericSum;
+              formula = `SUMPRODUCT(${[...condTerms, valueRange].join(",")})`;
+            } else if (metric === "average") {
+              result = numericValues.length ? numericSum / numericValues.length : 0;
+              formula = `IFERROR(SUMPRODUCT(${[...condTerms, valueRange].join(",")})/SUMPRODUCT(${[...condTerms, `--ISNUMBER(${valueRange})`].join(",")}),0)`;
+            } else {
+              result = group.rowIndexes.length;
+              formula = `SUMPRODUCT(${condTerms.join(",")})`;
+            }
+          } else if (metric === "sum") {
+            result = numericSum;
             formula = `SUMIFS(${[valueRange, ...criteriaPairs].join(",")})`;
           } else if (metric === "average") {
-            result = numericValues.length ? numericValues.reduce((total, value) => total + value, 0) / numericValues.length : 0;
-            formula = `AVERAGEIFS(${[valueRange, ...criteriaPairs].join(",")})`;
+            result = numericValues.length ? numericSum / numericValues.length : 0;
+            formula = `IFERROR(AVERAGEIFS(${[valueRange, ...criteriaPairs].join(",")}),0)`;
           } else {
             result = group.rowIndexes.length;
             formula = `COUNTIFS(${criteriaPairs.join(",")})`;
@@ -240,10 +346,18 @@ export function buildSummaryWorksheet(
       `${textNumericExcludedCount} numeric cell(s) stored as text were excluded from the total, matching Excel SUMIFS rules.`,
     );
   }
+  if (mergedGroupCellDetected) {
+    lastSummaryRow += 2;
+    worksheet.getCell(lastSummaryRow, 1).value = options.localize(
+      "기준 열의 병합된 셀은 Excel SUMIFS 규칙에 따라 첫 행에만 값이 있고 아래 병합 칸은 빈칸으로 집계됩니다",
+      "In merged cells of a group column, only the first row holds the value and lower merged cells are grouped as blank, matching Excel SUMIFS rules.",
+    );
+  }
 
   return {
     worksheet,
     textNumericExcludedCount,
     summaryRowCount: lastSummaryRow,
+    mergedGroupCellDetected,
   };
 }

@@ -1426,6 +1426,7 @@
       "average": "평균",
       "count": "건수",
       "summaryExcludedNotice": "문자 형식으로 저장된 숫자 {{count}}칸은 Excel SUMIFS 규칙과 동일하게 합계에서 제외되었습니다",
+      "summarySelectionRequired": "기준 열·집계 열·집계 지표를 모두 선택해야 요약 시트가 만들어집니다.",
       "vbaTitle": "실무용 폴더 취합 VBA 스니펫 (참고)",
       "vbaNoMacro": "이 도구가 만드는 엑셀 파일에는 매크로가 포함되지 않습니다.",
       "vbaSecurityNotice": "외부에서 받은 매크로(VBA)는 실행 시 보안 경고가 표시될 수 있으며, 신뢰할 수 있는 파일에서만 사용하세요.",

@@ -5,12 +5,14 @@ import ExcelJS from "exceljs";
 
 import {
   buildUnionSchema,
+  extractHeaderLabels,
   mergeVerticalHeaderSheets,
   normalizeHeaderName,
   selectUnionColumns,
+  sheetPreviewRows,
   suggestHeaderRow,
 } from "../../src/features/excel-merger/smartVerticalMerge.ts";
-import { buildSummaryWorksheet } from "../../src/features/excel-merger/summarySheetBuilder.ts";
+import { buildSummaryWorksheet, hasValidSummarySelection } from "../../src/features/excel-merger/summarySheetBuilder.ts";
 import { VBA_SNIPPET } from "../../src/features/excel-merger/vbaSnippet.ts";
 
 function makeWorkbook(sheetName: string, rows: Array<Array<string | number>>) {
@@ -168,4 +170,409 @@ test("static VBA snippet exposes the editable constants for header rows and sour
   assert.ok(VBA_SNIPPET.includes("Const HEADER_ROWS As Long = 1"));
   assert.ok(VBA_SNIPPET.includes("Const ADD_SOURCE_COLUMN As Boolean = False"));
   assert.ok(VBA_SNIPPET.includes("extraColumns = IIf(ADD_SOURCE_COLUMN, 2, 0)"));
+});
+
+function smartOptions(overrides: Partial<Parameters<typeof mergeVerticalHeaderSheets>[2]> = {}) {
+  return {
+    trimEmptyEdges: true,
+    includeSourceFile: false,
+    includeSourceSheet: false,
+    selectedColumns: undefined,
+    sourceFileHeader: "출처_파일명",
+    sourceSheetHeader: "출처_시트명",
+    dataSheetName: "병합 결과",
+    warnings: new Set<string>(),
+    localize: (ko: string) => ko,
+    ...overrides,
+  };
+}
+
+test("smart vertical merge skips merged slave values and transfers data-area merges", () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Merged");
+  sheet.addRow(["품목", "금액", "메모1", "메모2"]);
+  sheet.addRow(["사과", 100, "가로", null]);
+  sheet.addRow(["배", null, null, null]);
+  sheet.addRow(["포도", 70, null, null]);
+  sheet.mergeCells("B2:B3");
+  sheet.mergeCells("C2:D2");
+  const warnings = new Set<string>();
+  const output = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [{
+    fileIndex: 0,
+    fileName: "a.xlsx",
+    sheetName: "Merged",
+    worksheet: sheet,
+    headerRow: 1,
+    retention: { formulas: true, formatting: true },
+  }], smartOptions({ includeSourceFile: true, warnings }));
+
+  assert.deepEqual(output.headers, ["출처_파일명", "품목", "금액", "메모1", "메모2"]);
+  assert.equal(output.worksheet.getCell(2, 3).value, 100);
+  assert.equal(output.worksheet.getCell(4, 3).value, 70);
+  assert.equal(output.worksheet.getCell(3, 3).type, ExcelJS.ValueType.Merge);
+  const total = [2, 3, 4].reduce((sum, row) => {
+    const cell = output.worksheet.getCell(row, 3);
+    if (cell.type === ExcelJS.ValueType.Merge) return sum;
+    return sum + (Number(cell.value) || 0);
+  }, 0);
+  assert.equal(total, 170);
+  assert.ok(output.worksheet.model.merges.includes("C2:C3"));
+  assert.ok(output.worksheet.model.merges.includes("D2:E2"));
+
+  const plainWorkbook = new ExcelJS.Workbook();
+  const plainSheet = plainWorkbook.addWorksheet("Merged");
+  plainSheet.addRow(["품목", "금액"]);
+  plainSheet.addRow(["사과", 100]);
+  plainSheet.addRow(["배", null]);
+  plainSheet.mergeCells("B2:B3");
+  const plain = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [{
+    fileIndex: 0,
+    fileName: "b.xlsx",
+    sheetName: "Merged",
+    worksheet: plainSheet,
+    headerRow: 1,
+    retention: { formulas: true, formatting: false },
+  }], smartOptions());
+  assert.equal(plain.worksheet.getCell(3, 2).value, null);
+  assert.equal(plain.worksheet.model.merges.length, 0);
+});
+
+test("smart vertical merge translates formulas using the source-to-output column map", () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Data");
+  sheet.addRow(["품목", "단가", "수량", "금액"]);
+  sheet.addRow(["사과", 100, 2, { formula: "B2*C2", result: 200 }]);
+  const output = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [{
+    fileIndex: 0,
+    fileName: "a.xlsx",
+    sheetName: "Data",
+    worksheet: sheet,
+    headerRow: 1,
+    retention: { formulas: true, formatting: true },
+  }], smartOptions({ includeSourceFile: true }));
+  assert.deepEqual(output.headers, ["출처_파일명", "품목", "단가", "수량", "금액"]);
+  const cell = output.worksheet.getCell(2, 5).value as ExcelJS.CellFormulaValue;
+  assert.equal(cell.formula, "C2*D2");
+  assert.equal(cell.result, 200);
+  assert.equal(output.flattenedFormulaCount, 0);
+});
+
+test("smart vertical merge translates lowercase cell references", () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Data");
+  sheet.addRow(["품목", "단가", "수량", "금액"]);
+  sheet.addRow(["사과", 100, 2, { formula: "b2*c2", result: 200 }]);
+  const output = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [{
+    fileIndex: 0,
+    fileName: "a.xlsx",
+    sheetName: "Data",
+    worksheet: sheet,
+    headerRow: 1,
+    retention: { formulas: true, formatting: true },
+  }], smartOptions({ includeSourceFile: true }));
+  const cell = output.worksheet.getCell(2, 5).value as ExcelJS.CellFormulaValue;
+  assert.equal(cell.formula, "C2*D2");
+  assert.equal(cell.result, 200);
+});
+
+test("smart vertical merge maps reordered file columns, keeps string literals, and warns for excluded sheets", () => {
+  const first = makeWorkbook("First", [
+    ["품목", "단가", "수량", "금액"],
+    ["사과", 100, 2, { formula: 'IF(A2="B2",B2*C2,Other!B2)', result: 200 }],
+  ]);
+  const second = makeWorkbook("Second", [
+    ["수량", "품목", "단가", "금액"],
+    [2, "배", 50, { formula: 'IF(A2="B2",C2*A2,Other!B2)', result: 100 }],
+  ]);
+  const warnings = new Set<string>();
+  const output = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [
+    { fileIndex: 0, fileName: "first.xlsx", sheetName: "First", worksheet: first.sheet, headerRow: 1, retention: { formulas: true, formatting: true } },
+    { fileIndex: 1, fileName: "second.xlsx", sheetName: "Second", worksheet: second.sheet, headerRow: 1, retention: { formulas: true, formatting: true } },
+  ], smartOptions({ warnings }));
+
+  const firstFormula = output.worksheet.getCell(2, 4).value as ExcelJS.CellFormulaValue;
+  assert.equal(firstFormula.formula, 'IF(A2="B2",B2*C2,Other!B2)');
+  const secondFormula = output.worksheet.getCell(3, 4).value as ExcelJS.CellFormulaValue;
+  assert.equal(secondFormula.formula, 'IF(C3="B2",B3*C3,Other!B2)');
+  assert.equal(secondFormula.result, 100);
+  assert.ok(Array.from(warnings).some((warning) => warning.includes("Other")));
+});
+
+test("smart vertical merge flattens formulas when referenced columns are excluded or ranges become non-contiguous", () => {
+  const excludedSheet = makeWorkbook("Data", [
+    ["품목", "단가", "수량", "금액"],
+    ["사과", 100, 2, { formula: "B2*C2", result: 200 }],
+  ]);
+  const excludedWarnings = new Set<string>();
+  const excluded = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [{
+    fileIndex: 0,
+    fileName: "a.xlsx",
+    sheetName: "Data",
+    worksheet: excludedSheet.sheet,
+    headerRow: 1,
+    retention: { formulas: true, formatting: true },
+  }], smartOptions({ selectedColumns: ["품목#1", "금액#1"], warnings: excludedWarnings }));
+  assert.equal(excluded.flattenedFormulaCount, 1);
+  assert.equal(excluded.worksheet.getCell(2, 2).value, 200);
+  assert.notEqual(excluded.worksheet.getCell(2, 2).type, ExcelJS.ValueType.Formula);
+  assert.ok(Array.from(excludedWarnings).some((warning) => warning.includes("수식 1칸")));
+
+  const first = makeWorkbook("First", [
+    ["품목", "단가", "수량", "합계"],
+    ["사과", 100, 2, { formula: "SUM(B2:C2)", result: 200 }],
+  ]);
+  const second = makeWorkbook("Second", [
+    ["품목", "수량", "단가", "합계"],
+    ["배", 3, 50, { formula: "SUM(B2:C2)", result: 150 }],
+  ]);
+  const reorderedWarnings = new Set<string>();
+  const reordered = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [
+    { fileIndex: 0, fileName: "first.xlsx", sheetName: "First", worksheet: first.sheet, headerRow: 1, retention: { formulas: true, formatting: true } },
+    { fileIndex: 1, fileName: "second.xlsx", sheetName: "Second", worksheet: second.sheet, headerRow: 1, retention: { formulas: true, formatting: true } },
+  ], smartOptions({ warnings: reorderedWarnings }));
+  const kept = reordered.worksheet.getCell(2, 4).value as ExcelJS.CellFormulaValue;
+  assert.equal(kept.formula, "SUM(B2:C2)");
+  assert.equal(kept.result, 200);
+  assert.equal(reordered.worksheet.getCell(3, 4).value, 150);
+  assert.notEqual(reordered.worksheet.getCell(3, 4).type, ExcelJS.ValueType.Formula);
+  assert.equal(reordered.flattenedFormulaCount, 1);
+  assert.ok(Array.from(reorderedWarnings).some((warning) => warning.includes("수식 1칸")));
+});
+
+test("summary groups merged group-column slaves as blank and reports the merged-cell notice", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["구분", "금액"],
+    ["영업", 100],
+    [null, 50],
+    [null, 30],
+  ]);
+  sheet.mergeCells("A2:A4");
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: true },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  assert.equal(built.mergedGroupCellDetected, true);
+  assert.equal(built.worksheet.getCell(2, 1).text, "영업");
+  assert.equal(built.worksheet.getCell(3, 1).text, "(빈칸)");
+  const salesSum = built.worksheet.getCell(2, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(salesSum.result, 100);
+  assert.match(salesSum.formula, /SUMIFS\(/);
+  const blankSum = built.worksheet.getCell(3, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(blankSum.result, 80);
+  assert.ok(blankSum.formula.includes(',"=")'));
+  const salesCount = built.worksheet.getCell(2, 3).value as ExcelJS.CellFormulaValue;
+  assert.equal(salesCount.result, 1);
+  const blankCount = built.worksheet.getCell(3, 3).value as ExcelJS.CellFormulaValue;
+  assert.equal(blankCount.result, 2);
+  assert.equal(built.worksheet.getCell(5, 1).text, "기준 열의 병합된 셀은 Excel SUMIFS 규칙에 따라 첫 행에만 값이 있고 아래 병합 칸은 빈칸으로 집계됩니다");
+});
+
+test("summary treats only null and empty string as blank and groups strings case-insensitively", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["구분", "금액"],
+    [null, 10],
+    ["", 20],
+    [" ", 30],
+    ["Sales", 100],
+    ["sales", 50],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: true },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  assert.equal(built.worksheet.getCell(2, 1).text, "(빈칸)");
+  const blankSum = built.worksheet.getCell(2, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(blankSum.result, 30);
+  assert.ok(blankSum.formula.includes(',"=")'));
+  const blankCount = built.worksheet.getCell(2, 3).value as ExcelJS.CellFormulaValue;
+  assert.equal(blankCount.result, 2);
+  assert.equal(built.worksheet.getCell(3, 1).text, " ");
+  const spaceSum = built.worksheet.getCell(3, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(spaceSum.result, 30);
+  const salesRow = built.worksheet.getCell(4, 1).text === "Sales" ? 4 : 5;
+  assert.equal(built.worksheet.getCell(salesRow, 1).text, "Sales");
+  const salesSum = built.worksheet.getCell(salesRow, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(salesSum.result, 150);
+  const salesCount = built.worksheet.getCell(salesRow, 3).value as ExcelJS.CellFormulaValue;
+  assert.equal(salesCount.result, 2);
+  assert.equal(built.worksheet.getCell(salesRow + 1, 1).value, null);
+
+  const englishWorkbook = new ExcelJS.Workbook();
+  const englishSheet = englishWorkbook.addWorksheet("Data");
+  englishSheet.addRow(["Group", "Amount"]);
+  englishSheet.addRow([null, 10]);
+  const english = buildSummaryWorksheet(englishWorkbook, englishSheet, {
+    enabled: true,
+    groupColumns: ["Group"],
+    valueColumns: ["Amount"],
+    metrics: { sum: true, average: false, count: false },
+    useFormulas: true,
+    dataSheetName: englishSheet.name,
+    summarySheetName: "Summary",
+    localize: (_ko: string, en: string) => en,
+  });
+  assert.equal(english.worksheet.getCell(2, 1).text, "(Blank)");
+});
+
+test("summary escapes wildcard and operator-prefixed criteria literals", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["구분", "금액"],
+    ["A*", 100],
+    ["AB", 30],
+    ["A?B", 11],
+    ["A~B", 13],
+    ["=10", 12],
+    [">5", 14],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: false },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  const expected: Array<[string, string | undefined, number]> = [
+    ["A*", '"A~*"', 100],
+    ["AB", "$A3", 30],
+    ["A?B", '"A~?B"', 11],
+    ["A~B", '"A~~B"', 13],
+    ["=10", '"==10"', 12],
+    [">5", '"=>5"', 14],
+  ];
+  expected.forEach(([, criteria, result], index) => {
+    const cell = built.worksheet.getCell(index + 2, 2).value as ExcelJS.CellFormulaValue;
+    assert.equal(cell.result, result);
+    if (criteria) assert.ok(cell.formula.includes(criteria), `${cell.formula} should include ${criteria}`);
+  });
+});
+
+test("summary uses SUMPRODUCT type checks for numeric-like strings and numbers", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["코드", "금액"],
+    ["001", 100],
+    ["1", 50],
+    [1, 7],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["코드"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: true },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  assert.equal(built.worksheet.getCell(2, 1).value, "001");
+  assert.equal(built.worksheet.getCell(2, 1).numFmt, "@");
+  assert.equal(built.worksheet.getCell(3, 1).numFmt, "@");
+  const stringSum = built.worksheet.getCell(2, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(stringSum.result, 100);
+  assert.match(stringSum.formula, /^SUMPRODUCT\(/);
+  assert.ok(stringSum.formula.includes("--ISTEXT("));
+  const oneTextSum = built.worksheet.getCell(3, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(oneTextSum.result, 50);
+  assert.ok(oneTextSum.formula.includes("--ISTEXT("));
+  const numberSum = built.worksheet.getCell(4, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(numberSum.result, 7);
+  assert.match(numberSum.formula, /^SUMPRODUCT\(/);
+  assert.ok(numberSum.formula.includes("--ISNUMBER("));
+  assert.ok(!numberSum.formula.includes("--ISTEXT("));
+  const numberCount = built.worksheet.getCell(4, 3).value as ExcelJS.CellFormulaValue;
+  assert.equal(numberCount.result, 1);
+  assert.match(numberCount.formula, /^SUMPRODUCT\(/);
+});
+
+test("summary excludes comma-formatted numeric text but not hex-like strings", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["구분", "금액"],
+    ["A", "1,200"],
+    ["A", "0x10"],
+    ["A", 100],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: false },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  assert.equal(built.textNumericExcludedCount, 1);
+  const sumCell = built.worksheet.getCell(2, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(sumCell.result, 100);
+  assert.match(sumCell.formula, /^SUMIFS\(/);
+});
+
+test("summary average returns zero when a group has no numeric cells", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["구분", "금액"],
+    ["A", "abc"],
+    ["A", "200"],
+    ["B", 10],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: false, average: true, count: false },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  const zeroCell = built.worksheet.getCell(2, 2);
+  const zeroAverage = zeroCell.value as ExcelJS.CellFormulaValue;
+  assert.equal(zeroCell.result, 0);
+  assert.match(zeroAverage.formula, /^IFERROR\(AVERAGEIFS\(/);
+  assert.ok(zeroAverage.formula.endsWith(",0)"));
+  const numericAverage = built.worksheet.getCell(3, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(numericAverage.result, 10);
+  assert.equal(built.textNumericExcludedCount, 1);
+});
+
+test("header suggestion ignores merged title rows and prefers distinct multi-column header rows", () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Sheet");
+  sheet.getCell("A1").value = "2026년 매출 현황";
+  sheet.mergeCells("A1:C1");
+  sheet.getCell("A2").value = "품목";
+  sheet.getCell("B2").value = "단가";
+  sheet.getCell("C2").value = "수량";
+  sheet.getCell("A3").value = "사과";
+  sheet.getCell("B3").value = "100";
+  sheet.getCell("C3").value = "2";
+  const preview = sheetPreviewRows(sheet, 10);
+  assert.deepEqual(preview[0], ["2026년 매출 현황", "", ""]);
+  assert.deepEqual(preview[1], ["품목", "단가", "수량"]);
+  assert.deepEqual(extractHeaderLabels(sheet, 1, 3), ["2026년 매출 현황", "", ""]);
+  assert.equal(suggestHeaderRow(preview), 2);
+  assert.equal(suggestHeaderRow([
+    ["2026년 매출 현황", "2026년 매출 현황", "2026년 매출 현황"],
+    ["품목", "단가", "수량"],
+  ]), 2);
+});
+
+test("summary selection guard rejects empty group, value, or metric choices", () => {
+  assert.equal(hasValidSummarySelection({ groupColumns: [], valueColumns: ["금액"], metrics: { sum: true, average: false, count: false } }), false);
+  assert.equal(hasValidSummarySelection({ groupColumns: ["구분"], valueColumns: [], metrics: { sum: true, average: false, count: false } }), false);
+  assert.equal(hasValidSummarySelection({ groupColumns: ["구분"], valueColumns: ["금액"], metrics: { sum: false, average: false, count: false } }), false);
+  assert.equal(hasValidSummarySelection({ groupColumns: ["구분"], valueColumns: ["금액"], metrics: { sum: true, average: false, count: false } }), true);
 });
