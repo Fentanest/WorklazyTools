@@ -19,6 +19,7 @@ const tools = [
   tool("excel-merger", "#22a65a", "문서·스프레드시트", "엑셀 여러 파일·시트 합치기", "시트별 · 세로 · 가로 병합 · 수식·서식 보존", "Documents & spreadsheets", "Merge Excel Files & Sheets", "Merge files · sheets · rows · columns"),
   tool("excel-compare", "#22a65a", "스프레드시트 비교", "엑셀 파일 비교·대조", "위치 · 키 · 회계 대사 · 9개 시트 보고서", "Spreadsheet comparison", "Excel File Compare", "Values · formulas · keys · reconciliation"),
   tool("excel-cleaner", "#22a65a", "스프레드시트 정리", "엑셀 데이터 정리", "중복 제거 · 공백 정리 · 전화·사업자번호 · 31종", "Spreadsheet cleanup", "Excel Data Cleaner", "Duplicates · trim spaces · phone & IDs · 31 rules"),
+  tool("excel-lookup", "#22a65a", "스프레드시트 매칭", "엑셀 값 찾아 채우기", "VLOOKUP 없이 기준 열 매칭 · 중복 경고 · 수식 생성", "Spreadsheet lookup", "Excel Lookup & Fill", "No-code key matching · duplicate checks · formulas"),
   tool("table-extractor", "#22a65a", "스프레드시트", "표 엑셀 추출기", "HWPX·HWP·DOCX·DOC · 병합 셀 유지 · XLSX·CSV", "Spreadsheets", "Table to Excel", "HWPX · HWP · DOCX · DOC · merged cells · XLSX & CSV"),
   tool("document-compressor", "#0879d9", "문서·PDF", "문서 용량 줄이기", "형식 유지 · 삽입 그림 재압축 · 목표 용량", "Documents & PDF", "Reduce Document Size", "Keep format · recompress images · target size"),
   tool("document-generator", "#0879d9", "문서 자동 작성", "DOCX 문서 일괄 생성", "DOCX 양식 · Excel·CSV · 행별 문서", "Document automation", "Bulk DOCX Generator", "DOCX template · Excel & CSV · row documents"),

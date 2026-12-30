@@ -21,6 +21,7 @@ export const TOOL_GUIDE_KEYS = {
   "excel-merger": "excel",
   "excel-compare": "excelCompare",
   "excel-cleaner": "excelCleaner",
+  "excel-lookup": "excelLookup",
   "table-extractor": "tableExtractor",
   "document-generator": "documentGenerator",
   "pdf-editor": "pdfEditor.standard",

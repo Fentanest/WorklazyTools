@@ -36,7 +36,7 @@ async function mountPage(tool: string, overrides: Record<string, unknown> = {}, 
     if (id.includes("fileAccepts")) return { acceptsFile: () => true };
     if (id === "./client") return { createDocumentGeneratorClient: () => typeof overrides.clientFactory === "function" ? (overrides.clientFactory as Function)() : client };
     if (id === "./errors") return { GeneratorError: Error, generatorMessage: () => "Could not open file" };
-    if (id === "react-router-dom") return { useLocation: () => ({ pathname: dom.window.location.pathname, search: "" }) };
+    if (id === "react-router-dom") return { useLocation: () => ({ pathname: dom.window.location.pathname, search: "" }), Link: ({ to, children, ...props }: any) => React.createElement("a", { href: to, ...props }, children) };
     if (id.includes("i18n/languages")) return { stripLanguagePrefix: (value: string) => value.replace(/^\/(en|ko)/, "") };
     if (id.includes("i18n/routing")) return { useLocalizedPath: (value: string) => value };
     if (id.includes("AppShell")) return { useMemoryHandoff: () => ({ send() {} }) };

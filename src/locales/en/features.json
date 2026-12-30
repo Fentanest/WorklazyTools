@@ -1395,7 +1395,9 @@
       "cleanerInputNotice": "The merger input list will be cleared when you leave.",
       "cleanerFailed": "Could not open the cleaner. Download your result or try again.",
       "cleanerIsolated": "Download the result, then upload it to the cleaner."
-    }
+    },
+    "lookupCrossLink": "Need to fill values from another sheet?",
+    "lookupCrossLinkAction": "Match and fill with Excel Lookup & Fill →"
   },
   "audio": {
     "title": "Audio Studio",
@@ -3585,6 +3587,11 @@
       "parse": "Could not read the file. Check that it is a supported spreadsheet file.",
       "lookup": "Could not look up values. Check the file and column settings.",
       "export": "Could not save the result file."
+    },
+    "handoff": {
+      "sendToCleaner": "Send to Excel Cleaner",
+      "sendToCompare": "Compare before and after in Excel Compare",
+      "handoffFailed": "Could not send. Please try again from this page."
     }
   },
   "excelCompare": {
@@ -3894,7 +3901,9 @@
         "threeColumns": "Shows original, changed and changes from left to right in three columns.",
         "threeRows": "Shows original, changed and changes from top to bottom in three rows."
       }
-    }
+    },
+    "lookupCrossLink": "Need to fill values from a matching key?",
+    "lookupCrossLinkAction": "Open Excel Lookup & Fill →"
   },
   "excelCleaner": {
     "title": "Excel Data Cleaner",

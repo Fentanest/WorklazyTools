@@ -6,6 +6,7 @@ export async function preloadReceiver(receiverId: ReceiverId): Promise<void> {
   switch (receiverId) {
     case "excel-cleaner": await import("../features/excel-cleaner/ExcelCleanerPage"); break;
     case "excel-merger": await import("../features/excel-merger/ExcelMergerPage"); break;
+    case "excel-lookup": await import("../features/excel-lookup/ExcelLookupPage"); break;
     case "document-generator": await import("../features/document-generator/DocumentGeneratorPage"); break;
     case "image-privacy": await import("../features/image-privacy/ImagePrivacyPage"); break;
     case "pdf-organize": await import("../features/pdf-editor/PdfEditorPage"); break;

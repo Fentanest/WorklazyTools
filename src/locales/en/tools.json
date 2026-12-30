@@ -166,6 +166,20 @@
       ],
       "synonyms": ["xls", "xlsx", "remove duplicates", "trim spaces"]
     },
+    "excel-lookup": {
+      "tagline": "Match and fill columns without VLOOKUP",
+      "title": "Excel Lookup & Fill",
+      "shortTitle": "Excel Lookup",
+      "description": "Match two Excel or CSV tables by key columns or composite keys, fill values from a reference table, review duplicate keys and unmatched rows, and save the result as XLSX.",
+      "eyebrow": "SPREADSHEET LOOKUP",
+      "highlights": [
+        "Key and composite key matching",
+        "Duplicate key warnings and options",
+        "Leading-zero-safe XLSX",
+        "XLOOKUP and VLOOKUP formulas"
+      ],
+      "synonyms": ["excel", "xls", "xlsx", "vlookup", "xlookup", "lookup", "lookup and fill", "join spreadsheets", "fill columns"]
+    },
     "pdf-editor": {
       "tagline": "Organize PDF pages, add numbers and stamps",
       "title": "Edit PDF Pages",
