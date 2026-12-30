@@ -10,6 +10,9 @@ import '@/assets/styles/font.scss'
 import '@/assets/styles/overlay.scss'
 
 import Directive from '@/directive'
+import { installLocale } from '@/utils/locale'
+
+installLocale()
 
 const app = createApp(App)
 app.use(Directive)

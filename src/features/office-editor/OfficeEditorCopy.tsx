@@ -48,8 +48,8 @@ export function editorError(reason: unknown, language: "ko" | "en") {
 export function officeDropzoneHint(state: EditorState, language: "ko" | "en") {
   if (state === "idle") {
     return language === "en"
-      ? "The first run downloads the editor environment. Drop or choose a file."
-      : "최초 실행 시 편집 환경과 폰트를 내려받습니다. 파일을 선택하거나 놓아주세요.";
+      ? "Drop or choose a file, or create a new document to start editing."
+      : "파일을 놓거나 새 문서를 만들어 바로 편집을 시작하세요.";
   }
   if (state === "error") {
     return language === "en"

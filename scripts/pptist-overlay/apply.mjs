@@ -148,6 +148,18 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
     "const videoSrc = ref('')\nconst audioSrc = ref('')",
   );
 
+  const remarkEditor = path.join(workspaceDir, "src/views/Editor/Remark/Editor.vue");
+  await replaceOnce(
+    remarkEditor,
+    "import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'\n",
+    "import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'\nimport { getLanguage } from '@/utils/locale'\n",
+  );
+  await replaceOnce(
+    remarkEditor,
+    "    placeholder: '点击输入演讲者备注',",
+    "    placeholder: getLanguage() === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력',",
+  );
+
   const variableScss = path.join(workspaceDir, "src/assets/styles/variable.scss");
   await replaceOnce(
     variableScss,

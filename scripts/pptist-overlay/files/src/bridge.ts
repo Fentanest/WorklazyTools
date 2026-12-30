@@ -1,5 +1,6 @@
 import { nextTick, watch } from 'vue'
 import { nanoid } from 'nanoid'
+import { setLanguage } from '@/utils/locale'
 
 const handlers = new Set<(message: any, respond: (message: any, transfer?: Transferable[]) => void) => void>()
 let port: MessagePort | null = null
@@ -28,6 +29,11 @@ function replyPort(message: any, transfer?: Transferable[]) {
 function dispatch(data: any, respond: (message: any, transfer?: Transferable[]) => void) {
   if (!data || typeof data !== 'object') return
   if (data.type === 'worklazy:connect') return
+  if (data.type === 'worklazy:set-lang') {
+    setLanguage(data.lang)
+    respond({ type: 'worklazy:lang', lang: data.lang })
+    return
+  }
   for (const handler of handlers) handler(data, respond)
 }
 

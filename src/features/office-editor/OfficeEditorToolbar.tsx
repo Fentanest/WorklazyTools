@@ -1,4 +1,4 @@
-import { FileDown, FileText, FileUp, Save } from "lucide-react";
+import { FileDown, FileText, FileUp, MonitorUp, Save } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { FileInput } from "../../components/FileDropProvider";
@@ -17,6 +17,10 @@ interface OfficeEditorToolbarProps {
   exportingPdf: boolean;
   runtimeTainted: boolean;
   hasRuntime: boolean;
+  mode: "landing" | "track1" | "legacy" | "mobile-legacy";
+  track1Dirty: boolean;
+  showSwitchLegacy: boolean;
+  onSwitchLegacy: () => void;
   onChooseFile: (file: File) => void;
   onRetry: () => void;
   onSave: () => void;
@@ -34,6 +38,10 @@ export function OfficeEditorToolbar({
   exportingPdf,
   runtimeTainted,
   hasRuntime,
+  mode,
+  track1Dirty,
+  showSwitchLegacy,
+  onSwitchLegacy,
   onChooseFile,
   onRetry,
   onSave,
@@ -42,6 +50,8 @@ export function OfficeEditorToolbar({
 }: OfficeEditorToolbarProps) {
   const language = useAppLanguage();
   const L = (ko: string, en: string) => (language === "en" ? en : ko);
+  const isTrack1 = mode === "track1";
+  const isLegacy = mode === "legacy";
   return (
     <div
       className={cn(
@@ -70,7 +80,11 @@ export function OfficeEditorToolbar({
             </strong>
             <small className="max-w-[520px] overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">
               {state === "editing"
-                ? L("브라우저에서 편집 중", "Editing in this browser")
+                ? isTrack1
+                  ? track1Dirty
+                    ? L("빠른 편집 중 · 저장하지 않은 변경 있음", "Quick editing · unsaved changes")
+                    : L("빠른 편집 중", "Quick editing")
+                  : L("브라우저에서 편집 중", "Editing in this browser")
                 : operationMessage}
             </small>
           </span>
@@ -85,7 +99,7 @@ export function OfficeEditorToolbar({
         <FileUp size={15} />{" "}
         {file
           ? L("다른 파일 열기", "Open another file")
-          : L("파일 선택", "Choose file")}
+          : L("파일 선택 / 다른 파일 열기", "Choose / open another file")}
         <FileInput dropEnabled={state === "editing" || state === "saving"}
           className="sr-only"
           data-testid="office-file-picker"
@@ -119,16 +133,35 @@ export function OfficeEditorToolbar({
       >
         <Save size={15} /> {L("저장 및 다운로드", "Save and download")}
       </Button>
-      <Button
-        className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
-        variant="secondary"
-        data-testid="office-export-pdf"
-        type="button"
-        disabled={state !== "editing" || exportingPdf}
-        onClick={() => void onExportPdf()}
-      >
-        <FileDown size={15} /> {L("PDF로 내보내기", "Export as PDF")}
-      </Button>
+      {isLegacy && (
+        <Button
+          className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
+          variant="secondary"
+          data-testid="office-export-pdf"
+          type="button"
+          disabled={state !== "editing" || exportingPdf}
+          onClick={() => void onExportPdf()}
+        >
+          <FileDown size={15} /> {L("PDF로 내보내기", "Export as PDF")}
+        </Button>
+      )}
+      {showSwitchLegacy && (
+        <Button
+          className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
+          variant="secondary"
+          data-testid="office-switch-legacy"
+          type="button"
+          disabled={state !== "editing"}
+          onClick={() => void onSwitchLegacy()}
+        >
+          <MonitorUp size={15} /> {L("기존 정밀 편집으로 열기", "Open in legacy precision editor")}
+        </Button>
+      )}
+      {mode === "mobile-legacy" && (
+        <span className="text-xs font-bold text-muted-foreground" data-testid="office-mobile-legacy-status">
+          {L("모바일 안내", "Mobile guidance")}
+        </span>
+      )}
       {state === "downloading" && (
         <Button
           className="min-h-10 rounded-xl font-bold"
