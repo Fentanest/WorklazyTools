@@ -61,7 +61,7 @@ try {
   }
   // The existing pinned font snapshot is generated before this converter step.
   // Only its TTF is copied; the Bento runtime never loads another Office engine.
-  const fontSource = path.join(root, "public", "vendor", "zetaoffice", "2026-10-07", "NanumGothic-Regular.ttf");
+  const fontSource = path.join(root, "public", "vendor", "fonts", "nanumgothic", "NanumGothic-Regular.ttf");
   const fontBytes = await fs.readFile(fontSource);
   if (fontBytes.length !== 2054744 || createHash("sha256").update(fontBytes).digest("hex") !== fontSha256) {
     throw new Error("Office font snapshot mismatch");

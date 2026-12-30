@@ -13,15 +13,13 @@
   "fontSources": {
     "NanumGothic-Regular.ttf": {
       "cachePaths": [
-        ".cache/zetaoffice/2026-08-25/NanumGothic-Regular.ttf",
-        "public/vendor/zetaoffice/2026-10-07/NanumGothic-Regular.ttf"
+        "public/vendor/fonts/nanumgothic/NanumGothic-Regular.ttf"
       ],
       "url": "https://raw.githubusercontent.com/google/fonts/6a003b5eb672dc8bf5bff5937cf5863f8b175445/ofl/nanumgothic/NanumGothic-Regular.ttf"
     },
     "NanumGothic-OFL.txt": {
       "cachePaths": [
-        ".cache/zetaoffice/2026-08-25/NanumGothic-OFL.txt",
-        "public/vendor/zetaoffice/2026-10-07/NanumGothic-OFL.txt"
+        "public/vendor/fonts/nanumgothic/NanumGothic-OFL.txt"
       ],
       "url": "https://raw.githubusercontent.com/google/fonts/6a003b5eb672dc8bf5bff5937cf5863f8b175445/ofl/nanumgothic/OFL.txt"
     }

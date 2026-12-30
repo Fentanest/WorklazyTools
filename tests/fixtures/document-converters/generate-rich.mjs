@@ -33,7 +33,7 @@ for(const [index,title] of ['한글 표 FIRST SHEET','둘째 표 SECOND SHEET'].
 }
 await fs.writeFile(path.join(directory,'rich.xlsx'),await workbook.xlsx.writeBuffer());
 const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);pdf.setCreationDate(fixed);pdf.setModificationDate(fixed);
-const font=await pdf.embedFont(await fs.readFile(path.resolve(directory,'../../../public/vendor/zetaoffice/2026-10-07/NanumGothic-Regular.ttf')),{subset:false});
+const font=await pdf.embedFont(await fs.readFile(path.resolve(directory,'../../../public/vendor/fonts/nanumgothic/NanumGothic-Regular.ttf')),{subset:false});
 const pdfImage=await pdf.embedPng(image);
 for(const [i,label] of ['한글 PDF FIRST PAGE','둘째 PDF SECOND PAGE'].entries()){
  const page=pdf.addPage([595.28,841.89]);page.drawText(label,{x:55,y:760,size:18,font});

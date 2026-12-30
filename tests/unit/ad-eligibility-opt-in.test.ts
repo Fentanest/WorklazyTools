@@ -774,8 +774,7 @@ test("Excel merger renders ad-ready normally and ad-unavailable on the legacy pr
       export async function requiresLegacySpreadsheetConversion(){ return false; }
       export function xlsPreserveError(){ return "error"; }
     `,
-    "src/features/office-editor/officeAssetLoader": `export async function prepareOfficeAssets(){ return ""; }`,
-    "src/features/office-editor/officeRuntime": `export async function launchOfficeRuntime(){ throw new Error("unused"); }`,
+    "src/features/pdf-converter/officePdfClient": `export async function convertOfficeXlsx(){ throw new Error("unused"); } export function hasActiveOfficeSession(){ return false; } export function releaseOfficePdfSession(){}`,
   });
   for (const [route, expected] of [
     ["/ko/tools/excel-merger", "ready"],

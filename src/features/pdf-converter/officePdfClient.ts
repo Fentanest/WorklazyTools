@@ -1,10 +1,18 @@
-import { BentoOfficeLoader } from "./bentoOfficeLoader";
+import { BentoOfficeLoader, type BentoProgressDetail } from "./bentoOfficeLoader";
 
 interface Session {
   loader: BentoOfficeLoader;
   activeId: string | undefined;
   abortActive: (() => void) | undefined;
   idleTimer: number | undefined;
+}
+
+export interface OfficeProgressDetail {
+  loaded?: number;
+  total?: number;
+  phase?: "downloading" | "initializing" | "converting";
+  fileNumber?: number;
+  fileCount?: number;
 }
 
 let session: Session | undefined;
@@ -32,6 +40,11 @@ export function releaseOfficePdfSession() {
   if (session) disposeSession(session);
 }
 
+/** True when an initialized conversion session can be reused without another download. */
+export function hasActiveOfficeSession() {
+  return Boolean(session && session.activeId === undefined);
+}
+
 function waitForTurn(previous: Promise<void>, signal: AbortSignal) {
   if (signal.aborted) return Promise.reject(new DOMException("Cancelled", "AbortError"));
   return new Promise<void>((resolve, reject) => {
@@ -41,17 +54,44 @@ function waitForTurn(previous: Promise<void>, signal: AbortSignal) {
   });
 }
 
-/** Serial conversion over one browser Worker; the caller owns the download. */
-export async function convertOfficePdf(file: File, signal: AbortSignal, progress: (value: number) => void) {
+function isAbortError(reason: unknown): boolean {
+  return typeof reason === "object" && reason !== null && (reason as { name?: unknown }).name === "AbortError";
+}
+
+function isRecoverable(reason: unknown): boolean {
+  return typeof reason === "object" && reason !== null && (reason as { recoverable?: unknown }).recoverable === true;
+}
+
+function toOfficeDetail(detail: BentoProgressDetail | undefined): OfficeProgressDetail | undefined {
+  if (!detail) return undefined;
+  return {
+    phase: detail.phase,
+    loaded: detail.loaded,
+    total: detail.total,
+    fileNumber: detail.fileNumber,
+    fileCount: detail.fileCount,
+  };
+}
+
+async function convertOffice(
+  file: File,
+  signal: AbortSignal,
+  outputFormat: "pdf" | "xlsx",
+  progress: (value: number, detail?: OfficeProgressDetail) => void,
+) {
   if (!crossOriginIsolated || typeof SharedArrayBuffer === "undefined") throw new Error("isolation-required");
   const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
   if (!["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(extension)) throw new Error("unsupported-office-format");
-  const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
-  const compound = header[0] === 0xd0 && header[1] === 0xcf && header[2] === 0x11 && header[3] === 0xe0;
-  const zip = header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04;
-  if (["docx", "xlsx", "pptx"].includes(extension)) {
-    if (compound) throw new Error("encrypted-document");
-    if (!zip) throw new Error("invalid-office-file");
+  if (outputFormat === "xlsx") {
+    if (extension !== "xls") throw new Error("unsupported-office-format");
+  } else {
+    const header = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+    const compound = header[0] === 0xd0 && header[1] === 0xcf && header[2] === 0x11 && header[3] === 0xe0;
+    const zip = header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04;
+    if (["docx", "xlsx", "pptx"].includes(extension)) {
+      if (compound) throw new Error("encrypted-document");
+      if (!zip) throw new Error("invalid-office-file");
+    }
   }
   const previous = queue;
   let release!: () => void;
@@ -79,8 +119,8 @@ export async function convertOfficePdf(file: File, signal: AbortSignal, progress
       const abort = () => finish(new DOMException("Cancelled", "AbortError"), undefined, true);
       current.abortActive = abort;
       const timeout = window.setTimeout(() => finish(new Error("office-operation-timeout"), undefined, true), 180_000);
-      current.loader.setProgress(value => {
-        if (!settled && session === current && current.activeId === operationId) progress(value);
+      current.loader.setProgress((value, detail) => {
+        if (!settled && session === current && current.activeId === operationId) progress(value, toOfficeDetail(detail));
       });
       signal.addEventListener("abort", abort, { once: true });
       if (signal.aborted) { abort(); return; }
@@ -88,16 +128,37 @@ export async function convertOfficePdf(file: File, signal: AbortSignal, progress
         try {
           await current.loader.initialize();
           if (settled || session !== current) return;
-          progress(91);
+          progress(91, { phase: "converting" });
           if (settled || session !== current) return;
-          const bytes = await current.loader.convert(file);
+          const bytes = await current.loader.convert(file, outputFormat);
           if (settled || session !== current) return;
-          progress(100);
-          finish(undefined, { bytes, fileName: file.name.replace(/\.[^.]+$/, "") + ".pdf" });
+          progress(100, { phase: "converting" });
+          finish(undefined, { bytes, fileName: file.name.replace(/\.[^.]+$/, "") + `.${outputFormat}` });
         } catch (reason) {
-          finish(reason instanceof Error ? reason : new Error("conversion-failed"), undefined, true);
+          const error = reason instanceof Error
+            ? reason
+            : isAbortError(reason) ? new DOMException("Cancelled", "AbortError") : new Error("conversion-failed");
+          const keepSession = outputFormat === "xlsx"
+            && isRecoverable(error)
+            && !isAbortError(error)
+            && error.message !== "office-operation-timeout";
+          finish(error, undefined, !keepSession);
         }
       })();
     });
   } finally { void previous.then(release); }
+}
+
+/** Serial conversion over one browser Worker; the caller owns the download. */
+export async function convertOfficePdf(file: File, signal: AbortSignal, progress: (value: number) => void) {
+  return convertOffice(file, signal, "pdf", value => progress(value));
+}
+
+/** Convert a legacy .xls workbook (OLE or SpreadsheetML) to .xlsx without dropping the live worker on file errors. */
+export async function convertOfficeXlsx(
+  file: File,
+  signal: AbortSignal,
+  progress: (value: number, detail?: OfficeProgressDetail) => void,
+) {
+  return convertOffice(file, signal, "xlsx", progress);
 }

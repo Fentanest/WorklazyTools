@@ -83,7 +83,7 @@ test("a failed WebKit preload refresh spends the existing budget without reloadi
 });
 
 test("Office/XLS reloadOnce suppresses same path+search and tolerates all storage access failures", async () => {
-  const source = read("src/features/office-editor/office_coi_serviceworker.js");
+  const source = read("src/lib/coi-serviceworker.js");
   const store = new Map();
   let reloads = 0;
   async function run({ search = "", isolated = false, sab = false, fail = "" } = {}) {
@@ -103,6 +103,49 @@ test("Office/XLS reloadOnce suppresses same path+search and tolerates all storag
   await run({ isolated: true, sab: true, fail: "remove" }); assert.equal(reloads, 2);
 });
 
+test("Office/XLS COI worker caches converter and zetaoffice assets with isolation headers", async () => {
+  const source = read("src/lib/coi-serviceworker.js");
+  const listeners = new Map<string, (event: any) => void>();
+  const cached: string[] = [];
+  const fetched: string[] = [];
+  const self = {
+    location: { origin: "https://test" },
+    addEventListener: (name: string, listener: (event: any) => void) => listeners.set(name, listener),
+    skipWaiting: () => {},
+    clients: { claim: async () => {}, matchAll: async () => [] },
+    registration: { unregister: async () => true },
+  };
+  const context = vm.createContext({
+    URL, console, self,
+    caches: { match: async (request: any) => { cached.push(request.url); return new Response("cached"); } },
+    fetch: async (request: any) => { fetched.push(request.url); return new Response("network"); },
+    Headers, Response,
+  });
+  vm.runInContext(source, context);
+  const respond = async (url: string) => {
+    let response!: Promise<Response>;
+    listeners.get("fetch")!({ request: { url, cache: "default", mode: "same-origin" }, respondWith: (value: Promise<Response>) => { response = value; } });
+    return await response;
+  };
+  for (const url of [
+    "https://test/vendor/libreoffice-converter/2.3.1/soffice.js",
+    "https://test/vendor/zetaoffice/2026-10-07/soffice.js",
+  ]) {
+    const response = await respond(url);
+    assert.equal(await response.text(), "cached");
+    assert.equal(response.headers.get("Cross-Origin-Embedder-Policy"), "require-corp");
+    assert.equal(response.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+    assert.equal(response.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+  }
+  assert.deepEqual(cached, [
+    "https://test/vendor/libreoffice-converter/2.3.1/soffice.js",
+    "https://test/vendor/zetaoffice/2026-10-07/soffice.js",
+  ]);
+  const other = await respond("https://test/assets/app.js");
+  assert.equal(await other.text(), "network");
+  assert.deepEqual(fetched, ["https://test/assets/app.js"]);
+});
+
 test("Office/XLS chunk recovery joins its owner, survives isolation success, and clears on tool success", async () => {
   const store = new Map<string, string>();
   let reloads = 0;
@@ -111,7 +154,7 @@ test("Office/XLS chunk recovery joins its owner, survives isolation success, and
     const context = vm.createContext({ URL, console, window, document: { currentScript: { src: "https://test/en/tools/office-editor/app/coi-serviceworker.js" } }, navigator: { serviceWorker: { register: () => registration } }, SharedArrayBuffer: isolated ? function () {} : undefined, sessionStorage: {
       getItem: (key: string) => store.get(key), setItem: (key: string, value: string) => store.set(key, value), removeItem: (key: string) => store.delete(key),
     } });
-    vm.runInContext(read("src/features/office-editor/office_coi_serviceworker.js"), context);
+    vm.runInContext(read("src/lib/coi-serviceworker.js"), context);
     await new Promise((resolve) => setImmediate(resolve));
     return window.worklazyDocumentRecovery;
   }

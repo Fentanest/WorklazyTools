@@ -17,6 +17,9 @@ const sourceXls = path.join(temporaryDirectory, "전각 ８５８ 실제 OLE 보
 const spreadsheetMl = path.join(temporaryDirectory, "전각 ８５８ 한글 공백 SpreadsheetML.xls");
 const brokenOleXls = path.join(temporaryDirectory, "개별 변환 실패.xls");
 const sheetJsFailureXls = path.join(temporaryDirectory, "값 경로도 실패.xls");
+const biffStyleXls = path.join(temporaryDirectory, "biff-style.xls");
+const biffSheetsXls = path.join(temporaryDirectory, "biff-sheets.xls");
+const biffFormulaXls = path.join(temporaryDirectory, "biff-formula.xls");
 
 try {
   await createStyledWorkbook(sourceXlsx);
@@ -35,6 +38,21 @@ try {
   await fs.rename(convertedSourceXls, sourceXls);
   await fs.copyFile(sourceXls, brokenOleXls);
   await fs.writeFile(sheetJsFailureXls, Uint8Array.of(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1));
+  await fs.copyFile(sourceXls, biffStyleXls);
+  const biffProfileDirectory = path.join(temporaryDirectory, "libreoffice-biff-profile");
+  await fs.mkdir(biffProfileDirectory);
+  await createBiffWorkbooks(temporaryDirectory);
+  for (const baseName of ["biff-sheets", "biff-formula"]) {
+    await run("/usr/bin/libreoffice", [
+      "--headless",
+      `-env:UserInstallation=${pathToFileURL(biffProfileDirectory).href}`,
+      "--convert-to",
+      "xls:MS Excel 97",
+      "--outdir",
+      temporaryDirectory,
+      path.join(temporaryDirectory, `${baseName}.xlsx`),
+    ], { timeout: 60_000 });
+  }
 
   const browser = await puppeteer.launch({
     executablePath: "/usr/bin/google-chrome",
@@ -43,12 +61,62 @@ try {
   });
   try {
     const page = await browser.newPage();
-    await page.evaluateOnNewDocument(() => { window.__WORKLAZY_MOCK_PROVIDERS__ = true; });
+    await page.evaluateOnNewDocument(() => {
+      window.__WORKLAZY_MOCK_PROVIDERS__ = true;
+      window.__bentoWorkers = [];
+      window.__bentoIntercept = { failNextConvert: false, intercepted: [] };
+      const NativeWorker = window.Worker;
+      window.Worker = function (...args) {
+        const worker = new NativeWorker(...args);
+        const originalPostMessage = worker.postMessage.bind(worker);
+        const originalTerminate = worker.terminate.bind(worker);
+        const record = { url: String(args[0]), terminated: false };
+        window.__bentoWorkers.push(record);
+        worker.postMessage = (message, transfer) => {
+          if (message?.type === "convert" && window.__bentoIntercept.failNextConvert) {
+            window.__bentoIntercept.failNextConvert = false;
+            window.__bentoIntercept.intercepted.push({
+              operationMessage: document.querySelector(".ui-operation-current-message")?.textContent || "",
+              outputFormat: message.outputFormat,
+              inputExt: message.inputExt,
+              bytes: message.inputData?.length ?? 0,
+            });
+            setTimeout(() => {
+              const event = new MessageEvent("message", { data: { id: message.id, type: "error", error: "Failed to load document" } });
+              if (typeof worker.onmessage === "function") worker.onmessage(event);
+              else worker.dispatchEvent(event);
+            }, 0);
+            return;
+          }
+          return originalPostMessage(message, transfer);
+        };
+        worker.terminate = () => {
+          record.terminated = true;
+          return originalTerminate();
+        };
+        return worker;
+      };
+      window.Worker.prototype = NativeWorker.prototype;
+    });
     page.setDefaultTimeout(480_000);
     // Keep this functional smoke out of production analytics/ad inventory.
     // Provider entry scripts are local stubs; all other third-party traffic is blocked.
+    const pageErrors = [];
+    let officeRequests = [];
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) officeRequests = []; });
+    page.on("request", (request) => {
+      const url = request.url();
+      if (url.includes("/vendor/libreoffice-converter/") || url.includes("/vendor/zetaoffice/")) officeRequests.push(url);
+    });
+    const readOfficeRequests = async () => {
+      const resources = await page.evaluate(() => performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => name.includes("/vendor/libreoffice-converter/") || name.includes("/vendor/zetaoffice/")));
+      return [...new Set([...officeRequests, ...resources])];
+    };
     await page.setRequestInterception(true);
-    page.on("request", async (request) => {
+    page.on("request", (request) => {
       const url = request.url();
       if (!/^https?:\/\//.test(url) || new URL(url).hostname === "127.0.0.1") return request.continue();
       const headers = { "access-control-allow-origin": "*", "cross-origin-resource-policy": "cross-origin" };
@@ -57,12 +125,6 @@ try {
       if (url.startsWith("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) return request.respond({ status: 200, contentType: "text/javascript", headers, body: "window.adsbygoogle=[]" });
       if (url === "https://ads-partners.coupang.com/g.js") return request.respond({ status: 200, contentType: "text/javascript", headers, body: "window.PartnersCoupang={G:function(){}}" });
       return request.abort();
-    });
-    const pageErrors = [];
-    const officeRequests = [];
-    page.on("pageerror", (error) => pageErrors.push(error.message));
-    page.on("request", (request) => {
-      if (request.url().includes("/vendor/zetaoffice/")) officeRequests.push(request.url());
     });
 
     await page.goto(`${baseUrl}/ko/tools/excel-merger/`, { waitUntil: "networkidle0" });
@@ -81,7 +143,7 @@ try {
 
     await (await page.$('input[type="file"]')).uploadFile(sourceXlsx);
     await page.waitForFunction(() => document.querySelector("[data-testid=excel-file-status][data-state=ready]"));
-    if (officeRequests.length) throw new Error("Office assets were requested for an XLSX-only selection.");
+    if ((await readOfficeRequests()).length) throw new Error("Office assets were requested for an XLSX-only selection.");
     assertRetention(await mergeAndInspect(page), { formula: true, formatting: true }, "XLSX formulas + formatting");
     await page.click('[data-ui-part="toggle-switch"][aria-label="XLSX 서식 보존"]');
     assertRetention(await mergeAndInspect(page), { formula: true, formatting: false }, "XLSX formulas only");
@@ -118,10 +180,14 @@ try {
       names: [...document.querySelectorAll("[data-testid=excel-file-item] [data-testid=excel-file-meta] strong")].map((item) => item.textContent),
       sheetNames: [...document.querySelectorAll("[data-testid=excel-sheet-name-chip] > span")].map((item) => item.textContent),
     }));
+    const observedDisguisedRequests = await readOfficeRequests();
+    const disguisedConverterRequests = observedDisguisedRequests.filter((url) => url.includes("/vendor/libreoffice-converter/2.3.1/"));
+    const disguisedZetaRequests = observedDisguisedRequests.filter((url) => url.includes("/vendor/zetaoffice/"));
     if (!disguisedXmlBatch.names.includes("전각 ８５８ 한글 공백 SpreadsheetML.xls")
       || !disguisedXmlBatch.sheetNames.includes("XML 혼합 시트")
-      || officeRequests.length !== 0) {
-      throw new Error(`SpreadsheetML signature routing or original-name display failed: ${JSON.stringify({ disguisedXmlBatch, officeRequests })}`);
+      || disguisedConverterRequests.length === 0
+      || disguisedZetaRequests.length !== 0) {
+      throw new Error(`SpreadsheetML signature routing or original-name display failed: ${JSON.stringify({ disguisedXmlBatch, disguisedConverterRequests, disguisedZetaRequests })}`);
     }
     const disguisedXmlMerged = await mergeAndInspect(page);
     assertRetention(disguisedXmlMerged, { formula: true, formatting: true }, "XLSX + disguised SpreadsheetML batch");
@@ -155,17 +221,17 @@ try {
     const preparationError = await page.$eval(":is(.error-banner,[data-testid=excel-merge-error])", (element) => element.textContent || "").catch(() => "");
     if (preparationError) throw new Error(`XLS preservation preparation failed: ${preparationError}`);
     await page.waitForFunction(() => document.querySelector("[data-testid=excel-file-status][data-state=ready]"));
-    const preparation = await page.evaluate(async () => ({
-      samples: window.__xlsProgressSamples,
-      cacheNames: (await caches.keys()).filter((name) => name.startsWith("worklazy-office-")),
-      cachedAssets: (await (await caches.open("worklazy-office-2026-10-07")).keys()).filter((request) => request.url.includes("/vendor/zetaoffice/")).length,
-    }));
+    const preparation = await page.evaluate(() => ({ samples: window.__xlsProgressSamples }));
+    const preparationRequests = await readOfficeRequests();
+    const preparationConverterRequests = preparationRequests.filter((url) => url.includes("/vendor/libreoffice-converter/2.3.1/"));
+    const preparationZetaRequests = preparationRequests.filter((url) => url.includes("/vendor/zetaoffice/"));
     if (!preparation.samples.some((sample) => sample.includes("MB") || sample.includes("저장된 변환 파일"))
       || new Set(preparation.samples.map((sample) => sample.split(":", 1)[0])).size < 4
       || preparation.samples.length > 140
-      || preparation.cacheNames.length !== 1
-      || preparation.cachedAssets !== 6) {
-      throw new Error(`XLS download progress or cache state is incomplete: ${JSON.stringify(preparation)}`);
+      || !preparationConverterRequests.some((url) => url.includes("/soffice.wasm.gz"))
+      || !preparationConverterRequests.some((url) => url.includes("/soffice.data.gz"))
+      || preparationZetaRequests.length !== 0) {
+      throw new Error(`XLS download progress or Bento asset state is incomplete: ${JSON.stringify({ preparation, preparationConverterRequests, preparationZetaRequests })}`);
     }
 
     const formulaOnly = await mergeAndInspect(page);
@@ -200,15 +266,8 @@ try {
     await page.click('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"]');
     await page.waitForFunction(() => location.pathname.endsWith("/tools/excel-merger/xls-preserve/") && location.search.includes("formula=0") && location.search.includes("format=1"));
     await page.waitForSelector('input[type="file"]');
+    await page.evaluate(() => { window.__bentoIntercept.failNextConvert = true; });
     await (await page.$('input[type="file"]')).uploadFile(sourceXlsx, brokenOleXls);
-    await page.waitForFunction(() => document.querySelector(".ui-operation-current-message")?.textContent?.includes("개별 변환 실패.xls"));
-    await page.evaluate(async () => {
-      const port = await window.Module.uno_main;
-      for (let attempt = 0; attempt < 100 && document.querySelector("[data-testid=excel-file-status][data-state=checking]"); attempt += 1) {
-        port.onmessage?.({ data: { cmd: "convert-failed" } });
-        await new Promise((resolve) => window.setTimeout(resolve, 20));
-      }
-    });
     await page.waitForFunction(() => {
       const cards = [...document.querySelectorAll("[data-testid=excel-file-item]")];
       return cards.length === 2 && cards.every((card) => !card.querySelector("[data-testid=excel-file-status][data-state=checking]"));
@@ -220,10 +279,16 @@ try {
         state: card.querySelector("[data-testid=excel-file-status]")?.dataset.state || "",
         error: card.querySelector("[data-testid=excel-file-warning], [data-testid=excel-file-error]")?.textContent || "",
       })),
+      intercepted: window.__bentoIntercept.intercepted,
+      liveBentoWorkers: window.__bentoWorkers.filter((record) => record.url.includes("browser.worker.global.js") && !record.terminated).length,
     }));
     const readyXlsx = isolatedFailure.cards.find((card) => card.name === path.basename(sourceXlsx));
     const failedXls = isolatedFailure.cards.find((card) => card.name === path.basename(brokenOleXls));
-    if (!readyXlsx?.state.includes("ready") || !failedXls?.state.includes("degradedLegacy")
+    if (isolatedFailure.intercepted.length !== 1
+      || !isolatedFailure.intercepted[0].operationMessage.includes(path.basename(brokenOleXls))
+      || isolatedFailure.intercepted[0].outputFormat !== "xlsx"
+      || isolatedFailure.liveBentoWorkers < 1
+      || !readyXlsx?.state.includes("ready") || !failedXls?.state.includes("degradedLegacy")
       || !failedXls.error.includes("이 파일은 서식 없이 병합됩니다") || !failedXls.error.includes("수식은 보존되지 않습니다")
       || isolatedFailure.banner || await page.$eval(":is(.summary-card,[data-testid=excel-merge-summary]) [data-ui-component=primary-button]", (button) => button.disabled)) {
       throw new Error(`A failed legacy conversion contaminated its batch: ${JSON.stringify(isolatedFailure)}`);
@@ -237,14 +302,6 @@ try {
     await withRetentionDialogs(page, "beforeunload", () => page.reload({ waitUntil: "networkidle0" }));
     await page.waitForSelector('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"][aria-checked="true"]');
     await (await page.$('input[type="file"]')).uploadFile(sourceXlsx, sheetJsFailureXls);
-    await page.waitForFunction(() => document.querySelector(".ui-operation-current-message")?.textContent?.includes("값 경로도 실패.xls"));
-    await page.evaluate(async () => {
-      const port = await window.Module.uno_main;
-      for (let attempt = 0; attempt < 100 && document.querySelector("[data-testid=excel-file-status][data-state=checking]"); attempt += 1) {
-        port.onmessage?.({ data: { cmd: "convert-failed" } });
-        await new Promise((resolve) => window.setTimeout(resolve, 20));
-      }
-    });
     await page.waitForFunction(() => {
       const cards = [...document.querySelectorAll("[data-testid=excel-file-item]")];
       return cards.length === 2 && cards.every((card) => !card.querySelector("[data-testid=excel-file-status][data-state=checking]"));
@@ -256,10 +313,11 @@ try {
         state: card.querySelector("[data-testid=excel-file-status]")?.dataset.state || "",
         error: card.querySelector("[data-testid=excel-file-error]")?.textContent || "",
       })),
+      intercepted: window.__bentoIntercept.intercepted.length,
     }));
     const failedValuePath = sheetJsFailure.cards.find((card) => card.name === path.basename(sheetJsFailureXls));
     if (!failedValuePath?.state.includes("error") || !failedValuePath.error.includes("XLSX로 다시 저장")
-      || sheetJsFailure.banner) {
+      || sheetJsFailure.banner || sheetJsFailure.intercepted !== 0) {
       throw new Error(`SheetJS fallback failure did not use the isolated resave guidance: ${JSON.stringify(sheetJsFailure)}`);
     }
 
@@ -285,10 +343,55 @@ try {
     } finally {
       await runtimeFailureContext.close();
     }
-    await confirmRetentionNavigation(page, "XLS 서식 보존", "/tools/excel-merger/");
-    await page.waitForFunction(() => !location.search);
+    await withRetentionDialogs(page, "beforeunload", () => page.goto(`${baseUrl}/ko/tools/excel-merger/xls-preserve/?formula=1&format=1`, { waitUntil: "networkidle0" }));
+    await page.waitForSelector('input[type="file"]');
+    await (await page.$('input[type="file"]')).uploadFile(biffStyleXls, biffSheetsXls, biffFormulaXls);
+    await page.waitForFunction(() => {
+      const cards = [...document.querySelectorAll("[data-testid=excel-file-item]")];
+      return cards.length === 3 && cards.every((card) => card.querySelector("[data-testid=excel-file-status][data-state=ready]"));
+    });
+    const biffMerged = await downloadMergedWorkbook(page);
+    const biffRequests = await readOfficeRequests();
+    if (!biffRequests.some((url) => url.includes("/vendor/libreoffice-converter/2.3.1/soffice.wasm.gz"))
+      || biffRequests.some((url) => url.includes("/vendor/zetaoffice/"))) {
+      throw new Error(`BIFF8 preservation did not stay on the Bento path: ${JSON.stringify(biffRequests)}`);
+    }
+    const biffStyled = biffMerged.worksheets.find((sheet) => sheet.getCell("B1").value === "병합 셀");
+    const biffSales = biffMerged.worksheets.find((sheet) => sheet.name.includes("매출 2026"));
+    const biffCosts = biffMerged.worksheets.find((sheet) => sheet.name.includes("비용 내역"));
+    const biffFormula = biffMerged.worksheets.find((sheet) => sheet.name.includes("수식 참조"));
+    if (!biffStyled || !biffSales || !biffCosts || !biffFormula) {
+      throw new Error(`BIFF8 merged sheets were not retained: ${JSON.stringify(biffMerged.worksheets.map((sheet) => sheet.name))}`);
+    }
+    const biffStyleOk = biffStyled.getCell("A1").font?.bold === true
+      && biffStyled.getCell("A1").fill?.fgColor?.argb === "FFFFE699"
+      && biffStyled.getCell("A1").border?.top?.style === "thin"
+      && biffStyled.getCell("A1").alignment?.horizontal === "center"
+      && biffStyled.getCell("A1").numFmt === "0.00"
+      && biffStyled.getCell("A3").formula === "SUM(A1:A2)"
+      && biffStyled.getCell("B1").isMerged && biffStyled.getCell("C1").isMerged;
+    const biffSheetsOk = biffSales.getCell("B2").value === 1234.5
+      && biffSales.getCell("B2").numFmt === "#,##0.00"
+      && biffCosts.getCell("A1").value === "비용 합계";
+    const biffFormulaOk = biffFormula.getCell("A1").value === -100
+      && biffFormula.getCell("A2").value === 200
+      && biffFormula.getCell("A3").formula === "A1+A2"
+      && biffFormula.getCell("A1").numFmt.toLowerCase() === "#,##0;[red]-#,##0"
+      && biffFormula.getCell("A2").numFmt === "₩#,##0"
+      && biffFormula.getCell("B1").numFmt === "yyyy-mm-dd"
+      && biffFormula.getCell("A1").border?.top?.style === "thin"
+      && biffFormula.getCell("B1").border?.bottom?.style === "thin";
+    if (!biffStyleOk || !biffSheetsOk || !biffFormulaOk) {
+      throw new Error(`BIFF8 preservation mismatch: ${JSON.stringify({
+        style: { bold: biffStyled.getCell("A1").font?.bold, fill: biffStyled.getCell("A1").fill?.fgColor?.argb, border: biffStyled.getCell("A1").border?.top?.style, alignment: biffStyled.getCell("A1").alignment?.horizontal, numFmt: biffStyled.getCell("A1").numFmt, formula: biffStyled.getCell("A3").formula, merged: biffStyled.getCell("B1").isMerged && biffStyled.getCell("C1").isMerged },
+        sales: { value: biffSales.getCell("B2").value, numFmt: biffSales.getCell("B2").numFmt, costA1: biffCosts.getCell("A1").value },
+        formula: { a1: biffFormula.getCell("A1").value, a2: biffFormula.getCell("A2").value, a3: biffFormula.getCell("A3").formula, a1Fmt: biffFormula.getCell("A1").numFmt, a2Fmt: biffFormula.getCell("A2").numFmt, b1Fmt: biffFormula.getCell("B1").numFmt, a1Border: biffFormula.getCell("A1").border?.top?.style, b1Border: biffFormula.getCell("B1").border?.bottom?.style },
+      })}`);
+    }
+    await withRetentionDialogs(page, "beforeunload", () => page.goto(`${baseUrl}/ko/tools/excel-merger/`, { waitUntil: "networkidle0" }));
+    await page.waitForFunction(() => location.pathname.endsWith("/tools/excel-merger/"));
     if (pageErrors.length) throw new Error(`XLS preservation browser errors:\n${pageErrors.join("\n")}`);
-    console.log(`Excel retention smoke passed: four XLSX states, three XLS preservation states, ${preparation.samples.length} progress states, and all three degradation branches.`);
+    console.log(`Excel retention smoke passed: four XLSX states, three XLS preservation states, ${preparation.samples.length} progress states, all three degradation branches, and three BIFF8 Bento samples.`);
   } finally {
     await browser.close();
   }
@@ -381,6 +484,46 @@ function assertRetention(actual, expected, label) {
   if (formulaPreserved !== expected.formula || formattingPreserved !== expected.formatting || actual.bytes < 512) {
     throw new Error(`${label} retention mismatch: ${JSON.stringify(actual)}`);
   }
+}
+
+async function downloadMergedWorkbook(page) {
+  await page.waitForFunction(() => !document.querySelector(":is(.summary-card,[data-testid=excel-merge-summary]) [data-ui-component=primary-button]")?.disabled);
+  await page.click(":is(.summary-card,[data-testid=excel-merge-summary]) [data-ui-component=primary-button]");
+  await page.waitForSelector(":is(.result-download,[data-testid=excel-result-download])");
+  const bytes = await page.$eval(":is(.result-download,[data-testid=excel-result-download])", async (link) => {
+    const response = await fetch(link.href);
+    return Array.from(new Uint8Array(await response.arrayBuffer()));
+  });
+  const merged = new ExcelJS.Workbook();
+  await merged.xlsx.load(Buffer.from(bytes));
+  return merged;
+}
+
+async function createBiffWorkbooks(directory) {
+  const sheets = new ExcelJS.Workbook();
+  const sales = sheets.addWorksheet("매출 2026");
+  sales.getCell("A1").value = "매출 합계";
+  sales.getCell("B2").value = 1234.5;
+  sales.getCell("B2").numFmt = "#,##0.00";
+  const costs = sheets.addWorksheet("비용 내역");
+  costs.getCell("A1").value = "비용 합계";
+  costs.getCell("B2").value = 987.65;
+  costs.getCell("B2").numFmt = "#,##0.00";
+  await sheets.xlsx.writeFile(path.join(directory, "biff-sheets.xlsx"));
+
+  const formula = new ExcelJS.Workbook();
+  const calc = formula.addWorksheet("수식 참조");
+  calc.getCell("A1").value = -100;
+  calc.getCell("A1").numFmt = "#,##0;[Red]-#,##0";
+  calc.getCell("A2").value = 200;
+  calc.getCell("A2").numFmt = "₩#,##0";
+  calc.getCell("A3").value = { formula: "A1+A2", result: 100 };
+  calc.getCell("B1").value = new Date("2026-03-15T00:00:00.000Z");
+  calc.getCell("B1").numFmt = "yyyy-mm-dd";
+  for (const address of ["A1", "A2", "A3", "B1"]) {
+    calc.getCell(address).border = { top: { style: "thin" }, bottom: { style: "thin" }, left: { style: "thin" }, right: { style: "thin" } };
+  }
+  await formula.xlsx.writeFile(path.join(directory, "biff-formula.xlsx"));
 }
 
 async function createStyledWorkbook(filePath) {

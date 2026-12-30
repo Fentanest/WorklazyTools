@@ -87,7 +87,7 @@ test('F1: wide Latin lines reopen without overlap, clipping, lost text or reduce
 test('F1: wide Latin and Korean text keeps source size and stays inside the source-sized slide',async()=>{
  const input=await PDFDocument.create();input.registerFontkit(fontkit);
  input.setCreationDate(new Date('2000-01-01T00:00:00Z'));input.setModificationDate(new Date('2000-01-01T00:00:00Z'));
- const font=await input.embedFont(await fs.readFile(new URL('../public/vendor/zetaoffice/2026-10-07/NanumGothic-Regular.ttf',import.meta.url)),{subset:false});
+ const font=await input.embedFont(await fs.readFile(new URL('../public/vendor/fonts/nanumgothic/NanumGothic-Regular.ttf',import.meta.url)),{subset:false});
  const sheet=input.addPage([2500,1000]);const sourceLines=Array.from({length:12},(_,i)=>String(i).padStart(2,'0')+' '+('WM한글 '.repeat(20)));
  sourceLines.forEach((text,i)=>sheet.drawText(text,{x:40,y:950-i*60,size:14,font}));
  const buffer=Buffer.from(await input.save());await fs.writeFile(path.join(output,'mixed-input.pdf'),buffer);
