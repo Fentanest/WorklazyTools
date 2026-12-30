@@ -316,8 +316,9 @@ try {
         await page.waitForSelector('input[type="file"]');
         let tableInput = await page.$('input[type="file"]');
         await tableInput.uploadFile(tablePdfPath);
-        await page.waitForFunction(() => !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
-        await page.click('[data-ui-component="primary-button"]');
+        await page.waitForFunction(() => document.body.textContent?.includes("digital-table.pdf")
+          && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
+        await page.$eval('[data-ui-component="primary-button"]', (button) => button.click());
         await page.waitForSelector('[data-testid="table-grid-0"] [role="grid"]', { timeout: 120_000 });
         const pdfTableCheck = await page.evaluate(() => ({
           hasGrid: Boolean(document.querySelector('[data-testid="table-grid-0"] [role="grid"]')),
@@ -331,7 +332,7 @@ try {
         await tableInput.uploadFile(emptyPdfPath);
         await page.waitForFunction(() => document.body.textContent?.includes("empty-page.pdf")
           && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
-        await page.click('[data-ui-component="primary-button"]');
+        await page.$eval('[data-ui-component="primary-button"]', (button) => button.click());
         await page.waitForSelector('[data-testid="pdf-ocr-handoff-card"]', { timeout: 120_000 });
         tableExtractorSummary = { pdfTableCheck, ocrFallbackCard: true };
       } finally {
