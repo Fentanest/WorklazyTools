@@ -52,6 +52,14 @@ const ko = {
   clampedNotice: "경력 기간 밖 제외 기간은 겹치는 부분만 반영했습니다. ({count}건)",
   severanceScopeNote: "법정 퇴직금은 한 사업장의 계속근로기간 기준입니다.",
   rowResultTitle: "행별 결과",
+  copyRowShortKo: "행 국문 단축 복사",
+  copyRowShortEn: "행 영문 단축 복사",
+  timelineTitle: "경력 타임라인",
+  timelineEmployment: "재직",
+  timelineGap: "공백",
+  timelineOverlap: "겹침",
+  timelineExclusion: "제외",
+  timelineAriaLabel: "경력 타임라인: 재직 {employment}일, 공백 {gap}일, 겹침 {overlap}일, 제외 {exclusion}일",
   badgeOneYear: "이 회사 재직 1년 이상",
   calendarDaysLabel: "달력 일수",
   rowRecognizedDaysLabel: "인정 일수",
@@ -124,6 +132,14 @@ const en: TenureCopy = {
   clampedNotice: "Excluded periods outside a career row were applied only where they overlap. ({count})",
   severanceScopeNote: "Statutory severance pay is based on continuous service at a single employer.",
   rowResultTitle: "Row results",
+  copyRowShortKo: "Copy row short (Korean)",
+  copyRowShortEn: "Copy row short (English)",
+  timelineTitle: "Career timeline",
+  timelineEmployment: "Employed",
+  timelineGap: "Gap",
+  timelineOverlap: "Overlap",
+  timelineExclusion: "Excluded",
+  timelineAriaLabel: "Career timeline: {employment} days employed, {gap} days gap, {overlap} days overlap, {exclusion} days excluded",
   badgeOneYear: "1+ year at this employer",
   calendarDaysLabel: "Calendar days",
   rowRecognizedDaysLabel: "Recognized days",
@@ -161,6 +177,7 @@ export interface TenureCopyRow {
   company: string;
   start: string;
   end: string;
+  current?: boolean;
   recognitionPercent: number;
   calendarDays: number;
   recognizedDays: number;
@@ -226,6 +243,44 @@ export function formatTenureTsv(rows: readonly TenureCopyRow[], language: Tenure
     ].join("\t"));
   }
   return lines.join("\n");
+}
+
+const MONTH_NAMES_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+function shortDurationMonths(start: string, end: string): { years: number; months: number } {
+  const [startYear, startMonth] = start.split("-").map(Number);
+  const [endYear, endMonth] = end.split("-").map(Number);
+  const total = Math.max(1, (endYear - startYear) * 12 + (endMonth - startMonth) + 1);
+  return { years: Math.floor(total / 12), months: total % 12 };
+}
+
+function koMonthLabel(iso: string): string {
+  return `${iso.slice(0, 4)}.${iso.slice(5, 7)}`;
+}
+
+function enMonthLabel(iso: string): string {
+  return `${MONTH_NAMES_EN[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+}
+
+export function formatTenureRowShortKo(row: TenureCopyRow): string {
+  const { years, months } = shortDurationMonths(row.start, row.end);
+  const duration = [years ? `${years}년` : "", months ? `${months}개월` : ""].filter(Boolean).join(" ");
+  const range = `${koMonthLabel(row.start)} ~ ${row.current ? "재직 중" : koMonthLabel(row.end)}`;
+  const short = `${range} (${duration})`;
+  const company = row.company.trim();
+  return company ? `${company} · ${short}` : short;
+}
+
+export function formatTenureRowShortEn(row: TenureCopyRow): string {
+  const { years, months } = shortDurationMonths(row.start, row.end);
+  const duration = [
+    years ? `${years} ${years === 1 ? "yr" : "yrs"}` : "",
+    months ? `${months} ${months === 1 ? "mo" : "mos"}` : "",
+  ].filter(Boolean).join(" ");
+  const range = `${enMonthLabel(row.start)} – ${row.current ? "Present" : enMonthLabel(row.end)}`;
+  const short = `${range} (${duration})`;
+  const company = row.company.trim();
+  return company ? `${company} · ${short}` : short;
 }
 
 export function buildTenurePayrollHandoffData(row: { start: string; end: string; company?: string }): {
