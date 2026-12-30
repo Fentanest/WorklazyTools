@@ -69,6 +69,7 @@ export function PdfThumbnail({
   excluded = false,
   editingTarget = false,
   previewRange = null,
+  fileDividerName = undefined,
 }: {
   item: PdfPageItem;
   file: File;
@@ -90,6 +91,7 @@ export function PdfThumbnail({
   excluded?: boolean;
   editingTarget?: boolean;
   previewRange?: PdfRangePreview | null;
+  fileDividerName?: string;
 }) {
   const language = useAppLanguage();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -171,6 +173,7 @@ export function PdfThumbnail({
       data-rotation={item.rotation}
     >
       {cardTone && <span className={cn("pdf-range-color-bar pointer-events-none absolute inset-y-2 left-1 z-10 w-1 rounded-full", cardTone.bar)} aria-hidden="true" />}
+      {fileDividerName && <div className="pdf-file-divider flex min-w-0 items-center gap-1.5 border-b border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground" data-testid="pdf-file-divider" title={fileDividerName}><span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" /><span className="min-w-0 truncate">{fileDividerName}</span></div>}
       <div className={cn("pdf-page-card-top grid min-h-[33px] items-center gap-1 border-b border-border px-2 text-muted-foreground", draggable ? "grid-cols-[27px_1fr_auto_auto] max-[620px]:min-h-11 max-[620px]:grid-cols-[44px_1fr_auto_auto]" : "grid-cols-[1fr_auto_auto]")}>
         {draggable && <Button type="button" className="pdf-drag-handle size-[27px] touch-none cursor-grab rounded-lg p-0 text-muted-foreground active:cursor-grabbing max-[620px]:size-11" variant="ghost" size="icon-xs" aria-label={featureMessage(language, "pdf.messages.PdfThumbnail.reorderPage", { p0: outputIndex + 1 })}><GripVertical size={16} /></Button>}
         <strong className="text-sm text-foreground">{outputIndex + 1}{moveSelected && <span className="ml-1 text-[10px] text-sky-700 dark:text-sky-300" title={featureMessage(language, "pdf.messages.PdfThumbnail.moveSelected")}>↔</span>}</strong>

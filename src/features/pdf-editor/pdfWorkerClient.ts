@@ -89,9 +89,34 @@ async function serializeOutputOptions(options: PdfOutputOptions, language: AppLa
   const serialized = {
     pageNumbers: Boolean(options.pageNumbers),
     watermarkImage: options.watermarkText?.trim() ? await createWatermarkImage(options.watermarkText.trim()) : undefined,
+    outlines: options.outlines ? {
+      enabled: Boolean(options.outlines.enabled),
+      pageMode: options.outlines.pageMode !== false,
+      titles: options.outlines.titles ?? {},
+    } : undefined,
+    a4Fit: options.a4Fit ? {
+      enabled: Boolean(options.a4Fit.enabled),
+      landscapeMode: options.a4Fit.landscapeMode ?? "keep-landscape",
+    } : undefined,
   };
   throwIfPdfWorkerAborted(signal, language);
   return serialized;
+}
+
+export async function detectPdfOutlines(
+  files: Array<{ id: string; file: File }>,
+  language: AppLanguage = "ko",
+  signal?: AbortSignal,
+): Promise<Record<string, boolean>> {
+  const inputs = await serializeFiles(files, language, signal);
+  const result = await runWorker<{ outlines: Record<string, boolean> }>(
+    { type: "detect-outlines", inputs },
+    inputs.map((input) => input.buffer),
+    undefined,
+    language,
+    signal,
+  );
+  return result.outlines;
 }
 
 async function createWatermarkImage(text: string) {

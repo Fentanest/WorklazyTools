@@ -33,10 +33,23 @@ export interface PdfPagePlan {
   rotation: number;
 }
 
+export interface PdfOutlinesOptions {
+  enabled?: boolean;
+  pageMode?: boolean;
+  titles?: Record<string, string>;
+}
+
+export interface PdfBinderA4Options {
+  enabled?: boolean;
+  landscapeMode?: "keep-landscape" | "fit-portrait";
+}
+
 export interface PdfOutputOptions {
   watermarkText?: string;
   pageNumbers?: boolean;
   imagesAlreadyNormalized?: boolean;
+  outlines?: PdfOutlinesOptions;
+  a4Fit?: PdfBinderA4Options;
 }
 
 export interface ImagePdfLayoutOptions {
