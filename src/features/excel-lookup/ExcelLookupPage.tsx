@@ -68,6 +68,7 @@ const NORMALIZATION_OPTIONS: Array<keyof LookupNormalizationOptions> = [
 ];
 const DUPLICATE_POLICIES: DuplicateKeyPolicy[] = ["warn-skip", "first", "last", "sum", "join"];
 const WRITE_MODES: LookupWriteMode[] = ["append-columns", "fill-empty-only", "overwrite-existing"];
+const SELECTED_TOGGLE_CLASS = "border-primary bg-primary/10 font-semibold text-foreground";
 
 function createLookupWorker(): Worker {
   return new Worker(new URL("./lookup.worker.ts", import.meta.url), { type: "module" });
@@ -643,9 +644,10 @@ export function ExcelLookupPage() {
               <div className="flex flex-wrap gap-1">
                 <Button
                   type="button"
-                  variant={keyColumns.includes(column.index) ? "default" : "outline"}
+                  variant="outline"
+                  aria-pressed={keyColumns.includes(column.index)}
                   size="sm"
-                  className="min-h-[32px] px-2 text-[11px]"
+                  className={`min-h-[32px] px-2 text-[11px] ${keyColumns.includes(column.index) ? SELECTED_TOGGLE_CLASS : ""}`.trim()}
                   data-testid={`excel-lookup-${side}-key-btn-${column.index}`}
                   onClick={() => toggleKeyColumn(side, column.index)}
                 >
@@ -656,9 +658,10 @@ export function ExcelLookupPage() {
                 {isReference && (
                   <Button
                     type="button"
-                    variant={returnColumnIndices.includes(column.index) ? "default" : "outline"}
+                    variant="outline"
+                    aria-pressed={returnColumnIndices.includes(column.index)}
                     size="sm"
-                    className="min-h-[32px] px-2 text-[11px]"
+                    className={`min-h-[32px] px-2 text-[11px] ${returnColumnIndices.includes(column.index) ? SELECTED_TOGGLE_CLASS : ""}`.trim()}
                     data-testid={`excel-lookup-return-btn-${column.index}`}
                     onClick={() => toggleReturnColumn(column.index)}
                   >
@@ -726,8 +729,10 @@ export function ExcelLookupPage() {
               <Button
                 key={key}
                 type="button"
-                variant={normalization[key] ? "default" : "outline"}
+                variant="outline"
+                aria-pressed={normalization[key]}
                 size="sm"
+                className={normalization[key] ? SELECTED_TOGGLE_CLASS : undefined}
                 onClick={() => toggleNormalization(key)}
               >
                 {tr(`excelLookup.normalization.${key}`)}
@@ -844,16 +849,20 @@ export function ExcelLookupPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant={unmatchedFilter === "all" ? "default" : "outline"}
+                  variant="outline"
+                  aria-pressed={unmatchedFilter === "all"}
                   size="sm"
+                  className={unmatchedFilter === "all" ? SELECTED_TOGGLE_CLASS : undefined}
                   onClick={() => setUnmatchedFilter("all")}
                 >
                   {tr("excelLookup.unmatched.filterAll")}
                 </Button>
                 <Button
                   type="button"
-                  variant={unmatchedFilter === "unmatched" ? "default" : "outline"}
+                  variant="outline"
+                  aria-pressed={unmatchedFilter === "unmatched"}
                   size="sm"
+                  className={unmatchedFilter === "unmatched" ? SELECTED_TOGGLE_CLASS : undefined}
                   onClick={() => setUnmatchedFilter("unmatched")}
                 >
                   {tr("excelLookup.unmatched.filterUnmatched")}
@@ -899,7 +908,13 @@ export function ExcelLookupPage() {
           )}
           {result && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" data-testid="excel-lookup-export-btn" onClick={() => void exportResult()} disabled={exporting}>
+              <Button
+                type="button"
+                data-testid="excel-lookup-export-btn"
+                className="bg-[var(--brand-strong)] text-primary-foreground hover:bg-[color-mix(in_srgb,var(--brand-strong)_90%,var(--foreground))]"
+                onClick={() => void exportResult()}
+                disabled={exporting}
+              >
                 {exporting ? (
                   <LoaderCircle size={14} className="animate-spin" />
                 ) : (
