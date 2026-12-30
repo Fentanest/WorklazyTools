@@ -3441,6 +3441,145 @@
       }
     }
   },
+  "sheetPreviewGrid": {
+    "legendFilled": "채움",
+    "legendWarning": "확인 필요",
+    "legendUnmatched": "미일치",
+    "legendError": "오류",
+    "statusIdle": "선택한 셀 없음",
+    "statusPrevious": "이전",
+    "statusCurrent": "현재",
+    "statusMerged": "병합",
+    "statusNote": "메모",
+    "emptyTable": "데이터 없음",
+    "rowNumberHeader": "행",
+    "pasteLabel": "표 붙여넣기",
+    "pastePlaceholder": "스프레드시트에서 복사한 셀을 붙여넣으세요",
+    "pasteApply": "적용",
+    "pasteClear": "지우기",
+    "inlineDiffToggle": "인라인 차이"
+  },
+  "excelLookup": {
+    "eyebrow": "스프레드시트 도구",
+    "title": "엑셀 값 찾아 채우기",
+    "description": "기준 표의 키로 대상 표를 찾아 값을 채우고, 미일치·중복 행을 검토한 뒤 XLSX로 저장합니다. 선택한 파일은 현재 브라우저에서만 처리됩니다.",
+    "pasteSheetName": "붙여넣은 표",
+    "sheetLabel": "시트",
+    "headerRowLabel": "머리글 행",
+    "headerRowAuto": "자동 감지 ({{row}}행)",
+    "parsing": "파일을 읽는 중입니다.",
+    "keyPick": "키 열 지정",
+    "keySelected": "키 {{order}}",
+    "returnPick": "가져올 열",
+    "returnSelected": "가져오기 선택됨",
+    "reference": {
+      "title": "기준 표 (값을 가진 표)",
+      "description": "값을 찾아올 기준 표입니다. 키 열을 최대 3열까지 지정하고 가져올 열을 선택하세요.",
+      "fileLabel": "기준 표 파일"
+    },
+    "target": {
+      "title": "대상 표 (값을 채울 표)",
+      "description": "값을 채울 대상 표입니다. 기준 표의 키 열과 같은 순서로 키 열을 지정하세요.",
+      "fileLabel": "대상 표 파일"
+    },
+    "normalization": {
+      "title": "키 정규화",
+      "trimCollapseWhitespace": "앞뒤·연속 공백 정리",
+      "ignoreCase": "영문 대소문자 무시",
+      "equateNumericStrings": "숫자 문자열 동일시",
+      "stripCorporateDesignators": "법인 표기 제거 ((주), Inc. 등)",
+      "ignoreLeadingZeros": "선행 0 무시",
+      "ignoreHyphens": "하이픈 무시",
+      "extraMatches": "정규화로 추가 일치 {{count}}건",
+      "examplePair": "대상 {{target}} (행 {{row}}) ↔ 기준 {{reference}}"
+    },
+    "duplicate": {
+      "title": "중복 키 정책",
+      "warn-skip": "경고 후 채우지 않음",
+      "first": "첫 값 사용",
+      "last": "마지막 값 사용",
+      "sum": "값 합산",
+      "join": "값 연결",
+      "candidates": "중복 후보 보조열 추가"
+    },
+    "writeMode": {
+      "title": "채우기 방식",
+      "append-columns": "새 열에 추가",
+      "fill-empty-only": "빈 셀만 채우기",
+      "overwrite-existing": "기존 값 덮어쓰기",
+      "joinSeparator": "연결 구분자",
+      "targetColumnFor": "대상 열 ({{column}})",
+      "newColumn": "새 열로 추가"
+    },
+    "unmatched": {
+      "filterAll": "전체",
+      "filterUnmatched": "미일치만",
+      "includeSheet": "미일치_목록 시트 함께 추가"
+    },
+    "result": {
+      "title": "결과 미리보기",
+      "empty": "기준 표와 대상 표의 키 열을 지정하고 기준 표에서 가져올 열을 선택하면 결과를 미리 보여 줍니다.",
+      "running": "값을 찾는 중입니다.",
+      "totalTargetRows": "대상 행",
+      "matchedRows": "일치 행",
+      "filledCells": "채운 셀",
+      "duplicateSkippedRows": "중복 건너뜀",
+      "duplicateResolvedRows": "중복 해결",
+      "unmatchedRows": "미일치 행",
+      "overwrittenCells": "덮어쓴 셀",
+      "sumNonNumericWarnings": "숫자 아님 경고",
+      "lookupSuffix": "찾은 값",
+      "resultSheetName": "결과",
+      "unmatchedSheetName": "미일치_목록",
+      "saveXlsx": "결과 XLSX 저장",
+      "saving": "저장 중"
+    },
+    "ooxmlLoss": {
+      "title": "손실 가능 요소",
+      "description": "대상 파일에 XLSX로 저장할 때 보존되지 않을 수 있는 요소가 있습니다.",
+      "xlsmNotice": ".xlsm 파일은 .xlsx로 변환되어 저장되며 매크로는 보존되지 않습니다.",
+      "macros": "매크로",
+      "charts": "차트",
+      "pivotTables": "피벗 테이블",
+      "slicers": "슬라이서·타임라인",
+      "drawings": "도형·그림",
+      "externalLinks": "외부 링크",
+      "sparklinesOrExtensions": "스파크라인·확장 기능",
+      "threadedComments": "스레드 댓글",
+      "controls": "컨트롤"
+    },
+    "formula": {
+      "title": "수식 생성기",
+      "description": "현재 키 열과 가져올 열을 기준으로 Excel 수식을 만듭니다.",
+      "empty": "키 열과 가져올 열을 지정하면 수식 예시를 표시합니다.",
+      "xlookup": "XLOOKUP",
+      "indexMatch": "INDEX/MATCH",
+      "vlookup": "VLOOKUP",
+      "copy": "복사",
+      "copied": "복사됨",
+      "copyFailed": "복사하지 못했습니다.",
+      "unsupported": {
+        "left-of-key": "VLOOKUP은 기준 열 왼쪽의 열을 가져올 수 없습니다. XLOOKUP 또는 INDEX/MATCH를 사용하세요.",
+        "composite-key": "복합 키는 VLOOKUP으로 만들 수 없습니다. XLOOKUP 또는 INDEX/MATCH를 사용하세요."
+      },
+      "dynamicArrayNote": "복합 키 수식은 Microsoft 365의 동적 배열(XLOOKUP·배열 결합)이 필요합니다.",
+      "noticeNormalization": "수식에는 이 도구의 정규화 설정이 반영되지 않습니다. Excel에서는 원문 값이 정확히 일치할 때만 찾습니다.",
+      "noticeDuplicateAlwaysFirst": "Excel 수식은 중복 키 중 첫 번째 일치만 반환합니다."
+    },
+    "errors": {
+      "keyCountMismatch": "기준 표와 대상 표의 키 열 개수를 같게 지정해 주세요.",
+      "needReferenceKey": "기준 표에서 기준 열을 하나 이상 지정해 주세요.",
+      "needTargetKey": "대상 표에서 키 열을 지정해 주세요.",
+      "needReturnColumn": "기준 표에서 가져올 열을 하나 이상 선택해 주세요."
+    },
+    "worker": {
+      "canceled": "엑셀 값 찾기를 취소했습니다.",
+      "start": "파일 처리를 시작하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.",
+      "parse": "파일을 읽지 못했습니다. 지원되는 스프레드시트 파일인지 확인해 주세요.",
+      "lookup": "값을 찾지 못했습니다. 파일과 열 설정을 확인해 주세요.",
+      "export": "결과 파일을 저장하지 못했습니다."
+    }
+  },
   "excelCompare": {
     "title": "Excel 비교",
     "description": "여러 스프레드시트 쌍을 위치·키·거래 기준으로 비교하고 쌍별 9시트 XLSX 보고서를 만듭니다. 선택한 파일은 현재 브라우저에서만 처리됩니다.",
