@@ -1,0 +1,258 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import JSZip from "jszip";
+
+import { DEFAULT_MAX_PART_BYTES, chunkFileToParts } from "./lib/chunk-asset.mjs";
+import {
+  isForbiddenVendorArtifact,
+  isSafeRelativePath,
+  validateCraftAppDirectory,
+  validateCraftOfficeManifest,
+} from "./validate-craft-office-vendor.mjs";
+
+const projectRoot = path.resolve(import.meta.dirname, "..");
+const manifestPath = path.join(projectRoot, "scripts", "craft-office-manifest.json");
+
+function sha256(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function matches(bytes, expected) {
+  return bytes.byteLength === expected.bytes && sha256(bytes) === expected.sha256;
+}
+
+function verifyBytes(bytes, expected, label) {
+  if (!matches(bytes, expected)) throw new Error(`Pinned Craft office verification failed: ${label}`);
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export async function readArchive(appKey, app) {
+  const archive = app.archive;
+  const cachePath = path.join(projectRoot, archive.cachePath);
+  let bytes = await fs.readFile(cachePath).catch((error) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  if (!bytes || !matches(bytes, archive)) {
+    const response = await fetch(archive.url, { headers: { "Accept-Encoding": "identity" } });
+    if (!response.ok) throw new Error(`Unable to download pinned Craft office archive (${appKey}): HTTP ${response.status}`);
+    bytes = Buffer.from(await response.arrayBuffer());
+    verifyBytes(bytes, archive, archive.fileName);
+    await fs.mkdir(path.dirname(cachePath), { recursive: true });
+    await fs.writeFile(cachePath, bytes);
+  }
+  return bytes;
+}
+
+export async function extractArchive(appKey, app, archiveBytes) {
+  const zip = await JSZip.loadAsync(archiveBytes, { checkCRC32: true });
+  const prefix = app.archive.prefix;
+  const expectedArchivePaths = new Set(
+    Object.entries(app.files)
+      .filter(([, entry]) => entry.source !== "chunked")
+      .map(([relative]) => relative),
+  );
+  expectedArchivePaths.add(app.chunkedWasm.originalName);
+  const extracted = new Map();
+  for (const [zipPath, file] of Object.entries(zip.files)) {
+    if (file.dir) continue;
+    if (!zipPath.startsWith(prefix)) throw new Error(`Craft office archive entry is outside the pinned prefix (${appKey}): ${zipPath}`);
+    const relative = zipPath.slice(prefix.length);
+    if (!isSafeRelativePath(relative)) throw new Error(`Craft office archive entry path is unsafe (${appKey}): ${zipPath}`);
+    if (isForbiddenVendorArtifact(relative)) throw new Error(`Craft office archive contains a forbidden service worker/manifest file (${appKey}): ${relative}`);
+    const unixMode = file.unixPermissions;
+    if (typeof unixMode === "number" && (unixMode & 0o170000) === 0o120000) {
+      throw new Error(`Craft office archive contains a symbolic link (${appKey}): ${relative}`);
+    }
+    if (extracted.has(relative)) throw new Error(`Craft office archive contains a duplicate entry (${appKey}): ${relative}`);
+    if (!expectedArchivePaths.has(relative)) throw new Error(`Craft office archive contains an unexpected entry (${appKey}): ${relative}`);
+    const bytes = await file.async("nodebuffer");
+    if (relative === app.chunkedWasm.originalName) {
+      verifyBytes(bytes, { bytes: app.chunkedWasm.bytes, sha256: app.chunkedWasm.sha256 }, relative);
+    } else {
+      const expected = app.files[relative];
+      if (!expected) throw new Error(`Craft office archive entry is not pinned in manifest (${appKey}): ${relative}`);
+      if (expected.source === "archive") verifyBytes(bytes, expected, relative);
+    }
+    extracted.set(relative, bytes);
+  }
+  const missing = [...expectedArchivePaths].filter((relative) => !extracted.has(relative)).sort((left, right) => left.localeCompare(right));
+  if (missing.length) throw new Error(`Craft office archive is missing manifest entries (${appKey}): [${missing.join(", ")}]`);
+  return extracted;
+}
+
+export function patchIndexHtml(originalBytes, appKey, app) {
+  let html = originalBytes.toString("utf8");
+  if (!Buffer.from(html, "utf8").equals(originalBytes)) {
+    throw new Error(`Craft office index.html is not valid UTF-8 (${appKey})`);
+  }
+  const wasmName = app.chunkedWasm.originalName;
+  const scriptPattern = /<script type="module">\s*import init, \* as bindings from '\.\/([^']+\.js)';\s*const wasm = await init\(\{ module_or_path: '\.\/([^']+)' \}\);\s*window\.wasmBindings = bindings;\s*dispatchEvent\(new CustomEvent\("TrunkApplicationStarted", \{detail: \{wasm\}\}\)\);\s*<\/script>/;
+  const scriptMatch = html.match(scriptPattern);
+  if (!scriptMatch) throw new Error(`Craft office index.html module boot script was not found (${appKey})`);
+  if (html.split(scriptMatch[0]).length !== 2) throw new Error(`Craft office index.html module boot script is not unique (${appKey})`);
+  if (scriptMatch[2] !== wasmName) {
+    throw new Error(`Craft office index.html wasm reference mismatch (${appKey}): expected ${wasmName}, found ${scriptMatch[2]}`);
+  }
+  const glueName = scriptMatch[1];
+  const preloadPattern = new RegExp(`<link\\b[^>]*\\bhref="\\.\\/${escapeRegExp(wasmName)}"[^>]*>\\s*`, "g");
+  const preloadMatches = html.match(preloadPattern) ?? [];
+  if (preloadMatches.length !== 1) {
+    throw new Error(`Craft office index.html wasm preload must appear once (${appKey}): found ${preloadMatches.length}`);
+  }
+  html = html.replace(preloadPattern, "");
+
+  const styleClose = html.indexOf("</style>");
+  if (styleClose === -1) throw new Error(`Craft office index.html style block was not found (${appKey})`);
+  const stoppedCss = [
+    "",
+    `    #${appKey}_stopped { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #b00020; background: #ffffff; font: 14px system-ui, sans-serif; }`,
+    `    #${appKey}_stopped[hidden] { display: none; }`,
+    "  ",
+  ].join("\n");
+  html = `${html.slice(0, styleClose)}${stoppedCss}${html.slice(styleClose)}`;
+
+  const loadingTag = `<div id="${appKey}_loading">Loading ${app.displayName}&hellip;</div>`;
+  if (html.split(loadingTag).length !== 2) {
+    throw new Error(`Craft office index.html loading element was not found (${appKey})`);
+  }
+  html = html.replace(loadingTag, `${loadingTag}\n  <div id="${appKey}_stopped" hidden></div>`);
+
+  const appLiteral = JSON.stringify(appKey);
+  const displayLiteral = JSON.stringify(app.displayName);
+  const wasmLiteral = JSON.stringify(`./${wasmName}`);
+  const loader = [
+    `<script type="module">`,
+    `import init, * as bindings from './${glueName}';`,
+    ``,
+    `const app = ${appLiteral};`,
+    `const displayName = ${displayLiteral};`,
+    `const wasmBase = ${wasmLiteral};`,
+    `const loading = document.getElementById(${JSON.stringify(`${appKey}_loading`)});`,
+    `const stopped = document.getElementById(${JSON.stringify(`${appKey}_stopped`)});`,
+    `const fail = (error) => {`,
+    `  if (loading) loading.style.display = "none";`,
+    `  if (stopped) {`,
+    `    stopped.hidden = false;`,
+    `    stopped.textContent = \`Unable to load \${displayName}: \${error instanceof Error ? error.message : String(error)}\`;`,
+    `  }`,
+    `  console.error(error);`,
+    `};`,
+    `try {`,
+    `  const manifestResponse = await fetch(\`\${wasmBase}.parts.json\`);`,
+    `  if (!manifestResponse.ok) throw new Error(\`parts manifest HTTP \${manifestResponse.status}\`);`,
+    `  const partsManifest = await manifestResponse.json();`,
+    `  const totalBytes = partsManifest.totalBytes;`,
+    `  if (!Number.isSafeInteger(totalBytes) || totalBytes <= 0) throw new Error("invalid parts manifest totalBytes");`,
+    `  if (!Array.isArray(partsManifest.parts) || partsManifest.parts.length === 0) throw new Error("invalid parts manifest parts");`,
+    `  const combined = new Uint8Array(totalBytes);`,
+    `  let loadedBytes = 0;`,
+    `  const reportProgress = () => {`,
+    `    if (loading) loading.textContent = \`Loading \${displayName}… \${Math.floor((loadedBytes / totalBytes) * 100)}%\`;`,
+    `    if (window.parent && window.parent !== window) {`,
+    `      window.parent.postMessage({ type: "worklazy:craft-progress", app, loadedBytes, totalBytes }, "*");`,
+    `    }`,
+    `  };`,
+    `  reportProgress();`,
+    `  for (const part of partsManifest.parts) {`,
+    `    if (typeof part.file !== "string" || part.file.includes("/") || part.file.includes("\\\\") || part.file.includes("..")) throw new Error("invalid part file");`,
+    `    if (!Number.isSafeInteger(part.bytes) || part.bytes <= 0) throw new Error(\`invalid part size: \${part.file}\`);`,
+    `    const response = await fetch(\`./\${part.file}\`);`,
+    `    if (!response.ok) throw new Error(\`part \${part.file} HTTP \${response.status}\`);`,
+    `    const bytes = new Uint8Array(await response.arrayBuffer());`,
+    `    if (bytes.byteLength !== part.bytes) throw new Error(\`part \${part.file} size mismatch\`);`,
+    `    if (loadedBytes + bytes.byteLength > totalBytes) throw new Error("chunks exceed totalBytes");`,
+    `    combined.set(bytes, loadedBytes);`,
+    `    loadedBytes += bytes.byteLength;`,
+    `    reportProgress();`,
+    `  }`,
+    `  if (loadedBytes !== totalBytes) throw new Error("assembled size mismatch");`,
+    `  const digest = await crypto.subtle.digest("SHA-256", combined);`,
+    `  const actualSha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");`,
+    `  if (actualSha256 !== partsManifest.sha256) throw new Error("WASM SHA-256 mismatch");`,
+    `  const compiled = await WebAssembly.compile(combined);`,
+    `  const wasm = await init({ module_or_path: compiled });`,
+    `  window.wasmBindings = bindings;`,
+    `  if (loading) loading.style.display = "none";`,
+    `  dispatchEvent(new CustomEvent("TrunkApplicationStarted", { detail: { wasm } }));`,
+    `} catch (error) {`,
+    `  fail(error);`,
+    `}`,
+    `</script>`,
+  ].join("\n");
+  html = html.replace(scriptMatch[0], loader);
+  return Buffer.from(html, "utf8");
+}
+
+export async function buildStagedTree(appKey, app, extracted, tree) {
+  await fs.mkdir(tree, { recursive: true });
+  for (const [relative, bytes] of extracted) {
+    if (relative === "index.html") continue;
+    const target = path.join(tree, relative);
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, bytes);
+  }
+  const patchedIndex = patchIndexHtml(extracted.get("index.html"), appKey, app);
+  await fs.writeFile(path.join(tree, "index.html"), patchedIndex);
+  const chunked = await chunkFileToParts(path.join(tree, app.chunkedWasm.originalName), {
+    maxPartBytes: DEFAULT_MAX_PART_BYTES,
+    mimeType: "application/wasm",
+  });
+  if (chunked.totalBytes !== app.chunkedWasm.bytes || chunked.sha256 !== app.chunkedWasm.sha256) {
+    throw new Error(`Craft office wasm verification failed after extraction (${appKey})`);
+  }
+  if (chunked.parts.length !== app.chunkedWasm.partCount) {
+    throw new Error(`Craft office wasm chunk count mismatch (${appKey}): expected ${app.chunkedWasm.partCount}, actual ${chunked.parts.length}`);
+  }
+  return validateCraftAppDirectory(tree, appKey, app);
+}
+
+async function installApp(appKey, app) {
+  const archiveBytes = await readArchive(appKey, app);
+  const extracted = await extractArchive(appKey, app, archiveBytes);
+  const outputRoot = path.join(projectRoot, "public", "vendor", appKey);
+  const destination = path.join(projectRoot, app.outputDir);
+  await fs.mkdir(outputRoot, { recursive: true });
+  const stageRoot = await fs.mkdtemp(path.join(outputRoot, `.${appKey}-stage-`));
+  try {
+    const tree = path.join(stageRoot, "tree");
+    const staged = await buildStagedTree(appKey, app, extracted, tree);
+    const backup = path.join(stageRoot, "previous");
+    const hadPrevious = await fs.stat(destination).then(() => true, (error) => {
+      if (error.code === "ENOENT") return false;
+      throw error;
+    });
+    try {
+      if (hadPrevious) await fs.rename(destination, backup);
+      await fs.rename(tree, destination);
+    } catch (error) {
+      if (hadPrevious) {
+        await fs.rm(destination, { recursive: true, force: true });
+        await fs.rename(backup, destination);
+      }
+      throw error;
+    }
+    console.log(
+      `${app.displayName} ${app.version} verified and vendored (${staged.fileCount} files, ${staged.chunkCount} chunks, ${staged.totalBytes} bytes).`,
+    );
+  } finally {
+    await fs.rm(stageRoot, { recursive: true, force: true });
+  }
+}
+
+async function main() {
+  const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+  validateCraftOfficeManifest(manifest);
+  for (const appKey of ["wordcraft", "gridcraft", "deckcraft"]) {
+    await installApp(appKey, manifest.apps[appKey]);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  await main();
+}

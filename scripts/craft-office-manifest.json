@@ -1,0 +1,403 @@
+{
+  "schema": 1,
+  "apps": {
+    "wordcraft": {
+      "version": "0.22.0",
+      "displayName": "WordCraft",
+      "archive": {
+        "fileName": "wordcraft-web-0.22.0.zip",
+        "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-web-0.22.0.zip",
+        "cachePath": ".cache/craft-office/wordcraft/0.22.0/wordcraft-web-0.22.0.zip",
+        "bytes": 45911168,
+        "sha256": "ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40",
+        "prefix": "wordcraft-web-0.22.0/"
+      },
+      "outputDir": "public/vendor/wordcraft/0.22.0",
+      "chunkedWasm": {
+        "originalName": "wordcraft-web-31334cfd0ac1d6f9_bg.wasm",
+        "bytes": 133267928,
+        "sha256": "2381dfa2f2a84b7e628268dafd2cf244073d6d8a49c7799753731a1861fcf5f0",
+        "partCount": 8
+      },
+      "files": {
+        "_headers": {
+          "bytes": 326,
+          "sha256": "e3e253de74fb99a761fc91d4dec4b81ad6a1022b29c98761b5ac1e8ba5aff05a",
+          "source": "archive"
+        },
+        ".htaccess": {
+          "bytes": 495,
+          "sha256": "c92d61b428bff284fce08dc57f0255261476397f2cba5836c833974eded5c725",
+          "source": "archive"
+        },
+        "ATTRIBUTION.md": {
+          "bytes": 113810,
+          "sha256": "5a181848bc9a59100ac325499e47b4118b13fab45f350df735f7e6b829811e93",
+          "source": "archive"
+        },
+        "HOSTING.md": {
+          "bytes": 12450,
+          "sha256": "9e108c009cf7093e0c79870e01244aceb235bec60e01df5cdc65db3664d2a327",
+          "source": "archive"
+        },
+        "index.html": {
+          "bytes": 4596,
+          "sha256": "c4897ec95e38d34fa2babedcf9c23f58bde98ef034961929aba72a12cffdbf32",
+          "source": "patched"
+        },
+        "LICENSE-APACHE": {
+          "bytes": 10174,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "source": "archive"
+        },
+        "LICENSE-MIT": {
+          "bytes": 1101,
+          "sha256": "fc257de83c44ae49e4aad1cf777b886794be3ac9c8d00c010ef55935d5bbeba5",
+          "source": "archive"
+        },
+        "NOTICE": {
+          "bytes": 14361,
+          "sha256": "b61ba32c5932f0ddd744ba0d93efb6e4b7045e257a9ebc2c8bc741f89a2c4958",
+          "source": "archive"
+        },
+        "OFL-biz-ud-mincho.txt": {
+          "bytes": 4408,
+          "sha256": "ef0ed524b3bd012f37015e986809eed6f67905456ebfc1ebd7fcc2765282ee01",
+          "source": "archive"
+        },
+        "OFL-biz-ud-pgothic.txt": {
+          "bytes": 4408,
+          "sha256": "e753d7155d53c747d037a445e584c8ecfca6dd79846db610417e282a736b28bc",
+          "source": "archive"
+        },
+        "OFL-lxgw-wenkai-lite.txt": {
+          "bytes": 5176,
+          "sha256": "0333a85fe077b6849f8e417acc44e8bd879442ceb681e271acf93e2d57fd4e2e",
+          "source": "archive"
+        },
+        "OFL-nanum-gothic.txt": {
+          "bytes": 4534,
+          "sha256": "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f",
+          "source": "archive"
+        },
+        "OFL-noto-sans-arabic.txt": {
+          "bytes": 4382,
+          "sha256": "07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96",
+          "source": "archive"
+        },
+        "OFL-noto-sans-cjk-sc.txt": {
+          "bytes": 4301,
+          "sha256": "6a73f9541c2de74158c0e7cf6b0a58ef774f5a780bf191f2d7ec9cc53efe2bf2",
+          "source": "archive"
+        },
+        "OFL-noto-sans-devanagari.txt": {
+          "bytes": 4386,
+          "sha256": "a216f6f8d85c7228093e0ee5e258d9d377e6671f68acb4db1930b29583d0f331",
+          "source": "archive"
+        },
+        "OFL-noto-sans-georgian.txt": {
+          "bytes": 4384,
+          "sha256": "8c02263c5d73d40544f9ed91e30c4e947407057a3cc430d7b786189aeceff6df",
+          "source": "archive"
+        },
+        "OFL-noto-sans-hebrew.txt": {
+          "bytes": 4382,
+          "sha256": "9b9fe028b5ba74d231659a1bbaf0ed09b11e759d1ca6a070999e16d151616b47",
+          "source": "archive"
+        },
+        "OFL-noto-sans-symbols-2.txt": {
+          "bytes": 4383,
+          "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
+          "source": "archive"
+        },
+        "OFL-noto-sans-symbols.txt": {
+          "bytes": 4383,
+          "sha256": "b118dd41337806a5d4797052c77caf3bd096aed783e5eb21b4d11154351e1ac0",
+          "source": "archive"
+        },
+        "OFL-noto-sans-thai.txt": {
+          "bytes": 4380,
+          "sha256": "2e98fd23a52d253db8612cd5942c8f2ff4111b21d2367050fdca91d8ccc374a0",
+          "source": "archive"
+        },
+        "OFL-shippori-mincho.txt": {
+          "bytes": 4399,
+          "sha256": "41fba056279be5f45ff9a99e44b7b53897b42732f5806d8e666e0ab49ac6bd38",
+          "source": "archive"
+        },
+        "README.md": {
+          "bytes": 40561,
+          "sha256": "9d4c7a210cbb3a9ca6c31221c744f58b1d6453b135df8f2775bb580ce1879c6f",
+          "source": "archive"
+        },
+        "snippets/eframe-d31a8450ea12dfc1/inline0.js": {
+          "bytes": 280,
+          "sha256": "22a98f9d0c5a0532d291bdc9a3050439420b3d11143b4568fcfd3c66fff36995",
+          "source": "archive"
+        },
+        "wordcraft-fa59e09a3f921e03.ico": {
+          "bytes": 18378,
+          "sha256": "53a23dcf66260f44d87d4d143d633395f3e967f391eda47e6e9cc3a52f820225",
+          "source": "archive"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-00": {
+          "bytes": 16777216,
+          "sha256": "fb26f9409798278de5a1318a7d20b934045fa46bb474834c74f6fce2e76006e5",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-01": {
+          "bytes": 16777216,
+          "sha256": "2a8d3f1537de7325573059404b83518de6c03e383ef4c2ba35a14d058dea2fa6",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-02": {
+          "bytes": 16777216,
+          "sha256": "5c9720c4142c132514022d11bb8d31772d33533e7a7e3e41396ff7fda7f1f164",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-03": {
+          "bytes": 16777216,
+          "sha256": "1b289cef938c28c71a07eabaabe52f45ceff3ca881097d209a50172415f14050",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-04": {
+          "bytes": 16777216,
+          "sha256": "af536e9ab115292874bfde822acbe5183bced397f2147b56ff95aef7cdd1925f",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-05": {
+          "bytes": 16777216,
+          "sha256": "fa31d5054f53d6d1a497cfc85e24e543fd4a47fe088a3562baf321fe8d562748",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-06": {
+          "bytes": 16777216,
+          "sha256": "3027360fe012d7048e5cb4a8182057af3abdf20115178c0f53ce9d718850e067",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-07": {
+          "bytes": 15827416,
+          "sha256": "99c3686041bc64e7b0edc82a75fcd04a939934abc5f4d9627f4bd9c0a0ee3372",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.parts.json": {
+          "bytes": 1795,
+          "sha256": "fe2599cc5e7260f7c500440ed0ab780395145219f273f873d14dc16eb34ff28e",
+          "source": "chunked"
+        },
+        "wordcraft-web-31334cfd0ac1d6f9.js": {
+          "bytes": 194516,
+          "sha256": "d1f5685294ea22238accd839186079c6613ef44382008e0d6f85ea829fbd1bf3",
+          "source": "archive"
+        }
+      }
+    },
+    "gridcraft": {
+      "version": "0.20.0",
+      "displayName": "GridCraft",
+      "archive": {
+        "fileName": "gridcraft-web-0.20.0.zip",
+        "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-web-0.20.0.zip",
+        "cachePath": ".cache/craft-office/gridcraft/0.20.0/gridcraft-web-0.20.0.zip",
+        "bytes": 14452431,
+        "sha256": "0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e",
+        "prefix": "gridcraft-web-0.20.0/"
+      },
+      "outputDir": "public/vendor/gridcraft/0.20.0",
+      "chunkedWasm": {
+        "originalName": "gridcraft-web-1e8d4f6cb124dea7_bg.wasm",
+        "bytes": 38855681,
+        "sha256": "251cd50d84806735db1844ce1ae24ace470121871a2b848578a8a2846d2d78e3",
+        "partCount": 3
+      },
+      "files": {
+        "_headers": {
+          "bytes": 326,
+          "sha256": "e3e253de74fb99a761fc91d4dec4b81ad6a1022b29c98761b5ac1e8ba5aff05a",
+          "source": "archive"
+        },
+        ".htaccess": {
+          "bytes": 495,
+          "sha256": "c92d61b428bff284fce08dc57f0255261476397f2cba5836c833974eded5c725",
+          "source": "archive"
+        },
+        "ATTRIBUTION.md": {
+          "bytes": 14301,
+          "sha256": "d5c78fd3f6da7dbae8bbd9a578128d262b1e7ab24b45e88d3b8c9055a93d4811",
+          "source": "archive"
+        },
+        "gridcraft-45f84b7721cb79a9.ico": {
+          "bytes": 26895,
+          "sha256": "f5693fcf3f71695d5ab332d24377c80e0315f952c24ae1eb3b4203bad9ea7f07",
+          "source": "archive"
+        },
+        "gridcraft-web-1e8d4f6cb124dea7_bg.wasm.251cd50d.part-00": {
+          "bytes": 16777216,
+          "sha256": "eef3c887c16cc74a0c89ed62b8de2cc062aadd541f804abbb0befca9c3943cdb",
+          "source": "chunked"
+        },
+        "gridcraft-web-1e8d4f6cb124dea7_bg.wasm.251cd50d.part-01": {
+          "bytes": 16777216,
+          "sha256": "94d1b39629fc7dbeea31c0a1f2a9351b7cea758a93cf573f7c804b06049111e6",
+          "source": "chunked"
+        },
+        "gridcraft-web-1e8d4f6cb124dea7_bg.wasm.251cd50d.part-02": {
+          "bytes": 5301249,
+          "sha256": "7bee7db7f45b8ee43b39c8263ce8f0aed88d6adf75f897cf6b42b3f7f0f3ecc7",
+          "source": "chunked"
+        },
+        "gridcraft-web-1e8d4f6cb124dea7_bg.wasm.parts.json": {
+          "bytes": 823,
+          "sha256": "17de1a30ecd25ed433874f609633cb74d1bdc009dc6d911f7d091337973b49d2",
+          "source": "chunked"
+        },
+        "gridcraft-web-1e8d4f6cb124dea7.js": {
+          "bytes": 177846,
+          "sha256": "7d910f191e96d814acdf2836ef35026e5c0815d78ea6721ccee91994e0f7d1d0",
+          "source": "archive"
+        },
+        "HOSTING.md": {
+          "bytes": 10706,
+          "sha256": "9f27bad0660663baf938656bd073948fe3c5101940c90d9fbc6818e5cad0319e",
+          "source": "archive"
+        },
+        "index.html": {
+          "bytes": 4578,
+          "sha256": "57c4b89afa85668175c28589b883ec11608278f6fb8f6d9276a61617d8233620",
+          "source": "patched"
+        },
+        "LICENSE-APACHE": {
+          "bytes": 10174,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "source": "archive"
+        },
+        "LICENSE-MIT": {
+          "bytes": 1101,
+          "sha256": "a87109bbb1ad43ca3920a5d7ff3806863b7e8470a73f4ded97a1447ac93333f5",
+          "source": "archive"
+        },
+        "NOTICE": {
+          "bytes": 20333,
+          "sha256": "c23f6974c1a3da29fff3af7ae6658849f9432624286f8462d02e9fff98755d54",
+          "source": "archive"
+        },
+        "README.md": {
+          "bytes": 26184,
+          "sha256": "5fa825fcf781aed9e068b9edf37bc6a7ba5cb39a0a5309e0e39fc2927ba881c8",
+          "source": "archive"
+        },
+        "snippets/eframe-d31a8450ea12dfc1/inline0.js": {
+          "bytes": 280,
+          "sha256": "22a98f9d0c5a0532d291bdc9a3050439420b3d11143b4568fcfd3c66fff36995",
+          "source": "archive"
+        }
+      }
+    },
+    "deckcraft": {
+      "version": "0.21.0",
+      "displayName": "DeckCraft",
+      "archive": {
+        "fileName": "deckcraft-web-0.21.0.zip",
+        "url": "https://github.com/storytold/deckcraft/releases/download/v0.21.0/deckcraft-web-0.21.0.zip",
+        "cachePath": ".cache/craft-office/deckcraft/0.21.0/deckcraft-web-0.21.0.zip",
+        "bytes": 26288979,
+        "sha256": "d23f0dc62b087b09fbed2c8cecd2428117efda5f81abfc7efac32fb8e168ef62",
+        "prefix": "deckcraft-web-0.21.0/"
+      },
+      "outputDir": "public/vendor/deckcraft/0.21.0",
+      "chunkedWasm": {
+        "originalName": "deckcraft-web-198cfe667568c801_bg.wasm",
+        "bytes": 82716677,
+        "sha256": "0fd9a9dfe1d0b950f3aec80c06800896768d113cd2c24d61d12395e925cf938f",
+        "partCount": 5
+      },
+      "files": {
+        "_headers": {
+          "bytes": 326,
+          "sha256": "e3e253de74fb99a761fc91d4dec4b81ad6a1022b29c98761b5ac1e8ba5aff05a",
+          "source": "archive"
+        },
+        ".htaccess": {
+          "bytes": 495,
+          "sha256": "c92d61b428bff284fce08dc57f0255261476397f2cba5836c833974eded5c725",
+          "source": "archive"
+        },
+        "deckcraft-b8fcbb36ecec0385.ico": {
+          "bytes": 22252,
+          "sha256": "ceb73e008aa2cdf4d05d6375da32c5536a2bc2637bee59cdf441e2f9f792a9cd",
+          "source": "archive"
+        },
+        "deckcraft-web-198cfe667568c801_bg.wasm.0fd9a9df.part-00": {
+          "bytes": 16777216,
+          "sha256": "d7e92cc4f1aeb577bd051bfcd17ab81de296f85c05929d1fe73efad3d985f21d",
+          "source": "chunked"
+        },
+        "deckcraft-web-198cfe667568c801_bg.wasm.0fd9a9df.part-01": {
+          "bytes": 16777216,
+          "sha256": "5878ab61f07c74e862b63d975b3e6e7e8c71276af8c14082dbcf3944d8ca7919",
+          "source": "chunked"
+        },
+        "deckcraft-web-198cfe667568c801_bg.wasm.0fd9a9df.part-02": {
+          "bytes": 16777216,
+          "sha256": "1c45c88fe837a9aa70d4f540f038830ed0d8e6938ef35cc2a952b3ee6375f6fb",
+          "source": "chunked"
+        },
+        "deckcraft-web-198cfe667568c801_bg.wasm.0fd9a9df.part-03": {
+          "bytes": 16777216,
+          "sha256": "8b6c66877392412c3c423ea86fa657159e89faa93f8d9c3daaca50e106e84178",
+          "source": "chunked"
+        },
+        "deckcraft-web-198cfe667568c801_bg.wasm.0fd9a9df.part-04": {
+          "bytes": 15607813,
+          "sha256": "99d39baa44aef5e6a87ad74ac0267443e4ff9a109dee52fa706e85d93b7e5694",
+          "source": "chunked"
+        },
+        "deckcraft-web-198cfe667568c801_bg.wasm.parts.json": {
+          "bytes": 1212,
+          "sha256": "ffe3827d9bd29ea79c1e9fd857ee93d0724a54db80f415f54d12814dda3843ca",
+          "source": "chunked"
+        },
+        "deckcraft-web-198cfe667568c801.js": {
+          "bytes": 177502,
+          "sha256": "6fbe91d2c2791189e91d126287d98136aa12ff76705a8b97a40976f0a25b3f65",
+          "source": "archive"
+        },
+        "HOSTING.md": {
+          "bytes": 10563,
+          "sha256": "861c52023816935f0d8a165d2307717551822857dbbbb5cfbff91f5669dae765",
+          "source": "archive"
+        },
+        "index.html": {
+          "bytes": 4599,
+          "sha256": "9bfb85c4b0f1b5a7e38c2a6ddb627029b8db109a4a2e19bd3be195dc4b3ea311",
+          "source": "patched"
+        },
+        "LICENSE-APACHE": {
+          "bytes": 10174,
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "source": "archive"
+        },
+        "LICENSE-MIT": {
+          "bytes": 1101,
+          "sha256": "90e96fef569474cd526350e716e4b05dd32f179ca96d39d61e6b928485e35406",
+          "source": "archive"
+        },
+        "NOTICE": {
+          "bytes": 7902,
+          "sha256": "9d534a3f61afee6f3469b54c2da28411337599cc2eddf1bb5f268f7824cb99b3",
+          "source": "archive"
+        },
+        "README.md": {
+          "bytes": 28223,
+          "sha256": "afd5a6701d6d2284fee97abfd3ae121735e9dfc49af6f3262074f339465d9343",
+          "source": "archive"
+        },
+        "snippets/eframe-d31a8450ea12dfc1/inline0.js": {
+          "bytes": 280,
+          "sha256": "22a98f9d0c5a0532d291bdc9a3050439420b3d11143b4568fcfd3c66fff36995",
+          "source": "archive"
+        }
+      }
+    }
+  }
+}
