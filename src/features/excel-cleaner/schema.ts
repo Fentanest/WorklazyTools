@@ -161,7 +161,7 @@ function validateRule(value: unknown, path: string): ExcelCleanerRule {
       return { ...base, type, columnIds: identifiers(rule.columnIds, `${path}.columnIds`, 1), mode: optionalEnum(rule.mode, `${path}.mode`, ["compare-column", "in-place"]) ?? "compare-column", style: optionalEnum(rule.style, `${path}.style`, ["(주)", "주식회사"]) ?? "(주)", outputColumnId: optionalIdentifier(rule.outputColumnId, `${path}.outputColumnId`), outputName: optionalString(rule.outputName, `${path}.outputName`) };
     case "add-korean-amount-column":
       exactKeys(rule, path, ["type", "id", "columnId", "style", "outputColumnId", "outputName"]);
-      return { ...base, type, columnId: identifier(rule.columnId, `${path}.columnId`), style: optionalEnum(rule.style, `${path}.style`, ["formal", "plain"]) ?? "formal", outputColumnId: identifier(rule.outputColumnId, `${path}.outputColumnId`), outputName: string(rule.outputName, `${path}.outputName`, 1000) };
+      return { ...base, type, columnId: identifier(rule.columnId, `${path}.columnId`), style: optionalEnum(rule.style, `${path}.style`, ["formal", "plain", "formal-hanja"]) ?? "formal", outputColumnId: identifier(rule.outputColumnId, `${path}.outputColumnId`), outputName: string(rule.outputName, `${path}.outputName`, 1000) };
   }
 }
 

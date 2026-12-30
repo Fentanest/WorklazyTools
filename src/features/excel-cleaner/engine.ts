@@ -638,6 +638,9 @@ const HAS_STOCK_SUFFIX = /(?:\(주\)|（주）|㈜|주식회사)/u;
 const KOREAN_DIGITS = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
 const KOREAN_SMALL_UNITS = ["", "십", "백", "천"];
 const KOREAN_LARGE_UNITS = ["", "만", "억", "조", "경", "해", "자", "양", "구", "초", "정", "간", "극", "재", "지"];
+const HANJA_DIGITS = ["", "壹", "貳", "參", "肆", "伍", "陸", "柒", "捌", "玖"];
+const HANJA_SMALL_UNITS = ["", "拾", "佰", "仟"];
+const HANJA_LARGE_UNITS = ["", "萬", "億", "兆", "京", "垓", "秭", "穰", "溝", "澗", "正", "載", "極"];
 
 function normalizePhoneDigits(raw: string, recover: boolean): { digits?: string; recovered: boolean } {
   if (/(?:내선|ext\.?)\s*\d*/iu.test(raw) || /[^\d\s\-().+]/u.test(raw)) return { recovered: false };
@@ -674,19 +677,39 @@ function parseAmountDigits(raw: string): string | undefined {
   return normalized.replace(/,/gu, "");
 }
 
-function koreanUnderTenThousand(value: number): string {
+function underTenThousand(value: number, digits: readonly string[], smallUnits: readonly string[], omitOneTen: boolean): string {
   let result = "";
-  const digits = String(value).padStart(4, "0");
+  const text = String(value).padStart(4, "0");
   for (let index = 0; index < 4; index += 1) {
-    const digit = Number(digits[index]);
+    const digit = Number(text[index]);
     const unitIndex = 3 - index;
     if (!digit) continue;
-    result += digit === 1 && unitIndex === 1 ? KOREAN_SMALL_UNITS[unitIndex] : `${KOREAN_DIGITS[digit]}${KOREAN_SMALL_UNITS[unitIndex]}`;
+    result += omitOneTen && digit === 1 && unitIndex === 1 ? smallUnits[unitIndex] : `${digits[digit]}${smallUnits[unitIndex]}`;
   }
   return result;
 }
 
-function koreanAmount(amount: bigint, style: "formal" | "plain"): string {
+function koreanUnderTenThousand(value: number): string {
+  return underTenThousand(value, KOREAN_DIGITS, KOREAN_SMALL_UNITS, true);
+}
+
+function hanjaUnderTenThousand(value: number): string {
+  return underTenThousand(value, HANJA_DIGITS, HANJA_SMALL_UNITS, false);
+}
+
+function koreanAmount(amount: bigint, style: "formal" | "plain" | "formal-hanja"): string {
+  if (style === "formal-hanja") {
+    let remaining = amount;
+    let groupIndex = 0;
+    let words = remaining === 0n ? "零" : "";
+    while (remaining > 0n) {
+      const group = Number(remaining % 10000n);
+      if (group) words = `${hanjaUnderTenThousand(group)}${HANJA_LARGE_UNITS[groupIndex] ?? "萬".repeat(groupIndex)}${words}`;
+      remaining /= 10000n;
+      groupIndex += 1;
+    }
+    return `金 ${words}圓整`;
+  }
   let remaining = amount;
   let groupIndex = 0;
   let words = "";

@@ -406,6 +406,7 @@ export function ExcelCleanerRuleFields({ rule, columns, onChange, disabled = fal
             <UtilitySelect disabled={disabled} value={rule.style ?? "formal"} onChange={(event) => update({ style: event.target.value })}>
               <option value="formal">{copy.options.amountFormal}</option>
               <option value="plain">{copy.options.amountPlain}</option>
+              <option value="formal-hanja">{copy.options.amountFormalHanja}</option>
             </UtilitySelect>
           </UtilityField>
           <UtilityField><span>{copy.fields.outputName}</span><UtilityInput disabled={disabled} value={rule.outputName} onChange={(event) => update({ outputName: event.target.value })} /></UtilityField>
