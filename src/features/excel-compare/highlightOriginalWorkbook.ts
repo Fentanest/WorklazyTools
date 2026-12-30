@@ -38,7 +38,11 @@ export function appendCellNote(existing: ExcelJS.Cell["note"], addition: string)
   return { ...comment, texts: [...texts, { text: `\n${sanitized}` }] };
 }
 
-function changeNote(record: ExcelCompareRecord): string {
+function changeNote(record: ExcelCompareRecord, language: "ko" | "en"): string {
+  if (language === "en") {
+    if (record.status === "added") return `Added: ${record.rightValue}`;
+    return `Before: ${record.leftValue} → After: ${record.rightValue}`;
+  }
   if (record.status === "added") return `추가됨: ${record.rightValue}`;
   return `변경 전: ${record.leftValue} → 변경 후: ${record.rightValue}`;
 }
@@ -93,15 +97,15 @@ function isNativeWorkbook(format: SpreadsheetInputFormat): boolean {
   return format === "xlsx" || format === "xlsm";
 }
 
-function applyTargetMarker(worksheet: ExcelJS.Worksheet, records: readonly ExcelCompareRecord[]) {
+function applyTargetMarker(worksheet: ExcelJS.Worksheet, records: readonly ExcelCompareRecord[], language: "ko" | "en") {
   const touched = new Map<string, ExcelJS.Cell>();
   records.forEach((record) => {
     if (record.status !== "changed" && record.status !== "added") return;
     if (record.rightRow === null || record.rightColumn === null) return;
     const cell = worksheet.getCell(record.rightRow, record.rightColumn);
     if (!touched.has(cell.address)) touched.set(cell.address, cell);
-    cell.fill = warningFill();
-    cell.note = appendCellNote(cell.note, changeNote(record));
+    cell.style = { ...cell.style, fill: warningFill() };
+    cell.note = appendCellNote(cell.note, changeNote(record, language));
   });
 }
 
@@ -131,7 +135,7 @@ async function highlightNativeWorkbook(input: HighlightOriginalWorkbookInput, la
   const worksheet = workbook.getWorksheet(input.rightSheetName)
     ?? workbook.worksheets.find((sheet) => sheet.name === input.rightSheetName);
   if (!worksheet) throw new Error("HIGHLIGHT_SHEET_NOT_FOUND");
-  applyTargetMarker(worksheet, input.records);
+  applyTargetMarker(worksheet, input.records, language);
   appendRemovedRowsSheet(workbook, removedRowTable(input.records, language));
   return toArrayBuffer(await writeXlsxWorkbook(workbook));
 }
@@ -158,7 +162,7 @@ async function highlightReconstructedWorkbook(input: HighlightOriginalWorkbookIn
     if (record.rightRow === null || record.rightColumn === null) return;
     const key = `${record.rightRow}:${record.rightColumn}`;
     const notes = markers.get(key) ?? [];
-    notes.push(changeNote(record));
+    notes.push(changeNote(record, language));
     markers.set(key, notes);
   });
   const sheetRows: Array<Array<string | XlsxExportCell>> = [];

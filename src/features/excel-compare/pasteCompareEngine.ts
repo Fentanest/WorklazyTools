@@ -95,9 +95,14 @@ function normalizedRow(row: readonly string[], columnCount: number): string[] {
   return Array.from({ length: columnCount }, (_, index) => String(row[index] ?? ""));
 }
 
-function compareSingleColumn(leftRows: string[][], rightRows: string[][]): ExcelPasteCompareResult {
-  const leftValues = leftRows.map((row, index) => ({ value: String(row[0] ?? ""), row: index + 1 }));
-  const rightValues = rightRows.map((row, index) => ({ value: String(row[0] ?? ""), row: index + 1 }));
+interface PasteSourceRow {
+  originalRow: number;
+  cells: string[];
+}
+
+function compareSingleColumn(leftRows: PasteSourceRow[], rightRows: PasteSourceRow[]): ExcelPasteCompareResult {
+  const leftValues = leftRows.map((item) => ({ value: String(item.cells[0] ?? ""), row: item.originalRow }));
+  const rightValues = rightRows.map((item) => ({ value: String(item.cells[0] ?? ""), row: item.originalRow }));
   const rightByValue = new Map<string, Array<{ value: string; row: number }>>();
   rightValues.forEach((item) => {
     const list = rightByValue.get(item.value);
@@ -214,15 +219,15 @@ function keyOptions(): ExcelComparePairOptions {
   };
 }
 
-function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPasteCompareResult {
-  const columnCount = Math.max(2, ...leftRows.map((row) => row.length), ...rightRows.map((row) => row.length));
-  const leftBook = toBook(leftRows, columnCount);
-  const rightBook = toBook(rightRows, columnCount);
+function compareKeyMode(leftRows: PasteSourceRow[], rightRows: PasteSourceRow[]): ExcelPasteCompareResult {
+  const columnCount = Math.max(2, ...leftRows.map((row) => row.cells.length), ...rightRows.map((row) => row.cells.length));
+  const leftBook = toBook(leftRows.map((row) => row.cells), columnCount);
+  const rightBook = toBook(rightRows.map((row) => row.cells), columnCount);
   const compared = compareSpreadsheetPair(leftBook, rightBook, keyOptions());
   const leftBySourceRow = new Map<number, string[]>();
   const rightBySourceRow = new Map<number, string[]>();
-  leftRows.forEach((row, index) => leftBySourceRow.set(index + 1, normalizedRow(row, columnCount)));
-  rightRows.forEach((row, index) => rightBySourceRow.set(index + 1, normalizedRow(row, columnCount)));
+  leftRows.forEach((row, index) => leftBySourceRow.set(index + 1, normalizedRow(row.cells, columnCount)));
+  rightRows.forEach((row, index) => rightBySourceRow.set(index + 1, normalizedRow(row.cells, columnCount)));
 
   const both: ExcelPasteCompareRow[] = [];
   const onlyA: ExcelPasteCompareRow[] = [];
@@ -255,6 +260,8 @@ function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPaste
   pairGroups.forEach((group) => {
     const leftSourceRow = group.leftRow - 1;
     const rightSourceRow = group.rightRow - 1;
+    const leftOriginalRow = leftRows[leftSourceRow - 1]?.originalRow ?? leftSourceRow;
+    const rightOriginalRow = rightRows[rightSourceRow - 1]?.originalRow ?? rightSourceRow;
     const leftCells = leftBySourceRow.get(leftSourceRow) ?? [];
     const rightCells = rightBySourceRow.get(rightSourceRow) ?? [];
     const displayKey = group.displayKey || leftCells[0] || rightCells[0] || "";
@@ -262,8 +269,8 @@ function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPaste
     if (changedRecords.length === 0) {
       both.push({
         key: displayKey,
-        leftRow: leftSourceRow,
-        rightRow: rightSourceRow,
+        leftRow: leftOriginalRow,
+        rightRow: rightOriginalRow,
         leftCells,
         rightCells,
         leftValue: leftCells.join(" | "),
@@ -279,8 +286,8 @@ function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPaste
       const rightValue = rightCells[rightColumn - 1] ?? record.rightValue;
       diff.push({
         key: displayKey,
-        leftRow: leftSourceRow,
-        rightRow: rightSourceRow,
+        leftRow: leftOriginalRow,
+        rightRow: rightOriginalRow,
         leftCells,
         rightCells,
         leftValue,
@@ -293,10 +300,11 @@ function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPaste
 
   removedGroups.forEach((group) => {
     const sourceRow = group.leftRow - 1;
+    const originalRow = leftRows[sourceRow - 1]?.originalRow ?? sourceRow;
     const leftCells = leftBySourceRow.get(sourceRow) ?? [];
     onlyA.push({
       key: group.displayKey || leftCells[0] || "",
-      leftRow: sourceRow,
+      leftRow: originalRow,
       rightRow: null,
       leftCells,
       rightCells: [],
@@ -307,11 +315,12 @@ function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPaste
 
   addedGroups.forEach((group) => {
     const sourceRow = group.rightRow - 1;
+    const originalRow = rightRows[sourceRow - 1]?.originalRow ?? sourceRow;
     const rightCells = rightBySourceRow.get(sourceRow) ?? [];
     onlyB.push({
       key: group.displayKey || rightCells[0] || "",
       leftRow: null,
-      rightRow: sourceRow,
+      rightRow: originalRow,
       leftCells: [],
       rightCells,
       leftValue: "",
@@ -327,10 +336,14 @@ function compareKeyMode(leftRows: string[][], rightRows: string[][]): ExcelPaste
 }
 
 export function comparePastedTables(left: readonly string[][], right: readonly string[][]): ExcelPasteCompareResult {
-  const leftRows = left.filter((row) => !isEmptyRow(row));
-  const rightRows = right.filter((row) => !isEmptyRow(row));
-  const leftColumns = leftRows.reduce((maximum, row) => Math.max(maximum, row.length), 0);
-  const rightColumns = rightRows.reduce((maximum, row) => Math.max(maximum, row.length), 0);
+  const leftRows = left
+    .map((cells, index) => ({ originalRow: index + 1, cells }))
+    .filter((row) => !isEmptyRow(row.cells));
+  const rightRows = right
+    .map((cells, index) => ({ originalRow: index + 1, cells }))
+    .filter((row) => !isEmptyRow(row.cells));
+  const leftColumns = leftRows.reduce((maximum, row) => Math.max(maximum, row.cells.length), 0);
+  const rightColumns = rightRows.reduce((maximum, row) => Math.max(maximum, row.cells.length), 0);
   if (leftColumns <= 1 && rightColumns <= 1) return compareSingleColumn(leftRows, rightRows);
   return compareKeyMode(leftRows, rightRows);
 }
