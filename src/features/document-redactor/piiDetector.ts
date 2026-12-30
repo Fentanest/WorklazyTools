@@ -102,14 +102,14 @@ const PAD_ALONG_MIN_PX = 1.5;
 const PAD_CROSS_RATIO = 0.05;
 const PAD_CROSS_MIN_PX = 0.5;
 const NARROW_GLYPHS = new Set(['i', 'j', 'l', 'I', "'", '|']);
-const HALF_WIDTH_GLYPHS = new Set([' ', '.', ',', ':', ';', '!', '"', '(', ')', '[', ']', '/', '-', 'f', 't', 'r']);
+const HALF_WIDTH_GLYPHS = new Set([' ', '.', ',', ':', ';', '!', '"', '(', ')', '[', ']', '/', '-', '–', 'f', 't', 'r']);
 const WIDE_GLYPHS = new Set(['@', 'W', 'M', 'm', '%']);
 
-const RRN_SHAPE = /^\d{6}-[1-8]\d{6}$/;
-const RRN_PATTERN = /(?<!\d)(\d{6}-[1-8]\d{6})(?!\d)/g;
+const RRN_SHAPE = /^\d{6}[- –][1-8]\d{6}$/;
+const RRN_PATTERN = /(?<!\d)(\d{6}[- –][1-8]\d{6})(?!\d)/g;
 const PHONE_PATTERN = /(?<!\d)((?:01[016789]|02|0[3-6][1-5]|070)[-.\s]?\d{3,4}[-.\s]?\d{4})(?!\d)/g;
 const PHONE_MASK_PATTERN = /^((?:01[016789]|02|0[3-6][1-5]|070)[-.\s]?)(\d{3,4})([-.\s]?\d{4})$/;
-const BIZNO_PATTERN = /(?<![\d-])(\d{3}-\d{2}-\d{5})(?![\d-])/g;
+const BIZNO_PATTERN = /(?<![\d\-–])(\d{3}([- –])\d{2}\2\d{5})(?![\d\-–])/g;
 const EMAIL_PATTERN = /(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9-])/g;
 const CARD_PATTERN = /(?<![\d-])(\d{4}[-\s]?\d{4}[-\s]?\d{4}[-\s]?\d{4})(?![\d-])/g;
 const ACCOUNT_PATTERN = /(?<![\d-])(\d{3,4}-\d{2,6}-\d{4,7})(?![\d-])/g;
@@ -271,7 +271,7 @@ function isValidRrn(raw: string, strictRrn: boolean): boolean {
   const day = Number(raw.slice(4, 6));
   if (month < 1 || month > 12 || day < 1 || day > 31)
     return false;
-  return !strictRrn || isValidRrnChecksum(raw);
+  return (!strictRrn && raw[6] === '-') || isValidRrnChecksum(raw);
 }
 
 function isValidAccount(raw: string): boolean {
@@ -288,17 +288,20 @@ export function maskPiiPreview(category: PiiCategory, raw: string): string {
     return '*'.repeat(Math.max(1, chars.length));
   }
   if (category === 'bizno') {
-    const groups = raw.split('-');
+    const parts = /^(\d{3})([- –])(\d{2})\2(\d{5})$/.exec(raw);
+    if (parts)
+      return `${parts[1]}${parts[2]}${'*'.repeat(parts[3].length)}${parts[2]}${'*'.repeat(parts[4].length)}`;
+    const groups = raw.split(/[- –]/);
     if (groups.length === 3)
       return [groups[0], '*'.repeat(groups[1].length), '*'.repeat(groups[2].length)].join('-');
     return '*'.repeat(raw.length);
   }
   const digits = raw.replace(/\D/g, '');
   if (category === 'rrn') {
-    const dash = raw.indexOf('-');
-    if (dash < 0)
+    const separator = raw.search(/[- –]/);
+    if (separator < 0)
       return '*'.repeat(raw.length);
-    const visible = dash + 2;
+    const visible = separator + 2;
     return raw.slice(0, visible) + '*'.repeat(Math.max(0, raw.length - visible));
   }
   if (category === 'phone') {

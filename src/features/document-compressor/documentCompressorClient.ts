@@ -18,7 +18,7 @@ export interface WorkerJob<T> {
 
 type WorkerRequestInput =
   | { type: "analyze"; bytes: Uint8Array; fileName: string }
-  | { type: "compress-zip"; bytes: Uint8Array; fileName: string; format: ZipDocumentFormat; targetBytes: number; stripProperties?: boolean; clearAuthors?: boolean }
+  | { type: "compress-zip"; bytes: Uint8Array; fileName: string; format: ZipDocumentFormat; targetBytes: number; stripProperties?: boolean; clearAuthors?: boolean; clearAppProperties?: boolean }
   | { type: "compress-pdf"; bytes: Uint8Array; fileName: string; targetBytes: number; stripProperties?: boolean; clearAuthors?: boolean };
 
 function runCompressorWorker<T>(
@@ -106,6 +106,7 @@ export function compressZipInWorker(
   targetBytes: number,
   stripProperties: boolean,
   clearAuthors: boolean,
+  clearAppProperties: boolean,
   onProgress: (progress: number, stage?: number) => void,
 ): WorkerJob<CompressionResult> {
   return runCompressorWorker<CompressionResult>({
@@ -116,6 +117,7 @@ export function compressZipInWorker(
     targetBytes,
     stripProperties,
     clearAuthors,
+    clearAppProperties,
   }, onProgress);
 }
 

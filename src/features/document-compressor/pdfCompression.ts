@@ -4,10 +4,12 @@ import {
   PDFBool,
   PDFDict,
   PDFDocument,
+  PDFHexString,
   PDFName,
   PDFNumber,
   PDFRawStream,
   PDFRef,
+  PDFString,
   decodePDFRawStream,
   type PDFObject,
 } from "pdf-lib";
@@ -16,6 +18,7 @@ import { encodePngFromSamples } from "./imageEncoding.ts";
 import { exifMetadataByteLength, inspectImageMagic } from "./imageFormat.ts";
 import {
   COMPRESSION_LADDER,
+  DETECTED_PROPERTY_ORDER,
   DocumentCompressorError,
   LOW_IMAGE_SHARE_RATIO,
   PDF_IMAGE_STAGES,
@@ -29,6 +32,7 @@ import {
   type PdfSecondStageOptions,
   type PdfSecondStageResult,
   type PdfTextExtract,
+  type DetectedPropertyKey,
   type PdfTextVerifier,
   type RasterFormat,
   type SizeAnalysis,
@@ -265,6 +269,36 @@ async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
   }
 }
 
+const PDF_INFO_PROPERTY_KEYS: ReadonlyArray<readonly [string, DetectedPropertyKey]> = [
+  ["Author", "creator"],
+  ["Title", "title"],
+  ["Subject", "subject"],
+  ["Keywords", "keywords"],
+  ["Creator", "pdfCreator"],
+  ["Producer", "pdfProducer"],
+];
+
+function detectPdfPropertyKeys(document: PDFDocument): DetectedPropertyKey[] {
+  const found = new Set<DetectedPropertyKey>();
+  const info = resolveObject(document.context, document.context.trailerInfo.Info);
+  if (info instanceof PDFDict) {
+    for (const [name, key] of PDF_INFO_PROPERTY_KEYS) {
+      const value = resolveObject(document.context, info.get(PDFName.of(name)));
+      if (value instanceof PDFString || value instanceof PDFHexString) {
+        if (value.decodeText().trim().length > 0) found.add(key);
+      }
+    }
+  }
+  const hasXmpStream = (dict: PDFDict): boolean => {
+    const metadata = resolveObject(document.context, dict.get(PDFName.of("Metadata")));
+    return metadata instanceof PDFRawStream && metadata.contents.length > 0;
+  };
+  if (hasXmpStream(document.catalog) || document.getPages().some(page => hasXmpStream(page.node))) {
+    found.add("xmpMetadata");
+  }
+  return DETECTED_PROPERTY_ORDER.filter(key => found.has(key));
+}
+
 export async function analyzePdfDocument(bytes: Uint8Array): Promise<SizeAnalysis> {
   const document = await loadPdf(bytes);
   const inspection = inspectPdfImages(document);
@@ -285,6 +319,7 @@ export async function analyzePdfDocument(bytes: Uint8Array): Promise<SizeAnalysi
     preservedSmallImages: inspection.smallImageCount,
     pdfPageCount: document.getPageCount(),
     hasDigitalSignature: detectPdfDigitalSignature(document, bytes),
+    detectedPropertyNames: detectPdfPropertyKeys(document),
   };
 }
 
