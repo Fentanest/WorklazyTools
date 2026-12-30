@@ -3541,7 +3541,8 @@
       "resultSheetName": "Result",
       "unmatchedSheetName": "Unmatched_Rows",
       "saveXlsx": "Save result XLSX",
-      "saving": "Saving"
+      "saving": "Saving",
+      "exportNotice": "The exported XLSX is saved from the target sheet's values. Existing formulas are saved as calculated values, and some display formats (such as currency or percentage) may be simplified."
     },
     "ooxmlLoss": {
       "title": "Possible elements lost",

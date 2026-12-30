@@ -23,7 +23,7 @@ import { UtilityField, UtilityNotice, UtilityPage, UtilitySectionCard, UtilitySe
 import { downloadBlob } from "../../utils/blobDownload";
 import { runModuleWorker } from "../../utils/workerLifecycle";
 import { buildLookupFormulas } from "./formulaBuilder";
-import { detectHeaderRow } from "./lookupEngine";
+import { buildLookupTableData, detectHeaderRow } from "./lookupEngine";
 import {
   DEFAULT_LOOKUP_NORMALIZATION,
   type DuplicateKeyPolicy,
@@ -34,7 +34,6 @@ import {
   type LookupResult,
   type LookupReturnColumnMapping,
   type LookupSourceFormat,
-  type LookupTableData,
   type LookupWorkerRequest,
   type LookupWriteMode,
 } from "./types";
@@ -78,33 +77,6 @@ function emptyOoxmlLoss(): LookupParsedWorkbook["ooxmlLoss"] {
   return { hasPotentialLoss: false, isMacroEnabled: false, categories: [], items: [] };
 }
 
-function buildTableData(
-  book: LoadedWorkbook | undefined,
-  sheetName: string,
-  headerRow: number,
-): LookupTableData | undefined {
-  if (!book) return undefined;
-  const sheet = book.sheets.find((candidate) => candidate.name === sheetName) ?? book.sheets[0];
-  if (!sheet) return undefined;
-  const width = Math.max(sheet.columnCount, sheet.rowCount > 0 ? Math.max(...sheet.rows.map((row) => row.length)) : 0);
-  const safeHeaderRow = Math.min(Math.max(1, headerRow), Math.max(1, sheet.rowCount));
-  const headerRowValues = sheet.rows[safeHeaderRow - 1] ?? [];
-  const headers = Array.from({ length: width }, (_, index) => {
-    const value = headerRowValues[index];
-    return value && value.length > 0 ? value : columnIndexToLetter(index);
-  });
-  return {
-    sheetName: sheet.name,
-    rows: sheet.rows,
-    rawValues: sheet.rawValues,
-    headerRow: safeHeaderRow,
-    headers,
-    fileName: book.fileName,
-    format: book.format,
-    ooxmlLoss: book.ooxmlLoss,
-  };
-}
-
 export function ExcelLookupPage() {
   const { t, i18n } = useTranslation(["features", "common"]);
   const ht = useTranslation("common").t;
@@ -129,8 +101,8 @@ export function ExcelLookupPage() {
   const [joinSeparator, setJoinSeparator] = useState("; ");
   const [unmatchedFilter, setUnmatchedFilter] = useState<"all" | "unmatched">("all");
   const [showInlineDiff, setShowInlineDiff] = useState(false);
-  const [parseError, setParseError] = useState<string>();
-  const [parseBusy, setParseBusy] = useState<"reference" | "target" | null>(null);
+  const [parseErrors, setParseErrors] = useState<{ reference?: string; target?: string }>({});
+  const [parseBusy, setParseBusy] = useState<{ reference: boolean; target: boolean }>({ reference: false, target: false });
   const [result, setResult] = useState<LookupResult>();
   const [resultError, setResultError] = useState<string>();
   const [running, setRunning] = useState(false);
@@ -141,7 +113,7 @@ export function ExcelLookupPage() {
   const [exportedFile, setExportedFile] = useState<File>();
   const [targetSourceFile, setTargetSourceFile] = useState<File>();
   const runGeneration = useRef(0);
-  const parseGeneration = useRef(0);
+  const parseGeneration = useRef<{ reference: number; target: number }>({ reference: 0, target: 0 });
   const handoffEpoch = useRef(0);
   const sender = useMemoryHandoff();
 
@@ -154,11 +126,11 @@ export function ExcelLookupPage() {
   }), [language]);
 
   const referenceTable = useMemo(
-    () => buildTableData(referenceBook, referenceSheetName, referenceHeaderRow),
+    () => buildLookupTableData(referenceBook, referenceSheetName, referenceHeaderRow),
     [referenceBook, referenceSheetName, referenceHeaderRow],
   );
   const targetTable = useMemo(
-    () => buildTableData(targetBook, targetSheetName, targetHeaderRow),
+    () => buildLookupTableData(targetBook, targetSheetName, targetHeaderRow),
     [targetBook, targetSheetName, targetHeaderRow],
   );
 
@@ -200,6 +172,7 @@ export function ExcelLookupPage() {
       includeDuplicateCandidatesColumn,
       includeUnmatchedSheet,
       joinSeparator,
+      locale: language,
     };
   }, [
     referenceTable,
@@ -214,6 +187,7 @@ export function ExcelLookupPage() {
     includeDuplicateCandidatesColumn,
     includeUnmatchedSheet,
     joinSeparator,
+    language,
   ]);
 
   const hasInput = Boolean(referenceBook || targetBook);
@@ -292,24 +266,36 @@ export function ExcelLookupPage() {
 
   const loadFile = async (side: "reference" | "target", file: File) => {
     handoffEpoch.current++;
-    const generation = ++parseGeneration.current;
-    setParseError(undefined);
-    setParseBusy(side);
+    const generation = ++parseGeneration.current[side];
+    setParseErrors((current) => ({ ...current, [side]: undefined }));
+    setParseBusy((current) => ({ ...current, [side]: true }));
     try {
       const loaded = await parseFile(file);
-      if (generation !== parseGeneration.current) return;
+      if (generation !== parseGeneration.current[side]) return;
       applyLoadedWorkbook(side, loaded, file);
     } catch (error) {
-      if (generation !== parseGeneration.current) return;
-      setParseError(error instanceof Error ? error.message : messages.parse);
+      if (generation !== parseGeneration.current[side]) return;
+      setParseErrors((current) => ({
+        ...current,
+        [side]: error instanceof Error ? error.message : messages.parse,
+      }));
     } finally {
-      if (generation === parseGeneration.current) setParseBusy(null);
+      if (generation === parseGeneration.current[side]) {
+        setParseBusy((current) => ({ ...current, [side]: false }));
+      }
     }
   };
 
   const applyPaste = (side: "reference" | "target", parsed: ParsedClipboardTable) => {
     handoffEpoch.current++;
-    const width = Math.max(parsed.columnCount, parsed.rows.reduce((max, row) => Math.max(max, row.length), 0));
+    parseGeneration.current[side] += 1;
+    setParseBusy((current) => ({ ...current, [side]: false }));
+    setParseErrors((current) => ({ ...current, [side]: undefined }));
+    let maxRowWidth = 0;
+    for (const row of parsed.rows) {
+      if (row.length > maxRowWidth) maxRowWidth = row.length;
+    }
+    const width = Math.max(parsed.columnCount, maxRowWidth);
     const rows = parsed.rows.map((row) => Array.from({ length: width }, (_, index) => row[index] ?? ""));
     const sheetName = tr("excelLookup.pasteSheetName");
     const loaded: LoadedWorkbook = {
@@ -328,7 +314,8 @@ export function ExcelLookupPage() {
   };
 
   const resetLookupInputs = () => {
-    parseGeneration.current++;
+    parseGeneration.current.reference += 1;
+    parseGeneration.current.target += 1;
     setReferenceBook(undefined);
     setTargetBook(undefined);
     setReferenceSheetName("");
@@ -343,8 +330,8 @@ export function ExcelLookupPage() {
     setExportedFile(undefined);
     setResult(undefined);
     setResultError(undefined);
-    setParseError(undefined);
-    setParseBusy(null);
+    setParseErrors({});
+    setParseBusy({ reference: false, target: false });
   };
 
   const handoff = useHandoffReceiver("excel-lookup", {
@@ -473,7 +460,7 @@ export function ExcelLookupPage() {
         index,
         letter: columnIndexToLetter(index),
         label: referenceTable.headers[index] ?? columnIndexToLetter(index),
-        width: 132,
+        width: 148,
         highlight: keyOrder >= 0 ? "key" : isReturn ? "value" : "none",
         badgeText: keyOrder >= 0 ? String(keyOrder + 1) : isReturn ? "✓" : undefined,
       };
@@ -489,7 +476,7 @@ export function ExcelLookupPage() {
         index,
         letter: columnIndexToLetter(index),
         label: targetTable.headers[index] ?? columnIndexToLetter(index),
-        width: 132,
+        width: 148,
         highlight: keyOrder >= 0 ? "key" : "none",
         badgeText: keyOrder >= 0 ? String(keyOrder + 1) : undefined,
       };
@@ -534,6 +521,11 @@ export function ExcelLookupPage() {
     if (!result) return [];
     return previewRowIndices.map((rowIndex) => result.outputRows[rowIndex] ?? []);
   }, [result, previewRowIndices]);
+
+  const previewRowNumbers = useMemo(
+    () => previewRowIndices.map((index) => (targetTable ? targetTable.headerRow + 1 : 1) + index),
+    [previewRowIndices, targetTable],
+  );
 
   const previewCellMeta = useCallback((rowIndex: number, colIndex: number): SheetCellMeta | undefined => {
     if (!result) return undefined;
@@ -587,6 +579,8 @@ export function ExcelLookupPage() {
     const title = tr(isReference ? "excelLookup.reference.title" : "excelLookup.target.title");
     const description = tr(isReference ? "excelLookup.reference.description" : "excelLookup.target.description");
     const setHeaderRow = isReference ? setReferenceHeaderRow : setTargetHeaderRow;
+    const sideParsing = parseBusy[side];
+    const sideParseError = parseErrors[side];
     return (
       <UtilitySectionCard title={title} description={description} className="min-w-0" data-testid={`excel-lookup-${side}-panel`}>
         <div className="flex flex-col gap-3">
@@ -602,11 +596,14 @@ export function ExcelLookupPage() {
               }}
             />
           </UtilityField>
-          {parseBusy === side && (
+          {sideParsing && (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <LoaderCircle size={14} className="animate-spin" />
               {tr("excelLookup.parsing")}
             </p>
+          )}
+          {sideParseError && (
+            <UtilityNotice kind="error">{sideParseError}</UtilityNotice>
           )}
           {book && (
             <div className="grid gap-2 sm:grid-cols-2">
@@ -636,18 +633,19 @@ export function ExcelLookupPage() {
             columns={columns}
             rows={table?.rows ?? []}
             rowNumberOffset={1}
+            headerHeight={isReference ? 164 : 116}
             height={300}
             showPasteArea
             onPasteTable={(parsed) => applyPaste(side, parsed)}
             ariaLabel={title}
             renderColumnHeaderAction={(column) => (
-              <div className="flex flex-wrap gap-1">
+              <div className="flex w-full flex-col gap-1">
                 <Button
                   type="button"
                   variant="outline"
                   aria-pressed={keyColumns.includes(column.index)}
                   size="sm"
-                  className={`min-h-[32px] px-2 text-[11px] ${keyColumns.includes(column.index) ? SELECTED_TOGGLE_CLASS : ""}`.trim()}
+                  className={`h-auto min-h-10 w-full px-2 py-1.5 text-xs ${keyColumns.includes(column.index) ? SELECTED_TOGGLE_CLASS : ""}`.trim()}
                   data-testid={`excel-lookup-${side}-key-btn-${column.index}`}
                   onClick={() => toggleKeyColumn(side, column.index)}
                 >
@@ -661,7 +659,7 @@ export function ExcelLookupPage() {
                     variant="outline"
                     aria-pressed={returnColumnIndices.includes(column.index)}
                     size="sm"
-                    className={`min-h-[32px] px-2 text-[11px] ${returnColumnIndices.includes(column.index) ? SELECTED_TOGGLE_CLASS : ""}`.trim()}
+                    className={`h-auto min-h-10 w-full px-2 py-1.5 text-xs ${returnColumnIndices.includes(column.index) ? SELECTED_TOGGLE_CLASS : ""}`.trim()}
                     data-testid={`excel-lookup-return-btn-${column.index}`}
                     onClick={() => toggleReturnColumn(column.index)}
                   >
@@ -710,9 +708,6 @@ export function ExcelLookupPage() {
         <PrivacyBanner compact />
       </PageHeader>
 
-      {parseError && (
-        <UtilityNotice kind="error" className="mb-4">{parseError}</UtilityNotice>
-      )}
       {configError && referenceBook && targetBook && (
         <UtilityNotice kind="warning" className="mb-4">{configError}</UtilityNotice>
       )}
@@ -890,6 +885,7 @@ export function ExcelLookupPage() {
                 columns={resultColumns}
                 rows={previewRows}
                 getCellMeta={previewCellMeta}
+                rowNumbers={previewRowNumbers}
                 rowNumberOffset={targetTable ? targetTable.headerRow + 1 : 1}
                 height={360}
                 showInlineDiff={showInlineDiff}
@@ -940,6 +936,7 @@ export function ExcelLookupPage() {
               )}
               {exportError && <span className="text-xs text-destructive">{exportError}</span>}
               {sender.reason && <span role="alert" className="text-xs text-destructive">{tr("excelLookup.handoff.handoffFailed")}</span>}
+              <p className="w-full text-xs text-muted-foreground">{tr("excelLookup.result.exportNotice")}</p>
             </div>
           )}
         </div>
@@ -966,7 +963,13 @@ export function ExcelLookupPage() {
                     )}
                   </div>
                   {item.supported && item.formula ? (
-                    <code className="block overflow-x-auto rounded bg-muted p-2 text-xs">{item.formula}</code>
+                    <code
+                      tabIndex={0}
+                      aria-label={`${formulaKindLabels[item.kind]} ${tr("excelLookup.formula.title")}`}
+                      className="block overflow-x-auto rounded bg-muted p-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {item.formula}
+                    </code>
                   ) : (
                     <p className="text-xs text-destructive">
                       {tr(`excelLookup.formula.unsupported.${item.unsupportedReason ?? "left-of-key"}`)}

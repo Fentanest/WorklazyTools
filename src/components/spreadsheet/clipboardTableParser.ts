@@ -20,15 +20,30 @@ function parseSpanAttribute(value: string | null): number {
   return Math.min(parsed, MAX_SPAN);
 }
 
+const BLOCK_TAGS = new Set(["P", "DIV", "LI", "TR", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE"]);
+
 function extractCellText(node: Node): string {
-  if (node.nodeType === 3) return node.nodeValue ?? "";
+  if (node.nodeType === 3) return (node.nodeValue ?? "").replace(/[\t\r\n ]+/gu, " ");
   if (node.nodeType !== 1) return "";
   const element = node as Element;
   const tagName = element.tagName.toUpperCase();
   if (tagName === "SCRIPT" || tagName === "STYLE") return "";
+  if (tagName === "BR") return "\r";
   let text = "";
   for (const child of Array.from(node.childNodes)) text += extractCellText(child);
-  return text;
+  return BLOCK_TAGS.has(tagName) ? `\n${text}\n` : text;
+}
+
+function normalizeExtractedCellText(raw: string): string {
+  const lines: string[] = [];
+  for (const block of raw.split("\n")) {
+    const trimmed = block.replace(/^[ \t]+|[ \t]+$/gu, "");
+    if (trimmed.length === 0) continue;
+    for (const brLine of trimmed.split("\r")) {
+      lines.push(brLine.replace(/^[ \t]+|[ \t]+$/gu, ""));
+    }
+  }
+  return lines.join("\n");
 }
 
 function nearestTable(element: Element): Element | null {
@@ -53,7 +68,7 @@ export function parseHtmlTableString(html: string, domParser?: DOMParser): Parse
   const rawRows = rowElements.map((row) => Array.from(row.children)
     .filter((cell) => cell.parentElement === row && (cell.tagName.toUpperCase() === "TD" || cell.tagName.toUpperCase() === "TH"))
     .map((cell) => ({
-      text: extractCellText(cell),
+      text: normalizeExtractedCellText(extractCellText(cell)),
       rowSpan: parseSpanAttribute(cell.getAttribute("rowspan")),
       colSpan: parseSpanAttribute(cell.getAttribute("colspan")),
     })));

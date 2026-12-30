@@ -3534,7 +3534,8 @@
       "resultSheetName": "결과",
       "unmatchedSheetName": "미일치_목록",
       "saveXlsx": "결과 XLSX 저장",
-      "saving": "저장 중"
+      "saving": "저장 중",
+      "exportNotice": "결과 XLSX는 대상 시트의 값 기준으로 저장됩니다. 기존 수식은 계산된 값으로 저장되며 일부 표시 서식(통화·백분율 등)은 단순화될 수 있습니다."
     },
     "ooxmlLoss": {
       "title": "손실 가능 요소",

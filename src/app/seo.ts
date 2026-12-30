@@ -152,7 +152,7 @@ export const seoByPath: Record<string, SeoDefinition> = {
     },
   },
   "/tools/excel-lookup": {
-    title: "엑셀 값 찾아 채우기 - VLOOKUP 없이 두 파일 기준 열 매칭 | Worklazy Tools",
+    title: "엑셀 값 찾아 채우기 - 수식 없는 VLOOKUP·기준 열 매칭 | Worklazy Tools",
     description: "두 엑셀·CSV 표를 기준 열과 복합 키로 매칭해 다른 표의 값을 채우고 중복 키 경고와 미일치 행을 검토한 뒤 선행 0을 보존해 XLSX로 저장하세요. XLOOKUP·VLOOKUP 수식 예시도 만들며 파일은 브라우저에서 처리합니다.",
     application: {
       name: "엑셀 값 찾아 채우기",

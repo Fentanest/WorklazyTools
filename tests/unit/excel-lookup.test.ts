@@ -7,7 +7,9 @@ import JSZip from "jszip";
 
 import {
   buildLookupExportSheets,
+  buildLookupTableData,
   buildCompositeKey,
+  createLookupTableFromMatrix,
   detectHeaderRow,
   normalizeLookupKey,
   normalizeLookupKeyPart,
@@ -532,4 +534,180 @@ test("formula builder escapes sheet names, generates single and composite formul
   assert.equal(compositeVlookup?.formula, null);
   assert.equal(compositeVlookup?.unsupportedReason, "composite-key");
   assert.deepEqual([...composite.notices], ["normalizationNotReflected", "duplicateAlwaysFirst"]);
+});
+
+test("empty, whitespace-only, and partially empty composite keys never match and stay unmatched", () => {
+  const reference = makeTable("Reference", [
+    ["Key", "Value"],
+    ["", "100"],
+    ["   ", "900"],
+    ["A", "A1"],
+  ]);
+  const target = makeTable("Target", [
+    ["Key", "Name"],
+    ["", "blank"],
+    ["   ", "spaces"],
+    ["A", "matched"],
+  ]);
+  const result = runLookupJoin(reference, target, makeConfig({ includeUnmatchedSheet: true }));
+  assert.deepEqual(result.outputRows.map((row) => row[2]), ["", "", "A1"]);
+  assert.equal(result.matchedRows, 1);
+  assert.equal(result.unmatchedRows, 2);
+  assert.equal(result.filledCells, 1);
+  assert.equal(result.duplicateSkippedRows, 0);
+  assert.equal(result.duplicateResolvedRows, 0);
+  assert.equal(result.normalizedExtraMatchCount, 0);
+  assert.equal(result.cellMetas["0:2"]?.status, "unmatched");
+  assert.equal(result.cellMetas["1:2"]?.status, "unmatched");
+  assert.equal(result.cellMetas["2:2"]?.status, "filled");
+  assert.deepEqual(result.unmatchedRowIndices, [0, 1]);
+  assert.deepEqual(result.unmatchedSheet.rowNumbers, [2, 3]);
+
+  const noTrimReference = makeTable("NoTrimReference", [
+    ["Key", "Value"],
+    ["   ", "900"],
+  ]);
+  const noTrimTarget = makeTable("NoTrimTarget", [
+    ["Key", "Name"],
+    ["   ", "spaces"],
+  ]);
+  const noTrimResult = runLookupJoin(noTrimReference, noTrimTarget, makeConfig({
+    normalization: { ...ALL_OFF },
+  }));
+  assert.equal(noTrimResult.matchedRows, 0);
+  assert.equal(noTrimResult.unmatchedRows, 1);
+  assert.equal(noTrimResult.outputRows[0][2], "");
+  assert.equal(noTrimResult.cellMetas["0:2"]?.status, "unmatched");
+
+  const compositeReference = makeTable("CompositeReference", [
+    ["Region", "Team", "Value"],
+    ["영업", "", "100"],
+    ["영업", "서울", "200"],
+  ]);
+  const compositeTarget = makeTable("CompositeTarget", [
+    ["Region", "Team"],
+    ["영업", ""],
+    ["영업", "서울"],
+  ]);
+  const compositeResult = runLookupJoin(compositeReference, compositeTarget, makeConfig({
+    referenceKeyColumns: [0, 1],
+    targetKeyColumns: [0, 1],
+    returnColumns: [{ referenceColIndex: 2, outputHeader: "Value" }],
+  }));
+  assert.deepEqual(compositeResult.outputRows.map((row) => row[2]), ["", "200"]);
+  assert.equal(compositeResult.matchedRows, 1);
+  assert.equal(compositeResult.unmatchedRows, 1);
+  assert.equal(compositeResult.cellMetas["0:2"]?.status, "unmatched");
+  assert.equal(compositeResult.cellMetas["1:2"]?.status, "filled");
+});
+
+test("comma-grouped numeric keys equate to plain numbers while leading-zero identifiers stay distinct", () => {
+  assert.equal(
+    normalizeLookupKeyPart("1,001", DEFAULT_LOOKUP_NORMALIZATION),
+    normalizeLookupKeyPart("1001", DEFAULT_LOOKUP_NORMALIZATION),
+  );
+  assert.equal(
+    normalizeLookupKeyPart("-1,234.50", DEFAULT_LOOKUP_NORMALIZATION),
+    normalizeLookupKeyPart("-1234.5", DEFAULT_LOOKUP_NORMALIZATION),
+  );
+  assert.notEqual(
+    normalizeLookupKeyPart("001,234", DEFAULT_LOOKUP_NORMALIZATION),
+    normalizeLookupKeyPart("1234", DEFAULT_LOOKUP_NORMALIZATION),
+  );
+
+  const reference = makeTable("Reference", [
+    ["Key", "Value"],
+    ["1001", "v1"],
+    ["-1234.5", "v2"],
+  ]);
+  const target = makeTable("Target", [
+    ["Key"],
+    ["1,001"],
+    ["-1,234.50"],
+    ["001,234"],
+  ]);
+  const result = runLookupJoin(reference, target, makeConfig());
+  assert.deepEqual(result.outputRows.map((row) => row[1]), ["v1", "v2", ""]);
+  assert.equal(result.matchedRows, 2);
+  assert.equal(result.unmatchedRows, 1);
+  assert.equal(result.cellMetas["2:1"]?.status, "unmatched");
+});
+
+test("Korean locale localizes duplicate notes, candidate columns, sum warnings and unmatched headers", () => {
+  const reference = makeTable("Reference", [
+    ["Key", "Value"],
+    ["DUP", "10"],
+    ["DUP", "20"],
+    ["SOLO", "30"],
+  ]);
+  const target = makeTable("Target", [
+    ["Key", "Note"],
+    ["DUP", "x"],
+    ["MISS", "y"],
+  ]);
+  const duplicateResult = runLookupJoin(reference, target, makeConfig({
+    locale: "ko",
+    includeDuplicateCandidatesColumn: true,
+    includeUnmatchedSheet: true,
+  }));
+  assert.equal(duplicateResult.outputHeaders[3], "중복 후보");
+  assert.equal(
+    duplicateResult.outputRows[0][3],
+    "중복 키 (2건): 2행=10, 3행=20",
+  );
+  assert.equal(
+    duplicateResult.cellMetas["0:2"]?.note,
+    "중복 키 (2건): 2행=10, 3행=20",
+  );
+  assert.deepEqual(duplicateResult.unmatchedSheet.headers, ["원본 행", "Key", "Note"]);
+
+  const sumReference = makeTable("SumReference", [
+    ["Key", "Value"],
+    ["MIX", "10"],
+    ["MIX", "n/a"],
+  ]);
+  const sumTarget = makeTable("SumTarget", [
+    ["Key"],
+    ["MIX"],
+  ]);
+  const sumResult = runLookupJoin(sumReference, sumTarget, makeConfig({
+    locale: "ko",
+    duplicatePolicy: "sum",
+  }));
+  assert.equal(sumResult.sumNonNumericWarnings, 1);
+  assert.ok(
+    (sumResult.cellMetas["0:1"]?.note ?? "").startsWith("합계 열에 숫자가 아닌 값이 포함되어 있습니다"),
+  );
+});
+
+test("150,000-row tables build width, headers and rows without a spread-argument RangeError", () => {
+  const rowCount = 150_000;
+  const rows: string[][] = Array.from({ length: rowCount }, (_, index) => (
+    index === 0 ? ["Key", "Value"] : [String(index), `v${index}`]
+  ));
+  rows[rowCount - 1] = ["last", "v-last", "extra"];
+  const sheet = {
+    name: "Sheet1",
+    rows,
+    rawValues: rows,
+    rowCount,
+    columnCount: 2,
+  };
+  const table = buildLookupTableData({
+    fileName: "large.csv",
+    format: "csv",
+    ooxmlLoss: { hasPotentialLoss: false, isMacroEnabled: false, categories: [], items: [] },
+    sheets: [sheet],
+  }, "Sheet1", 1);
+  assert.ok(table);
+  assert.deepEqual(table.headers, ["Key", "Value", "C"]);
+  assert.equal(table.headers.length, 3);
+  assert.equal(table.rows.length, rowCount);
+  assert.equal(table.rows[rowCount - 1][2], "extra");
+
+  const pasted = createLookupTableFromMatrix(rows, { sheetName: "Pasted", fileName: "paste" });
+  assert.deepEqual(pasted.headers, ["Key", "Value", "C"]);
+  assert.equal(pasted.headers.length, 3);
+  assert.equal(pasted.rows.length, rowCount);
+  assert.equal(pasted.rows[rowCount - 1][2], "extra");
 });

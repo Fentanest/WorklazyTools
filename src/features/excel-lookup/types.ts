@@ -55,6 +55,7 @@ export interface LookupConfig {
   includeDuplicateCandidatesColumn: boolean;
   includeUnmatchedSheet: boolean;
   joinSeparator?: string;
+  locale?: "ko" | "en";
 }
 
 export interface LookupNormalizedExtraMatchExample {

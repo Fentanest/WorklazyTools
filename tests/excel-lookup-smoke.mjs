@@ -4,8 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import AxeBuilder from "@axe-core/playwright";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
+import { chromium } from "playwright";
 import puppeteer from "puppeteer-core";
 
 import { startOwnedPreview, stopOwnedPreview } from "./helpers/owned-preview.mjs";
@@ -241,7 +243,7 @@ try {
   const duplicateCell = await resultCell(page, 0, 2);
   assert.equal(duplicateCell?.text, "");
   assert.match(duplicateCell?.background ?? "", /rgb\(254, 240, 138\)/);
-  assert.match(duplicateCell?.label ?? "", /확인 필요|Duplicate key/);
+  assert.match(duplicateCell?.label ?? "", /확인 필요|중복 키/);
   const unmatchedCell = await resultCell(page, 2, 2);
   assert.equal(unmatchedCell?.text, "");
   assert.match(unmatchedCell?.background ?? "", /rgb\(255, 228, 230\)/);
@@ -252,16 +254,21 @@ try {
   });
   await page.waitForFunction(() => {
     const panel = document.querySelector('[data-testid="excel-lookup-result-panel"]');
-    return panel?.textContent?.includes("Duplicate key (2)");
+    return panel?.textContent?.includes("중복 키 (2건)") && panel.textContent.includes("중복 후보");
   });
+  const koreanResultText = await page.$eval('[data-testid="excel-lookup-result-panel"]', (panel) => panel.textContent ?? "");
+  assert.equal(koreanResultText.includes("Duplicate key"), false);
+  assert.equal(koreanResultText.includes("Duplicate candidates"), false);
   await clickButtonByText(page, '[data-testid="excel-lookup-result-panel"]', "미일치만");
   await page.waitForFunction(() => {
     const grid = document.querySelector('[data-testid="excel-lookup-result-panel"] [role="grid"]');
     return grid?.getAttribute("aria-rowcount") === "2";
   });
+  const filteredRowNumber = await page.$eval('[data-testid="excel-lookup-result-panel"] [role="rowheader"]', (node) => node.textContent?.trim() ?? "");
+  assert.equal(filteredRowNumber, "4");
   const filteredCells = await page.$$eval('[data-testid="excel-lookup-result-panel"] [role="gridcell"]', (cells) => cells.map((cell) => cell.textContent ?? ""));
   assert.ok(filteredCells.some((text) => text.includes("MISS")));
-  results.scenario3 = { warning: duplicateCell, unmatched: unmatchedCell, candidatesColumn: true, unmatchedFilter: true };
+  results.scenario3 = { warning: duplicateCell, unmatched: unmatchedCell, candidatesColumn: true, unmatchedFilter: true, filteredRowNumber };
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Data");
@@ -349,6 +356,129 @@ try {
   results.scenario6 = { rightFormulas: formulas, notices, leftOfKeyNotice: true };
 
   await openLookup(page);
+  await pasteText(page, "reference", "사번\t급여\n1\t100\n\t900");
+  await pasteText(page, "target", "사번\t이름\n1\t가\n\t신입\n9\t나");
+  await selectColumns(page, [0], [0], [1]);
+  await waitForResult(page, 3);
+  const emptyKeyCell = await resultCell(page, 1, 2);
+  assert.equal(emptyKeyCell?.text, "");
+  assert.match(emptyKeyCell?.background ?? "", /rgb\(255, 228, 230\)/);
+  assert.match(emptyKeyCell?.label ?? "", /미일치|Unmatched/);
+  const emptyKeyName = await resultCell(page, 1, 1);
+  assert.equal(emptyKeyName?.text, "신입");
+  const emptyKeyResultText = await page.$eval('[data-testid="excel-lookup-result-panel"]', (panel) => panel.textContent ?? "");
+  assert.equal(emptyKeyResultText.includes("900"), false);
+  results.emptyKey = { blankText: emptyKeyCell?.text, background: emptyKeyCell?.background };
+
+  await openLookup(page);
+  const lineBreakHtml = "<table><tr><th>Key</th><th>Note</th></tr>"
+    + "<tr><td>1</td><td>서울시<br>강남구</td></tr>"
+    + "<tr><td>2</td><td>긴\r\n  글자</td></tr></table>";
+  await pasteHtml(page, "reference", lineBreakHtml);
+  const htmlCellTexts = await page.evaluate(() => {
+    const grid = document.querySelector('[data-testid="excel-lookup-reference-panel"] [role="grid"]');
+    const read = (rowIndex, colIndex) => {
+      const cell = [...(grid?.querySelectorAll('[role="gridcell"]') ?? [])].find((element) => (
+        element.getAttribute("aria-rowindex") === String(rowIndex + 2)
+        && element.getAttribute("aria-colindex") === String(colIndex + 2)
+      ));
+      return {
+        text: cell?.querySelector("span:not([aria-hidden])")?.textContent ?? "",
+        label: cell?.getAttribute("aria-label") ?? "",
+      };
+    };
+    return { first: read(1, 1), second: read(2, 1) };
+  });
+  assert.equal(htmlCellTexts.first.text, "서울시\n강남구");
+  assert.ok(htmlCellTexts.first.label.includes("서울시\n강남구"));
+  assert.equal(htmlCellTexts.second.text, "긴 글자");
+  results.htmlWhitespace = htmlCellTexts;
+
+  await openLookup(page);
+  const largeReferencePath = path.join(temporaryDirectory, "large-reference.csv");
+  const largeReferenceLines = ["Key,Value"];
+  for (let index = 0; index < 20_000; index += 1) largeReferenceLines.push(`K${index},V${index}`);
+  await fs.writeFile(largeReferencePath, largeReferenceLines.join("\n"), "utf8");
+  const raceTargetPath = path.join(temporaryDirectory, "race-target.csv");
+  await fs.writeFile(raceTargetPath, "Key,Note\nK0,first\nK19999,last", "utf8");
+  const raceReferenceInput = await page.waitForSelector('[data-testid="excel-lookup-reference-panel"] input[type="file"]');
+  const raceTargetInput = await page.waitForSelector('[data-testid="excel-lookup-target-panel"] input[type="file"]');
+  await raceReferenceInput.uploadFile(largeReferencePath);
+  await raceTargetInput.uploadFile(raceTargetPath);
+  await page.waitForSelector('[data-testid="excel-lookup-reference-panel"] [data-testid="excel-lookup-reference-key-btn-0"]', { timeout: 60_000 });
+  await page.waitForSelector('[data-testid="excel-lookup-target-panel"] [data-testid="excel-lookup-target-key-btn-0"]', { timeout: 60_000 });
+  await page.waitForFunction(() => {
+    const referenceGrid = document.querySelector('[data-testid="excel-lookup-reference-panel"] [role="grid"]');
+    const targetGrid = document.querySelector('[data-testid="excel-lookup-target-panel"] [role="grid"]');
+    return referenceGrid?.getAttribute("aria-rowcount") === "20002"
+      && targetGrid?.getAttribute("aria-rowcount") === "4";
+  }, { timeout: 60_000 });
+  await selectColumns(page, [0], [0], [1]);
+  await waitForResult(page, 2);
+  assert.equal((await resultCell(page, 0, 2))?.text, "V0");
+  assert.equal((await resultCell(page, 1, 2))?.text, "V19999");
+  results.twoFileRace = { referenceRows: 20_001, targetRows: 3, matched: true };
+
+  await openLookup(page);
+  await pasteText(page, "reference", "Key\tValue\nA\t10");
+  await pasteText(page, "target", "Key\tNote\nA\tx");
+  const headerLayouts = [];
+  for (const width of [390, 360]) {
+    await page.setViewport({ width, height: 844, deviceScaleFactor: 2 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const layout = await page.evaluate(() => {
+      const measurePanel = (side) => {
+        const panel = document.querySelector(`[data-testid="excel-lookup-${side}-panel"]`);
+        const buttons = [...(panel?.querySelectorAll('[data-testid*="-key-btn-"], [data-testid*="-return-btn-"]') ?? [])];
+        return buttons.map((button) => {
+          const rect = button.getBoundingClientRect();
+          const headerRect = button.closest('[role="columnheader"]')?.getBoundingClientRect();
+          return {
+            testId: button.getAttribute("data-testid"),
+            height: rect.height,
+            top: rect.top,
+            bottom: rect.bottom,
+            left: rect.left,
+            right: rect.right,
+            headerTop: headerRect?.top ?? 0,
+            headerBottom: headerRect?.bottom ?? 0,
+            headerLeft: headerRect?.left ?? 0,
+            headerRight: headerRect?.right ?? 0,
+          };
+        });
+      };
+      const referenceButtons = measurePanel("reference");
+      const targetButtons = measurePanel("target");
+      const gaps = referenceButtons
+        .filter((button) => button.testId?.includes("-key-btn-"))
+        .map((keyButton) => {
+          const index = keyButton.testId?.split("-key-btn-")[1];
+          const returnButton = referenceButtons.find((button) => button.testId === `excel-lookup-return-btn-${index}`);
+          return returnButton ? keyButton.bottom <= returnButton.top + 0.5 : false;
+        });
+      return {
+        referenceButtons,
+        targetButtons,
+        gaps,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    assert.ok(layout.referenceButtons.length >= 2, `Reference header buttons missing at ${width}px`);
+    assert.ok(layout.targetButtons.length >= 1, `Target header buttons missing at ${width}px`);
+    for (const button of [...layout.referenceButtons, ...layout.targetButtons]) {
+      assert.ok(button.height >= 40, `${button.testId} height ${button.height} < 40 at ${width}px`);
+      assert.ok(button.bottom <= button.headerBottom + 0.5, `${button.testId} overflows header bottom at ${width}px`);
+      assert.ok(button.top >= button.headerTop - 0.5, `${button.testId} overflows header top at ${width}px`);
+      assert.ok(button.left >= button.headerLeft - 0.5 && button.right <= button.headerRight + 0.5, `${button.testId} overflows header horizontally at ${width}px`);
+    }
+    assert.ok(layout.gaps.length > 0 && layout.gaps.every(Boolean), `Reference header buttons overlap at ${width}px`);
+    assert.ok(layout.overflow <= 0, `Horizontal overflow ${layout.overflow}px at ${width}px`);
+    headerLayouts.push({ width, ...layout });
+  }
+  await page.setViewport({ width: 1360, height: 940, deviceScaleFactor: 1 });
+  results.headerLayout = headerLayouts;
+
+  await openLookup(page);
   const privateValue = "PRIVATE-CELL-91ab7c";
   const privateTargetName = "private-target-5e2d.csv";
   const privateTargetPath = path.join(temporaryDirectory, privateTargetName);
@@ -379,6 +509,86 @@ try {
     assert.ok(!value.includes(privateTargetName), `${label} leaked an uploaded file name`);
   }
   results.scenario7 = { retentionBar: true, privacyLeak: 0 };
+
+  const a11yProfiles = [
+    { name: "ko/light-coral/desktop", language: "ko", theme: "light-coral", scheme: "light", viewport: { width: 1360, height: 940 }, mobile: false },
+    { name: "ko/dark-coral/mobile", language: "ko", theme: "dark-coral", scheme: "dark", viewport: { width: 390, height: 844 }, mobile: true },
+    { name: "en/light-coral/mobile", language: "en", theme: "light-coral", scheme: "light", viewport: { width: 390, height: 844 }, mobile: true },
+    { name: "en/dark-coral/desktop", language: "en", theme: "dark-coral", scheme: "dark", viewport: { width: 1360, height: 940 }, mobile: false },
+  ];
+  const a11yBrowser = await chromium.launch({
+    executablePath: process.env.CHROME_EXECUTABLE || process.env.CHROME_PATH || "/usr/bin/google-chrome",
+    headless: true,
+    args: ["--no-sandbox", "--disable-dev-shm-usage", "--force-device-scale-factor=1"],
+  });
+  const axeSummary = [];
+  try {
+    for (const profile of a11yProfiles) {
+      const context = await a11yBrowser.newContext({
+        viewport: profile.viewport,
+        isMobile: profile.mobile,
+        hasTouch: profile.mobile,
+        deviceScaleFactor: profile.mobile ? 2 : 1,
+        serviceWorkers: "block",
+        colorScheme: profile.scheme,
+        reducedMotion: "reduce",
+        locale: profile.language === "ko" ? "ko-KR" : "en-US",
+        timezoneId: "Asia/Seoul",
+      });
+      try {
+        await context.route("**/*", (route) => {
+          const url = new URL(route.request().url());
+          return url.origin === new URL(baseUrl).origin || ["data:", "blob:"].includes(url.protocol)
+            ? route.continue() : route.abort();
+        });
+        await context.addInitScript(({ theme }) => {
+          window.localStorage.setItem("worklazy-theme", theme);
+        }, { theme: profile.theme });
+        const a11yPage = await context.newPage();
+        const profileErrors = [];
+        a11yPage.on("pageerror", (error) => profileErrors.push(error.message));
+        await a11yPage.goto(`${baseUrl}/${profile.language}/tools/excel-lookup/`, { waitUntil: "domcontentloaded" });
+        await a11yPage.waitForSelector('[data-testid="excel-lookup-reference-panel"]');
+        const applyLabel = profile.language === "ko" ? "적용" : "Apply";
+        const pasteOnProfile = async (side, text) => {
+          const panel = `[data-testid="excel-lookup-${side}-panel"]`;
+          const textarea = a11yPage.locator(`${panel} textarea`);
+          await textarea.waitFor();
+          await textarea.fill(text);
+          await a11yPage.locator(`${panel} button`, { hasText: applyLabel }).first().click();
+          await a11yPage.locator(`${panel} [data-testid="excel-lookup-${side}-key-btn-0"]`).waitFor();
+        };
+        await pasteOnProfile("reference", "Key\tValue\nA\t10\nB\t20");
+        await pasteOnProfile("target", "Key\tNote\nA\tx\nB\ty");
+        await a11yPage.locator('[data-testid="excel-lookup-reference-key-btn-0"]').click();
+        await a11yPage.locator('[data-testid="excel-lookup-target-key-btn-0"]').click();
+        await a11yPage.locator('[data-testid="excel-lookup-return-btn-1"]').click();
+        await a11yPage.waitForSelector('[data-testid="excel-lookup-result-panel"] [role="grid"]');
+        await a11yPage.waitForSelector('[data-testid="excel-lookup-formula-panel"] code');
+        await a11yPage.waitForFunction(() => {
+          const grid = document.querySelector('[data-testid="excel-lookup-result-panel"] [role="grid"]');
+          return grid?.getAttribute("aria-rowcount") === "3";
+        });
+        const audit = await new AxeBuilder({ page: a11yPage }).analyze();
+        assert.equal(
+          audit.violations.length,
+          0,
+          `${profile.name} axe violations: ${JSON.stringify(audit.violations.map((violation) => ({
+            id: violation.id,
+            impact: violation.impact,
+            nodes: violation.nodes.map((node) => node.target),
+          })))}`,
+        );
+        assert.equal(profileErrors.length, 0, `${profile.name} page errors: ${profileErrors.join("\n")}`);
+        axeSummary.push({ profile: profile.name, violations: audit.violations.length });
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await a11yBrowser.close();
+  }
+  results.axeProfiles = axeSummary;
 
   assert.equal(blockedExternal.length, 0, `External requests were attempted: ${blockedExternal.join(", ")}`);
   assert.equal(pageErrors.length, 0, `Browser page errors:\n${pageErrors.join("\n")}`);

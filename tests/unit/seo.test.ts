@@ -36,7 +36,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-merger": "엑셀 여러 파일·시트 하나로 합치기 | Worklazy Tools",
       "/tools/pdf-editor": "PDF 페이지 편집 - 순서 변경·병합·분할·쪽 번호 | Worklazy Tools",
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
-      "/tools/excel-lookup": "엑셀 값 찾아 채우기 - VLOOKUP 없이 두 파일 기준 열 매칭 | Worklazy Tools",
+      "/tools/excel-lookup": "엑셀 값 찾아 채우기 - 수식 없는 VLOOKUP·기준 열 매칭 | Worklazy Tools",
       "/tools/document-generator": "워드·한글(HWPX) 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
       "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
       "/tools/text-tools": "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
