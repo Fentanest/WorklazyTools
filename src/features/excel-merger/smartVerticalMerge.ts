@@ -106,10 +106,10 @@ const FORMULA_REFERENCE_PATTERN = new RegExp(
   "(?<![A-Za-z0-9_.])"
   + "(?:(?:'(?<q1Quoted>(?:[^']|'')+)'|(?<q1Plain>[A-Za-z_\\uAC00-\\uD7A3][A-Za-z0-9_.\\uAC00-\\uD7A3]*))!)?"
   + "(?:"
-  + "(?<c1AbsCol>\\$?)(?<c1Col>[A-Z]{1,3})(?<c1AbsRow>\\$?)(?<c1Row>\\d+)"
-  + "(?:\\s*:\\s*(?:(?:'(?<q2Quoted>(?:[^']|'')+)'|(?<q2Plain>[A-Za-z_\\uAC00-\\uD7A3][A-Za-z0-9_.\\uAC00-\\uD7A3]*))!)?(?<c2AbsCol>\\$?)(?<c2Col>[A-Z]{1,3})(?<c2AbsRow>\\$?)(?<c2Row>\\d+))?"
+  + "(?<c1AbsCol>\\$?)(?<c1Col>[A-Za-z]{1,3})(?<c1AbsRow>\\$?)(?<c1Row>\\d+)"
+  + "(?:\\s*:\\s*(?:(?:'(?<q2Quoted>(?:[^']|'')+)'|(?<q2Plain>[A-Za-z_\\uAC00-\\uD7A3][A-Za-z0-9_.\\uAC00-\\uD7A3]*))!)?(?<c2AbsCol>\\$?)(?<c2Col>[A-Za-z]{1,3})(?<c2AbsRow>\\$?)(?<c2Row>\\d+))?"
   + "|"
-  + "(?<k1AbsCol>\\$?)(?<k1Col>[A-Z]{1,3})\\s*:\\s*(?:(?:'(?<q3Quoted>(?:[^']|'')+)'|(?<q3Plain>[A-Za-z_\\uAC00-\\uD7A3][A-Za-z0-9_.\\uAC00-\\uD7A3]*))!)?(?<k2AbsCol>\\$?)(?<k2Col>[A-Z]{1,3})"
+  + "(?<k1AbsCol>\\$?)(?<k1Col>[A-Za-z]{1,3})\\s*:\\s*(?:(?:'(?<q3Quoted>(?:[^']|'')+)'|(?<q3Plain>[A-Za-z_\\uAC00-\\uD7A3][A-Za-z0-9_.\\uAC00-\\uD7A3]*))!)?(?<k2AbsCol>\\$?)(?<k2Col>[A-Za-z]{1,3})"
   + ")"
   + "(?![A-Za-z0-9_(])",
   "g",
@@ -389,8 +389,8 @@ function translateSmartFormula(
       if (groups.c1Col !== undefined) {
         if (groups.c2Col !== undefined) {
           if (context1 !== context2) { flatten = true; return match; }
-          const c1 = columnLettersToNumber(groups.c1Col);
-          const c2 = columnLettersToNumber(groups.c2Col);
+          const c1 = columnLettersToNumber(groups.c1Col.toUpperCase());
+          const c2 = columnLettersToNumber(groups.c2Col.toUpperCase());
           const mapped = mapConsecutiveColumns(context1.columnMap, c1, c2);
           if (!mapped) { flatten = true; return match; }
           const row1 = mapRow(Number(groups.c1Row), context1);
@@ -401,14 +401,14 @@ function translateSmartFormula(
           return `${outputQualifier(context1, sheet1)}${groups.c1AbsCol}${columnNumberToLetters(outC1)}${groups.c1AbsRow}${row1}:${outputQualifier(context2, sheet2)}${groups.c2AbsCol}${columnNumberToLetters(outC2)}${groups.c2AbsRow}${row2}`;
         }
         const row = mapRow(Number(groups.c1Row), context1);
-        const outCol = context1.columnMap.get(columnLettersToNumber(groups.c1Col));
+        const outCol = context1.columnMap.get(columnLettersToNumber(groups.c1Col.toUpperCase()));
         if (row === undefined || outCol === undefined) { flatten = true; return match; }
         return `${outputQualifier(context1, sheet1)}${groups.c1AbsCol}${columnNumberToLetters(outCol)}${groups.c1AbsRow}${row}`;
       }
       if (groups.k1Col !== undefined && groups.k2Col !== undefined) {
         if (context1 !== context2) { flatten = true; return match; }
-        const c1 = columnLettersToNumber(groups.k1Col);
-        const c2 = columnLettersToNumber(groups.k2Col);
+        const c1 = columnLettersToNumber(groups.k1Col.toUpperCase());
+        const c2 = columnLettersToNumber(groups.k2Col.toUpperCase());
         const mapped = mapConsecutiveColumns(context1.columnMap, c1, c2);
         const outC1 = context1.columnMap.get(c1);
         const outC2 = context1.columnMap.get(c2);

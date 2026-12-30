@@ -257,6 +257,24 @@ test("smart vertical merge translates formulas using the source-to-output column
   assert.equal(output.flattenedFormulaCount, 0);
 });
 
+test("smart vertical merge translates lowercase cell references", () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("Data");
+  sheet.addRow(["품목", "단가", "수량", "금액"]);
+  sheet.addRow(["사과", 100, 2, { formula: "b2*c2", result: 200 }]);
+  const output = mergeVerticalHeaderSheets(new ExcelJS.Workbook(), [{
+    fileIndex: 0,
+    fileName: "a.xlsx",
+    sheetName: "Data",
+    worksheet: sheet,
+    headerRow: 1,
+    retention: { formulas: true, formatting: true },
+  }], smartOptions({ includeSourceFile: true }));
+  const cell = output.worksheet.getCell(2, 5).value as ExcelJS.CellFormulaValue;
+  assert.equal(cell.formula, "C2*D2");
+  assert.equal(cell.result, 200);
+});
+
 test("smart vertical merge maps reordered file columns, keeps string literals, and warns for excluded sheets", () => {
   const first = makeWorkbook("First", [
     ["품목", "단가", "수량", "금액"],
@@ -478,6 +496,29 @@ test("summary uses SUMPRODUCT type checks for numeric-like strings and numbers",
   const numberCount = built.worksheet.getCell(4, 3).value as ExcelJS.CellFormulaValue;
   assert.equal(numberCount.result, 1);
   assert.match(numberCount.formula, /^SUMPRODUCT\(/);
+});
+
+test("summary excludes comma-formatted numeric text but not hex-like strings", () => {
+  const { workbook, sheet } = makeWorkbook("데이터", [
+    ["구분", "금액"],
+    ["A", "1,200"],
+    ["A", "0x10"],
+    ["A", 100],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: false },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  assert.equal(built.textNumericExcludedCount, 1);
+  const sumCell = built.worksheet.getCell(2, 2).value as ExcelJS.CellFormulaValue;
+  assert.equal(sumCell.result, 100);
+  assert.match(sumCell.formula, /^SUMIFS\(/);
 });
 
 test("summary average returns zero when a group has no numeric cells", () => {

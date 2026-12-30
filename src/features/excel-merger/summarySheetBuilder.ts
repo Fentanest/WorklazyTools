@@ -44,6 +44,9 @@ interface GroupRecord {
   rowIndexes: number[];
 }
 
+const NUMERIC_TEXT_PATTERN = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?$/u;
+const NUMERIC_LIKE_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+
 function scalarFromValue(value: unknown): SummaryScalar {
   if (value === null || value === undefined) return null;
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
@@ -83,8 +86,16 @@ function groupKeyForScalar(value: SummaryScalar): string {
   return `string:${value.toLowerCase()}`;
 }
 
+function isNumericText(value: SummaryScalar): boolean {
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  return text.length > 0 && NUMERIC_TEXT_PATTERN.test(text);
+}
+
 function isNumericLikeString(value: SummaryScalar): boolean {
-  return typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value.trim()));
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  return text.length > 0 && NUMERIC_LIKE_PATTERN.test(text) && Number.isFinite(Number(text));
 }
 
 function isNumericValue(value: SummaryScalar): value is number {
@@ -162,7 +173,7 @@ export function buildSummaryWorksheet(
   const valueColumnNumbers = valueColumns.map((name) => headerColumn.get(name)!);
   for (const row of rows) {
     for (const columnNumber of valueColumnNumbers) {
-      if (isNumericLikeString(row.cells[columnNumber - 1] ?? null)) textNumericExcludedCount += 1;
+      if (isNumericText(row.cells[columnNumber - 1] ?? null)) textNumericExcludedCount += 1;
     }
   }
 
