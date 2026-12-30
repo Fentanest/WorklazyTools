@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "version": "2.0.0",
+  "upstream": {
+    "repository": "pipipi-pikachu/PPTist",
+    "commit": "34bc6cc4e485e10c986a09e1594daa784e25cd41",
+    "packageVersion": "2.0.0",
+    "license": "AGPL-3.0",
+    "url": "https://github.com/pipipi-pikachu/PPTist/archive/34bc6cc4e485e10c986a09e1594daa784e25cd41.zip",
+    "cachePath": ".cache/pptist/2.0.0/pptist-34bc6cc4e485e10c986a09e1594daa784e25cd41.zip",
+    "bytes": 45306234,
+    "sha256": "6ede7d94d146ea88c084dcdcf5149d0e9364280c743f881603d5581f69748036",
+    "prefix": "PPTist-34bc6cc4e485e10c986a09e1594daa784e25cd41/"
+  },
+  "overlayDir": "scripts/pptist-overlay",
+  "outputDir": "public/vendor/pptist/2.0.0",
+  "buildWorkspace": ".cache/pptist/build-workspace",
+  "maxFileBytes": 20971520,
+  "files": {
+    "assets/index-AbiXRjEj.css": {
+      "bytes": 251280,
+      "sha256": "c71f7084d464607c41a376ea8c1b833c5285c962b190d2053cee886f9d729aac"
+    },
+    "assets/index-CAeAoIGI.js": {
+      "bytes": 2892653,
+      "sha256": "7bc8247d293fbd85e7d5f41f2bea6ab15d271beb0cf02b17cc88ea6cd7bdf930"
+    },
+    "favicon.ico": {
+      "bytes": 4286,
+      "sha256": "264f899bda22d404351486c09e90163c23bf3da6658f3a51cfe234cc8e0ea9d9"
+    },
+    "index.html": {
+      "bytes": 1940,
+      "sha256": "87ea99b345ebdbe3deab2d7434b58e72071123bc9a06880f6e4f6fc09f68efab"
+    },
+    "logo.png": {
+      "bytes": 17666,
+      "sha256": "1e42cdadab8976efcb0ce10281c89d650be0cf6a2e0968895ea1ac44f1a4dae8"
+    }
+  }
+}
