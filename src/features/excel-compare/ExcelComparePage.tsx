@@ -358,10 +358,10 @@ export function ExcelComparePage() {
    <PageHeader intro={<ToolIntro toolId="excel-compare" guideSlug="excelCompare" />} eyebrow="EXCEL COMPARE" title={t("features:excelCompare.title")} description={t("features:excelCompare.description")} />
 
    <div className="my-3 flex flex-wrap items-center justify-between gap-2">
-    <div className="inline-flex rounded-xl border border-border bg-muted/40 p-1" data-testid="excel-compare-input-source" role="tablist" aria-label={translate("features:excelCompare.inputSource.label")}>
+    <div className="inline-flex gap-1 rounded-xl border border-border bg-muted/40 p-1" data-testid="excel-compare-input-source" role="tablist" aria-label={translate("features:excelCompare.inputSource.label")}>
      {(["file", "paste"] as const).map((source) => {
       const selected = inputSource === source;
-      return <button key={source} type="button" role="tab" aria-selected={selected} data-input-source={source} data-selected={selected || undefined} className={`min-h-10 rounded-lg px-3 text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 ${selected ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"}`} onClick={() => setInputSource(source)}>{translate(source === "file" ? "features:excelCompare.inputSource.file" : "features:excelCompare.inputSource.paste")}</button>;
+      return <button key={source} type="button" role="tab" aria-selected={selected} data-input-source={source} data-selected={selected || undefined} className={`min-h-10 rounded-lg border px-3 text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 ${selected ? "border-border bg-card text-foreground shadow-sm" : "border-transparent bg-transparent text-muted-foreground hover:text-foreground"}`} onClick={() => setInputSource(source)}>{translate(source === "file" ? "features:excelCompare.inputSource.file" : "features:excelCompare.inputSource.paste")}</button>;
      })}
     </div>
     <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
