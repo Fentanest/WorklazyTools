@@ -408,7 +408,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface)", color: "var(--wl-text)" }}
               onClick={() => handleApplyPaste()}
             >
               {text("pasteApply")}
@@ -416,7 +416,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface)", color: "var(--wl-text)" }}
               onClick={() => setPasteText("")}
             >
               {text("pasteClear")}
