@@ -120,7 +120,7 @@
   padding: 2px !important;
   gap: 2px !important;
   border-radius: 12px !important;
-  grid-template-columns: repeat(4, minmax(0, auto));
+  grid-template-columns: repeat(5, minmax(0, auto));
 }
 .image-studio-page[data-editor-loaded="true"] .image-studio-header-row .studio-tabs button {
   min-height: 32px !important;
@@ -128,6 +128,7 @@
   padding: 0 10px;
   border-radius: 9px !important;
   gap: 4px;
+  flex-direction: row;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -391,7 +392,7 @@
   .image-studio-page[data-editor-loaded="true"] .image-studio-header-row .ui-page-header h1 { font-size: 18px; }
   .image-studio-page[data-editor-loaded="true"] .image-studio-header-row .studio-tabs {
     flex: 1 1 100%;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
   }
   .image-studio-page[data-editor-loaded="true"] .image-studio-header-row .studio-tabs button {
     min-height: 32px !important;
