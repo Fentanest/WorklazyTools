@@ -18,20 +18,15 @@ export interface PdfTableExtractionPayload {
   scannedLikely: boolean;
   maxImageCoverage: number;
   totalVisibleCharacters: number;
+  pageProfiles?: Array<{ page: number; imageCoverage: number; visibleCharacters: number }>;
 }
 
 export function convertPdfTableMatricesToExtractionResult(
   payload: PdfTableExtractionPayload,
   language: "ko" | "en",
 ): ExtractionResult {
-  const scanned = payload.scannedLikely
-    || payload.maxImageCoverage >= 0.55
-    || payload.totalVisibleCharacters === 0;
-  if (scanned || payload.tables.length === 0) {
-    return { status: "empty", tables: [], skippedTables: [], pdfScanFallback: true };
-  }
-
   const tables: ExtractedTable[] = [];
+  const validTablePages: number[] = [];
   let totalCells = 0;
   let truncated = false;
   let truncatedReason: "tables" | "cells" | undefined;
@@ -60,6 +55,7 @@ export function convertPdfTableMatricesToExtractionResult(
       }
     }
     totalCells += rowCount * colCount;
+    validTablePages.push(entry.page);
     tables.push({
       title: `${defaultTableTitle(index + 1, language)} (${language === "en" ? `p. ${entry.page}` : `${entry.page}쪽`})`,
       rowCount,
@@ -72,10 +68,15 @@ export function convertPdfTableMatricesToExtractionResult(
   if (tables.length === 0) {
     return { status: "empty", tables: [], skippedTables: [], pdfScanFallback: true };
   }
+  const tablePages = new Set(validTablePages);
+  const pdfImageOnlyPagesWithoutTables = payload.pageProfiles
+    ? payload.pageProfiles.filter((profile) => profile.imageCoverage >= 0.55 && !tablePages.has(profile.page)).length
+    : (payload.maxImageCoverage >= 0.55 && payload.pageCount > tablePages.size ? 1 : 0);
   return {
     status: "ok",
     tables,
     skippedTables: [],
+    ...(pdfImageOnlyPagesWithoutTables > 0 ? { pdfImageOnlyPagesWithoutTables } : {}),
     ...(truncated ? { truncated, truncatedReason } : {}),
   };
 }

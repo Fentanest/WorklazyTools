@@ -537,6 +537,15 @@ export function TableExtractorPage() {
         </UtilityNotice>
       )}
 
+      {result?.status === "ok" && (result.pdfImageOnlyPagesWithoutTables ?? 0) > 0 && (
+        <UtilityNotice className="my-4" kind="info" data-testid="pdf-image-pages-notice">
+          <span>{L(
+            `이미지 위주인 ${result.pdfImageOnlyPagesWithoutTables}개 쪽에서는 표가 감지되지 않았습니다(스캔된 표는 PDF OCR 변환을 이용하세요)`,
+            `No tables were detected on ${result.pdfImageOnlyPagesWithoutTables} image-heavy page(s) (use PDF OCR conversion for scanned tables).`,
+          )}</span>
+        </UtilityNotice>
+      )}
+
       {pdfFlattened && (
         <UtilityNotice className="my-4" kind="info" data-testid="pdf-table-merge-notice">
           <span>{L(

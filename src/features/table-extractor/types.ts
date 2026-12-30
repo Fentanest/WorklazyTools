@@ -56,6 +56,7 @@ export interface ExtractionResult {
   truncated?: boolean;
   truncatedReason?: "tables" | "cells";
   pdfScanFallback?: boolean;
+  pdfImageOnlyPagesWithoutTables?: number;
 }
 
 export interface TableExtractionOptions {
