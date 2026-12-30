@@ -124,31 +124,32 @@
       "synonyms": ["개인정보 마스킹", "검정 박스", "PDF 가리기", "문서 가리기"]
     },
     "excel-merger": {
-      "tagline": "여러 엑셀·CSV를 하나로 합치기",
+      "tagline": "여러 엑셀·CSV를 머리글 맞춰 합치기",
       "title": "엑셀 파일·시트 합치기",
       "shortTitle": "엑셀 병합",
-      "description": "여러 엑셀 파일의 시트나 자료를 하나의 XLSX로 합치기(병합)하세요. 수식·서식을 보존하고 암호 입출력을 지원합니다.",
+      "description": "여러 엑셀 파일의 시트나 자료를 하나의 XLSX로 합치고 수식·서식과 암호 입출력을 지원합니다. 머리글 이름으로 열을 맞춰 합치고, 내보낼 열 선택, 출처 파일명·시트명 열 추가, 항목별 SUMIFS 합계·평균·건수 요약 시트까지 활용하세요.",
       "eyebrow": "스프레드시트",
       "highlights": [
-        "시트·자료 모으기",
-        "세로 병합",
-        "가로 병합",
-        "빈 영역·암호"
+        "시트·세로·가로 병합",
+        "머리글 이름으로 열 맞춤",
+        "내보낼 열 선택·출처 열",
+        "SUMIFS 합계·요약 시트",
+        "수식·서식·암호"
       ],
       "synonyms": ["엑셀", "xls", "xlsx"]
     },
     "excel-compare": {
-      "tagline": "값·수식·서식 차이를 비교",
+      "tagline": "두 목록 대조와 바뀐 셀 색칠까지",
       "title": "엑셀 파일·데이터 비교",
       "shortTitle": "엑셀 비교",
-      "description": "Excel·CSV 파일 쌍을 위치나 키 기준으로 비교하세요. 값·수식·서식 차이를 XLSX 보고서로 확인할 수 있습니다.",
+      "description": "Excel·CSV 파일 쌍을 위치·키·회계 대사 기준으로 비교하고, 두 목록 붙여넣기로 4개 탭 대조와 값 차이·증감률을 확인하세요. 바뀐 셀만 색칠한 오른쪽 엑셀(.xlsx) 저장도 가능합니다.",
       "eyebrow": "스프레드시트 비교",
       "highlights": [
-        "머리글 후보 선택",
-        "위치·키 비교",
+        "위치·키·회계 대사 비교",
+        "두 목록 붙여넣기 4탭 대조",
+        "바뀐 셀 색칠 .xlsx 저장",
         "중복 키 좌우 묶음",
-        "회계 대사",
-        "쌍별 Excel 보고서"
+        "쌍별 9개 시트 보고서"
       ],
       "synonyms": ["엑셀", "xls", "xlsx", "엑셀 대사", "대사", "diff", "diff checker", "spreadsheet reconciliation"]
     },
@@ -156,7 +157,7 @@
       "tagline": "빈 행·중복·공백을 한 번에 정리",
       "title": "엑셀 데이터 일괄 정리",
       "shortTitle": "엑셀 정리",
-      "description": "Excel·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 한글 금액·법인명 정리까지 31종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
+      "description": "Excel·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 정식 한글 금액(`금 ○원정`)과 한자 갖은자 금액 표기(`金 壹佰貳拾伍萬圓整`), 법인명 정리까지 31종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
       "eyebrow": "스프레드시트 정리",
       "highlights": [
         "구조 규칙 13종",
@@ -501,18 +502,19 @@
       "synonyms": ["워드 메일머지", "메일머지", "mail merge", "문서 일괄 생성", "양식 자동 채우기", "DOCX", "HWPX", "Word", "워드 온라인", "엑셀 온라인"]
     },
     "table-extractor": {
-      "tagline": "문서 표를 엑셀·CSV로 바로 추출",
-      "title": "표 엑셀 추출기",
+      "tagline": "한글·PDF·워드에서 원하는 표만 골라 엑셀로",
+      "title": "한글·PDF·워드 표 엑셀 추출기",
       "shortTitle": "표 추출",
-      "description": "HWPX·HWP·DOCX·DOC 문서의 표를 병합 구조까지 살려 엑셀(.xlsx)·CSV·TSV로 추출하세요.",
+      "description": "한글(HWP·HWPX)·워드(DOCX·DOC)·디지털 PDF에서 원하는 표를 골라 미리보고 정제해 엑셀(.xlsx)·CSV·TSV로 추출하세요. PDF 전체를 변환하는 PDF 변환기와 달리 표만 추출하며, 한글·워드는 병합 셀을 유지하고 디지털 PDF 표는 병합 정보가 펼쳐집니다.",
       "eyebrow": "표 추출",
       "highlights": [
-        "표 구조 추출",
-        "병합 셀 유지",
-        "XLSX·CSV·TSV",
-        "HWPX·HWP·DOCX·DOC"
+        "HWPX·HWP·DOCX·DOC·디지털 PDF",
+        "원하는 표 선택·미리보기",
+        "한글·워드 병합 셀 유지",
+        "PDF 표는 병합 펼침 저장",
+        "XLSX·CSV·TSV"
       ],
-      "synonyms": ["표 추출", "엑셀 추출", "문서 표", "hwp 표", "hwpx 표", "docx 표", "table extractor", "table to excel"]
+      "synonyms": ["표 추출", "엑셀 추출", "문서 표", "hwp 표", "hwpx 표", "docx 표", "pdf 표 추출", "table extractor", "table to excel"]
     },
     "document-compressor": {
       "tagline": "형식을 유지한 채 목표 용량에 맞추기",

@@ -2,6 +2,34 @@
   "entries": [
     {
       "date": "2026-12-30",
+      "category": "feature",
+      "title": "Excel Compare: paste two lists and save highlighted cells",
+      "summary": "Paste two lists to detect one-column occurrence counts or first-column key matching across four result tabs, with value differences, change rates, TSV copy and a four-sheet XLSX. File comparisons can save the right-hand .xlsx with only changed cells highlighted in light yellow, change notes and a separate removed-rows sheet, with a pre-save notice about unsupported elements.",
+      "toolPath": "/tools/excel-compare"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Excel Merger: header matching, source columns and summary sheet",
+      "summary": "Set a header row per file in vertical merge to match columns by header name, with missing and extra columns reported. Added column selection, optional source filename and sheet name columns (off by default), and an item-by-item SUMIFS sum, average and count summary sheet.",
+      "toolPath": "/tools/excel-merger"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Table Extractor: digital PDF tables and clearer role distinction",
+      "summary": "Pick tables from HWP, HWPX, DOCX, DOC and digital PDF files, preview and clean them, and export to Excel, CSV or TSV. Unlike the PDF Converter, which converts whole documents, this tool extracts individual tables; digital PDF tables are saved with merged cells flattened, and table-less or scanned PDFs can continue with the OCR-capable PDF document converter.",
+      "toolPath": "/tools/table-extractor"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Excel Cleaner: formal Hanja amount format",
+      "summary": "Added the formal Hanja amount format (金 壹佰貳拾伍萬圓整) alongside the formal Korean amount format in the amount-cleaning rules.",
+      "toolPath": "/tools/excel-cleaner"
+    },
+    {
+      "date": "2026-12-30",
       "category": "new",
       "title": "Excel Lookup & Fill released",
       "summary": "Added a tool that matches two Excel or CSV tables by key or composite key columns, fills values into a target table, reviews duplicate keys and unmatched rows, and saves the result as XLSX, with XLOOKUP and VLOOKUP formula examples.",
