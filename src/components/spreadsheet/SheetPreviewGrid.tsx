@@ -9,6 +9,7 @@ import {
   type ParsedClipboardTable,
   type SheetCellMeta,
   type SheetCellStatus,
+  type SheetPreviewColumn,
   type SheetPreviewGridLabels,
   type SheetPreviewGridProps,
 } from "./types.ts";
@@ -17,7 +18,7 @@ export { DEFAULT_SHEET_PREVIEW_GRID_LABELS } from "./types.ts";
 
 const DEFAULT_COLUMN_WIDTH = 120;
 const ROW_NUMBER_WIDTH = 56;
-const HEADER_HEIGHT = 96;
+const HEADER_HEIGHT = 108;
 const STATUS_STYLES: Record<Exclude<SheetCellStatus, "normal">, { background: string; color: string; symbol: string }> = {
   filled: { background: "#DCFCE7", color: "#14532D", symbol: "＋" },
   warning: { background: "#FEF08A", color: "#713F12", symbol: "!" },
@@ -27,6 +28,13 @@ const STATUS_STYLES: Record<Exclude<SheetCellStatus, "normal">, { background: st
 
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+function highlightHeaderBackground(highlight: SheetPreviewColumn["highlight"]): string {
+  if (highlight === "key") return "var(--wl-infoBg)";
+  if (highlight === "value") return "var(--wl-successBg)";
+  if (highlight === "added") return "var(--wl-soft)";
+  return "transparent";
 }
 
 function findPrefixIndex(prefix: readonly number[], position: number): number {
@@ -283,8 +291,9 @@ export function SheetPreviewGrid({
           : meta.status === "error" ? "legendError" : "legendUnmatched";
       parts.push(text(statusKey));
     }
-    if (meta?.previousValue !== undefined) parts.push(`${meta.previousValue} → ${value}`);
-    else if (value) parts.push(value);
+    if (meta?.previousValue !== undefined) {
+      parts.push(`${text("statusPrevious")}: ${meta.previousValue} → ${text("statusCurrent")}: ${value}`);
+    } else if (value) parts.push(value);
     if (meta?.mergedFrom) {
       parts.push(`${text("statusMerged")} ${coordinateFor(meta.mergedFrom.row, meta.mergedFrom.col)}`);
     }
@@ -300,7 +309,11 @@ export function SheetPreviewGrid({
         : statusMeta.status === "error" ? "legendError" : "legendUnmatched";
     statusDetails.push(text(statusKey));
   }
-  if (statusMeta?.previousValue !== undefined) statusDetails.push(`${statusMeta.previousValue} → ${statusValue}`);
+  if (statusMeta?.previousValue !== undefined) {
+    statusDetails.push(`${text("statusPrevious")}: ${statusMeta.previousValue} → ${text("statusCurrent")}: ${statusValue}`);
+  } else if (statusValue) {
+    statusDetails.push(statusValue);
+  }
   if (statusMeta?.mergedFrom) {
     statusDetails.push(`${text("statusMerged")} ${coordinateFor(statusMeta.mergedFrom.row, statusMeta.mergedFrom.col)}`);
   }
@@ -341,7 +354,7 @@ export function SheetPreviewGrid({
     padding: "4px 6px",
     background: "var(--wl-surface)",
     borderRight: "1px solid var(--wl-border)",
-    color: "var(--wl-muted)",
+    color: "var(--wl-secondary)",
     fontSize: 11,
   };
 
@@ -412,7 +425,7 @@ export function SheetPreviewGrid({
         </div>
       )}
       {totalRows === 0 || columnCount === 0 ? (
-        <div className="px-3 py-6 text-sm" style={{ color: "var(--wl-muted)" }}>{text("emptyTable")}</div>
+        <div className="px-3 py-6 text-sm" style={{ color: "var(--wl-secondary)" }}>{text("emptyTable")}</div>
       ) : (
         <div
           ref={scrollRef}
@@ -454,10 +467,21 @@ export function SheetPreviewGrid({
                       flexShrink: 0,
                       minHeight: HEADER_HEIGHT,
                       borderColor: "var(--wl-border)",
-                      background: column.highlight && column.highlight !== "none" ? "var(--wl-surface)" : "transparent",
+                      background: highlightHeaderBackground(column.highlight),
                     }}
                   >
-                    <div className="px-1 text-[11px] font-semibold" style={{ color: "var(--wl-muted)" }}>{letter}</div>
+                    <div className="flex items-center justify-between gap-1 px-1 text-[11px] font-semibold" style={{ color: "var(--wl-secondary)" }}>
+                      <span>{letter}</span>
+                      {column.badgeText && (
+                        <span
+                          data-column-badge=""
+                          className="inline-flex items-center rounded border px-1 text-[10px] font-semibold leading-4"
+                          style={{ backgroundColor: "var(--wl-infoBg)", color: "var(--wl-text)", borderColor: "var(--wl-border)" }}
+                        >
+                          {column.badgeText}
+                        </span>
+                      )}
+                    </div>
                     <div className="min-h-[40px] flex items-center px-1">
                       {onColumnHeaderClick ? (
                         <button
@@ -512,7 +536,7 @@ export function SheetPreviewGrid({
                     flexShrink: 0,
                     background: "var(--wl-surface)",
                     borderColor: "var(--wl-border)",
-                    color: "var(--wl-muted)",
+                    color: "var(--wl-secondary)",
                   }}
                 >
                   {rowIndex + rowNumberOffset}
@@ -564,7 +588,7 @@ export function SheetPreviewGrid({
                         <span
                           data-inline-diff=""
                           className="ml-1 shrink-0 text-[10px] opacity-80"
-                          style={{ color: "var(--wl-muted)" }}
+                          style={{ color: "var(--wl-secondary)" }}
                         >
                           {`${meta.previousValue} → ${value}`}
                         </span>

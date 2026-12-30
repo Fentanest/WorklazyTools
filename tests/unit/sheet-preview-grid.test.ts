@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import test, { after } from "node:test";
 import { createRequire } from "node:module";
@@ -166,7 +167,7 @@ test("keyboard navigation moves one roving tab stop across rows and columns", as
     await pressKey(activeCell(), "Home");
     assert.ok(activeLabel().startsWith("A2"));
     await pressKey(activeCell(), "PageDown");
-    assert.ok(activeLabel().startsWith("A12"));
+    assert.ok(activeLabel().startsWith("A11"));
     await pressKey(activeCell(), "PageUp");
     assert.ok(activeLabel().startsWith("A2"));
     await pressKey(activeCell(), "End", { ctrlKey: true });
@@ -194,16 +195,24 @@ test("status bar and cell labels expose previous value, merge origin and note wi
     const statusBar = view.container.querySelector('[aria-live="polite"]') as HTMLElement;
     assert.ok(statusBar);
     assert.ok(statusBar.textContent?.includes("A1"));
-    assert.ok(statusBar.textContent?.includes("old → new"));
+    assert.ok(statusBar.textContent?.includes("Previous: old → Current: new"));
     assert.ok(statusBar.textContent?.includes("changed"));
     assert.ok(statusBar.textContent?.includes("B1"));
 
     const firstCell = view.container.querySelector('[role="gridcell"]') as HTMLElement;
-    assert.ok(firstCell.getAttribute("aria-label")?.includes("old → new"));
+    assert.ok(firstCell.getAttribute("aria-label")?.includes("Previous: old → Current: new"));
     assert.ok(firstCell.getAttribute("aria-label")?.includes("changed"));
     assert.ok(firstCell.textContent?.includes("new"));
     assert.equal(firstCell.textContent?.includes("old"), false);
     assert.equal(view.container.querySelector("[data-inline-diff]"), null);
+
+    const secondCell = view.container.querySelectorAll('[role="gridcell"]')[1] as HTMLElement;
+    await act(async () => {
+      secondCell.focus();
+    });
+    assert.ok(statusBar.textContent?.includes("B1"));
+    assert.ok(statusBar.textContent?.includes("wide"));
+    assert.equal(statusBar.textContent?.includes("Previous:"), false);
   } finally {
     await view.unmount();
   }
@@ -292,6 +301,40 @@ test("header actions, column header clicks and paste area callbacks are wired", 
   } finally {
     await view.unmount();
   }
+});
+
+test("header badges and highlight backgrounds render and text never uses the surface-colored muted token", async () => {
+  const view = await mount({
+    columns: [
+      { index: 0, letter: "A", label: "Key", badgeText: "KEY", highlight: "key", width: 120 },
+      { index: 1, letter: "B", label: "Value", badgeText: "VAL", highlight: "value", width: 120 },
+      { index: 2, letter: "C", label: "Added", badgeText: "NEW", highlight: "added", width: 120 },
+      { index: 3, letter: "D", label: "Plain", highlight: "none", width: 120 },
+    ],
+    rows: [["1", "2", "3", "4"]],
+  });
+  try {
+    const headers = Array.from(view.container.querySelectorAll('[role="columnheader"]')).slice(1) as HTMLElement[];
+    assert.equal(headers.length, 4);
+    assert.ok(headers[0].textContent?.includes("KEY"));
+    assert.ok(headers[1].textContent?.includes("VAL"));
+    assert.ok(headers[2].textContent?.includes("NEW"));
+    assert.equal(headers[3].querySelector("[data-column-badge]"), null);
+    assert.equal(view.container.querySelectorAll("[data-column-badge]").length, 3);
+    assert.equal(headers[0].style.background, "var(--wl-infoBg)");
+    assert.equal(headers[1].style.background, "var(--wl-successBg)");
+    assert.equal(headers[2].style.background, "var(--wl-soft)");
+    assert.equal(headers[3].style.background, "transparent");
+  } finally {
+    await view.unmount();
+  }
+
+  const source = fs.readFileSync(
+    path.join(repositoryRoot, "src/components/spreadsheet/SheetPreviewGrid.tsx"),
+    "utf8",
+  );
+  assert.equal(/color:\s*["']var\(--wl-muted\)/u.test(source), false);
+  assert.ok(source.includes('color: "var(--wl-secondary)"'));
 });
 
 test("label overrides apply while English defaults work without an initialized i18next instance", async () => {
