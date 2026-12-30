@@ -5,7 +5,7 @@ import puppeteer from "puppeteer-core";
 const outputDirectory = path.resolve("public/social/tools");
 
 const tools = [
-  tool("market-calendar", "#0879d9", "주식시장(증시) 휴장일", "주식시장(증시) 휴장일·거래시간", "휴장·조기폐장 · D-n 배지 · 30일 내 한국 시간 변경 예고", "Market holidays", "Stock Market Calendar", "Holidays · D-n badge · 30-day Korea-time shift notice"),
+  tool("market-calendar", "#0879d9", "주식시장(증시) 휴장일", "주식시장(증시) 휴장일·거래시간", "휴장·조기폐장 · D-n 배지 · 30일 내 한국 시간 예고", "Market holidays", "Stock Market Calendar", "Holidays · D-n badge · 30-day KST shift notice"),
   tool("image-compare", "#d9548c", "이미지 비교", "그림과 글자의 차이 확인", "픽셀 · 정렬 후보 · 변경 영역 · 글자 인식", "Image comparison", "Compare Images and Text", "Pixels · alignment · regions · local OCR"),
   tool("folder-compare", "#0879d9", "읽기 전용 파일 비교", "폴더·ZIP 내용 비교", "파일 내용 · 이름 변경 후보 · 선택한 쌍 상세 비교", "Read-only file comparison", "Compare Folders and ZIPs", "File contents · rename candidates · pair details"),
   tool("text-compare", "#0879d9", "텍스트 비교", "두 글의 차이 확인", "줄·단어·글자 · 무시 규칙 · 선택 변경 적용", "Text comparison", "Compare Two Texts", "Lines · words · characters · copy changes"),
@@ -21,12 +21,12 @@ const tools = [
   tool("excel-cleaner", "#22a65a", "스프레드시트 정리", "엑셀 데이터 정리", "중복 제거 · 공백 정리 · 한글·한자 금액 · 31종", "Spreadsheet cleanup", "Excel Data Cleaner", "Duplicates · spaces · Hanja amounts · 31 rules"),
   tool("excel-lookup", "#22a65a", "스프레드시트 매칭", "엑셀 값 찾아 채우기", "VLOOKUP 없이 기준 열 매칭 · 중복 경고 · 수식 생성", "Spreadsheet lookup", "Excel Lookup & Fill", "Key matching · duplicates · XLSX & formulas"),
   tool("table-extractor", "#22a65a", "스프레드시트", "한글·PDF·워드 표 엑셀 추출기", "HWP·HWPX·워드·PDF · 원하는 표 선택 · XLSX", "Spreadsheets", "Extract Tables to Excel", "HWP, HWPX, Word & PDF · pick tables to XLSX"),
-  tool("document-compressor", "#0879d9", "문서·PDF", "문서 용량 줄이기", "형식 유지 압축 · 감지 속성명 요약 · 선택 속성 비우기", "Documents & PDF", "Reduce Document Size", "Keep format · detected property names · opt-in clear"),
+  tool("document-compressor", "#0879d9", "문서·PDF", "문서 용량 줄이기", "형식 유지 압축 · 감지 속성명 요약 · 선택 속성 비우기", "Documents & PDF", "Reduce Document Size", "Keep format · property names · opt-in clear"),
   tool("document-generator", "#0879d9", "문서 자동 작성", "DOCX 문서 일괄 생성", "DOCX 양식 · Excel·CSV · 행별 문서", "Document automation", "Bulk DOCX Generator", "DOCX template · Excel & CSV · row documents"),
   tool("document-compare", "#0879d9", "문서 비교", "Word·HWP 문서 비교", "DOCX·DOC · HWP·HWPX · 이동·분할 판정", "Document comparison", "Document Compare", "DOCX & DOC · HWP & HWPX · move detection"),
   tool("pre-send-check", "#0879d9", "문서 점검", "발송 전 문서 점검", "옛 이름·날짜·숨은 정보, 보내기 전에 찾기", "Document check", "Pre-Send Document Check", "Flag old names, dates & hidden info"),
   tool("pdf-compare", "#7554d8", "PDF 비교", "PDF 파일 비교", "페이지 화면 · 추출 텍스트 · 쌍별 보고서", "PDF comparison", "PDF Compare", "Rendered pages · extracted text · reports"),
-  tool("pdf-tools", "#7554d8", "PDF 편집", "PDF 페이지 편집·합치기", "파일별 책갈피 · 비규격 A4 맞춤 · 하단 덮고 쪽 번호", "PDF editing", "PDF Page Editor & Binder", "File bookmarks · A4 fit · bottom cover & page numbers"),
+  tool("pdf-tools", "#7554d8", "PDF 편집", "PDF 페이지 편집·합치기", "파일별 책갈피 · 비규격 A4 맞춤 · 하단 덮고 쪽 번호", "PDF editing", "PDF Page Editor & Binder", "File bookmarks · A4 fit · cover & page numbers"),
   tool("image-to-pdf", "#7554d8", "PDF 편집·변환", "이미지를 PDF로 변환", "JPG·PNG · 순서 변경 · A4 맞춤", "PDF editing & conversion", "Image to PDF", "JPG & PNG · reorder · A4 fit"),
   tool("pdf-to-image", "#7554d8", "PDF 편집·변환", "PDF를 이미지로 변환", "PNG·JPG · 해상도 선택 · ZIP 저장", "PDF editing & conversion", "PDF to Image", "PNG & JPG · resolution · ZIP download"),
   tool("pdf-convert", "#7554d8", "PDF 편집·변환", "PDF 문서 변환·OCR", "DOCX · XLSX · PPTX · HWPX", "PDF editing & conversion", "PDF Conversion & OCR", "DOCX · XLSX · PPTX · HWPX"),
@@ -58,7 +58,7 @@ const tools = [
   tool("code-formatter", "#7554d8", "텍스트·데이터", "코드 포맷터", "JSON · SQL · XML · 문법 검사", "Text & data", "Code Formatter", "JSON · SQL · XML · syntax validation"),
   tool("workday-calculator", "#22a65a", "업무 계산", "영업일·연차 계산기", "대한민국 공휴일 · 입사일 · 회계연도", "Work planning", "Korean Workday Calculator", "Business days · holidays · annual leave"),
   tool("world-time-planner", "#0b91c9", "글로벌 협업", "시차 계산기", "도시별 시간 · 격주 교대 추천 · 영문 한 줄 복사", "Global collaboration", "Time Zone Calculator & Meeting Planner", "City times · biweekly rotation · one-line copy"),
-  tool("tenure-calculator", "#db7a16", "업무 계산", "재직 기간 계산기", "경력 합산 · 미니 타임라인 · 행별 이력서 단축 복사", "Work planning", "Tenure Calculator", "Combine tenure · mini timeline · short resume copy"),
+  tool("tenure-calculator", "#db7a16", "업무 계산", "재직 기간 계산기", "경력 합산 · 미니 타임라인 · 행별 이력서 단축 복사", "Work planning", "Tenure Calculator", "Combine tenure · timeline · short resume copy"),
   tool("payroll-calculator", "#db7a16", "급여·노무", "급여 계산기", "주휴수당 · 실수령액 · 퇴직금", "Korean payroll", "Korean Payroll Calculator", "Weekly holiday · take-home · severance pay"),
   tool("photo-metadata-remover", "#d8468f", "사진 메타데이터", "사진 위치정보·메타데이터 삭제", "EXIF · GPS · 촬영 기기 · 촬영 시각", "Photo metadata", "Photo Metadata Remover", "EXIF · GPS · camera · capture time"),
   tool("password-generator", "#7554d8", "보안", "비밀번호 생성기", "보안 난수 · 강도 분석 · 해독 시간", "Security", "Password Generator", "Secure randomness · strength · crack time"),
@@ -106,8 +106,8 @@ function tool(slug, accent, koCategory, koTitle, koSubtitle, enCategory, enTitle
 
 function renderSvg({ accent, category, title, subtitle, language }) {
   const font = language === "ko" ? "Noto Sans CJK KR, Noto Sans, Arial, sans-serif" : "Noto Sans, Arial, sans-serif";
-  const titleSize = fittedSize(title, language === "ko" ? 64 : 62, language === "ko" ? 24 : 28);
-  const subtitleSize = fittedSize(subtitle, language === "ko" ? 31 : 29, language === "ko" ? 39 : 49);
+  const titleSize = fittedSize(title, language === "ko" ? 64 : 62, language === "ko" ? 24 : 28, 42);
+  const subtitleSize = fittedSize(subtitle, language === "ko" ? 31 : 29, language === "ko" ? 39 : 49, 20);
   const browserLabel = language === "ko" ? "무료 브라우저 도구" : "Free browser tool";
   const accessLabel = language === "ko" ? "설치·로그인 없이" : "No install or sign-in";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
@@ -129,10 +129,10 @@ function renderSvg({ accent, category, title, subtitle, language }) {
 </svg>`;
 }
 
-function fittedSize(value, preferred, threshold) {
+function fittedSize(value, preferred, threshold, minSize = 42) {
   const weightedLength = Array.from(value).reduce((sum, character) => sum + (/[^\u0000-\u00ff]/.test(character) ? 1.65 : 1), 0);
   if (weightedLength <= threshold) return preferred;
-  return Math.max(42, Math.floor(preferred * threshold / weightedLength));
+  return Math.max(Math.min(minSize, preferred), Math.floor(preferred * threshold / weightedLength));
 }
 
 function xml(value) {
