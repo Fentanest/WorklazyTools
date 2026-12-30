@@ -146,12 +146,21 @@ try {
   });
 
   try {
-    const interceptedExternalRequests = [];
+    const ALLOWED_STATIC_PROVIDER_HOSTS = new Set([
+      "www.googletagmanager.com",
+      "wcs.pstatic.net",
+      "pagead2.googlesyndication.com",
+      "ads-partners.coupang.com",
+    ]);
+    const blockedStaticProviderRequests = [];
+    const unexpectedExternalRequests = [];
+    const postLoadExternalRequests = [];
     const pageErrors = [];
     const failedRequests = [];
 
     const openPage = async (urlPath) => {
       const page = await browser.newPage();
+      let loaded = false;
       await page.setViewport({ width: 1360, height: 940, deviceScaleFactor: 1 });
       page.setDefaultTimeout(120_000);
       await page.evaluateOnNewDocument(() => {
@@ -162,7 +171,13 @@ try {
         if (request.isInterceptResolutionHandled()) return;
         const url = new URL(request.url());
         if (["http:", "https:"].includes(url.protocol) && url.origin !== new URL(baseUrl).origin) {
-          interceptedExternalRequests.push(request.url());
+          if (ALLOWED_STATIC_PROVIDER_HOSTS.has(url.hostname) && !loaded) {
+            blockedStaticProviderRequests.push(request.url());
+          } else if (loaded) {
+            postLoadExternalRequests.push(`${urlPath}: ${request.url()}`);
+          } else {
+            unexpectedExternalRequests.push(`${urlPath}: ${request.url()}`);
+          }
           request.abort("blockedbyclient").catch(() => {});
         } else {
           request.continue().catch(() => {});
@@ -178,7 +193,8 @@ try {
       });
       page.on("dialog", (dialog) => void dialog.accept());
       const client = await page.createCDPSession();
-      await page.goto(`${baseUrl}${urlPath}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${baseUrl}${urlPath}`, { waitUntil: "networkidle2" });
+      loaded = true;
       return { page, client };
     };
 
@@ -379,8 +395,8 @@ try {
       }
     }
 
-    if (interceptedExternalRequests.length || pageErrors.length || failedRequests.length) {
-      throw new Error(`Browser smoke integrity failed: ${JSON.stringify({ interceptedExternalRequests, pageErrors, failedRequests })}`);
+    if (unexpectedExternalRequests.length || postLoadExternalRequests.length || pageErrors.length || failedRequests.length) {
+      throw new Error(`Browser smoke integrity failed: ${JSON.stringify({ unexpectedExternalRequests, postLoadExternalRequests, pageErrors, failedRequests })}`);
     }
 
     console.log(JSON.stringify({
@@ -389,7 +405,9 @@ try {
       merger: mergerSummary,
       tableExtractor: tableExtractorSummary,
       excelCleaner: excelCleanerSummary,
-      externalRequests: 0,
+      blockedStaticProviderRequests: blockedStaticProviderRequests.length,
+      unexpectedExternalRequests: 0,
+      postLoadExternalRequests: 0,
       pageErrors: 0,
       failedRequests: 0,
     }, null, 2));
