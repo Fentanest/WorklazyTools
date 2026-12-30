@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -34,15 +34,27 @@ import {
   formatTenureDuration,
   formatTenureResumeEn,
   formatTenureResumeKo,
+  formatTenureRowShortEn,
+  formatTenureRowShortKo,
   formatTenureTsv,
   tenureText,
   type TenureCopy,
   type TenureCopyRow,
   type TenureLanguage,
 } from "./tenureCopy";
+import { buildTenureTimelineLayout, type TenureTimelineSegmentKind } from "./tenureTimeline";
 
 type RecognitionChoice = "100" | "80" | "50" | "custom";
 type IncludeEndChoice = "include" | "exclude";
+
+const TIMELINE_SEGMENT_STYLES: Record<TenureTimelineSegmentKind, CSSProperties> = {
+  employment: { backgroundColor: "var(--brand-soft)" },
+  gap: { backgroundColor: "var(--muted)" },
+  overlap: { backgroundImage: "repeating-linear-gradient(45deg, var(--orange-soft) 0 4px, var(--card) 4px 8px)" },
+  exclusion: { backgroundImage: "repeating-linear-gradient(-45deg, var(--muted-foreground) 0 2px, transparent 2px 6px)" },
+};
+
+const TIMELINE_LEGEND_KINDS: readonly TenureTimelineSegmentKind[] = ["employment", "gap", "overlap", "exclusion"];
 
 interface ExclusionDraft {
   id: number;
@@ -136,15 +148,15 @@ export function TenureCalculatorPage() {
   const [actionError, setActionError] = useState("");
   const lastCompletionKey = useRef("");
 
-  const result = useMemo(() => calculateTenure(
-    rows.map((row) => ({
-      start: row.start,
-      end: row.end,
-      recognitionPercent: recognitionPercent(row),
-      exclusions: row.exclusions.map((exclusion) => ({ start: exclusion.start, end: exclusion.end })),
-    })),
-    { includeEnd, durationMode, remainderMode },
-  ), [rows, includeEnd, durationMode, remainderMode]);
+  const tenureInputs = useMemo(() => rows.map((row) => ({
+    start: row.start,
+    end: row.end,
+    recognitionPercent: recognitionPercent(row),
+    exclusions: row.exclusions.map((exclusion) => ({ start: exclusion.start, end: exclusion.end })),
+  })), [rows]);
+  const result = useMemo(() => calculateTenure(tenureInputs, { includeEnd, durationMode, remainderMode }),
+    [tenureInputs, includeEnd, durationMode, remainderMode]);
+  const timeline = useMemo(() => buildTenureTimelineLayout(tenureInputs, includeEnd), [tenureInputs, includeEnd]);
 
   const completionKey = result.valid
     ? JSON.stringify([
@@ -205,6 +217,7 @@ export function TenureCalculatorPage() {
         company: row?.company ?? "",
         start: row?.start ?? "",
         end: row?.end ?? "",
+        current: row?.current ?? false,
         recognitionPercent: row ? recognitionPercent(row) : 0,
         calendarDays: rowResult.calendarDays,
         recognizedDays: rowResult.recognizedDays,
@@ -218,13 +231,7 @@ export function TenureCalculatorPage() {
     calendarUnionDays: result.calendarUnionDays,
   };
 
-  const handleCopy = async (kind: "ko" | "en" | "tsv") => {
-    if (!result.valid) return;
-    const text = kind === "ko"
-      ? formatTenureResumeKo(copyRows, summaryForCopy)
-      : kind === "en"
-        ? formatTenureResumeEn(copyRows, summaryForCopy)
-        : formatTenureTsv(copyRows, language);
+  const handleCopyText = async (text: string) => {
     try {
       await copyText(text);
       setCopyStatus("copied");
@@ -232,6 +239,16 @@ export function TenureCalculatorPage() {
     } catch {
       setCopyStatus("failed");
     }
+  };
+
+  const handleCopy = async (kind: "ko" | "en" | "tsv") => {
+    if (!result.valid) return;
+    const text = kind === "ko"
+      ? formatTenureResumeKo(copyRows, summaryForCopy)
+      : kind === "en"
+        ? formatTenureResumeEn(copyRows, summaryForCopy)
+        : formatTenureTsv(copyRows, language);
+    await handleCopyText(text);
   };
 
   const sendToPayroll = async (row: RowDraft) => {
@@ -516,6 +533,36 @@ export function TenureCalculatorPage() {
             </div>
           </dl>
         </div>
+        {timeline && <div className="mt-3 min-w-0" data-testid="tenure-timeline">
+          <p className="text-xs font-bold text-muted-foreground">{copy.timelineTitle} · {timeline.start} ~ {timeline.end}</p>
+          <div
+            className="mt-2 flex w-full min-w-0 overflow-hidden rounded-lg border border-border"
+            role="img"
+            aria-label={copy.timelineAriaLabel
+              .replace("{employment}", numberFormat.format(timeline.daysByKind.employment))
+              .replace("{gap}", numberFormat.format(timeline.daysByKind.gap))
+              .replace("{overlap}", numberFormat.format(timeline.daysByKind.overlap))
+              .replace("{exclusion}", numberFormat.format(timeline.daysByKind.exclusion))}
+          >
+            {timeline.segments.map((segment) => (
+              <span
+                className="block h-5 min-w-0"
+                key={`${segment.kind}-${segment.start}`}
+                style={{ ...TIMELINE_SEGMENT_STYLES[segment.kind], width: `${segment.ratio * 100}%` }}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" role="group" aria-label={copy.timelineTitle}>
+            {TIMELINE_LEGEND_KINDS.map((kind) => (
+              <span className="inline-flex items-center gap-1.5" key={kind}>
+                <i className="block size-3 shrink-0 rounded-[3px] border border-border" style={TIMELINE_SEGMENT_STYLES[kind]} />
+                {kind === "employment" ? copy.timelineEmployment
+                  : kind === "gap" ? copy.timelineGap
+                    : kind === "overlap" ? copy.timelineOverlap : copy.timelineExclusion}
+              </span>
+            ))}
+          </div>
+        </div>}
         {result.overlapRanges.length > 0 && <div className="mt-3" data-testid="tenure-overlap-ranges">
           <p className="text-xs font-bold text-muted-foreground">{copy.overlapTitle}</p>
           <ul className="mt-1 list-disc pl-5 text-sm">
@@ -533,10 +580,12 @@ export function TenureCalculatorPage() {
 
     <UtilitySectionCard title={copy.rowResultTitle}>
       <ol className="m-0 flex list-none flex-col gap-3 p-0">
-        {result.rowResults.filter((rowResult) => rowResult.valid).map((rowResult) => {
+        {result.rowResults.filter((rowResult) => rowResult.valid).map((rowResult, visibleIndex) => {
           const row = rows[rowResult.index];
           if (!row) return null;
           const company = row.company.trim();
+          const shortKo = formatTenureRowShortKo(copyRows[visibleIndex]);
+          const shortEn = formatTenureRowShortEn(copyRows[visibleIndex]);
           return <li key={row.id} className="rounded-2xl border border-border p-4" data-testid={`tenure-row-result-${rowResult.index}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -554,6 +603,12 @@ export function TenureCalculatorPage() {
               {`${copy.calendarDaysLabel}: ${numberFormat.format(rowResult.calendarDays)}${copy.dayUnit} · ${copy.rowRecognizedDaysLabel}: ${numberFormat.format(rowResult.recognizedDays)}${copy.dayUnit}`}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => void handleCopyText(shortKo)} data-testid={`tenure-row-copy-ko-${rowResult.index}`}>
+                {copy.copyRowShortKo}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => void handleCopyText(shortEn)} data-testid={`tenure-row-copy-en-${rowResult.index}`}>
+                {copy.copyRowShortEn}
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => void sendToPayroll(row)} data-testid={`tenure-row-payroll-${rowResult.index}`}>
                 {copy.payrollButton}
               </Button>
