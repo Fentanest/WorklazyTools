@@ -31,9 +31,9 @@ function clamp(value: number, minimum: number, maximum: number): number {
 }
 
 function highlightHeaderBackground(highlight: SheetPreviewColumn["highlight"]): string {
-  if (highlight === "key") return "var(--wl-infoBg)";
-  if (highlight === "value") return "var(--wl-successBg)";
-  if (highlight === "added") return "var(--wl-soft)";
+  if (highlight === "key") return "var(--blue-soft)";
+  if (highlight === "value") return "var(--green-soft)";
+  if (highlight === "added") return "var(--brand-soft)";
   return "transparent";
 }
 
@@ -354,8 +354,8 @@ export function SheetPreviewGrid({
     display: "flex",
     width: totalWidth,
     height: headerHeight,
-    background: "var(--wl-surface, var(--bg-solid))",
-    borderBottom: "1px solid var(--wl-border, var(--border))",
+    background: "var(--bg-solid)",
+    borderBottom: "1px solid var(--border)",
   };
   const cornerStyle: CSSProperties = {
     position: "sticky",
@@ -366,19 +366,19 @@ export function SheetPreviewGrid({
     display: "flex",
     alignItems: "flex-end",
     padding: "4px 6px",
-    background: "var(--wl-surface, var(--bg-solid))",
-    borderRight: "1px solid var(--wl-border, var(--border))",
-    color: "var(--wl-secondary)",
+    background: "var(--bg-solid)",
+    borderRight: "1px solid var(--border)",
+    color: "var(--muted-foreground)",
     fontSize: 11,
   };
 
   return (
     <div
       className="w-full max-w-full overflow-hidden rounded-lg border"
-      style={{ ...outerStyle, borderColor: "var(--wl-border)", background: "var(--wl-surface, var(--bg-solid))" }}
+      style={{ ...outerStyle, borderColor: "var(--border)", background: "var(--bg-solid)" }}
       data-testid={dataTestId}
     >
-      <div className="flex flex-wrap items-center gap-3 px-2 py-1 text-xs" style={{ color: "var(--wl-secondary)" }}>
+      <div className="flex flex-wrap items-center gap-3 px-2 py-1 text-xs" style={{ color: "var(--muted-foreground)" }}>
         {(["filled", "warning", "unmatched", "error"] as const).map((status) => {
           const style = STATUS_STYLES[status];
           const labelKey = status === "filled" ? "legendFilled"
@@ -401,17 +401,17 @@ export function SheetPreviewGrid({
       <div
         aria-live="polite"
         className="whitespace-nowrap overflow-hidden text-ellipsis border-t px-2 py-1 text-xs"
-        style={{ borderColor: "var(--wl-border)", color: "var(--wl-text)", minHeight: 26 }}
+        style={{ borderColor: "var(--border)", color: "var(--foreground)", minHeight: 26 }}
       >
         {statusLine}
       </div>
       {showPasteArea && (
-        <div className="flex flex-col gap-1 border-t p-2" style={{ borderColor: "var(--wl-border)" }}>
-          <label className="text-xs" style={{ color: "var(--wl-secondary)" }}>
+        <div className="flex flex-col gap-1 border-t p-2" style={{ borderColor: "var(--border)" }}>
+          <label className="text-xs" style={{ color: "var(--muted-foreground)" }}>
             <span>{text("pasteLabel")}</span>
             <textarea
               className="mt-1 min-h-[64px] w-full rounded-md border p-2 text-sm"
-              style={{ borderColor: "var(--wl-border)", background: "var(--wl-surface, var(--bg-solid))", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--border)", background: "var(--bg-solid)", color: "var(--foreground)" }}
               value={pasteText}
               placeholder={text("pastePlaceholder")}
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setPasteText(event.target.value)}
@@ -422,7 +422,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface, var(--bg-solid))", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-solid)", color: "var(--foreground)" }}
               onClick={() => handleApplyPaste()}
             >
               {text("pasteApply")}
@@ -430,7 +430,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface, var(--bg-solid))", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-solid)", color: "var(--foreground)" }}
               onClick={() => setPasteText("")}
             >
               {text("pasteClear")}
@@ -439,7 +439,7 @@ export function SheetPreviewGrid({
         </div>
       )}
       {totalRows === 0 || columnCount === 0 ? (
-        <div className="px-3 py-6 text-sm" style={{ color: "var(--wl-secondary)" }}>{text("emptyTable")}</div>
+        <div className="px-3 py-6 text-sm" style={{ color: "var(--muted-foreground)" }}>{text("emptyTable")}</div>
       ) : (
         <div
           ref={scrollRef}
@@ -480,17 +480,17 @@ export function SheetPreviewGrid({
                       width,
                       flexShrink: 0,
                       height: headerHeight,
-                      borderColor: "var(--wl-border)",
+                      borderColor: "var(--border)",
                       background: highlightHeaderBackground(column.highlight),
                     }}
                   >
-                    <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 py-1 text-[11px] leading-4 font-semibold" style={{ color: "var(--wl-secondary)" }}>
+                    <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 py-1 text-[11px] leading-4 font-semibold" style={{ color: "var(--muted-foreground)" }}>
                       <span>{letter}</span>
                       {column.badgeText && (
                         <span
                           data-column-badge=""
                           className="inline-flex items-center rounded border px-1 text-[10px] font-semibold leading-4"
-                          style={{ backgroundColor: "var(--wl-infoBg)", color: "var(--wl-text)", borderColor: "var(--wl-border)" }}
+                          style={{ backgroundColor: "var(--blue-soft)", color: "var(--foreground)", borderColor: "var(--border)" }}
                         >
                           {column.badgeText}
                         </span>
@@ -501,13 +501,13 @@ export function SheetPreviewGrid({
                         <button
                           type="button"
                           className="min-h-[40px] w-full truncate text-left text-xs font-medium"
-                          style={{ color: "var(--wl-text)" }}
+                          style={{ color: "var(--foreground)" }}
                           onClick={() => onColumnHeaderClick(column.index)}
                         >
                           {column.label}
                         </button>
                       ) : (
-                        <span className="w-full truncate text-xs font-medium" style={{ color: "var(--wl-text)" }}>{column.label}</span>
+                        <span className="w-full truncate text-xs font-medium" style={{ color: "var(--foreground)" }}>{column.label}</span>
                       )}
                     </div>
                     <div className="shrink-0 px-1 pb-1">
@@ -548,9 +548,9 @@ export function SheetPreviewGrid({
                     zIndex: 5,
                     width: ROW_NUMBER_WIDTH,
                     flexShrink: 0,
-                    background: "var(--wl-surface, var(--bg-solid))",
-                    borderColor: "var(--wl-border)",
-                    color: "var(--wl-secondary)",
+                    background: "var(--bg-solid)",
+                    borderColor: "var(--border)",
+                    color: "var(--muted-foreground)",
                   }}
                 >
                   {rowNumberFor(rowIndex)}
@@ -583,8 +583,8 @@ export function SheetPreviewGrid({
                         width: columnWidths[colIndex],
                         flexShrink: 0,
                         backgroundColor: statusStyle?.background,
-                        color: statusStyle?.color ?? "var(--wl-text)",
-                        borderColor: "var(--wl-border)",
+                        color: statusStyle?.color ?? "var(--foreground)",
+                        borderColor: "var(--border)",
                       }}
                       onFocus={() => handleCellFocus(rowIndex, colIndex)}
                       onMouseEnter={() => setHoverCell({ row: rowIndex, col: colIndex })}
@@ -603,7 +603,7 @@ export function SheetPreviewGrid({
                         <span
                           data-inline-diff=""
                           className="ml-1 shrink-0 text-[10px] opacity-80"
-                          style={{ color: "var(--wl-secondary)" }}
+                          style={{ color: "var(--muted-foreground)" }}
                         >
                           {`${meta.previousValue} → ${value}`}
                         </span>
