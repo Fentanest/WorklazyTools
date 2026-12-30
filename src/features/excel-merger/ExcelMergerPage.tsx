@@ -7,7 +7,7 @@ import type { IntakeContext } from "../../app/memoryHandoff";
 import { FileSpreadsheet, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { navigateAcrossIsolation } from "../../app/redactorIsolation";
 import { withSiteBasePath } from "../../app/siteBasePath";
 import { useMemoryHandoff } from "../../components/AppShell";
@@ -32,7 +32,7 @@ import { stripLanguagePrefix } from "../../i18n/languages";
 import { useLocalizedPath } from "../../i18n/routing";
 import { prepareOfficeAssets } from "../office-editor/officeAssetLoader";
 import { launchOfficeRuntime, type OfficeRuntime } from "../office-editor/officeRuntime";
-import type { ExcelInspectionResult, MergeMode, SheetNameRule, SheetSelectionMode } from "./types";
+import type { ExcelInspectionResult, MergeMode, SheetNameRule, SheetSelectionMode, VerticalStrategy } from "./types";
 import { requiresLegacySpreadsheetConversion, xlsPreserveError } from "./xlsPreserve";
 import {
   createPreserveUrl,
@@ -47,6 +47,9 @@ import { ExcelSheetSelector } from "./ExcelMergerSheetSelector.tsx";
 import { ExcelOutputSettingsSection } from "./ExcelMergerSettingsSection.tsx";
 import { ExcelOutputProtectSection } from "./ExcelMergerProtectSection.tsx";
 import { ExcelResultSection } from "./ExcelMergerResultSection.tsx";
+import { MergerColumnChipPicker } from "./MergerColumnChipPicker.tsx";
+import { buildUnionSchema, selectUnionColumns, type HeaderSheetInput } from "./smartVerticalMerge.ts";
+import { VBA_SNIPPET } from "./vbaSnippet.ts";
 
 const SUPPORTED_EXTENSIONS = new Set(["xlsx", "xls", "xlsb", "xlsm", "csv"]);
 let fileIdSequence = 0;
@@ -59,7 +62,9 @@ export function ExcelMergerPage() {
   const intakeMount = useRef(0);
   useEffect(() => { const mount = ++intakeMount.current; return () => { queueMicrotask(() => { if (mount === intakeMount.current) intakeGeneration.current++; }); }; }, []);
   const { t, i18n } = useTranslation("features");
+  const translate = t as unknown as (key: string, opts?: Record<string, unknown>) => string;
   const language = i18n.resolvedLanguage === "en" ? "en" : "ko";
+  const excelLookupPath = useLocalizedPath("/tools/excel-lookup");
   const location = useLocation();
   const preserveLegacyXls = stripLanguagePrefix(location.pathname).replace(/\/+$/, "") === "/tools/excel-merger/xls-preserve";
   const initialXlsRetention = getInitialXlsRetention(preserveLegacyXls, location.search);
@@ -81,6 +86,15 @@ export function ExcelMergerPage() {
   const [sheetNameRule, setSheetNameRule] = useState<SheetNameRule>("file-sheet");
   const [sheetSelectionMode, setSheetSelectionMode] = useState<SheetSelectionMode>("all");
   const [sheetPositionPattern, setSheetPositionPattern] = useState("1");
+  const [verticalStrategy, setVerticalStrategy] = useState<VerticalStrategy>("position");
+  const [includeSourceFile, setIncludeSourceFile] = useState(false);
+  const [includeSourceSheet, setIncludeSourceSheet] = useState(false);
+  const [selectedColumnKeys, setSelectedColumnKeys] = useState<string[] | undefined>(undefined);
+  const [summaryEnabled, setSummaryEnabled] = useState(false);
+  const [summaryGroupColumns, setSummaryGroupColumns] = useState<string[]>([]);
+  const [summaryValueColumns, setSummaryValueColumns] = useState<string[]>([]);
+  const [summaryMetrics, setSummaryMetrics] = useState({ sum: true, average: false, count: true });
+  const [vbaCopied, setVbaCopied] = useState(false);
   const [protectOutput, setProtectOutput] = useState(false);
   const [outputPassword, setOutputPassword] = useState("");
   const [outputPasswordConfirm, setOutputPasswordConfirm] = useState("");
@@ -95,7 +109,7 @@ export function ExcelMergerPage() {
   const [presetSaved, setPresetSaved] = useState(false);
   useEffect(() => {
     setPresetSaved(false);
-  }, [mergeMode, sheetSelectionMode, sheetNameRule, trimEmptyEdges, sheetTrimRows, sheetTrimColumns, sheetTrimThreshold, skipHeaderRows, csvEncoding, xlsxFormulas, xlsxFormatting, result]);
+  }, [mergeMode, sheetSelectionMode, sheetNameRule, trimEmptyEdges, sheetTrimRows, sheetTrimColumns, sheetTrimThreshold, skipHeaderRows, csvEncoding, xlsxFormulas, xlsxFormatting, verticalStrategy, includeSourceFile, includeSourceSheet, selectedColumnKeys, summaryEnabled, summaryGroupColumns, summaryValueColumns, summaryMetrics, result]);
   const mergeControllerRef = useRef<AbortController | undefined>(undefined);
   const precisionControllerRef = useRef<AbortController | undefined>(undefined);
   const converterCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -130,6 +144,60 @@ export function ExcelMergerPage() {
 
   const mergeModeLabel = t(`excel.modes.${mergeMode}`);
   const visibleFiles = useMemo(() => entries.map((entry) => entry.file), [entries]);
+  const smartUnionSchema = useMemo(() => {
+    const sheets: HeaderSheetInput[] = [];
+    selectedSheetsByFile.forEach((item) => {
+      const entry = entries.find((candidate) => candidate.id === item.id);
+      if (!entry) return;
+      item.names.forEach((sheetName) => {
+        const preview = entry.sheetPreviews?.[sheetName];
+        const headerRow = entry.headerRow || 1;
+        const headers = preview && headerRow >= 1 && headerRow <= preview.length ? preview[headerRow - 1] : [];
+        sheets.push({ fileName: entry.file.name, sheetName, headers });
+      });
+    });
+    return buildUnionSchema(sheets);
+  }, [entries, selectedSheetsByFile]);
+  const smartSelectedColumns = useMemo(
+    () => selectUnionColumns(smartUnionSchema.columns, selectedColumnKeys),
+    [smartUnionSchema, selectedColumnKeys],
+  );
+  const outputColumnNames = (() => {
+    const names: string[] = [];
+    if (mergeMode !== "vertical") return names;
+    if (includeSourceFile) names.push(translate("excel.smart.sourceFileHeader"));
+    if (includeSourceSheet) names.push(translate("excel.smart.sourceSheetHeader"));
+    if (verticalStrategy === "header") {
+      smartSelectedColumns.forEach((column) => names.push(column.name));
+      return names;
+    }
+    const firstEntry = entries.find((entry) => resolveSelectedSheetNames(entry, sheetSelectionMode, sheetPositionPattern).length > 0);
+    const firstSheet = firstEntry ? resolveSelectedSheetNames(firstEntry, sheetSelectionMode, sheetPositionPattern)[0] : undefined;
+    const firstRow = firstEntry && firstSheet ? firstEntry.sheetPreviews?.[firstSheet]?.[0] : undefined;
+    if (firstRow && firstRow.length) {
+      firstRow.forEach((name, index) => names.push(name || translate("excel.smart.columnFallback", { number: index + 1 })));
+    } else {
+      smartUnionSchema.columns.forEach((column) => names.push(column.name));
+    }
+    return names;
+  })();
+  const effectiveSummaryGroups = summaryGroupColumns.filter((name) => outputColumnNames.includes(name)).slice(0, 2);
+  const effectiveSummaryValues = summaryValueColumns.filter((name) => outputColumnNames.includes(name));
+
+  const updateHeaderRow = (id: string, value: number) => {
+    setEntries((current) => current.map((entry) => entry.id === id
+      ? { ...entry, headerRow: Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1 }
+      : entry));
+    clearResult();
+  };
+
+  const copyVbaSnippet = () => {
+    const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+    if (!clipboard) return;
+    void clipboard.writeText(VBA_SNIPPET)
+      .then(() => setVbaCopied(true))
+      .catch(() => setVbaCopied(false));
+  };
 
   const handleFiles = async (nextFiles: File[], context?: IntakeContext): Promise<File[]> => {
     if (precisionPreparing) return [];
@@ -162,6 +230,7 @@ export function ExcelMergerPage() {
       password: "",
       sheetNames: [],
       selectedSheetNames: [],
+      headerRow: 1,
     }));
     if (context) handoffRollback.current = { generation, signal: context.signal, ids: new Set(additions.map(item => item.id)) };
     setEntries((current) => [...current, ...additions]);
@@ -448,6 +517,15 @@ export function ExcelMergerPage() {
           skipHeaderRows: mergeMode === "vertical" ? skipHeaderRows : 0,
           sheetNameRule,
           outputPassword: protectOutput ? outputPassword : undefined,
+          verticalStrategy: mergeMode === "vertical" ? verticalStrategy : "position",
+          includeSourceFile: mergeMode === "vertical" && includeSourceFile,
+          includeSourceSheet: mergeMode === "vertical" && includeSourceSheet,
+          headerRows: Object.fromEntries(entries.map((entry) => [entry.id, entry.headerRow || 1])),
+          selectedColumns: mergeMode === "vertical" && verticalStrategy === "header" ? selectedColumnKeys : undefined,
+          summary: mergeMode === "vertical"
+            ? { enabled: summaryEnabled, groupColumns: effectiveSummaryGroups, valueColumns: effectiveSummaryValues, metrics: summaryMetrics }
+            : { enabled: false, groupColumns: [], valueColumns: [], metrics: summaryMetrics },
+          xlsxFormulas,
         },
         (nextProgress, message) => {
           operation.update(nextProgress, message);
@@ -471,6 +549,7 @@ export function ExcelMergerPage() {
         outputSheetCount: merged.outputSheetCount,
         encrypted: merged.encrypted,
         warnings: merged.warnings,
+        summaryTextNumericExcludedCount: merged.summaryTextNumericExcludedCount,
       });
 
       // Passwords should not remain in React state after the operation is complete.
@@ -664,6 +743,171 @@ export function ExcelMergerPage() {
               />
             </div>
             <UtilityNotice className="mt-3" kind="info">{t(`excel.modeHelp.${mergeMode}`)}</UtilityNotice>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {translate("excel.smart.lookupHint")}{" "}
+              <Link className="font-bold text-[var(--brand-on-bg)] hover:underline" to={excelLookupPath}>
+                {translate("excel.smart.lookupLink")}
+              </Link>
+            </p>
+            {mergeMode === "vertical" && (
+              <div className="mt-3 grid gap-3 rounded-2xl border border-border p-3" data-testid="excel-vertical-options">
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  <label className="inline-flex min-h-9 items-center gap-2 text-sm font-bold">
+                    <input
+                      type="checkbox"
+                      data-testid="excel-source-file-toggle"
+                      checked={includeSourceFile}
+                      onChange={(event) => { setIncludeSourceFile(event.target.checked); clearResult(); }}
+                    />
+                    {translate("excel.smart.sourceFile")}
+                  </label>
+                  <label className="inline-flex min-h-9 items-center gap-2 text-sm font-bold">
+                    <input
+                      type="checkbox"
+                      data-testid="excel-source-sheet-toggle"
+                      checked={includeSourceSheet}
+                      onChange={(event) => { setIncludeSourceSheet(event.target.checked); clearResult(); }}
+                    />
+                    {translate("excel.smart.sourceSheet")}
+                  </label>
+                </div>
+                <div data-testid="excel-vertical-strategy">
+                  <SegmentedControl
+                    label={translate("excel.smart.strategyLabel")}
+                    value={verticalStrategy}
+                    onChange={(value) => { setVerticalStrategy(value as VerticalStrategy); clearResult(); }}
+                    options={[
+                      { value: "position", label: translate("excel.smart.strategyPosition") },
+                      { value: "header", label: translate("excel.smart.strategyHeader") },
+                    ]}
+                  />
+                </div>
+                {verticalStrategy === "header" && (
+                  <div className="grid gap-3">
+                    {entries.length > 0 && (
+                      <div className="grid gap-2" data-testid="excel-header-rows">
+                        {entries.map((entry) => {
+                          const suggested = entry.sheetHeaderRows
+                            ? Object.values(entry.sheetHeaderRows)[0] ?? 1
+                            : 1;
+                          return (
+                            <label key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <span className="min-w-0 break-all font-bold">{entry.file.name}</span>
+                              <span className="flex items-center gap-2">
+                                <span className="text-muted-foreground">{translate("excel.smart.headerRowLabel")}</span>
+                                <UtilityInput
+                                  type="number"
+                                  min={1}
+                                  step={1}
+                                  inputMode="numeric"
+                                  className="w-20"
+                                  value={entry.headerRow}
+                                  aria-label={translate("excel.smart.headerRowAria", { name: entry.file.name })}
+                                  onChange={(event) => updateHeaderRow(entry.id, Number(event.target.value))}
+                                />
+                                {entry.headerRow === suggested && (
+                                  <small className="font-normal text-muted-foreground">{translate("excel.smart.headerRowSuggested", { row: suggested })}</small>
+                                )}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {entries.length > 0 && (
+                      <div data-testid="excel-header-diff-report" className="grid gap-1 rounded-xl border border-border bg-muted/40 p-2 text-sm">
+                        <strong className="font-heading text-sm">{translate("excel.smart.diffTitle")}</strong>
+                        {smartUnionSchema.reports.map((report) => (
+                          <div key={`${report.fileIndex}:${report.sheetName}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-bold">{report.fileName} · {report.sheetName}</span>
+                            {report.missing.length > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">{translate("excel.smart.diffMissing", { columns: report.missing.join(", ") })}</span>}
+                            {report.extra.length > 0 && <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-900 dark:bg-green-900/50 dark:text-green-100">{translate("excel.smart.diffExtra", { columns: report.extra.join(", ") })}</span>}
+                            {report.missing.length === 0 && report.extra.length === 0 && <span className="text-xs text-muted-foreground">{translate("excel.smart.diffNone")}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div>
+                      <p className="mb-1 text-sm font-bold">{translate("excel.smart.columnsTitle")}</p>
+                      <MergerColumnChipPicker
+                        columns={smartUnionSchema.columns.map((column) => ({ id: column.key, name: column.name }))}
+                        selected={selectedColumnKeys}
+                        onChange={(next) => { setSelectedColumnKeys(next); clearResult(); }}
+                        label={translate("excel.smart.columnsLabel")}
+                        allLabel={translate("excel.smart.columnsAll")}
+                        clearLabel={translate("excel.smart.columnsClear")}
+                        emptyLabel={translate("excel.smart.noColumns")}
+                        selectedLabel={translate("excel.smart.selected")}
+                        unselectedLabel={translate("excel.smart.unselected")}
+                        testId="excel-merger-column-chips"
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className="border-t border-border pt-3" data-testid="excel-summary-options">
+                  <label className="inline-flex min-h-9 items-center gap-2 text-sm font-bold">
+                    <input
+                      type="checkbox"
+                      data-testid="excel-summary-toggle"
+                      checked={summaryEnabled}
+                      onChange={(event) => { setSummaryEnabled(event.target.checked); clearResult(); }}
+                    />
+                    {translate("excel.smart.summaryToggle")}
+                  </label>
+                  {summaryEnabled && (
+                    <div className="mt-2 grid gap-3">
+                      <div>
+                        <p className="mb-1 text-sm font-bold">{translate("excel.smart.summaryGroup")}</p>
+                        <MergerColumnChipPicker
+                          columns={outputColumnNames.map((name) => ({ id: name, name }))}
+                          selected={summaryGroupColumns}
+                          onChange={(next) => { setSummaryGroupColumns((next === undefined ? outputColumnNames : next).slice(0, 2)); clearResult(); }}
+                          label={translate("excel.smart.summaryGroup")}
+                          allLabel={translate("excel.smart.columnsAll")}
+                          clearLabel={translate("excel.smart.columnsClear")}
+                          emptyLabel={translate("excel.smart.noColumns")}
+                          selectedLabel={translate("excel.smart.selected")}
+                          unselectedLabel={translate("excel.smart.unselected")}
+                          testId="excel-summary-group-columns"
+                        />
+                      </div>
+                      <div>
+                        <p className="mb-1 text-sm font-bold">{translate("excel.smart.summaryValue")}</p>
+                        <MergerColumnChipPicker
+                          columns={outputColumnNames.map((name) => ({ id: name, name }))}
+                          selected={summaryValueColumns}
+                          onChange={(next) => { setSummaryValueColumns(next === undefined ? outputColumnNames : next); clearResult(); }}
+                          label={translate("excel.smart.summaryValue")}
+                          allLabel={translate("excel.smart.columnsAll")}
+                          clearLabel={translate("excel.smart.columnsClear")}
+                          emptyLabel={translate("excel.smart.noColumns")}
+                          selectedLabel={translate("excel.smart.selected")}
+                          unselectedLabel={translate("excel.smart.unselected")}
+                          testId="excel-summary-value-columns"
+                        />
+                      </div>
+                      <div>
+                        <p className="mb-1 text-sm font-bold">{translate("excel.smart.summaryMetrics")}</p>
+                        <div className="flex flex-wrap gap-x-5 gap-y-2">
+                          <label className="inline-flex min-h-9 items-center gap-2 text-sm">
+                            <input type="checkbox" checked={summaryMetrics.sum} onChange={(event) => { setSummaryMetrics((current) => ({ ...current, sum: event.target.checked })); clearResult(); }} />
+                            {translate("excel.smart.sum")}
+                          </label>
+                          <label className="inline-flex min-h-9 items-center gap-2 text-sm">
+                            <input type="checkbox" checked={summaryMetrics.average} onChange={(event) => { setSummaryMetrics((current) => ({ ...current, average: event.target.checked })); clearResult(); }} />
+                            {translate("excel.smart.average")}
+                          </label>
+                          <label className="inline-flex min-h-9 items-center gap-2 text-sm">
+                            <input type="checkbox" checked={summaryMetrics.count} onChange={(event) => { setSummaryMetrics((current) => ({ ...current, count: event.target.checked })); clearResult(); }} />
+                            {translate("excel.smart.count")}
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </UtilitySectionCard>
 
           <ExcelOutputSettingsSection
@@ -720,6 +964,8 @@ export function ExcelMergerPage() {
               <div><dt>{t("excel.summary.sheets")}</dt><dd>{t("excel.summary.count", { count: selectedSheetCount })}</dd></div>
               <div><dt>{t("excel.summary.encryptedInputs")}</dt><dd>{t("excel.summary.count", { count: encryptedCount })}</dd></div>
               <div><dt>{t("excel.summary.mode")}</dt><dd>{mergeModeLabel}</dd></div>
+              <div><dt>{translate("excel.smart.summaryFile")}</dt><dd>{translate(includeSourceFile ? "excel.smart.on" : "excel.smart.off")}</dd></div>
+              <div><dt>{translate("excel.smart.summarySheet")}</dt><dd>{translate(includeSourceSheet ? "excel.smart.on" : "excel.smart.off")}</dd></div>
               <div><dt>{t("excel.summary.xlsxFormulas")}</dt><dd>{t(xlsxFormulas ? "excel.summary.enabled" : "excel.summary.disabled")}</dd></div>
               <div><dt>{t("excel.summary.xlsxFormatting")}</dt><dd>{t(xlsxFormatting ? "excel.summary.enabled" : "excel.summary.disabled")}</dd></div>
               <div><dt>{t("excel.summary.xlsFormulas")}</dt><dd>{t(xlsFormulas ? "excel.summary.enabled" : "excel.summary.disabled")}</dd></div>
@@ -762,6 +1008,17 @@ export function ExcelMergerPage() {
         presetSaved={presetSaved}
       />}
 
+      <details className="mt-4 rounded-2xl border border-border bg-card p-3" data-testid="excel-vba-snippet">
+        <summary className="cursor-pointer text-sm font-bold">{translate("excel.smart.vbaTitle")}</summary>
+        <div className="mt-2 grid gap-2">
+          <p className="text-sm text-muted-foreground">{translate("excel.smart.vbaNoMacro")}</p>
+          <p className="text-sm text-muted-foreground">{translate("excel.smart.vbaSecurityNotice")}</p>
+          <div>
+            <Button type="button" variant="outline" onClick={copyVbaSnippet}>{translate(vbaCopied ? "excel.smart.vbaCopied" : "excel.smart.vbaCopy")}</Button>
+          </div>
+          <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-3 text-xs" data-testid="excel-vba-snippet-code"><code>{VBA_SNIPPET}</code></pre>
+        </div>
+      </details>
       <ToolGuideWrapper slug="excel" />
       {preserveLegacyXls && <canvas ref={converterCanvasRef} id="qtcanvas" className="pointer-events-none fixed size-px opacity-0" aria-hidden="true" />}
       </div>
@@ -779,6 +1036,9 @@ function applyInspectionResult(entry: ExcelFileEntry, result: ExcelInspectionRes
       ? result.sheetNames.filter((name) => entry.selectedSheetNames.includes(name))
       : result.sheetNames,
     themePalette: result.themePalette,
+    headerRow: result.suggestedHeaderRow ?? entry.headerRow ?? 1,
+    sheetHeaderRows: result.sheetHeaderRows,
+    sheetPreviews: result.sheetPreviews,
     error: result.error,
   };
 }

@@ -14,6 +14,7 @@ export function ExcelResultSection({ result, preserveLegacyXls, sender, t }: {
   sender: { reason: string | null; send: (input: HandoffInput) => void };
   t: TFunction<"features">;
 }) {
+  const translate = t as unknown as (key: string, opts?: Record<string, unknown>) => string;
   return (
     <ResultCard
       title={t("excel.result.title")}
@@ -28,6 +29,11 @@ export function ExcelResultSection({ result, preserveLegacyXls, sender, t }: {
         <p className="text-sm text-muted-foreground">{t("excel.result.cleanerInputNotice")}</p>
         {sender.reason && <p role="alert" className="text-sm text-destructive">{t("excel.result.cleanerFailed")}</p>}
       </div>}
+      {result.summaryTextNumericExcludedCount > 0 && (
+        <p className="mt-2 text-sm text-amber-800 dark:text-amber-300" data-testid="excel-summary-excluded-notice">
+          {translate("excel.smart.summaryExcludedNotice", { count: result.summaryTextNumericExcludedCount })}
+        </p>
+      )}
       {result.warnings.length > 0 && (
         <div className="mt-2 grid gap-1" data-testid="excel-result-warnings">{result.warnings.map((warning) => <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300" key={warning}><Info className="mt-0.5 shrink-0" size={13} /> {warning}</p>)}</div>
       )}
