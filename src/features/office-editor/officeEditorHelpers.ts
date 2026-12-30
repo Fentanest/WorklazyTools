@@ -20,12 +20,13 @@ export type OfficeErrorKind =
   | "pdf-failed"
   | "unknown";
 
-export const OFFICE_ACCEPT = ".docx,.doc,.odt,.xlsx,.xls,.ods,.pptx,.ppt,.odp";
+export const OFFICE_ACCEPT = ".docx,.doc,.odt,.xlsx,.csv,.xls,.ods,.pptx,.ppt,.odp";
 export const OFFICE_EXTENSIONS = new Set([
   "docx",
   "doc",
   "odt",
   "xlsx",
+  "csv",
   "xls",
   "ods",
   "pptx",

@@ -1,6 +1,5 @@
 import { ToolIntro } from "../../components/ToolIntro";
 import { FileEdit, FileSpreadsheet, MonitorUp, Presentation, ShieldCheck } from "lucide-react";
-import type { ReactNode } from "react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -17,13 +16,11 @@ import { PersistentHandoffError } from "../../app/persistentHandoff";
 import { OFFICE_DOWNLOAD_BYTES } from "./officeAssets";
 import { withSiteBasePath } from "../../app/siteBasePath";
 
-const OFFICE_ACCEPT = ".docx,.doc,.odt,.xlsx,.xls,.ods,.pptx,.ppt,.odp";
+const OFFICE_ACCEPT = ".docx,.doc,.odt,.xlsx,.csv,.xls,.ods,.pptx,.ppt,.odp";
 
 export function OfficeEditorPage() {
  const language = useAppLanguage();
  const L = (ko: string, en: string) => language === "en" ? en : ko;
-
-
 
  const appPath = useLocalizedPath("/tools/office-editor/app/");
  const markdownPath = useLocalizedPath("/tools/document-markdown");
@@ -47,7 +44,7 @@ export function OfficeEditorPage() {
   const file = files.at(-1);
   if (!file || handoffBusy) return;
   if (!OFFICE_EXTENSIONS.has(file.name.split(".").pop()?.toLowerCase() ?? "")) {
-   setHandoffError(L("DOCX, DOC, ODT, XLSX, XLS, ODS, PPTX, PPT 또는 ODP 파일 한 개를 선택해 주세요.", "Choose one DOCX, DOC, ODT, XLSX, XLS, ODS, PPTX, PPT or ODP file."));
+   setHandoffError(L("DOCX, DOC, ODT, XLSX, CSV, XLS, ODS, PPTX, PPT 또는 ODP 파일 한 개를 선택해 주세요.", "Choose one DOCX, DOC, ODT, XLSX, CSV, XLS, ODS, PPTX, PPT or ODP file."));
    return;
   }
   setHandoffBusy(true);
@@ -62,23 +59,38 @@ export function OfficeEditorPage() {
   }
  };
  return <UtilityPage toolId="office-editor">
-  <PageHeader intro={<ToolIntro toolId="office-editor" guideSlug="officeEditor" />} eyebrow="OFFICE TOOL" title={L("브라우저 오피스 편집기", "Browser Office Editor")} description={L("LibreOffice 기반 편집 화면에서 문서·스프레드시트·프레젠테이션을 열고 저장하세요.", "Open and save documents, spreadsheets, and presentations in a LibreOffice-based editor.")}>
+  <PageHeader intro={<ToolIntro toolId="office-editor" guideSlug="officeEditor" />} eyebrow="OFFICE TOOL" title={L("브라우저 오피스 편집기", "Browser Office Editor")} description={L("워드·엑셀·프레젠테이션 문서를 브라우저에서 열고 원본 형식으로 저장하세요. 빠른 편집 형식은 대용량 내려받기 없이 바로 열립니다.", "Open Word, Excel, and presentation documents in your browser and save them in their original formats. Quick-edit formats open immediately without a large download.")}>
    <PrivacyBanner compact />
   </PageHeader>
 
   <UtilityNotice className="my-3" kind="info" data-testid="office-size-notice">
-   <span>{L(`첫 실행 시 약 264MB(${downloadSize})의 편집기 파일을 내려받습니다. 안정적인 인터넷과 충분한 저장 공간이 필요하며, 데스크톱(1280px 이상) 환경을 권장합니다.`, `Initial setup downloads about 264 MB (${downloadSize}) of editor files. A stable connection and enough storage are required; desktop browsers (1280px or wider) are recommended.`)}</span>
+   <span>{L(`빠른 편집 형식(DOCX·XLSX·CSV·PPTX)은 대용량 내려받기 없이 바로 열립니다. 레거시·정밀 편집 형식(DOC·ODT·XLS·ODS·PPT·ODP)은 PC에서 열 수 있으며 첫 실행 시 약 264MB(${downloadSize})의 편집기 파일을 내려받습니다.`, `Quick-edit formats (DOCX, XLSX, CSV, PPTX) open immediately without a large download. Legacy and precision formats (DOC, ODT, XLS, ODS, PPT, ODP) open on desktop and download about 264 MB (${downloadSize}) of editor files on first use.`)}</span>
   </UtilityNotice>
 
-  <UtilitySectionCard title={L("데스크톱형 오피스 화면", "Desktop-style office workspace")} description={L(`편집 화면에 들어가면 필요한 프로그램 파일을 먼저 내려받습니다. 첫 준비에는 약 ${downloadSize}의 저장 공간과 안정적인 인터넷 연결이 필요합니다.`, `Required editor files download automatically when you enter the workspace. Initial setup needs about ${downloadSize} of storage and a stable connection.`)}>
-   <div className="mt-4 grid grid-cols-3 gap-2.5 max-[620px]:grid-cols-1" data-testid="office-format-grid">
-    <FormatCard icon={<FileEdit size={23} />} name="Writer" extensions="DOCX · DOC · ODT" />
-    <FormatCard icon={<FileSpreadsheet size={23} />} name="Calc" extensions="XLSX · XLS · ODS" />
-    <FormatCard icon={<Presentation size={23} />} name="Impress" extensions="PPTX · PPT · ODP" />
+  <UtilitySectionCard title={L("파일 형식별 지원 수준", "Support by file format")} description={L("형식에 따라 바로 열리는 빠른 편집과 PC 전용 정밀 편집으로 나뉩니다.", "Formats are split between quick editing that opens immediately and desktop-only precision editing.")}>
+   <div className="mt-4 grid gap-3 lg:grid-cols-2" data-testid="office-format-grid">
+    <Card className="flex flex-col items-start gap-2 rounded-[15px] bg-muted p-[17px] text-primary shadow-none dark:text-primary" data-testid="office-format-fast">
+     <div className="flex items-center gap-2"><FileEdit size={20} /><strong className="text-base text-foreground">{L("빠른 편집 (PC·모바일 즉시 열기)", "Quick editing (desktop and mobile)")}</strong></div>
+     <ul className="grid gap-1 text-[13px] text-foreground">
+      <li>{L("워드: .docx", "Word: .docx")}</li>
+      <li>{L("엑셀: .xlsx · .csv", "Excel: .xlsx · .csv")}</li>
+      <li>{L("프레젠테이션: .pptx", "Presentation: .pptx")}</li>
+     </ul>
+     <p className="text-[13px] leading-relaxed text-muted-foreground">{L("별도 대용량 다운로드 없이 바로 열리고 원본 형식으로 저장합니다. CSV는 편집 후 XLSX로 저장됩니다.", "Opens immediately without a separate large download and saves in the original format. CSV is saved as XLSX after editing.")}</p>
+    </Card>
+    <Card className="flex flex-col items-start gap-2 rounded-[15px] bg-muted p-[17px] text-primary shadow-none dark:text-primary" data-testid="office-format-legacy">
+     <div className="flex items-center gap-2"><FileSpreadsheet size={20} /><strong className="text-base text-foreground">{L("레거시·정밀 편집 (PC 전용)", "Legacy and precision editing (desktop only)")}</strong></div>
+     <ul className="grid gap-1 text-[13px] text-foreground">
+      <li>.doc · .odt</li>
+      <li>.xls · .ods</li>
+      <li>.ppt · .odp</li>
+     </ul>
+     <p className="text-[13px] leading-relaxed text-muted-foreground">{L(`PC 브라우저에서 기존 정밀 편집 환경으로 열립니다(첫 실행 시 약 264MB 내려받기). 모바일에서는 해당 형식을 지원하는 전용 도구로 안내합니다.`, `Opens in the existing precision editing environment on desktop browsers (about 264 MB download on first use). On mobile, this page guides you to dedicated tools that support the format.`)}</p>
+    </Card>
    </div>
    <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-[13px] rounded-2xl border border-primary/20 bg-primary/10 px-4 py-[15px] max-[820px]:grid-cols-[auto_minmax(0,1fr)]" data-testid="office-start-panel">
     <MonitorUp className="text-primary" size={25} />
-    <div className="flex min-w-0 flex-col"><strong className="text-sm">{L("집중 편집용 별도 작업 화면에서 열립니다.", "The editor opens in a dedicated workspace for focused editing.")}</strong><small className="mt-[3px] text-[13px] leading-[1.45] text-muted-foreground">{L("아래 버튼으로 편집 화면을 열거나 파일을 놓으면 준비를 시작합니다.", "Open the workspace below or drop a file to start preparation.")}</small></div>
+    <div className="flex min-w-0 flex-col"><strong className="text-sm">{L("집중 편집용 별도 작업 화면에서 열립니다.", "The editor opens in a dedicated workspace for focused editing.")}</strong><small className="mt-[3px] text-[13px] leading-[1.45] text-muted-foreground">{L("아래 버튼으로 새 문서를 만들거나 파일을 놓으면 형식에 맞는 편집 화면이 열립니다.", "Create a blank document below or drop a file to open it in the right editor.")}</small></div>
     <Button render={<Link to={appPath} />} size="lg" className="min-w-44 rounded-xl bg-primary font-bold text-primary-foreground hover:bg-primary/90 max-[820px]:col-span-full max-[820px]:w-full">{L("편집 화면 열기", "Open editor workspace")}</Button>
    </div>
    <div className="mt-4 flex flex-wrap gap-2" data-testid="office-new-doc-actions">
@@ -87,8 +99,8 @@ export function OfficeEditorPage() {
     <Button className="min-h-10 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-ring/40" type="button" disabled={handoffBusy} data-testid="office-new-pptx" onClick={() => void createBlank("pptx")}><Presentation size={16} /> {L("새 프레젠테이션 (PPTX)", "New presentation (PPTX)")}</Button>
    </div>
    <div className="mt-3.5 grid gap-2" data-testid="office-landing-drop">
-    <FileDropZone files={[]} onFiles={openDroppedFile} accept={OFFICE_ACCEPT} hint={L("파일을 놓으면 준비부터 문서 열기까지 자동으로 진행합니다.", "Drop a file to prepare the editor and open it automatically.")} accent="coral" disabled={handoffBusy} />
-    <small className="text-center text-xs text-muted-foreground">{handoffBusy ? L("집중 편집 화면으로 이동하는 중…", "Opening the focused editor workspace…") : L("DOCX·DOC·ODT·XLSX·XLS·ODS·PPTX·PPT·ODP · 한 파일", "DOCX, DOC, ODT, XLSX, ODS, PPTX, PPT or ODP · one file")}</small>
+    <FileDropZone files={[]} onFiles={openDroppedFile} accept={OFFICE_ACCEPT} hint={L("파일을 놓으면 형식에 맞는 편집 화면으로 바로 열립니다.", "Drop a file to open it in the right editor automatically.")} accent="coral" disabled={handoffBusy} />
+    <small className="text-center text-xs text-muted-foreground">{handoffBusy ? L("집중 편집 화면으로 이동하는 중…", "Opening the focused editor workspace…") : L("DOCX·DOC·ODT·XLSX·CSV·XLS·ODS·PPTX·PPT·ODP · 한 파일", "DOCX, DOC, ODT, XLSX, CSV, XLS, ODS, PPTX, PPT, ODP · one file")}</small>
     {handoffError && <UtilityNotice className="justify-center text-center" kind="error" role="alert">{handoffError}</UtilityNotice>}
    </div>
    <div className="mt-2 text-center">
@@ -100,8 +112,4 @@ export function OfficeEditorPage() {
 
   <ToolGuideWrapper slug="officeEditor" />
  </UtilityPage>;
-}
-
-function FormatCard({ icon, name, extensions }: { icon: ReactNode; name: string; extensions: string }) {
- return <Card className="flex min-h-28 flex-col items-start justify-center gap-1 rounded-[15px] bg-muted p-[17px] text-primary shadow-none max-[620px]:min-h-21 dark:text-primary">{icon}<strong className="text-base text-foreground">{name}</strong><span className="text-[13px] text-muted-foreground">{extensions}</span></Card>;
 }

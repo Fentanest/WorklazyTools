@@ -8,7 +8,7 @@
   <div class="ol-license">
     <div v-if="licenseOpen" class="ol-license-panel" role="dialog" aria-label="라이선스 안내">
       <strong>PPTist v2.0.0 (AGPL-3.0)</strong>
-      <p>공개 대응 소스: https://github.com/Fentanest/WorklazyTools <code>scripts/pptist-overlay/</code></p>
+      <p>공개 대응 소스: <a href="https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay" target="_blank" rel="noopener noreferrer">github.com/Fentanest/WorklazyTools <code>scripts/pptist-overlay/</code></a></p>
       <button type="button" @click="licenseOpen = false">닫기</button>
     </div>
     <button
