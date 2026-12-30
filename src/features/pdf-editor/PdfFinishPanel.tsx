@@ -171,7 +171,7 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
   const executionOwnerRef = useRef(0);
   const fileLifecycleControllerRef = useRef<AbortController | undefined>(undefined);
   const fileRequestRef = useRef(0);
-  const previewOwnersRef = useRef<Set<object>>(new Set());
+  const previewOwnerRef = useRef<Set<object> | undefined>(undefined);
   const fileRef = useRef<File | null>(null);
   const sourcesRef = useRef<FinishSource[]>([]);
   const tabPanelId = useId();
@@ -542,9 +542,12 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
 
   const updatePreviewing = useCallback((next: boolean, owner: object) => {
     if (next) {
-      previewOwnersRef.current.add(owner);
+      const owners = previewOwnerRef.current ?? new Set<object>();
+      owners.add(owner);
+      previewOwnerRef.current = owners;
       setPreviewing(true);
-    } else if (previewOwnersRef.current.delete(owner) && previewOwnersRef.current.size === 0) {
+    } else if (previewOwnerRef.current?.delete(owner) && previewOwnerRef.current.size === 0) {
+      previewOwnerRef.current = undefined;
       setPreviewing(false);
     }
   }, []);
@@ -580,8 +583,7 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
     handoffRollback.current = context ? { requestId, signal: context.signal, controller, files: incoming.filter(next => !retainedSources.has(next)) } : null;
     setInspecting(true);
     const resetForInput = () => {
-      previewOwnersRef.current.clear(); setPreviewing(false); setError("");
-      setMaskPreviewConfirmed(false); setMaskPreviewStatuses({});
+      previewOwnerRef.current?.clear(); previewOwnerRef.current = undefined; setPreviewing(false); setError("");
       setPreflight({ status: "idle", errors: [], warnings: [], embeddedFontOutputCount: 0, failure: "" });
       setRiskAccepted(false); operation.reset(); download.clearResults();
     };
@@ -682,10 +684,9 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
     }
     sourcesRef.current = [];
     setInspecting(false);
-    previewOwnersRef.current.clear();
+    previewOwnerRef.current?.clear();
+    previewOwnerRef.current = undefined;
     setPreviewing(false);
-    setMaskPreviewConfirmed(false);
-    setMaskPreviewStatuses({});
     setFile(null);
     setSources([]);
     setPageCount(0);
