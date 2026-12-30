@@ -44,6 +44,16 @@ type HmlQuickState =
 type ProgressMessageKey = `hwpEditor.${keyof TranslationResources["features"]["hwpEditor"]}`;
 type ProgressTranslate = (key: ProgressMessageKey, options?: Record<string, string | number>) => string;
 
+const CONTENT_LOSS_TERM_KEYS: Readonly<Record<string, ProgressMessageKey>> = {
+  binaryData: "hwpEditor.contentLossTermBinaryData",
+  control: "hwpEditor.contentLossTermControl",
+  fieldParameters: "hwpEditor.contentLossTermFieldParameters",
+  resourceReadFailedOrLimitExceeded: "hwpEditor.contentLossTermResourceReadFailedOrLimitExceeded",
+  storedCompressionMismatch: "hwpEditor.contentLossTermStoredCompressionMismatch",
+  rawPassthroughUnavailable: "hwpEditor.contentLossTermRawPassthroughUnavailable",
+  unsupportedByOutputFormat: "hwpEditor.contentLossTermUnsupportedByOutputFormat",
+};
+
 export function HwpEditorPage() {
   const { t, i18n } = useTranslation("features");
   const language = useAppLanguage();
@@ -431,6 +441,11 @@ export function HwpEditorPage() {
     void openDocument(first);
   };
 
+  const formatContentLossTerm = (value: string) => {
+    const key = CONTENT_LOSS_TERM_KEYS[value];
+    return key ? t(key) : value;
+  };
+
   const formatHmlProgress = (update: HmlQuickConvertProgress) => {
     if (update.phase === "runtime") {
       if (typeof update.loadedBytes === "number" && typeof update.totalBytes === "number" && update.totalBytes > 0) {
@@ -646,9 +661,9 @@ export function HwpEditorPage() {
                       <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
                         {hmlQuick.contentLoss.losses.map((loss, index) => (
                           <li key={`${loss.code}-${loss.path}-${index}`}>
-                            <strong className="text-foreground">{loss.subject}</strong>
+                            <strong className="text-foreground">{formatContentLossTerm(loss.subject)}</strong>
                             {loss.path ? <span> · {loss.path}</span> : null}
-                            <span> — {loss.reason}</span>
+                            <span> — {formatContentLossTerm(loss.reason)}</span>
                           </li>
                         ))}
                       </ul>

@@ -4910,7 +4910,14 @@
     "hmlParseFailed": "Could not read the HML document. The file may be damaged or not in HML format.",
     "hmlExportFailed": "Could not create the file.",
     "hmlRuntimeUnavailable": "Could not load the conversion runtime. Check your connection and try again.",
-    "saveHwpCompatHint": "Saves an edited HWP copy that opens in older Hancom Office Hangul (2010·2014)."
+    "saveHwpCompatHint": "Saves an edited HWP copy that opens in older Hancom Office Hangul (2010·2014).",
+    "contentLossTermBinaryData": "Binary data",
+    "contentLossTermControl": "Object",
+    "contentLossTermFieldParameters": "Field settings",
+    "contentLossTermResourceReadFailedOrLimitExceeded": "Resource could not be read or exceeded the size limit",
+    "contentLossTermStoredCompressionMismatch": "Stored compression format does not match",
+    "contentLossTermRawPassthroughUnavailable": "Original content could not be preserved as-is",
+    "contentLossTermUnsupportedByOutputFormat": "Not supported by the selected output format"
   },
   "preSendCheck": {
     "page": {

@@ -133,6 +133,15 @@ async function createPage(language) {
   });
   await context.addInitScript(() => {
     localStorage.setItem("worklazy_privacy_consent_v2", "denied");
+    window.print = () => {
+      try {
+        const topWindow = window.top;
+        if (!topWindow) return;
+        topWindow.__hwpPrintCalls = Number(topWindow.__hwpPrintCalls || 0) + 1;
+        topWindow.__hwpPrintCapture = { href: window.location.href };
+      } catch {
+      }
+    };
   });
   await context.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -236,3 +245,31 @@ for (const language of ["ko", "en"]) {
     }
   });
 }
+
+test("HML PDF quick action opens the editor and executes the Studio print path", async () => {
+  for (const [language, confirmLabel] of [["ko", "인쇄 창 열기"], ["en", "Open print dialog"]]) {
+    const { context, page } = await createPage(language);
+    try {
+      await page.locator('[data-tool-page="hwp-editor"] input[type=file]').first().setInputFiles({
+        name: `sample-${language}.hml`,
+        mimeType: "application/xml",
+        buffer: HML_BUFFER,
+      });
+      await page.getByTestId("hml-quick-actions-card").waitFor({ state: "visible" });
+      await page.getByTestId("hml-quick-save-pdf").click();
+      await page.getByTestId("hwp-focus-toolbar").waitFor({ state: "visible" });
+      const confirm = page
+        .frameLocator('[data-testid="hwp-editor-shell"] iframe')
+        .getByRole("button", { name: confirmLabel, exact: true });
+      await confirm.waitFor({ state: "visible" });
+      await confirm.click();
+      await page.waitForFunction(() => window.__hwpPrintCalls === 1);
+      const capture = await page.evaluate(() => window.__hwpPrintCapture);
+      assert.match(String(capture?.href ?? ""), /\/vendor\/rhwp-studio\/0\.9\.2\/print\.html$/);
+      assert.equal(await page.getByTestId("hml-quick-actions-card").count(), 0);
+      assert.match(await page.getByTestId("hwp-focus-document").innerText(), new RegExp(`sample-${language}\\.hml`));
+    } finally {
+      await context.close();
+    }
+  }
+});

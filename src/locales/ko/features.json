@@ -4903,7 +4903,14 @@
     "hmlParseFailed": "HML 문서를 읽지 못했습니다. 파일이 손상되었거나 HML 형식이 아닐 수 있습니다.",
     "hmlExportFailed": "파일을 만들지 못했습니다.",
     "hmlRuntimeUnavailable": "변환 런타임을 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
-    "saveHwpCompatHint": "구버전 한글(2010·2014)에서도 열리는 HWP 편집본으로 저장합니다."
+    "saveHwpCompatHint": "구버전 한글(2010·2014)에서도 열리는 HWP 편집본으로 저장합니다.",
+    "contentLossTermBinaryData": "바이너리 데이터",
+    "contentLossTermControl": "개체",
+    "contentLossTermFieldParameters": "필드 설정",
+    "contentLossTermResourceReadFailedOrLimitExceeded": "리소스를 읽지 못했거나 용량 한도를 넘었습니다",
+    "contentLossTermStoredCompressionMismatch": "저장된 압축 형식이 맞지 않습니다",
+    "contentLossTermRawPassthroughUnavailable": "원본 내용을 그대로 보존하지 못했습니다",
+    "contentLossTermUnsupportedByOutputFormat": "선택한 저장 형식에서 지원하지 않습니다"
   },
   "preSendCheck": {
     "page": {
