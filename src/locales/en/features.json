@@ -3448,6 +3448,145 @@
       }
     }
   },
+  "sheetPreviewGrid": {
+    "legendFilled": "Filled",
+    "legendWarning": "Needs review",
+    "legendUnmatched": "Unmatched",
+    "legendError": "Error",
+    "statusIdle": "No cell selected",
+    "statusPrevious": "Previous",
+    "statusCurrent": "Current",
+    "statusMerged": "Merged",
+    "statusNote": "Note",
+    "emptyTable": "No data",
+    "rowNumberHeader": "Row",
+    "pasteLabel": "Paste table",
+    "pastePlaceholder": "Paste cells copied from a spreadsheet",
+    "pasteApply": "Apply",
+    "pasteClear": "Clear",
+    "inlineDiffToggle": "Inline difference"
+  },
+  "excelLookup": {
+    "eyebrow": "Spreadsheet tool",
+    "title": "Excel Lookup & Fill",
+    "description": "Match keys from a reference table to fill values in a target table, review unmatched or duplicate rows, and save the result as XLSX. Selected files stay in this browser.",
+    "pasteSheetName": "Pasted table",
+    "sheetLabel": "Sheet",
+    "headerRowLabel": "Header row",
+    "headerRowAuto": "Auto-detected (row {{row}})",
+    "parsing": "Reading the file.",
+    "keyPick": "Set key",
+    "keySelected": "Key {{order}}",
+    "returnPick": "Return column",
+    "returnSelected": "Return selected",
+    "reference": {
+      "title": "Reference table (values)",
+      "description": "The table that holds the values. Set up to three key columns and choose the columns to return.",
+      "fileLabel": "Reference file"
+    },
+    "target": {
+      "title": "Target table (values to fill)",
+      "description": "The table to fill. Set key columns in the same order as the reference table.",
+      "fileLabel": "Target file"
+    },
+    "normalization": {
+      "title": "Key normalization",
+      "trimCollapseWhitespace": "Trim and collapse spaces",
+      "ignoreCase": "Ignore letter case",
+      "equateNumericStrings": "Equate numeric strings",
+      "stripCorporateDesignators": "Strip corporate designators",
+      "ignoreLeadingZeros": "Ignore leading zeros",
+      "ignoreHyphens": "Ignore hyphens",
+      "extraMatches": "Extra matches from normalization: {{count}}",
+      "examplePair": "Target {{target}} (row {{row}}) ↔ reference {{reference}}"
+    },
+    "duplicate": {
+      "title": "Duplicate key policy",
+      "warn-skip": "Warn and leave blank",
+      "first": "Use first value",
+      "last": "Use last value",
+      "sum": "Sum values",
+      "join": "Join values",
+      "candidates": "Add duplicate candidates column"
+    },
+    "writeMode": {
+      "title": "Write mode",
+      "append-columns": "Append new columns",
+      "fill-empty-only": "Fill empty cells only",
+      "overwrite-existing": "Overwrite existing values",
+      "joinSeparator": "Join separator",
+      "targetColumnFor": "Target column ({{column}})",
+      "newColumn": "Add as new column"
+    },
+    "unmatched": {
+      "filterAll": "All rows",
+      "filterUnmatched": "Unmatched only",
+      "includeSheet": "Add Unmatched_Rows sheet"
+    },
+    "result": {
+      "title": "Result preview",
+      "empty": "Set key columns for both tables and choose a reference column to return to preview the result.",
+      "running": "Looking up values.",
+      "totalTargetRows": "Target rows",
+      "matchedRows": "Matched rows",
+      "filledCells": "Filled cells",
+      "duplicateSkippedRows": "Duplicates skipped",
+      "duplicateResolvedRows": "Duplicates resolved",
+      "unmatchedRows": "Unmatched rows",
+      "overwrittenCells": "Overwritten cells",
+      "sumNonNumericWarnings": "Non-numeric warnings",
+      "lookupSuffix": "lookup",
+      "resultSheetName": "Result",
+      "unmatchedSheetName": "Unmatched_Rows",
+      "saveXlsx": "Save result XLSX",
+      "saving": "Saving"
+    },
+    "ooxmlLoss": {
+      "title": "Possible elements lost",
+      "description": "The target file contains elements that may not be preserved when saved as XLSX.",
+      "xlsmNotice": "An .xlsm file is saved as .xlsx and macros are not preserved.",
+      "macros": "Macros",
+      "charts": "Charts",
+      "pivotTables": "Pivot tables",
+      "slicers": "Slicers and timelines",
+      "drawings": "Shapes and pictures",
+      "externalLinks": "External links",
+      "sparklinesOrExtensions": "Sparklines and extensions",
+      "threadedComments": "Threaded comments",
+      "controls": "Controls"
+    },
+    "formula": {
+      "title": "Formula generator",
+      "description": "Create Excel formula examples from the current key and return columns.",
+      "empty": "Set key columns and a return column to show formula examples.",
+      "xlookup": "XLOOKUP",
+      "indexMatch": "INDEX/MATCH",
+      "vlookup": "VLOOKUP",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy the formula.",
+      "unsupported": {
+        "left-of-key": "VLOOKUP cannot return a column to the left of the key. Use XLOOKUP or INDEX/MATCH.",
+        "composite-key": "VLOOKUP cannot use composite keys. Use XLOOKUP or INDEX/MATCH."
+      },
+      "dynamicArrayNote": "Composite key formulas require Microsoft 365 dynamic arrays (XLOOKUP and array joining).",
+      "noticeNormalization": "Formulas do not reflect this tool's normalization settings. Excel matches only exact text values.",
+      "noticeDuplicateAlwaysFirst": "Excel formulas return only the first match for duplicate keys."
+    },
+    "errors": {
+      "keyCountMismatch": "Set the same number of key columns for the reference and target tables.",
+      "needReferenceKey": "Set at least one key column in the reference table.",
+      "needTargetKey": "Set key columns in the target table.",
+      "needReturnColumn": "Choose at least one reference column to return."
+    },
+    "worker": {
+      "canceled": "Excel lookup was canceled.",
+      "start": "Could not start processing the file. Reload the page and try again.",
+      "parse": "Could not read the file. Check that it is a supported spreadsheet file.",
+      "lookup": "Could not look up values. Check the file and column settings.",
+      "export": "Could not save the result file."
+    }
+  },
   "excelCompare": {
     "title": "Excel Compare & Reconcile",
     "description": "Compare multiple spreadsheet pairs by position, key, or transaction and create a nine-sheet XLSX report for each pair. Selected files stay in this browser.",
