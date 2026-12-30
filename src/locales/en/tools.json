@@ -157,7 +157,7 @@
       "tagline": "Clean empty rows, duplicates and spaces",
       "title": "Batch Clean Excel Data",
       "shortTitle": "Excel Cleaner",
-      "description": "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, formal Hanja amount format (金 壹佰貳拾伍萬圓整) and company names.",
+      "description": "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and formal Hanja amount format (金 壹佰貳拾伍萬圓整) and company names.",
       "eyebrow": "SPREADSHEET CLEANUP",
       "highlights": [
         "13 structure rules",
@@ -493,7 +493,7 @@
     },
     "table-extractor": {
       "tagline": "Pick tables from Hangul, PDF and Word into Excel",
-      "title": "Extract Tables from HWP, HWPX, PDF & Word to Excel",
+      "title": "HWP, PDF & Word Table Extractor",
       "shortTitle": "Table Extract",
       "description": "Pick the tables you want from HWP, HWPX, DOCX, DOC and digital PDF files, preview and clean them, and export to Excel (.xlsx), CSV or TSV. Unlike the PDF Converter, this tool extracts individual tables; Hangul and Word keep merged cells while digital PDF tables are flattened.",
       "eyebrow": "TABLE EXTRACTOR",
