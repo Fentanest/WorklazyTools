@@ -172,6 +172,7 @@
       },
       "receivers": {
         "excel-cleaner": "데이터 정리",
+        "excel-lookup": "엑셀 값 찾아 채우기",
         "excel-merger": "엑셀 병합",
         "document-generator": "문서 일괄 생성",
         "pdf-organize": "PDF 정리·합치기",

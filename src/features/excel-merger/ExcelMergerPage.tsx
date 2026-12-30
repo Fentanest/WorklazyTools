@@ -30,6 +30,7 @@ import { inspectExcelFiles, mergeExcelFiles } from "./excelWorkerClient";
 import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { stripLanguagePrefix } from "../../i18n/languages";
 import { useLocalizedPath } from "../../i18n/routing";
+import { Link } from "react-router-dom";
 import { prepareOfficeAssets } from "../office-editor/officeAssetLoader";
 import { launchOfficeRuntime, type OfficeRuntime } from "../office-editor/officeRuntime";
 import type { ExcelInspectionResult, MergeMode, SheetNameRule, SheetSelectionMode } from "./types";
@@ -64,6 +65,7 @@ export function ExcelMergerPage() {
   const preserveLegacyXls = stripLanguagePrefix(location.pathname).replace(/\/+$/, "") === "/tools/excel-merger/xls-preserve";
   const initialXlsRetention = getInitialXlsRetention(preserveLegacyXls, location.search);
   const standardPath = useLocalizedPath("/tools/excel-merger/");
+  const lookupPath = useLocalizedPath("/tools/excel-lookup");
   const preservePath = useLocalizedPath("/tools/excel-merger/xls-preserve/");
   const [entries, setEntries] = useState<ExcelFileEntry[]>([]);
   const handoffRollback = useRef<{ generation: number; signal: AbortSignal; ids: Set<string> } | null>(null);
@@ -585,6 +587,14 @@ export function ExcelMergerPage() {
       >
         <div className="max-[620px]:-mb-[10px]"><PrivacyBanner compact /></div>
       </PageHeader>
+      {!preserveLegacyXls && (
+        <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
+          {t("excel.lookupCrossLink")}
+          <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-[var(--brand-strong)]" to={lookupPath}>
+            {t("excel.lookupCrossLinkAction")}
+          </Link>
+        </p>
+      )}
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_280px] items-start gap-5 max-[900px]:grid-cols-1">
         <div className="min-w-0">

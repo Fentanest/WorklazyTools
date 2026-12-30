@@ -10,6 +10,8 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTri
 import { AlertCircle, ArrowLeftRight, ChevronDown, ChevronUp, Download, FileSpreadsheet, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { useLocalizedPath } from "../../i18n/routing";
 
 import { OperationProgress } from "../../components/OperationProgress";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
@@ -86,6 +88,7 @@ export function ExcelComparePage() {
  const ht = useTranslation("common").t;
  const translate = t as unknown as LooseT;
  const language = i18n.language.startsWith("en") ? "en" : "ko";
+ const lookupPath = useLocalizedPath("/tools/excel-lookup");
  const nextPairId = useRef(2);
  const operation = useOperationProgress();
  const controllerRef = useRef<AbortController | undefined>(undefined);
@@ -347,6 +350,11 @@ export function ExcelComparePage() {
     </UtilityNotice>}
     {pairs.some(pair => pair.left || pair.right) && <UtilityNotice kind="info" className="mb-3" data-handoff-order>{ht("u5CompareHandoff.order")}</UtilityNotice>}
    <PageHeader intro={<ToolIntro toolId="excel-compare" guideSlug="excelCompare" />} eyebrow="EXCEL COMPARE" title={t("features:excelCompare.title")} description={t("features:excelCompare.description")} />
+
+   <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
+    {t("features:excelCompare.lookupCrossLink")}
+    <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-[var(--brand-strong)]" to={lookupPath}>{t("features:excelCompare.lookupCrossLinkAction")}</Link>
+   </p>
 
    <UtilitySectionCard step={1} title={t("features:excelCompare.pairs.title")} description={t("features:excelCompare.pairs.description")}>
     <div className="grid gap-3" data-testid="excel-compare-pair-list">

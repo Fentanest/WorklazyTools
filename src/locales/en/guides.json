@@ -3952,5 +3952,75 @@
         "faq_3"
       ]
     }
+  },
+  "excelLookup": {
+    "intro": "Set key columns in a reference table to fill values into a target table, review duplicates and unmatched rows, then save the result as an Excel file.",
+    "title": "Excel Lookup & Fill Usage Guide",
+    "description": "Match two Excel or CSV tables by key or composite key columns, fill values, and review duplicate keys and unmatched rows.",
+    "blocks": [
+      {
+        "title": "Use Cases",
+        "items": [
+          "Fill prices, contacts, or owners from a reference table into a target table",
+          "Look up rows with a composite key such as employee number and department",
+          "Review duplicate keys and unmatched rows before saving the result"
+        ]
+      },
+      {
+        "title": "How to Use",
+        "ordered": true,
+        "items": [
+          "Load or paste the reference table (values to look up) and the target table (values to fill).",
+          "Pick key columns in the same order on both tables. For a composite key, select the same number of key columns in order on both tables.",
+          "Choose the return columns in the reference table to update the preview and formula examples immediately.",
+          "Select duplicate key and write options, then save the result as XLSX."
+        ]
+      },
+      {
+        "title": "Duplicate Keys and Unmatched Rows",
+        "paragraphs": [
+          "When the reference table has multiple rows for the same key, the default policy warns and skips filling. The result cell shows a warning color and a duplicate candidate note, and you can switch to first, last, sum, or join.",
+          "Target rows with no match in the reference table are marked unmatched and can be filtered. You can also include an unmatched rows sheet in the saved workbook."
+        ]
+      },
+      {
+        "title": "Saving and Formulas",
+        "paragraphs": [
+          "The result XLSX keeps leading-zero phone numbers and postal codes plus formula-like strings as text. Changing key or return columns with the header buttons recalculates the preview.",
+          "The formula generator shows XLOOKUP, INDEX/MATCH, and VLOOKUP examples when the return column is to the right of the key column. Formulas do not reflect this tool's key normalization and always match the first duplicate; VLOOKUP cannot return columns to the left of the key."
+        ]
+      }
+    ],
+    "faq": {
+      "faq_0": {
+        "q": "How do I match two Excel files without VLOOKUP?",
+        "a": "Load a reference table and a target table, then choose key columns and return columns from the column headers. The tool compares the keys, fills matched values into the target result, and provides a preview and XLSX download."
+      },
+      "faq_1": {
+        "q": "How are duplicate keys in the reference table handled?",
+        "a": "The default policy warns and skips filling. The warning cell shows duplicate candidate notes, and you can switch to the first value, last value, sum, or joined values, or add a duplicate candidates helper column."
+      },
+      "faq_2": {
+        "q": "Are leading zeros and formula-like text saved safely?",
+        "a": "Yes. The result XLSX stores leading-zero values such as phone numbers and postal codes, and strings starting like formulas, as text so the values are not changed."
+      },
+      "faq_3": {
+        "q": "Can I use the generated XLOOKUP, INDEX/MATCH, and VLOOKUP formulas as they are?",
+        "a": "Generated formulas do not reflect this tool's key normalization settings and return only the first match for duplicate keys. VLOOKUP also cannot return columns to the left of the key, so check the limitation notice on screen before using a formula."
+      },
+      "faq_4": {
+        "q": "Are files or results sent to a server?",
+        "a": "No. Reading files, matching values, and creating the XLSX result happen in your browser without changing the original files."
+      }
+    },
+    "pathFaqs": {
+      "/tools/excel-lookup": [
+        "faq_0",
+        "faq_1",
+        "faq_2",
+        "faq_3",
+        "faq_4"
+      ]
+    }
   }
 }

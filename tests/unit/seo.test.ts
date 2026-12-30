@@ -8,7 +8,7 @@ import { tools } from "../../src/app/toolRegistry.ts";
 const toolRoutes = [
   "/tools/document-markdown", "/tools/pdf-converter/document-to-pdf", "/tools/pdf-converter/pdf-to-document",
   "/tools/pdf-converter", "/tools/pdf-converter/image-to-pdf", "/tools/pdf-converter/pdf-to-image",
-  "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/table-extractor", "/tools/document-generator", "/tools/document-compare", "/tools/pre-send-check", "/tools/document-compressor", "/tools/pdf-compare", "/tools/pdf-editor",
+  "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/excel-lookup", "/tools/table-extractor", "/tools/document-generator", "/tools/document-compare", "/tools/pre-send-check", "/tools/document-compressor", "/tools/pdf-compare", "/tools/pdf-editor",
   "/tools/pdf-editor/convert", "/tools/hwp-editor", "/tools/office-editor",
   "/tools/pdf-editor/finish", "/tools/pdf-editor/page-numbers", "/tools/pdf-editor/header-footer", "/tools/pdf-editor/watermark", "/tools/pdf-editor/stamp",
   "/tools/video-studio", "/tools/audio-studio", "/tools/image-studio", "/tools/text-tools",
@@ -36,6 +36,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-merger": "엑셀 여러 파일·시트 하나로 합치기 | Worklazy Tools",
       "/tools/pdf-editor": "PDF 페이지 편집 - 순서 변경·병합·분할·쪽 번호 | Worklazy Tools",
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
+      "/tools/excel-lookup": "엑셀 값 찾아 채우기 - VLOOKUP 없이 두 파일 기준 열 매칭 | Worklazy Tools",
       "/tools/document-generator": "워드·한글(HWPX) 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
       "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
       "/tools/text-tools": "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
@@ -58,6 +59,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-merger": "Merge Multiple Excel Files & Sheets Online | Worklazy Tools",
       "/tools/pdf-editor": "PDF Page Editor - Reorder, Merge, Split & Number Pages | Worklazy Tools",
       "/tools/excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
+      "/tools/excel-lookup": "Excel Lookup & Fill - Match & Join Two Spreadsheets Without VLOOKUP | Worklazy Tools",
       "/tools/document-generator": "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools",
       "/tools/office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
       "/tools/text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
@@ -148,7 +150,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.equal(qrBulkFaq?.length, 3);
     assert.ok(qrBulkFaq?.every((item) => item.question && item.answer));
   }
-  for (const route of ["/tools/text-tools", "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/pdf-editor", "/tools/video-studio", "/tools/qr-studio/bulk"] as const) {
+  for (const route of ["/tools/text-tools", "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/excel-lookup", "/tools/pdf-editor", "/tools/video-studio", "/tools/qr-studio/bulk"] as const) {
     assert.equal(getSeoDefinition("ko", route).faq?.length, getSeoDefinition("en", route).faq?.length, `${route} FAQ counts differ between ko and en`);
   }
 });
@@ -248,9 +250,23 @@ test("five updated routes describe only shipped features in Korean and English S
   }
 });
 
+test("excel-lookup SEO and FAQs describe matching, duplicate keys, leading zeros and local processing", () => {
+  for (const language of ["ko", "en"] as const) {
+    const definition = getSeoDefinition(language, "/tools/excel-lookup");
+    const text = [definition.title, definition.description, ...(definition.application?.featureList ?? []), ...(definition.faq ?? []).flatMap((item) => [item.question, item.answer])].join("\n");
+    assert.equal(definition.faq?.length, 5);
+    assert.ok(definition.faq?.every((item) => item.question && item.answer));
+    for (const term of ["Worker", "WASM", "ExcelJS", "DOMParser", "Hash-Join"]) {
+      assert.doesNotMatch(text, new RegExp(term, "i"), `${language} excel-lookup copy exposes ${term}`);
+    }
+  }
+  assert.doesNotMatch(getSeoDefinition("en", "/tools/excel-lookup").description, /[가-힣]/);
+  assert.doesNotMatch(getSeoDefinition("en", "/tools/excel-lookup").title, /[가-힣]/);
+});
+
 test("RELATED_TOOLS covers every public tool with balanced inbound links to the new tools", () => {
   const publishedPaths = new Set(tools.map((tool) => canonicalSeoPath(tool.path)));
-  assert.equal(tools.length, 35);
+  assert.equal(tools.length, 36);
   for (const tool of tools) {
     const key = canonicalSeoPath(tool.path);
     const targets = RELATED_TOOLS[key] ?? [];
@@ -266,7 +282,7 @@ test("RELATED_TOOLS covers every public tool with balanced inbound links to the 
       inbound.set(canonical, (inbound.get(canonical) ?? 0) + 1);
     }
   }
-  for (const route of ["/tools/tenure-calculator", "/tools/table-extractor", "/tools/document-compressor"]) {
+  for (const route of ["/tools/tenure-calculator", "/tools/table-extractor", "/tools/document-compressor", "/tools/excel-lookup"]) {
     assert.ok((inbound.get(route) ?? 0) >= 2, `${route} has fewer than 2 inbound links`);
   }
 });

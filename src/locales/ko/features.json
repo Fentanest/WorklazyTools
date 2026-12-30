@@ -1388,7 +1388,9 @@
       "cleanerInputNotice": "이동하면 병합 도구의 입력 목록은 사라집니다.",
       "cleanerFailed": "정리 도구를 열지 못했습니다. 결과를 다운로드하거나 다시 시도해 주세요.",
       "cleanerIsolated": "결과를 다운로드한 뒤 정리 도구에 올려 주세요."
-    }
+    },
+    "lookupCrossLink": "값을 찾아 다른 표에 채워야 하나요?",
+    "lookupCrossLinkAction": "엑셀 값 찾아 채우기로 매칭하기 →"
   },
   "audio": {
     "title": "오디오 스튜디오",
@@ -3578,6 +3580,11 @@
       "parse": "파일을 읽지 못했습니다. 지원되는 스프레드시트 파일인지 확인해 주세요.",
       "lookup": "값을 찾지 못했습니다. 파일과 열 설정을 확인해 주세요.",
       "export": "결과 파일을 저장하지 못했습니다."
+    },
+    "handoff": {
+      "sendToCleaner": "정리 도구로 넘기기",
+      "sendToCompare": "엑셀 비교로 전후 비교하기",
+      "handoffFailed": "보내지 못했습니다. 현재 페이지에서 다시 시도해 주세요."
     }
   },
   "excelCompare": {
@@ -3887,7 +3894,9 @@
         "threeColumns": "원본·변경본·변경 내용을 왼쪽부터 3열로 표시합니다.",
         "threeRows": "원본·변경본·변경 내용을 위에서 아래로 표시합니다."
       }
-    }
+    },
+    "lookupCrossLink": "두 표의 키를 기준으로 값을 채워야 하나요?",
+    "lookupCrossLinkAction": "엑셀 값 찾아 채우기 사용하기 →"
   },
   "excelCleaner": {
     "title": "Excel 데이터 정리",

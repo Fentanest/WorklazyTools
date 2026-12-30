@@ -198,5 +198,10 @@
     "slug": "hwp-editor",
     "ko": "메모장에서 XML 코드로 열리는 HML 파일도 변환할 수 있나요?",
     "en": "Can I convert an HML file that appears as XML code in Notepad?"
+  },
+  "/tools/excel-lookup": {
+    "slug": "excel-lookup",
+    "ko": "VLOOKUP 없이 두 엑셀 파일을 어떻게 매칭하나요?",
+    "en": "How do I match two Excel files without VLOOKUP?"
   }
 }

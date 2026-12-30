@@ -2,8 +2,12 @@ import { Check, Copy, Download, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useUnsavedWorkGuard } from "../../app/toolState";
+import { acceptsFile } from "../../app/fileAccepts";
+import { setUnsavedWork, useUnsavedWorkGuard } from "../../app/toolState";
+import { useHandoffReceiver } from "../../app/useHandoffReceiver";
+import { useMemoryHandoff } from "../../components/AppShell";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
+import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { SheetPreviewGrid } from "../../components/spreadsheet/SheetPreviewGrid";
 import {
   columnIndexToLetter,
@@ -102,6 +106,7 @@ function buildTableData(
 
 export function ExcelLookupPage() {
   const { t, i18n } = useTranslation(["features", "common"]);
+  const ht = useTranslation("common").t;
   const tr = t as unknown as LooseT;
   const language = i18n.language.startsWith("en") ? "en" : "ko";
 
@@ -132,7 +137,12 @@ export function ExcelLookupPage() {
   const [exportError, setExportError] = useState<string>();
   const [copiedKind, setCopiedKind] = useState<string>();
   const [copyError, setCopyError] = useState<string>();
+  const [exportedFile, setExportedFile] = useState<File>();
+  const [targetSourceFile, setTargetSourceFile] = useState<File>();
   const runGeneration = useRef(0);
+  const parseGeneration = useRef(0);
+  const handoffEpoch = useRef(0);
+  const sender = useMemoryHandoff();
 
   const messages = useMemo<WorkerMessages>(() => ({
     canceled: tr("excelLookup.worker.canceled"),
@@ -210,6 +220,7 @@ export function ExcelLookupPage() {
 
   useEffect(() => {
     const generation = ++runGeneration.current;
+    setExportedFile(undefined);
     if (!config || !referenceTable || !targetTable) {
       setResult(undefined);
       setResultError(undefined);
@@ -239,33 +250,7 @@ export function ExcelLookupPage() {
     return () => controller.abort();
   }, [config, referenceTable, targetTable, language]);
 
-  const loadFile = async (side: "reference" | "target", file: File) => {
-    setParseError(undefined);
-    setParseBusy(side);
-    try {
-      const buffer = await file.arrayBuffer();
-      const request: LookupWorkerRequest = { type: "parse-file", fileName: file.name, buffer };
-      const parsed = await runModuleWorker<LookupWorkerRequest, LookupParsedWorkbook>(createLookupWorker, request, {
-        transfer: [buffer],
-        canceledMessage: messages.canceled,
-        startErrorMessage: messages.start,
-        resultErrorMessage: messages.parse,
-      });
-      const loaded: LoadedWorkbook = {
-        fileName: file.name,
-        format: parsed.format,
-        ooxmlLoss: parsed.ooxmlLoss,
-        sheets: parsed.sheets,
-      };
-      applyLoadedWorkbook(side, loaded);
-    } catch (error) {
-      setParseError(error instanceof Error ? error.message : messages.parse);
-    } finally {
-      setParseBusy(null);
-    }
-  };
-
-  const applyLoadedWorkbook = (side: "reference" | "target", loaded: LoadedWorkbook) => {
+  const applyLoadedWorkbook = (side: "reference" | "target", loaded: LoadedWorkbook, sourceFile?: File) => {
     const firstSheet = loaded.sheets[0];
     const firstRows = firstSheet?.rows ?? [];
     const headerRow = detectHeaderRow(firstRows);
@@ -281,10 +266,48 @@ export function ExcelLookupPage() {
       setTargetSheetName(firstSheet?.name ?? "");
       setTargetHeaderRow(headerRow);
       setTargetKeyColumns([]);
+      setTargetSourceFile(sourceFile);
+    }
+  };
+
+  const parseFile = async (file: File, signal?: AbortSignal): Promise<LoadedWorkbook> => {
+    const buffer = await file.arrayBuffer();
+    if (signal?.aborted) throw new DOMException(messages.canceled, "AbortError");
+    const request: LookupWorkerRequest = { type: "parse-file", fileName: file.name, buffer };
+    const parsed = await runModuleWorker<LookupWorkerRequest, LookupParsedWorkbook>(createLookupWorker, request, {
+      transfer: [buffer],
+      signal,
+      canceledMessage: messages.canceled,
+      startErrorMessage: messages.start,
+      resultErrorMessage: messages.parse,
+    });
+    return {
+      fileName: file.name,
+      format: parsed.format,
+      ooxmlLoss: parsed.ooxmlLoss,
+      sheets: parsed.sheets,
+    };
+  };
+
+  const loadFile = async (side: "reference" | "target", file: File) => {
+    handoffEpoch.current++;
+    const generation = ++parseGeneration.current;
+    setParseError(undefined);
+    setParseBusy(side);
+    try {
+      const loaded = await parseFile(file);
+      if (generation !== parseGeneration.current) return;
+      applyLoadedWorkbook(side, loaded, file);
+    } catch (error) {
+      if (generation !== parseGeneration.current) return;
+      setParseError(error instanceof Error ? error.message : messages.parse);
+    } finally {
+      if (generation === parseGeneration.current) setParseBusy(null);
     }
   };
 
   const applyPaste = (side: "reference" | "target", parsed: ParsedClipboardTable) => {
+    handoffEpoch.current++;
     const width = Math.max(parsed.columnCount, parsed.rows.reduce((max, row) => Math.max(max, row.length), 0));
     const rows = parsed.rows.map((row) => Array.from({ length: width }, (_, index) => row[index] ?? ""));
     const sheetName = tr("excelLookup.pasteSheetName");
@@ -302,6 +325,67 @@ export function ExcelLookupPage() {
     };
     applyLoadedWorkbook(side, loaded);
   };
+
+  const resetLookupInputs = () => {
+    parseGeneration.current++;
+    setReferenceBook(undefined);
+    setTargetBook(undefined);
+    setReferenceSheetName("");
+    setTargetSheetName("");
+    setReferenceHeaderRow(1);
+    setTargetHeaderRow(1);
+    setReferenceKeyColumns([]);
+    setTargetKeyColumns([]);
+    setReturnColumnIndices([]);
+    setMappingTargets({});
+    setTargetSourceFile(undefined);
+    setExportedFile(undefined);
+    setResult(undefined);
+    setResultError(undefined);
+    setParseError(undefined);
+    setParseBusy(null);
+  };
+
+  const handoff = useHandoffReceiver("excel-lookup", {
+    kind: "inspection",
+    invalidate: () => {
+      handoffEpoch.current++;
+      resetLookupInputs();
+    },
+    receive: async (entry, context) => {
+      const epoch = ++handoffEpoch.current;
+      const current = () => !context.signal.aborted && epoch === handoffEpoch.current;
+      const accepted: File[] = [];
+      if (entry.files.length < 1 || entry.files.length > 2) {
+        return { status: "rejected", accepted, rejected: entry.files.map((file) => ({ file, reasonCode: "count" })) };
+      }
+      const loadedFiles: Array<{ side: "reference" | "target"; file: File; loaded: LoadedWorkbook }> = [];
+      for (const [index, file] of entry.files.entries()) {
+        if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
+        if (!acceptsFile("excel-lookup", file)) continue;
+        const side = index === 0 ? "reference" : "target";
+        try {
+          const loaded = await parseFile(file, context.signal);
+          if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
+          loadedFiles.push({ side, file, loaded });
+          accepted.push(file);
+        } catch {
+          if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
+        }
+      }
+      if (!current()) return { status: "cancelled", accepted: [], rejected: [] };
+      resetLookupInputs();
+      for (const item of loadedFiles) applyLoadedWorkbook(item.side, item.loaded, item.file);
+      if (accepted.length) {
+        setUnsavedWork("excel-lookup", { hasWork: true, kind: "files", scopePath: "/tools/excel-lookup" });
+      }
+      return {
+        status: accepted.length === entry.files.length ? "accepted" : accepted.length ? "partial" : "rejected",
+        accepted,
+        rejected: entry.files.filter((file) => !accepted.includes(file)).map((file) => ({ file, reasonCode: "inspection" })),
+      };
+    },
+  });
 
   const selectSheet = (side: "reference" | "target", sheetName: string) => {
     const book = side === "reference" ? referenceBook : targetBook;
@@ -358,7 +442,9 @@ export function ExcelLookupPage() {
         startErrorMessage: messages.start,
         resultErrorMessage: messages.export,
       });
-      downloadBlob(new Blob([exported.buffer], { type: XLSX_MIME }), "excel-lookup-result.xlsx");
+      const outputFile = new File([exported.buffer], "excel-lookup-result.xlsx", { type: XLSX_MIME });
+      setExportedFile(outputFile);
+      downloadBlob(new Blob([exported.buffer], { type: XLSX_MIME }), outputFile.name);
     } catch (error) {
       setExportError(error instanceof Error ? error.message : messages.export);
     } finally {
@@ -501,7 +587,7 @@ export function ExcelLookupPage() {
     const description = tr(isReference ? "excelLookup.reference.description" : "excelLookup.target.description");
     const setHeaderRow = isReference ? setReferenceHeaderRow : setTargetHeaderRow;
     return (
-      <UtilitySectionCard title={title} description={description}>
+      <UtilitySectionCard title={title} description={description} className="min-w-0" data-testid={`excel-lookup-${side}-panel`}>
         <div className="flex flex-col gap-3">
           <UtilityField>
             <span>{tr(isReference ? "excelLookup.reference.fileLabel" : "excelLookup.target.fileLabel")}</span>
@@ -560,6 +646,7 @@ export function ExcelLookupPage() {
                   variant={keyColumns.includes(column.index) ? "default" : "outline"}
                   size="sm"
                   className="min-h-[32px] px-2 text-[11px]"
+                  data-testid={`excel-lookup-${side}-key-btn-${column.index}`}
                   onClick={() => toggleKeyColumn(side, column.index)}
                 >
                   {keyColumns.includes(column.index)
@@ -572,6 +659,7 @@ export function ExcelLookupPage() {
                     variant={returnColumnIndices.includes(column.index) ? "default" : "outline"}
                     size="sm"
                     className="min-h-[32px] px-2 text-[11px]"
+                    data-testid={`excel-lookup-return-btn-${column.index}`}
                     onClick={() => toggleReturnColumn(column.index)}
                   >
                     {returnColumnIndices.includes(column.index)
@@ -595,12 +683,29 @@ export function ExcelLookupPage() {
 
   return (
     <UtilityPage toolId="excel-lookup">
+      {handoff.notReceived || (handoff.result && handoff.recoveryFiles.length > 0) ? (
+        <UtilityNotice kind="warning" role="status" className="mb-4 flex-col items-start gap-2" data-handoff-recovery>
+          <p>{ht(handoff.recoveryFiles.length ? "handoff.partial" : "handoff.notReceived", { count: handoff.recoveryFiles.length })}</p>
+          <ul className="max-w-full break-all">{handoff.recoveryFiles.map((file, index) => <li key={index}>{file.name}</li>)}</ul>
+          <div className="flex flex-wrap gap-2">
+            {handoff.recoveryFiles.length > 0 && (
+              <Button variant="outline" onClick={() => {
+                for (const file of handoff.recoveryFiles) { const url = URL.createObjectURL(file); const a = document.createElement("a"); a.href = url; a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+                handoff.dismiss();
+              }}>{ht("handoff.downloadReceived")}</Button>
+            )}
+            <Button variant="ghost" onClick={handoff.dismiss}>{ht("handoff.close")}</Button>
+          </div>
+        </UtilityNotice>
+      ) : null}
       <PageHeader
         eyebrow={tr("excelLookup.eyebrow")}
         title={tr("excelLookup.title")}
         description={tr("excelLookup.description")}
         intro={<ToolIntro toolId="excel-lookup" guideSlug="excelLookup" />}
-      />
+      >
+        <PrivacyBanner compact />
+      </PageHeader>
 
       {parseError && (
         <UtilityNotice kind="error" className="mb-4">{parseError}</UtilityNotice>
@@ -609,7 +714,7 @@ export function ExcelLookupPage() {
         <UtilityNotice kind="warning" className="mb-4">{configError}</UtilityNotice>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {renderSourcePanel("reference")}
         {renderSourcePanel("target")}
       </div>
@@ -722,7 +827,7 @@ export function ExcelLookupPage() {
         </div>
       </UtilitySectionCard>
 
-      <UtilitySectionCard title={tr("excelLookup.result.title")} className="mt-4">
+      <UtilitySectionCard title={tr("excelLookup.result.title")} className="mt-4" data-testid="excel-lookup-result-panel">
         <div className="flex flex-col gap-3">
           {running && (
             <p className="flex items-center gap-2 text-sm">
@@ -784,7 +889,7 @@ export function ExcelLookupPage() {
             </>
           )}
           {targetTable?.ooxmlLoss?.hasPotentialLoss && (
-            <UtilityNotice kind="warning" title={tr("excelLookup.ooxmlLoss.title")}>
+            <UtilityNotice kind="warning" title={tr("excelLookup.ooxmlLoss.title")} data-testid="excel-lookup-ooxml-notice">
               <p>{tr("excelLookup.ooxmlLoss.description")}</p>
               {ooxmlLossText && <p>{ooxmlLossText}</p>}
               {(targetTable.ooxmlLoss.isMacroEnabled || targetTable.format === "xlsm") && (
@@ -794,7 +899,7 @@ export function ExcelLookupPage() {
           )}
           {result && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" onClick={() => void exportResult()} disabled={exporting}>
+              <Button type="button" data-testid="excel-lookup-export-btn" onClick={() => void exportResult()} disabled={exporting}>
                 {exporting ? (
                   <LoaderCircle size={14} className="animate-spin" />
                 ) : (
@@ -802,13 +907,30 @@ export function ExcelLookupPage() {
                 )}
                 {exporting ? tr("excelLookup.result.saving") : tr("excelLookup.result.saveXlsx")}
               </Button>
+              {exportedFile && targetSourceFile && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => sender.send({
+                    receiverId: "excel-compare",
+                    entryPath: "/tools/excel-compare",
+                    files: [targetSourceFile, exportedFile],
+                    roles: ["before", "after"],
+                    origin: "generated",
+                    source: "excel-lookup",
+                  })}
+                >
+                  {tr("excelLookup.handoff.sendToCompare")}
+                </Button>
+              )}
               {exportError && <span className="text-xs text-destructive">{exportError}</span>}
+              {sender.reason && <span role="alert" className="text-xs text-destructive">{tr("excelLookup.handoff.handoffFailed")}</span>}
             </div>
           )}
         </div>
       </UtilitySectionCard>
 
-      <UtilitySectionCard title={tr("excelLookup.formula.title")} description={tr("excelLookup.formula.description")} className="mt-4">
+      <UtilitySectionCard title={tr("excelLookup.formula.title")} description={tr("excelLookup.formula.description")} className="mt-4" data-testid="excel-lookup-formula-panel">
         <div className="flex flex-col gap-3">
           {formulaBundle ? (
             <div className="grid gap-3 md:grid-cols-3">
@@ -856,6 +978,9 @@ export function ExcelLookupPage() {
         <PostActionRetentionBar
           toolId="excel-lookup"
           completedKey={completedKey}
+          outputFiles={exportedFile ? [exportedFile] : undefined}
+          nextTargets={[{ label: tr("excelLookup.handoff.sendToCleaner"), entryPath: "/tools/excel-cleaner", receiverId: "excel-cleaner" }]}
+          omitReceivers={["excel-lookup"]}
           icsReminder={{ toolPath: "/tools/excel-lookup", defaultFrequency: "monthly" }}
         />
       )}

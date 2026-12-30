@@ -57,6 +57,7 @@ const socialImageSlugByPath: Record<string, string> = {
   "/tools/excel-merger": "excel-merger",
   "/tools/excel-compare": "excel-compare",
   "/tools/excel-cleaner": "excel-cleaner",
+  "/tools/excel-lookup": "excel-lookup",
   "/tools/document-generator": "document-generator",
   "/tools/table-extractor": "table-extractor",
   "/tools/document-compressor": "document-compressor",
@@ -148,6 +149,14 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: {
       name: "엑셀 정리",
       featureList: ["Excel·CSV 다중 파일", "구조 규칙 13종", "텍스트 규칙 9종", "행 필터 3종", "값 변환 6종", "수식 참조 갱신·안전 강등", "XLSX·CSV·ZIP 결과"],
+    },
+  },
+  "/tools/excel-lookup": {
+    title: "엑셀 값 찾아 채우기 - VLOOKUP 없이 두 파일 기준 열 매칭 | Worklazy Tools",
+    description: "두 엑셀·CSV 표를 기준 열과 복합 키로 매칭해 다른 표의 값을 채우고 중복 키 경고와 미일치 행을 검토한 뒤 선행 0을 보존해 XLSX로 저장하세요. XLOOKUP·VLOOKUP 수식 예시도 만들며 파일은 브라우저에서 처리합니다.",
+    application: {
+      name: "엑셀 값 찾아 채우기",
+      featureList: ["기준 열·복합 키 매칭", "중복 키 경고·대안 정책", "미일치 행 검토·필터", "선행 0 보존 XLSX 저장", "XLOOKUP·VLOOKUP 수식 생성", "브라우저 로컬 처리"],
     },
   },
   "/tools/document-generator": {
@@ -406,6 +415,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "excel-merger": "Merge Multiple Excel Files & Sheets Online | Worklazy Tools",
   "excel-compare": "Excel File Compare - Cell Values, Formulas & Key Diffs | Worklazy Tools",
   "excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
+  "excel-lookup": "Excel Lookup & Fill - Match & Join Two Spreadsheets Without VLOOKUP | Worklazy Tools",
   "document-generator": "Batch Word & HWPX Document Generator - Mail Merge | Worklazy Tools",
   "pdf-editor": "PDF Page Editor - Reorder, Merge, Split & Number Pages | Worklazy Tools",
   "document-markdown": "Document to Markdown - MarkItDown | Worklazy Tools",
@@ -444,6 +454,7 @@ const englishPageSeo: Record<string, SeoDefinition> = {
   "/tools/excel-merger": { title: "Merge Multiple Excel Files & Sheets Online | Worklazy Tools", description: "Combine sheets and rows or columns from multiple Excel and CSV files into one workbook, preserving formulas and formatting with encrypted input and output.", application: { name: "Excel Merger", featureList: ["XLSX, XLS, XLSB, XLSM and CSV merging", "Separate-sheet, vertical and horizontal layouts", "Empty-area cleanup", "Independent XLSX formula and formatting preservation", "Independent XLS formula and formatting preservation", "Encrypted input and output"] } },
   "/tools/excel-compare": { title: "Excel File Compare - Cell Values, Formulas & Key Diffs | Worklazy Tools", description: "Compare two Excel or CSV files by position, key or reconciliation rules and review differences in values, formulas and formatting in a nine-sheet XLSX report.", application: { name: "Excel Compare", featureList: ["XLSX, XLSM, XLS, XLSB, SpreadsheetML and CSV", "Suggested header selection and manual changes", "Position, key and reconciliation matching", "Grouped left and right rows for duplicate keys", "Formula and cached-value comparison", "XLSX and XLSM formatting comparison", "Nine-sheet report per pair", "ZIP for multiple successful pairs"] } },
   "/tools/excel-cleaner": { title: "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools", description: "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and company names, then download cleaned XLSX, CSV, reports, and ZIP results.", application: { name: "Excel Data Cleaner", featureList: ["Multiple Excel and CSV files", "13 structure rules", "9 text rules", "3 row-filter rules", "6 value-conversion rules", "Formula-reference updates and safe fallback", "XLSX, CSV, and ZIP results"] } },
+  "/tools/excel-lookup": { title: "Excel Lookup & Fill - Match & Join Two Spreadsheets Without VLOOKUP | Worklazy Tools", description: "Match two Excel or CSV tables by key or composite key columns, fill values from a reference table, review duplicate keys and unmatched rows, and save the result as XLSX with leading zeros preserved. Generate XLOOKUP, INDEX/MATCH and VLOOKUP formula examples, all processed in your browser.", application: { name: "Excel Lookup & Fill", featureList: ["Single and composite key matching", "Duplicate key warning and alternatives", "Review and filter unmatched rows", "Leading-zero-safe XLSX export", "XLOOKUP, INDEX/MATCH and VLOOKUP formulas", "Local browser processing"] } },
   "/tools/document-generator": { title: "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools", description: "Replace variables in Word (DOCX) or Hangul (HWPX) templates with Excel, CSV or TSV data to generate individual documents for every row at once.", application: { name: "Document Batch Generator", featureList: ["Word and Hangul (HWPX) batch generation", "DOCX and HWPX template variables", "Multiple Excel, CSV and TSV sources", "Sheet and header-row selection", "One document per row", "Individual files, ZIP and XLSX reports"] } },
   "/tools/pre-send-check": { title: "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools", description: "Run a pre-send check on a report drafted from a predecessor's file. Flag old names, outdated dates, weekday mismatches, tracked changes, comments and author metadata in HWPX, HWP, DOCX and DOC. Files stay in your browser.", application: { name: "Pre-Send Document Check", featureList: ["HWPX, HWP, DOCX and DOC checks", "Old names, departments and contacts", "Impossible dates and weekday mismatches", "Tracked changes, comments and hidden text", "Author and other file properties", "Compare with the predecessor's original", "Format-preserving fixes for HWPX and DOCX", "Checklist copy and Excel export"] } },
   "/tools/pdf-compare": { title: "PDF Compare | Visual and Extracted Text Differences", description: "Compare before-and-after PDF pairs by page, inspect rendered pixel and extracted-text differences, and download XLSX or ZIP reports in your browser.", application: { name: "PDF Compare", featureList: ["Multiple PDF pairs", "Page-number and manual mapping", "Rendered pixel comparison", "Extracted text comparison", "Added and deleted pages", "XLSX and ZIP reports"] } },
@@ -562,7 +573,7 @@ export const toolSlugByPath: Record<string, ToolSlug> = {
   "/tools/pdf-converter": "pdf-converter",
   "/tools/product-banner": "product-banner",
   "/tools/foliotrace": "foliotrace",
-  "/tools/excel-merger": "excel-merger", "/tools/excel-compare": "excel-compare", "/tools/excel-cleaner": "excel-cleaner", "/tools/document-compare": "document-compare", "/tools/pdf-compare": "pdf-compare", "/tools/pdf-editor": "pdf-editor",
+  "/tools/excel-merger": "excel-merger", "/tools/excel-compare": "excel-compare", "/tools/excel-cleaner": "excel-cleaner", "/tools/excel-lookup": "excel-lookup", "/tools/document-compare": "document-compare", "/tools/pdf-compare": "pdf-compare", "/tools/pdf-editor": "pdf-editor",
   "/tools/hwp-editor": "hwp-editor", "/tools/office-editor": "office-editor", "/tools/photo-editor": "photo-editor", "/tools/video-studio": "video-studio",
   "/tools/audio-studio": "audio-studio", "/tools/image-studio": "image-studio", "/tools/text-tools": "text-tools",
   "/tools/text-formatter": "text-formatter", "/tools/work-calculator": "work-calculator", "/tools/timezone-calculator": "timezone-calculator", "/tools/tenure-calculator": "tenure-calculator",

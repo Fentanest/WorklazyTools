@@ -166,6 +166,20 @@
       ],
       "synonyms": ["엑셀", "xls", "xlsx", "엑셀 중복 제거", "공백 제거", "중복 제거", "빈 행 삭제", "remove duplicates", "trim spaces"]
     },
+    "excel-lookup": {
+      "tagline": "VLOOKUP 없이 기준 열로 매칭",
+      "title": "엑셀 값 찾아 채우기",
+      "shortTitle": "엑셀 값 찾기",
+      "description": "두 엑셀·CSV 표에서 기준 열과 복합 키로 값을 매칭해 다른 표에 채우고, 중복 키 경고와 미일치 행을 검토한 뒤 XLSX로 저장합니다.",
+      "eyebrow": "스프레드시트 매칭",
+      "highlights": [
+        "기준 열·복합 키 매칭",
+        "중복 키 경고·대안",
+        "선행 0 보존 XLSX",
+        "XLOOKUP·VLOOKUP 수식"
+      ],
+      "synonyms": ["엑셀", "xls", "xlsx", "vlookup", "xlookup", "엑셀 값 찾기", "기준 열 매칭", "lookup", "lookup and fill"]
+    },
     "pdf-editor": {
       "tagline": "PDF 페이지 정리부터 번호·스탬프까지",
       "title": "PDF 페이지 편집",
