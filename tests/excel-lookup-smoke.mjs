@@ -38,10 +38,6 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1360, height: 940, deviceScaleFactor: 1 });
   page.setDefaultTimeout(60_000);
-  await page.evaluateOnNewDocument(() => {
-    window.__WORKLAZY_MOCK_PROVIDERS__ = true;
-  });
-
   const client = await page.createCDPSession();
   await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDirectory });
 
