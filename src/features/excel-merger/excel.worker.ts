@@ -43,7 +43,7 @@ import {
 } from "./excelWorkerHelpers.ts";
 import { translateFormula } from "./excelSheetCopy.ts";
 import { mergeVerticalHeaderSheets, sheetPreviewRows, suggestHeaderRow } from "./smartVerticalMerge.ts";
-import { buildSummaryWorksheet } from "./summarySheetBuilder.ts";
+import { buildSummaryWorksheet, hasValidSummarySelection } from "./summarySheetBuilder.ts";
 
 // Some stream-based ExcelJS CSV paths expect the complete browser process shim.
 Object.assign(globalThis, { Buffer, process });
@@ -342,17 +342,30 @@ async function mergeFiles(
 
   let summaryExcludedCount = 0;
   if (options.summary?.enabled && options.mergeMode === "vertical" && verticalDataSheet) {
-    const summary = buildSummaryWorksheet(output, verticalDataSheet, {
-      enabled: true,
-      groupColumns: options.summary.groupColumns,
-      valueColumns: options.summary.valueColumns,
-      metrics: options.summary.metrics,
-      useFormulas: options.xlsxFormulas !== false,
-      dataSheetName: verticalDataSheet.name,
-      summarySheetName: local("요약", "Summary"),
-      localize: local,
-    });
-    summaryExcludedCount = summary.textNumericExcludedCount;
+    if (!hasValidSummarySelection(options.summary)) {
+      warnings.add(local(
+        "기준 열·집계 열·집계 지표가 선택되지 않아 요약 시트를 생성하지 않았습니다.",
+        "Summary sheet was skipped because group column, value column, or metric selection is empty.",
+      ));
+    } else {
+      const summary = buildSummaryWorksheet(output, verticalDataSheet, {
+        enabled: true,
+        groupColumns: options.summary.groupColumns,
+        valueColumns: options.summary.valueColumns,
+        metrics: options.summary.metrics,
+        useFormulas: options.xlsxFormulas !== false,
+        dataSheetName: verticalDataSheet.name,
+        summarySheetName: local("요약", "Summary"),
+        localize: local,
+      });
+      summaryExcludedCount = summary.textNumericExcludedCount;
+      if (summary.mergedGroupCellDetected) {
+        warnings.add(local(
+          "기준 열의 병합된 셀은 Excel SUMIFS 규칙에 따라 첫 행에만 값이 있고 아래 병합 칸은 빈칸으로 집계됩니다",
+          "In merged cells of a group column, only the first row holds the value and lower merged cells are grouped as blank, matching Excel SUMIFS rules.",
+        ));
+      }
+    }
   }
 
   progress(90, local("XLSX 구조를 저장합니다.", "Writing the XLSX structure."));
