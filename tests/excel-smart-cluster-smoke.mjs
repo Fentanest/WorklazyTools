@@ -311,16 +311,17 @@ try {
     // 3. table-extractor: lazy PDF findTables -> SheetPreviewGrid + merge notice + empty PDF OCR fallback
     let tableExtractorSummary;
     {
+      let pdfTableCheck;
       const { page } = await openPage("/ko/tools/table-extractor/");
       try {
         await page.waitForSelector('input[type="file"]');
-        let tableInput = await page.$('input[type="file"]');
+        const tableInput = await page.$('input[type="file"]');
         await tableInput.uploadFile(tablePdfPath);
         await page.waitForFunction(() => document.body.textContent?.includes("digital-table.pdf")
           && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
         await page.$eval('[data-ui-component="primary-button"]', (button) => button.click());
         await page.waitForSelector('[data-testid="table-grid-0"] [role="grid"]', { timeout: 120_000 });
-        const pdfTableCheck = await page.evaluate(() => ({
+        pdfTableCheck = await page.evaluate(() => ({
           hasGrid: Boolean(document.querySelector('[data-testid="table-grid-0"] [role="grid"]')),
           mergeNotice: document.querySelector('[data-testid="pdf-table-merge-notice"]')?.textContent || "",
           mergeFieldsetDisabled: Boolean(document.querySelector('fieldset[disabled]')),
@@ -328,15 +329,21 @@ try {
         if (!pdfTableCheck.hasGrid || !pdfTableCheck.mergeNotice.includes("병합") || !pdfTableCheck.mergeFieldsetDisabled) {
           throw new Error(`PDF table extraction UI check failed: ${JSON.stringify(pdfTableCheck)}`);
         }
-        tableInput = await page.$('input[type="file"]');
-        await tableInput.uploadFile(emptyPdfPath);
-        await page.waitForFunction(() => document.body.textContent?.includes("empty-page.pdf")
-          && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
-        await page.$eval('[data-ui-component="primary-button"]', (button) => button.click());
-        await page.waitForSelector('[data-testid="pdf-ocr-handoff-card"]', { timeout: 120_000 });
-        tableExtractorSummary = { pdfTableCheck, ocrFallbackCard: true };
       } finally {
         await page.close();
+      }
+      const { page: emptyPage } = await openPage("/ko/tools/table-extractor/");
+      try {
+        await emptyPage.waitForSelector('input[type="file"]');
+        const emptyInput = await emptyPage.$('input[type="file"]');
+        await emptyInput.uploadFile(emptyPdfPath);
+        await emptyPage.waitForFunction(() => document.body.textContent?.includes("empty-page.pdf")
+          && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
+        await emptyPage.$eval('[data-ui-component="primary-button"]', (button) => button.click());
+        await emptyPage.waitForSelector('[data-testid="pdf-ocr-handoff-card"]', { timeout: 120_000 });
+        tableExtractorSummary = { pdfTableCheck, ocrFallbackCard: true };
+      } finally {
+        await emptyPage.close();
       }
     }
 
