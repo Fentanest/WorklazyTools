@@ -1,6 +1,14 @@
-import { extractJpegExifSegment, injectJpegExifSegment } from "../../image-privacy/metadataStripper.ts";
+import { extractJpegExifSegment, injectJpegExifSegment, readImageOrientation } from "../../image-privacy/metadataStripper.ts";
 import { createResultDownload } from "../../../utils/resultDownload.ts";
 import { validateSplitSliceSize, type SplitRect } from "./autoDetectSlices.ts";
+import {
+  createUnorientedSourceBlob,
+  decodeOrientedSliceBitmap,
+  drawOrientedSliceToContext,
+  normalizeExifOrientation,
+  resolveRawImageDimensions,
+  type ImageDimensions,
+} from "./exifOrientation.ts";
 import { formatSplitCopy, splitCopy, type ImageSplitLanguage } from "./imageSplitCopy.ts";
 import type {
   SplitEncodeOptions,
@@ -79,11 +87,19 @@ async function runMainThreadSplit(
   onProgress: ImageWorkerProgress | undefined,
   signal: AbortSignal | undefined,
   language: ImageSplitLanguage,
+  sourceSize?: ImageDimensions,
 ): Promise<SplitWorkerResult> {
   const copy = splitCopy(language);
   const sourceBuffer = await file.arrayBuffer();
   const sourceIsJpeg = file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name);
   const sourceExif = !options.stripMetadata && sourceIsJpeg ? extractJpegExifSegment(sourceBuffer) : undefined;
+  const orientation = normalizeExifOrientation(readImageOrientation(sourceBuffer));
+  const cropSourceBlob: Blob = orientation === 1
+    ? file
+    : createUnorientedSourceBlob(sourceBuffer, file.type);
+  const rawSize = orientation === 1
+    ? undefined
+    : await resolveRawImageDimensions(sourceBuffer, cropSourceBlob, orientation, sourceSize);
   const files: SplitOutputFile[] = [];
 
   for (let index = 0; index < slices.length; index += 1) {
@@ -92,19 +108,13 @@ async function runMainThreadSplit(
     let bitmap: ImageBitmap | undefined;
     let canvas: HTMLCanvasElement | undefined;
     try {
-      bitmap = await createImageBitmap(file, slice.x, slice.y, slice.width, slice.height);
+      bitmap = await decodeOrientedSliceBitmap(cropSourceBlob, slice, orientation, rawSize);
       canvas = document.createElement("canvas");
       canvas.width = slice.width;
       canvas.height = slice.height;
       const context = canvas.getContext("2d", { alpha: true });
       if (!context) throw codedError("SPLIT_CANVAS_ERROR", copy.canvasError);
-      if (options.format === "jpeg") {
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, slice.width, slice.height);
-      }
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
-      context.drawImage(bitmap, 0, 0);
+      drawOrientedSliceToContext(context, bitmap, slice, orientation, options.format === "jpeg");
       let blob = await new Promise<Blob>((resolve, reject) => {
         canvas!.toBlob((value) => value ? resolve(value) : reject(codedError("SPLIT_ENCODE_ERROR", copy.canvasError)), `image/${options.format}`, options.quality);
       });
@@ -160,11 +170,12 @@ export async function splitImages(
   onProgress?: ImageWorkerProgress,
   signal?: AbortSignal,
   language: ImageSplitLanguage = "ko",
+  sourceSize?: ImageDimensions,
 ): Promise<SplitWorkerResult> {
   validateSlices(slices, options, language);
   signal?.throwIfAborted();
   if (typeof Worker === "undefined") {
-    return runMainThreadSplit(file, slices, options, archiveName, onProgress, signal, language);
+    return runMainThreadSplit(file, slices, options, archiveName, onProgress, signal, language, sourceSize);
   }
   const source: ImageWorkerInput = {
     name: file.name,
@@ -174,6 +185,7 @@ export async function splitImages(
   const request: SplitWorkerRequest = {
     type: "split",
     source,
+    sourceSize,
     slices,
     options,
     archiveName,
@@ -184,7 +196,7 @@ export async function splitImages(
   } catch (error) {
     const code = typeof error === "object" && error && "code" in error ? String((error as { code?: unknown }).code) : "";
     if (code === "OFFSCREEN_UNAVAILABLE") {
-      return runMainThreadSplit(file, slices, options, archiveName, onProgress, signal, language);
+      return runMainThreadSplit(file, slices, options, archiveName, onProgress, signal, language, sourceSize);
     }
     throw error;
   }

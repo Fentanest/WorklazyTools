@@ -23,12 +23,14 @@ import {
   DEFAULT_VERTICAL_HEIGHT_PX,
   DEFAULT_VERTICAL_OVERLAP_PX,
   MAX_GRID_LINES,
+  MAX_SPLIT_PIECES,
   MAX_VERTICAL_OVERLAP_PX,
   MIN_GRID_LINES,
   a4PortraitHeight,
   autoDetectSlices,
   createGridSlices,
   createVerticalSlices,
+  estimateVerticalSliceCount,
   slicesFromCuts,
   validateSplitSliceSize,
   type SplitRect,
@@ -45,17 +47,22 @@ interface LoadedImage {
   height: number;
 }
 
-async function measureImage(url: string): Promise<LoadedImage> {
+function loadImageElement(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("SPLIT_IMAGE_LOAD"));
     img.src = url;
   });
 }
 
-async function detectSlicesFromFile(
-  file: File,
+async function measureImage(url: string): Promise<LoadedImage> {
+  const img = await loadImageElement(url);
+  return { width: img.naturalWidth, height: img.naturalHeight };
+}
+
+async function detectSlicesFromUrl(
+  previewUrl: string,
   image: LoadedImage,
   sensitivity: number,
   minWidth: number,
@@ -65,19 +72,16 @@ async function detectSlicesFromFile(
   const scale = Math.min(1, maxSide / Math.max(image.width, image.height));
   const targetWidth = Math.max(1, Math.round(image.width * scale));
   const targetHeight = Math.max(1, Math.round(image.height * scale));
-  let bitmap: ImageBitmap | undefined;
   const canvas = document.createElement("canvas");
   try {
-    bitmap = await createImageBitmap(file, {
-      resizeWidth: targetWidth,
-      resizeHeight: targetHeight,
-      resizeQuality: "high",
-    });
+    const img = await loadImageElement(previewUrl);
     canvas.width = targetWidth;
     canvas.height = targetHeight;
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("SPLIT_DETECT_CANVAS");
-    context.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(img, 0, 0, targetWidth, targetHeight);
     const rgba = context.getImageData(0, 0, targetWidth, targetHeight).data;
     return autoDetectSlices(rgba, targetWidth, targetHeight, {
       sensitivity,
@@ -87,10 +91,27 @@ async function detectSlicesFromFile(
       sourceHeight: image.height,
     });
   } finally {
-    bitmap?.close();
     canvas.width = 1;
     canvas.height = 1;
   }
+}
+
+function parseStrictInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^-?\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function hasCrossingAutoCut(slices: SplitRect[], cuts: { x: number[]; y: number[] }): boolean {
+  if (!slices.length) return false;
+  for (const cut of cuts.x) {
+    if (slices.some((slice) => slice.x < cut && cut < slice.x + slice.width)) return true;
+  }
+  for (const cut of cuts.y) {
+    if (slices.some((slice) => slice.y < cut && cut < slice.y + slice.height)) return true;
+  }
+  return false;
 }
 
 function errorCode(error: unknown): string {
@@ -134,15 +155,22 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
   const [mode, setMode] = useState<SplitMode>("auto");
   const [sensitivity, setSensitivity] = useState(50);
   const [minWidth, setMinWidth] = useState(DEFAULT_MIN_SLICE_SIZE_PX);
+  const [minWidthInput, setMinWidthInput] = useState(String(DEFAULT_MIN_SLICE_SIZE_PX));
   const [minHeight, setMinHeight] = useState(DEFAULT_MIN_SLICE_SIZE_PX);
+  const [minHeightInput, setMinHeightInput] = useState(String(DEFAULT_MIN_SLICE_SIZE_PX));
   const [detecting, setDetecting] = useState(false);
   const [autoFound, setAutoFound] = useState<boolean>();
+  const [autoSlices, setAutoSlices] = useState<SplitRect[]>([]);
+  const [autoManualCuts, setAutoManualCuts] = useState(false);
   const [detectVersion, setDetectVersion] = useState(0);
   const [rows, setRows] = useState(2);
+  const [rowsInput, setRowsInput] = useState("2");
   const [columns, setColumns] = useState(2);
+  const [columnsInput, setColumnsInput] = useState("2");
   const [cuts, setCuts] = useState<{ x: number[]; y: number[] }>({ x: [], y: [] });
-  const [verticalHeight, setVerticalHeight] = useState(DEFAULT_VERTICAL_HEIGHT_PX);
-  const [overlapPx, setOverlapPx] = useState(DEFAULT_VERTICAL_OVERLAP_PX);
+  const [cutDrafts, setCutDrafts] = useState<Record<string, string>>({});
+  const [verticalHeightInput, setVerticalHeightInput] = useState(String(DEFAULT_VERTICAL_HEIGHT_PX));
+  const [overlapInput, setOverlapInput] = useState(String(DEFAULT_VERTICAL_OVERLAP_PX));
   const [format, setFormat] = useState<ImageOutputFormat>("png");
   const [quality, setQuality] = useState(0.92);
   const [stripMetadata, setStripMetadata] = useState(true);
@@ -168,6 +196,11 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
     onDirty?.("split", Boolean(file) || results.length > 0);
   }, [file, results.length, onDirty]);
 
+  const clearResults = useCallback(() => {
+    setResults([]);
+    setError("");
+  }, []);
+
   const prepareIncomingFiles = useCallback(async (incoming: File[]) => {
     const candidate = filterRasterImages(incoming)[0];
     if (!candidate) return;
@@ -182,14 +215,19 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
       setImage(size);
       setPreviewUrl(url);
       setCuts({ x: [], y: [] });
+      setCutDrafts({});
+      setAutoSlices([]);
+      setAutoManualCuts(false);
       setExcluded(new Set());
       setResults([]);
       setAutoFound(undefined);
       setError("");
       setRows(2);
+      setRowsInput("2");
       setColumns(2);
-      setVerticalHeight(DEFAULT_VERTICAL_HEIGHT_PX);
-      setOverlapPx(DEFAULT_VERTICAL_OVERLAP_PX);
+      setColumnsInput("2");
+      setVerticalHeightInput(String(DEFAULT_VERTICAL_HEIGHT_PX));
+      setOverlapInput(String(DEFAULT_VERTICAL_OVERLAP_PX));
     } catch {
       if (url) URL.revokeObjectURL(url);
       setFileError(isHeicFile(candidate) ? t("image.batch.heicUnsupported", { name: candidate.name }) : copy.loadFailed);
@@ -197,20 +235,29 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
   }, [copy.loadFailed, t]);
 
   useEffect(() => {
-    if (mode !== "auto" || !file || !image) return;
+    if (mode !== "auto" || !file || !image || !previewUrl) return;
     let cancelled = false;
+    setResults([]);
     const timer = window.setTimeout(async () => {
       setDetecting(true);
       try {
-        const result = await detectSlicesFromFile(file, image, sensitivity, minWidth, minHeight);
+        const result = await detectSlicesFromUrl(previewUrl, image, sensitivity, minWidth, minHeight);
         if (cancelled) return;
         setExcluded(new Set());
+        setResults([]);
+        setCutDrafts({});
         setAutoFound(result.detected);
+        setAutoSlices(result.detected ? result.slices : []);
+        setAutoManualCuts(false);
         setCuts(result.detected ? { x: result.xCuts, y: result.yCuts } : { x: [], y: [] });
       } catch {
         if (!cancelled) {
           setAutoFound(false);
+          setAutoSlices([]);
+          setAutoManualCuts(false);
           setCuts({ x: [], y: [] });
+          setCutDrafts({});
+          setResults([]);
           setError(copy.detectFailed);
         }
       } finally {
@@ -221,39 +268,82 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [mode, file, image, sensitivity, minWidth, minHeight, detectVersion, copy.detectFailed]);
+  }, [mode, file, image, previewUrl, sensitivity, minWidth, minHeight, detectVersion, copy.detectFailed]);
 
   useEffect(() => {
     if (mode !== "grid" || !image) return;
     const grid = createGridSlices(image.width, image.height, rows, columns);
     setCuts({ x: grid.xCuts, y: grid.yCuts });
+    setCutDrafts({});
     setExcluded(new Set());
+    setResults([]);
   }, [mode, image, rows, columns]);
 
-  const gridSlices = useMemo(() => {
+  const nonVerticalSlices = useMemo(() => {
     if (!image || mode === "vertical") return [];
-    if (mode === "auto" && !autoFound && cuts.x.length === 0 && cuts.y.length === 0) return [];
-    return slicesFromCuts(image.width, image.height, cuts.x, cuts.y).slices;
-  }, [image, mode, autoFound, cuts]);
-
-  const verticalResult = useMemo(() => {
-    if (!image || mode !== "vertical") return undefined;
-    try {
-      return createVerticalSlices(image.width, image.height, verticalHeight, overlapPx);
-    } catch {
-      return null;
+    if (mode === "auto") {
+      if (!autoManualCuts) {
+        return autoFound ? autoSlices : [];
+      }
+      if (cuts.x.length === 0 && cuts.y.length === 0) return [];
     }
-  }, [image, mode, verticalHeight, overlapPx]);
+    return slicesFromCuts(image.width, image.height, cuts.x, cuts.y).slices;
+  }, [image, mode, autoFound, autoSlices, autoManualCuts, cuts]);
 
-  const verticalInvalid = mode === "vertical" && Boolean(image) && verticalResult === null;
-  const slices: SplitRect[] = mode === "vertical" ? (verticalResult?.slices ?? []) : gridSlices;
-  const lastHeight = mode === "vertical" && verticalResult ? verticalResult.lastHeight : 0;
+  const verticalState = useMemo(() => {
+    if (!image || mode !== "vertical") return undefined;
+    const pieceHeight = parseStrictInt(verticalHeightInput);
+    if (pieceHeight === null || pieceHeight < 1) {
+      return { slices: [] as SplitRect[], lastHeight: 0, error: copy.verticalHeightInvalid };
+    }
+    const overlap = parseStrictInt(overlapInput);
+    if (overlap === null || overlap < 0 || overlap > MAX_VERTICAL_OVERLAP_PX) {
+      return {
+        slices: [] as SplitRect[],
+        lastHeight: 0,
+        error: formatSplitCopy(copy.verticalOverlapRange, { max: MAX_VERTICAL_OVERLAP_PX }),
+      };
+    }
+    if (overlap >= pieceHeight) {
+      return { slices: [] as SplitRect[], lastHeight: 0, error: copy.verticalInvalid };
+    }
+    if (estimateVerticalSliceCount(image.height, pieceHeight, overlap) > MAX_SPLIT_PIECES) {
+      return {
+        slices: [] as SplitRect[],
+        lastHeight: 0,
+        error: formatSplitCopy(copy.verticalTooManyPieces, { max: MAX_SPLIT_PIECES }),
+      };
+    }
+    try {
+      const result = createVerticalSlices(image.width, image.height, pieceHeight, overlap);
+      return { slices: result.slices, lastHeight: result.lastHeight, error: "" };
+    } catch {
+      return { slices: [] as SplitRect[], lastHeight: 0, error: copy.verticalInvalid };
+    }
+  }, [
+    image,
+    mode,
+    verticalHeightInput,
+    overlapInput,
+    copy.verticalHeightInvalid,
+    copy.verticalOverlapRange,
+    copy.verticalInvalid,
+    copy.verticalTooManyPieces,
+  ]);
+
+  const verticalError = mode === "vertical" && image ? (verticalState?.error ?? "") : "";
+  const verticalInvalid = Boolean(verticalError);
+  const slices: SplitRect[] = mode === "vertical" ? (verticalState?.slices ?? []) : nonVerticalSlices;
+  const lastHeight = mode === "vertical" && verticalState ? verticalState.lastHeight : 0;
   const includedCount = slices.reduce((count, _, index) => excluded.has(index) ? count : count + 1, 0);
-  const showAutoNotFound = mode === "auto" && Boolean(image) && !detecting && autoFound === false;
+  const showAutoNotFound = mode === "auto" && Boolean(image) && !detecting && autoFound === false && !autoManualCuts;
+  const hidePreviewCutLines = mode === "auto" && !autoManualCuts && hasCrossingAutoCut(autoSlices, cuts);
 
-  const clearResults = () => {
-    setResults([]);
-    setError("");
+  const cutBounds = (axis: CutAxis, index: number, list: number[]) => {
+    const size = image ? (axis === "x" ? image.width : image.height) : 1;
+    const low = index === 0 ? 1 : list[index - 1] + 1;
+    const high = index === list.length - 1 ? size - 1 : list[index + 1] - 1;
+    return { low, high };
   };
 
   const updateCut = (axis: CutAxis, index: number, value: number) => {
@@ -269,8 +359,41 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
       if (next === list[index]) return current;
       return { ...current, [axis]: list.map((cut, itemIndex) => itemIndex === index ? next : cut) };
     });
+    if (mode === "auto") setAutoManualCuts(true);
     setExcluded(new Set());
     clearResults();
+  };
+
+  const handleCutInputChange = (axis: CutAxis, index: number, raw: string) => {
+    const key = `${axis}-${index}`;
+    setCutDrafts((current) => ({ ...current, [key]: raw }));
+    if (!image) return;
+    const parsed = parseStrictInt(raw);
+    if (parsed === null) return;
+    const { low, high } = cutBounds(axis, index, cuts[axis]);
+    if (low <= high && parsed >= low && parsed <= high) {
+      updateCut(axis, index, parsed);
+    }
+  };
+
+  const commitCutDraft = (axis: CutAxis, index: number) => {
+    const key = `${axis}-${index}`;
+    const draft = cutDrafts[key];
+    if (draft === undefined) return;
+    setCutDrafts((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+    if (!image) return;
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return;
+    const { low, high } = cutBounds(axis, index, cuts[axis]);
+    if (low <= high) {
+      updateCut(axis, index, Math.max(low, Math.min(high, Math.round(parsed))));
+    }
   };
 
   const addCut = (axis: CutAxis) => {
@@ -293,12 +416,16 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
       if (midpoint <= edges[bestIndex] || midpoint >= edges[bestIndex + 1]) return current;
       return { ...current, [axis]: [...list, midpoint].sort((a, b) => a - b) };
     });
+    setCutDrafts({});
+    if (mode === "auto") setAutoManualCuts(true);
     setExcluded(new Set());
     clearResults();
   };
 
   const removeCut = (axis: CutAxis, index: number) => {
     setCuts((current) => ({ ...current, [axis]: current[axis].filter((_, itemIndex) => itemIndex !== index) }));
+    setCutDrafts({});
+    if (mode === "auto") setAutoManualCuts(true);
     setExcluded(new Set());
     clearResults();
   };
@@ -307,6 +434,7 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
     if (!image) return;
     event.preventDefault();
     event.stopPropagation();
+    setCutDrafts({});
     const move = (moveEvent: PointerEvent) => {
       const rect = previewRef.current?.getBoundingClientRect();
       if (!rect || rect.width < 1 || rect.height < 1) return;
@@ -337,15 +465,19 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
     }
     if (next === undefined) return;
     event.preventDefault();
+    setCutDrafts({});
     updateCut(axis, index, next);
   };
 
   const switchMode = (nextMode: SplitMode) => {
     setMode(nextMode);
+    setCutDrafts({});
     setExcluded(new Set());
     clearResults();
     if (nextMode === "auto") {
       setCuts({ x: [], y: [] });
+      setAutoSlices([]);
+      setAutoManualCuts(false);
       setAutoFound(undefined);
     }
   };
@@ -383,7 +515,7 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
     try {
       const baseName = (file.name.replace(/\.[^.]+$/, "") || "image").replace(/[\\/:*?"<>|]+/g, "-");
       const options: SplitEncodeOptions = { format, quality, stripMetadata, tier, baseName };
-      const result = await splitImages(file, selected, options, `${baseName}-split.zip`, progress.update, controller.signal, language);
+      const result = await splitImages(file, selected, options, `${baseName}-split.zip`, progress.update, controller.signal, language, image);
       if (controller.signal.aborted) return;
       triggerDownload(result.buffer, result.fileName, result.mimeType);
       setResults(result.images ?? []);
@@ -454,34 +586,199 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
     {mode === "auto" && <div className="image-settings-grid mt-3 grid grid-cols-2 gap-2.5 max-[620px]:grid-cols-1" data-testid="split-auto-settings">
       <UtilityField>
         <span>{copy.sensitivity} <b className="tabular-nums text-sky-700 dark:text-sky-300">{sensitivity}</b></span>
-        <input className="h-10 w-full [accent-color:var(--color-sky-700)]" data-testid="split-sensitivity" type="range" min={1} max={100} step={1} value={sensitivity} disabled={progress.status === "running"} onChange={(event) => setSensitivity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))} />
+        <input className="h-10 w-full [accent-color:var(--color-sky-700)]" data-testid="split-sensitivity" type="range" min={1} max={100} step={1} value={sensitivity} disabled={progress.status === "running"} onChange={(event) => { setSensitivity(Math.max(1, Math.min(100, Number(event.target.value) || 1))); clearResults(); }} />
       </UtilityField>
       <div className="grid grid-cols-2 gap-2.5">
-        <UtilityField><span>{copy.minWidth}</span><UtilityInput data-testid="split-min-width" type="number" min={1} value={minWidth} disabled={progress.status === "running"} onChange={(event) => setMinWidth(Math.max(1, Math.round(Number(event.target.value) || 1)))} /></UtilityField>
-        <UtilityField><span>{copy.minHeight}</span><UtilityInput data-testid="split-min-height" type="number" min={1} value={minHeight} disabled={progress.status === "running"} onChange={(event) => setMinHeight(Math.max(1, Math.round(Number(event.target.value) || 1)))} /></UtilityField>
+        <UtilityField>
+          <span>{copy.minWidth}</span>
+          <UtilityInput
+            data-testid="split-min-width"
+            type="number"
+            min={1}
+            value={minWidthInput}
+            disabled={progress.status === "running"}
+            onChange={(event) => {
+              const raw = event.target.value;
+              setMinWidthInput(raw);
+              const parsed = parseStrictInt(raw);
+              if (parsed !== null && parsed >= 1) {
+                setMinWidth(parsed);
+                clearResults();
+              }
+            }}
+            onBlur={() => {
+              const trimmed = minWidthInput.trim();
+              if (!trimmed) {
+                setMinWidthInput(String(minWidth));
+                return;
+              }
+              const parsed = Number(trimmed);
+              const next = Number.isFinite(parsed) ? Math.max(1, Math.round(parsed)) : minWidth;
+              setMinWidth(next);
+              setMinWidthInput(String(next));
+            }}
+          />
+        </UtilityField>
+        <UtilityField>
+          <span>{copy.minHeight}</span>
+          <UtilityInput
+            data-testid="split-min-height"
+            type="number"
+            min={1}
+            value={minHeightInput}
+            disabled={progress.status === "running"}
+            onChange={(event) => {
+              const raw = event.target.value;
+              setMinHeightInput(raw);
+              const parsed = parseStrictInt(raw);
+              if (parsed !== null && parsed >= 1) {
+                setMinHeight(parsed);
+                clearResults();
+              }
+            }}
+            onBlur={() => {
+              const trimmed = minHeightInput.trim();
+              if (!trimmed) {
+                setMinHeightInput(String(minHeight));
+                return;
+              }
+              const parsed = Number(trimmed);
+              const next = Number.isFinite(parsed) ? Math.max(1, Math.round(parsed)) : minHeight;
+              setMinHeight(next);
+              setMinHeightInput(String(next));
+            }}
+          />
+        </UtilityField>
       </div>
       <div className="col-span-full flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="min-h-11 rounded-xl" data-testid="split-detect" disabled={!file || detecting || progress.status === "running"} onClick={() => setDetectVersion((value) => value + 1)}><Scissors size={16} /> {copy.detectAgain}</Button>
+        <Button type="button" variant="outline" className="min-h-11 rounded-xl" data-testid="split-detect" disabled={!file || detecting || progress.status === "running"} onClick={() => { clearResults(); setDetectVersion((value) => value + 1); }}><Scissors size={16} /> {copy.detectAgain}</Button>
         {detecting && <span className="text-xs text-muted-foreground" role="status">{copy.detecting}</span>}
       </div>
     </div>}
 
     {mode === "grid" && <div className="image-settings-grid mt-3 grid grid-cols-2 gap-2.5 max-[620px]:grid-cols-1" data-testid="split-grid-settings">
-      <UtilityField><span>{copy.rows}</span><UtilityInput data-testid="split-rows" type="number" min={MIN_GRID_LINES} max={MAX_GRID_LINES} value={rows} disabled={progress.status === "running"} onChange={(event) => setRows(Math.max(MIN_GRID_LINES, Math.min(MAX_GRID_LINES, Math.round(Number(event.target.value) || MIN_GRID_LINES))))} /></UtilityField>
-      <UtilityField><span>{copy.columns}</span><UtilityInput data-testid="split-columns" type="number" min={MIN_GRID_LINES} max={MAX_GRID_LINES} value={columns} disabled={progress.status === "running"} onChange={(event) => setColumns(Math.max(MIN_GRID_LINES, Math.min(MAX_GRID_LINES, Math.round(Number(event.target.value) || MIN_GRID_LINES))))} /></UtilityField>
+      <UtilityField>
+        <span>{copy.rows}</span>
+        <UtilityInput
+          data-testid="split-rows"
+          type="number"
+          min={MIN_GRID_LINES}
+          max={MAX_GRID_LINES}
+          value={rowsInput}
+          disabled={progress.status === "running"}
+          onChange={(event) => {
+            const raw = event.target.value;
+            setRowsInput(raw);
+            const parsed = parseStrictInt(raw);
+            if (parsed !== null && parsed >= MIN_GRID_LINES && parsed <= MAX_GRID_LINES) {
+              setRows(parsed);
+              clearResults();
+            }
+          }}
+          onBlur={() => {
+            const trimmed = rowsInput.trim();
+            if (!trimmed) {
+              setRowsInput(String(rows));
+              return;
+            }
+            const parsed = Number(trimmed);
+            const next = Number.isFinite(parsed)
+              ? Math.max(MIN_GRID_LINES, Math.min(MAX_GRID_LINES, Math.round(parsed)))
+              : rows;
+            if (next !== rows) clearResults();
+            setRows(next);
+            setRowsInput(String(next));
+          }}
+        />
+      </UtilityField>
+      <UtilityField>
+        <span>{copy.columns}</span>
+        <UtilityInput
+          data-testid="split-columns"
+          type="number"
+          min={MIN_GRID_LINES}
+          max={MAX_GRID_LINES}
+          value={columnsInput}
+          disabled={progress.status === "running"}
+          onChange={(event) => {
+            const raw = event.target.value;
+            setColumnsInput(raw);
+            const parsed = parseStrictInt(raw);
+            if (parsed !== null && parsed >= MIN_GRID_LINES && parsed <= MAX_GRID_LINES) {
+              setColumns(parsed);
+              clearResults();
+            }
+          }}
+          onBlur={() => {
+            const trimmed = columnsInput.trim();
+            if (!trimmed) {
+              setColumnsInput(String(columns));
+              return;
+            }
+            const parsed = Number(trimmed);
+            const next = Number.isFinite(parsed)
+              ? Math.max(MIN_GRID_LINES, Math.min(MAX_GRID_LINES, Math.round(parsed)))
+              : columns;
+            if (next !== columns) clearResults();
+            setColumns(next);
+            setColumnsInput(String(next));
+          }}
+        />
+      </UtilityField>
     </div>}
 
     {mode === "vertical" && <div className="mt-3 grid gap-2.5" data-testid="split-vertical-settings">
       <div className="image-settings-grid grid grid-cols-2 gap-2.5 max-[620px]:grid-cols-1">
-        <UtilityField><span>{copy.height}</span><UtilityInput data-testid="split-height" type="number" min={1} value={verticalHeight} disabled={progress.status === "running"} onChange={(event) => { setVerticalHeight(Math.max(1, Math.round(Number(event.target.value) || 1))); setExcluded(new Set()); clearResults(); }} /></UtilityField>
-        <UtilityField><span>{copy.overlap}</span><UtilityInput data-testid="split-overlap" type="number" min={0} max={MAX_VERTICAL_OVERLAP_PX} value={overlapPx} disabled={progress.status === "running"} onChange={(event) => { setOverlapPx(Math.max(0, Math.min(MAX_VERTICAL_OVERLAP_PX, Math.round(Number(event.target.value) || 0)))); setExcluded(new Set()); clearResults(); }} /></UtilityField>
+        <UtilityField>
+          <span>{copy.height}</span>
+          <UtilityInput
+            data-testid="split-height"
+            type="number"
+            min={1}
+            value={verticalHeightInput}
+            disabled={progress.status === "running"}
+            onChange={(event) => {
+              setVerticalHeightInput(event.target.value);
+              setExcluded(new Set());
+              clearResults();
+            }}
+          />
+        </UtilityField>
+        <UtilityField>
+          <span>{copy.overlap}</span>
+          <UtilityInput
+            data-testid="split-overlap"
+            type="number"
+            min={0}
+            max={MAX_VERTICAL_OVERLAP_PX}
+            value={overlapInput}
+            disabled={progress.status === "running"}
+            onChange={(event) => {
+              setOverlapInput(event.target.value);
+              setExcluded(new Set());
+              clearResults();
+            }}
+          />
+        </UtilityField>
       </div>
       <p className="m-0 text-xs leading-relaxed text-muted-foreground" data-testid="split-overlap-help">{copy.overlapHelp}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" className="min-h-11 rounded-xl" data-testid="split-a4" disabled={!image || progress.status === "running"} onClick={() => { if (!image) return; setVerticalHeight(a4PortraitHeight(image.width)); setExcluded(new Set()); clearResults(); }}>{copy.a4Preset}</Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 rounded-xl"
+          data-testid="split-a4"
+          disabled={!image || progress.status === "running"}
+          onClick={() => {
+            if (!image) return;
+            setVerticalHeightInput(String(a4PortraitHeight(image.width)));
+            setExcluded(new Set());
+            clearResults();
+          }}
+        >{copy.a4Preset}</Button>
         <span className="text-xs text-muted-foreground">{copy.lastHeightLabel}: <strong className="text-foreground tabular-nums" data-testid="split-last-height">{formatSplitCopy(copy.lastHeightValue, { px: lastHeight })}</strong></span>
       </div>
-      {verticalInvalid && <UtilityNotice kind="error" role="alert" data-testid="split-vertical-invalid">{copy.verticalInvalid}</UtilityNotice>}
+      {verticalInvalid && <UtilityNotice kind="error" role="alert" data-testid="split-vertical-invalid">{verticalError}</UtilityNotice>}
     </div>}
 
     {showAutoNotFound && <UtilityNotice kind="warning" role="status" className="mt-3" data-testid="split-auto-not-found">{copy.autoNotFound}</UtilityNotice>}
@@ -495,29 +792,39 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
           return <div className="grid gap-1.5" key={axis}>
             <span className="text-xs font-bold text-muted-foreground">{axis === "x" ? copy.xCutsLabel : copy.yCutsLabel}</span>
             <div className="flex flex-wrap items-center gap-1.5">
-              {list.map((cut, index) => <div className="flex items-center gap-1" key={`${axis}-${index}`}>
-                <UtilityInput
-                  data-testid={`split-cut-${axis}-input-${index}`}
-                  className="h-10 w-[92px] tabular-nums"
-                  type="number"
-                  min={1}
-                  max={Math.max(1, size - 1)}
-                  value={cut}
-                  disabled={progress.status === "running"}
-                  onChange={(event) => updateCut(axis, index, Number(event.target.value))}
-                  aria-label={formatSplitCopy(copy.cutPositionLabel, { n: index + 1 })}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-10 rounded-xl"
-                  data-testid={`split-cut-${axis}-remove-${index}`}
-                  aria-label={formatSplitCopy(copy.removeCut, { n: index + 1 })}
-                  disabled={progress.status === "running"}
-                  onClick={() => removeCut(axis, index)}
-                ><Trash2 size={15} /></Button>
-              </div>)}
+              {list.map((cut, index) => {
+                const draftKey = `${axis}-${index}`;
+                return <div className="flex items-center gap-1" key={draftKey}>
+                  <UtilityInput
+                    data-testid={`split-cut-${axis}-input-${index}`}
+                    className="h-10 w-[92px] tabular-nums"
+                    type="number"
+                    min={1}
+                    max={Math.max(1, size - 1)}
+                    value={cutDrafts[draftKey] ?? String(cut)}
+                    disabled={progress.status === "running"}
+                    onChange={(event) => handleCutInputChange(axis, index, event.target.value)}
+                    onBlur={() => commitCutDraft(axis, index)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        commitCutDraft(axis, index);
+                      }
+                    }}
+                    aria-label={formatSplitCopy(copy.cutPositionLabel, { n: index + 1 })}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-10 rounded-xl"
+                    data-testid={`split-cut-${axis}-remove-${index}`}
+                    aria-label={formatSplitCopy(copy.removeCut, { n: index + 1 })}
+                    disabled={progress.status === "running"}
+                    onClick={() => removeCut(axis, index)}
+                  ><Trash2 size={15} /></Button>
+                </div>;
+              })}
               <Button type="button" variant="outline" className="min-h-10 rounded-xl" data-testid={`split-add-${axis}-cut`} disabled={!image || progress.status === "running"} onClick={() => addCut(axis)}><Plus size={15} /> {axis === "x" ? copy.addXCut : copy.addYCut}</Button>
             </div>
           </div>;
@@ -560,7 +867,7 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
               {isExcluded && <span className="pointer-events-none rounded bg-slate-900/70 px-1.5 py-0.5 text-[10px] leading-none text-white">{copy.pieceExcluded}</span>}
             </button>;
           })}
-          {mode !== "vertical" && (["x", "y"] as const).flatMap((axis) => cuts[axis].map((cut, index) => {
+          {mode !== "vertical" && !hidePreviewCutLines && (["x", "y"] as const).flatMap((axis) => cuts[axis].map((cut, index) => {
             const size = axis === "x" ? image.width : image.height;
             const low = index === 0 ? 1 : cuts[axis][index - 1] + 1;
             const high = index === cuts[axis].length - 1 ? size - 1 : cuts[axis][index + 1] - 1;
@@ -624,6 +931,7 @@ export function ImageSplitPanel({ progress, controllerRef, active = true, onDirt
       </ul>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button type="button" className="min-h-11 rounded-xl bg-sky-700 text-white hover:bg-sky-800" data-testid="image-split-send-pdf" disabled={progress.status === "running" || results.length > 50} onClick={sendToPdf}><FileText size={17} /> {copy.sendToPdf}</Button>
+        {results.length > 50 && <span className="text-xs text-muted-foreground" data-testid="image-split-send-pdf-limit">{copy.sendToPdfLimit}</span>}
         {sender.reason && <span className="text-xs text-red-700 dark:text-red-300" role="status">{copy.sendFailed}</span>}
       </div>
     </section>}

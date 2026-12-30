@@ -28,6 +28,7 @@ export interface SplitWorkerResult {
 export type SplitWorkerRequest = {
   type: "split";
   source: ImageWorkerInput;
+  sourceSize?: { width: number; height: number };
   slices: SplitRect[];
   options: SplitEncodeOptions;
   archiveName: string;

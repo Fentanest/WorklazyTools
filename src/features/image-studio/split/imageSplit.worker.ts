@@ -1,10 +1,17 @@
 /// <reference lib="webworker" />
 
-import { extractJpegExifSegment, injectJpegExifSegment } from "../../image-privacy/metadataStripper.ts";
+import { extractJpegExifSegment, injectJpegExifSegment, readImageOrientation } from "../../image-privacy/metadataStripper.ts";
 import { createResultDownload } from "../../../utils/resultDownload.ts";
 import { validateSplitSliceSize } from "./autoDetectSlices.ts";
+import {
+  createUnorientedSourceBlob,
+  decodeOrientedSliceBitmap,
+  drawOrientedSliceToContext,
+  normalizeExifOrientation,
+  resolveRawImageDimensions,
+} from "./exifOrientation.ts";
 import { formatSplitCopy, splitCopy } from "./imageSplitCopy.ts";
-import type { SplitEncodeOptions, SplitOutputFile, SplitWorkerRequest, SplitWorkerResponse } from "./imageSplitTypes.ts";
+import type { SplitOutputFile, SplitWorkerRequest, SplitWorkerResponse } from "./imageSplitTypes.ts";
 import type { ImageOutputFormat } from "../types.ts";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -39,7 +46,7 @@ function ensureOffscreenSupport() {
 
 async function splitImageInWorker(request: SplitWorkerRequest) {
   const copy = splitCopy(language);
-  const { source, slices, options, archiveName } = request;
+  const { source, sourceSize, slices, options, archiveName } = request;
   if (!slices.length) throw codedError("SPLIT_NO_SLICES", copy.noSlices);
   for (const slice of slices) {
     const violation = validateSplitSliceSize(slice.width, slice.height, options.tier);
@@ -47,9 +54,15 @@ async function splitImageInWorker(request: SplitWorkerRequest) {
       throw codedError("SPLIT_SLICE_TOO_LARGE", formatSplitCopy(copy.sliceTooLarge, { max: violation.maxEdge }));
     }
   }
-  const sourceBlob = new Blob([source.buffer], { type: source.mimeType || "application/octet-stream" });
   const sourceIsJpeg = source.mimeType === "image/jpeg" || /\.jpe?g$/i.test(source.name);
   const sourceExif = !options.stripMetadata && sourceIsJpeg ? extractJpegExifSegment(source.buffer) : undefined;
+  const orientation = normalizeExifOrientation(readImageOrientation(source.buffer));
+  const cropSourceBlob = orientation === 1
+    ? new Blob([source.buffer], { type: source.mimeType || "application/octet-stream" })
+    : createUnorientedSourceBlob(source.buffer, source.mimeType);
+  const rawSize = orientation === 1
+    ? undefined
+    : await resolveRawImageDimensions(source.buffer, cropSourceBlob, orientation, sourceSize);
   const files: SplitOutputFile[] = [];
 
   for (let index = 0; index < slices.length; index += 1) {
@@ -57,17 +70,11 @@ async function splitImageInWorker(request: SplitWorkerRequest) {
     let bitmap: ImageBitmap | undefined;
     let canvas: OffscreenCanvas | undefined;
     try {
-      bitmap = await createImageBitmap(sourceBlob, slice.x, slice.y, slice.width, slice.height);
+      bitmap = await decodeOrientedSliceBitmap(cropSourceBlob, slice, orientation, rawSize);
       canvas = new OffscreenCanvas(slice.width, slice.height);
       const context = canvas.getContext("2d", { alpha: true });
       if (!context) throw codedError("SPLIT_CANVAS_ERROR", copy.canvasError);
-      if (options.format === "jpeg") {
-        context.fillStyle = "#ffffff";
-        context.fillRect(0, 0, slice.width, slice.height);
-      }
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
-      context.drawImage(bitmap, 0, 0);
+      drawOrientedSliceToContext(context, bitmap, slice, orientation, options.format === "jpeg");
       let blob = await canvas.convertToBlob({ type: `image/${options.format}`, quality: options.quality });
       const actualFormat = formatFromMime(blob.type, options.format);
       if (!options.stripMetadata && actualFormat === "jpeg" && sourceExif) {
