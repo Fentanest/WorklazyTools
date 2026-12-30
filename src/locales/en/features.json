@@ -5132,7 +5132,7 @@
       "manualSection": "Manual check items",
       "manualSectionDesc": "These items are not included in automatic checks. Please review them before sending.",
       "manualCheckbox": "Checked manually",
-      "infoOnly": "Reference only — not counted in the send gate.",
+      "infoOnly": "Reference only — not included in automatic checks.",
       "ignoredBadge": "Ignored as intended citation",
       "ignore": "Ignore as intended citation",
       "undo": "Undo",
