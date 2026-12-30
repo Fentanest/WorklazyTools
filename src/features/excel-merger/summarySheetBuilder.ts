@@ -166,6 +166,10 @@ export function buildSummaryWorksheet(
     group.rowIndexes.push(row.rowNumber);
   }
 
+  workbook.worksheets.forEach((existing) => {
+    const target = existing as unknown as { orderNo: number };
+    target.orderNo = (target.orderNo ?? 0) + 1;
+  });
   const worksheet = workbook.addWorksheet(options.summarySheetName);
   (worksheet as unknown as { orderNo: number }).orderNo = 0;
 

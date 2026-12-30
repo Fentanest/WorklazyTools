@@ -29,7 +29,7 @@ Sub MergeWorkbooksInFolder()
     Set targetSheet = targetBook.Worksheets(1)
     targetSheet.Name = "Merged"
 
-    extraColumns = IIf(ADD_SOURCE_COLUMN, 1, 0)
+    extraColumns = IIf(ADD_SOURCE_COLUMN, 2, 0)
     nextRow = 1
     fileName = Dir(folderPath & Application.PathSeparator & "*.xls*")
 

@@ -117,6 +117,9 @@ test("summary sheet is first, writes SUMIFS formulas without a leading equals, a
 
   assert.equal(built.textNumericExcludedCount, 1);
   assert.equal(workbook.worksheets[0].name, "요약");
+  const orderNos = workbook.worksheets.map((sheet) => (sheet as unknown as { orderNo: number }).orderNo);
+  assert.equal(orderNos[0], 0);
+  assert.equal(new Set(orderNos).size, orderNos.length);
   assert.equal(built.worksheet.getCell(1, 1).text, "구분");
   assert.equal(built.worksheet.getCell(1, 2).text, "금액 합계");
   assert.equal(built.worksheet.getCell(1, 3).text, "금액 건수");
@@ -164,4 +167,5 @@ test("summary sheet writes plain numbers when formula mode is disabled", () => {
 test("static VBA snippet exposes the editable constants for header rows and source columns", () => {
   assert.ok(VBA_SNIPPET.includes("Const HEADER_ROWS As Long = 1"));
   assert.ok(VBA_SNIPPET.includes("Const ADD_SOURCE_COLUMN As Boolean = False"));
+  assert.ok(VBA_SNIPPET.includes("extraColumns = IIf(ADD_SOURCE_COLUMN, 2, 0)"));
 });
