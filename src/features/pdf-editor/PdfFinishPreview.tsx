@@ -15,7 +15,7 @@ export interface FinishPreviewBottomMask {
   value: number;
 }
 
-export function FinishPreview({ file, pageIndex, language, form, startNumber, startPage, excludeCover, pageCount, copy, lifecycleSignal, onRenderingChange, watermark, stamp, locked, bottomMask, testId = "pdf-finish-preview" }: {
+export function FinishPreview({ file, pageIndex, language, form, startNumber, startPage, excludeCover, pageCount, copy, lifecycleSignal, onRenderingChange, onStatusChange, watermark, stamp, locked, bottomMask, testId = "pdf-finish-preview" }: {
   file: File;
   pageIndex: number;
   language: AppLanguage;
@@ -27,6 +27,7 @@ export function FinishPreview({ file, pageIndex, language, form, startNumber, st
   copy: FinishCopy;
   lifecycleSignal?: AbortSignal;
   onRenderingChange: (rendering: boolean, owner: object) => void;
+  onStatusChange?: (status: "rendering" | "ready" | "failed") => void;
   watermark?: Omit<PdfWatermarkSettings, "region">;
   stamp?: { image: File; placement: NormalizedStamp; onCommit: (placement: NormalizedStamp) => void };
   locked: boolean;
@@ -34,9 +35,26 @@ export function FinishPreview({ file, pageIndex, language, form, startNumber, st
   testId?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [rendering, setRendering] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [dimensions, setDimensions] = useState<{ width: number; height: number; sourceWidth: number; sourceHeight: number } | null>(null);
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
+  const [settled, setSettled] = useState<{
+    file: File;
+    pageIndex: number;
+    language: AppLanguage;
+    lifecycleSignal?: AbortSignal;
+    status: "ready" | "failed";
+    dimensions: { width: number; height: number; sourceWidth: number; sourceHeight: number } | null;
+  } | null>(null);
+  const isSettledForCurrent =
+    settled !== null
+    && settled.file === file
+    && settled.pageIndex === pageIndex
+    && settled.language === language
+    && settled.lifecycleSignal === lifecycleSignal;
+  const status: "rendering" | "ready" | "failed" = isSettledForCurrent ? settled.status : "rendering";
+  const rendering = status === "rendering";
+  const failed = status === "failed";
+  const dimensions = isSettledForCurrent ? settled.dimensions : null;
   const [imageUrl, setImageUrl] = useState("");
   const [imageDimensions, setImageDimensions] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
@@ -47,26 +65,24 @@ export function FinishPreview({ file, pageIndex, language, form, startNumber, st
     const cancelFromLifecycle = () => controller.abort();
     lifecycleSignal?.addEventListener("abort", cancelFromLifecycle, { once: true });
     if (lifecycleSignal?.aborted) controller.abort();
-    setRendering(true);
     onRenderingChange(true, owner);
-    setFailed(false);
-    setDimensions(null);
+    onStatusChangeRef.current?.("rendering");
     void renderPdfThumbnail(file, pageIndex, canvas, 520, language, controller.signal)
       .then((nextDimensions) => {
         canvas.style.width = "100%";
         canvas.style.height = "auto";
         if (!controller.signal.aborted) {
-          setDimensions(nextDimensions);
-          setRendering(false);
+          setSettled({ file, pageIndex, language, lifecycleSignal, status: "ready", dimensions: nextDimensions });
           onRenderingChange(false, owner);
+          onStatusChangeRef.current?.("ready");
         }
       })
       .catch((reason) => {
         if (!(reason instanceof DOMException && reason.name === "AbortError")) {
           if (!controller.signal.aborted) {
-            setFailed(true);
-            setRendering(false);
+            setSettled({ file, pageIndex, language, lifecycleSignal, status: "failed", dimensions: null });
             onRenderingChange(false, owner);
+            onStatusChangeRef.current?.("failed");
           }
         }
       });
@@ -76,6 +92,9 @@ export function FinishPreview({ file, pageIndex, language, form, startNumber, st
       onRenderingChange(false, owner);
     };
   }, [file, language, lifecycleSignal, onRenderingChange, pageIndex]);
+  useEffect(() => {
+    onStatusChange?.(status);
+  }, [onStatusChange, status]);
   useEffect(() => {
     const overlayImage = watermark?.image ?? stamp?.image;
     if (!overlayImage) {

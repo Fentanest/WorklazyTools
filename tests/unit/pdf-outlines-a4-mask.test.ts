@@ -26,10 +26,12 @@ import {
   A4_LANDSCAPE_WIDTH,
   A4_PORTRAIT_HEIGHT,
   A4_PORTRAIT_WIDTH,
+  addA4FittedPage,
   computeA4FitTransform,
   copyOrFitPage,
   isStandardA4Size,
 } from "../../src/features/pdf-editor/pdfA4Fit.ts";
+import { finalizeCompressedPdfBytes } from "../../src/features/pdf-editor/pdfCompressedFinalize.ts";
 import {
   bottomMaskPreviewPages,
   bottomMaskPdfRect,
@@ -363,4 +365,213 @@ test("bottom mask keeps the visual bottom strip across rotation and CropBox offs
     [1, 3, 5],
   ]);
   assert.deepEqual(bottomMaskSelectedTargets([2, 4, 6, 8, 10]), [2, 6, 10]);
+});
+
+async function extractPdfJsTexts(bytes: Uint8Array): Promise<string[]> {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const loadingTask = pdfjs.getDocument({ data: new Uint8Array(bytes) });
+  try {
+    const document = await loadingTask.promise;
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+    }
+    return pages;
+  } finally {
+    await loadingTask.destroy();
+  }
+}
+
+function collectNestedFormStreams(document: PDFDocument, pageIndex: number): string[] {
+  const decoded: string[] = [];
+  const seen = new Set<string>();
+  const visitResources = (resources: PDFDict | undefined) => {
+    const xObjects = resources?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+    if (!xObjects) return;
+    for (const [, reference] of xObjects.entries()) {
+      const key = reference.toString();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const stream = document.context.lookup(reference);
+      if (!(stream instanceof PDFRawStream)) continue;
+      if (stream.dict.get(PDFName.of("Subtype")) !== PDFName.of("Form")) continue;
+      decoded.push(Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1"));
+      const childResources = document.context.lookup(stream.dict.get(PDFName.of("Resources")));
+      if (childResources instanceof PDFDict) visitResources(childResources);
+    }
+  };
+  visitResources(document.getPage(pageIndex).node.Resources());
+  return decoded;
+}
+
+test("A4 fitting bakes AcroForm text, checked checkboxes, visible annotation appearances, and Contents-less form pages without mutating source", async () => {
+  const source = await PDFDocument.create({ updateMetadata: false });
+  const font = await source.embedFont(StandardFonts.Helvetica);
+
+  const pageWithBody = source.addPage([612, 792]);
+  pageWithBody.drawText("LETTER-FORM-HEADER", { x: 48, y: 740, size: 16, font });
+
+  const form = source.getForm();
+  const textField = form.createTextField("applicant.name");
+  textField.addToPage(pageWithBody, { x: 48, y: 660, width: 220, height: 28, borderWidth: 0 });
+  textField.setText("FILLED-VALUE-KIM");
+
+  const checkBox = form.createCheckBox("applicant.confirmed");
+  checkBox.addToPage(pageWithBody, { x: 48, y: 600, width: 24, height: 24, borderWidth: 0 });
+  checkBox.check();
+
+  const stampAppearance = source.context.flateStream(
+    "q 0.85 0.1 0.1 rg 0 0 160 44 re f 1 1 1 rg BT /F1 12 Tf 12 16 Td (STAMP-AP-VISIBLE) Tj ET Q",
+    {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: [0, 0, 160, 44],
+      Matrix: [1, 0, 0, 1, 0, 0],
+      Resources: { Font: { F1: font.ref } },
+    },
+  );
+  const stampAppearanceRef = source.context.register(stampAppearance);
+  const stampAnnot = source.context.obj({
+    Type: "Annot",
+    Subtype: "Stamp",
+    Rect: [300, 600, 460, 644],
+    F: 4,
+    AP: { N: stampAppearanceRef },
+  });
+
+  const hiddenAppearance = source.context.flateStream(
+    "BT /F1 12 Tf 0 0 Td (HIDDEN-ANNOT-IGNORED) Tj ET",
+    {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: [0, 0, 120, 24],
+      Resources: { Font: { F1: font.ref } },
+    },
+  );
+  const hiddenAnnot = source.context.obj({
+    Type: "Annot",
+    Subtype: "FreeText",
+    Rect: [300, 520, 420, 544],
+    F: 2,
+    AP: { N: source.context.register(hiddenAppearance) },
+  });
+
+  const page0Annots = pageWithBody.node.lookup(PDFName.of("Annots"), PDFArray);
+  page0Annots.push(source.context.register(stampAnnot));
+  page0Annots.push(source.context.register(hiddenAnnot));
+
+  const formOnlyPage = source.addPage([612, 792]);
+  assert.equal(formOnlyPage.node.normalizedEntries().Contents, undefined);
+  const formOnlyText = form.createTextField("formOnly.value");
+  formOnlyText.addToPage(formOnlyPage, { x: 48, y: 680, width: 240, height: 28, borderWidth: 0 });
+  formOnlyText.setText("FORM-ONLY-PAGE-KEEP");
+  const formOnlyCheck = form.createCheckBox("formOnly.check");
+  formOnlyCheck.addToPage(formOnlyPage, { x: 48, y: 620, width: 24, height: 24, borderWidth: 0 });
+  formOnlyCheck.check();
+
+  const output = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(output, source, { sourceId: "src", pageIndex: 0, rotation: 0 }, { enabled: true });
+  await addA4FittedPage(output, formOnlyPage, 0, "keep-landscape");
+
+  assert.ok(source.catalog.get(PDFName.of("AcroForm")), "source AcroForm must stay untouched");
+  assert.equal(formOnlyPage.node.normalizedEntries().Contents, undefined, "source form-only page must stay unmutated");
+
+  const outputBytes = await output.save();
+  const loaded = await PDFDocument.load(outputBytes, { updateMetadata: false });
+  assert.equal(loaded.getPageCount(), 2);
+  for (const page of loaded.getPages()) {
+    approx(page.getWidth(), A4_PORTRAIT_WIDTH);
+    approx(page.getHeight(), A4_PORTRAIT_HEIGHT);
+  }
+
+  const page0Streams = collectNestedFormStreams(loaded, 0);
+  assert.ok(page0Streams.length >= 4, `expected embedded page + text + checkbox + stamp XObjects, got ${page0Streams.length}`);
+  assert.ok(page0Streams.some((stream) => stream.includes("STAMP-AP-VISIBLE")), "visible annotation appearance stream must be baked");
+  assert.ok(page0Streams.some((stream) => /\bc\b|\bl\b|\bf\b/.test(stream) && !stream.includes("STAMP-AP-VISIBLE") && !stream.includes("LETTER-FORM-HEADER")), "checked checkbox vector appearance must be baked");
+
+  const page1Streams = collectNestedFormStreams(loaded, 1);
+  assert.ok(page1Streams.length >= 3, "Contents-less form-only page must embed baked widget appearances");
+
+  const extractedTexts = await extractPdfJsTexts(outputBytes);
+  assert.match(extractedTexts[0], /LETTER-FORM-HEADER/);
+  assert.match(extractedTexts[0], /FILLED-VALUE-KIM/);
+  assert.match(extractedTexts[0], /STAMP-AP-VISIBLE/);
+  assert.doesNotMatch(extractedTexts[0], /HIDDEN-ANNOT-IGNORED/);
+  assert.match(extractedTexts[1], /FORM-ONLY-PAGE-KEEP/);
+
+  const reloadedStaleSource = await PDFDocument.load(
+    await source.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const outputFromReloaded = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(outputFromReloaded, reloadedStaleSource, { sourceId: "reloaded", pageIndex: 0, rotation: 0 }, { enabled: true });
+  await copyOrFitPage(outputFromReloaded, reloadedStaleSource, { sourceId: "reloaded", pageIndex: 1, rotation: 0 }, { enabled: true });
+  const reloadedTexts = await extractPdfJsTexts(await outputFromReloaded.save());
+  assert.match(reloadedTexts[0], /FILLED-VALUE-KIM/);
+  assert.match(reloadedTexts[0], /STAMP-AP-VISIBLE/);
+  assert.match(reloadedTexts[1], /FORM-ONLY-PAGE-KEEP/);
+});
+
+test("compressed PDF post-processing applies A4 fitting, Korean UTF-16BE Outlines, and /UseOutlines", async () => {
+  const rawCompressed = await PDFDocument.create({ updateMetadata: false });
+  const font = await rawCompressed.embedFont(StandardFonts.Helvetica);
+  const p0 = rawCompressed.addPage([688.5, 891]);
+  p0.drawText("IMG-PAGE-1", { x: 40, y: 800, size: 24, font });
+  const p1 = rawCompressed.addPage([688.5, 891]);
+  p1.drawText("IMG-PAGE-2", { x: 40, y: 800, size: 24, font });
+  const p2 = rawCompressed.addPage([891, 688.5]);
+  p2.drawText("IMG-PAGE-3-LANDSCAPE", { x: 40, y: 600, size: 24, font });
+
+  const finalizedBytes = await finalizeCompressedPdfBytes({
+    buffer: await rawCompressed.save(),
+    pages: [
+      { sourceId: "src-a", pageIndex: 0, rotation: 0 },
+      { sourceId: "src-b", pageIndex: 1, rotation: 0 },
+      { sourceId: "src-b", pageIndex: 2, rotation: 0 },
+    ],
+    sources: [
+      { id: "src-a", name: "01_갑제1호증.pdf" },
+      { id: "src-b", name: "02_별첨_도면.pdf" },
+    ],
+    options: {
+      a4Fit: { enabled: true, landscapeMode: "keep-landscape" },
+      outlines: {
+        enabled: true,
+        pageMode: true,
+        titles: { "src-a": "01_갑제1호증_압축맞춤" },
+      },
+      pageNumbers: true,
+    },
+  });
+
+  const finalized = await PDFDocument.load(finalizedBytes, { updateMetadata: false });
+  assert.equal(finalized.getPageCount(), 3);
+  approx(finalized.getPage(0).getWidth(), A4_PORTRAIT_WIDTH);
+  approx(finalized.getPage(0).getHeight(), A4_PORTRAIT_HEIGHT);
+  approx(finalized.getPage(1).getWidth(), A4_PORTRAIT_WIDTH);
+  approx(finalized.getPage(1).getHeight(), A4_PORTRAIT_HEIGHT);
+  approx(finalized.getPage(2).getWidth(), A4_LANDSCAPE_WIDTH);
+  approx(finalized.getPage(2).getHeight(), A4_LANDSCAPE_HEIGHT);
+
+  assert.equal(finalized.catalog.get(PDFName.of("PageMode"))?.toString(), "/UseOutlines");
+  const { root, items } = outlineItems(finalized);
+  assert.equal((root.get(PDFName.of("Count")) as PDFNumber).asNumber(), 2);
+  assert.equal(items.length, 2);
+  const titles = items.map((item) => {
+    const title = item.get(PDFName.of("Title"));
+    assert.ok(title instanceof PDFHexString);
+    assert.ok(title.asString().toUpperCase().startsWith("FEFF"));
+    return title.decodeText();
+  });
+  assert.deepEqual(titles, ["01_갑제1호증_압축맞춤", "02_별첨_도면"]);
+  const firstDest = finalized.context.lookup(items[0].get(PDFName.of("Dest"))) as PDFArray;
+  const secondDest = finalized.context.lookup(items[1].get(PDFName.of("Dest"))) as PDFArray;
+  assert.equal(firstDest.get(0).toString(), finalized.getPage(0).ref.toString());
+  assert.equal(secondDest.get(0).toString(), finalized.getPage(1).ref.toString());
+
+  const texts = await extractPdfJsTexts(finalizedBytes);
+  assert.match(texts[0], /1\s*\/\s*3/);
+  assert.match(texts[2], /3\s*\/\s*3/);
 });
