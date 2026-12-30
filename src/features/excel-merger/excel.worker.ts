@@ -365,6 +365,12 @@ async function mergeFiles(
           "In merged cells of a group column, only the first row holds the value and lower merged cells are grouped as blank, matching Excel SUMIFS rules.",
         ));
       }
+      if (summary.errorGroupRowExcludedCount > 0) {
+        warnings.add(local(
+          `기준 열에 수식 오류(#N/A 등)가 있는 ${summary.errorGroupRowExcludedCount}행은 요약 집계에서 제외되었습니다`,
+          `${summary.errorGroupRowExcludedCount} row(s) with formula errors (such as #N/A) in a group column were excluded from the summary.`,
+        ));
+      }
     }
   }
 

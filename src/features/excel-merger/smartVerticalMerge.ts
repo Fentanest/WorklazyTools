@@ -76,6 +76,7 @@ export interface SmartMergeOutput {
   headers: string[];
   dataRowCount: number;
   flattenedFormulaCount: number;
+  wholeColumnFormulaCount: number;
 }
 
 interface PreparedSmartSheet {
@@ -98,6 +99,7 @@ interface SmartSheetContext {
 interface TranslatedFormula {
   formula: string;
   flatten: boolean;
+  hasWholeColumnRef: boolean;
 }
 
 const NUMERIC_TEXT_PATTERN = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?$/u;
@@ -244,6 +246,10 @@ export function cellValueToText(value: ExcelJS.CellValue): string {
     if (Array.isArray(record.richText)) {
       return (record.richText as Array<{ text?: string }>).map((part) => part.text ?? "").join("");
     }
+    if ("error" in record && typeof record.error === "string") return record.error;
+    if ("formula" in record || "sharedFormula" in record) {
+      return "result" in record ? cellValueToText(record.result as ExcelJS.CellValue) : "";
+    }
     if ("result" in record) return cellValueToText(record.result as ExcelJS.CellValue);
     if ("text" in record && typeof record.text === "string") return record.text;
     if ("error" in record) return String(record.error);
@@ -255,11 +261,19 @@ function isMergeSlaveCell(cell: ExcelJS.Cell): boolean {
   return cell.type === ExcelJS.ValueType.Merge || (cell.isMerged && cell !== cell.master);
 }
 
+function readCellPreviewText(cell: ExcelJS.Cell): string {
+  if (isMergeSlaveCell(cell)) return "";
+  if (cell.type === ExcelJS.ValueType.Formula) {
+    return cell.result === undefined ? "" : cellValueToText(cell.result as ExcelJS.CellValue);
+  }
+  return cellValueToText(cell.value);
+}
+
 export function extractHeaderLabels(worksheet: ExcelJS.Worksheet, headerRow: number, columnCount: number): string[] {
   const labels: string[] = [];
   for (let column = 1; column <= columnCount; column += 1) {
     const cell = worksheet.getCell(headerRow, column);
-    labels.push(isMergeSlaveCell(cell) ? "" : cellValueToText(cell.value).trim());
+    labels.push(readCellPreviewText(cell).trim());
   }
   return labels;
 }
@@ -272,7 +286,7 @@ export function sheetPreviewRows(worksheet: ExcelJS.Worksheet, limit = 10): stri
     const values: string[] = [];
     for (let column = 1; column <= columnCount; column += 1) {
       const cell = worksheet.getCell(row, column);
-      values.push(isMergeSlaveCell(cell) ? "" : cellValueToText(cell.value).trim());
+      values.push(readCellPreviewText(cell).trim());
     }
     rows.push(values);
   }
@@ -361,6 +375,7 @@ function translateSmartFormula(
 ): TranslatedFormula {
   const parts = formula.split(/("(?:[^"]|"")*")/g);
   let flatten = false;
+  let sawWholeColumnRef = false;
   const translated = parts.map((part, index) => {
     if (index % 2 === 1) return part;
     return part.replace(FORMULA_REFERENCE_PATTERN, (match, ...rest: unknown[]) => {
@@ -413,13 +428,14 @@ function translateSmartFormula(
         const outC1 = context1.columnMap.get(c1);
         const outC2 = context1.columnMap.get(c2);
         if (!mapped || outC1 === undefined || outC2 === undefined) { flatten = true; return match; }
+        sawWholeColumnRef = true;
         return `${outputQualifier(context1, sheet1)}${groups.k1AbsCol}${columnNumberToLetters(outC1)}:${outputQualifier(context2, sheet2)}${groups.k2AbsCol}${columnNumberToLetters(outC2)}`;
       }
       flatten = true;
       return match;
     });
   }).join("");
-  return { formula: translated, flatten };
+  return { formula: translated, flatten, hasWholeColumnRef: !flatten && sawWholeColumnRef };
 }
 
 function writeSmartCell(
@@ -429,8 +445,9 @@ function writeSmartCell(
   lookup: Map<string, SmartSheetContext>,
   warnings: Set<string>,
   localize: (ko: string, en: string) => string,
-): boolean {
+): { flattened: boolean; hasWholeColumnRef: boolean } {
   let flattened = false;
+  let hasWholeColumnRef = false;
   if (!isMergeSlaveCell(source)) {
     if (source.type === ExcelJS.ValueType.Formula) {
       if (!current.plan.retention.formulas) {
@@ -447,6 +464,7 @@ function writeSmartCell(
             warnings.add(localize("저장된 계산 결과가 없는 수식은 빈 값으로 복사될 수 있습니다.", "Formulas without a stored calculation result may be copied as blank values."));
           }
         } else {
+          hasWholeColumnRef = translated.hasWholeColumnRef;
           target.value = {
             formula: translated.formula,
             result: cloneCellValue(source.result),
@@ -470,7 +488,7 @@ function writeSmartCell(
   if (source.dataValidation && Object.keys(source.dataValidation).length) target.dataValidation = cloneData(source.dataValidation);
   if (source.note) target.note = cloneData(source.note);
   if (source.protection) target.protection = cloneData(source.protection);
-  return flattened;
+  return { flattened, hasWholeColumnRef };
 }
 
 export function mergeVerticalHeaderSheets(
@@ -545,6 +563,7 @@ export function mergeVerticalHeaderSheets(
 
   let dataRowCount = 0;
   let flattenedFormulaCount = 0;
+  let wholeColumnFormulaCount = 0;
   for (const context of contexts) {
     const { item, plan, columnMap } = context;
     if (!item.dataRowCount) continue;
@@ -560,7 +579,9 @@ export function mergeVerticalHeaderSheets(
         const sourceCell = item.sheet.worksheet.getCell(sourceRow, sourcePosition + 1);
         if (!cellHasContent(sourceCell.value) && !(plan.retention.formatting && hasCellStyle(sourceCell)) && !hasCellMetadata(sourceCell)) return;
         const targetCell = worksheet.getCell(targetRow, sourceColumnCount + index + 1);
-        if (writeSmartCell(sourceCell, targetCell, context, contextLookup, options.warnings, options.localize)) flattenedFormulaCount += 1;
+        const written = writeSmartCell(sourceCell, targetCell, context, contextLookup, options.warnings, options.localize);
+        if (written.flattened) flattenedFormulaCount += 1;
+        if (written.hasWholeColumnRef) wholeColumnFormulaCount += 1;
       });
       dataRowCount += 1;
     }
@@ -597,8 +618,14 @@ export function mergeVerticalHeaderSheets(
       `${flattenedFormulaCount} formula cell(s) were saved as calculated values because referenced columns were excluded or reordered.`,
     ));
   }
+  if (wholeColumnFormulaCount > 0) {
+    options.warnings.add(options.localize(
+      `전체 열 참조(예: B:B)가 포함된 수식 ${wholeColumnFormulaCount}칸은 병합된 전체 데이터를 기준으로 재계산됩니다`,
+      `${wholeColumnFormulaCount} formula cell(s) with whole-column references (e.g., B:B) will recalculate across the entire merged dataset.`,
+    ));
+  }
 
-  return { worksheet, schema, headers, dataRowCount, flattenedFormulaCount };
+  return { worksheet, schema, headers, dataRowCount, flattenedFormulaCount, wholeColumnFormulaCount };
 }
 
 export function outputColumnLetters(headers: readonly string[]): Record<string, string> {

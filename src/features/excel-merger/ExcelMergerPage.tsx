@@ -49,6 +49,7 @@ import { ExcelOutputProtectSection } from "./ExcelMergerProtectSection.tsx";
 import { ExcelResultSection } from "./ExcelMergerResultSection.tsx";
 import { MergerColumnChipPicker } from "./MergerColumnChipPicker.tsx";
 import { buildHeaderColumns, buildUnionSchema, selectUnionColumns, type HeaderSheetInput } from "./smartVerticalMerge.ts";
+import { pickDefaultSummaryValueColumn } from "./summarySheetBuilder.ts";
 import { VBA_SNIPPET } from "./vbaSnippet.ts";
 
 const SUPPORTED_EXTENSIONS = new Set(["xlsx", "xls", "xlsb", "xlsm", "csv"]);
@@ -1112,12 +1113,7 @@ function pickDefaultSummaryValue(
   groupName: string | undefined,
   previewValues: Map<string, string[]>,
 ): string | undefined {
-  const sourceSet = new Set(sourceHeaders);
-  const dataColumns = outputColumnNames.filter((name) => !sourceSet.has(name));
-  const numericColumn = dataColumns.find((name) => (previewValues.get(name) ?? []).some((value) => value !== "" && Number.isFinite(Number(value))));
-  if (numericColumn) return numericColumn;
-  const otherColumn = dataColumns.find((name) => name !== groupName);
-  return otherColumn ?? dataColumns[0] ?? outputColumnNames[0];
+  return pickDefaultSummaryValueColumn(outputColumnNames, sourceHeaders, groupName, previewValues);
 }
 
 function applyInspectionResult(entry: ExcelFileEntry, result: ExcelInspectionResult, preserveSelection = false): ExcelFileEntry {

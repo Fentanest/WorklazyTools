@@ -170,6 +170,8 @@ try {
   const compareRightChartPath = path.join(temporaryDirectory, "compare-right-chart.xlsx");
   const mergeAPath = path.join(temporaryDirectory, "merge-a.xlsx");
   const mergeBPath = path.join(temporaryDirectory, "merge-b.xlsx");
+  const mergeFormulaAPath = path.join(temporaryDirectory, "merge-formula-a.xlsx");
+  const mergeFormulaBPath = path.join(temporaryDirectory, "merge-formula-b.xlsx");
   const tablePdfPath = path.join(temporaryDirectory, "digital-table.pdf");
   const coverTablePdfPath = path.join(temporaryDirectory, "cover-and-table.pdf");
   const emptyPdfPath = path.join(temporaryDirectory, "empty-page.pdf");
@@ -210,6 +212,24 @@ try {
   await fs.writeFile(mergeBPath, await writeWorkbookBuffer("SalesB", [
     ["금액", "구분", "비고"],
     [30, "영업", "추가"],
+  ]));
+  await fs.writeFile(mergeFormulaAPath, await writeWorkbookBuffer("PartA", [
+    ["코드", "사번", "금액", "사번누계"],
+    [{ formula: 'IF(1=1,"","x")' }, 1001, 40, { formula: "SUM(B:B)", result: 7028 }],
+    [null, 1002, 60, null],
+    ["오류혼합", 1003, 100, null],
+    ["오류혼합", 1004, { formula: "1/0", result: { error: "#DIV/0!" } }, null],
+    ["오류단독", 1005, { formula: "1/0", result: { error: "#DIV/0!" } }, null],
+    ["텍스트전용", 1006, "미정", null],
+    [{ formula: "NA()", result: { error: "#N/A" } }, 1007, 999, null],
+  ]));
+  await fs.writeFile(mergeFormulaBPath, await writeWorkbookBuffer("PartB", [
+    ["금액", "코드", "사번"],
+    [100, "001", 2001],
+    [200, "001", 2002],
+    [50, "1", 2003],
+    [{ formula: "1/0", result: { error: "#DIV/0!" } }, "1", 2004],
+    ["비대상", 1, 2005],
   ]));
   await writeDigitalTablePdf(tablePdfPath);
   await writeDigitalTablePdf(coverTablePdfPath, { withCoverImagePage: true });
@@ -460,6 +480,105 @@ try {
           mergedAmountResult: otherSumCell.result,
           sofficeRecalcVerified,
           excludedNotice,
+        };
+      } finally {
+        await page.close();
+      }
+    }
+
+    // 2b. excel-merger: empty-result formula, #N/A group exclusion, #DIV/0! preservation, whole-column warning, default summary value column
+    {
+      const { page, client } = await openPage("/ko/tools/excel-merger/");
+      try {
+        await page.waitForSelector('[data-testid="excel-merger-page"]');
+        const mergerInput = await page.$('[data-testid="excel-merger-page"] input[type="file"]');
+        await mergerInput.uploadFile(mergeFormulaAPath, mergeFormulaBPath);
+        await page.waitForFunction(() => document.querySelectorAll('[data-testid="excel-sheet-selection-mode"]').length === 1
+          && !document.querySelector('[data-testid="excel-merge-summary"] [data-ui-component="primary-button"]')?.disabled);
+        await (await page.$('[data-testid="excel-merge-mode"] button:nth-child(2)')).click();
+        await page.waitForSelector('[data-testid="excel-vertical-options"]');
+        await page.click('[data-testid="excel-vertical-strategy"] button:nth-child(2)');
+        await page.waitForSelector('[data-testid="excel-merger-column-chips"]');
+        await page.click('[data-testid="excel-summary-toggle"]');
+        await page.waitForSelector('[data-testid="excel-summary-value-columns"]');
+        const autoSelectedSummary = await page.evaluate(() => ({
+          groups: [...document.querySelectorAll('[data-testid="excel-summary-group-columns"] button[data-column-id][aria-pressed="true"]')]
+            .map((el) => el.getAttribute("data-column-id")),
+          values: [...document.querySelectorAll('[data-testid="excel-summary-value-columns"] button[data-column-id][aria-pressed="true"]')]
+            .map((el) => el.getAttribute("data-column-id")),
+        }));
+        if (JSON.stringify(autoSelectedSummary.groups) !== JSON.stringify(["코드"])
+          || JSON.stringify(autoSelectedSummary.values) !== JSON.stringify(["금액"])) {
+          throw new Error(`Expected auto-selected summary columns 코드/금액 (skipping 사번), got ${JSON.stringify(autoSelectedSummary)}`);
+        }
+        await page.evaluate(() => {
+          const checkboxes = [...document.querySelectorAll('[data-testid="excel-summary-options"] input[type="checkbox"]')];
+          const avgCheckbox = checkboxes[2];
+          if (avgCheckbox && !avgCheckbox.checked) avgCheckbox.click();
+        });
+        await page.click('[data-testid="excel-source-file-toggle"]');
+        await page.click('[data-testid="excel-merge-summary"] [data-ui-component="primary-button"]');
+        await page.waitForSelector('[data-testid="excel-result-download"]');
+        const warningsText = await page.$eval('[data-testid="excel-result-warnings"]', (el) => el.textContent || "");
+        if (!warningsText.includes("기준 열에 수식 오류(#N/A 등)가 있는 1행은 요약 집계에서 제외되었습니다")) {
+          throw new Error(`Missing group-column error exclusion warning: ${warningsText}`);
+        }
+        if (!warningsText.includes("전체 열 참조(예: B:B)가 포함된 수식 1칸은 병합된 전체 데이터를 기준으로 재계산됩니다")) {
+          throw new Error(`Missing whole-column formula warning: ${warningsText}`);
+        }
+        const formulaExport = await triggerAndCollectDownload(client, "merger-formula-error", ".xlsx", () => page.click('[data-testid="excel-result-download"]'));
+        const formulaBook = new ExcelJS.Workbook();
+        await formulaBook.xlsx.load(formulaExport.bytes);
+        const formulaSummary = formulaBook.getWorksheet("요약");
+        const formulaData = formulaBook.getWorksheet("병합 결과");
+        if (!formulaSummary || !formulaData) throw new Error("Missing 요약 or 병합 결과 worksheet in formula export.");
+        const wholeColCell = formulaData.getCell("E2").value;
+        if (!wholeColCell || typeof wholeColCell !== "object" || wholeColCell.formula !== "SUM(C:C)") {
+          throw new Error(`Expected translated whole-column formula SUM(C:C), got ${JSON.stringify(wholeColCell)}`);
+        }
+        const groupLabels = [2, 3, 4, 5, 6, 7, 8].map((r) => formulaSummary.getCell(r, 1).value);
+        if (JSON.stringify(groupLabels) !== JSON.stringify(["(빈칸)", "오류혼합", "오류단독", "텍스트전용", "001", "1", 1])
+          || formulaSummary.getCell(9, 1).value !== null) {
+          throw new Error(`Unexpected summary group labels: ${JSON.stringify(groupLabels)}`);
+        }
+        if (formulaSummary.getCell(10, 1).text !== "기준 열에 수식 오류(#N/A 등)가 있는 1행은 요약 집계에서 제외되었습니다") {
+          throw new Error(`Missing summary sheet bottom notice: ${formulaSummary.getCell(10, 1).text}`);
+        }
+        const storedSummary = await readSheetValuesByName(formulaExport.bytes, "요약");
+        const expectedCells = {
+          B2: 100, C2: 50, D2: 2,
+          B3: { error: "#DIV/0!" }, C3: { error: "#DIV/0!" }, D3: 2,
+          B4: { error: "#DIV/0!" }, C4: { error: "#DIV/0!" }, D4: 1,
+          B5: 0, C5: 0, D5: 1,
+          B6: 300, C6: 150, D6: 2,
+          B7: { error: "#DIV/0!" }, C7: { error: "#DIV/0!" }, D7: 2,
+          B8: 0, C8: 0, D8: 1,
+        };
+        for (const [addr, expected] of Object.entries(expectedCells)) {
+          if (JSON.stringify(storedSummary.get(addr)) !== JSON.stringify(expected)) {
+            throw new Error(`Stored summary cell ${addr} mismatch: expected ${JSON.stringify(expected)}, got ${JSON.stringify(storedSummary.get(addr))}`);
+          }
+        }
+        let formulaRecalcVerified = false;
+        if (existsSync("/usr/bin/soffice")) {
+          const recalcBytes = await recalcWorkbookWithSoffice(formulaExport.bytes);
+          const recalcSummary = await readSheetValuesByName(recalcBytes, "요약");
+          const recalcData = await readSheetValuesByName(recalcBytes, "병합 결과");
+          for (const addr of Object.keys(expectedCells)) {
+            if (JSON.stringify(recalcSummary.get(addr)) !== JSON.stringify(storedSummary.get(addr))) {
+              throw new Error(`soffice recalc mismatch at ${addr}: stored=${JSON.stringify(storedSummary.get(addr))} recalc=${JSON.stringify(recalcSummary.get(addr))}`);
+            }
+          }
+          if (recalcData.get("E2") !== 17043) {
+            throw new Error(`Expected whole-column SUM(C:C) recalc 17043, got ${JSON.stringify(recalcData.get("E2"))}`);
+          }
+          formulaRecalcVerified = true;
+        }
+        mergerSummary.formulaErrorAlignment = {
+          autoSelectedSummary,
+          wholeColFormula: wholeColCell.formula,
+          checkedSummaryCells: Object.keys(expectedCells).length,
+          formulaRecalcVerified,
         };
       } finally {
         await page.close();
