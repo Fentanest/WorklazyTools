@@ -39,7 +39,10 @@ function normalizeExtractedCellText(raw: string): string {
   for (const block of raw.split("\n")) {
     const trimmed = block.replace(/^[ \t]+|[ \t]+$/gu, "");
     if (trimmed.length === 0) continue;
-    for (const brLine of trimmed.split("\r")) {
+    // HTML: a single <br> at the end of a block does not create a new line.
+    const blockText = trimmed.endsWith("\r") ? trimmed.slice(0, -1) : trimmed;
+    if (blockText.length === 0) continue;
+    for (const brLine of blockText.split("\r")) {
       lines.push(brLine.replace(/^[ \t]+|[ \t]+$/gu, ""));
     }
   }

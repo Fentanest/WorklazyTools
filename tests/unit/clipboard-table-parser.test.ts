@@ -55,6 +55,33 @@ test("HTML parsing never inserts into the live document and ignores script and s
   dom.window.close();
 });
 
+test("HTML cell text treats a single trailing br as empty and keeps inner br line breaks", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  const html = `
+    <table>
+      <tr>
+        <td><br></td>
+        <td> <br> </td>
+        <td>가<br></td>
+        <td>서울시<br>강남구</td>
+      </tr>
+      <tr>
+        <td><p>가<br></p><p>나</p></td>
+        <td><p><br></p></td>
+        <td>가<br><br>나</td>
+        <td>가<br><br></td>
+      </tr>
+    </table>
+  `;
+  const parsed = parseHtmlTableString(html, new dom.window.DOMParser());
+  assert.ok(parsed);
+  assert.deepEqual(parsed.rows, [
+    ["", "", "가", "서울시\n강남구"],
+    ["가\n나", "", "가\n\n나", "가\n"],
+  ]);
+  dom.window.close();
+});
+
 test("HTML cell text preserves br and block line breaks and normalizes source whitespace", () => {
   const dom = new JSDOM("<!doctype html><html><body></body></html>");
   const html = `
