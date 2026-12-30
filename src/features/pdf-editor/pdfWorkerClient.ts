@@ -21,12 +21,24 @@ function createPdfWorker() {
   return new Worker(new URL("./pdf.worker.ts", import.meta.url), { type: "module" });
 }
 
+function createPdfBinderWorker() {
+  return new Worker(new URL("./pdfBinder.worker.ts", import.meta.url), { type: "module" });
+}
+
 function createPdfOfficeWorker() {
   return new Worker(new URL("./pdfOffice.worker.ts", import.meta.url), { type: "module" });
 }
 
 function runWorker<T>(message: object, transfer: Transferable[], onProgress?: WorkerProgress, language: AppLanguage = "ko", signal?: AbortSignal) {
   return runPdfWorker<object, T>(createPdfWorker, { ...message, language }, transfer, onProgress, language, signal);
+}
+
+function runBinderWorker<T>(message: object, transfer: Transferable[], onProgress?: WorkerProgress, language: AppLanguage = "ko", signal?: AbortSignal) {
+  return runPdfWorker<object, T>(createPdfBinderWorker, { ...message, language }, transfer, onProgress, language, signal);
+}
+
+function needsBinderWorker(options: PdfOutputOptions): boolean {
+  return Boolean(options.outlines?.enabled || options.a4Fit?.enabled);
 }
 
 async function serializeFiles(files: Array<{ id: string; file: File }>, language: AppLanguage, signal?: AbortSignal) {
@@ -53,7 +65,8 @@ export async function mergePdfPages(
   const inputs = await serializeFiles(files.filter((file) => sourceIds.has(file.id)), language, signal);
   const workerOptions = await serializeOutputOptions(options, language, signal);
   const transfer = [...inputs.map((input) => input.buffer), ...(workerOptions.watermarkImage ? [workerOptions.watermarkImage] : [])];
-  return runWorker<PdfWorkerResult>(
+  const runner = needsBinderWorker(options) ? runBinderWorker : runWorker;
+  return runner<PdfWorkerResult>(
     { type: "merge", inputs, pages, fileName, options: workerOptions },
     transfer,
     onProgress,
@@ -75,7 +88,8 @@ export async function exportPdfGroups(
   const inputs = await serializeFiles(files.filter((file) => sourceIds.has(file.id)), language, signal);
   const workerOptions = await serializeOutputOptions(options, language, signal);
   const transfer = [...inputs.map((input) => input.buffer), ...(workerOptions.watermarkImage ? [workerOptions.watermarkImage] : [])];
-  return runWorker<PdfWorkerResult>(
+  const runner = needsBinderWorker(options) ? runBinderWorker : runWorker;
+  return runner<PdfWorkerResult>(
     { type: "export-groups", inputs, groups, archiveName, splitPdfFallback: featureMessage(language, "pdf.messages.pdf.splitPdf"), options: workerOptions },
     transfer,
     onProgress,
@@ -109,7 +123,7 @@ export async function detectPdfOutlines(
   signal?: AbortSignal,
 ): Promise<Record<string, boolean>> {
   const inputs = await serializeFiles(files, language, signal);
-  const result = await runWorker<{ outlines: Record<string, boolean> }>(
+  const result = await runBinderWorker<{ outlines: Record<string, boolean> }>(
     { type: "detect-outlines", inputs },
     inputs.map((input) => input.buffer),
     undefined,

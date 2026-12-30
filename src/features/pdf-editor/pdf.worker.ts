@@ -3,41 +3,29 @@
 import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
 
 import type {
-  PdfBinderA4Options,
-  PdfOutlinesOptions,
   PdfPagePlan,
   PdfWorkerInput,
   PdfWorkerResult,
 } from "./types";
 import { ensurePdfExtension as ensureExtension, normalizePdfRotation as normalizeRotation, pdfBinaryResult as binaryResult, sanitizePdfFileName as sanitizeFileName } from "./pdfShared";
-import { copyOrFitPage } from "./pdfA4Fit.ts";
-import { createOutlineEntriesForPlans, createPdfOutlines, hasPdfOutlines } from "./pdfOutlines.ts";
 import { workerMessage as featureMessage } from "../../i18n/workerMessages";
 import { createResultDownload } from "../../utils/resultDownload.ts";
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
 let currentLanguage: "ko" | "en" = "ko";
-interface PdfDecorationOptions {
-  watermarkImage?: ArrayBuffer;
-  pageNumbers?: boolean;
-  outlines?: PdfOutlinesOptions;
-  a4Fit?: PdfBinderA4Options;
-}
-type PdfWorkerReply = PdfWorkerResult | { outlines: Record<string, boolean> };
+interface PdfDecorationOptions { watermarkImage?: ArrayBuffer; pageNumbers?: boolean }
 
 worker.onmessage = async (event: MessageEvent) => {
   try {
     currentLanguage = event.data.language === "en" ? "en" : "ko";
     const { type } = event.data as { type: string };
-    let result: PdfWorkerReply;
+    let result: PdfWorkerResult;
     if (type === "merge") result = await mergePages(event.data);
     else if (type === "export-groups") result = await exportGroups(event.data);
     else if (type === "images-to-pdf") result = await buildImagePdf(event.data);
     else if (type === "combine-ocr-pdfs") result = await combineOcrPdfs(event.data);
-    else if (type === "detect-outlines") result = await detectOutlines(event.data);
     else throw new PdfWorkerError(featureMessage(currentLanguage, "pdf.messages.pdf.unsupportedPdfOperation"), "UNSUPPORTED_REQUEST");
-    const transfer: Transferable[] = "buffer" in result && result.buffer ? [result.buffer] : [];
-    worker.postMessage({ type: "result", result }, transfer);
+    worker.postMessage({ type: "result", result }, [result.buffer]);
   } catch (error) {
     const normalized = normalizeError(error);
     worker.postMessage({ type: "error", error: normalized });
@@ -59,16 +47,7 @@ async function mergePages(data: {
   const sources = await loadSources(data.inputs, 8, 22);
   const output = await createPlannedPdf(sources, data.pages, (index) => {
     progress(30 + ((index + 1) / data.pages.length) * 58, featureMessage(currentLanguage, "pdf.messages.pdf.placingPage", { p0: index + 1, p1: data.pages.length }));
-  }, data.options?.a4Fit);
-  if (data.options?.outlines?.enabled) {
-    const pageRefs = output.getPages().map((page) => page.ref);
-    const fallbackNames = Object.fromEntries(data.inputs.map((input) => [input.id, input.name]));
-    const entries = createOutlineEntriesForPlans(data.pages, pageRefs, {
-      titles: data.options.outlines.titles,
-      fallbackNames,
-    });
-    createPdfOutlines(output, entries, { openPane: data.options.outlines.pageMode ?? true });
-  }
+  });
   await decoratePdf(output, data.options);
   progress(92, featureMessage(currentLanguage, "pdf.messages.pdf.writingPageOrderAndRotationsToThePdf"));
   const bytes = await output.save({ useObjectStreams: true });
@@ -95,7 +74,7 @@ async function exportGroups(data: {
     const output = await createPlannedPdf(sources, group.pages, (pageIndex) => {
       const groupProgress = (groupIndex + (pageIndex + 1) / group.pages.length) / data.groups.length;
       progress(23 + groupProgress * 62, featureMessage(currentLanguage, "pdf.messages.pdf.buildingPage", { p0: groupIndex + 1, p1: data.groups.length, p2: group.fileName, p3: pageIndex + 1, p4: group.pages.length }));
-    }, data.options?.a4Fit);
+    });
     await decoratePdf(output, data.options);
     archiveFiles.push({
       fileName: ensureExtension(sanitizeFileName(group.fileName, data.splitPdfFallback), "pdf"),
@@ -159,7 +138,6 @@ async function createPlannedPdf(
   sources: Map<string, PDFDocument>,
   pages: PdfPagePlan[],
   onPage?: (pageIndex: number) => void,
-  a4Fit?: PdfBinderA4Options,
 ) {
   const output = await PDFDocument.create();
   copyDocumentMetadata(pages[0] ? sources.get(pages[0].sourceId) : undefined, output);
@@ -167,19 +145,12 @@ async function createPlannedPdf(
     const plan = pages[index];
     const source = sources.get(plan.sourceId);
     if (!source) throw new PdfWorkerError(featureMessage(currentLanguage, "pdf.messages.pdf.theSourcePageCouldNotBeFound"), "SOURCE_NOT_FOUND");
-    await copyOrFitPage(output, source, plan, a4Fit);
+    const [copied] = await output.copyPages(source, [plan.pageIndex]);
+    copied.setRotation(degrees(normalizeRotation(copied.getRotation().angle + plan.rotation)));
+    output.addPage(copied);
     onPage?.(index);
   }
   return output;
-}
-
-async function detectOutlines(data: { inputs: PdfWorkerInput[] }): Promise<{ outlines: Record<string, boolean> }> {
-  const outlines: Record<string, boolean> = {};
-  for (const input of data.inputs) {
-    const document = await loadPdf(input.buffer);
-    outlines[input.id] = hasPdfOutlines(document);
-  }
-  return { outlines };
 }
 
 async function buildImagePdf(data: {

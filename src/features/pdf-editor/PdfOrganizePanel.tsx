@@ -155,6 +155,40 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const binder = pdfBinderCopy(language);
   const bookmarksEnabled = bookmarkChoice ?? sources.length >= 2;
   const hasExistingOutlines = sources.some((source) => sourceHasOutlines[source.id]);
+  const checkedOutlinesRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const activeIds = new Set(sources.map((source) => source.id));
+    for (const id of [...checkedOutlinesRef.current]) {
+      if (!activeIds.has(id)) checkedOutlinesRef.current.delete(id);
+    }
+    if (sources.length) {
+      setBookmarkTitles((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const source of sources) {
+          if (!(source.id in next)) {
+            next[source.id] = bookmarkTitleFromFileName(source.file.name);
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
+    }
+    const pending = sources.filter((source) => !checkedOutlinesRef.current.has(source.id));
+    if (!pending.length) return;
+    const controller = new AbortController();
+    void detectPdfOutlines(pending.map((source) => ({ id: source.id, file: source.file })), language, controller.signal)
+      .then((detected) => {
+        if (controller.signal.aborted) return;
+        for (const source of pending) checkedOutlinesRef.current.add(source.id);
+        setSourceHasOutlines((current) => ({ ...current, ...detected }));
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted || (reason instanceof DOMException && reason.name === "AbortError")) return;
+        console.warn("Outline inspection failed:", reason);
+      });
+    return () => controller.abort();
+  }, [sources, language]);
   const [error, setError] = useState("");
   const [inspecting, setInspecting] = useState(false);
   const [mobileWorkspace, setMobileWorkspace] = useState(() => window.matchMedia("(max-width: 820px)").matches);
@@ -565,15 +599,6 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
         operation.reset();
         return { status: "rejected", accepted: [], rejected };
       }
-      operation.update(92, featureMessage(language, "pdf.messages.PdfOrganizePanel.checkingPagesInPdfs", { p0: addedSources.length }));
-      const detectedOutlines = await detectPdfOutlines(addedSources.map((source) => ({ id: source.id, file: source.file })), language, controller.signal);
-      if (!isCurrent()) return;
-      setSourceHasOutlines((current) => ({ ...current, ...detectedOutlines }));
-      setBookmarkTitles((current) => {
-        const next = { ...current };
-        for (const source of addedSources) if (!(source.id in next)) next[source.id] = bookmarkTitleFromFileName(source.file.name);
-        return next;
-      });
       if (context) { setError(""); invalidateResult(); }
       focusAfterLoad.current = direct.acceptedPreset?.postLoadFocus;
       setSources((current) => [...current, ...addedSources]);
