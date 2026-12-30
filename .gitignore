@@ -44,3 +44,13 @@ public/data/foliotrace/
 /public/vendor/onnxruntime-web/
 public/vendor/photocraft/
 .cache/photocraft/
+public/vendor/fonts/nanumgothic/
+.cache/fonts/
+public/vendor/office-fast/
+.cache/office-fast/
+public/vendor/pptist/
+.cache/pptist/
+public/vendor/wordcraft/
+public/vendor/gridcraft/
+public/vendor/deckcraft/
+.cache/craft-office/
