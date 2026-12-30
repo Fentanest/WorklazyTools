@@ -95,8 +95,62 @@ async function pdfText(bytes) {
   }
 }
 
+async function makeSizedPdf(name, labels, width, height) {
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  for (const label of labels) {
+    const page = document.addPage([width, height]);
+    page.drawText(label, { x: 48, y: Math.max(48, height - 92), size: 28, font });
+  }
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await document.save()) };
+}
+
+async function makeLetterFormAnnotPdf(name) {
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const font = await document.embedFont(StandardFonts.Helvetica);
+  const page = document.addPage([612, 792]);
+  const form = document.getForm();
+
+  const textField = form.createTextField("applicantName");
+  textField.addToPage(page, { x: 60, y: 650, width: 220, height: 32, borderWidth: 0 });
+  textField.setText("FILLED-VALUE-KIM");
+
+  const checkBox = form.createCheckBox("applicantAgree");
+  checkBox.addToPage(page, { x: 60, y: 560, width: 36, height: 36, borderWidth: 0 });
+  checkBox.check();
+
+  const stampStream = document.context.flateStream(
+    "q 0.88 0.12 0.12 rg 0 0 160 50 re f Q",
+    {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: [0, 0, 160, 50],
+      Matrix: [1, 0, 0, 1, 0, 0],
+      Resources: { Font: { F1: font.ref } },
+    },
+  );
+  const stampAnnot = document.context.obj({
+    Type: "Annot",
+    Subtype: "Stamp",
+    Rect: [320, 560, 480, 610],
+    F: 4,
+    AP: { N: document.context.register(stampStream) },
+  });
+  page.node.lookup(PDFName.of("Annots"), PDFArray).push(document.context.register(stampAnnot));
+
+  const formOnlyPage = document.addPage([612, 792]);
+  const formOnlyField = form.createTextField("formOnlyField");
+  formOnlyField.addToPage(formOnlyPage, { x: 60, y: 650, width: 220, height: 32, borderWidth: 0 });
+  formOnlyField.setText("FORM-ONLY-E2E-KIM");
+
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await document.save({ updateFieldAppearances: false })) };
+}
+
 const firstPdf = await makePdf("01_갑제1호증_계약서.pdf", ["A1", "A2"], false);
 const secondPdf = await makePdf("02_부록_산출내역.pdf", ["B1", "B2", "B3"], true);
+const letterFormPdf = await makeLetterFormAnnotPdf("03_양식_주석_레터.pdf");
+const batchThreePagePdf = await makeSizedPdf("01_본문_3쪽.pdf", ["P1", "P2", "P3"], 595.28, 841.89);
+const batchFiveLandscapePdf = await makeSizedPdf("02_별첨_가로5쪽.pdf", ["L1", "L2", "L3", "L4", "L5"], 841.89, 595.28);
 
 const waitReady = (page) => page.waitForFunction(() => {
   const panel = document.querySelector("[data-testid='pdf-finish-ready']");
@@ -293,7 +347,198 @@ try {
   assert.match(finalText[4], /-\s*5\s*\/\s*5\s*-/u);
   assert.equal(await page.locator("[data-route-error]").count(), 0);
   assert.deepEqual(pageErrors, []);
-  console.log("pdf-binder-smoke ok: divider bands, existing outline notice, Korean UTF-16BE outlines + /UseOutlines, A4 fit, finish handoff preset, required 3-page mask preview gate and final masked PDF.");
+
+  // Letter AcroForm + checkbox + visible Stamp annotation fitted to A4
+  const formFitPage = await context.newPage();
+  formFitPage.setDefaultTimeout(60_000);
+  formFitPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await formFitPage.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(server.url).origin) return route.continue();
+    return route.abort("blockedbyclient");
+  });
+  await formFitPage.goto(`${server.url}/ko/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await formFitPage.locator('input[type="file"]').first().setInputFiles([letterFormPdf]);
+  await formFitPage.waitForFunction(() => document.querySelectorAll(".pdf-page-card").length === 2);
+  await formFitPage.locator('[data-testid="pdf-organize-a4-toggle"]').check();
+  await formFitPage.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").click();
+  const fittedFormDownloadLink = formFitPage.locator("[data-testid='pdf-download']");
+  await fittedFormDownloadLink.waitFor({ timeout: 120000 });
+  const [fittedFormDownload] = await Promise.all([formFitPage.waitForEvent("download"), fittedFormDownloadLink.click()]);
+  const fittedFormPath = path.join(out, "form-annot-a4.pdf");
+  await fittedFormDownload.saveAs(fittedFormPath);
+  const fittedFormBytes = await fs.readFile(fittedFormPath);
+  const fittedFormDoc = await PDFDocument.load(fittedFormBytes, { updateMetadata: false });
+  assert.equal(fittedFormDoc.getPageCount(), 2);
+  for (const fitted of fittedFormDoc.getPages()) {
+    assert.ok(Math.abs(fitted.getWidth() - 595.28) <= 0.1);
+    assert.ok(Math.abs(fitted.getHeight() - 841.89) <= 0.1);
+  }
+  const fittedFormTexts = await pdfText(fittedFormBytes);
+  assert.match(fittedFormTexts[0], /FILLED-VALUE-KIM/);
+  assert.match(fittedFormTexts[1], /FORM-ONLY-E2E-KIM/);
+
+  await formFitPage.goto(`${server.url}/ko/tools/pdf-editor/page-numbers/`, { waitUntil: "networkidle" });
+  await formFitPage.locator("[data-testid='pdf-finish-ready'] input[type='file']").setInputFiles({
+    name: "form-annot-a4.pdf",
+    mimeType: "application/pdf",
+    buffer: fittedFormBytes,
+  });
+  await formFitPage.waitForFunction(() => document.querySelector("[data-testid='pdf-finish-preview']")?.getAttribute("data-preview-status") === "ready");
+  const pixelStats = await formFitPage.locator("[data-testid='pdf-finish-preview'] canvas").evaluate((canvas) => {
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error("missing preview canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("missing 2d context");
+    const countRegion = (x0Ratio, y0Ratio, x1Ratio, y1Ratio, predicate) => {
+      const x0 = Math.max(0, Math.floor(canvas.width * x0Ratio));
+      const y0 = Math.max(0, Math.floor(canvas.height * y0Ratio));
+      const w = Math.max(1, Math.ceil(canvas.width * (x1Ratio - x0Ratio)));
+      const h = Math.max(1, Math.ceil(canvas.height * (y1Ratio - y0Ratio)));
+      const { data } = ctx.getImageData(x0, y0, w, h);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (predicate(data[i], data[i + 1], data[i + 2])) count += 1;
+      }
+      return count;
+    };
+    const isDarkInk = (r, g, b) => r < 220 && g < 220 && b < 220;
+    const isRedStamp = (r, g, b) => r > 180 && g < 90 && b < 90;
+    return {
+      textPixels: countRegion(0.098, 0.168, 0.457, 0.208, isDarkInk),
+      checkPixels: countRegion(0.105, 0.273, 0.150, 0.306, isDarkInk),
+      stampPixels: countRegion(0.530, 0.255, 0.780, 0.308, isRedStamp),
+    };
+  });
+  assert.ok(pixelStats.textPixels > 10, `expected baked text field pixels > 10, got ${pixelStats.textPixels}`);
+  assert.ok(pixelStats.checkPixels > 5, `expected baked checkbox checkmark pixels > 5, got ${pixelStats.checkPixels}`);
+  assert.ok(pixelStats.stampPixels > 50, `expected baked visible stamp pixels > 50, got ${pixelStats.stampPixels}`);
+  await formFitPage.close();
+
+  const compressedPage = await context.newPage();
+  compressedPage.setDefaultTimeout(60_000);
+  compressedPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await compressedPage.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(server.url).origin) return route.continue();
+    return route.abort("blockedbyclient");
+  });
+  await compressedPage.goto(`${server.url}/ko/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await compressedPage.locator('input[type="file"]').first().setInputFiles([firstPdf, secondPdf]);
+  await compressedPage.waitForFunction(() => document.querySelectorAll(".pdf-page-card").length === 5);
+  assert.equal(await compressedPage.locator('[data-testid="pdf-organize-bookmarks-toggle"]').isChecked(), true);
+  assert.equal(await compressedPage.locator('[data-testid="pdf-organize-bookmark-pagemode"]').isChecked(), true);
+  await compressedPage.locator('[data-testid="pdf-organize-bookmark-title"]').nth(0).fill("01_압축병합_갑호증");
+  await compressedPage.locator('[data-testid="pdf-organize-a4-toggle"]').check();
+  const compressionSwitch = compressedPage.getByRole("switch", { name: "이미지 기반 압축" });
+  await compressionSwitch.click();
+  assert.equal(await compressionSwitch.getAttribute("aria-checked"), "true");
+  await compressedPage.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").click();
+  const compressedDownloadLink = compressedPage.locator("[data-testid='pdf-download']");
+  await compressedDownloadLink.waitFor({ timeout: 120000 });
+  const [compressedDownload] = await Promise.all([compressedPage.waitForEvent("download"), compressedDownloadLink.click()]);
+  const compressedBinderPath = path.join(out, "compressed-binder.pdf");
+  await compressedDownload.saveAs(compressedBinderPath);
+  const compressedBytes = await fs.readFile(compressedBinderPath);
+  const compressedDoc = await PDFDocument.load(compressedBytes, { updateMetadata: false });
+  assert.equal(compressedDoc.getPageCount(), 5);
+  for (const compressedMergedPage of compressedDoc.getPages()) {
+    assert.ok(Math.abs(compressedMergedPage.getWidth() - 595.28) <= 0.1, `compressed page width ${compressedMergedPage.getWidth()} is not portrait A4`);
+    assert.ok(Math.abs(compressedMergedPage.getHeight() - 841.89) <= 0.1, `compressed page height ${compressedMergedPage.getHeight()} is not portrait A4`);
+  }
+  const { root: compressedOutlineRoot, items: compressedOutlineItems } = readOutlines(compressedDoc);
+  assert.equal(compressedOutlineRoot.get(PDFName.of("Count")).asNumber(), 2);
+  assert.deepEqual(
+    compressedOutlineItems.map((item) => item.get(PDFName.of("Title")).decodeText()),
+    ["01_압축병합_갑호증", "02_부록_산출내역"],
+  );
+  assert.equal(compressedDoc.catalog.get(PDFName.of("PageMode"))?.toString(), "/UseOutlines");
+  await compressedPage.close();
+
+  const batchMaskPage = await context.newPage();
+  batchMaskPage.setDefaultTimeout(60_000);
+  batchMaskPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await batchMaskPage.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(server.url).origin) return route.continue();
+    return route.abort("blockedbyclient");
+  });
+  await batchMaskPage.goto(`${server.url}/ko/tools/pdf-editor/page-numbers/`, { waitUntil: "networkidle" });
+  await batchMaskPage.locator("[data-testid='pdf-finish-ready'] input[type='file']").setInputFiles([batchThreePagePdf, batchFiveLandscapePdf]);
+  await waitReady(batchMaskPage);
+  await batchMaskPage.locator('[data-testid="pdf-finish-bottom-mask"] [role="switch"]').click();
+  await batchMaskPage.locator('[data-testid="pdf-finish-bottom-mask-value"]').waitFor();
+  await batchMaskPage.waitForFunction(() => document.querySelectorAll('[data-testid="pdf-finish-bottom-mask-preview"]').length === 6);
+
+  const fileHeaders = await batchMaskPage.locator('[data-testid="pdf-finish-bottom-mask-file-header"]').allTextContents();
+  assert.deepEqual(fileHeaders.map((text) => text.trim()), ["01_본문_3쪽.pdf", "02_별첨_가로5쪽.pdf"]);
+
+  const previewMeta = await batchMaskPage.locator('[data-testid="pdf-finish-bottom-mask-preview"]').evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      file: node.getAttribute("data-mask-file"),
+      page: node.getAttribute("data-mask-page"),
+    })),
+  );
+  assert.deepEqual(previewMeta, [
+    { file: "01_본문_3쪽.pdf", page: "1" },
+    { file: "01_본문_3쪽.pdf", page: "2" },
+    { file: "01_본문_3쪽.pdf", page: "3" },
+    { file: "02_별첨_가로5쪽.pdf", page: "1" },
+    { file: "02_별첨_가로5쪽.pdf", page: "2" },
+    { file: "02_별첨_가로5쪽.pdf", page: "3" },
+  ]);
+
+  await batchMaskPage.waitForFunction(() => {
+    const pages = [...document.querySelectorAll('[data-testid="pdf-finish-bottom-mask-page"]')];
+    const rects = document.querySelectorAll('[data-testid="pdf-finish-bottom-mask-previews"] [data-testid="pdf-finish-mask-preview-rect"]');
+    const confirmInput = document.querySelector('[data-testid="pdf-finish-bottom-mask-confirm"]');
+    return pages.length === 6
+      && rects.length === 6
+      && pages.every((el) => {
+        const canvas = el.querySelector("canvas");
+        return el.getAttribute("data-preview-status") === "ready" && canvas instanceof HTMLCanvasElement && canvas.width > 0 && canvas.height > 0;
+      })
+      && confirmInput instanceof HTMLInputElement
+      && !confirmInput.disabled;
+  });
+
+  const batchConfirm = batchMaskPage.locator('[data-testid="pdf-finish-bottom-mask-confirm"]');
+  const batchAction = finishAction(batchMaskPage);
+  assert.equal(await batchAction.isDisabled(), true);
+  await batchConfirm.check();
+  await batchMaskPage.waitForFunction(() => {
+    const button = document.querySelector("[data-testid='pdf-finish-ready'] [data-ui-component='primary-button']");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+
+  await batchMaskPage.locator('[data-testid="pdf-finish-bottom-mask-value"]').fill("6");
+  await batchMaskPage.waitForFunction(() => {
+    const confirmBox = document.querySelector('[data-testid="pdf-finish-bottom-mask-confirm"]');
+    const button = document.querySelector("[data-testid='pdf-finish-ready'] [data-ui-component='primary-button']");
+    return confirmBox instanceof HTMLInputElement && !confirmBox.checked && button instanceof HTMLButtonElement && button.disabled;
+  });
+  await waitReady(batchMaskPage);
+  await batchConfirm.check();
+  await batchMaskPage.waitForFunction(() => {
+    const button = document.querySelector("[data-testid='pdf-finish-ready'] [data-ui-component='primary-button']");
+    return button instanceof HTMLButtonElement && !button.disabled;
+  });
+
+  await batchMaskPage.locator("[data-ui-component='file-list'] li").nth(1).locator("button").click();
+  await batchMaskPage.waitForFunction(() => {
+    const confirmBox = document.querySelector('[data-testid="pdf-finish-bottom-mask-confirm"]');
+    const previews = document.querySelectorAll('[data-testid="pdf-finish-bottom-mask-preview"]');
+    const headers = document.querySelectorAll('[data-testid="pdf-finish-bottom-mask-file-header"]');
+    const button = document.querySelector("[data-testid='pdf-finish-ready'] [data-ui-component='primary-button']");
+    return confirmBox instanceof HTMLInputElement
+      && !confirmBox.checked
+      && previews.length === 3
+      && headers.length === 0
+      && button instanceof HTMLButtonElement
+      && button.disabled;
+  });
+  await batchMaskPage.close();
+  assert.deepEqual(pageErrors, []);
+  console.log("pdf-binder-smoke ok: divider bands, existing outline notice, Korean UTF-16BE outlines + /UseOutlines, A4 fit (with AcroForm/checkbox/annotation baking), compressed merge outlines + A4 fit, finish handoff preset, single & multi-file required mask preview gate and final masked PDF.");
   await context.close();
 } finally {
   await browser?.close();

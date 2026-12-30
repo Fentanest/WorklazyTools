@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { degrees, PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import { PDFDocument } from "pdf-lib";
 
 import type {
   PdfBinderA4Options,
@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { ensurePdfExtension as ensureExtension, pdfBinaryResult as binaryResult, sanitizePdfFileName as sanitizeFileName } from "./pdfShared";
 import { copyOrFitPage } from "./pdfA4Fit.ts";
+import { decorateBinderPdf, finalizeCompressedPdfDocument } from "./pdfCompressedFinalize.ts";
 import { createOutlineEntriesForPlans, createPdfOutlines, hasPdfOutlines } from "./pdfOutlines.ts";
 import { workerMessage as featureMessage } from "../../i18n/workerMessages";
 import { createResultDownload } from "../../utils/resultDownload.ts";
@@ -35,6 +36,7 @@ worker.onmessage = async (event: MessageEvent) => {
     if (type === "merge") result = await mergePages(event.data);
     else if (type === "export-groups") result = await exportGroups(event.data);
     else if (type === "detect-outlines") result = await detectOutlines(event.data);
+    else if (type === "finalize-compressed") result = await finalizeCompressed(event.data);
     else throw new PdfBinderWorkerError(featureMessage(currentLanguage, "pdf.messages.pdf.unsupportedPdfOperation"), "UNSUPPORTED_REQUEST");
     const transfer: Transferable[] = "buffer" in result && result.buffer ? [result.buffer] : [];
     worker.postMessage({ type: "result", result }, transfer);
@@ -126,32 +128,33 @@ async function detectOutlines(data: { inputs: PdfWorkerInput[] }): Promise<{ out
   return { outlines };
 }
 
-async function decoratePdf(document: PDFDocument, options?: PdfBinderDecorationOptions) {
-  if (!options?.pageNumbers && !options?.watermarkImage) return;
-  const font = options.pageNumbers ? await document.embedFont(StandardFonts.Helvetica) : undefined;
-  const watermark = options.watermarkImage ? await document.embedPng(options.watermarkImage) : undefined;
-  const pages = document.getPages();
-  pages.forEach((page, index) => {
-    const { width, height } = page.getSize();
-    if (watermark) {
-      const targetWidth = Math.min(width * 0.72, watermark.width * 0.55);
-      const targetHeight = targetWidth * watermark.height / watermark.width;
-      page.drawImage(watermark, {
-        x: (width - targetWidth) / 2,
-        y: (height - targetHeight) / 2,
-        width: targetWidth,
-        height: targetHeight,
-        rotate: degrees(-32),
-        opacity: 0.2,
-      });
-    }
-    if (font) {
-      const label = `${index + 1} / ${pages.length}`;
-      const size = 9;
-      const textWidth = font.widthOfTextAtSize(label, size);
-      page.drawText(label, { x: Math.max(12, (width - textWidth) / 2), y: 12, size, font, color: rgb(0.35, 0.35, 0.38), opacity: 0.9 });
-    }
+async function finalizeCompressed(data: {
+  buffer: ArrayBuffer;
+  pages: PdfPagePlan[];
+  sources: Array<{ id: string; name: string }>;
+  fileName: string;
+  options?: PdfBinderDecorationOptions;
+}): Promise<PdfWorkerResult> {
+  if (!data.pages.length) throw new PdfBinderWorkerError(featureMessage(currentLanguage, "pdf.messages.pdf.thereAreNoPagesToExport"), "NO_PAGES");
+  progress(8, featureMessage(currentLanguage, "pdf.messages.pdf.readingSourcePdfs"));
+  const compressedSource = await loadPdf(data.buffer);
+  const output = await finalizeCompressedPdfDocument(compressedSource, {
+    pages: data.pages,
+    sources: data.sources,
+    options: data.options,
+    onPage: (index) => {
+      progress(20 + ((index + 1) / data.pages.length) * 68, featureMessage(currentLanguage, "pdf.messages.pdf.placingPage", { p0: index + 1, p1: data.pages.length }));
+    },
   });
+  progress(92, featureMessage(currentLanguage, "pdf.messages.pdf.writingPageOrderAndRotationsToThePdf"));
+  const bytes = await output.save({ useObjectStreams: true });
+  return pdfResult(bytes, ensureExtension(data.fileName, "pdf"), [
+    featureMessage(currentLanguage, "pdf.messages.pdf.imageBasedCompressionRedrawsPagesSoSearchableText"),
+  ]);
+}
+
+async function decoratePdf(document: PDFDocument, options?: PdfBinderDecorationOptions) {
+  await decorateBinderPdf(document, options);
 }
 
 async function loadSources(inputs: PdfWorkerInput[], start: number, span: number) {

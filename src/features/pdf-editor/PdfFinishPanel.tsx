@@ -152,6 +152,7 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
   const [bottomMaskUnit, setBottomMaskUnit] = useState<BottomMaskUnit>("percent");
   const [bottomMaskValue, setBottomMaskValue] = useState("4");
   const [maskPreviewConfirmed, setMaskPreviewConfirmed] = useState(false);
+  const [maskPreviewStatuses, setMaskPreviewStatuses] = useState<Record<string, "rendering" | "ready" | "failed">>({});
   const appliedHandoffPresetRef = useRef("");
   const maskCopy = pdfBinderCopy(language).finish;
   const [error, setError] = useState("");
@@ -170,8 +171,9 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
   const executionOwnerRef = useRef(0);
   const fileLifecycleControllerRef = useRef<AbortController | undefined>(undefined);
   const fileRequestRef = useRef(0);
-  const previewOwnerRef = useRef<object | undefined>(undefined);
+  const previewOwnersRef = useRef<Set<object>>(new Set());
   const fileRef = useRef<File | null>(null);
+  const sourcesRef = useRef<FinishSource[]>([]);
   const tabPanelId = useId();
   const form = forms[activeTab];
   const profileChipFields = (["name", "department", "company", "watermarkText"] as const).flatMap((field) => {
@@ -249,6 +251,7 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
     download.clearResults();
   }, [download, handoffIntent, handoffIntake]);
   useEffect(() => { fileRef.current = file; }, [file]);
+  useEffect(() => { sourcesRef.current = sources; }, [sources]);
   useEffect(() => {
     if (!stampImage) {
       setStampImageStatus("empty");
@@ -286,6 +289,9 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
     // commit or notify after unmount (leave/discard paths rely on this).
     fileRequestRef.current += 1;
     if (fileRef.current) void releasePdf(fileRef.current);
+    for (const source of sourcesRef.current) {
+      if (source.file !== fileRef.current) void releasePdf(source.file);
+    }
   }, []);
 
   const selectionEvaluation = useMemo(() => {
@@ -315,12 +321,59 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
         ? bottomMaskNumber < 1 || bottomMaskNumber > 25 ? maskCopy.percentRange : ""
         : bottomMaskNumber < 8 || bottomMaskNumber > 180 ? maskCopy.ptRange : "";
   const bottomMaskSettings = bottomMaskActive && !bottomMaskError ? { unit: bottomMaskUnit, value: bottomMaskNumber } : undefined;
-  const maskPreviewTargets = bottomMaskActive && selection.exactPages.length > 0 ? bottomMaskSelectedTargets(selection.exactPages) : [];
-  const maskPreviewBlocked = bottomMaskActive && (!!bottomMaskError || !maskPreviewConfirmed);
+  const sourcesKey = useMemo(() => sources.map((source) => source.key).join("|"), [sources]);
+  const maskResetKey = `${sourcesKey}|${bottomMaskActive}|${bottomMaskUnit}|${bottomMaskValue}|${rangeText}|${parity}|${startPage}|${excludeCover}`;
+  const maskPreviewGroups = useMemo(() => {
+    if (!bottomMaskActive) return [];
+    return batchSelection.files.flatMap((entry) => {
+      if (entry.selection.exactPages.length === 0) return [];
+      return [{
+        key: entry.key,
+        file: entry.file,
+        pageCount: entry.selection.totalPages,
+        pages: bottomMaskSelectedTargets(entry.selection.exactPages),
+      }];
+    });
+  }, [batchSelection.files, bottomMaskActive]);
+  const maskStatusCallbacks = useMemo(() => {
+    const callbacks = new Map<string, (status: "rendering" | "ready" | "failed") => void>();
+    for (const group of maskPreviewGroups) {
+      for (const pageNumber of group.pages) {
+        const cardKey = `${maskResetKey}::${group.key}:${pageNumber}`;
+        callbacks.set(`${group.key}:${pageNumber}`, (status) => {
+          setMaskPreviewStatuses((current) => current[cardKey] === status ? current : { ...current, [cardKey]: status });
+        });
+      }
+    }
+    return callbacks;
+  }, [maskPreviewGroups, maskResetKey]);
+  const totalMaskPreviewCount = useMemo(
+    () => maskPreviewGroups.reduce((sum, group) => sum + group.pages.length, 0),
+    [maskPreviewGroups],
+  );
+  const allMaskPreviewsReady = useMemo(
+    () => totalMaskPreviewCount > 0 && maskPreviewGroups.every((group) =>
+      group.pages.every((pageNumber) => maskPreviewStatuses[`${maskResetKey}::${group.key}:${pageNumber}`] === "ready"),
+    ),
+    [maskPreviewGroups, maskPreviewStatuses, maskResetKey, totalMaskPreviewCount],
+  );
+  const maskPreviewBlocked = bottomMaskActive && (!!bottomMaskError || !allMaskPreviewsReady || !maskPreviewConfirmed);
 
   useEffect(() => {
     setMaskPreviewConfirmed(false);
-  }, [bottomMaskEnabled, bottomMaskUnit, bottomMaskValue, excludeCover, file, fileKey, parity, rangeText, startPage]);
+    setMaskPreviewStatuses((current) => {
+      const prefix = `${maskResetKey}::`;
+      const entries = Object.entries(current).filter(([key]) => key.startsWith(prefix));
+      return entries.length === Object.keys(current).length ? current : Object.fromEntries(entries);
+    });
+  }, [maskResetKey]);
+
+  useEffect(() => {
+    if (bottomMaskActive || sources.length <= 1) return;
+    for (let index = 1; index < sources.length; index += 1) {
+      void releasePdf(sources[index].file);
+    }
+  }, [bottomMaskActive, sources]);
 
   const pages = useMemo<PdfPageItem[]>(() => file ? Array.from({ length: pageCount }, (_, index) => ({
     id: `${fileKey}-page-${index + 1}`,
@@ -489,10 +542,9 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
 
   const updatePreviewing = useCallback((next: boolean, owner: object) => {
     if (next) {
-      previewOwnerRef.current = owner;
+      previewOwnersRef.current.add(owner);
       setPreviewing(true);
-    } else if (previewOwnerRef.current === owner) {
-      previewOwnerRef.current = undefined;
+    } else if (previewOwnersRef.current.delete(owner) && previewOwnersRef.current.size === 0) {
       setPreviewing(false);
     }
   }, []);
@@ -528,7 +580,8 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
     handoffRollback.current = context ? { requestId, signal: context.signal, controller, files: incoming.filter(next => !retainedSources.has(next)) } : null;
     setInspecting(true);
     const resetForInput = () => {
-      previewOwnerRef.current = undefined; setPreviewing(false); setError("");
+      previewOwnersRef.current.clear(); setPreviewing(false); setError("");
+      setMaskPreviewConfirmed(false); setMaskPreviewStatuses({});
       setPreflight({ status: "idle", errors: [], warnings: [], embeddedFontOutputCount: 0, failure: "" });
       setRiskAccepted(false); operation.reset(); download.clearResults();
     };
@@ -561,7 +614,11 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
       // or newer request may have invalidated this run after its last await.
       if (!isCurrent()) return;
       if (context) resetForInput();
+      const nextFiles = new Set(inspectedSources.map((source) => source.file));
       if (previous && !retainPrimary) void releasePdf(previous);
+      for (const oldSource of sourcesRef.current) {
+        if (!nextFiles.has(oldSource.file)) void releasePdf(oldSource.file);
+      }
       fileRef.current = first.file;
       setFile(first.file);
       setSources(inspectedSources);
@@ -620,9 +677,15 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
     const current = fileRef.current;
     fileRef.current = null;
     if (current) void releasePdf(current);
+    for (const oldSource of sourcesRef.current) {
+      if (oldSource.file !== current) void releasePdf(oldSource.file);
+    }
+    sourcesRef.current = [];
     setInspecting(false);
-    previewOwnerRef.current = undefined;
+    previewOwnersRef.current.clear();
     setPreviewing(false);
+    setMaskPreviewConfirmed(false);
+    setMaskPreviewStatuses({});
     setFile(null);
     setSources([]);
     setPageCount(0);
@@ -1104,30 +1167,50 @@ export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoff
                     <strong className="block text-sm font-bold text-foreground">{maskCopy.previewTitle}</strong>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{maskCopy.previewDescription}</p>
                     <div className="mt-3 grid gap-3">
-                      {maskPreviewTargets.map((pageNumber) => (
-                        <div key={pageNumber} className="rounded-xl border border-border bg-card p-2" data-testid="pdf-finish-bottom-mask-preview" data-mask-page={pageNumber}>
-                          <span className="mb-2 block text-xs font-bold text-foreground">{maskCopy.previewPageLabel(pageNumber)}</span>
-                          <FinishPreview
-                            testId="pdf-finish-bottom-mask-page"
-                            file={file}
-                            pageIndex={pageNumber - 1}
-                            language={language}
-                            form={{ template: form.template, region: form.region, color: form.color, fontSize: Number.isFinite(fontSize) ? fontSize : 10, margin: Number.isFinite(margin) ? margin : 24, filenamePolicy: activeTab === "header-footer" ? headerFilenamePolicy : undefined }}
-                            startNumber={Number.isSafeInteger(startingNumber) ? startingNumber : 1}
-                            startPage={validLowerBound ? startingPage : 1}
-                            excludeCover={excludeCover}
-                            pageCount={pageCount}
-                            copy={copy}
-                            lifecycleSignal={fileLifecycleControllerRef.current?.signal}
-                            onRenderingChange={updatePreviewing}
-                            locked={locked}
-                            bottomMask={bottomMaskSettings}
-                          />
+                      {maskPreviewGroups.map((group) => (
+                        <div key={group.key} className="grid gap-3">
+                          {maskPreviewGroups.length > 1 && (
+                            <strong
+                              className="block truncate rounded-lg bg-amber-100/70 px-2.5 py-1 text-xs font-bold text-foreground dark:bg-amber-900/30"
+                              data-testid="pdf-finish-bottom-mask-file-header"
+                              title={group.file.name}
+                            >
+                              {group.file.name}
+                            </strong>
+                          )}
+                          {group.pages.map((pageNumber) => (
+                            <div
+                              key={`${group.key}:${pageNumber}`}
+                              className="rounded-xl border border-border bg-card p-2"
+                              data-testid="pdf-finish-bottom-mask-preview"
+                              data-mask-page={pageNumber}
+                              data-mask-file={group.file.name}
+                            >
+                              <span className="mb-2 block text-xs font-bold text-foreground">{maskCopy.previewPageLabel(pageNumber)}</span>
+                              <FinishPreview
+                                testId="pdf-finish-bottom-mask-page"
+                                file={group.file}
+                                pageIndex={pageNumber - 1}
+                                language={language}
+                                form={{ template: form.template, region: form.region, color: form.color, fontSize: Number.isFinite(fontSize) ? fontSize : 10, margin: Number.isFinite(margin) ? margin : 24, filenamePolicy: activeTab === "header-footer" ? headerFilenamePolicy : undefined }}
+                                startNumber={Number.isSafeInteger(startingNumber) ? startingNumber : 1}
+                                startPage={validLowerBound ? startingPage : 1}
+                                excludeCover={excludeCover}
+                                pageCount={group.pageCount}
+                                copy={copy}
+                                lifecycleSignal={fileLifecycleControllerRef.current?.signal}
+                                onRenderingChange={updatePreviewing}
+                                onStatusChange={maskStatusCallbacks.get(`${group.key}:${pageNumber}`)}
+                                locked={locked}
+                                bottomMask={bottomMaskSettings}
+                              />
+                            </div>
+                          ))}
                         </div>
                       ))}
                     </div>
                     <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-bold text-foreground">
-                      <input type="checkbox" className="mt-0.5" data-testid="pdf-finish-bottom-mask-confirm" checked={maskPreviewConfirmed} disabled={locked || !maskPreviewTargets.length || !!bottomMaskError} onChange={(event) => setMaskPreviewConfirmed(event.target.checked)} />
+                      <input type="checkbox" className="mt-0.5" data-testid="pdf-finish-bottom-mask-confirm" checked={maskPreviewConfirmed} disabled={locked || !allMaskPreviewsReady || !!bottomMaskError} onChange={(event) => setMaskPreviewConfirmed(event.target.checked)} />
                       <span>{maskCopy.confirmLabel}</span>
                     </label>
                     {!maskPreviewConfirmed && <p className="mt-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200" data-testid="pdf-finish-bottom-mask-confirm-hint">{maskCopy.confirmRequired}</p>}

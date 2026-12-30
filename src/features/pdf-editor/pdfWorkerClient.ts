@@ -117,6 +117,27 @@ async function serializeOutputOptions(options: PdfOutputOptions, language: AppLa
   return serialized;
 }
 
+export async function finalizeCompressedPdf(
+  buffer: ArrayBuffer,
+  pages: PdfPagePlan[],
+  sources: Array<{ id: string; name: string }>,
+  fileName: string,
+  onProgress?: WorkerProgress,
+  language: AppLanguage = "ko",
+  options: PdfOutputOptions = {},
+  signal?: AbortSignal,
+) {
+  const workerOptions = await serializeOutputOptions(options, language, signal);
+  const transfer: Transferable[] = [buffer, ...(workerOptions.watermarkImage ? [workerOptions.watermarkImage] : [])];
+  return runBinderWorker<PdfWorkerResult>(
+    { type: "finalize-compressed", buffer, pages, sources, fileName, options: workerOptions },
+    transfer,
+    onProgress,
+    language,
+    signal,
+  );
+}
+
 export async function detectPdfOutlines(
   files: Array<{ id: string; file: File }>,
   language: AppLanguage = "ko",

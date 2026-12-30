@@ -18,10 +18,10 @@ import { useAppLanguage } from "../../i18n/routing";
 import { PdfThumbnail, pdfRangeTone, type PdfRangeHighlight, type PdfRangeTone } from "./PdfThumbnail";
 import { inspectPdf, parsePageRange, releasePdf, renderPdfPageAsJpeg } from "./pdfPreview";
 import { PdfDownloadCard, PdfError, normalizeOutputName, useDownloadResult } from "./pdfUi";
-import { detectPdfOutlines, exportPdfGroups, imagesToPdf, mergePdfPages } from "./pdfWorkerClient";
+import { detectPdfOutlines, exportPdfGroups, finalizeCompressedPdf, imagesToPdf, mergePdfPages } from "./pdfWorkerClient";
 import { bookmarkTitleFromFileName, pdfBinderCopy } from "./pdfBinderCopy";
 import { downloadRetainedPdf } from "./retainedPdfDownload";
-import { createLocalId, type PdfPageItem, type PdfSourceFile } from "./types";
+import { createLocalId, type PdfPageItem, type PdfSourceFile, type PdfWorkerResult } from "./types";
 import { compactPdfPageRange, extractContinuousSplitBoundaries, groupPdfPagesBySource, hasOverlappingPdfRanges, mapWithConcurrency, mergePdfRangeIndexes, movePdfItemsById, pdfPageIndexesById, normalizePdfRotation as normalizeRotation, splitBoundariesBySource, splitBoundariesEveryNPages, splitBoundariesIntoEqualParts, splitPdfPageRanges } from "./pdfShared";
 import { featureMessage } from "../../i18n/featureMessages";
 import { cn } from "../../lib/utils";
@@ -710,14 +710,48 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
       const archiveName = normalizeOutputName(outputName, featureMessage(language, "pdf.messages.PdfOrganizePanel.worklazyPdfEdited"));
       if (outputMode === "merged") {
         if (!selectedPages.length) throw new Error(featureMessage(language, "pdf.messages.PdfOrganizePanel.selectPagesToSaveInOnePdf"));
-        const output = imageCompression
-          ? await imagesToPdf(await mapWithConcurrency(selectedPages, 4, async (page, index) => {
+        let output: PdfWorkerResult;
+        if (imageCompression) {
+          const compressedImages = await mapWithConcurrency(selectedPages, 4, async (page, index) => {
             const source = sources.find((candidate) => candidate.id === page.sourceId);
             if (!source) throw new Error(featureMessage(language, "pdf.messages.PdfOrganizePanel.theSourcePageCouldNotBeFound"));
             update(5 + (index / selectedPages.length) * 55, featureMessage(language, "pdf.messages.PdfOrganizePanel.renderingCompressedPage", { p0: index + 1, p1: selectedPages.length }));
             return renderPdfPageAsJpeg(source.file, page.sourcePageIndex, page.rotation, language, controller.signal);
-          }), "image", archiveName, update, language, { watermarkText, pageNumbers, imagesAlreadyNormalized: true }, controller.signal)
-          : await mergePdfPages(sourceFiles, selectedPages.map(toPagePlan), archiveName, update, language, outputOptions(), controller.signal);
+          });
+          if (bookmarksEnabled || a4FitEnabled) {
+            const rawCompressed = await imagesToPdf(
+              compressedImages,
+              "image",
+              archiveName,
+              (value, message) => update(60 + value * 0.2, message),
+              language,
+              { imagesAlreadyNormalized: true },
+              controller.signal,
+            );
+            output = await finalizeCompressedPdf(
+              rawCompressed.buffer,
+              selectedPages.map((page, index) => ({ sourceId: page.sourceId, pageIndex: index, rotation: 0 })),
+              sources.map((source) => ({ id: source.id, name: source.file.name })),
+              archiveName,
+              (value, message) => update(80 + value * 0.2, message),
+              language,
+              outputOptions(),
+              controller.signal,
+            );
+          } else {
+            output = await imagesToPdf(
+              compressedImages,
+              "image",
+              archiveName,
+              update,
+              language,
+              { watermarkText, pageNumbers, imagesAlreadyNormalized: true },
+              controller.signal,
+            );
+          }
+        } else {
+          output = await mergePdfPages(sourceFiles, selectedPages.map(toPagePlan), archiveName, update, language, outputOptions(), controller.signal);
+        }
         if (controller.signal.aborted) return;
         download.makeResult(output);
         const resultBlob = new Blob([output.buffer], { type: output.mimeType });
