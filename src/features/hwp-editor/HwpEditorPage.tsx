@@ -488,7 +488,7 @@ export function HwpEditorPage() {
     hmlConvertingRef.current = true;
     setHmlConverting(true);
     progressCopyRef.current.clear();
-    const initialMessage = formatHmlProgress({ progress: 1, phase: "preparing" });
+    const initialMessage: HmlQuickMessage = { key: "hwpEditor.hmlPreparing" };
     setHmlQuick({ kind: "running", format, progress: 1, message: initialMessage });
     progress.start(progressT(initialMessage.key, initialMessage.values));
     try {
@@ -496,9 +496,9 @@ export function HwpEditorPage() {
       if (studioEditor) {
         let verified = false;
         if (format === "hwp") {
-          const verifyingMessage = formatHmlProgress({ progress: 100, phase: "verifying" });
-          setHmlQuick({ kind: "running", format, progress: 100, message: verifyingMessage });
-          progress.update(100, progressT(verifyingMessage.key, verifyingMessage.values), "verifying");
+          const verifyingMessage = formatHmlProgress({ progress: 40, phase: "verifying" });
+          setHmlQuick({ kind: "running", format, progress: 40, message: verifyingMessage });
+          progress.update(40, progressT(verifyingMessage.key, verifyingMessage.values), "verifying");
           const verification = await studioEditor.exportHwpVerify();
           if (controller.signal.aborted || run !== hmlRunRef.current) return;
           if (!verification.recovered || verification.pageCountBefore !== verification.pageCountAfter) {
@@ -506,9 +506,9 @@ export function HwpEditorPage() {
           }
           verified = true;
         }
-        const exportingMessage = formatHmlProgress({ progress: 100, phase: "exporting" });
-        setHmlQuick({ kind: "running", format, progress: 100, message: exportingMessage });
-        progress.update(100, progressT(exportingMessage.key, exportingMessage.values), "exporting");
+        const exportingMessage = formatHmlProgress({ progress: 75, phase: "exporting" });
+        setHmlQuick({ kind: "running", format, progress: 75, message: exportingMessage });
+        progress.update(75, progressT(exportingMessage.key, exportingMessage.values), "exporting");
         const bytes = format === "hwp" ? await studioEditor.exportHwp() : await studioEditor.exportHwpx();
         if (controller.signal.aborted || run !== hmlRunRef.current) return;
         const outputName = `${stripExtension(file.name)}-compat.${format}`;
