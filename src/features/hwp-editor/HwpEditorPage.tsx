@@ -26,16 +26,33 @@ import { getRhwpStudioUrl } from "../../config/rhwp";
 import { cn } from "../../lib/utils";
 import { useFocusMode } from "../../components/AppShell";
 import { focusEditorDialog, parseRhwpUserInputWaitMessage, scrollEditorIntoViewIfNeeded, waitingMessageKeyForKind } from "./editorInputWait";
+import { createHmlQuickConvertClient, type HmlQuickConvertClient, type HmlQuickConvertProgress } from "./hmlQuickConvertClient.ts";
+import type { ContentLossReport, HmlConvertFormat } from "./hmlQuickConvert.ts";
 
 interface HwpOpenRecovery {
   files: File[];
 }
 
-type HwpWorkspaceHandoff = { file: File; recovery?: HwpOpenRecovery } | { blank: true };
+type HwpWorkspaceHandoff = { file: File; recovery?: HwpOpenRecovery; autoPrintPdf?: boolean } | { blank: true };
 
 type ExportFormat = "hwp" | "hwpx" | "hml";
+
+type HmlQuickState =
+  | { kind: "running"; format: HmlConvertFormat; progress: number; message: string }
+  | { kind: "success"; format: HmlConvertFormat; outputName: string; contentLoss: ContentLossReport; verified: boolean }
+  | { kind: "error"; format: HmlConvertFormat; code: string; message: string };
 type ProgressMessageKey = `hwpEditor.${keyof TranslationResources["features"]["hwpEditor"]}`;
 type ProgressTranslate = (key: ProgressMessageKey, options?: Record<string, string | number>) => string;
+
+const CONTENT_LOSS_TERM_KEYS: Readonly<Record<string, ProgressMessageKey>> = {
+  binaryData: "hwpEditor.contentLossTermBinaryData",
+  control: "hwpEditor.contentLossTermControl",
+  fieldParameters: "hwpEditor.contentLossTermFieldParameters",
+  resourceReadFailedOrLimitExceeded: "hwpEditor.contentLossTermResourceReadFailedOrLimitExceeded",
+  storedCompressionMismatch: "hwpEditor.contentLossTermStoredCompressionMismatch",
+  rawPassthroughUnavailable: "hwpEditor.contentLossTermRawPassthroughUnavailable",
+  unsupportedByOutputFormat: "hwpEditor.contentLossTermUnsupportedByOutputFormat",
+};
 
 export function HwpEditorPage() {
   const { t, i18n } = useTranslation("features");
@@ -56,6 +73,11 @@ export function HwpEditorPage() {
   const [creatingBlank, setCreatingBlank] = useState(false);
   const [printingPdf, setPrintingPdf] = useState(false);
   const [printError, setPrintError] = useState(false);
+  const [hmlQuick, setHmlQuick] = useState<HmlQuickState>();
+  const [hmlConverting, setHmlConverting] = useState(false);
+  const hmlAbortRef = useRef<AbortController | undefined>(undefined);
+  const hmlClientRef = useRef<HmlQuickConvertClient | undefined>(undefined);
+  const hmlRunRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<RhwpEditor | undefined>(undefined);
   const editorPromiseRef = useRef<Promise<RhwpEditor> | undefined>(undefined);
@@ -85,6 +107,27 @@ export function HwpEditorPage() {
   // Locale changes update labels without destroying the open document.
   const initializationRef = useRef({ t, i18n, progress, progressT, language });
   initializationRef.current = { t, i18n, progress, progressT, language };
+
+  const getHmlClient = () => {
+    hmlClientRef.current ??= createHmlQuickConvertClient();
+    return hmlClientRef.current;
+  };
+  const resetHmlQuickState = () => {
+    hmlRunRef.current++;
+    const controller = hmlAbortRef.current;
+    hmlAbortRef.current = undefined;
+    controller?.abort();
+    setHmlConverting(false);
+    setHmlQuick(undefined);
+    progress.reset();
+  };
+  useEffect(() => () => {
+    hmlRunRef.current++;
+    hmlAbortRef.current?.abort();
+    hmlAbortRef.current = undefined;
+    hmlClientRef.current?.dispose();
+    hmlClientRef.current = undefined;
+  }, []);
 
   const setFocusMode = useFocusMode();
   useEffect(() => {
@@ -210,7 +253,7 @@ export function HwpEditorPage() {
     progress.reset();
     restartEditorRef.current?.();
   };
-  const openDocument = async (nextFile: File, context?: IntakeContext, restored = false) => {
+  const openDocument = async (nextFile: File, context?: IntakeContext, restored = false, autoPrintPdf = false) => {
     if (pendingOpen.current) cancelOpen();
     const generation = ++openGeneration.current;
     pendingOpen.current = true;
@@ -233,8 +276,12 @@ export function HwpEditorPage() {
       if (!restored && !documentOpen && hasAdScriptPresent()) {
         const destination = window.location.href;
         try {
-          const staged = await stageDocumentHandoff<HwpWorkspaceHandoff>("hwp-editor", destination, { file: nextFile, recovery: recoveryRef.current }, () =>
-            current() && window.location.href === destination);
+          const staged = await stageDocumentHandoff<HwpWorkspaceHandoff>(
+            "hwp-editor",
+            destination,
+            { file: nextFile, recovery: recoveryRef.current, ...(autoPrintPdf ? { autoPrintPdf: true } : {}) },
+            () => current() && window.location.href === destination,
+          );
           if (!staged) {
             if (current()) progress.fail(progressT("hwpEditor.operationError"));
             return false;
@@ -251,6 +298,7 @@ export function HwpEditorPage() {
       // Install ownership synchronously, before the delivery releases originals.
       setUnsavedWork("hwp-editor", { hasWork: true, kind: "files", scopePath: "/tools/hwp-editor" });
       progress.succeed(progressT("hwpEditor.opened", { count: result.pageCount }));
+      if (autoPrintPdf) await printPdf(true);
       return true;
     } catch (error) {
       if (current()) progress.fail(context ? progressT("hwpEditor.operationError") : normalizeEditorError(error, progressT, i18n.resolvedLanguage === "en"));
@@ -327,7 +375,7 @@ export function HwpEditorPage() {
       }
       setRestoredRecovery(transfer.recovery);
       setFiles([transfer.file]);
-      await openDocumentRef.current(transfer.file, undefined, true);
+      await openDocumentRef.current(transfer.file, undefined, true, Boolean(transfer.autoPrintPdf));
     }).catch(() => {
       if (active) initializationRef.current.progress.fail(initializationRef.current.progressT("hwpEditor.operationError"));
     }).finally(() => {
@@ -349,6 +397,11 @@ export function HwpEditorPage() {
       // manual open. Keep the incoming original in the recovery notice instead.
       if (focusWorkspace || documentOpen || pendingOpen.current || exporting)
         return { status: "rejected", accepted: [], rejected: [{ file: input, reasonCode: "busy" }] };
+      if (isHmlFile(input)) {
+        resetHmlQuickState();
+        setFiles([input]);
+        return { status: "accepted", accepted: [input], rejected: [] };
+      }
       const opening = openDocument(input, context);
       pendingHandoff.current = openGeneration.current;
       const accepted = await opening;
@@ -372,8 +425,107 @@ export function HwpEditorPage() {
     // A manual selection supersedes the delivery even after its inspection ends.
     openGeneration.current++;
     const selected = next.slice(-1);
+    resetHmlQuickState();
     setFiles(selected);
-    if (selected[0]) void openDocument(selected[0]);
+    const first = selected[0];
+    if (!first) return;
+    if (isHmlFile(first)) {
+      if (documentOpen) {
+        setDocumentOpen(false);
+        setDocumentName("");
+        setPageCount(0);
+        setHmlSaveState(undefined);
+      }
+      return;
+    }
+    void openDocument(first);
+  };
+
+  const formatContentLossTerm = (value: string) => {
+    const key = CONTENT_LOSS_TERM_KEYS[value];
+    return key ? t(key) : value;
+  };
+
+  const formatHmlProgress = (update: HmlQuickConvertProgress) => {
+    if (update.phase === "runtime") {
+      if (typeof update.loadedBytes === "number" && typeof update.totalBytes === "number" && update.totalBytes > 0) {
+        const loaded = (update.loadedBytes / (1024 * 1024)).toFixed(1);
+        const total = (update.totalBytes / (1024 * 1024)).toFixed(1);
+        const percent = Math.min(100, Math.round((update.loadedBytes / update.totalBytes) * 100));
+        return progressT("hwpEditor.hmlRuntimeProgress", { loaded, total, percent });
+      }
+      return progressT("hwpEditor.hmlPreparing");
+    }
+    if (update.phase === "verifying") return progressT("hwpEditor.hmlVerifying");
+    return progressT("hwpEditor.hmlExporting");
+  };
+
+  const convertHml = async (format: HmlConvertFormat) => {
+    if (!file || !isHmlFile(file) || hmlConverting) return;
+    const run = ++hmlRunRef.current;
+    const controller = new AbortController();
+    hmlAbortRef.current?.abort();
+    hmlAbortRef.current = controller;
+    setHmlConverting(true);
+    progressCopyRef.current.clear();
+    const initialMessage = progressT("hwpEditor.hmlPreparing");
+    setHmlQuick({ kind: "running", format, progress: 1, message: initialMessage });
+    progress.start(initialMessage);
+    try {
+      const buffer = await file.arrayBuffer();
+      if (controller.signal.aborted || run !== hmlRunRef.current) return;
+      const result = await getHmlClient().convert(buffer, format, {
+        signal: controller.signal,
+        onProgress: (update) => {
+          if (controller.signal.aborted || run !== hmlRunRef.current) return;
+          const message = formatHmlProgress(update);
+          setHmlQuick({ kind: "running", format, progress: update.progress, message });
+          progress.update(update.progress, message, update.phase);
+        },
+      });
+      if (controller.signal.aborted || run !== hmlRunRef.current) return;
+      const outputName = `${stripExtension(file.name)}-compat.${format}`;
+      const verification = format === "hwp" && result.verification ? t("hwpEditor.verified") : "";
+      downloadBlob(new Blob([copyArrayBuffer(result.bytes)], { type: mimeTypeFor(format) }), outputName);
+      setHmlQuick({
+        kind: "success",
+        format,
+        outputName,
+        contentLoss: result.contentLoss,
+        verified: Boolean(result.verification),
+      });
+      progress.succeed(progressT("hwpEditor.downloadStarted", { name: outputName, verification }));
+    } catch (error) {
+      if (controller.signal.aborted || run !== hmlRunRef.current) return;
+      const code = error && typeof error === "object" && "code" in error && typeof (error as { code?: unknown }).code === "string"
+        ? (error as { code: string }).code
+        : "";
+      const messageKey: ProgressMessageKey = code === "ENCRYPTED"
+        ? "hwpEditor.hmlEncrypted"
+        : code === "PARSE_FAILED"
+          ? "hwpEditor.hmlParseFailed"
+          : code === "VERIFICATION_FAILED"
+            ? "hwpEditor.verificationFailed"
+            : code === "RUNTIME_UNAVAILABLE"
+              ? "hwpEditor.hmlRuntimeUnavailable"
+              : "hwpEditor.hmlExportFailed";
+      const message = progressT(messageKey);
+      setHmlQuick({ kind: "error", format, code: code || "EXPORT_FAILED", message });
+      progress.fail(message);
+    } finally {
+      if (hmlAbortRef.current === controller) hmlAbortRef.current = undefined;
+      if (run === hmlRunRef.current) setHmlConverting(false);
+    }
+  };
+
+  const openHmlEditor = () => {
+    if (!file || !isHmlFile(file) || hmlConverting) return;
+    void openDocument(file);
+  };
+
+  const saveHmlAsPdf = () => {
+    if (!file || !isHmlFile(file) || hmlConverting) return;
+    void openDocument(file, undefined, false, true);
   };
 
   const exportDocument = async (format: ExportFormat) => {
@@ -421,8 +573,8 @@ export function HwpEditorPage() {
     }
   };
 
-  const printPdf = async () => {
-    if (!documentOpen || printingPdf || exporting) return;
+  const printPdf = async (documentAlreadyOpen = false) => {
+    if ((!documentOpen && !documentAlreadyOpen) || printingPdf || exporting) return;
     setPrintingPdf(true); setPrintError(false);
     progressCopyRef.current.clear();
     progress.start(progressT("hwpEditor.printingPdf"));
@@ -475,8 +627,53 @@ export function HwpEditorPage() {
             </Button>
           </div>
           <FileDropZone files={files} onFiles={selectFiles} accept=".hwp,.hwpx,.hml,application/x-hwp,application/xml,text/xml" hint={t("hwpEditor.dropHint")} accent="orange" />
-          <FileList files={files} onRemove={() => { if (pendingOpen.current) cancelOpen(); else setFiles([]); }} accent="orange" />
-          {file && editorReady && (
+          <FileList files={files} onRemove={() => { resetHmlQuickState(); if (pendingOpen.current) cancelOpen(); else setFiles([]); }} accent="orange" />
+          {file && isHmlFile(file) && (
+            <section data-testid="hml-quick-actions-card" className="mt-[11px] rounded-2xl border border-orange-500/25 bg-orange-500/5 p-4" aria-label={t("hwpEditor.hmlQuickTitle")}>
+              <h3 className="m-0 text-sm font-bold text-foreground">{t("hwpEditor.hmlQuickTitle")}</h3>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button data-testid="hml-quick-save-hwp" type="button" disabled={hmlConverting} className="min-h-10 rounded-xl bg-orange-700 px-4 text-sm font-bold text-white shadow-md shadow-orange-700/20 hover:bg-orange-800 focus-visible:ring-3 focus-visible:ring-ring/40" onClick={() => void convertHml("hwp")}>
+                  <Download size={16} /> {t("hwpEditor.hmlSaveHwp")}
+                </Button>
+                <Button data-testid="hml-quick-save-hwpx" type="button" variant="secondary" disabled={hmlConverting} className="min-h-10 rounded-xl px-4 text-sm font-bold" onClick={() => void convertHml("hwpx")}>
+                  <Download size={16} /> {t("hwpEditor.hmlSaveHwpx")}
+                </Button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button data-testid="hml-quick-save-pdf" type="button" variant="secondary" disabled={hmlConverting} className="min-h-10 rounded-xl px-4 text-sm font-bold" onClick={saveHmlAsPdf}>
+                  <Printer size={16} /> {t("hwpEditor.hmlSavePdf")}
+                </Button>
+                <Button data-testid="hml-quick-open-editor" type="button" variant="secondary" disabled={hmlConverting} className="min-h-10 rounded-xl px-4 text-sm font-bold" onClick={openHmlEditor}>
+                  <FolderOpen size={16} /> {t("hwpEditor.hmlOpenEditor")}
+                </Button>
+              </div>
+              <p className="mt-2 mb-0 text-xs text-muted-foreground">{t("hwpEditor.hmlSavePdfNote")}</p>
+              {hmlQuick?.kind === "running" && <p data-testid="hml-quick-status" role="status" aria-live="polite" className="mt-3 mb-0 text-sm font-medium text-orange-700 dark:text-orange-300">{hmlQuick.message}</p>}
+              {hmlQuick?.kind === "error" && <p data-testid="hml-quick-error" role="alert" className="mt-3 mb-0 text-sm font-bold text-destructive">{hmlQuick.message}</p>}
+              {hmlQuick?.kind === "success" && (
+                <div className="mt-3 flex flex-col gap-2">
+                  <span data-testid="hml-content-loss-badge" className={cn("inline-flex w-fit items-center rounded-full px-2.5 py-1 text-xs font-bold", hmlQuick.contentLoss.count === 0 ? "bg-green-600/10 text-green-700 dark:text-green-300" : "bg-amber-500/15 text-amber-800 dark:text-amber-200")}>
+                    {hmlQuick.contentLoss.count === 0 ? t("hwpEditor.contentLossNone") : t("hwpEditor.contentLossNotices", { count: hmlQuick.contentLoss.count })}
+                  </span>
+                  {hmlQuick.contentLoss.count > 0 && (
+                    <details className="rounded-xl border border-border bg-card px-3 py-2 text-sm">
+                      <summary className="cursor-pointer font-semibold text-foreground">{t("hwpEditor.contentLossDetails")}</summary>
+                      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
+                        {hmlQuick.contentLoss.losses.map((loss, index) => (
+                          <li key={`${loss.code}-${loss.path}-${index}`}>
+                            <strong className="text-foreground">{formatContentLossTerm(loss.subject)}</strong>
+                            {loss.path ? <span> · {loss.path}</span> : null}
+                            <span> — {formatContentLossTerm(loss.reason)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+          {file && !isHmlFile(file) && editorReady && (
             <div className="mt-[11px] flex flex-wrap items-center gap-2 max-[620px]:[&>*]:w-full">
               <PrimaryButton accent="orange" loading={progress.status === "running"} onClick={() => void openDocument(file)}><RefreshCw size={18} /> {t("hwpEditor.reopen")}</PrimaryButton>
             </div>
@@ -497,7 +694,7 @@ export function HwpEditorPage() {
             <label className="relative inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-secondary px-[11px] text-[13px] font-bold whitespace-nowrap text-secondary-foreground transition-colors hover:bg-muted has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/40"><FolderOpen size={16} /> {t("hwpEditor.anotherDocument")}
               <FileInput className="sr-only" data-testid="hwp-focus-open" type="file" accept=".hwp,.hwpx,.hml,application/x-hwp,application/xml,text/xml" onChange={(event) => { const next = Array.from(event.currentTarget.files || []); event.currentTarget.value = ""; selectFiles(next); }} />
             </label>
-            <Button className="h-9 rounded-xl bg-orange-700 px-[11px] text-[13px] font-bold text-white shadow-md shadow-orange-700/20 hover:bg-orange-800" data-testid="hwp-save" type="button" disabled={Boolean(exporting)} onClick={() => void exportDocument("hwp")}><Download size={16} /> {exporting === "hwp" ? t("hwpEditor.saving") : t("hwpEditor.saveHwp")}</Button>
+            <Button className="h-9 rounded-xl bg-orange-700 px-[11px] text-[13px] font-bold text-white shadow-md shadow-orange-700/20 hover:bg-orange-800" data-testid="hwp-save" title={t("hwpEditor.saveHwpCompatHint")} aria-label={`${t("hwpEditor.saveHwp")} · ${t("hwpEditor.saveHwpCompatHint")}`} type="button" disabled={Boolean(exporting)} onClick={() => void exportDocument("hwp")}><Download size={16} /> {exporting === "hwp" ? t("hwpEditor.saving") : t("hwpEditor.saveHwp")}</Button>
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" disabled={Boolean(exporting)} onClick={() => void exportDocument("hwpx")}><Download size={16} /> HWPX</Button>
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" disabled={Boolean(exporting) || hmlSaveState?.hmlSavable === false} onClick={() => void exportDocument("hml")}><Download size={16} /> HML</Button>
             <Button className="h-9 rounded-xl px-[11px] text-[13px] font-bold" variant="secondary" type="button" data-testid="hwp-save-pdf" disabled={Boolean(exporting) || printingPdf} onClick={() => void printPdf()}><Printer size={16} /> {printingPdf ? t("hwpEditor.printingPdf") : t("hwpEditor.printPdf")}</Button>
@@ -516,6 +713,10 @@ export function HwpEditorPage() {
       {!documentOpen && <RhwpVersionNotice mode="editor" />}
     </UtilityPage>
   );
+}
+
+function isHmlFile(file: File) {
+  return /\.hml$/i.test(file.name);
 }
 
 function stripExtension(name: string) {
