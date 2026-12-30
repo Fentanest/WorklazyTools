@@ -64,17 +64,6 @@ const NORMALIZATION_OPTIONS: Array<keyof LookupNormalizationOptions> = [
 ];
 const DUPLICATE_POLICIES: DuplicateKeyPolicy[] = ["warn-skip", "first", "last", "sum", "join"];
 const WRITE_MODES: LookupWriteMode[] = ["append-columns", "fill-empty-only", "overwrite-existing"];
-const OOXML_CATEGORIES = [
-  "macros",
-  "charts",
-  "pivotTables",
-  "slicers",
-  "drawings",
-  "externalLinks",
-  "sparklinesOrExtensions",
-  "threadedComments",
-  "controls",
-] as const;
 
 function createLookupWorker(): Worker {
   return new Worker(new URL("./lookup.worker.ts", import.meta.url), { type: "module" });
@@ -133,6 +122,7 @@ export function ExcelLookupPage() {
   const [includeUnmatchedSheet, setIncludeUnmatchedSheet] = useState(false);
   const [joinSeparator, setJoinSeparator] = useState("; ");
   const [unmatchedFilter, setUnmatchedFilter] = useState<"all" | "unmatched">("all");
+  const [showInlineDiff, setShowInlineDiff] = useState(false);
   const [parseError, setParseError] = useState<string>();
   const [parseBusy, setParseBusy] = useState<"reference" | "target" | null>(null);
   const [result, setResult] = useState<LookupResult>();
@@ -228,8 +218,10 @@ export function ExcelLookupPage() {
     }
     setRunning(true);
     setResultError(undefined);
+    const controller = new AbortController();
     const request: LookupWorkerRequest = { type: "run-lookup", reference: referenceTable, target: targetTable, config };
     runModuleWorker<LookupWorkerRequest, LookupResult>(createLookupWorker, request, {
+      signal: controller.signal,
       canceledMessage: messages.canceled,
       startErrorMessage: messages.start,
       resultErrorMessage: messages.lookup,
@@ -239,10 +231,12 @@ export function ExcelLookupPage() {
       setRunning(false);
     }).catch((error: unknown) => {
       if (generation !== runGeneration.current) return;
+      if (error instanceof Error && error.name === "AbortError") return;
       setResult(undefined);
       setResultError(error instanceof Error ? error.message : messages.lookup);
       setRunning(false);
     });
+    return () => controller.abort();
   }, [config, referenceTable, targetTable, language]);
 
   const loadFile = async (side: "reference" | "target", file: File) => {
@@ -759,6 +753,14 @@ export function ExcelLookupPage() {
                 >
                   {tr("excelLookup.unmatched.filterUnmatched")}
                 </Button>
+                <label className="hidden md:inline-flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={showInlineDiff}
+                    onChange={(event) => setShowInlineDiff(event.target.checked)}
+                  />
+                  <span>{tr("sheetPreviewGrid.inlineDiffToggle")}</span>
+                </label>
               </div>
               <div className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <span>{tr("excelLookup.result.totalTargetRows")}: {result.totalTargetRows}</span>
@@ -776,7 +778,7 @@ export function ExcelLookupPage() {
                 getCellMeta={previewCellMeta}
                 rowNumberOffset={targetTable ? targetTable.headerRow + 1 : 1}
                 height={360}
-                showInlineDiff={writeMode === "overwrite-existing"}
+                showInlineDiff={showInlineDiff}
                 ariaLabel={tr("excelLookup.result.title")}
               />
             </>
