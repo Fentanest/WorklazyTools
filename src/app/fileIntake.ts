@@ -50,6 +50,7 @@ function group(kind: FileKind, files: File[]): IntakeGroup {
     candidates.push(candidate(files.length === 1 ? "excel-cleaner" : "excel-merger", files));
     if (files.length > 1 || extension(first) === "csv") candidates.push(candidate(files.length === 1 ? "excel-merger" : "excel-cleaner", files));
     else if (office.includes(extension(first))) candidates.push({ receiverId: "office", entryPath: "/tools/office-editor/app", files });
+    if (files.length === 2) candidates.push(candidate("excel-lookup", files));
     if (files.length === 1 && compressorFiles.includes(extension(first))) candidates.push(candidate("document-compressor", files));
     hint = files.every(file => ["xlsx", "csv"].includes(extension(file))) ? "data" : "excel";
   } else if (kind === "pdf") {

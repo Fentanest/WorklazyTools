@@ -18,6 +18,7 @@ export const fileAccepts = {
   "document-compressor": { paths: ["/tools/document-compressor"], extensions: ["docx", "pptx", "xlsx", "hwpx", "pdf"], max: 1, kind: "inspection" },
   "excel-cleaner": { paths: ["/tools/excel-cleaner"], extensions: spreadsheets, max: 50, kind: "inspection" },
   "excel-merger": { paths: ["/tools/excel-merger"], extensions: spreadsheets, max: 50, kind: "inspection" },
+  "excel-lookup": { paths: ["/tools/excel-lookup"], extensions: spreadsheets, max: 2, kind: "inspection" },
   "document-generator": { paths: ["/tools/document-generator"], extensions: ["docx", "hwpx", "xlsx", "csv"], max: 50, kind: "inspection" },
   "image-privacy": { paths: ["/tools/image-privacy"], extensions: images, max: 50, kind: "selection" },
   "pdf-organize": { paths: ["/tools/pdf-editor", "/tools/pdf-editor/merge"], extensions: ["pdf"], max: 50, kind: "inspection" },

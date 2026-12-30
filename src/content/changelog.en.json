@@ -1,6 +1,20 @@
 {
   "entries": [
     {
+      "date": "2026-12-30",
+      "category": "new",
+      "title": "Excel Lookup & Fill released",
+      "summary": "Added a tool that matches two Excel or CSV tables by key or composite key columns, fills values into a target table, reviews duplicate keys and unmatched rows, and saves the result as XLSX, with XLOOKUP and VLOOKUP formula examples.",
+      "toolPath": "/tools/excel-lookup"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Quick conversion card for HML files and tool copy cleanup",
+      "summary": "Added a quick action card that lets you save an uploaded HML file as HWP (.hwp) compatible with older Hangul (2010/2014), save as HWPX, open it for editing, or save it as PDF through the print dialog. Updated Hangul, time zone, Excel and PDF tool descriptions to match the shipped features.",
+      "toolPath": "/tools/hwp-editor"
+    },
+    {
       "date": "2026-12-29",
       "category": "new",
       "title": "Layered Photo Editor (Beta) added",

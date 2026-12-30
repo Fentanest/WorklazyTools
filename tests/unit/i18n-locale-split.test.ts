@@ -52,7 +52,7 @@ test("feature messages, guides and SEO keep their synchronous bilingual behavior
   );
   assert.equal(getSeoDefinition("ko", "/tools/document-redactor").title, "PDF·이미지 개인정보 가리기 - 자동 추천·전 페이지 비식별 | Worklazy Tools");
   assert.equal(getSeoDefinition("en", "/tools/document-redactor").title, "Redact PDF & Images - Auto-Recommend PII & Rasterize Every Page | Worklazy Tools");
-  assert.equal(getSeoDefinition("en", "/tools/hwp-editor").title, "HWP Viewer & Editor - Open and Edit HWP/HWPX Online | Worklazy Tools");
+  assert.equal(getSeoDefinition("en", "/tools/hwp-editor").title, "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools");
   const koFaqs = getFaqsForPath("ko", "document-redactor", "/tools/document-redactor");
   const enFaqs = getFaqsForPath("en", "document-redactor", "/tools/document-redactor");
   assert.ok(koFaqs.length > 0);

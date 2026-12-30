@@ -1389,6 +1389,8 @@
       "cleanerFailed": "정리 도구를 열지 못했습니다. 결과를 다운로드하거나 다시 시도해 주세요.",
       "cleanerIsolated": "결과를 다운로드한 뒤 정리 도구에 올려 주세요."
     },
+    "lookupCrossLink": "값을 찾아 다른 표에 채워야 하나요?",
+    "lookupCrossLinkAction": "엑셀 값 찾아 채우기로 매칭하기 →",
     "smart": {
       "strategyLabel": "세로 병합 방식",
       "strategyPosition": "열 위치대로 합치기 (기본)",
@@ -1401,8 +1403,6 @@
       "summarySheet": "출처 시트명 열",
       "on": "켜짐",
       "off": "꺼짐",
-      "lookupHint": "두 파일을 아래로 합치는 대신 기준 열로 값을 찾아 옆에 붙이려면 →",
-      "lookupLink": "엑셀 값 찾아 채우기",
       "headerRowLabel": "머리글 행",
       "headerRowSuggested": "자동 제안 {{row}}행",
       "headerRowAria": "{{name}} 머리글 행",
@@ -3575,7 +3575,8 @@
       "resultSheetName": "결과",
       "unmatchedSheetName": "미일치_목록",
       "saveXlsx": "결과 XLSX 저장",
-      "saving": "저장 중"
+      "saving": "저장 중",
+      "exportNotice": "결과 XLSX는 대상 시트의 값 기준으로 저장됩니다. 기존 수식은 계산된 값으로 저장되며 일부 표시 서식(통화·백분율 등)은 단순화될 수 있습니다."
     },
     "ooxmlLoss": {
       "title": "손실 가능 요소",
@@ -3621,6 +3622,11 @@
       "parse": "파일을 읽지 못했습니다. 지원되는 스프레드시트 파일인지 확인해 주세요.",
       "lookup": "값을 찾지 못했습니다. 파일과 열 설정을 확인해 주세요.",
       "export": "결과 파일을 저장하지 못했습니다."
+    },
+    "handoff": {
+      "sendToCleaner": "정리 도구로 넘기기",
+      "sendToCompare": "엑셀 비교로 전후 비교하기",
+      "handoffFailed": "보내지 못했습니다. 현재 페이지에서 다시 시도해 주세요."
     }
   },
   "excelCompare": {
@@ -3931,11 +3937,12 @@
         "threeRows": "원본·변경본·변경 내용을 위에서 아래로 표시합니다."
       }
     },
+    "lookupCrossLink": "두 표의 키를 기준으로 값을 채워야 하나요?",
+    "lookupCrossLinkAction": "엑셀 값 찾아 채우기 사용하기 →",
     "inputSource": {
       "label": "입력 방식",
       "file": "파일로 대조 (기본)",
-      "paste": "두 목록 붙여넣기",
-      "lookupLink": "기준 열로 다른 표의 값을 가져와 채우려면 → 엑셀 값 찾아 채우기"
+      "paste": "두 목록 붙여넣기"
     },
     "paste": {
       "title": "두 목록 붙여넣기 대조",
@@ -5080,8 +5087,8 @@
     "pasteEmpty": "클립보드에 이미지가 없습니다. 이미지를 복사한 뒤 Ctrl+V / Cmd+V를 사용하세요."
   },
   "hwpEditor": {
-    "title": "HWP·HWPX 문서 편집",
-    "description": "공식 rhwp Studio의 메뉴·도구 모음·서식·표 편집 기능을 그대로 사용하고 다시 HWP·HWPX로 저장하세요.",
+    "title": "한글(HWP·HWPX·HML) 문서 열기·편집·변환",
+    "description": "HWP·HWPX·HML 문서를 열고 편집하거나 다른 형식으로 저장하세요. HML 파일은 구버전 한글(2010·2014)에서도 열리는 HWP(.hwp) 저장, HWPX 저장, 인쇄 창 PDF 저장을 고를 수 있습니다.",
     "missingContainer": "편집기 표시 영역을 찾지 못했습니다.",
     "preparing": "공식 rhwp 편집기를 준비하는 중…",
     "closed": "편집기 화면이 닫혔습니다.",
@@ -5097,8 +5104,8 @@
     "editedSuffix": "편집",
     "downloadStarted": "{{name}} 다운로드를 시작했습니다{{verification}}.",
     "openTitle": "문서 열기",
-    "openDescription": "파일을 선택하면 아래 편집기에 바로 열립니다. 암호가 있으면 편집기 안에서 입력할 수 있습니다.",
-    "dropHint": "HWP·HWPX·HML · 선택 즉시 편집기에서 열기",
+    "openDescription": "파일을 선택하면 편집기에 열립니다. HML 파일은 변환·인쇄·편집 작업 카드를 먼저 보여 줍니다. 암호가 있으면 편집기 안에서 입력할 수 있습니다.",
+    "dropHint": "HWP·HWPX·HML · 파일을 선택해 편집기에서 열기",
     "reopen": "다시 열기",
     "logTitle": "HWP 편집기 로그",
     "editorTitle": "문서 편집기",
@@ -5132,7 +5139,32 @@
     "printPdf": "PDF로 인쇄/저장",
     "printingPdf": "PDF 인쇄 창을 여는 중…",
     "pdfPrintStarted": "인쇄 창이 열렸습니다. 인쇄 대상에서 PDF로 저장을 선택해 주세요.",
-    "pdfPrintUnavailable": "PDF 인쇄를 시작하지 못했습니다. 문서를 다시 확인해 주세요."
+    "pdfPrintUnavailable": "PDF 인쇄를 시작하지 못했습니다. 문서를 다시 확인해 주세요.",
+    "hmlQuickTitle": "HML 빠른 작업",
+    "hmlSaveHwp": "구버전 한글(2010·2014)에서도 열리는 HWP(.hwp)로 저장",
+    "hmlSaveHwpx": "HWPX(.hwpx)로 저장",
+    "hmlSavePdf": "PDF로 저장 (인쇄 창)",
+    "hmlSavePdfNote": "편집 화면을 열고 인쇄 창을 띄웁니다. 대상에서 'PDF로 저장'을 고르세요.",
+    "hmlOpenEditor": "화면에 열어 편집하기",
+    "hmlPreparing": "HML 문서를 준비하는 중…",
+    "hmlRuntimeProgress": "런타임을 불러오는 중 {{loaded}}MB / {{total}}MB ({{percent}}%)",
+    "hmlVerifying": "변환 결과를 검증하는 중…",
+    "hmlExporting": "파일을 만드는 중…",
+    "contentLossNone": "손실 없음",
+    "contentLossNotices": "주의 항목 {{count}}건",
+    "contentLossDetails": "주의 항목 보기",
+    "hmlEncrypted": "암호로 보호된 HML 문서는 변환할 수 없습니다.",
+    "hmlParseFailed": "HML 문서를 읽지 못했습니다. 파일이 손상되었거나 HML 형식이 아닐 수 있습니다.",
+    "hmlExportFailed": "파일을 만들지 못했습니다.",
+    "hmlRuntimeUnavailable": "변환 런타임을 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.",
+    "saveHwpCompatHint": "구버전 한글(2010·2014)에서도 열리는 HWP 편집본으로 저장합니다.",
+    "contentLossTermBinaryData": "바이너리 데이터",
+    "contentLossTermControl": "개체",
+    "contentLossTermFieldParameters": "필드 설정",
+    "contentLossTermResourceReadFailedOrLimitExceeded": "리소스를 읽지 못했거나 용량 한도를 넘었습니다",
+    "contentLossTermStoredCompressionMismatch": "저장된 압축 형식이 맞지 않습니다",
+    "contentLossTermRawPassthroughUnavailable": "원본 내용을 그대로 보존하지 못했습니다",
+    "contentLossTermUnsupportedByOutputFormat": "선택한 저장 형식에서 지원하지 않습니다"
   },
   "preSendCheck": {
     "page": {

@@ -108,6 +108,7 @@ const pageStubExports: Record<string, string> = {
   "src/features/document-compare/DocumentCompareResultPage": "DocumentCompareResultPage",
   "src/features/pdf-compare/PdfComparePage": "PdfComparePage",
   "src/features/excel-compare/ExcelComparePage": "ExcelComparePage",
+  "src/features/excel-lookup/ExcelLookupPage": "ExcelLookupPage",
   "src/features/excel-cleaner/ExcelCleanerPage": "ExcelCleanerPage",
   "src/features/document-generator/DocumentGeneratorPage": "DocumentGeneratorPage",
   "src/features/product-banner/ProductBannerPage": "ProductBannerPage",

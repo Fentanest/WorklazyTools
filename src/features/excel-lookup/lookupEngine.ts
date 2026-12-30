@@ -7,13 +7,17 @@ import {
   type LookupExportOptions,
   type LookupNormalizationOptions,
   type LookupRawValue,
+  type LookupParsedSheet,
   type LookupResult,
+  type LookupSourceFormat,
   type LookupTableData,
   type LookupUnmatchedSheet,
 } from "./types.ts";
+import type { OoxmlLossScanResult } from "../spreadsheet-core/ooxmlLossScanner.ts";
 
 const KEY_SEPARATOR = "\u001F";
 const NUMERIC_STRING_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/u;
+const COMMA_NUMERIC_STRING_PATTERN = /^-?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/u;
 const LEADING_ZERO_PATTERN = /^0+\d+$/u;
 const DEFAULT_JOIN_SEPARATOR = "; ";
 
@@ -68,10 +72,22 @@ export function normalizeLookupKeyPart(value: string, options: LookupNormalizati
   if (options.ignoreLeadingZeros && LEADING_ZERO_PATTERN.test(result)) {
     result = result.replace(/^0+(?=\d)/u, "");
   }
-  if (options.equateNumericStrings && NUMERIC_STRING_PATTERN.test(result)) {
-    result = canonicalNumericString(result);
+  if (options.equateNumericStrings) {
+    if (NUMERIC_STRING_PATTERN.test(result)) {
+      result = canonicalNumericString(result);
+    } else if (COMMA_NUMERIC_STRING_PATTERN.test(result)) {
+      result = canonicalNumericString(result.replace(/,/gu, ""));
+    }
   }
   return result;
+}
+
+function hasEmptyKeyPart(parts: readonly string[], options: LookupNormalizationOptions): boolean {
+  return parts.some((part) => {
+    const raw = String(part ?? "");
+    if (raw.trim().length === 0) return true;
+    return normalizeLookupKeyPart(raw, options).trim().length === 0;
+  });
 }
 
 function canonicalNumericString(value: string): string {
@@ -161,19 +177,23 @@ function keyDisplay(parts: readonly string[]): string {
 function buildDuplicateSummary(
   entries: readonly ReferenceMatchEntry[],
   referenceColIndex: number | undefined,
+  locale: "ko" | "en",
   keyFallbackParts?: readonly string[],
 ): string {
+  const korean = locale === "ko";
   const shown = entries.slice(0, 3).map((entry) => {
     const value = referenceColIndex === undefined
       ? keyDisplay(entry.keyParts)
       : referenceColIndex < entry.displayValues.length
         ? entry.displayValues[referenceColIndex]
         : "";
-    return `row ${entry.rowNumber}=${value}`;
+    return korean ? `${entry.rowNumber}행=${value}` : `row ${entry.rowNumber}=${value}`;
   });
   const preview = shown.length > 0 ? `: ${shown.join(", ")}` : "";
   const fallback = shown.length === 0 && keyFallbackParts ? `: ${keyDisplay(keyFallbackParts)}` : "";
-  return `Duplicate key (${entries.length})${preview}${fallback}`;
+  return korean
+    ? `중복 키 (${entries.length}건)${preview}${fallback}`
+    : `Duplicate key (${entries.length})${preview}${fallback}`;
 }
 
 function parseNumericValue(entry: ReferenceMatchEntry, columnIndex: number): number | undefined {
@@ -218,6 +238,7 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
     const rawRow = reference.rawValues?.[rowIndex];
     const rawValues = Array.from({ length: referenceWidthForRows }, (_, col) => cellRaw(rawRow, row, col));
     const keyParts = config.referenceKeyColumns.map((col) => cellText(row, col));
+    if (hasEmptyKeyPart(keyParts, config.normalization)) continue;
     const exactKey = buildCompositeKey(keyParts);
     const normalizedKey = normalizeLookupKey(keyParts, config.normalization);
     const entry: ReferenceMatchEntry = {
@@ -254,7 +275,7 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
   let duplicateCandidatesCol = -1;
   if (config.includeDuplicateCandidatesColumn) {
     duplicateCandidatesCol = outputHeaders.length;
-    outputHeaders.push("Duplicate candidates");
+    outputHeaders.push(config.locale === "ko" ? "중복 후보" : "Duplicate candidates");
   }
 
   const targetDataStart = dataStartIndex(target);
@@ -289,10 +310,11 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
     outputRawRows.push(rawRow);
 
     const targetKeyParts = config.targetKeyColumns.map((col) => cellText(targetRow, col));
+    const emptyTargetKey = hasEmptyKeyPart(targetKeyParts, config.normalization);
     const exactKey = buildCompositeKey(targetKeyParts);
     const normalizedKey = normalizeLookupKey(targetKeyParts, config.normalization);
-    const exactEntries = exactMap.get(exactKey);
-    const entries = normalizedMap.get(normalizedKey) ?? [];
+    const exactEntries = emptyTargetKey ? undefined : exactMap.get(exactKey);
+    const entries = emptyTargetKey ? [] : normalizedMap.get(normalizedKey) ?? [];
     const targetRowNumber = targetRowIndex + 1;
 
     if ((!exactEntries || exactEntries.length === 0) && entries.length > 0) {
@@ -330,6 +352,7 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
         displayRow[duplicateCandidatesCol] = buildDuplicateSummary(
           entries,
           placements[0]?.referenceColIndex,
+          config.locale ?? "en",
           targetKeyParts,
         );
         rawRow[duplicateCandidatesCol] = displayRow[duplicateCandidatesCol];
@@ -349,7 +372,7 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
       }
 
       if (isDuplicate && policy === "warn-skip") {
-        const note = buildDuplicateSummary(entries, placement.referenceColIndex, targetKeyParts);
+        const note = buildDuplicateSummary(entries, placement.referenceColIndex, config.locale ?? "en", targetKeyParts);
         cellMetas[metaKey] = { status: "warning", note };
         continue;
       }
@@ -391,7 +414,9 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
         if (nonNumeric.length > 0) {
           sumNonNumericWarnings += 1;
           forcedStatus = "warning";
-          forcedNote = `Sum contains non-numeric value(s): ${nonNumeric.slice(0, 3).join(", ")}`;
+          forcedNote = config.locale === "ko"
+            ? `합계 열에 숫자가 아닌 값이 포함되어 있습니다: ${nonNumeric.slice(0, 3).join(", ")}`
+            : `Sum contains non-numeric value(s): ${nonNumeric.slice(0, 3).join(", ")}`;
           computed = numericCount > 0 ? { display: formatSum(sum), raw: sum } : { display: "", raw: "" };
         } else {
           computed = { display: formatSum(sum), raw: sum };
@@ -460,7 +485,7 @@ export function runLookupJoin(reference: LookupTableData, target: LookupTableDat
     normalizedExtraMatchExamples,
     unmatchedRowIndices,
     unmatchedSheet: {
-      headers: ["Row", ...targetHeaders],
+      headers: [config.locale === "ko" ? "원본 행" : "Row", ...targetHeaders],
       rows: unmatchedSheetRows,
       rowNumbers: unmatchedSheetRowNumbers,
     },
@@ -510,7 +535,10 @@ export function createLookupTableFromMatrix(
   rows: string[][],
   options: { sheetName: string; fileName: string; headerRow?: number; format?: LookupTableData["format"] },
 ): LookupTableData {
-  const width = rows.reduce((max, row) => Math.max(max, row.length), 0);
+  let width = 0;
+  for (const row of rows) {
+    if (row.length > width) width = row.length;
+  }
   const headerRow = options.headerRow ?? detectHeaderRow(rows);
   const headers = Array.from({ length: width }, (_, index) => rows[headerRow - 1]?.[index] ?? columnIndexToLetter(index));
   return {
@@ -520,5 +548,46 @@ export function createLookupTableFromMatrix(
     headers: headers.map((header, index) => (header && header.length > 0 ? header : columnIndexToLetter(index))),
     fileName: options.fileName,
     format: options.format ?? "paste",
+  };
+}
+
+export interface LookupTableSource {
+  fileName: string;
+  format: LookupSourceFormat;
+  ooxmlLoss: OoxmlLossScanResult;
+  sheets: LookupParsedSheet[];
+}
+
+/** Build the selected sheet table data for a parsed workbook. */
+export function buildLookupTableData(
+  book: LookupTableSource | undefined,
+  sheetName: string,
+  headerRow: number,
+): LookupTableData | undefined {
+  if (!book) return undefined;
+  const sheet = book.sheets.find((candidate) => candidate.name === sheetName) ?? book.sheets[0];
+  if (!sheet) return undefined;
+  let maxRowWidth = 0;
+  if (sheet.rowCount > 0) {
+    for (const row of sheet.rows) {
+      if (row.length > maxRowWidth) maxRowWidth = row.length;
+    }
+  }
+  const width = Math.max(sheet.columnCount, maxRowWidth);
+  const safeHeaderRow = Math.min(Math.max(1, headerRow), Math.max(1, sheet.rowCount));
+  const headerRowValues = sheet.rows[safeHeaderRow - 1] ?? [];
+  const headers = Array.from({ length: width }, (_, index) => {
+    const value = headerRowValues[index];
+    return value && value.length > 0 ? value : columnIndexToLetter(index);
+  });
+  return {
+    sheetName: sheet.name,
+    rows: sheet.rows,
+    rawValues: sheet.rawValues,
+    headerRow: safeHeaderRow,
+    headers,
+    fileName: book.fileName,
+    format: book.format,
+    ooxmlLoss: book.ooxmlLoss,
   };
 }

@@ -166,6 +166,20 @@
       ],
       "synonyms": ["xls", "xlsx", "remove duplicates", "trim spaces"]
     },
+    "excel-lookup": {
+      "tagline": "Match and fill columns without VLOOKUP",
+      "title": "Excel Lookup & Fill",
+      "shortTitle": "Excel Lookup",
+      "description": "Match two Excel or CSV tables by key columns or composite keys, fill values from a reference table, review duplicate keys and unmatched rows, and save the result as XLSX.",
+      "eyebrow": "SPREADSHEET LOOKUP",
+      "highlights": [
+        "Key and composite key matching",
+        "Duplicate key warnings and options",
+        "Leading-zero-safe XLSX",
+        "XLOOKUP and VLOOKUP formulas"
+      ],
+      "synonyms": ["excel", "xls", "xlsx", "vlookup", "xlookup", "lookup", "lookup and fill", "join spreadsheets", "fill columns"]
+    },
     "pdf-editor": {
       "tagline": "Organize PDF pages, add numbers and stamps",
       "title": "Edit PDF Pages",
@@ -223,18 +237,18 @@
       "synonyms": ["diff", "diff checker"]
     },
     "hwp-editor": {
-      "tagline": "Open, edit and save Hangul documents",
-      "title": "Online HWP Document Editor",
+      "tagline": "Open, edit and convert HWP, HWPX and HML files",
+      "title": "Online HWP, HWPX & HML Document Editor",
       "shortTitle": "HWP Editor",
-      "description": "Open and view HWP/HWPX files without installing software, then edit them. Save as HWP, HWPX or HML with formatting support.",
+      "description": "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, save HWP (.hwp) files that open in older Hangul (2010/2014), and also save as HWPX or HML. PDFs are saved through the print dialog.",
       "eyebrow": "HANGUL DOCUMENTS",
       "highlights": [
-        "HWP, HWPX & HML",
-        "Full document editor",
-        "Formatting & objects",
-        "Password documents"
+        "Quick HML conversion",
+        "Open and edit HWP, HWPX & HML",
+        "Older Hangul compatible save",
+        "PDF via print dialog"
       ],
-      "synonyms": ["hwp", "hwpx", "hwp viewer", "Hangul viewer"]
+      "synonyms": ["hwp", "hwpx", "hml", "hml conversion", "hml file", "older Hangul", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
       "tagline": "Edit documents, spreadsheets and slides",

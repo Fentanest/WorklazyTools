@@ -7,7 +7,7 @@ import { toolFilterValues } from "../../src/app/publicService.ts";
 const expected: Record<string, string[]> = {
   pdf: ["pdf-editor", "pdf-converter", "pdf-compare", "document-redactor", "document-markdown", "document-compressor", "table-extractor"],
   image: ["image-studio", "image-privacy", "image-compare", "document-redactor", "pdf-converter", "qr-studio", "photo-editor"],
-  spreadsheet: ["excel-merger", "excel-cleaner", "excel-compare", "data-converter", "document-generator", "document-markdown", "office-editor", "product-banner", "qr-studio", "document-compressor"],
+  spreadsheet: ["excel-merger", "excel-cleaner", "excel-compare", "excel-lookup", "data-converter", "document-generator", "document-markdown", "office-editor", "product-banner", "qr-studio", "document-compressor"],
   document: ["document-compare", "document-generator", "document-markdown", "office-editor", "pdf-converter", "hwp-editor", "pre-send-check", "document-compressor", "table-extractor"],
   hwp: ["hwp-editor", "document-compare", "pdf-converter", "pre-send-check", "document-compressor", "table-extractor"],
   text: ["text-compare", "text-tools", "text-formatter", "data-converter", "qr-studio"],

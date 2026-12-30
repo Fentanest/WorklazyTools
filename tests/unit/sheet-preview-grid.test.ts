@@ -337,6 +337,49 @@ test("header badges and highlight backgrounds render and text never uses the sur
   assert.ok(source.includes('color: "var(--wl-secondary)"'));
 });
 
+test("rowNumbers override rowheader numbers and cell coordinates", async () => {
+  const view = await mount({
+    columns: columns(2),
+    rows: [["a", "b"], ["c", "d"]],
+    rowNumbers: [4, 9],
+  });
+  try {
+    const rowHeaders = Array.from(view.container.querySelectorAll('[role="rowheader"]'))
+      .map((node) => node.textContent?.trim());
+    assert.deepEqual(rowHeaders, ["4", "9"]);
+    const labels = Array.from(view.container.querySelectorAll('[role="gridcell"]'))
+      .map((node) => node.getAttribute("aria-label") ?? "");
+    assert.ok(labels[0].startsWith("A4"));
+    assert.ok(labels[2].startsWith("A9"));
+    assert.ok(labels[3].startsWith("B9"));
+  } finally {
+    await view.unmount();
+  }
+});
+
+test("scrolling an active cell out of the window keeps exactly one mounted tab stop", async () => {
+  const view = await mount({
+    columns: columns(2),
+    rowCount: 50_000,
+    getCellValue: (row: number, col: number) => `${row}:${col}`,
+    height: 420,
+    rowHeight: 32,
+  });
+  try {
+    const grid = view.container.querySelector('[role="grid"]') as HTMLElement;
+    assert.ok(grid);
+    await act(async () => {
+      grid.scrollTop = 1_000_000;
+      grid.dispatchEvent(new dom.window.Event("scroll", { bubbles: true }));
+    });
+    assert.equal(view.container.querySelector('[role="gridcell"][aria-rowindex="2"]'), null);
+    const tabbable = view.container.querySelectorAll('[role="gridcell"][tabindex="0"]');
+    assert.equal(tabbable.length, 1);
+  } finally {
+    await view.unmount();
+  }
+});
+
 test("label overrides apply while English defaults work without an initialized i18next instance", async () => {
   const view = await mount({
     columns: columns(1),
