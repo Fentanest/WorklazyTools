@@ -193,5 +193,10 @@
     "slug": "document-redactor",
     "ko": "주민등록번호·전화번호 부분 가리기와 직접 단어 지정을 쓸 수 있나요?",
     "en": "How do partial redaction, literal words and business registration numbers work?"
+  },
+  "/tools/hwp-editor": {
+    "slug": "hwp-editor",
+    "ko": "메모장에서 XML 코드로 열리는 HML 파일도 변환할 수 있나요?",
+    "en": "Can I convert an HML file that appears as XML code in Notepad?"
   }
 }

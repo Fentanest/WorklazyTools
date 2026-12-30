@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "한글 HML 빠른 변환 카드와 도구 안내 정비",
+      "summary": "HML 파일을 올렸을 때 구버전 한글 호환 HWP·HWPX로 저장하거나 편집·PDF 인쇄를 선택할 수 있는 빠른 작업 카드를 추가했습니다. 한글·시차·엑셀·PDF 도구 안내 문구도 실제 기능 범위에 맞게 정비했습니다.",
+      "toolPath": "/tools/hwp-editor"
+    },
+    {
       "date": "2026-12-29",
       "category": "new",
       "title": "레이어 사진 편집기 (베타) 추가",

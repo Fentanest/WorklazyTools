@@ -24,7 +24,7 @@ const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
 test("changelog sources keep Korean and English entries in exact agreement", () => {
   const ko = koChangelog.entries;
   const en = enChangelog.entries;
-  assert.equal(ko.length, 43);
+  assert.equal(ko.length, 44);
   assert.equal(en.length, ko.length);
   const categories = new Set(["new", "feature", "fix"]);
   for (const [index, entry] of ko.entries()) {

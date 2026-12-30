@@ -223,18 +223,18 @@
       "synonyms": ["diff", "diff checker"]
     },
     "hwp-editor": {
-      "tagline": "Open, edit and save Hangul documents",
-      "title": "Online HWP Document Editor",
+      "tagline": "Open, edit and convert HWP, HWPX and HML files",
+      "title": "Online HWP, HWPX & HML Document Editor",
       "shortTitle": "HWP Editor",
-      "description": "Open and view HWP/HWPX files without installing software, then edit them. Save as HWP, HWPX or HML with formatting support.",
+      "description": "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, and save older Hangul (2010/2014) compatible HWP, HWPX or HML files. PDFs are saved through the print dialog.",
       "eyebrow": "HANGUL DOCUMENTS",
       "highlights": [
-        "HWP, HWPX & HML",
-        "Full document editor",
-        "Formatting & objects",
-        "Password documents"
+        "Quick HML conversion",
+        "Open and edit HWP, HWPX & HML",
+        "Older Hangul compatible save",
+        "PDF via print dialog"
       ],
-      "synonyms": ["hwp", "hwpx", "hwp viewer", "Hangul viewer"]
+      "synonyms": ["hwp", "hwpx", "hml", "hml conversion", "hml file", "older Hangul", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
       "tagline": "Edit documents, spreadsheets and slides",

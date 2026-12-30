@@ -3091,7 +3091,7 @@
   },
   "hwpEditor": {
     "layout": "deep",
-    "intro": "Edit an HWP, HWPX or HML document in your browser without Hangul installed, and download a copy that passed the save checks.",
+    "intro": "Open HML files shown as XML in Notepad and HWP/HWPX documents in your browser, then save a copy compatible with older Hangul versions.",
     "title": "Hangul Document (HWP/HWPX/HML) Editing Guide",
     "description": "Loads the official rhwp Studio editor in your browser so you can edit a Hangul document and save a copy without sending the file anywhere.",
     "blocks": [
@@ -3099,7 +3099,8 @@
         "title": "Quick fixes without Hangul installed",
         "span": "full",
         "paragraphs": [
-          "Sometimes you need to fix one typo, one date or one table cell on a PC that has no Hancom Office Hangul. Here, HWP, HWPX and HML documents open directly in the rhwp Studio editor that runs in your browser. The file is not sent to any server.",
+          "Sometimes you need to fix one typo, one date or one table cell on a PC that has no Hancom Office Hangul. Here, HWP, HWPX and HML documents open in the rhwp Studio editor that runs in your browser. The file is not sent to any server.",
+          "When you upload an HML file that appears as XML code in Notepad, a quick action card offers a verified HWP save compatible with older Hangul (2010/2014), an HWPX companion save, a PDF save through the print dialog, or opening the document for editing.",
           "Opening a document switches to a wider editing view. You are warned if you try to leave with unsaved work, and saving never overwrites the original: you download a new file with -edited added to its name.",
           "If opening seems stuck, look for a dialog inside the editor. While it waits for you to confirm local fonts, enter a password or confirm recovery, the status changes to waiting for input, and the page scrolls to the editor with focus on that dialog."
         ]
@@ -3115,7 +3116,7 @@
         "items": [
           "HWP (.hwp) | Open, edit text and tables, save as HWP | Substitute fonts in the browser can change line breaks and page breaks compared with Hancom Office Hangul. Right before saving, the editor checks that the file can be reopened with the same page count, and stops the save if it cannot.",
           "HWPX (.hwpx) | Open, edit text and tables, save as HWPX | Complex special objects, equations, charts and advanced styles can look different from the original. Reopen the file in the program you will use before you submit it.",
-          "HML (.hml) | Open, edit, save as HML when possible | If the document has something HML cannot hold, a pre-check disables the HML save button and shows the reason. Save as HWP or HWPX instead.",
+          "HML (.hml) | Open, edit, or use quick actions for verified HWP save, HWPX companion save, print-dialog PDF save and editing | If the document has something HML cannot hold, a pre-check disables the HML save button and shows the reason. Save as HWP or HWPX instead.",
           "Documents that need a font, password or recovery confirmation | The editor waits for your input and the page shows a waiting state | Without the password, or if you cancel, the document cannot be opened."
         ]
       },
@@ -3123,7 +3124,7 @@
         "title": "Could my saved file break or get lost?",
         "span": "full",
         "items": [
-          "When you save as HWP, the document is read back once more before download to make sure it reopens with the same page count. If it does not, you get an error instead of a silently broken file.",
+          "When you save as HWP, the document is read back once more before download to make sure it reopens with the same page count. Copies compatible with older Hangul (2010/2014) go through the same check, and a mismatch returns an error instead of a silently broken file.",
           "Recovery drafts continue only in the same browser profile. They do not follow you to another device and disappear when site data is cleared. If you handled a sensitive document on a shared PC, delete the downloads and clear the browser's stored data.",
           "Changing only the extension can move headers, table margins and special objects. Check which format the recipient can open, and where possible save in the original format."
         ]
@@ -3185,6 +3186,14 @@
       "faq_pre_send_check": {
         "q": "Can I check for leftover names and dates before sending?",
         "a": "Yes. Use Pre-Send Document Check to flag old names, dates and hidden details in HWPX, HWP, DOCX and DOC files. https://worklazy.net/en/tools/pre-send-check/"
+      },
+      "faq_hml_xml": {
+        "q": "Can I convert an HML file that appears as XML code in Notepad?",
+        "a": "Yes. When you upload an HML file, the quick action card offers a verified HWP save, an HWPX companion save, a PDF save through the print dialog, or opening it for editing. The file is not uploaded to a server."
+      },
+      "faq_old_hwp": {
+        "q": "Can I save a file that older Hangul versions (2010/2014) can open?",
+        "a": "Yes. Choose HWP from the quick action card after uploading an HML file to download a copy compatible with older Hangul versions after a reopen and page-count check. HWPX is also offered as a companion save."
       }
     }
   },
