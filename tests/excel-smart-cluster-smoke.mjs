@@ -142,7 +142,11 @@ try {
     executablePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
     headless: true,
     protocolTimeout: 240_000,
-    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    args: [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost",
+    ],
   });
 
   try {
@@ -166,9 +170,9 @@ try {
       await page.evaluateOnNewDocument(() => {
         window.__WORKLAZY_MOCK_PROVIDERS__ = true;
       });
-      await page.setRequestInterception(true);
+      // External network access is blocked at the Chromium resolver layer above
+      // to avoid CDP request interception deadlocking Pyodide module workers.
       page.on("request", (request) => {
-        if (request.isInterceptResolutionHandled()) return;
         const url = new URL(request.url());
         if (["http:", "https:"].includes(url.protocol) && url.origin !== new URL(baseUrl).origin) {
           if (ALLOWED_STATIC_PROVIDER_HOSTS.has(url.hostname) && !loaded) {
@@ -178,9 +182,6 @@ try {
           } else {
             unexpectedExternalRequests.push(`${urlPath}: ${request.url()}`);
           }
-          request.abort("blockedbyclient").catch(() => {});
-        } else {
-          request.continue().catch(() => {});
         }
       });
       page.on("pageerror", (error) => pageErrors.push(`${urlPath}: ${error.message}`));
