@@ -861,7 +861,7 @@ async function testStructureWorkflow(browserInstance) {
     const structure = page.locator("[data-testid='pdf-finish-structure']");
     assert.equal(await structure.locator("[data-structure-row]").count(), 13);
     const tableText = await structure.innerText();
-    for (const name of ["/Outlines", "/Names /Dests", "/PageLabels", "/ViewerPreferences", "/OCProperties", "/StructTreeRoot", "/Metadata", "/AcroForm", "/Annots /Link"]) {
+    for (const name of ["/Outlines", "/Names /Dests", "/PageLabels", "/ViewerPreferences", "/OCProperties", "/StructTreeRoot", language === "ko" ? "문서 속성 및 메타데이터" : "Document properties and metadata", "/AcroForm", "/Annots /Link"]) {
       assert.ok(tableText.includes(name), `${language}: preservation table omitted ${name}`);
     }
     const switches = structure.locator("[data-testid='pdf-finish-structure-cleanup-switches'] [role='switch']");
