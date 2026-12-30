@@ -112,6 +112,7 @@ async function collectFiles(root) {
 }
 
 async function main() {
+  const updateManifest = process.argv.includes("--update-manifest");
   const archiveBytes = await readArchive();
   await extractWorkspace(archiveBytes);
   await applyPptistOverlay(workspace, overlayDir);
@@ -140,7 +141,7 @@ async function main() {
     }
   }
 
-  const manifest = {
+  const builtManifest = {
     schema: 1,
     version,
     upstream,
@@ -150,6 +151,9 @@ async function main() {
     maxFileBytes: 20 * 1024 * 1024,
     files: stagedFiles,
   };
+  const manifest = updateManifest
+    ? builtManifest
+    : JSON.parse(await fs.readFile(manifestPath, "utf8"));
   validatePptistManifest(manifest);
   const stagedResult = await validatePptistDirectory(distRoot, manifest);
 
@@ -174,7 +178,9 @@ async function main() {
       throw error;
     }
     const finalResult = await validatePptistDirectory(destination, manifest);
-    await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    if (updateManifest) {
+      await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+    }
     console.log(`PPTist ${version} verified and vendored (${finalResult.fileCount} files, ${finalResult.totalBytes} bytes, max ${finalResult.maxFileBytes} bytes).`);
     if (stagedResult.totalBytes !== finalResult.totalBytes) throw new Error("Staged and installed PPTist byte totals differ");
   } finally {

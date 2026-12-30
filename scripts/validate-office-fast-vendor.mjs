@@ -144,7 +144,12 @@ export async function validateOfficeFastDirectory(root, manifest) {
 async function verifyIsolatedDependencies(manifest) {
   const workspace = path.join(projectRoot, manifest.buildWorkspace);
   const packageJsonPath = path.join(workspace, "package.json");
-  const packageJson = JSON.parse(await fs.readFile(packageJsonPath, "utf8"));
+  const rawPackageJson = await fs.readFile(packageJsonPath, "utf8").catch((error) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!rawPackageJson) return;
+  const packageJson = JSON.parse(rawPackageJson);
   const dependencies = { ...packageJson.dependencies, ...packageJson.devDependencies };
   for (const name of forbiddenPackageDirectories.map((entry) => `@docx-editor.dev/${entry}`)) {
     if (name in dependencies) throw new Error(`Office-fast build workspace declares forbidden commercial package: ${name}`);
