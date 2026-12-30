@@ -14,9 +14,11 @@ import { parseDocxTables } from "../../src/features/table-extractor/docxTablePar
 import { parseDocTables } from "../../src/features/table-extractor/docTableParser.ts";
 import { extractHwpTables } from "../../src/features/table-extractor/hwpTableParser.ts";
 import { parseHwpxTables } from "../../src/features/table-extractor/hwpxTableParser.ts";
+import { convertPdfTableMatricesToExtractionResult } from "../../src/features/table-extractor/pdfTableExtractor.ts";
+import { buildSheetPreviewAdapter } from "../../src/features/table-extractor/tablePreviewGrid.ts";
 import { buildXlsxBuffer, sanitizeSheetName } from "../../src/features/table-extractor/tableExport.ts";
 import { buildCsv, buildSelectedTsv, buildTsv, transformCellText, transformTable } from "../../src/features/table-extractor/tableTransform.ts";
-import type { ExtractedTable, TableCell, TableExportLayout, TableMergeMode } from "../../src/features/table-extractor/types.ts";
+import { TABLE_MAX_COUNT, type ExtractedTable, type TableCell, type TableExportLayout, type TableMergeMode } from "../../src/features/table-extractor/types.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const HWPX_NS = 'xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section"';
@@ -802,4 +804,120 @@ test("year-month strings and long integers stay text when number conversion is o
     assert.equal(converted.isText, false, text);
     assert.equal(converted.value, expected, text);
   }
+});
+
+test("XLSX export optionally flattens cell line breaks without wrap text", async () => {
+  const table: ExtractedTable = {
+    title: "개요",
+    rowCount: 2,
+    colCount: 2,
+    cells: [
+      { row: 0, col: 0, rowSpan: 1, colSpan: 1, text: "항목\r\n값" },
+      { row: 0, col: 1, rowSpan: 1, colSpan: 1, text: "plain" },
+      { row: 1, col: 0, rowSpan: 1, colSpan: 1, text: "줄1\n줄2" },
+      { row: 1, col: 1, rowSpan: 1, colSpan: 1, text: "42" },
+    ],
+  };
+  const options = { layout: "multi-sheet" as const, mergeMode: "preserve" as const, convertNumbers: false };
+  const defaultBook = new ExcelJS.Workbook();
+  await defaultBook.xlsx.load(await buildXlsxBuffer([table], options));
+  assert.ok(String(defaultBook.worksheets[0].getCell("A1").value).includes("\n"));
+  assert.equal(defaultBook.worksheets[0].getCell("A1").alignment?.wrapText, true);
+  assert.equal(defaultBook.worksheets[0].getCell("A2").value, "줄1\n줄2");
+  assert.equal(defaultBook.worksheets[0].getCell("A2").alignment?.wrapText, true);
+
+  const flatBook = new ExcelJS.Workbook();
+  await flatBook.xlsx.load(await buildXlsxBuffer([table], { ...options, flattenNewlines: true }));
+  assert.equal(flatBook.worksheets[0].getCell("A1").value, "항목 값");
+  assert.equal(flatBook.worksheets[0].getCell("A2").value, "줄1 줄2");
+  assert.equal(Boolean(flatBook.worksheets[0].getCell("A1").alignment?.wrapText), false);
+  assert.equal(Boolean(flatBook.worksheets[0].getCell("A2").alignment?.wrapText), false);
+});
+
+test("PDF table matrices convert to flattened ExtractedTable with page titles and limits", () => {
+  const payload = {
+    tables: [
+      { page: 1, rows: [["항목", "값"], ["매출", "100"], ["비고", null]] },
+      { page: 3, rows: [["A", "B"]] },
+    ],
+    pageCount: 4,
+    scannedLikely: false,
+    maxImageCoverage: 0.12,
+    totalVisibleCharacters: 120,
+  };
+  const ko = convertPdfTableMatricesToExtractionResult(payload, "ko");
+  assert.equal(ko.status, "ok");
+  assert.equal(ko.tables.length, 2);
+  assert.equal(ko.tables[0].title, "표 1 (1쪽)");
+  assert.equal(ko.tables[0].isPdfFlattened, true);
+  assert.equal(ko.tables[0].rowCount, 3);
+  assert.equal(ko.tables[0].colCount, 2);
+  assert.ok(ko.tables[0].cells.every((cell) => cell.rowSpan === 1 && cell.colSpan === 1));
+  assert.equal(cellsOf(ko.tables[0]).get("2:1")?.text, "");
+  assert.equal(convertPdfTableMatricesToExtractionResult(payload, "en").tables[1].title, "Table 2 (p. 3)");
+
+  const overLimit = convertPdfTableMatricesToExtractionResult({
+    ...payload,
+    tables: Array.from({ length: TABLE_MAX_COUNT + 1 }, (_, index) => ({ page: 1, rows: [[`T${index}`]] })),
+  }, "ko");
+  assert.equal(overLimit.tables.length, TABLE_MAX_COUNT);
+  assert.equal(overLimit.truncated, true);
+  assert.equal(overLimit.truncatedReason, "tables");
+});
+
+test("PDF conversion falls back to OCR handoff on zero tables or scanned pages", () => {
+  const base = {
+    tables: [{ page: 1, rows: [["a"]] }],
+    pageCount: 1,
+    scannedLikely: false,
+    maxImageCoverage: 0.1,
+    totalVisibleCharacters: 50,
+  };
+  for (const payload of [
+    { ...base, tables: [] },
+    { ...base, maxImageCoverage: 0.55 },
+    { ...base, totalVisibleCharacters: 0 },
+    { ...base, scannedLikely: true },
+  ]) {
+    const result = convertPdfTableMatricesToExtractionResult(payload, "ko");
+    assert.equal(result.status, "empty");
+    assert.equal(result.tables.length, 0);
+    assert.equal(result.pdfScanFallback, true);
+  }
+});
+
+test("SheetPreviewGrid adapter exposes full large tables and merged cell origins", () => {
+  const rowCount = 50;
+  const colCount = 20;
+  const cells: TableCell[] = [];
+  for (let row = 0; row < rowCount; row += 1) {
+    for (let col = 0; col < colCount; col += 1) {
+      if (row >= 2 && row <= 3 && col >= 3 && col <= 5 && !(row === 2 && col === 3)) continue;
+      cells.push({
+        row,
+        col,
+        rowSpan: row === 2 && col === 3 ? 2 : 1,
+        colSpan: row === 2 && col === 3 ? 3 : 1,
+        text: row === 2 && col === 3 ? "병합셀" : `R${row}C${col}`,
+      });
+    }
+  }
+  const table: ExtractedTable = { title: "큰 표", rowCount, colCount, cells };
+  const adapter = buildSheetPreviewAdapter(table, { mergeMode: "preserve", convertNumbers: false });
+  assert.equal(adapter.rowCount, 50);
+  assert.equal(adapter.columns.length, 20);
+  assert.equal(adapter.columns[19].letter, "T");
+  assert.equal(adapter.columns[19].label, "R0C19");
+  const emptyHeader = buildSheetPreviewAdapter(
+    { ...table, cells: cells.filter((cell) => cell.row > 0) },
+    { mergeMode: "preserve", convertNumbers: false },
+  );
+  assert.equal(emptyHeader.columns[19].label, "Col 20");
+  assert.equal(adapter.getCellValue(2, 3), "병합셀");
+  assert.equal(adapter.getCellValue(3, 5), "");
+  assert.deepEqual(adapter.getCellMeta(3, 5)?.mergedFrom, { row: 2, col: 3 });
+
+  const filled = buildSheetPreviewAdapter(table, { mergeMode: "unmerge-fill", convertNumbers: false });
+  assert.equal(filled.getCellValue(3, 5), "병합셀");
+  assert.equal(filled.getCellMeta(3, 5), undefined);
 });

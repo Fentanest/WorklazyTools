@@ -2,7 +2,7 @@
 
 import type { PyMuPDF } from "@bentopdf/pymupdf-wasm";
 
-type Request = { id: number; type: "docx" | "xlsx"; pdf: Blob; fileName: string; sourcePages?: number[] } | { id: number; type: "page-image-docx"; pages: Array<{ blob: Blob; width: number; height: number }> } | { id: number; type: "select-pages" | "profile-pages"; pdf: Blob; pages: number[] };
+type Request = { id: number; type: "docx" | "xlsx"; pdf: Blob; fileName: string; sourcePages?: number[] } | { id: number; type: "page-image-docx"; pages: Array<{ blob: Blob; width: number; height: number }> } | { id: number; type: "select-pages" | "profile-pages"; pdf: Blob; pages: number[] } | { id: number; type: "extract-tables"; pdf: Blob };
 const scope = self as DedicatedWorkerGlobalScope;
 let runtime: PyMuPDF | undefined;
 let loading: Promise<PyMuPDF> | undefined;
@@ -28,7 +28,24 @@ scope.onmessage = (event: MessageEvent<Request>) => {
       scope.postMessage({ id: request.id, type: "progress", value: 5 });
       const pdf = await engine();
       scope.postMessage({ id: request.id, type: "progress", value: 28 });
-      if (request.type === "profile-pages") {
+      if (request.type === "extract-tables") {
+        const doc = await pdf.open(request.pdf);
+        try {
+          const tables: Array<{ page: number; rows: (string | null)[][] }> = [];
+          for (let index = 0; index < doc.pageCount; index += 1) {
+            const page = doc.getPage(index);
+            for (const table of page.findTables()) tables.push({ page: index + 1, rows: table.rows });
+            scope.postMessage({ id: request.id, type: "progress", value: 28 + 55 * (index + 1) / doc.pageCount });
+          }
+          const pageIndexes = Array.from({ length: doc.pageCount }, (_, index) => index);
+          const inspected = await (pdf as PyMuPDF & { inspectTextLayers(input: Blob, pages: number[]): Promise<Array<{ pageIndex: number; imageCoverage: number; visibleCharacters: number }>> })
+            .inspectTextLayers(request.pdf, pageIndexes);
+          const maxImageCoverage = inspected.reduce((max, profile) => Math.max(max, Number(profile.imageCoverage) || 0), 0);
+          const totalVisibleCharacters = inspected.reduce((sum, profile) => sum + (Number(profile.visibleCharacters) || 0), 0);
+          const scannedLikely = maxImageCoverage >= 0.55 || totalVisibleCharacters === 0;
+          scope.postMessage({ id: request.id, type: "result", tables, pageCount: doc.pageCount, scannedLikely, maxImageCoverage, totalVisibleCharacters });
+        } finally { doc.close(); }
+      } else if (request.type === "profile-pages") {
         const profiles = await (pdf as PyMuPDF & { inspectTextLayers(input: Blob, pages: number[]): Promise<unknown[]> }).inspectTextLayers(request.pdf, request.pages);
         scope.postMessage({ id: request.id, type: "result", blob: new Blob(), profiles });
       } else if (request.type === "select-pages") {
