@@ -4,10 +4,12 @@ import type { GeneratorRow, RowOrigin } from './types.ts';
 
 export const defaultGeneratorName = 'document-{file}-{row}.docx';
 export type GeneratorNameExtension = 'docx' | 'hwpx';
+const placeholder = /\{\{([^{}]+)\}\}|\{([^{}]+)\}/g;
+function placeholderKey(double?: string, single?: string): string { return (double ?? single)!; }
 export function sourceBaseName(name: string) { return name.split(/[\\/]/).pop()!.replace(/\.[^.]*$/, '').normalize('NFC'); }
 export function nameVariables(pattern: string): string[] {
   const keys: string[] = [];
-  const remainder = pattern.replace(/\{([^{}]+)\}/g, (_, name: string) => { keys.push(name); return ''; });
+  const remainder = pattern.replace(placeholder, (_, double?: string, single?: string) => { keys.push(placeholderKey(double, single)); return ''; });
   if (/[{}]/.test(remainder)) throw new GeneratorError('INVALID_NAME');
   return keys.filter(key => key !== 'row' && key !== 'file');
 }
@@ -24,7 +26,8 @@ export function assignGeneratorNames(rows: readonly GeneratorRow[], pattern = de
   const occurrences = new RegExp(`\\.${extension}`, 'gi');
   return rows.map(row => {
     if (row.error) return row;
-    const replaced = pattern.replace(/\{([^{}]+)\}/g, (_, key: string) => {
+    const replaced = pattern.replace(placeholder, (_, double?: string, single?: string) => {
+      const key = placeholderKey(double, single);
       if (key === 'row') return String(row.row);
       if (key === 'file') return sourceBaseName(row.sourceFile);
       if (!Object.hasOwn(row.values, key)) throw new GeneratorError('MISSING_MAPPING', { variables: [key] });
