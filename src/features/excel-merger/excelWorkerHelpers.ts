@@ -24,6 +24,8 @@ export interface SheetPlan {
   retention: ExcelRetentionOptions;
   themePalette?: ExcelThemePalette;
   styleCache: WeakMap<object, Partial<ExcelJS.Style>>;
+  sourceFileName?: string;
+  sourceSheetName?: string;
 }
 
 export async function readCsv(fileName: string, data: Uint8Array, encoding: ExcelInputPayload["csvEncoding"] = "auto") {

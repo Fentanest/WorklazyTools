@@ -16,6 +16,9 @@ export interface ExcelFileEntry {
   password: string;
   sheetNames: string[];
   selectedSheetNames: string[];
+  headerRow: number;
+  sheetHeaderRows?: Record<string, number>;
+  sheetPreviews?: Record<string, string[][]>;
   error?: string;
 }
 
