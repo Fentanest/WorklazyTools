@@ -127,16 +127,16 @@ export const seoByPath: Record<string, SeoDefinition> = {
     description: "문서·미디어 편집부터 텍스트, 데이터, 일정, 급여, 보안, QR 도구까지 브라우저에서 무료로 실행하세요.",
   },
   "/tools/excel-merger": {
-    title: "엑셀 파일 합치기·시트 병합 | Worklazy Tools",
-    description: "여러 엑셀 파일의 시트나 자료를 하나의 XLSX로 합치기(병합)하세요. 수식·서식을 보존하고 암호 입출력을 지원합니다.",
+    title: "엑셀 여러 파일·시트 하나로 합치기 | Worklazy Tools",
+    description: "여러 엑셀·CSV 파일의 시트별·세로·가로 병합을 지원합니다. 수식·서식 보존과 암호 입출력을 브라우저에서 처리합니다.",
     application: {
       name: "엑셀 병합",
       featureList: ["XLSX·XLS·XLSB·XLSM·CSV 병합", "엑셀 시트 합치기", "세로·가로 병합", "끝 여백 정리", "중간의 연속 빈 행·열 삭제", "XLSX 수식·서식 개별 보존", "XLS 수식·서식 개별 보존", "암호화 파일 입출력"],
     },
   },
   "/tools/excel-compare": {
-    title: "엑셀 파일 비교 - 값·수식·기준 항목별 차이 | Worklazy Tools",
-    description: "두 엑셀(Excel)·CSV 파일을 위치·키 기준으로 비교하세요. 회계 대사(대조)도 지원합니다. 값·수식·서식 차이를 XLSX 보고서로 확인할 수 있습니다.",
+    title: "엑셀 파일 비교·대조 - 값·수식·기준 항목별 차이 | Worklazy Tools",
+    description: "두 엑셀(Excel)·CSV 파일을 위치·키 기준으로 비교하세요. 회계 대사(대조)도 지원합니다. 값·수식·서식 차이를 9개 시트 XLSX 보고서로 확인할 수 있습니다.",
     application: {
       name: "엑셀 비교",
       featureList: ["XLSX·XLSM·XLS·XLSB·SpreadsheetML·CSV", "머리글 후보 선택·직접 변경", "위치·키·회계 대사 비교", "중복 키 좌우 원본 행 묶음", "수식·캐시값 비교", "XLSX·XLSM 서식 비교", "쌍별 9개 시트 보고서", "다중 쌍 ZIP"],
@@ -177,8 +177,8 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: { name: "PDF 비교", featureList: ["여러 PDF 쌍", "쪽 번호·수동 페이지 대응", "페이지 렌더 픽셀 비교", "추출 텍스트 비교", "추가·삭제 페이지", "쌍별 XLSX·다중 ZIP"] },
   },
   "/tools/pdf-editor": {
-    title: "PDF 페이지 편집 - 순서 변경·병합·분할 | Worklazy Tools",
-    description: "PDF 페이지를 병합·분할·추출·회전하고 페이지 번호·워터마크·스탬프를 추가하세요.",
+    title: "PDF 페이지 편집 - 순서 변경·병합·분할·쪽 번호 | Worklazy Tools",
+    description: "PDF 페이지의 순서 변경·병합·분할·추출·회전과 쪽 번호·머리글·워터마크·스탬프 추가를 브라우저에서 처리합니다.",
     application: {
       name: "PDF 편집",
       featureList: ["PDF 페이지 편집·병합·추출", "체크박스 범위 선택·연속 분할", "페이지 순서 변경·회전", "페이지 번호·워터마크", "머리글·스탬프", "정리 결과를 마무리 화면으로 넘기기"],
@@ -285,9 +285,9 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: { name: "오디오 자르기", featureList: ["구간 선택", "선택 구간 저장", "자동 처리 없음", "브라우저 처리"] },
   },
   "/tools/hwp-editor": {
-    title: "한글(HWP) 파일 열기·편집 - HWP·HWPX 온라인 편집기 | Worklazy Tools",
-    description: "설치 없이 HWP·HWPX 파일을 열어 보고 편집하세요. HWP와 HWPX 문서를 브라우저에서 바로 열어 본문과 서식을 편집하고 HWP·HWPX·HML로 저장하세요.",
-    application: { name: "한글 편집", featureList: ["HWP·HWPX·HML 문서 열기", "본문과 글자 서식 편집", "표·그림·도형·수식 편집", "실행 취소와 문서 찾기", "HWP·HWPX 저장", "HWP 재열기 검증"] },
+    title: "한글(HWP·HWPX·HML) 파일 열기·편집·변환 - 설치 없이 | Worklazy Tools",
+    description: "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014)에서도 열리는 HWP(.hwp)로 저장하거나 HWPX·HML 형식으로도 저장합니다. PDF는 인쇄 창에서 저장합니다.",
+    application: { name: "한글 편집", featureList: ["HWP·HWPX·HML 문서 열기·편집", "HML 빠른 변환: HWP 검증 저장·HWPX 저장", "구버전 한글(2010·2014) 호환 HWP 저장", "인쇄 창으로 PDF 저장", "본문과 글자 서식 편집", "표·그림·도형·수식 편집", "HWP 재열기 검증"] },
   },
   "/tools/office-editor": {
     title: "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
@@ -330,8 +330,8 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: { name: "영업일 계산", featureList: ["대한민국 공휴일", "음력 공휴일", "대체공휴일", "직접 휴일 추가", "입사일 기준 연차", "회계연도 기준 연차"] },
   },
   "/tools/timezone-calculator": {
-    title: "시차 계산기 - 도시별 시간·회의 시간 비교 | Worklazy Tools",
-    description: "지도 핀 44개와 검색 108개 도시(+UTC)에서 도시를 골라 국제 표준 시간대와 서머타임을 반영한 현지 시각, 겹치는 근무 시간과 차선 시간 후보를 비교하고 회의 길이·한 줄 복사·.ics 일정 파일까지 만드세요.",
+    title: "시차 계산기 - 도시별 시간·회의 시간 조율·서머타임 | Worklazy Tools",
+    description: "지도 핀 44개와 검색 108개 도시(+UTC)에서 도시를 골라 국제 표준 시간대와 서머타임을 반영한 현지 시각, 겹치는 근무 시간과 차선 시간 후보를 비교하고 회의 길이(30~120분)·한 줄 복사·.ics 일정 파일까지 만드세요.",
     application: { name: "시차 계산", featureList: ["인터랙티브 세계지도", "지도 핀 44개·검색 108개 도시(+UTC)", "국제 표준 도시 시간대(IANA)", "서머타임 자동 반영", "최대 6개 도시 비교", "30분 단위 회의 추천·차선 시간 후보", "회의 길이 30~120분", "한 줄 복사·.ics 다운로드"] },
   },
   "/tools/tenure-calculator": {
@@ -403,11 +403,11 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "product-banner": "AliExpress Ad Banner Builder - Excel to HTML & Iframe | Worklazy Tools",
   "foliotrace": "FolioTrace | NPS Disclosed Holdings",
   "document-redactor": "Redact PDF & Images - Blackout Private Info | Worklazy Tools",
-  "excel-merger": "Excel Merger - Combine Files & Merge Sheets | Worklazy Tools",
-  "excel-compare": "Compare Excel Files - Find Differences in Values & Formulas | Worklazy Tools",
+  "excel-merger": "Merge Multiple Excel Files & Sheets Online | Worklazy Tools",
+  "excel-compare": "Excel File Compare - Cell Values, Formulas & Key Diffs | Worklazy Tools",
   "excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
   "document-generator": "Batch Word & HWPX Document Generator - Mail Merge | Worklazy Tools",
-  "pdf-editor": "PDF Editor - Reorder, Merge, Split & Convert | Worklazy Tools",
+  "pdf-editor": "PDF Page Editor - Reorder, Merge, Split & Number Pages | Worklazy Tools",
   "document-markdown": "Document to Markdown - MarkItDown | Worklazy Tools",
   "pdf-converter": "PDF Converter - Images and Documents | Worklazy Tools",
   "document-compare": "Compare Word & HWP Documents - Cross-Format Text & Table Check | Worklazy Tools",
@@ -415,7 +415,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "document-compressor": "Reduce Document Size - DOCX, PPTX, XLSX, HWPX & PDF | Worklazy Tools",
   "pre-send-check": "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools",
   "pdf-compare": "Compare PDF Files - Check Visual & Text Differences | Worklazy Tools",
-  "hwp-editor": "HWP Viewer & Editor - Open and Edit HWP/HWPX Online | Worklazy Tools",
+  "hwp-editor": "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools",
   "office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
   "photo-editor": "Layered Photo Editor (Beta) - Free Browser Layers, Masks & PSD | Worklazy Tools",
   "video-studio": "Online Video Editor - Trim, Merge & Convert | Worklazy Tools",
@@ -424,7 +424,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
   "text-formatter": "JSON, SQL & XML Formatter - Align & Indent | Worklazy Tools",
   "work-calculator": "Business Day & PTO Calculator - Working Days | Worklazy Tools",
-  "timezone-calculator": "Timezone Converter - Compare World & Meeting Times | Worklazy Tools",
+  "timezone-calculator": "Time Zone Calculator & Meeting Planner with DST | Worklazy Tools",
   "tenure-calculator": "Tenure Calculator - Combine Career Periods & Recognition | Worklazy Tools",
   "payroll-calculator": "Salary, Holiday Pay & Severance Calculator | Worklazy Tools",
   "image-privacy": "Remove Photo Location - Delete EXIF & GPS Data | Worklazy Tools",
@@ -439,10 +439,10 @@ const englishPageSeo: Record<string, SeoDefinition> = {
   "/tools/document-redactor": {title: "Redact PDF & Images - Auto-Recommend PII & Rasterize Every Page | Worklazy Tools", description: "Cover Korean resident registration numbers (last 7 digits by default, or 6 digits after the gender digit) and phone numbers (full masking by default, or middle digits), list up to 50 literal words separated by commas or line breaks (memory only, cleared on reload), and optionally validate business registration numbers with the National Tax Service checksum (Korea-specific standard, off by default). Every page is rasterized into a new copy with metadata stripped, so no original text remains.", application: {name: "Document Redaction", featureList: ["Partial redaction: resident ID last 7 digits (default) or 6 after the gender digit, phone full (default) or middle digits", "Literal word list up to 50 (memory only, cleared on reload)", "Business registration number checksum (Korea-specific standard, off by default)", "Auto-recommend PDF PII candidates", "Manual area selection and solid black masks", "Rasterize every PDF page and recheck residual text and metadata", "PNG image output", "Review results"]}},
   "/": { title: "Worklazy", description: "Edit documents and media, convert text and data, plan work across time zones, and use practical privacy tools without installing software." },
   "/tools": { title: "All Free Browser Tools | Worklazy Tools", description: "Browse free tools for documents, media, text, data, work planning, Korean payroll, privacy and sharing." },
-  "/tools/timezone-calculator": { title: "Timezone Converter - 108 Cities, Second-Best Times & .ics | Worklazy Tools", description: "Pick from 44 map pins or search 108 cities (+UTC) to compare local times, daylight saving, working-hour overlap and second-best meeting slots, then copy one-line times or download an .ics invitation.", application: { name: "Timezone Converter", featureList: ["44 map pins and 108 searchable cities (+UTC)", "IANA time zones and daylight saving", "Up to 6 cities compared", "Meeting recommendations and second-best slots", "Meeting length 30-120 minutes", "One-line copy and .ics download"] } },
+  "/tools/timezone-calculator": { title: "Time Zone Calculator & Meeting Planner with DST | Worklazy Tools", description: "Pick from 44 map pins or search 108 cities (+UTC) to compare local times with automatic daylight saving, working-hour overlap and second-best meeting slots, then set meeting length from 30 to 120 minutes, copy one line or download an .ics calendar file.", application: { name: "Time Zone Calculator", featureList: ["44 map pins and 108 searchable cities (+UTC)", "IANA time zones and automatic daylight saving", "Up to 6 cities compared", "Working-hour overlap and second-best meeting slots", "Meeting length 30-120 minutes", "One-line copy and .ics calendar file"] } },
   "/tools/tenure-calculator": { title: "Tenure Calculator - Combine Career Periods & Recognition | Worklazy Tools", description: "Combine overlapping career periods once, apply recognition rates and excluded periods, and get total tenure in years, months, days plus recognized days with resume copy and handoff to severance or leave calculators.", application: { name: "Tenure Calculator", featureList: ["Combine up to 20 career rows", "Count overlaps once", "Recognition 100/80/50% or custom", "Exclusions at 0%", "Include end date or exclude it", "Calendar-interval or fixed 30-day conversion", "Korean resume, English resume and TSV copy", "Handoff to severance and leave calculators"] } },
-  "/tools/excel-merger": { title: "Excel Merger | Combine XLSX, XLS & CSV Files", description: "Combine XLSX, XLS, XLSB, XLSM and CSV files into one XLSX with separate formula and formatting controls for XLSX and XLS input.", application: { name: "Excel Merger", featureList: ["XLSX, XLS, XLSB, XLSM and CSV merging", "Separate-sheet, vertical and horizontal layouts", "Empty-area cleanup", "Independent XLSX formula and formatting preservation", "Independent XLS formula and formatting preservation", "Encrypted input and output"] } },
-  "/tools/excel-compare": { title: "Excel Compare | Compare XLSX, XLS, XLSB & CSV Files", description: "Check a suggested header, compare Excel and CSV pairs by position, keys or reconciliation rules, and download a nine-sheet XLSX report.", application: { name: "Excel Compare", featureList: ["XLSX, XLSM, XLS, XLSB, SpreadsheetML and CSV", "Suggested header selection and manual changes", "Position, key and reconciliation matching", "Grouped left and right rows for duplicate keys", "Formula and cached-value comparison", "XLSX and XLSM formatting comparison", "Nine-sheet report per pair", "ZIP for multiple successful pairs"] } },
+  "/tools/excel-merger": { title: "Merge Multiple Excel Files & Sheets Online | Worklazy Tools", description: "Combine sheets and rows or columns from multiple Excel and CSV files into one workbook, preserving formulas and formatting with encrypted input and output.", application: { name: "Excel Merger", featureList: ["XLSX, XLS, XLSB, XLSM and CSV merging", "Separate-sheet, vertical and horizontal layouts", "Empty-area cleanup", "Independent XLSX formula and formatting preservation", "Independent XLS formula and formatting preservation", "Encrypted input and output"] } },
+  "/tools/excel-compare": { title: "Excel File Compare - Cell Values, Formulas & Key Diffs | Worklazy Tools", description: "Compare two Excel or CSV files by position, key or reconciliation rules and review differences in values, formulas and formatting in a nine-sheet XLSX report.", application: { name: "Excel Compare", featureList: ["XLSX, XLSM, XLS, XLSB, SpreadsheetML and CSV", "Suggested header selection and manual changes", "Position, key and reconciliation matching", "Grouped left and right rows for duplicate keys", "Formula and cached-value comparison", "XLSX and XLSM formatting comparison", "Nine-sheet report per pair", "ZIP for multiple successful pairs"] } },
   "/tools/excel-cleaner": { title: "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools", description: "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and company names, then download cleaned XLSX, CSV, reports, and ZIP results.", application: { name: "Excel Data Cleaner", featureList: ["Multiple Excel and CSV files", "13 structure rules", "9 text rules", "3 row-filter rules", "6 value-conversion rules", "Formula-reference updates and safe fallback", "XLSX, CSV, and ZIP results"] } },
   "/tools/document-generator": { title: "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools", description: "Replace variables in Word (DOCX) or Hangul (HWPX) templates with Excel, CSV or TSV data to generate individual documents for every row at once.", application: { name: "Document Batch Generator", featureList: ["Word and Hangul (HWPX) batch generation", "DOCX and HWPX template variables", "Multiple Excel, CSV and TSV sources", "Sheet and header-row selection", "One document per row", "Individual files, ZIP and XLSX reports"] } },
   "/tools/pre-send-check": { title: "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools", description: "Run a pre-send check on a report drafted from a predecessor's file. Flag old names, outdated dates, weekday mismatches, tracked changes, comments and author metadata in HWPX, HWP, DOCX and DOC. Files stay in your browser.", application: { name: "Pre-Send Document Check", featureList: ["HWPX, HWP, DOCX and DOC checks", "Old names, departments and contacts", "Impossible dates and weekday mismatches", "Tracked changes, comments and hidden text", "Author and other file properties", "Compare with the predecessor's original", "Format-preserving fixes for HWPX and DOCX", "Checklist copy and Excel export"] } },
@@ -485,6 +485,19 @@ seoByPath["/tools/document-compressor"] = {
   title: "문서 용량 줄이기 - DOCX·PPTX·XLSX·HWPX·PDF 압축 | Worklazy Tools",
   description: "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞추세요. PPTX·XLSX·PDF는 파일 속성 비우기를 선택할 수 있습니다.",
   application: { name: "문서 용량 줄이기", featureList: ["형식 유지 압축", "삽입 그림 재압축", "목표 용량 프리셋·직접 입력", "압축 전후 자가검증", "브라우저 내 처리"] },
+};
+englishPageSeo["/tools/hwp-editor"] = {
+  title: "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools",
+  description: "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, save HWP (.hwp) files that open in older Hangul (2010/2014), and also save as HWPX or HML. PDFs are saved through the browser print dialog.",
+  application: { name: "Hangul Editor", featureList: ["Open and edit HWP, HWPX and HML documents", "Quick HML actions: verified HWP save and HWPX save", "Older Hangul (2010/2014) compatible HWP saving", "Save PDF through the print dialog", "Body, formatting, table and object editing", "HWP reopen verification"] },
+};
+englishPageSeo["/tools/pdf-editor"] = {
+  title: "PDF Page Editor - Reorder, Merge, Split & Number Pages | Worklazy Tools",
+  description: "Reorder, merge, split, extract and rotate PDF pages, and add page numbers, headers, watermarks or stamps in your browser.",
+  application: {
+    name: "PDF Editor",
+    featureList: ["PDF page editing, merging and extraction", "Checkbox range selection and continuous splitting", "Page reordering and rotation", "Page numbers, headers, watermarks and stamps", "Send finished pages to the finishing screen"],
+  },
 };
 englishPageSeo["/tools/photo-editor"] = {
   title: "Layered Photo Editor (Beta) - Free Browser Layers, Masks & PSD | Worklazy Tools",

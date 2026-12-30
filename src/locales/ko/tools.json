@@ -223,18 +223,18 @@
       "synonyms": ["pdf 비교", "diff", "diff checker"]
     },
     "hwp-editor": {
-      "tagline": "한글 문서를 열어 편집하고 저장",
-      "title": "온라인 한글 문서 편집",
+      "tagline": "HML·HWP·HWPX를 열어 편집하고 호환 사본으로 저장",
+      "title": "온라인 한글(HWP·HWPX·HML) 문서 편집·변환",
       "shortTitle": "한글 편집",
-      "description": "HWP와 HWPX 문서를 브라우저에서 바로 열어 본문과 서식을 편집하고 저장하세요.",
+      "description": "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014)에서도 열리는 HWP(.hwp)로 저장하거나 HWPX·HML 형식으로도 저장하세요. PDF는 인쇄 창에서 저장합니다.",
       "eyebrow": "한글 문서",
       "highlights": [
-        "HWP·HWPX·HML",
-        "전체 문서 편집",
-        "서식·표·개체",
-        "암호 문서"
+        "HML 빠른 변환",
+        "HWP·HWPX·HML 열기·편집",
+        "구버전 한글 호환 저장",
+        "인쇄 창 PDF 저장"
       ],
-      "synonyms": ["한글", "hwp", "hwpx", "한글 편집", "한글 뷰어", "hwp 뷰어", "hwp viewer", "Hangul viewer"]
+      "synonyms": ["한글", "hwp", "hwpx", "hml", "HML 변환", "HML 파일", "한글 편집", "한글 뷰어", "hwp 뷰어", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
       "tagline": "워드·엑셀·발표 자료를 브라우저에서 편집",
