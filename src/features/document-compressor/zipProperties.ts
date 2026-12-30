@@ -1,13 +1,41 @@
 import type { ArchiveEntry } from "./archive.ts";
 import { decodeUtf8, encodeUtf8, findEntry } from "./archive.ts";
 import { allElements, localNameOf, parseXmlStrict, serializeXml, type XmlElement } from "./xml.ts";
-import { emptyHiddenInfo, type HiddenInfoCounts, type ZipDocumentFormat } from "./types.ts";
+import {
+  DETECTED_PROPERTY_ORDER,
+  emptyHiddenInfo,
+  type DetectedPropertyKey,
+  type HiddenInfoCounts,
+  type ZipDocumentFormat,
+} from "./types.ts";
 
 export interface PropertyClearResult {
   entries: ArchiveEntry[];
   modifiedPaths: string[];
   removedPaths: string[];
   applied: boolean;
+}
+
+const CORE_PROPERTY_KEYS = new Set(["creator", "lastModifiedBy", "title", "subject", "keywords", "description"]);
+const APP_PROPERTY_KEYS = new Set(["Company", "Manager", "TotalTime"]);
+
+export function detectOoxmlPropertyKeys(entries: readonly ArchiveEntry[], format: ZipDocumentFormat): DetectedPropertyKey[] {
+  if (format !== "pptx" && format !== "xlsx") return [];
+  const found = new Set<DetectedPropertyKey>();
+  for (const entry of entries) {
+    const lower = entry.filename.toLowerCase();
+    if (lower === "docprops/core.xml" || lower === "docprops/app.xml") {
+      const allowed = lower === "docprops/core.xml" ? CORE_PROPERTY_KEYS : APP_PROPERTY_KEYS;
+      for (const element of allElements(parseXmlStrict(decodeUtf8(entry.bytes)))) {
+        const name = localNameOf(element);
+        if (!allowed.has(name)) continue;
+        if ((element.textContent ?? "").trim().length > 0) found.add(name as DetectedPropertyKey);
+      }
+      continue;
+    }
+    if (lower.startsWith("docprops/thumbnail.")) found.add("thumbnail");
+  }
+  return DETECTED_PROPERTY_ORDER.filter(key => found.has(key));
 }
 
 function clearAuthorElements(xml: string): string {
@@ -50,10 +78,24 @@ function removeThumbnailRelationships(xml: string): string {
   return changed ? serializeXml(document) : xml;
 }
 
+function clearAppPropertyElements(xml: string): string {
+  const document = parseXmlStrict(xml);
+  let changed = false;
+  for (const element of allElements(document)) {
+    const name = localNameOf(element);
+    if (name !== "Company" && name !== "Manager" && name !== "TotalTime") continue;
+    if (!element.firstChild) continue;
+    while (element.firstChild) element.removeChild(element.firstChild);
+    changed = true;
+  }
+  return changed ? serializeXml(document) : xml;
+}
+
 export function clearPptxXlsxProperties(
   entries: readonly ArchiveEntry[],
   format: ZipDocumentFormat,
   clearAuthors = true,
+  clearAppProperties = false,
 ): PropertyClearResult {
   if (format !== "pptx" && format !== "xlsx") {
     return { entries: [...entries], modifiedPaths: [], removedPaths: [], applied: false };
@@ -71,6 +113,13 @@ export function clearPptxXlsxProperties(
     if (entry.filename === "docProps/core.xml" && clearAuthors) {
       const updated = clearAuthorElements(decodeUtf8(bytes));
       if (updated !== decodeUtf8(bytes)) {
+        bytes = encodeUtf8(updated);
+        modifiedPaths.push(entry.filename);
+      }
+    } else if (entry.filename === "docProps/app.xml" && clearAppProperties) {
+      const text = decodeUtf8(bytes);
+      const updated = clearAppPropertyElements(text);
+      if (updated !== text) {
         bytes = encodeUtf8(updated);
         modifiedPaths.push(entry.filename);
       }

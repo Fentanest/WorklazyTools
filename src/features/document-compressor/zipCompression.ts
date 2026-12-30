@@ -22,7 +22,7 @@ import {
   type ZipCompressionOptions,
   type ZipDocumentFormat,
 } from "./types.ts";
-import { clearPptxXlsxProperties, countHiddenInfo } from "./zipProperties.ts";
+import { clearPptxXlsxProperties, countHiddenInfo, detectOoxmlPropertyKeys } from "./zipProperties.ts";
 import { verifyCompressedZip } from "./zipVerify.ts";
 
 const AUDIO_VIDEO_EXTENSIONS = new Set([
@@ -183,6 +183,9 @@ export async function analyzeZipDocument(bytes: Uint8Array, format: ZipDocumentF
     otherMediaCount: classification.otherMediaCount,
     hiddenInfo,
     preservedSmallImages: classification.preservedSmallImages,
+    ...(format === "pptx" || format === "xlsx"
+      ? { detectedPropertyNames: detectOoxmlPropertyKeys(entries, format) }
+      : {}),
   };
 }
 
@@ -213,7 +216,12 @@ export async function compressZipDocument(bytes: Uint8Array, options: ZipCompres
   const requiresPreSendCheckHandoff = format === "docx" || format === "hwpx";
   const clearRequested = Boolean(options.stripProperties) && (format === "pptx" || format === "xlsx");
   const clearResult = clearRequested
-    ? clearPptxXlsxProperties(originalEntries, format, options.clearAuthors !== false)
+    ? clearPptxXlsxProperties(
+      originalEntries,
+      format,
+      options.clearAuthors !== false,
+      options.clearAppProperties === true,
+    )
     : { entries: [...originalEntries], modifiedPaths: [], removedPaths: [], applied: false };
   const baseEntries = clearResult.entries;
   const classification = classifyEntries(baseEntries, format);

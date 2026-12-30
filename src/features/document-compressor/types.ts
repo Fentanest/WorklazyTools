@@ -136,6 +136,53 @@ export function emptyHiddenInfo(): HiddenInfoCounts {
   return { notesSlides: 0, comments: 0, hiddenSheets: 0 };
 }
 
+export type DetectedPropertyKey =
+  | "creator"
+  | "lastModifiedBy"
+  | "title"
+  | "subject"
+  | "keywords"
+  | "description"
+  | "Company"
+  | "Manager"
+  | "TotalTime"
+  | "thumbnail"
+  | "pdfCreator"
+  | "pdfProducer"
+  | "xmpMetadata";
+
+export const DETECTED_PROPERTY_LABELS: Readonly<Record<DetectedPropertyKey, { ko: string; en: string }>> = {
+  creator: { ko: "작성자", en: "Author" },
+  lastModifiedBy: { ko: "마지막 수정자", en: "Last modified by" },
+  title: { ko: "제목", en: "Title" },
+  subject: { ko: "주제", en: "Subject" },
+  keywords: { ko: "키워드", en: "Keywords" },
+  description: { ko: "설명", en: "Description" },
+  Company: { ko: "회사", en: "Company" },
+  Manager: { ko: "관리자", en: "Manager" },
+  TotalTime: { ko: "총 편집 시간", en: "Total editing time" },
+  thumbnail: { ko: "미리보기 썸네일", en: "Preview thumbnail" },
+  pdfCreator: { ko: "생성 응용 프로그램", en: "Creator application" },
+  pdfProducer: { ko: "PDF 생성기", en: "PDF producer" },
+  xmpMetadata: { ko: "XMP 메타데이터", en: "XMP metadata" },
+};
+
+export const DETECTED_PROPERTY_ORDER: readonly DetectedPropertyKey[] = [
+  "creator",
+  "lastModifiedBy",
+  "title",
+  "subject",
+  "keywords",
+  "description",
+  "Company",
+  "Manager",
+  "TotalTime",
+  "thumbnail",
+  "pdfCreator",
+  "pdfProducer",
+  "xmpMetadata",
+];
+
 export interface SizeAnalysis {
   format: DocumentCompressorFormat;
   totalBytes: number;
@@ -151,6 +198,7 @@ export interface SizeAnalysis {
   preservedSmallImages: number;
   pdfPageCount?: number;
   hasDigitalSignature?: boolean;
+  detectedPropertyNames?: DetectedPropertyKey[];
 }
 
 export type UnmetReasonCode =
@@ -199,6 +247,7 @@ export interface ZipCompressionOptions {
   targetBytes: number;
   stripProperties?: boolean;
   clearAuthors?: boolean;
+  clearAppProperties?: boolean;
   transcoder: RasterTranscoder;
   signal?: AbortSignal;
   onProgress?: (progress: { value: number; stage?: number }) => void;

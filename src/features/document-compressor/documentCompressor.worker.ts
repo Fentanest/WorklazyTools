@@ -35,6 +35,7 @@ scope.onmessage = async (event: MessageEvent<CompressorWorkerRequest>) => {
         targetBytes,
         stripProperties: request.stripProperties,
         clearAuthors: request.clearAuthors,
+        clearAppProperties: request.clearAppProperties,
         transcoder: createBrowserRasterTranscoder(),
         onProgress: (update) => progress(update.value, update.stage),
       });

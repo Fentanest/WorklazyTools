@@ -16,6 +16,7 @@ export interface CompressorWorkerRequest {
   targetBytes?: number;
   stripProperties?: boolean;
   clearAuthors?: boolean;
+  clearAppProperties?: boolean;
 }
 
 export type CompressorWorkerResult = SizeAnalysis | CompressionResult | PdfCompressionResult;
