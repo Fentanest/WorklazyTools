@@ -51,6 +51,20 @@ interface GroupRecord {
 
 const NUMERIC_TEXT_PATTERN = /^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?%?$/u;
 const NUMERIC_LIKE_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const TRAILING_UNIT_PAREN_PATTERN = /(?:\s*\([^()]*\))+\s*$/u;
+const KOREAN_METRIC_HEADER_SUFFIX_PATTERN = /(?:금액|대금|비용|매출|수익|수량|합계|단가|잔액|총액|원가|급여|수당|세액|가액)$/u;
+const ENGLISH_METRIC_SUFFIX_TOKENS = new Set([
+  "amount",
+  "cost",
+  "price",
+  "total",
+  "sales",
+  "revenue",
+  "fee",
+  "qty",
+  "quantity",
+  "balance",
+]);
 const KOREAN_IDENTIFIER_HEADER_PATTERN = /사번|번호|코드|연도|년도|우편|전화|휴대폰|연락처|학번|순번|일련|계좌|주민|사업자|품번|식별/u;
 const ENGLISH_IDENTIFIER_TOKENS = new Set([
   "id",
@@ -172,18 +186,30 @@ function enabledMetrics(metrics: SummaryMetrics): MetricKey[] {
   return list;
 }
 
+function splitCamelCaseWords(chunk: string): string[] {
+  return chunk
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(" ");
+}
+
 export function isIdentifierSummaryHeader(name: string): boolean {
   const normalized = String(name ?? "").normalize("NFKC").trim();
   if (!normalized) return false;
+  const trimmed = normalized.replace(TRAILING_UNIT_PAREN_PATTERN, "").trim();
+  if (KOREAN_METRIC_HEADER_SUFFIX_PATTERN.test(trimmed)) return false;
+  const trailingLatinMatch = trimmed.match(/[A-Za-z]+$/u);
+  if (trailingLatinMatch) {
+    const trailingWords = splitCamelCaseWords(trailingLatinMatch[0]);
+    const lastWord = trailingWords[trailingWords.length - 1];
+    if (lastWord && ENGLISH_METRIC_SUFFIX_TOKENS.has(lastWord)) return false;
+  }
   if (KOREAN_IDENTIFIER_HEADER_PATTERN.test(normalized)) return true;
   const latinChunks = normalized.match(/[A-Za-z]+/g);
   if (!latinChunks) return false;
   for (const chunk of latinChunks) {
-    const words = chunk
-      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-      .replace(/([a-z])([A-Z])/g, "$1 $2")
-      .toLowerCase()
-      .split(" ");
+    const words = splitCamelCaseWords(chunk);
     if (words.some((word) => ENGLISH_IDENTIFIER_TOKENS.has(word))) return true;
   }
   return false;
@@ -419,8 +445,13 @@ export function buildSummaryWorksheet(
             formula = `COUNTIFS(${criteriaPairs.join(",")})`;
           }
           const cell = worksheet.getCell(summaryRow, summaryColumn);
-          if (options.useFormulas) cell.value = { formula, result } as unknown as ExcelJS.CellFormulaValue;
-          else cell.value = result;
+          if (options.useFormulas) {
+            cell.value = (needsExactType
+              ? { formula, result, shareType: "array", ref: cell.address }
+              : { formula, result }) as unknown as ExcelJS.CellFormulaValue;
+          } else {
+            cell.value = result;
+          }
           summaryColumn += 1;
         }
       }

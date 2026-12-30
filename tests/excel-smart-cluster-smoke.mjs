@@ -13,7 +13,7 @@ const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:4173";
 const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-excel-smart-cluster-smoke-"));
 const downloadRoot = path.join(temporaryDirectory, "downloads");
 
-async function readSheetValuesByName(buffer, sheetName) {
+async function readSheetXmlByName(buffer, sheetName) {
   const zip = await JSZip.loadAsync(buffer);
   const wbXml = await zip.file("xl/workbook.xml").async("string");
   const relsXml = await zip.file("xl/_rels/workbook.xml.rels").async("string");
@@ -24,7 +24,11 @@ async function readSheetValuesByName(buffer, sheetName) {
     .find((m) => m[1] === sheetMatch[2]);
   if (!relMatch) throw new Error(`Relationship ${sheetMatch[2]} not found`);
   const target = relMatch[2].replace(/^\/+/, "");
-  const xml = await zip.file(target.startsWith("xl/") ? target : `xl/${target}`).async("string");
+  return zip.file(target.startsWith("xl/") ? target : `xl/${target}`).async("string");
+}
+
+async function readSheetValuesByName(buffer, sheetName) {
+  const xml = await readSheetXmlByName(buffer, sheetName);
   const values = new Map();
   for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
     const body = m[3] ?? "";
@@ -35,6 +39,17 @@ async function readSheetValuesByName(buffer, sheetName) {
     }
   }
   return values;
+}
+
+async function readSheetFormulaOpenTagsByName(buffer, sheetName) {
+  const xml = await readSheetXmlByName(buffer, sheetName);
+  const tags = new Map();
+  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    const body = m[2] ?? "";
+    const fMatch = body.match(/(<f(?:\s[^>]*)?>)[\s\S]*?<\/f>/);
+    if (fMatch) tags.set(m[1], fMatch[1]);
+  }
+  return tags;
 }
 
 async function recalcWorkbookWithSoffice(bytes) {
@@ -557,6 +572,26 @@ try {
         for (const [addr, expected] of Object.entries(expectedCells)) {
           if (JSON.stringify(storedSummary.get(addr)) !== JSON.stringify(expected)) {
             throw new Error(`Stored summary cell ${addr} mismatch: expected ${JSON.stringify(expected)}, got ${JSON.stringify(storedSummary.get(addr))}`);
+          }
+        }
+        const summaryFormulaTags = await readSheetFormulaOpenTagsByName(formulaExport.bytes, "요약");
+        for (const row of [2, 3, 4, 5]) {
+          for (const col of ["B", "C", "D"]) {
+            const addr = `${col}${row}`;
+            const tag = summaryFormulaTags.get(addr);
+            if (tag !== "<f>") {
+              throw new Error(`Expected standard <f> at ${addr}, got ${JSON.stringify(tag)}`);
+            }
+          }
+        }
+        for (const row of [6, 7, 8]) {
+          for (const col of ["B", "C", "D"]) {
+            const addr = `${col}${row}`;
+            const tag = summaryFormulaTags.get(addr);
+            const expectedTag = `<f t="array" ref="${addr}">`;
+            if (tag !== expectedTag) {
+              throw new Error(`Expected ${expectedTag} at ${addr}, got ${JSON.stringify(tag)}`);
+            }
           }
         }
         let formulaRecalcVerified = false;

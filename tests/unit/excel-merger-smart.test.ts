@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 
 import {
   buildUnionSchema,
@@ -26,6 +27,47 @@ function makeWorkbook(sheetName: string, rows: Array<Array<string | number>>) {
   const sheet = workbook.addWorksheet(sheetName);
   rows.forEach((row) => sheet.addRow(row));
   return { workbook, sheet };
+}
+
+interface ParsedOoxmlFormulaCell {
+  cellType: string | undefined;
+  formulaOpenTag: string | undefined;
+  formula: string | undefined;
+  value: string | undefined;
+}
+
+async function readWorksheetFormulaCellsFromBuffer(
+  rawBuffer: ExcelJS.Buffer,
+  sheetName: string,
+): Promise<Map<string, ParsedOoxmlFormulaCell>> {
+  const zip = await JSZip.loadAsync(Buffer.from(rawBuffer));
+  const workbookXml = await zip.file("xl/workbook.xml")!.async("string");
+  const relsXml = await zip.file("xl/_rels/workbook.xml.rels")!.async("string");
+  const sheetMatch = [...workbookXml.matchAll(/<sheet\s+[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g)]
+    .find((match) => match[1] === sheetName);
+  assert.ok(sheetMatch, `Expected worksheet ${sheetName} in workbook.xml`);
+  const relMatch = [...relsXml.matchAll(/<Relationship\s+[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)]
+    .find((match) => match[1] === sheetMatch[2]);
+  assert.ok(relMatch, `Expected relationship ${sheetMatch[2]} in workbook.xml.rels`);
+  const target = relMatch[2].replace(/^\/+/, "");
+  const sheetPath = target.startsWith("xl/") ? target : `xl/${target}`;
+  const sheetXml = await zip.file(sheetPath)!.async("string");
+  const cells = new Map<string, ParsedOoxmlFormulaCell>();
+  for (const match of sheetXml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    const address = match[1];
+    const cellAttrs = match[2] ?? "";
+    const body = match[3] ?? "";
+    const typeMatch = cellAttrs.match(/\bt="([^"]+)"/);
+    const formulaMatch = body.match(/(<f(?:\s[^>]*)?>)([\s\S]*?)<\/f>/);
+    const valueMatch = body.match(/<v>([\s\S]*?)<\/v>/);
+    cells.set(address, {
+      cellType: typeMatch?.[1],
+      formulaOpenTag: formulaMatch?.[1],
+      formula: formulaMatch?.[2],
+      value: valueMatch?.[1],
+    });
+  }
+  return cells;
 }
 
 test("header normalization applies NFKC, removes whitespace, lowercases Latin, and never merges synonyms", () => {
@@ -855,16 +897,118 @@ test("smart vertical merge maps whole-column references and adds a whole-column 
   assert.equal(excludedOutput.flattenedFormulaCount, 1);
 });
 
+test("summary sheet serializes needsExactType SUMPRODUCT cells as OOXML array formulas while keeping SUMIFS cells as standard formulas", async () => {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("데이터");
+  sheet.addRow(["코드", "금액"]);
+  sheet.addRow([null, 40]);
+  sheet.addRow(["", 60]);
+  sheet.addRow(["일반", 30]);
+  sheet.addRow(["일반", 70]);
+  sheet.addRow(["오류일반", { formula: "1/0", result: { error: "#DIV/0!" } } as ExcelJS.CellValue]);
+  sheet.addRow(["텍스트일반", "미정"]);
+  sheet.addRow(["001", 120]);
+  sheet.addRow(["001", 80]);
+  sheet.addRow(["1", 100]);
+  sheet.addRow(["1", { formula: "1/0", result: { error: "#DIV/0!" } } as ExcelJS.CellValue]);
+  sheet.addRow([1, "텍스트"]);
+
+  buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["코드"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: true, count: true },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const cells = await readWorksheetFormulaCellsFromBuffer(buffer, "요약");
+
+  const expectedStandard: Record<string, { value: string; cellType?: string }> = {
+    B2: { value: "100" },
+    C2: { value: "50" },
+    D2: { value: "2" },
+    B3: { value: "100" },
+    C3: { value: "50" },
+    D3: { value: "2" },
+    B4: { value: "#DIV/0!", cellType: "e" },
+    C4: { value: "#DIV/0!", cellType: "e" },
+    D4: { value: "1" },
+    B5: { value: "0" },
+    C5: { value: "0" },
+    D5: { value: "1" },
+  };
+  for (const [address, expected] of Object.entries(expectedStandard)) {
+    const parsed = cells.get(address);
+    assert.ok(parsed, `Missing cell ${address}`);
+    assert.equal(parsed.formulaOpenTag, "<f>");
+    assert.equal(parsed.value, expected.value);
+    assert.equal(parsed.cellType, expected.cellType);
+  }
+
+  const expectedArray: Record<string, { value: string; cellType?: string }> = {
+    B6: { value: "200" },
+    C6: { value: "100" },
+    D6: { value: "2" },
+    B7: { value: "#DIV/0!", cellType: "e" },
+    C7: { value: "#DIV/0!", cellType: "e" },
+    D7: { value: "2" },
+    B8: { value: "0" },
+    C8: { value: "0" },
+    D8: { value: "1" },
+  };
+  for (const [address, expected] of Object.entries(expectedArray)) {
+    const parsed = cells.get(address);
+    assert.ok(parsed, `Missing cell ${address}`);
+    assert.equal(parsed.formulaOpenTag, `<f t="array" ref="${address}">`);
+    assert.equal(parsed.value, expected.value);
+    assert.equal(parsed.cellType, expected.cellType);
+  }
+});
+
 test("default summary value column picker deprioritizes identifier headers without false positives on metric headers", () => {
-  assert.equal(isIdentifierSummaryHeader("사번"), true);
-  assert.equal(isIdentifierSummaryHeader("직원번호"), true);
-  assert.equal(isIdentifierSummaryHeader("EmpID"), true);
-  assert.equal(isIdentifierSummaryHeader("zip_code"), true);
-  assert.equal(isIdentifierSummaryHeader("Paid Amount"), false);
-  assert.equal(isIdentifierSummaryHeader("Amount"), false);
-  assert.equal(isIdentifierSummaryHeader("Total"), false);
-  assert.equal(isIdentifierSummaryHeader("Price"), false);
-  assert.equal(isIdentifierSummaryHeader("Qty"), false);
+  const expectedIdentifiers = [
+    "사번",
+    "부서코드",
+    "코드",
+    "번호",
+    "연도",
+    "우편번호",
+    "직원번호",
+    "Employee ID",
+    "Dept Code",
+    "EmpID",
+    "zip_code",
+    "매출번호",
+    "금액코드",
+    "Order Total ID",
+  ];
+  for (const header of expectedIdentifiers) {
+    assert.equal(isIdentifierSummaryHeader(header), true, `Expected identifier header: ${header}`);
+  }
+
+  const expectedMetrics = [
+    "번호판대금",
+    "코드비용",
+    "연도별매출",
+    "사업자세액",
+    "연도별 매출(원)",
+    "Code Cost",
+    "Year Revenue",
+    "CodeCost",
+    "Year Revenue (USD)",
+    "Paid Amount",
+    "Amount",
+    "Total",
+    "Price",
+    "Qty",
+  ];
+  for (const header of expectedMetrics) {
+    assert.equal(isIdentifierSummaryHeader(header), false, `Expected metric header: ${header}`);
+  }
 
   const previewWithAmount = new Map<string, string[]>([
     ["부서", ["영업", "개발"]],
@@ -874,6 +1018,26 @@ test("default summary value column picker deprioritizes identifier headers witho
   assert.equal(
     pickDefaultSummaryValueColumn(["부서", "사번", "금액"], [], "부서", previewWithAmount),
     "금액",
+  );
+
+  const previewPlateFee = new Map<string, string[]>([
+    ["부서", ["영업", "개발"]],
+    ["사번", ["1001", "1002"]],
+    ["번호판대금", ["15000", "25000"]],
+  ]);
+  assert.equal(
+    pickDefaultSummaryValueColumn(["부서", "사번", "번호판대금"], [], "부서", previewPlateFee),
+    "번호판대금",
+  );
+
+  const previewYearSales = new Map<string, string[]>([
+    ["부서", ["영업", "개발"]],
+    ["사번", ["1001", "1002"]],
+    ["연도별매출", ["120000", "180000"]],
+  ]);
+  assert.equal(
+    pickDefaultSummaryValueColumn(["부서", "사번", "연도별매출"], [], "부서", previewYearSales),
+    "연도별매출",
   );
 
   const previewOnlyId = new Map<string, string[]>([
