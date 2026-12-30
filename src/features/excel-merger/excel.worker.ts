@@ -42,11 +42,14 @@ import {
   type SheetPlan,
 } from "./excelWorkerHelpers.ts";
 import { translateFormula } from "./excelSheetCopy.ts";
+import { mergeVerticalHeaderSheets, sheetPreviewRows, suggestHeaderRow } from "./smartVerticalMerge.ts";
+import { buildSummaryWorksheet, hasValidSummarySelection } from "./summarySheetBuilder.ts";
 
 // Some stream-based ExcelJS CSV paths expect the complete browser process shim.
 Object.assign(globalThis, { Buffer, process });
 
 interface ParsedInput {
+  id: string;
   fileName: string;
   workbook: ExcelJS.Workbook;
   retention: ExcelRetentionOptions;
@@ -146,11 +149,22 @@ async function inspectFiles(files: ExcelInputPayload[]): Promise<ExcelInspection
     if (encrypted && !file.password) return { id: file.id, encrypted: true, sheetNames: [] };
     try {
       const parsed = await parseInput(file);
+      const sheetPreviews: Record<string, string[][]> = {};
+      const sheetHeaderRows: Record<string, number> = {};
+      for (const sheet of parsed.workbook.worksheets) {
+        const preview = sheetPreviewRows(sheet, 10);
+        sheetPreviews[sheet.name] = preview;
+        sheetHeaderRows[sheet.name] = suggestHeaderRow(preview);
+      }
+      const sheetNames = parsed.workbook.worksheets.map((sheet) => sheet.name);
       return {
         id: file.id,
         encrypted,
-        sheetNames: parsed.workbook.worksheets.map((sheet) => sheet.name),
+        sheetNames,
         themePalette: parsed.themePalette,
+        suggestedHeaderRow: sheetNames.length ? sheetHeaderRows[sheetNames[0]] : 1,
+        sheetHeaderRows,
+        sheetPreviews,
       };
     } catch (error) {
       return {
@@ -216,6 +230,11 @@ async function mergeFiles(
   const usedNames = new Set<string>();
   const plans: SheetPlan[] = [];
   let inputSheetCount = 0;
+  let verticalDataSheet: ExcelJS.Worksheet | undefined;
+  const headerStrategy = options.mergeMode === "vertical" && options.verticalStrategy === "header";
+  const includeSourceFile = options.mergeMode === "vertical" && Boolean(options.includeSourceFile);
+  const includeSourceSheet = options.mergeMode === "vertical" && Boolean(options.includeSourceSheet);
+  const sourceColumnCount = (includeSourceFile ? 1 : 0) + (includeSourceSheet ? 1 : 0);
 
   if (options.mergeMode === "sheets") {
     inputs.forEach((input, fileIndex) => {
@@ -240,10 +259,42 @@ async function mergeFiles(
         });
       });
     });
+  } else if (headerStrategy) {
+    const sheets = inputs.flatMap((input, fileIndex) => (input.selectedWorksheets ?? []).map((source) => {
+      inputSheetCount += 1;
+      return {
+        fileIndex,
+        fileName: input.fileName,
+        sheetName: source.name,
+        worksheet: source,
+        headerRow: options.headerRows?.[input.id] ?? 1,
+        retention: input.retention,
+        themePalette: input.themePalette,
+        styleCache: input.styleCache,
+      };
+    }));
+    const smart = mergeVerticalHeaderSheets(output, sheets, {
+      trimEmptyEdges: options.trimEmptyEdges,
+      includeSourceFile,
+      includeSourceSheet,
+      selectedColumns: options.selectedColumns,
+      sourceFileHeader: local("출처_파일명", "Source_File"),
+      sourceSheetHeader: local("출처_시트명", "Source_Sheet"),
+      dataSheetName: local("병합 결과", "Merged Result"),
+      warnings,
+      localize: local,
+    });
+    verticalDataSheet = smart.worksheet;
   } else {
     const target = output.addWorksheet(local("병합 결과", "Merged Result"));
+    verticalDataSheet = options.mergeMode === "vertical" ? target : undefined;
+    if (options.mergeMode === "vertical" && sourceColumnCount > 0) {
+      let headerColumn = 1;
+      if (includeSourceFile) target.getCell(1, headerColumn++).value = local("출처_파일명", "Source_File");
+      if (includeSourceSheet) target.getCell(1, headerColumn++).value = local("출처_시트명", "Source_Sheet");
+    }
     let rowOffset = 0;
-    let columnOffset = 0;
+    let columnOffset = options.mergeMode === "vertical" ? sourceColumnCount : 0;
 
     inputs.forEach((input, fileIndex) => {
       (input.selectedWorksheets ?? []).forEach((source) => {
@@ -251,7 +302,20 @@ async function mergeFiles(
         const sourceBounds = getSheetBounds(source, options.trimEmptyEdges, input.retention.formatting);
         const skipRows = options.mergeMode === "vertical" && plans.length > 0 ? Math.min(sourceBounds.rows, Math.max(0, Math.floor(options.skipHeaderRows || 0))) : 0;
         const bounds = { rows: Math.max(0, sourceBounds.rows - skipRows), columns: sourceBounds.columns };
-        plans.push({ fileIndex, source, target, rowOffset, columnOffset, bounds, skipRows, retention: input.retention, themePalette: input.themePalette, styleCache: input.styleCache });
+        plans.push({
+          fileIndex,
+          source,
+          target,
+          rowOffset,
+          columnOffset,
+          bounds,
+          skipRows,
+          retention: input.retention,
+          themePalette: input.themePalette,
+          styleCache: input.styleCache,
+          sourceFileName: input.fileName,
+          sourceSheetName: source.name,
+        });
         if (options.mergeMode === "vertical") rowOffset += bounds.rows;
         if (options.mergeMode === "horizontal") columnOffset += bounds.columns;
       });
@@ -260,7 +324,7 @@ async function mergeFiles(
 
   const planLookup = new Map<string, SheetPlan>();
   plans.forEach((plan) => planLookup.set(planKey(plan.fileIndex, plan.source.name), plan));
-  progress(45, local(`${plans.length}개 시트의 복사 위치를 계산했습니다.`, `Calculated output positions for ${plans.length} sheets.`));
+  progress(45, local(`${plans.length || inputSheetCount}개 시트의 복사 위치를 계산했습니다.`, `Calculated output positions for ${plans.length || inputSheetCount} sheets.`));
 
   for (let index = 0; index < plans.length; index += 1) {
     const plan = plans[index];
@@ -274,6 +338,40 @@ async function mergeFiles(
     progress(89, local(`연속 빈 행·열 정리 완료 · 빈 행 ${trimStats.rows}개, 빈 열 ${trimStats.columns}개를 정리했습니다.`, `Empty-area cleanup complete · Removed ${trimStats.rows} rows and ${trimStats.columns} columns.`));
   } else {
     progress(86, local(`${plans.length}개 시트 복사 완료`, `Copied ${plans.length} sheets`));
+  }
+
+  let summaryExcludedCount = 0;
+  if (options.summary?.enabled && options.mergeMode === "vertical" && verticalDataSheet) {
+    if (!hasValidSummarySelection(options.summary)) {
+      warnings.add(local(
+        "기준 열·집계 열·집계 지표가 선택되지 않아 요약 시트를 생성하지 않았습니다.",
+        "Summary sheet was skipped because group column, value column, or metric selection is empty.",
+      ));
+    } else {
+      const summary = buildSummaryWorksheet(output, verticalDataSheet, {
+        enabled: true,
+        groupColumns: options.summary.groupColumns,
+        valueColumns: options.summary.valueColumns,
+        metrics: options.summary.metrics,
+        useFormulas: options.xlsxFormulas !== false,
+        dataSheetName: verticalDataSheet.name,
+        summarySheetName: local("요약", "Summary"),
+        localize: local,
+      });
+      summaryExcludedCount = summary.textNumericExcludedCount;
+      if (summary.mergedGroupCellDetected) {
+        warnings.add(local(
+          "기준 열의 병합된 셀은 Excel SUMIFS 규칙에 따라 첫 행에만 값이 있고 아래 병합 칸은 빈칸으로 집계됩니다",
+          "In merged cells of a group column, only the first row holds the value and lower merged cells are grouped as blank, matching Excel SUMIFS rules.",
+        ));
+      }
+      if (summary.errorGroupRowExcludedCount > 0) {
+        warnings.add(local(
+          `기준 열에 수식 오류(#N/A 등)가 있는 ${summary.errorGroupRowExcludedCount}행은 요약 집계에서 제외되었습니다`,
+          `${summary.errorGroupRowExcludedCount} row(s) with formula errors (such as #N/A) in a group column were excluded from the summary.`,
+        ));
+      }
+    }
   }
 
   progress(90, local("XLSX 구조를 저장합니다.", "Writing the XLSX structure."));
@@ -294,6 +392,7 @@ async function mergeFiles(
     outputSheetCount: output.worksheets.length,
     encrypted: Boolean(options.outputPassword),
     warnings: Array.from(warnings),
+    summaryTextNumericExcludedCount: summaryExcludedCount,
   };
 }
 
@@ -320,7 +419,7 @@ async function parseInput(file: ExcelInputPayload, suppliedThemePalette?: ExcelT
 
   try {
     const retention = file.degradedLegacy ? { formulas: false, formatting: false } : file.retention ?? { formulas: true, formatting: true };
-    const base = { fileName: displayName, retention, styleCache: new WeakMap<object, Partial<ExcelJS.Style>>() };
+    const base = { id: file.id, fileName: displayName, retention, styleCache: new WeakMap<object, Partial<ExcelJS.Style>>() };
     if (extension === "csv") return { ...base, workbook: await readCsv(displayName, data, file.csvEncoding), retention: { formulas: false, formatting: false } };
     if (["xls", "xlsb", "xlsm"].includes(extension)) {
       const workbook = extension === "xls" && hasSpreadsheetMlSignature(data)
@@ -379,6 +478,20 @@ function copyWorksheet(
 ) {
   const { source, target, rowOffset, columnOffset, bounds, skipRows, retention } = plan;
   if (!bounds.rows || !bounds.columns) return;
+
+  if (options.mergeMode === "vertical") {
+    const includeSourceFile = Boolean(options.includeSourceFile);
+    const includeSourceSheet = Boolean(options.includeSourceSheet);
+    if (includeSourceFile || includeSourceSheet) {
+      for (let outputRowIndex = 1; outputRowIndex <= bounds.rows; outputRowIndex += 1) {
+        const targetRowNumber = outputRowIndex + rowOffset;
+        if (targetRowNumber === 1) continue;
+        let sourceColumn = 1;
+        if (includeSourceFile) target.getCell(targetRowNumber, sourceColumn++).value = plan.sourceFileName ?? "";
+        if (includeSourceSheet) target.getCell(targetRowNumber, sourceColumn++).value = plan.sourceSheetName ?? "";
+      }
+    }
+  }
 
   for (let columnIndex = 1; retention.formatting && columnIndex <= bounds.columns; columnIndex += 1) {
     const sourceColumn = source.getColumn(columnIndex);

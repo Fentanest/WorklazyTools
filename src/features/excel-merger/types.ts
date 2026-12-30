@@ -1,8 +1,20 @@
 import type { ExcelThemePalette } from "./excelThemeColors";
 
 export type MergeMode = "sheets" | "vertical" | "horizontal";
+export type VerticalStrategy = "position" | "header";
 export type SheetNameRule = "file-sheet" | "sheet-file" | "sheet";
 export type SheetSelectionMode = "all" | "positions" | "custom";
+
+export interface ExcelMergeSummaryOptions {
+  enabled: boolean;
+  groupColumns: string[];
+  valueColumns: string[];
+  metrics: {
+    sum: boolean;
+    average: boolean;
+    count: boolean;
+  };
+}
 
 export interface ExcelInputPayload {
   id: string;
@@ -31,6 +43,13 @@ export interface ExcelMergeOptions {
   skipHeaderRows: number;
   sheetNameRule: SheetNameRule;
   outputPassword?: string;
+  verticalStrategy?: VerticalStrategy;
+  includeSourceFile?: boolean;
+  includeSourceSheet?: boolean;
+  headerRows?: Record<string, number>;
+  selectedColumns?: string[];
+  summary?: ExcelMergeSummaryOptions;
+  xlsxFormulas?: boolean;
 }
 
 export interface ExcelMergeResult {
@@ -40,6 +59,7 @@ export interface ExcelMergeResult {
   outputSheetCount: number;
   encrypted: boolean;
   warnings: string[];
+  summaryTextNumericExcludedCount: number;
 }
 
 export interface ExcelInspectionResult {
@@ -47,5 +67,8 @@ export interface ExcelInspectionResult {
   encrypted: boolean;
   sheetNames: string[];
   themePalette?: ExcelThemePalette;
+  suggestedHeaderRow?: number;
+  sheetHeaderRows?: Record<string, number>;
+  sheetPreviews?: Record<string, string[][]>;
   error?: string;
 }

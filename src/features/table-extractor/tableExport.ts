@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 
 import { sanitizeXlsxText } from "../../utils/xlsxReport.ts";
-import { transformTable } from "./tableTransform.ts";
+import { flattenCellNewlines, transformTable } from "./tableTransform.ts";
 import type {
   ExportedCell,
   ExportedTable,
@@ -14,6 +14,7 @@ export interface XlsxBuildOptions {
   layout: TableExportLayout;
   mergeMode: TableMergeMode;
   convertNumbers: boolean;
+  flattenNewlines?: boolean;
 }
 
 const MAX_SHEET_NAME_LENGTH = 31;
@@ -61,15 +62,16 @@ export function sanitizeSheetName(rawName: string, used: Set<string>, fallback =
   return candidate;
 }
 
-function applyCell(cell: ExcelJS.Cell, source: ExportedCell): void {
+function applyCell(cell: ExcelJS.Cell, source: ExportedCell, flattenNewlines: boolean): void {
   if (typeof source.value === "number") {
     cell.value = Number.isFinite(source.value) ? source.value : 0;
     if (source.numFmt) cell.numFmt = source.numFmt;
   } else {
-    cell.value = sanitizeXlsxText(String(source.value ?? ""));
+    const text = flattenNewlines ? flattenCellNewlines(String(source.value ?? "")) : String(source.value ?? "");
+    cell.value = sanitizeXlsxText(text);
     cell.numFmt = source.isText ? "@" : source.numFmt ?? "@";
   }
-  if (source.wrapText) cell.alignment = { ...(cell.alignment ?? {}), wrapText: true };
+  if (!flattenNewlines && source.wrapText) cell.alignment = { ...(cell.alignment ?? {}), wrapText: true };
 }
 
 function writeTableCells(
@@ -78,6 +80,7 @@ function writeTableCells(
   baseRow: number,
   baseCol: number,
   mergeMode: TableMergeMode,
+  flattenNewlines: boolean,
 ): void {
   if (mergeMode === "preserve") {
     for (const cell of table.cells) {
@@ -90,7 +93,7 @@ function writeTableCells(
     }
   }
   for (const cell of table.cells) {
-    applyCell(worksheet.getCell(baseRow + cell.row, baseCol + cell.col), cell);
+    applyCell(worksheet.getCell(baseRow + cell.row, baseCol + cell.col), cell, flattenNewlines);
   }
 }
 
@@ -104,6 +107,7 @@ export async function buildXlsxBuffer(
   workbook.created = now;
   workbook.modified = now;
   const usedSheetNames = new Set<string>();
+  const flattenNewlines = options.flattenNewlines === true;
   const transformed = tables.map((table) =>
     transformTable(table, { mergeMode: options.mergeMode, convertNumbers: options.convertNumbers }),
   );
@@ -111,17 +115,17 @@ export async function buildXlsxBuffer(
     for (const table of transformed) {
       const sheetName = sanitizeSheetName(table.title, usedSheetNames);
       const worksheet = workbook.addWorksheet(sheetName);
-      writeTableCells(worksheet, table, 1, 1, options.mergeMode);
+      writeTableCells(worksheet, table, 1, 1, options.mergeMode, flattenNewlines);
     }
   } else {
     const worksheet = workbook.addWorksheet(sanitizeSheetName("Tables", usedSheetNames));
     let cursorRow = 1;
     for (const table of transformed) {
       const titleCell = worksheet.getCell(cursorRow, 1);
-      titleCell.value = sanitizeXlsxText(table.title);
+      titleCell.value = sanitizeXlsxText(flattenNewlines ? flattenCellNewlines(table.title) : table.title);
       titleCell.numFmt = "@";
       const tableStartRow = cursorRow + 1;
-      writeTableCells(worksheet, table, tableStartRow, 1, options.mergeMode);
+      writeTableCells(worksheet, table, tableStartRow, 1, options.mergeMode, flattenNewlines);
       cursorRow = tableStartRow + table.rowCount + 1;
     }
   }

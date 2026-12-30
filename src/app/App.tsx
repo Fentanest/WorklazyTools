@@ -42,6 +42,7 @@ const DocumentCompareResultPage = lazy(() => import("../features/document-compar
 const PdfComparePage = lazy(() => import("../features/pdf-compare/PdfComparePage").then((module) => ({ default: module.PdfComparePage })));
 const ExcelComparePage = lazy(() => import("../features/excel-compare/ExcelComparePage").then((module) => ({ default: module.ExcelComparePage })));
 const ExcelCleanerPage = lazy(() => import("../features/excel-cleaner/ExcelCleanerPage").then((module) => ({ default: module.ExcelCleanerPage })));
+const ExcelLookupPage = lazy(() => import("../features/excel-lookup/ExcelLookupPage").then((module) => ({ default: module.ExcelLookupPage })));
 const DocumentGeneratorPage = lazy(() => import("../features/document-generator/DocumentGeneratorPage").then((module) => ({ default: module.DocumentGeneratorPage })));
 const TableExtractorPage = lazy(() => import("../features/table-extractor/TableExtractorPage").then((module) => ({ default: module.TableExtractorPage })));
 const DocumentCompressorPage = lazy(() => import("../features/document-compressor/DocumentCompressorPage").then((module) => ({ default: module.DocumentCompressorPage })));
@@ -117,6 +118,7 @@ export function App() {
           <Route path="tools/excel-merger/xls-preserve" element={<ToolReady><ExcelMergerPage /></ToolReady>} />
           <Route path="tools/excel-compare" element={<PublishedComparison id="excel-compare"><LazyToolRoute label="Excel compare"><ExcelComparePage /></LazyToolRoute></PublishedComparison>} />
           <Route path="tools/excel-cleaner" element={<LazyToolRoute label="Excel data cleaner"><ExcelCleanerPage /></LazyToolRoute>} />
+          <Route path="tools/excel-lookup" element={<LazyToolRoute label="Excel Lookup & Fill"><ExcelLookupPage /></LazyToolRoute>} />
           <Route path="tools/table-extractor" element={<LazyToolRoute label="Table extractor"><TableExtractorPage /></LazyToolRoute>} />
           <Route path="tools/document-compressor" element={<LazyToolRoute label="Document compressor"><DocumentCompressorPage /></LazyToolRoute>} />
           <Route path="tools/document-generator" element={<LazyToolRoute label="Document generator"><DocumentGeneratorPage /></LazyToolRoute>} />
@@ -309,7 +311,7 @@ function ToolRouteLoading({ tool }: { tool: string }) {
     setAdIneligible("routePending", true);
     return () => setAdIneligible("routePending", false);
   }, []);
-  const koreanToolNames: Record<string, string> = { "Image Editor": "이미지 편집", "PDF converter": "PDF 변환", "Image to PDF": "이미지 → PDF", "PDF to image": "PDF → 이미지", "Document to PDF": "문서 → PDF", "PDF to document": "PDF → 문서", "PDF OCR": "PDF 문자 인식", "Document to Markdown": "문서 → Markdown", "PDF Tools": "PDF 도구", "Pre-send document check": "발송 전 문서 점검", "Layered Photo Editor": "레이어 사진 편집기", "Layered Photo Editor Workspace": "레이어 사진 편집기 작업 화면" };
+  const koreanToolNames: Record<string, string> = { "Image Editor": "이미지 편집", "PDF converter": "PDF 변환", "Image to PDF": "이미지 → PDF", "PDF to image": "PDF → 이미지", "Document to PDF": "문서 → PDF", "PDF to document": "PDF → 문서", "PDF OCR": "PDF 문자 인식", "Document to Markdown": "문서 → Markdown", "PDF Tools": "PDF 도구", "Pre-send document check": "발송 전 문서 점검", "Layered Photo Editor": "레이어 사진 편집기", "Layered Photo Editor Workspace": "레이어 사진 편집기 작업 화면", "Excel Lookup & Fill": "엑셀 값 찾아 채우기" };
   const localizedTool = i18n.resolvedLanguage?.startsWith("ko") ? koreanToolNames[tool] ?? tool : tool;
   return <div className="page tool-page page-enter tool-route-loading min-h-screen" role="status">{t("status.loadingTool", { tool: localizedTool })}</div>;
 }

@@ -43,7 +43,7 @@ export type ExcelCleanerRule =
   | Rule<"format-business-number"> & { columnIds: string[]; style?: "dash" | "none"; addStatusColumn?: boolean; statusColumnId?: string; statusColumnName?: string }
   | Rule<"pad-leading-zeros"> & { columnIds: string[]; mode: "postal5" | "custom"; length?: number }
   | Rule<"normalize-company-name"> & { columnIds: string[]; mode?: "compare-column" | "in-place"; style?: "(주)" | "주식회사"; outputColumnId?: string; outputName?: string }
-  | Rule<"add-korean-amount-column"> & { columnId: string; style?: "formal" | "plain"; outputColumnId: string; outputName: string };
+  | Rule<"add-korean-amount-column"> & { columnId: string; style?: "formal" | "plain" | "formal-hanja"; outputColumnId: string; outputName: string };
 
 export type Rule<T extends ExcelCleanerRuleType> = { type: T; id: string };
 export type FilterOperator = "equals" | "contains" | "regex" | "empty" | "number-gt" | "number-gte" | "number-lt" | "number-lte" | "number-eq";

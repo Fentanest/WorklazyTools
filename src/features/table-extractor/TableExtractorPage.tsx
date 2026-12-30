@@ -10,6 +10,7 @@ import { OperationProgress } from "../../components/OperationProgress";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { PrivacyBanner } from "../../components/PrivacyBanner";
 import { RhwpVersionNotice } from "../../components/RhwpVersionNotice";
+import { SheetPreviewGrid } from "../../components/spreadsheet/SheetPreviewGrid";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
 import { ToolIntro } from "../../components/ToolIntro";
 import { UtilityInput, UtilityNotice, UtilityPage } from "../../components/UtilitySurface";
@@ -21,13 +22,14 @@ import { useAppLanguage } from "../../i18n/routing";
 import { downloadBlob } from "../../utils/blobDownload";
 import { createSafeFileName } from "../../utils/fileNameSafety";
 import { isPdfBytes } from "./sniff.ts";
-import { buildCsv, buildSelectedTsv, buildTsv, transformTable } from "./tableTransform.ts";
+import { convertPdfTableMatricesToExtractionResult } from "./pdfTableExtractor.ts";
+import { buildSheetPreviewAdapter, sheetPreviewGridLabels } from "./tablePreviewGrid.ts";
+import { buildCsv, buildSelectedTsv, buildTsv } from "./tableTransform.ts";
 import { buildXlsxBuffer } from "./tableExport.ts";
 import { extractTablesFromFile, TABLE_ACCEPT, TABLE_EXTENSIONS, TABLE_MAX_FILE_BYTES } from "./tableExtractorClient.ts";
 import {
   TABLE_MAX_CELLS,
   TABLE_MAX_COUNT,
-  type ExportedCell,
   type ExtractedTable,
   type ExtractionResult,
   type NestedTableMode,
@@ -35,55 +37,6 @@ import {
   type TableExportLayout,
   type TableMergeMode,
 } from "./types.ts";
-
-const PREVIEW_MAX_ROWS = 20;
-const PREVIEW_MAX_COLS = 15;
-
-function previewMatrix(
-  table: ExtractedTable,
-  mergeMode: TableMergeMode,
-  convertNumbers: boolean,
-): Array<Array<ExportedCell | null>> {
-  const exposed = transformTable(table, { mergeMode, convertNumbers });
-  const rowLimit = Math.min(table.rowCount, PREVIEW_MAX_ROWS);
-  const colLimit = Math.min(table.colCount, PREVIEW_MAX_COLS);
-  const map = new Map<string, ExportedCell>();
-  for (const cell of exposed.cells) map.set(`${cell.row}:${cell.col}`, cell);
-  const covered = new Set<string>();
-  if (mergeMode === "preserve") {
-    for (const cell of exposed.cells) {
-      if (cell.rowSpan <= 1 && cell.colSpan <= 1) continue;
-      for (let row = cell.row; row < Math.min(rowLimit, cell.row + cell.rowSpan); row += 1) {
-        for (let col = cell.col; col < Math.min(colLimit, cell.col + cell.colSpan); col += 1) {
-          if (row === cell.row && col === cell.col) continue;
-          covered.add(`${row}:${col}`);
-        }
-      }
-    }
-  }
-  const rows: Array<Array<ExportedCell | null>> = [];
-  for (let row = 0; row < rowLimit; row += 1) {
-    const cells: Array<ExportedCell | null> = [];
-    for (let col = 0; col < colLimit; col += 1) {
-      if (covered.has(`${row}:${col}`)) {
-        cells.push(null);
-        continue;
-      }
-      const cell = map.get(`${row}:${col}`);
-      if (!cell) {
-        cells.push({ row, col, rowSpan: 1, colSpan: 1, value: "", isText: true, numFmt: "@" });
-        continue;
-      }
-      cells.push({
-        ...cell,
-        rowSpan: Math.min(cell.rowSpan, rowLimit - row),
-        colSpan: Math.min(cell.colSpan, colLimit - col),
-      });
-    }
-    rows.push(cells);
-  }
-  return rows;
-}
 
 function skippedReasonText(reason: SkippedTableReason, language: "ko" | "en"): string {
   const L = (ko: string, en: string) => (language === "en" ? en : ko);
@@ -126,6 +79,7 @@ export function TableExtractorPage() {
   const [nestedTables, setNestedTables] = useState<NestedTableMode>("inline");
   const [exportLayout, setExportLayout] = useState<TableExportLayout>("multi-sheet");
   const [flattenNewlines, setFlattenNewlines] = useState(false);
+  const [flattenNewlinesInXlsx, setFlattenNewlinesInXlsx] = useState(false);
   const [copyState, setCopyState] = useState("");
   const [exportNotice, setExportNotice] = useState("");
   const [outputFiles, setOutputFiles] = useState<File[]>([]);
@@ -170,6 +124,12 @@ export function TableExtractorPage() {
       const header = new Uint8Array(await incoming.slice(0, 1024).arrayBuffer());
       pdf = isPdfBytes(header);
     }
+    if (incoming.size > TABLE_MAX_FILE_BYTES) {
+      setFile(undefined);
+      setPdfFile(undefined);
+      setError(L("50 MiB 이하의 파일을 선택해 주세요.", "Choose a file no larger than 50 MiB."));
+      return;
+    }
     if (pdf) {
       setFile(undefined);
       setPdfFile(incoming);
@@ -179,11 +139,6 @@ export function TableExtractorPage() {
     if (!TABLE_EXTENSIONS.has(extension)) {
       setFile(undefined);
       setError(L("HWPX·HWP·DOCX·DOC·PDF 파일을 선택해 주세요.", "Choose an HWPX, HWP, DOCX, DOC, or PDF file."));
-      return;
-    }
-    if (incoming.size > TABLE_MAX_FILE_BYTES) {
-      setFile(undefined);
-      setError(L("50 MiB 이하의 파일을 선택해 주세요.", "Choose a file no larger than 50 MiB."));
       return;
     }
     setFile(incoming);
@@ -247,7 +202,9 @@ export function TableExtractorPage() {
   };
 
   const run = async (passwordOverride?: string) => {
-    if (!file) return;
+    const target = file ?? pdfFile;
+    if (!target) return;
+    const isPdf = target === pdfFile;
     const controller = new AbortController();
     active.current = controller;
     setLoading(true);
@@ -260,30 +217,47 @@ export function TableExtractorPage() {
     setPresetSaved(false);
     setError("");
     setErrorCode(undefined);
-    operation.start(L("표 추출 기능을 준비합니다.", "Preparing table extraction."));
+    operation.start(isPdf
+      ? L("PDF 표 추출 도구를 준비합니다.", "Preparing the PDF table extraction engine.")
+      : L("표 추출 기능을 준비합니다.", "Preparing table extraction."));
     try {
-      const nextResult = await extractTablesFromFile(
-        file,
-        { nestedTables, language: language === "en" ? "en" : "ko" },
-        controller.signal,
-        ({ progress, phase }) => {
+      let nextResult: ExtractionResult;
+      if (isPdf) {
+        const { extractPdfTableMatrices } = await import("./pdfTableExtractorClient.ts");
+        const payload = await extractPdfTableMatrices(target, controller.signal, ({ progress, phase }) => {
           if (active.current !== controller) return;
           const message = phase === "runtime"
-            ? L("한글(HWP) 읽기 도구를 불러오는 중입니다. 첫 실행은 잠시 시간이 걸릴 수 있습니다.", "Loading the Hangul (HWP) reader. The first run may take a moment.")
-            : phase === "reading"
-              ? L("문서 파일을 읽고 있습니다.", "Reading the document file.")
-              : L("문서의 표 구조를 추출하고 있습니다.", "Extracting table structures.");
+            ? L("PDF 표 추출 도구(첫 실행 시 약 15~20MB)를 내려받는 중입니다.", "Downloading the PDF table extraction engine (about 15–20 MB on first run).")
+            : L("PDF 각 페이지의 표를 찾고 있습니다.", "Scanning each PDF page for tables.");
           operation.updateCurrent(Math.max(5, Math.min(95, progress)), message);
-        },
-        passwordOverride ?? (password.trim() ? password.trim() : undefined),
-      );
+        });
+        nextResult = convertPdfTableMatricesToExtractionResult(payload, language === "en" ? "en" : "ko");
+      } else {
+        nextResult = await extractTablesFromFile(
+          target,
+          { nestedTables, language: language === "en" ? "en" : "ko" },
+          controller.signal,
+          ({ progress, phase }) => {
+            if (active.current !== controller) return;
+            const message = phase === "runtime"
+              ? L("한글(HWP) 읽기 도구를 불러오는 중입니다. 첫 실행은 잠시 시간이 걸릴 수 있습니다.", "Loading the Hangul (HWP) reader. The first run may take a moment.")
+              : phase === "reading"
+                ? L("문서 파일을 읽고 있습니다.", "Reading the document file.")
+                : L("문서의 표 구조를 추출하고 있습니다.", "Extracting table structures.");
+            operation.updateCurrent(Math.max(5, Math.min(95, progress)), message);
+          },
+          passwordOverride ?? (password.trim() ? password.trim() : undefined),
+        );
+      }
       if (active.current !== controller || controller.signal.aborted) return;
       setResult(nextResult);
       setSelected(new Set(nextResult.tables.map((_, index) => index)));
       if (nextResult.status === "ok") {
         operation.succeed(L(`표 ${nextResult.tables.length}개를 추출했습니다.`, `Extracted ${nextResult.tables.length} table(s).`));
       } else if (nextResult.status === "empty") {
-        operation.succeed(L("문서에 표가 없습니다.", "The document has no tables."));
+        operation.succeed(isPdf && nextResult.pdfScanFallback
+          ? L("PDF에서 추출할 표를 찾지 못했습니다. 스캔본이면 OCR 변환으로 이어갈 수 있습니다.", "No extractable tables were found in the PDF. For scanned PDFs, continue with OCR conversion.")
+          : L("문서에 표가 없습니다.", "The document has no tables."));
         setErrorCode(undefined);
       } else {
         const message = unreadableMessage(nextResult.errorCode);
@@ -297,8 +271,12 @@ export function TableExtractorPage() {
       const message = code === "WORKER_TIMEOUT"
         ? L("표 추출 대기 시간이 초과됐습니다. 더 작은 파일로 다시 시도해 주세요.", "Table extraction timed out. Try a smaller file.")
         : code === "RUNTIME_UNAVAILABLE"
-          ? L("문서 해석 파일을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", "Document reading files could not be loaded. Check your connection and retry.")
-          : L("문서를 읽지 못했습니다. 파일 형식과 손상 여부를 확인해 주세요.", "The document could not be read. Check its format and whether it is damaged.");
+          ? isPdf
+            ? L("PDF 표 추출 도구를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", "PDF table extraction engine could not be loaded. Check your connection and retry.")
+            : L("문서 해석 파일을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", "Document reading files could not be loaded. Check your connection and retry.")
+          : isPdf
+            ? L("PDF에서 표를 읽지 못했습니다. 파일 형식과 손상 여부를 확인해 주세요.", "The PDF tables could not be read. Check the file format and whether it is damaged.")
+            : L("문서를 읽지 못했습니다. 파일 형식과 손상 여부를 확인해 주세요.", "The document could not be read. Check its format and whether it is damaged.");
       setError(message);
       operation.fail(message);
     } finally {
@@ -336,7 +314,7 @@ export function TableExtractorPage() {
     flattenNewlinesInTextExport: flattenNewlines,
   };
 
-  const baseName = () => createSafeFileName(file?.name.replace(/\.[^.]+$/, "") || "tables", "tables");
+  const baseName = () => createSafeFileName((file ?? pdfFile)?.name.replace(/\.[^.]+$/, "") || "tables", "tables");
 
   const savePreset = () => {
     const saved = workDeskStore.savePreset({
@@ -348,6 +326,7 @@ export function TableExtractorPage() {
         nestedTables,
         exportLayout,
         flattenNewlinesInTextExport: flattenNewlines,
+        flattenNewlinesInXlsx,
       },
     });
     setPresetSaved(saved !== null);
@@ -356,7 +335,12 @@ export function TableExtractorPage() {
   const exportXlsx = async () => {
     if (!selectedTables.length) return;
     try {
-      const buffer = await buildXlsxBuffer(selectedTables, { layout: exportLayout, mergeMode, convertNumbers });
+      const buffer = await buildXlsxBuffer(selectedTables, {
+        layout: exportLayout,
+        mergeMode,
+        convertNumbers,
+        flattenNewlines: flattenNewlines && flattenNewlinesInXlsx,
+      });
       const name = createSafeFileName(`${baseName()}.xlsx`, "tables.xlsx");
       const output = new File([buffer], name, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       downloadBlob(output, output.name);
@@ -421,6 +405,8 @@ export function TableExtractorPage() {
   const wantsPassword = Boolean(
     file && file.name.toLowerCase().endsWith(".hwp") && (errorCode === "ENCRYPTED" || errorCode === "WRONG_PASSWORD"),
   );
+  const pdfFlattened = Boolean(result?.tables.some((table) => table.isPdfFlattened));
+  const previewLabels = useMemo(() => sheetPreviewGridLabels(language === "en" ? "en" : "ko"), [language]);
 
   return (
     <UtilityPage toolId="table-extractor">
@@ -440,8 +426,8 @@ export function TableExtractorPage() {
         eyebrow="TABLE EXTRACTOR"
         title={L("표 엑셀 추출기", "Table to Excel")}
         description={L(
-          "HWPX·HWP·DOCX·DOC 문서의 표를 병합 구조까지 살려 엑셀(.xlsx)·CSV·TSV로 추출하세요.",
-          "Extract tables from HWPX, HWP, DOCX and DOC documents into Excel (.xlsx), CSV or TSV with merged cells preserved.",
+          "HWPX·HWP·DOCX·DOC 문서의 표는 병합 구조까지 살리고, 디지털 PDF 표도 바로 추출해 엑셀(.xlsx)·CSV·TSV로 저장하세요.",
+          "Extract tables with merged cells preserved from HWPX, HWP, DOCX and DOC documents, and extract tables from digital PDFs directly into Excel (.xlsx), CSV or TSV.",
         )}
       >
         <PrivacyBanner compact />
@@ -462,29 +448,29 @@ export function TableExtractorPage() {
         {(file || pdfFile) && <FileList files={file ? [file] : pdfFile ? [pdfFile] : []} accent="blue" onRemove={clearFile} />}
       </SectionCard>
 
-      {pdfFile && (
+      {pdfFile && !result?.pdfScanFallback && (
         <UtilityNotice
           className="my-4"
           kind="info"
           icon={<FileText size={18} />}
-          title={L("PDF는 PDF 표·OCR 엑셀 변환기에서 표를 추출합니다", "Extract PDF tables in the PDF Table/OCR Excel Converter")}
+          title={L("PDF 표 추출을 바로 실행할 수 있습니다", "You can extract PDF tables directly")}
           actions={(
-            <Button type="button" variant="default" onClick={sendPdfToConverter}>
+            <Button type="button" variant="outline" onClick={sendPdfToConverter}>
               <Send size={16} />
-              {L("PDF 표·OCR 엑셀 변환기로 바로 넘기기 →", "Send to PDF Table/OCR Excel Converter →")}
+              {L("PDF 표·OCR 엑셀 변환기로 넘기기 →", "Send to PDF Table/OCR Excel Converter →")}
             </Button>
           )}
         >
           <span>{L(
-            "PDF 파일은 이 도구에서 직접 읽지 않습니다. 버튼을 누르면 현재 PDF를 그대로 넘겨 표와 OCR 변환을 이어서 할 수 있습니다.",
-            "This tool does not read PDF files directly. The button sends the current PDF to the converter so you can continue with table and OCR conversion.",
+            "[표 추출하기]를 누르면 PDF에서 표를 읽습니다. 첫 실행 시 PDF 표 추출 도구 약 15~20MB를 내려받습니다.",
+            "Click Extract tables to read tables from the PDF. The first run downloads the PDF table extraction engine (about 15–20 MB).",
           )}</span>
           {sender.reason && <p role="alert" className="mt-2 text-destructive">{L("PDF를 변환기로 넘기지 못했습니다.", "Could not send the PDF to the converter.")}</p>}
         </UtilityNotice>
       )}
 
       <div className="my-4 flex flex-wrap gap-2">
-        <PrimaryButton accent="blue" disabled={!file || loading} loading={loading} onClick={() => void run()}>
+        <PrimaryButton accent="blue" disabled={(!file && !pdfFile) || loading} loading={loading} onClick={() => void run()}>
           {L("표 추출하기", "Extract tables")}
         </PrimaryButton>
         {loading && <Button variant="outline" onClick={cancel}><X size={16} />{L("취소", "Cancel")}</Button>}
@@ -515,7 +501,7 @@ export function TableExtractorPage() {
 
       <OperationProgress status={operation.status} progress={operation.progress} message={operation.message} logs={operation.logs} accent="blue" />
 
-      {result?.status === "empty" && (
+      {result?.status === "empty" && !result.pdfScanFallback && (
         <UtilityNotice
           className="my-4"
           kind="info"
@@ -526,6 +512,46 @@ export function TableExtractorPage() {
           <span>{result.skippedTables.length > 0
             ? L("본문 표를 찾지 못했으며 가져오지 못한 표가 아래에 있습니다.", "No body tables could be extracted; see the skipped tables below.")
             : L("문서는 정상적으로 열렸지만 추출할 표가 없습니다.", "The document opened correctly but contains no tables to extract.")}</span>
+        </UtilityNotice>
+      )}
+
+      {result?.pdfScanFallback && pdfFile && (
+        <UtilityNotice
+          className="my-4"
+          kind="warning"
+          icon={<FileText size={18} />}
+          data-testid="pdf-ocr-handoff-card"
+          title={L("PDF에서 표를 찾지 못했거나 스캔본으로 판단됩니다", "No tables were found, or this PDF appears to be scanned")}
+          actions={(
+            <Button type="button" variant="default" onClick={sendPdfToConverter}>
+              <Send size={16} />
+              {L("PDF 표·OCR 엑셀 변환기로 1클릭 인계 →", "Hand off to PDF Table/OCR Excel Converter →")}
+            </Button>
+          )}
+        >
+          <span>{L(
+            "현재 PDF를 그대로 넘기면 OCR로 표와 문서를 변환할 수 있습니다.",
+            "Send the current PDF as-is to continue with OCR table and document conversion.",
+          )}</span>
+          {sender.reason && <p role="alert" className="mt-2 text-destructive">{L("PDF를 변환기로 넘기지 못했습니다.", "Could not send the PDF to the converter.")}</p>}
+        </UtilityNotice>
+      )}
+
+      {result?.status === "ok" && (result.pdfImageOnlyPagesWithoutTables ?? 0) > 0 && (
+        <UtilityNotice className="my-4" kind="info" data-testid="pdf-image-pages-notice">
+          <span>{L(
+            `이미지 위주인 ${result.pdfImageOnlyPagesWithoutTables}개 쪽에서는 표가 감지되지 않았습니다(스캔된 표는 PDF OCR 변환을 이용하세요)`,
+            `No tables were detected on ${result.pdfImageOnlyPagesWithoutTables} image-heavy page(s) (use PDF OCR conversion for scanned tables).`,
+          )}</span>
+        </UtilityNotice>
+      )}
+
+      {pdfFlattened && (
+        <UtilityNotice className="my-4" kind="info" data-testid="pdf-table-merge-notice">
+          <span>{L(
+            "PDF 표 추출은 셀 병합 정보를 포함하지 않아 칸 단위로 펼쳐집니다",
+            "PDF table extraction does not include cell merge information, so merged cells are flattened",
+          )}</span>
         </UtilityNotice>
       )}
 
@@ -556,15 +582,17 @@ export function TableExtractorPage() {
             <div className="space-y-4">
               <div>
                 <p className="mb-2 text-sm font-bold">{L("병합 셀 처리", "Merged cells")}</p>
-                <SegmentedControl<TableMergeMode>
-                  label={L("병합 셀 처리", "Merged cells")}
-                  value={mergeMode}
-                  onChange={setMergeMode}
-                  options={[
-                    { value: "preserve", label: L("원본 병합 유지", "Keep original merges") },
-                    { value: "unmerge-fill", label: L("병합 풀고 값 채우기", "Unmerge and fill values") },
-                  ]}
-                />
+                <fieldset disabled={pdfFlattened} aria-disabled={pdfFlattened} className={pdfFlattened ? "opacity-50" : undefined}>
+                  <SegmentedControl<TableMergeMode>
+                    label={L("병합 셀 처리", "Merged cells")}
+                    value={mergeMode}
+                    onChange={setMergeMode}
+                    options={[
+                      { value: "preserve", label: L("원본 병합 유지", "Keep original merges") },
+                      { value: "unmerge-fill", label: L("병합 풀고 값 채우기", "Unmerge and fill values") },
+                    ]}
+                  />
+                </fieldset>
               </div>
               <ToggleRow
                 label={L("숫자로 변환", "Convert to numbers")}
@@ -601,11 +629,20 @@ export function TableExtractorPage() {
                 />
               </div>
               <ToggleRow
-                label={L("CSV·TSV에서 셀 줄바꿈을 공백으로 합치기", "Join cell line breaks in CSV/TSV")}
-                description={L("XLSX에서는 셀 줄바꿈을 그대로 유지하고 줄바꿈 셀에 자동 줄바꿈 서식을 적용합니다.", "XLSX keeps cell line breaks and applies wrap text to those cells.")}
+                label={L("줄바꿈을 공백으로 치환", "Replace line breaks with spaces")}
+                description={L("CSV·TSV 내보내기와 복사에 적용됩니다. 아래 옵션을 켜면 XLSX에도 적용됩니다.", "Applies to CSV/TSV export and copy. Enable the option below to apply it to XLSX as well.")}
                 checked={flattenNewlines}
                 onChange={setFlattenNewlines}
               />
+              <label className="flex items-center gap-2 pl-[13px] text-sm">
+                <input
+                  type="checkbox"
+                  checked={flattenNewlines && flattenNewlinesInXlsx}
+                  disabled={!flattenNewlines}
+                  onChange={(event) => setFlattenNewlinesInXlsx(event.target.checked)}
+                />
+                {L("XLSX 내보내기에도 적용 (줄바꿈 셀의 자동 줄바꿈 서식 해제)", "Also apply to XLSX export (turns off wrap text on multiline cells)")}
+              </label>
             </div>
           </SectionCard>
 
@@ -625,8 +662,7 @@ export function TableExtractorPage() {
             {exportNotice && <p role="status" className="mb-3 text-sm text-muted-foreground">{exportNotice}</p>}
             <div className="space-y-4">
               {result.tables.map((table, index) => {
-                const rows = previewMatrix(table, mergeMode, convertNumbers);
-                const clipped = table.rowCount > PREVIEW_MAX_ROWS || table.colCount > PREVIEW_MAX_COLS;
+                const adapter = buildSheetPreviewAdapter(table, { mergeMode, convertNumbers });
                 return (
                   <section key={index} className="rounded-2xl border border-border p-3" data-testid={`table-card-${index}`}>
                     <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -650,35 +686,16 @@ export function TableExtractorPage() {
                         {copyState === `tsv-${index}` ? L("TSV 복사됨", "TSV copied") : L("TSV 복사", "Copy TSV")}
                       </Button>
                     </div>
-                    {clipped && (
-                      <p className="mb-2 text-xs text-muted-foreground">{L(
-                        `미리보기는 최대 ${PREVIEW_MAX_ROWS}행 × ${PREVIEW_MAX_COLS}열까지 표시합니다.`,
-                        `The preview shows up to ${PREVIEW_MAX_ROWS} rows × ${PREVIEW_MAX_COLS} columns.`,
-                      )}</p>
-                    )}
-                    <div className="overflow-auto">
-                      <table className="min-w-full border-collapse text-sm">
-                        <tbody>
-                          {rows.map((row, rowIndex) => (
-                            <tr key={rowIndex}>
-                              {row.map((cell, colIndex) => {
-                                if (!cell) return null;
-                                return (
-                                  <td
-                                    key={colIndex}
-                                    rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
-                                    colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
-                                    className="border border-border px-2 py-1 align-top whitespace-pre-wrap"
-                                  >
-                                    {String(cell.value)}
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <SheetPreviewGrid
+                      columns={adapter.columns}
+                      rowCount={adapter.rowCount}
+                      getCellValue={adapter.getCellValue}
+                      getCellMeta={adapter.getCellMeta}
+                      labels={previewLabels}
+                      ariaLabel={table.title}
+                      dataTestId={`table-grid-${index}`}
+                      height={320}
+                    />
                   </section>
                 );
               })}

@@ -124,30 +124,31 @@
       "synonyms": ["document redactor"]
     },
     "excel-merger": {
-      "tagline": "Combine spreadsheets and CSV files",
+      "tagline": "Combine spreadsheets by matching headers",
       "title": "Merge Excel Files and Sheets",
       "shortTitle": "Excel Merger",
-      "description": "Combine multiple Excel files or sheets into a single XLSX file. Preserves formulas and formatting, and supports password-protected files.",
+      "description": "Combine Excel files by sheet or direction with formula, formatting and password support. Match columns by header name, choose which columns to export, optionally add source filename and sheet name columns, and build an item-by-item SUMIFS sum, average and count summary sheet.",
       "eyebrow": "SPREADSHEETS",
       "highlights": [
-        "One sheet per source",
-        "Append rows",
-        "Join columns",
-        "Blank areas & passwords"
+        "Sheet, vertical & horizontal merge",
+        "Match columns by header name",
+        "Column selection & source columns",
+        "SUMIFS summary sheet",
+        "Formulas, formatting & passwords"
       ],
       "synonyms": ["xls", "xlsx"]
     },
     "excel-compare": {
-      "tagline": "Compare values, formulas and formatting",
+      "tagline": "Compare two lists and highlight changed cells",
       "title": "Compare Excel Files and Data",
       "shortTitle": "Excel Compare",
-      "description": "Compare pairs of Excel or CSV files by position or key columns. View differences in values, formulas, and formatting in an XLSX report.",
+      "description": "Compare Excel or CSV file pairs by position, key or reconciliation, or paste two lists for a four-tab comparison with value differences and change rates. Save the right-hand .xlsx with only changed cells highlighted.",
       "eyebrow": "SPREADSHEET COMPARISON",
       "highlights": [
-        "Suggested header selection",
-        "Position & key matching",
+        "Position, key & reconciliation",
+        "Paste two lists in four tabs",
+        "Highlight changed cells in .xlsx",
         "Grouped duplicate keys",
-        "Reconciliation",
         "Excel report per pair"
       ],
       "synonyms": ["xls", "xlsx", "diff", "diff checker", "spreadsheet reconciliation"]
@@ -156,7 +157,7 @@
       "tagline": "Clean empty rows, duplicates and spaces",
       "title": "Batch Clean Excel Data",
       "shortTitle": "Excel Cleaner",
-      "description": "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and company names.",
+      "description": "Apply 31 ordered rules to Excel and CSV files, from spaces, blank rows and duplicates to phone and business numbers, date formats, Korean amount words and formal Hanja amount format (金 壹佰貳拾伍萬圓整) and company names.",
       "eyebrow": "SPREADSHEET CLEANUP",
       "highlights": [
         "13 structure rules",
@@ -165,6 +166,20 @@
         "Multiple files & reports"
       ],
       "synonyms": ["xls", "xlsx", "remove duplicates", "trim spaces"]
+    },
+    "excel-lookup": {
+      "tagline": "Match and fill columns without VLOOKUP",
+      "title": "Excel Lookup & Fill",
+      "shortTitle": "Excel Lookup",
+      "description": "Match two Excel or CSV tables by key columns or composite keys, fill values from a reference table, review duplicate keys and unmatched rows, and save the result as XLSX.",
+      "eyebrow": "SPREADSHEET LOOKUP",
+      "highlights": [
+        "Key and composite key matching",
+        "Duplicate key warnings and options",
+        "Leading-zero-safe XLSX",
+        "XLOOKUP and VLOOKUP formulas"
+      ],
+      "synonyms": ["excel", "xls", "xlsx", "vlookup", "xlookup", "lookup", "lookup and fill", "join spreadsheets", "fill columns"]
     },
     "pdf-editor": {
       "tagline": "Organize PDF pages, add numbers and stamps",
@@ -223,18 +238,18 @@
       "synonyms": ["diff", "diff checker"]
     },
     "hwp-editor": {
-      "tagline": "Open, edit and save Hangul documents",
-      "title": "Online HWP Document Editor",
+      "tagline": "Open, edit and convert HWP, HWPX and HML files",
+      "title": "Online HWP, HWPX & HML Document Editor",
       "shortTitle": "HWP Editor",
-      "description": "Open and view HWP/HWPX files without installing software, then edit them. Save as HWP, HWPX or HML with formatting support.",
+      "description": "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, save HWP (.hwp) files that open in older Hangul (2010/2014), and also save as HWPX or HML. PDFs are saved through the print dialog.",
       "eyebrow": "HANGUL DOCUMENTS",
       "highlights": [
-        "HWP, HWPX & HML",
-        "Full document editor",
-        "Formatting & objects",
-        "Password documents"
+        "Quick HML conversion",
+        "Open and edit HWP, HWPX & HML",
+        "Older Hangul compatible save",
+        "PDF via print dialog"
       ],
-      "synonyms": ["hwp", "hwpx", "hwp viewer", "Hangul viewer"]
+      "synonyms": ["hwp", "hwpx", "hml", "hml conversion", "hml file", "older Hangul", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
       "tagline": "Edit documents, spreadsheets and slides",
@@ -477,18 +492,19 @@
       "synonyms": ["mail merge", "DOCX", "HWPX", "Word"]
     },
     "table-extractor": {
-      "tagline": "Extract document tables to Excel or CSV",
-      "title": "Table Extractor",
+      "tagline": "Pick tables from Hangul, PDF and Word into Excel",
+      "title": "HWP, PDF & Word Table Extractor",
       "shortTitle": "Table Extract",
-      "description": "Extract tables from HWPX, HWP, DOCX and DOC documents into Excel (.xlsx), CSV or TSV with merged cells preserved.",
+      "description": "Pick the tables you want from HWP, HWPX, DOCX, DOC and digital PDF files, preview and clean them, and export to Excel (.xlsx), CSV or TSV. Unlike the PDF Converter, this tool extracts individual tables; Hangul and Word keep merged cells while digital PDF tables are flattened.",
       "eyebrow": "TABLE EXTRACTOR",
       "highlights": [
-        "Extract table structure",
-        "Keep merged cells",
-        "XLSX, CSV & TSV",
-        "HWPX, HWP, DOCX & DOC"
+        "HWPX, HWP, DOCX, DOC & digital PDF",
+        "Pick tables with preview",
+        "Merged cells kept for documents",
+        "PDF table merges flattened",
+        "XLSX, CSV & TSV"
       ],
-      "synonyms": ["table extractor", "table to excel", "extract tables", "hwp table", "hwpx table", "docx table"]
+      "synonyms": ["table extractor", "table to excel", "extract tables", "hwp table", "hwpx table", "docx table", "pdf table extractor"]
     },
     "document-compressor": {
       "tagline": "Reach a target size while keeping the file format",

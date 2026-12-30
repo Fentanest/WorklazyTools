@@ -56,6 +56,7 @@ const KO: ExcelCleanerExtraCopy = {
     companyStyleFull: "주식회사",
     amountFormal: "금 ○○원정",
     amountPlain: "○○",
+    amountFormalHanja: "金 ○○圓整 (한자 갖은자)",
   },
   summary: {
     recoveredZeros: "0 복원",
@@ -100,6 +101,7 @@ const EN: ExcelCleanerExtraCopy = {
     companyStyleFull: "Joint-stock company",
     amountFormal: "Geum ...wonjeong",
     amountPlain: "Amount words only",
+    amountFormalHanja: "Formal Hanja (金 …圓整)",
   },
   summary: {
     recoveredZeros: "Zeros restored",

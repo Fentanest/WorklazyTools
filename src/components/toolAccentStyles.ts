@@ -16,6 +16,7 @@ export function getToolIconTone(toolId: string): IconTone {
     "excel-merger": "sheets",
     "excel-compare": "sheets",
     "excel-cleaner": "sheets",
+    "excel-lookup": "sheets",
     "data-converter": "sheets",
     "table-extractor": "sheets",
 

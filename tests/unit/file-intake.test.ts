@@ -18,7 +18,7 @@ test("(a)(b) complete rule rows: candidates belong to receiver table and every f
     [[file("xlsx")], ["excel-cleaner", "office", "document-compressor"]],
     [[file("xlsm")], ["excel-cleaner"]], [[file("xlsb")], ["excel-cleaner"]],
     [[file("xls")], ["excel-cleaner", "office"]], [[file("csv")], ["excel-cleaner", "excel-merger"]],
-    [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner"]],
+    [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner", "excel-lookup"]],
     [[file("docx"),file("csv")], ["document-generator"]],
     [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown", "document-compressor"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "photo-editor", "image-privacy", "image-batch"]], [[file("psd")], ["photo-editor"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
@@ -287,4 +287,10 @@ test("HWPX templates pair with spreadsheet data for document-generator mailmerge
   assert.deepEqual(single.groups[0].candidates.map(item => item.receiverId), ["hwp-editor", "pre-send-check", "document-markdown", "table-extractor", "document-compressor", "document-to-pdf"]);
   const twoTemplates = await intakeFiles([file("hwpx"), file("docx"), file("xlsx")]);
   assert.ok(!twoTemplates.groups.some(group => group.kind === "mailmerge"));
+});
+
+test("two spreadsheet files recommend excel-lookup only for a pair", async () => {
+  assert.ok((await receivers([file("xlsx"), file("csv")])).includes("excel-lookup"));
+  assert.ok(!(await receivers([file("xlsx"), file("xlsm"), file("csv")])).includes("excel-lookup"));
+  assert.ok(!(await receivers([file("xlsx")])).includes("excel-lookup"));
 });

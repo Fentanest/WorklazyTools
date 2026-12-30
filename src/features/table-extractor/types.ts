@@ -21,6 +21,7 @@ export interface ExtractedTable {
   colCount: number;
   cells: TableCell[];
   isLegacyDocFlattened?: boolean;
+  isPdfFlattened?: boolean;
 }
 
 export type SkippedTableReason =
@@ -54,6 +55,8 @@ export interface ExtractionResult {
   skippedTables: SkippedTable[];
   truncated?: boolean;
   truncatedReason?: "tables" | "cells";
+  pdfScanFallback?: boolean;
+  pdfImageOnlyPagesWithoutTables?: number;
 }
 
 export interface TableExtractionOptions {

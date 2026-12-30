@@ -10,7 +10,9 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTri
 import { AlertCircle, ArrowLeftRight, ChevronDown, ChevronUp, Download, FileSpreadsheet, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
+import { useLocalizedPath } from "../../i18n/routing";
 import { OperationProgress } from "../../components/OperationProgress";
 import { PostActionRetentionBar } from "../../components/PostActionRetentionBar";
 import { ToolGuideWrapper } from "../../components/ToolGuideWrapper";
@@ -22,6 +24,8 @@ import { useOperationProgress } from "../../hooks/useOperationProgress";
 import { createUniqueSafeFileName, SafeFileNameRegistry, type SafeFileName } from "../../utils/fileNameSafety.ts";
 import { writeZipArchive } from "../../utils/zipArchive.ts";
 import { inspectExcelCompareFile, runExcelComparePair } from "./excelCompareClient.ts";
+import { ExcelCompareHighlightAction } from "./ExcelCompareHighlightAction.tsx";
+import { ExcelComparePastePanel } from "./ExcelComparePastePanel.tsx";
 import { ExcelCompareInspectionRequests } from "./inspectionRequests.ts";
 import { PairFileDropZone } from "./PairFileDropZone.tsx";
 import {
@@ -49,6 +53,9 @@ import {
 
 interface CompletedPair {
  pairId: number;
+ mode: ExcelCompareMode;
+ rightFile: File;
+ rightSheet: string;
  result: ExcelComparePairResult;
  blob: Blob;
  url: string;
@@ -86,12 +93,14 @@ export function ExcelComparePage() {
  const ht = useTranslation("common").t;
  const translate = t as unknown as LooseT;
  const language = i18n.language.startsWith("en") ? "en" : "ko";
+ const lookupPath = useLocalizedPath("/tools/excel-lookup");
  const nextPairId = useRef(2);
  const operation = useOperationProgress();
  const controllerRef = useRef<AbortController | undefined>(undefined);
  const inspectionRequestsRef = useRef(new ExcelCompareInspectionRequests());
  const objectUrls = useRef<Set<string>>(new Set());
  const pendingRevokeUrls = useRef<string[]>([]);
+ const [inputSource, setInputSource] = useState<"file" | "paste">("file");
  const [pairs, setPairs] = useState<PairState[]>([newPair(1)]);
  const [mode, setMode] = useState<ExcelCompareMode>("position");
  const [normalization, setNormalization] = useState({ ...DEFAULT_EXCEL_COMPARE_OPTIONS });
@@ -278,7 +287,7 @@ export function ExcelComparePage() {
     if(!result.reportError)assertReportBlobSize(blob,result.reportByteLength);
     result.reportBuffer = new ArrayBuffer(0);
     const url=result.reportError?"":keepObjectUrl(URL.createObjectURL(blob),objectUrls);
-    const item = { pairId: pair.id, result, blob, url, fileName };
+    const item = { pairId: pair.id, mode, rightFile: pair.right!, rightSheet: pair.rightSheet, result, blob, url, fileName };
     successes.push(item);
     setCompleted([...successes]);
    } catch (error) {
@@ -348,6 +357,23 @@ export function ExcelComparePage() {
     {pairs.some(pair => pair.left || pair.right) && <UtilityNotice kind="info" className="mb-3" data-handoff-order>{ht("u5CompareHandoff.order")}</UtilityNotice>}
    <PageHeader intro={<ToolIntro toolId="excel-compare" guideSlug="excelCompare" />} eyebrow="EXCEL COMPARE" title={t("features:excelCompare.title")} description={t("features:excelCompare.description")} />
 
+   <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="inline-flex gap-1 rounded-xl border border-border bg-muted/40 p-1" data-testid="excel-compare-input-source" role="tablist" aria-label={translate("features:excelCompare.inputSource.label")}>
+     {(["file", "paste"] as const).map((source) => {
+      const selected = inputSource === source;
+      return <button key={source} type="button" role="tab" aria-selected={selected} data-input-source={source} data-selected={selected || undefined} className={`min-h-10 rounded-lg border px-3 text-sm font-bold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-primary/30 ${selected ? "border-border bg-card text-foreground shadow-sm" : "border-transparent bg-transparent text-muted-foreground hover:text-foreground"}`} onClick={() => setInputSource(source)}>{translate(source === "file" ? "features:excelCompare.inputSource.file" : "features:excelCompare.inputSource.paste")}</button>;
+     })}
+    </div>
+    <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
+     {t("features:excelCompare.lookupCrossLink")}
+     <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-[var(--brand-strong)]" to={lookupPath}>{t("features:excelCompare.lookupCrossLinkAction")}</Link>
+    </p>
+   </div>
+
+   {inputSource === "paste" ? (
+    <ExcelComparePastePanel t={translate} language={language} />
+   ) : (
+   <>
    <UtilitySectionCard step={1} title={t("features:excelCompare.pairs.title")} description={t("features:excelCompare.pairs.description")}>
     <div className="grid gap-3" data-testid="excel-compare-pair-list">
      {pairs.map((pair, index) => <PairCard key={pair.id} pair={pair} index={index} mode={mode} busy={operation.status === "running"} t={translate} updatePair={updatePair} selectFile={selectFile} changeSheet={changeSheet} changeHeaderInput={changeHeaderInput} commitHeader={commitHeader} removePair={removePair} canRemove={pairs.length> 1} />)}
@@ -381,6 +407,7 @@ export function ExcelComparePage() {
      {zipResult && <Button render={<a href={zipResult.url} download={zipResult.fileName} data-testid="excel-report-download" />} variant="secondary" className="h-auto min-h-12 justify-start rounded-xl px-3 py-2 text-left"><Download size={18} /><span className="min-w-0"><strong className="block">{t("features:excelCompare.results.zip")}</strong><small className="block overflow-hidden text-ellipsis text-xs text-muted-foreground">{zipResult.fileName} · {formatBytes(zipResult.size)}</small></span></Button>}
     </div>
     {completed.length> 0 && <p className="mt-2 text-xs text-muted-foreground">{t("features:excelCompare.results.downloadCheck")}</p>}
+    {completed.map((item) => <ExcelCompareHighlightAction key={`highlight-${item.pairId}`} mode={item.mode} result={item.result} rightFile={item.rightFile} rightSheet={item.rightSheet} reportUrl={item.url} reportFileName={item.fileName} language={language} t={translate} />)}
     {failed.map((item) => <UtilityNotice className="mt-2" data-testid="excel-compare-error" kind="error" role="alert" key={`${item.pairId}-${item.leftName}`}><span className="flex flex-col"><strong>{item.leftName && item.rightName ? `${item.leftName} ↔ ${item.rightName}` : t("features:excelCompare.results.zip")}</strong>{item.message}</span></UtilityNotice>)}
     {completed.some((item) => item.result.warnings.includes("STRING_DATE_PARSE_FAILED")) && <UtilityNotice className="mt-3">{t("features:excelCompare.reason.STRING_DATE_PARSE_FAILED" as never)}</UtilityNotice>}
     {completed.map((item) => <ComparisonGrid key={item.pairId} result={item.result} statuses={statuses} search={search} t={translate} />)}
@@ -403,6 +430,9 @@ export function ExcelComparePage() {
      scheduleResultFocusVisibility(event.currentTarget);
     }}>{t("features:excelCompare.results.showMore", { remaining: resultRows.length - visibleLimit })}</Button>}
    </Card>}
+
+   </>
+   )}
 
    <ToolGuideWrapper slug="excelCompare" />
    </div>

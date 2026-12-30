@@ -1395,6 +1395,50 @@
       "cleanerInputNotice": "The merger input list will be cleared when you leave.",
       "cleanerFailed": "Could not open the cleaner. Download your result or try again.",
       "cleanerIsolated": "Download the result, then upload it to the cleaner."
+    },
+    "lookupCrossLink": "Need to fill values from another sheet?",
+    "lookupCrossLinkAction": "Match and fill with Excel Lookup & Fill →",
+    "smart": {
+      "strategyLabel": "Vertical merge strategy",
+      "strategyPosition": "Merge by column position (default)",
+      "strategyHeader": "Match by header name",
+      "sourceFile": "Add source file column",
+      "sourceSheet": "Add source sheet column",
+      "sourceFileHeader": "Source_File",
+      "sourceSheetHeader": "Source_Sheet",
+      "summaryFile": "Source file column",
+      "summarySheet": "Source sheet column",
+      "on": "On",
+      "off": "Off",
+      "headerRowLabel": "Header row",
+      "headerRowSuggested": "Suggested row {{row}}",
+      "headerRowAria": "{{name}} header row",
+      "diffTitle": "Header differences",
+      "diffMissing": "Missing: {{columns}}",
+      "diffExtra": "Extra: {{columns}}",
+      "diffNone": "No differences",
+      "columnsTitle": "Select columns to export",
+      "columnsLabel": "Columns to export",
+      "columnsAll": "Select all",
+      "columnsClear": "Clear all",
+      "noColumns": "No columns.",
+      "selected": "Selected",
+      "unselected": "Not selected",
+      "columnFallback": "Column {{number}}",
+      "summaryToggle": "Also create a per-item total/count summary sheet",
+      "summaryGroup": "Group columns (up to 2)",
+      "summaryValue": "Numeric value columns (at least 1)",
+      "summaryMetrics": "Metrics",
+      "sum": "Sum",
+      "average": "Average",
+      "count": "Count",
+      "summaryExcludedNotice": "{{count}} numeric cell(s) stored as text were excluded from the total, matching Excel SUMIFS rules",
+      "summarySelectionRequired": "Select a group column, a value column, and at least one metric to create the summary sheet.",
+      "vbaTitle": "Folder merge VBA snippet (reference)",
+      "vbaNoMacro": "Excel files created by this tool do not contain macros.",
+      "vbaSecurityNotice": "Macros (VBA) from external sources can trigger security warnings; use them only in files you trust.",
+      "vbaCopy": "Copy VBA code",
+      "vbaCopied": "Copied"
     }
   },
   "audio": {
@@ -3448,6 +3492,151 @@
       }
     }
   },
+  "sheetPreviewGrid": {
+    "legendFilled": "Filled",
+    "legendWarning": "Needs review",
+    "legendUnmatched": "Unmatched",
+    "legendError": "Error",
+    "statusIdle": "No cell selected",
+    "statusPrevious": "Previous",
+    "statusCurrent": "Current",
+    "statusMerged": "Merged",
+    "statusNote": "Note",
+    "emptyTable": "No data",
+    "rowNumberHeader": "Row",
+    "pasteLabel": "Paste table",
+    "pastePlaceholder": "Paste cells copied from a spreadsheet",
+    "pasteApply": "Apply",
+    "pasteClear": "Clear",
+    "inlineDiffToggle": "Inline difference"
+  },
+  "excelLookup": {
+    "eyebrow": "Spreadsheet tool",
+    "title": "Excel Lookup & Fill",
+    "description": "Match keys from a reference table to fill values in a target table, review unmatched or duplicate rows, and save the result as XLSX. Selected files stay in this browser.",
+    "pasteSheetName": "Pasted table",
+    "sheetLabel": "Sheet",
+    "headerRowLabel": "Header row",
+    "headerRowAuto": "Auto-detected (row {{row}})",
+    "parsing": "Reading the file.",
+    "keyPick": "Set key",
+    "keySelected": "Key {{order}}",
+    "returnPick": "Return column",
+    "returnSelected": "Return selected",
+    "reference": {
+      "title": "Reference table (values)",
+      "description": "The table that holds the values. Set up to three key columns and choose the columns to return.",
+      "fileLabel": "Reference file"
+    },
+    "target": {
+      "title": "Target table (values to fill)",
+      "description": "The table to fill. Set key columns in the same order as the reference table.",
+      "fileLabel": "Target file"
+    },
+    "normalization": {
+      "title": "Key normalization",
+      "trimCollapseWhitespace": "Trim and collapse spaces",
+      "ignoreCase": "Ignore letter case",
+      "equateNumericStrings": "Equate numeric strings",
+      "stripCorporateDesignators": "Strip corporate designators",
+      "ignoreLeadingZeros": "Ignore leading zeros",
+      "ignoreHyphens": "Ignore hyphens",
+      "extraMatches": "Extra matches from normalization: {{count}}",
+      "examplePair": "Target {{target}} (row {{row}}) ↔ reference {{reference}}"
+    },
+    "duplicate": {
+      "title": "Duplicate key policy",
+      "warn-skip": "Warn and leave blank",
+      "first": "Use first value",
+      "last": "Use last value",
+      "sum": "Sum values",
+      "join": "Join values",
+      "candidates": "Add duplicate candidates column"
+    },
+    "writeMode": {
+      "title": "Write mode",
+      "append-columns": "Append new columns",
+      "fill-empty-only": "Fill empty cells only",
+      "overwrite-existing": "Overwrite existing values",
+      "joinSeparator": "Join separator",
+      "targetColumnFor": "Target column ({{column}})",
+      "newColumn": "Add as new column"
+    },
+    "unmatched": {
+      "filterAll": "All rows",
+      "filterUnmatched": "Unmatched only",
+      "includeSheet": "Add Unmatched_Rows sheet"
+    },
+    "result": {
+      "title": "Result preview",
+      "empty": "Set key columns for both tables and choose a reference column to return to preview the result.",
+      "running": "Looking up values.",
+      "totalTargetRows": "Target rows",
+      "matchedRows": "Matched rows",
+      "filledCells": "Filled cells",
+      "duplicateSkippedRows": "Duplicates skipped",
+      "duplicateResolvedRows": "Duplicates resolved",
+      "unmatchedRows": "Unmatched rows",
+      "overwrittenCells": "Overwritten cells",
+      "sumNonNumericWarnings": "Non-numeric warnings",
+      "lookupSuffix": "lookup",
+      "resultSheetName": "Result",
+      "unmatchedSheetName": "Unmatched_Rows",
+      "saveXlsx": "Save result XLSX",
+      "saving": "Saving",
+      "exportNotice": "The exported XLSX is saved from the target sheet's values. Existing formulas are saved as calculated values, and some display formats (such as currency or percentage) may be simplified."
+    },
+    "ooxmlLoss": {
+      "title": "Possible elements lost",
+      "description": "The target file contains elements that may not be preserved when saved as XLSX.",
+      "xlsmNotice": "An .xlsm file is saved as .xlsx and macros are not preserved.",
+      "macros": "Macros",
+      "charts": "Charts",
+      "pivotTables": "Pivot tables",
+      "slicers": "Slicers and timelines",
+      "drawings": "Shapes and pictures",
+      "externalLinks": "External links",
+      "sparklinesOrExtensions": "Sparklines and extensions",
+      "threadedComments": "Threaded comments",
+      "controls": "Controls"
+    },
+    "formula": {
+      "title": "Formula generator",
+      "description": "Create Excel formula examples from the current key and return columns.",
+      "empty": "Set key columns and a return column to show formula examples.",
+      "xlookup": "XLOOKUP",
+      "indexMatch": "INDEX/MATCH",
+      "vlookup": "VLOOKUP",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy the formula.",
+      "unsupported": {
+        "left-of-key": "VLOOKUP cannot return a column to the left of the key. Use XLOOKUP or INDEX/MATCH.",
+        "composite-key": "VLOOKUP cannot use composite keys. Use XLOOKUP or INDEX/MATCH."
+      },
+      "dynamicArrayNote": "Composite key formulas require Microsoft 365 dynamic arrays (XLOOKUP and array joining).",
+      "noticeNormalization": "Formulas do not reflect this tool's normalization settings. Excel matches only exact text values.",
+      "noticeDuplicateAlwaysFirst": "Excel formulas return only the first match for duplicate keys."
+    },
+    "errors": {
+      "keyCountMismatch": "Set the same number of key columns for the reference and target tables.",
+      "needReferenceKey": "Set at least one key column in the reference table.",
+      "needTargetKey": "Set key columns in the target table.",
+      "needReturnColumn": "Choose at least one reference column to return."
+    },
+    "worker": {
+      "canceled": "Excel lookup was canceled.",
+      "start": "Could not start processing the file. Reload the page and try again.",
+      "parse": "Could not read the file. Check that it is a supported spreadsheet file.",
+      "lookup": "Could not look up values. Check the file and column settings.",
+      "export": "Could not save the result file."
+    },
+    "handoff": {
+      "sendToCleaner": "Send to Excel Cleaner",
+      "sendToCompare": "Compare before and after in Excel Compare",
+      "handoffFailed": "Could not send. Please try again from this page."
+    }
+  },
   "excelCompare": {
     "title": "Excel Compare & Reconcile",
     "description": "Compare multiple spreadsheet pairs by position, key, or transaction and create a nine-sheet XLSX report for each pair. Selected files stay in this browser.",
@@ -3755,6 +3944,72 @@
         "threeColumns": "Shows original, changed and changes from left to right in three columns.",
         "threeRows": "Shows original, changed and changes from top to bottom in three rows."
       }
+    },
+    "lookupCrossLink": "Need to fill values from a matching key?",
+    "lookupCrossLinkAction": "Open Excel Lookup & Fill →",
+    "inputSource": {
+      "label": "Input method",
+      "file": "Compare files (default)",
+      "paste": "Paste two lists"
+    },
+    "paste": {
+      "title": "Compare two pasted lists",
+      "description": "Paste the left (A) and right (B) lists. One-column input is compared by multiset occurrence counts; two or more columns use the first column as the key. Download results as TSV or a 4-sheet XLSX.",
+      "leftTitle": "A list (left)",
+      "rightTitle": "B list (right)",
+      "modeSingle": "Detected: one-column list occurrence comparison",
+      "modeKey": "Detected: multi-column key-based comparison",
+      "tabsLabel": "Comparison result tabs",
+      "tabs": {
+        "both": "In both",
+        "onlyA": "Only in A",
+        "onlyB": "Only in B",
+        "diff": "Value differences"
+      },
+      "header": {
+        "value": "Value",
+        "key": "Key",
+        "column": "Column",
+        "leftValue": "A value",
+        "rightValue": "B value",
+        "difference": "Difference (B − A)",
+        "changeRate": "Change rate",
+        "leftRow": "A row",
+        "rightRow": "B row"
+      },
+      "empty": "No results in this tab.",
+      "noTable": "Paste both lists to detect the comparison mode and show results.",
+      "copy": "Copy current tab TSV",
+      "copied": "Copied",
+      "copyFailed": "Could not copy to the clipboard.",
+      "download": "Download 4-sheet XLSX",
+      "downloading": "Creating file",
+      "downloadFailed": "Could not create the XLSX file.",
+      "tableRegion": "Pasted list comparison result table",
+      "privacyNote": "Pasted lists are processed only in this browser.",
+      "numericGuide": {
+        "title": "Numeric parsing rules",
+        "symbols": "Parses commas (,), ₩, trailing KRW (won), parenthesized negatives (1,200) → -1200, and percentages (%).",
+        "difference": "When both A and B parse as numbers, shows Difference (B − A) and Change rate ((B − A) / |A|).",
+        "zeroIncrease": "When A = 0 and B > 0, shows \"Increased from 0\" instead of a percentage.",
+        "zeroDecrease": "When A = 0 and B < 0, shows \"Decreased from 0\" instead of a percentage.",
+        "zeroBoth": "When A = 0 and B = 0, shows 0%."
+      }
+    },
+    "highlight": {
+      "saveOriginal": "Save right file with changed cells highlighted",
+      "saveTable": "Save highlighted comparison table (.xlsx)",
+      "busy": "Creating highlighted file",
+      "error": "Could not create the highlighted XLSX. Check the original file and comparison result.",
+      "reconcileNotice": "Reconcile mode compares aggregates, so original-cell highlight export is not available.",
+      "formulaMergeNote": "Formula cells are compared and marked by cached value; merged cells are marked at the top-left cell.",
+      "xlsmNote": ".xlsm originals are saved as macro-free .xlsx files.",
+      "fallbackNote": "Saves a newly built comparison table with highlighted cells as .xlsx instead of the original formatting",
+      "lossTitle": "Check for potential loss before saving",
+      "lossDescription": "The following elements may not be preserved when saving the highlighted .xlsx.",
+      "lossConfirm": "Continue and download highlighted .xlsx",
+      "lossReportOnly": "Keep original and download 9-sheet comparison report only",
+      "lossCancel": "Cancel"
     }
   },
   "excelCleaner": {
@@ -4840,8 +5095,8 @@
     "pasteEmpty": "There is no image in the clipboard. Copy an image, then use Ctrl+V / Cmd+V."
   },
   "hwpEditor": {
-    "title": "Edit HWP & HWPX documents",
-    "description": "Use the official rhwp Studio menus, toolbar, formatting, and table editing, then save your document as HWP or HWPX.",
+    "title": "Open, edit & convert HWP, HWPX & HML documents",
+    "description": "Open and edit HWP, HWPX and HML documents, or save them in another format. HML files offer saving as HWP (.hwp) for older Hancom Office Hangul (2010/2014), saving as HWPX, and PDF saving through the print dialog.",
     "missingContainer": "The editor display area could not be found.",
     "preparing": "Preparing the official rhwp editor…",
     "closed": "The editor was closed.",
@@ -4857,7 +5112,7 @@
     "editedSuffix": "edited",
     "downloadStarted": "Started downloading {{name}}{{verification}}.",
     "openTitle": "Open a document",
-    "openDescription": "Select a file to open it in the editor below. If it is password-protected, you can enter the password in the editor.",
+    "openDescription": "Select a file to open it in the editor. HML files show a quick action card first for conversion, printing and editing. If it is password-protected, you can enter the password in the editor.",
     "dropHint": "HWP · HWPX · HML · Select a file to open it in the editor",
     "reopen": "Reopen",
     "logTitle": "HWP editor log",
@@ -4892,7 +5147,32 @@
     "printPdf": "Print / Save as PDF",
     "printingPdf": "Opening the PDF print dialog…",
     "pdfPrintStarted": "Print dialog opened. Choose Save as PDF as the destination.",
-    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again."
+    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again.",
+    "hmlQuickTitle": "HML quick actions",
+    "hmlSaveHwp": "Save as HWP (.hwp) for older Hancom Office Hangul (2010·2014)",
+    "hmlSaveHwpx": "Save as HWPX (.hwpx)",
+    "hmlSavePdf": "Save as PDF (print dialog)",
+    "hmlSavePdfNote": "Opens the editor and launches the print dialog. Choose 'Save as PDF' as the destination.",
+    "hmlOpenEditor": "Open in editor",
+    "hmlPreparing": "Preparing the HML document…",
+    "hmlRuntimeProgress": "Loading runtime {{loaded}}MB / {{total}}MB ({{percent}}%)",
+    "hmlVerifying": "Verifying the converted file…",
+    "hmlExporting": "Creating the file…",
+    "contentLossNone": "No content loss",
+    "contentLossNotices": "{{count}} notice(s)",
+    "contentLossDetails": "View notices",
+    "hmlEncrypted": "Encrypted HML documents cannot be converted.",
+    "hmlParseFailed": "Could not read the HML document. The file may be damaged or not in HML format.",
+    "hmlExportFailed": "Could not create the file.",
+    "hmlRuntimeUnavailable": "Could not load the conversion runtime. Check your connection and try again.",
+    "saveHwpCompatHint": "Saves an edited HWP copy that opens in older Hancom Office Hangul (2010·2014).",
+    "contentLossTermBinaryData": "Binary data",
+    "contentLossTermControl": "Object",
+    "contentLossTermFieldParameters": "Field settings",
+    "contentLossTermResourceReadFailedOrLimitExceeded": "Resource could not be read or exceeded the size limit",
+    "contentLossTermStoredCompressionMismatch": "Stored compression format does not match",
+    "contentLossTermRawPassthroughUnavailable": "Original content could not be preserved as-is",
+    "contentLossTermUnsupportedByOutputFormat": "Not supported by the selected output format"
   },
   "preSendCheck": {
     "page": {

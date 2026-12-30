@@ -13,6 +13,7 @@ export const TOOL_CATEGORY = {
   "excel-merger": "spreadsheets",
   "excel-compare": "spreadsheets",
   "excel-cleaner": "spreadsheets",
+  "excel-lookup": "spreadsheets",
   "table-extractor": "spreadsheets",
   "document-generator": "documents",
   "pdf-converter": "documents",
@@ -45,7 +46,7 @@ export const CATEGORY_ORDER = ["spreadsheets", "documents", "media", "text-data"
 export const toolRoutes = ["image-studio", "photo-editor", "product-banner",
   "foliotrace", "market-calendar",
   "text-compare", "image-compare", "folder-compare",
-  "excel-merger", "excel-compare", "excel-cleaner", "table-extractor", "document-generator", "document-compare", "pre-send-check", "document-compressor", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
+  "excel-merger", "excel-compare", "excel-cleaner", "excel-lookup", "table-extractor", "document-generator", "document-compare", "pre-send-check", "document-compressor", "pdf-compare", "pdf-editor", "pdf-converter", "document-markdown", "hwp-editor", "office-editor", ...(VIDEO_STUDIO_PUBLIC ? ["video-studio"] : []), "audio-studio",
   "text-tools", "text-formatter", "work-calculator", "timezone-calculator", "tenure-calculator", "payroll-calculator",
   "document-redactor", "image-privacy", "security-tools", "qr-studio", "qr-studio/bulk", "data-converter",
 ].filter(id=>isComparisonToolPublished(id));

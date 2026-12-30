@@ -25,6 +25,7 @@ test("ToolGuide keeps its public structure and localized eyebrow through shadcn 
     "document-redactor/DocumentRedactorPage.tsx",
     "excel-cleaner/ExcelCleanerPage.tsx",
     "excel-compare/ExcelComparePage.tsx",
+    "excel-lookup/ExcelLookupPage.tsx",
     "excel-merger/ExcelMergerPage.tsx",
     "folder-compare/FolderComparePage.tsx",
     "hwp-editor/HwpEditorPage.tsx",
