@@ -218,7 +218,7 @@ export function TableExtractorPage() {
     setError("");
     setErrorCode(undefined);
     operation.start(isPdf
-      ? L("PDF 표 추출 런타임을 준비합니다.", "Preparing the PDF table extraction runtime.")
+      ? L("PDF 표 추출 도구를 준비합니다.", "Preparing the PDF table extraction engine.")
       : L("표 추출 기능을 준비합니다.", "Preparing table extraction."));
     try {
       let nextResult: ExtractionResult;
@@ -227,7 +227,7 @@ export function TableExtractorPage() {
         const payload = await extractPdfTableMatrices(target, controller.signal, ({ progress, phase }) => {
           if (active.current !== controller) return;
           const message = phase === "runtime"
-            ? L("PDF 표 추출 런타임(PyMuPDF, 첫 실행 시 약 15~20MB)을 내려받는 중입니다.", "Downloading the PDF table runtime (PyMuPDF, about 15–20 MB on first run).")
+            ? L("PDF 표 추출 도구(첫 실행 시 약 15~20MB)를 내려받는 중입니다.", "Downloading the PDF table extraction engine (about 15–20 MB on first run).")
             : L("PDF 각 페이지의 표를 찾고 있습니다.", "Scanning each PDF page for tables.");
           operation.updateCurrent(Math.max(5, Math.min(95, progress)), message);
         });
@@ -272,7 +272,7 @@ export function TableExtractorPage() {
         ? L("표 추출 대기 시간이 초과됐습니다. 더 작은 파일로 다시 시도해 주세요.", "Table extraction timed out. Try a smaller file.")
         : code === "RUNTIME_UNAVAILABLE"
           ? isPdf
-            ? L("PDF 표 추출 런타임을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", "PDF table reading files could not be loaded. Check your connection and retry.")
+            ? L("PDF 표 추출 도구를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", "PDF table extraction engine could not be loaded. Check your connection and retry.")
             : L("문서 해석 파일을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.", "Document reading files could not be loaded. Check your connection and retry.")
           : isPdf
             ? L("PDF에서 표를 읽지 못했습니다. 파일 형식과 손상 여부를 확인해 주세요.", "The PDF tables could not be read. Check the file format and whether it is damaged.")
@@ -426,8 +426,8 @@ export function TableExtractorPage() {
         eyebrow="TABLE EXTRACTOR"
         title={L("표 엑셀 추출기", "Table to Excel")}
         description={L(
-          "HWPX·HWP·DOCX·DOC·PDF 문서의 표를 병합 구조까지 살려 엑셀(.xlsx)·CSV·TSV로 추출하세요.",
-          "Extract tables from HWPX, HWP, DOCX, DOC and PDF documents into Excel (.xlsx), CSV or TSV with merged cells preserved.",
+          "HWPX·HWP·DOCX·DOC 문서의 표는 병합 구조까지 살리고, 디지털 PDF 표도 바로 추출해 엑셀(.xlsx)·CSV·TSV로 저장하세요.",
+          "Extract tables with merged cells preserved from HWPX, HWP, DOCX and DOC documents, and extract tables from digital PDFs directly into Excel (.xlsx), CSV or TSV.",
         )}
       >
         <PrivacyBanner compact />
@@ -462,8 +462,8 @@ export function TableExtractorPage() {
           )}
         >
           <span>{L(
-            "[표 추출하기]를 누르면 PDF에서 표를 읽습니다. 첫 실행 시 PyMuPDF 런타임 약 15~20MB를 내려받습니다.",
-            "Click Extract tables to read tables from the PDF. The first run downloads the PyMuPDF runtime (about 15–20 MB).",
+            "[표 추출하기]를 누르면 PDF에서 표를 읽습니다. 첫 실행 시 PDF 표 추출 도구 약 15~20MB를 내려받습니다.",
+            "Click Extract tables to read tables from the PDF. The first run downloads the PDF table extraction engine (about 15–20 MB).",
           )}</span>
           {sender.reason && <p role="alert" className="mt-2 text-destructive">{L("PDF를 변환기로 넘기지 못했습니다.", "Could not send the PDF to the converter.")}</p>}
         </UtilityNotice>
