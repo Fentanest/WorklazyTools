@@ -190,21 +190,16 @@ export function buildSummaryWorksheet(
   }
 
   const colHasNumericString = new Map<number, boolean>();
-  const colHasNumber = new Map<number, boolean>();
-  const colHasBoolean = new Map<number, boolean>();
   for (const columnNumber of groupColumnNumbers) {
     let hasNumericString = false;
-    let hasNumber = false;
-    let hasBoolean = false;
     for (const row of rows) {
       const value = row.cells[columnNumber - 1] ?? null;
-      if (isNumericLikeString(value)) hasNumericString = true;
-      else if (typeof value === "number" && Number.isFinite(value)) hasNumber = true;
-      else if (typeof value === "boolean") hasBoolean = true;
+      if (isNumericLikeString(value)) {
+        hasNumericString = true;
+        break;
+      }
     }
     colHasNumericString.set(columnNumber, hasNumericString);
-    colHasNumber.set(columnNumber, hasNumber);
-    colHasBoolean.set(columnNumber, hasBoolean);
   }
 
   const groups: GroupRecord[] = [];
@@ -248,7 +243,7 @@ export function buildSummaryWorksheet(
   if (canBuildRows) {
     const rangeFor = (columnNumber: number) => `${sheetRef}!$${columnNumberToLetters(columnNumber)}$2:$${columnNumberToLetters(columnNumber)}$${lastDataRow}`;
     const groupRanges = groupColumnNumbers.map(rangeFor);
-    const groupLetters = groupColumnNumbers.map(columnNumberToLetters);
+    const groupLetters = groupColumns.map((_name, index) => columnNumberToLetters(index + 1));
 
     groups.forEach((group, groupIndex) => {
       const summaryRow = groupIndex + 2;
@@ -278,7 +273,7 @@ export function buildSummaryWorksheet(
         } else if (typeof value === "number") {
           condTerms.push(`--(${range}=${cellRef})`, `--ISNUMBER(${range})`);
         } else if (typeof value === "boolean") {
-          condTerms.push(`--(${range}=${cellRef})`, `--ISLOGICAL(${range})`);
+          condTerms.push(`--(${range}=${cellRef})`);
         } else {
           condTerms.push(`--(${range}=${cellRef})`, `--ISNUMBER(${range})`);
         }
@@ -287,10 +282,7 @@ export function buildSummaryWorksheet(
         const columnNumber = groupColumnNumbers[index];
         if (isNumericLikeString(value)) return true;
         if (typeof value === "number") {
-          return Boolean(colHasNumericString.get(columnNumber) || colHasBoolean.get(columnNumber));
-        }
-        if (typeof value === "boolean") {
-          return Boolean(colHasNumber.get(columnNumber) || colHasNumericString.get(columnNumber));
+          return Boolean(colHasNumericString.get(columnNumber));
         }
         return false;
       });

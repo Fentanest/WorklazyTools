@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -11,6 +13,52 @@ const baseUrl = process.env.TEST_BASE_URL || "http://127.0.0.1:4173";
 const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-excel-smart-cluster-smoke-"));
 const downloadRoot = path.join(temporaryDirectory, "downloads");
 
+async function readSheetValuesByName(buffer, sheetName) {
+  const zip = await JSZip.loadAsync(buffer);
+  const wbXml = await zip.file("xl/workbook.xml").async("string");
+  const relsXml = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+  const sheetMatch = [...wbXml.matchAll(/<sheet\s+[^>]*name="([^"]+)"[^>]*r:id="([^"]+)"/g)]
+    .find((m) => m[1] === sheetName);
+  if (!sheetMatch) throw new Error(`Sheet ${sheetName} not found in workbook.xml`);
+  const relMatch = [...relsXml.matchAll(/<Relationship\s+[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g)]
+    .find((m) => m[1] === sheetMatch[2]);
+  if (!relMatch) throw new Error(`Relationship ${sheetMatch[2]} not found`);
+  const target = relMatch[2].replace(/^\/+/, "");
+  const xml = await zip.file(target.startsWith("xl/") ? target : `xl/${target}`).async("string");
+  const values = new Map();
+  for (const m of xml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+    const body = m[3] ?? "";
+    const vMatch = body.match(/<v>([\s\S]*?)<\/v>/);
+    const tMatch = m[2].match(/t="([^"]+)"/);
+    if (vMatch) {
+      values.set(m[1], tMatch?.[1] === "e" ? { error: vMatch[1] } : (tMatch?.[1] === "s" ? vMatch[1] : Number(vMatch[1])));
+    }
+  }
+  return values;
+}
+
+async function recalcWorkbookWithSoffice(bytes) {
+  const recalcDir = path.join(temporaryDirectory, `soffice-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+  await fs.mkdir(recalcDir, { recursive: true });
+  const zip = await JSZip.loadAsync(bytes);
+  for (const name of Object.keys(zip.files)) {
+    if (name.startsWith("xl/worksheets/sheet") && name.endsWith(".xml")) {
+      const xml = await zip.file(name).async("string");
+      zip.file(name, xml.replace(/(<f[^>]*>[\s\S]*?<\/f>)<v>[\s\S]*?<\/v>/g, "$1"));
+    }
+  }
+  const inPath = path.join(recalcDir, "in.xlsx");
+  await fs.writeFile(inPath, await zip.generateAsync({ type: "nodebuffer" }));
+  execFileSync("/usr/bin/soffice", [
+    "--headless",
+    `-env:UserInstallation=file://${path.join(recalcDir, "lo")}`,
+    "--convert-to", "xlsx",
+    "--outdir", path.join(recalcDir, "out"),
+    inPath,
+  ], { stdio: "pipe" });
+  return fs.readFile(path.join(recalcDir, "out", "in.xlsx"));
+}
+
 async function writeWorkbookBuffer(sheetName, rows, transform) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(sheetName);
@@ -21,15 +69,30 @@ async function writeWorkbookBuffer(sheetName, rows, transform) {
 }
 
 async function writeWorkbookWithChart(filePath, sheetName, rows) {
-  const baseBuffer = await writeWorkbookBuffer(sheetName, rows);
+  const baseBuffer = await writeWorkbookBuffer(sheetName, rows, (_workbook, sheet) => {
+    const thin = { style: "thin" };
+    for (let r = 1; r <= rows.length; r += 1) {
+      for (let c = 1; c <= rows[0].length; c += 1) {
+        sheet.getCell(r, c).border = { top: thin, bottom: thin, left: thin, right: thin };
+      }
+    }
+  });
   const zip = await JSZip.loadAsync(baseBuffer);
   zip.file("xl/charts/chart1.xml", "<c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"/>");
   const patched = await zip.generateAsync({ type: "nodebuffer" });
   await fs.writeFile(filePath, patched);
 }
 
-async function writeDigitalTablePdf(filePath) {
+// 1x1 solid gray PNG for full-page cover image test
+const SOLID_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+async function writeDigitalTablePdf(filePath, options = {}) {
   const pdfDoc = await PDFDocument.create();
+  if (options.withCoverImagePage) {
+    const coverPage = pdfDoc.addPage([595, 842]);
+    const pngImage = await pdfDoc.embedPng(Buffer.from(SOLID_PNG_BASE64, "base64"));
+    coverPage.drawImage(pngImage, { x: 0, y: 0, width: 595, height: 842 });
+  }
   const page = pdfDoc.addPage([595, 842]);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const left = 72;
@@ -108,29 +171,48 @@ try {
   const mergeAPath = path.join(temporaryDirectory, "merge-a.xlsx");
   const mergeBPath = path.join(temporaryDirectory, "merge-b.xlsx");
   const tablePdfPath = path.join(temporaryDirectory, "digital-table.pdf");
+  const coverTablePdfPath = path.join(temporaryDirectory, "cover-and-table.pdf");
   const emptyPdfPath = path.join(temporaryDirectory, "empty-page.pdf");
   const cleanerAmountPath = path.join(temporaryDirectory, "cleaner-amount.xlsx");
 
+  const applyThinBorders = (_workbook, sheet) => {
+    const thin = { style: "thin" };
+    for (let r = 1; r <= sheet.rowCount; r += 1) {
+      for (let c = 1; c <= sheet.columnCount; c += 1) {
+        sheet.getCell(r, c).border = { top: thin, bottom: thin, left: thin, right: thin };
+      }
+    }
+  };
   await fs.writeFile(compareLeftPath, await writeWorkbookBuffer("Sheet1", [
-    ["ID", "Amount"],
-    ["A1", 100],
-    ["A2", 200],
-  ]));
+    ["ID", "Item", "Qty", "Amount"],
+    ["A1", "Apple", 1, 100],
+    ["A2", "Pear", 2, 200],
+    ["A3", "Grape", 3, 300],
+    ["A4", "Peach", 4, 400],
+  ], applyThinBorders));
   await writeWorkbookWithChart(compareRightChartPath, "Sheet1", [
-    ["ID", "Amount"],
-    ["A1", 150],
+    ["ID", "Item", "Qty", "Amount"],
+    ["A1", "Apple", 1, 150],
+    ["A2", "Pear", 2, 200],
+    ["A4", "Peach", 4, 400],
   ]);
   await fs.writeFile(mergeAPath, await writeWorkbookBuffer("SalesA", [
-    ["구분", "금액"],
-    ["A", 100],
-    ["A", "200"],
-    ["B", 50],
-  ]));
+    ["구분", "단가", "수량", "금액"],
+    ["영업", 50, 2, { formula: "B2*C2", result: 100 }],
+    [null, 25, 2, { formula: "B3*C3", result: 50 }],
+    ["영업", 100, 2, "200"],
+    ["기타", 100, 1, 100],
+    ["기타", null, null, null],
+  ], (_workbook, sheet) => {
+    sheet.mergeCells("A2:A3");
+    sheet.mergeCells("D5:D6");
+  }));
   await fs.writeFile(mergeBPath, await writeWorkbookBuffer("SalesB", [
     ["금액", "구분", "비고"],
-    [30, "A", "추가"],
+    [30, "영업", "추가"],
   ]));
   await writeDigitalTablePdf(tablePdfPath);
+  await writeDigitalTablePdf(coverTablePdfPath, { withCoverImagePage: true });
   await writeEmptyPdf(emptyPdfPath);
   await fs.writeFile(cleanerAmountPath, await writeWorkbookBuffer("Amounts", [
     ["금액"],
@@ -260,11 +342,21 @@ try {
         const highlightedExport = await triggerAndCollectDownload(client, "compare-highlight", ".xlsx", () => page.click('[data-testid="excel-highlight-loss-confirm"]'));
         const highlightedBook = new ExcelJS.Workbook();
         await highlightedBook.xlsx.load(highlightedExport.bytes);
-        const highlightedCell = highlightedBook.getWorksheet("Sheet1")?.getCell("B2");
+        const highlightedSheet = highlightedBook.getWorksheet("Sheet1");
+        const highlightedCell = highlightedSheet?.getCell("D2");
         if (highlightedCell?.fill?.type !== "pattern" || highlightedCell.fill.fgColor?.argb !== "FFFEF08A" || !highlightedBook.getWorksheet("삭제된_행_목록")) {
           throw new Error("Highlighted workbook missing yellow fill or removed rows sheet.");
         }
-        compareSummary = { pasteMode: detectedMode, rateText, pasteSheetNames, highlighted: true };
+        for (let r = 1; r <= 4; r += 1) {
+          for (let c = 1; c <= 4; c += 1) {
+            if (r === 2 && c === 4) continue;
+            const unchangedCell = highlightedSheet?.getCell(r, c);
+            if (unchangedCell?.fill?.fgColor?.argb === "FFFEF08A") {
+              throw new Error(`Unchanged bordered cell ${unchangedCell.address} was incorrectly highlighted yellow.`);
+            }
+          }
+        }
+        compareSummary = { pasteMode: detectedMode, rateText, pasteSheetNames, highlighted: true, unchangedUncolored: true };
       } finally {
         await page.close();
       }
@@ -296,8 +388,20 @@ try {
         await page.click('[data-testid="excel-source-file-toggle"]');
         await page.click('[data-testid="excel-summary-toggle"]');
         await page.waitForSelector('[data-testid="excel-summary-group-columns"]');
-        await page.click('[data-testid="excel-summary-group-columns"] button[data-column-id="구분"]');
-        await page.click('[data-testid="excel-summary-value-columns"] button[data-column-id="금액"]');
+        const ensureExactChipSelection = async (pickerTestId, targetColumnId) => {
+          const buttons = await page.$$(`[data-testid="${pickerTestId}"] button[data-column-id]`);
+          for (const button of buttons) {
+            const info = await button.evaluate((el) => ({
+              id: el.getAttribute("data-column-id"),
+              pressed: el.getAttribute("aria-pressed") === "true",
+            }));
+            if ((info.id === targetColumnId) !== info.pressed) {
+              await button.click();
+            }
+          }
+        };
+        await ensureExactChipSelection("excel-summary-group-columns", "구분");
+        await ensureExactChipSelection("excel-summary-value-columns", "금액");
         await page.click('[data-testid="excel-merge-summary"] [data-ui-component="primary-button"]');
         await page.waitForSelector('[data-testid="excel-result-download"]');
         const excludedNotice = await page.$eval('[data-testid="excel-summary-excluded-notice"]', (el) => el.textContent || "");
@@ -308,18 +412,55 @@ try {
         if (mergedBook.worksheets[0]?.name !== "요약") {
           throw new Error(`Expected first sheet to be 요약, got ${mergedBook.worksheets[0]?.name}`);
         }
-        const summarySumCell = mergedBook.worksheets[0].getCell("B2").value;
+        const dataSheet = mergedBook.worksheets[1];
+        const dataFirstHeader = dataSheet.getCell("A1").text;
+        if (dataFirstHeader !== "출처_파일명") throw new Error(`Expected 출처_파일명 column, got ${dataFirstHeader}`);
+        const row2Formula = dataSheet.getCell("E2").value;
+        const row3Formula = dataSheet.getCell("E3").value;
+        if (!row2Formula || typeof row2Formula !== "object" || row2Formula.formula !== "C2*D2"
+          || !row3Formula || typeof row3Formula !== "object" || row3Formula.formula !== "C3*D3") {
+          throw new Error(`B2 formula column offset failed: ${JSON.stringify({ row2Formula, row3Formula })}`);
+        }
+        if (!(dataSheet.model.merges ?? []).includes("E5:E6") || dataSheet.getCell("E6").type !== ExcelJS.ValueType.Merge) {
+          throw new Error(`B4 merged amount transfer failed: merges=${JSON.stringify(dataSheet.model.merges)}`);
+        }
+        const summarySheet = mergedBook.worksheets[0];
+        const summarySumCell = summarySheet.getCell("B2").value;
         if (!summarySumCell || typeof summarySumCell !== "object" || !("formula" in summarySumCell)
           || !String(summarySumCell.formula).startsWith("SUMIFS(") || summarySumCell.result !== 130) {
           throw new Error(`Unexpected SUMIFS summary cell: ${JSON.stringify(summarySumCell)}`);
         }
-        const dataFirstHeader = mergedBook.worksheets[1].getCell("A1").text;
-        if (dataFirstHeader !== "출처_파일명") throw new Error(`Expected 출처_파일명 column, got ${dataFirstHeader}`);
+        const blankSumCell = summarySheet.getCell("B3").value;
+        const otherSumCell = summarySheet.getCell("B4").value;
+        if (blankSumCell?.result !== 50 || otherSumCell?.result !== 100) {
+          throw new Error(`Unexpected B3/B4 summary totals: ${JSON.stringify({ blankSumCell, otherSumCell })}`);
+        }
+        let sofficeRecalcVerified = false;
+        if (existsSync("/usr/bin/soffice")) {
+          const recalcBytes = await recalcWorkbookWithSoffice(mergedExport.bytes);
+          const recalcData = await readSheetValuesByName(recalcBytes, dataSheet.name);
+          const recalcSummary = await readSheetValuesByName(recalcBytes, "요약");
+          if (recalcData.get("E2") !== 100 || recalcData.get("E3") !== 50) {
+            throw new Error(`B2 soffice recalc mismatch: ${JSON.stringify({ E2: recalcData.get("E2"), E3: recalcData.get("E3") })}`);
+          }
+          if (recalcSummary.get("B2") !== 130 || recalcSummary.get("B3") !== 50 || recalcSummary.get("B4") !== 100) {
+            throw new Error(`B3/B4 soffice recalc mismatch: ${JSON.stringify({ B2: recalcSummary.get("B2"), B3: recalcSummary.get("B3"), B4: recalcSummary.get("B4") })}`);
+          }
+          sofficeRecalcVerified = true;
+        }
         const vbaText = await page.$eval('[data-testid="excel-vba-snippet-code"]', (el) => el.textContent || "");
         if (!vbaText.includes("Const HEADER_ROWS As Long = 1") || !vbaText.includes("Const ADD_SOURCE_COLUMN As Boolean = False") || !vbaText.includes("extraColumns = IIf(ADD_SOURCE_COLUMN, 2, 0)")) {
           throw new Error("Static VBA snippet missing required constants or two-column offset.");
         }
-        mergerSummary = { defaultSourceState, summarySheet: mergedBook.worksheets[0]?.name, sumResult: summarySumCell.result, excludedNotice };
+        mergerSummary = {
+          defaultSourceState,
+          summarySheet: mergedBook.worksheets[0]?.name,
+          sumResult: summarySumCell.result,
+          blankResult: blankSumCell.result,
+          mergedAmountResult: otherSumCell.result,
+          sofficeRecalcVerified,
+          excludedNotice,
+        };
       } finally {
         await page.close();
       }
@@ -349,6 +490,27 @@ try {
       } finally {
         await page.close();
       }
+      const { page: coverPage } = await openPage("/ko/tools/table-extractor/");
+      let coverPdfCheck;
+      try {
+        await coverPage.waitForSelector('input[type="file"]');
+        const coverInput = await coverPage.$('input[type="file"]');
+        await coverInput.uploadFile(coverTablePdfPath);
+        await coverPage.waitForFunction(() => document.body.textContent?.includes("cover-and-table.pdf")
+          && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
+        await coverPage.$eval('[data-ui-component="primary-button"]', (button) => button.click());
+        await coverPage.waitForSelector('[data-testid="table-grid-0"] [role="grid"]', { timeout: 120_000 });
+        coverPdfCheck = await coverPage.evaluate(() => ({
+          hasGrid: Boolean(document.querySelector('[data-testid="table-grid-0"] [role="grid"]')),
+          imagePagesNotice: document.querySelector('[data-testid="pdf-image-pages-notice"]')?.textContent || "",
+          ocrFallbackShown: Boolean(document.querySelector('[data-testid="pdf-ocr-handoff-card"]')),
+        }));
+        if (!coverPdfCheck.hasGrid || !coverPdfCheck.imagePagesNotice.includes("1개 쪽") || coverPdfCheck.ocrFallbackShown) {
+          throw new Error(`Cover-image + digital-table PDF extraction check failed: ${JSON.stringify(coverPdfCheck)}`);
+        }
+      } finally {
+        await coverPage.close();
+      }
       const { page: emptyPage } = await openPage("/ko/tools/table-extractor/");
       try {
         await emptyPage.waitForSelector('input[type="file"]');
@@ -358,7 +520,7 @@ try {
           && !document.querySelector('[data-ui-component="primary-button"]')?.disabled);
         await emptyPage.$eval('[data-ui-component="primary-button"]', (button) => button.click());
         await emptyPage.waitForSelector('[data-testid="pdf-ocr-handoff-card"]', { timeout: 120_000 });
-        tableExtractorSummary = { pdfTableCheck, ocrFallbackCard: true };
+        tableExtractorSummary = { pdfTableCheck, coverPdfCheck, ocrFallbackCard: true };
       } finally {
         await emptyPage.close();
       }

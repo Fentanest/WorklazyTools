@@ -570,6 +570,31 @@ test("header suggestion ignores merged title rows and prefers distinct multi-col
   ]), 2);
 });
 
+test("summary criteria cell references point to summary columns even when group column is shifted in data sheet", () => {
+  const { workbook, sheet } = makeWorkbook("병합 결과", [
+    ["출처_파일명", "구분", "금액"],
+    ["a.xlsx", "영업", 100],
+    ["b.xlsx", "영업", 30],
+    ["a.xlsx", "001", 50],
+  ]);
+  const built = buildSummaryWorksheet(workbook, sheet, {
+    enabled: true,
+    groupColumns: ["구분"],
+    valueColumns: ["금액"],
+    metrics: { sum: true, average: false, count: true },
+    useFormulas: true,
+    dataSheetName: sheet.name,
+    summarySheetName: "요약",
+    localize: (ko: string) => ko,
+  });
+  const salesSum = built.worksheet.getCell("B2").value as ExcelJS.CellFormulaValue;
+  assert.equal(salesSum.formula, "SUMIFS('병합 결과'!$C$2:$C$4,'병합 결과'!$B$2:$B$4,$A2)");
+  assert.equal(salesSum.result, 130);
+  const codeSum = built.worksheet.getCell("B3").value as ExcelJS.CellFormulaValue;
+  assert.ok(codeSum.formula.includes("=$A3"), `expected summary col $A3 in ${codeSum.formula}`);
+  assert.equal(codeSum.result, 50);
+});
+
 test("summary selection guard rejects empty group, value, or metric choices", () => {
   assert.equal(hasValidSummarySelection({ groupColumns: [], valueColumns: ["금액"], metrics: { sum: true, average: false, count: false } }), false);
   assert.equal(hasValidSummarySelection({ groupColumns: ["구분"], valueColumns: [], metrics: { sum: true, average: false, count: false } }), false);
