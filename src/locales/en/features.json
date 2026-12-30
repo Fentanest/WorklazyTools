@@ -4840,8 +4840,8 @@
     "pasteEmpty": "There is no image in the clipboard. Copy an image, then use Ctrl+V / Cmd+V."
   },
   "hwpEditor": {
-    "title": "Edit HWP & HWPX documents",
-    "description": "Use the official rhwp Studio menus, toolbar, formatting, and table editing, then save your document as HWP or HWPX.",
+    "title": "Open, edit & convert HWP, HWPX & HML documents",
+    "description": "Open and edit HWP, HWPX and HML documents, or save them in another format. HML files offer HWP and HWPX saving for older Hancom Office Hangul and PDF saving through the print dialog.",
     "missingContainer": "The editor display area could not be found.",
     "preparing": "Preparing the official rhwp editor…",
     "closed": "The editor was closed.",
@@ -4857,7 +4857,7 @@
     "editedSuffix": "edited",
     "downloadStarted": "Started downloading {{name}}{{verification}}.",
     "openTitle": "Open a document",
-    "openDescription": "Select a file to open it in the editor below. If it is password-protected, you can enter the password in the editor.",
+    "openDescription": "Select a file to open it in the editor. HML files show a quick action card first for conversion, printing and editing. If it is password-protected, you can enter the password in the editor.",
     "dropHint": "HWP · HWPX · HML · Select a file to open it in the editor",
     "reopen": "Reopen",
     "logTitle": "HWP editor log",
@@ -4892,7 +4892,25 @@
     "printPdf": "Print / Save as PDF",
     "printingPdf": "Opening the PDF print dialog…",
     "pdfPrintStarted": "Print dialog opened. Choose Save as PDF as the destination.",
-    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again."
+    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again.",
+    "hmlQuickTitle": "HML quick actions",
+    "hmlSaveHwp": "Save as HWP (.hwp) for older Hancom Office Hangul (2010·2014)",
+    "hmlSaveHwpx": "Save as HWPX (.hwpx)",
+    "hmlSavePdf": "Save as PDF (print dialog)",
+    "hmlSavePdfNote": "Opens the editor and launches the print dialog. Choose 'Save as PDF' as the destination.",
+    "hmlOpenEditor": "Open in editor",
+    "hmlPreparing": "Preparing the HML document…",
+    "hmlRuntimeProgress": "Loading runtime {{loaded}}MB / {{total}}MB ({{percent}}%)",
+    "hmlVerifying": "Verifying the converted file…",
+    "hmlExporting": "Creating the file…",
+    "contentLossNone": "No content loss",
+    "contentLossNotices": "{{count}} notice(s)",
+    "contentLossDetails": "View notices",
+    "hmlEncrypted": "Encrypted HML documents cannot be converted.",
+    "hmlParseFailed": "Could not read the HML document. The file may be damaged or not in HML format.",
+    "hmlExportFailed": "Could not create the file.",
+    "hmlRuntimeUnavailable": "Could not load the conversion runtime. Check your connection and try again.",
+    "saveHwpCompatHint": "Saves an edited HWP copy that opens in older Hancom Office Hangul (2010·2014)."
   },
   "preSendCheck": {
     "page": {
