@@ -354,8 +354,8 @@ export function SheetPreviewGrid({
     display: "flex",
     width: totalWidth,
     height: headerHeight,
-    background: "var(--wl-surface)",
-    borderBottom: "1px solid var(--wl-border)",
+    background: "var(--wl-surface, var(--bg-solid))",
+    borderBottom: "1px solid var(--wl-border, var(--border))",
   };
   const cornerStyle: CSSProperties = {
     position: "sticky",
@@ -366,8 +366,8 @@ export function SheetPreviewGrid({
     display: "flex",
     alignItems: "flex-end",
     padding: "4px 6px",
-    background: "var(--wl-surface)",
-    borderRight: "1px solid var(--wl-border)",
+    background: "var(--wl-surface, var(--bg-solid))",
+    borderRight: "1px solid var(--wl-border, var(--border))",
     color: "var(--wl-secondary)",
     fontSize: 11,
   };
@@ -375,7 +375,7 @@ export function SheetPreviewGrid({
   return (
     <div
       className="w-full max-w-full overflow-hidden rounded-lg border"
-      style={{ ...outerStyle, borderColor: "var(--wl-border)", background: "var(--wl-surface)" }}
+      style={{ ...outerStyle, borderColor: "var(--wl-border)", background: "var(--wl-surface, var(--bg-solid))" }}
       data-testid={dataTestId}
     >
       <div className="flex flex-wrap items-center gap-3 px-2 py-1 text-xs" style={{ color: "var(--wl-secondary)" }}>
@@ -411,7 +411,7 @@ export function SheetPreviewGrid({
             <span>{text("pasteLabel")}</span>
             <textarea
               className="mt-1 min-h-[64px] w-full rounded-md border p-2 text-sm"
-              style={{ borderColor: "var(--wl-border)", background: "var(--wl-surface)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--wl-border)", background: "var(--wl-surface, var(--bg-solid))", color: "var(--wl-text)" }}
               value={pasteText}
               placeholder={text("pastePlaceholder")}
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setPasteText(event.target.value)}
@@ -422,7 +422,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface, var(--bg-solid))", color: "var(--wl-text)" }}
               onClick={() => handleApplyPaste()}
             >
               {text("pasteApply")}
@@ -430,7 +430,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--wl-border)", backgroundColor: "var(--wl-surface, var(--bg-solid))", color: "var(--wl-text)" }}
               onClick={() => setPasteText("")}
             >
               {text("pasteClear")}
@@ -548,7 +548,7 @@ export function SheetPreviewGrid({
                     zIndex: 5,
                     width: ROW_NUMBER_WIDTH,
                     flexShrink: 0,
-                    background: "var(--wl-surface)",
+                    background: "var(--wl-surface, var(--bg-solid))",
                     borderColor: "var(--wl-border)",
                     color: "var(--wl-secondary)",
                   }}
