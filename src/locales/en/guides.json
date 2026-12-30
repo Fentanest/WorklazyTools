@@ -1281,9 +1281,9 @@
     }
   },
   "excel": {
-    "intro": "Pick the sheets you need and gather them into one workbook, with header handling for appended tables.",
+    "intro": "Match columns by header name, choose exported columns, add source labels and build a summary sheet alongside sheet, vertical and horizontal merges.",
     "title": "Excel Merger Usage Guide",
-    "description": "Gathers multiple Excel files by sheet, or concatenates tables downwards or sideways.",
+    "description": "Combine multiple Excel files by sheet or direction, or match columns by header name, with column selection, source columns and a SUMIFS summary sheet.",
     "blocks": [
       {
         "title": "Use Cases",
@@ -1305,8 +1305,9 @@
           "Add files and select the sheets to merge.",
           "Check the order of files and sheets that will be in the result.",
           "Choose a merging method. 'By Sheet' collects sheets, 'Vertical' appends downwards, and 'Horizontal' appends sideways.",
-          "Review options to maintain formulas and formatting, and the support guide on the screen, before merging.",
-          "Open the result and check if the number of sheets, rows, and column positions are as expected."
+          "In vertical merge with header-name matching, check each file's header row and choose exported and source columns.",
+          "Optionally turn on the item-by-item sum, average and count summary sheet, review retention options, then merge.",
+          "Open the result and check sheet count, rows, column positions and summary figures."
         ]
       },
       {
@@ -1341,6 +1342,19 @@
           "Select up to 50 XLSX, XLS, XLSB, XLSM or CSV files. If Korean text in a CSV looks garbled after automatic detection, select the source encoding, UTF-8 or EUC-KR. Supply the password for protected input when prompted. You can also set a separate password for the resulting XLSX.",
           "Choose formula and formatting retention separately for XLSX here. Enabling either retention option for XLS takes you to the dedicated XLS screen, which accepts up to 20 files. If you depend on macros, pivot tables or other complex workbook features, open a representative output in Excel and check its behavior."
         ]
+      },
+      {
+        "title": "Match columns by header name",
+        "paragraphs": [
+          "Choose header-name matching instead of column position in vertical merge to set a header row per file and combine columns with the same names. The header differences view lists missing and extra columns per file. Similar names are not substituted automatically, so align differing column names in the sources first.",
+          "Column selection lets you keep only the columns you need. Source filename and source sheet name columns are off by default; turn them on to keep track of where each row came from."
+        ]
+      },
+      {
+        "title": "Item-by-item sum, average and count summary sheet",
+        "paragraphs": [
+          "Turn on the summary sheet, pick up to two group columns and at least one numeric column, and get sums, averages and counts per item. Summary formulas follow Excel SUMIFS rules; numbers stored as text are excluded from sums and the excluded cell count is reported."
+        ]
       }
     ],
     "faq": {
@@ -1363,6 +1377,18 @@
       "new_faq_4": {
         "q": "What should I check in the merged result?",
         "a": "First, check the order of files and sheets, repeated column header rows, missing rows, and the references and displayed values of formulas. Keep the original files stored separately until result verification is complete."
+      },
+      "new_faq_5": {
+        "q": "What if column headers differ between files?",
+        "a": "Header-name matching sets a header row per file and joins only identical names, reporting missing and extra columns. Similar names are not substituted automatically, so align differing column names in the sources first."
+      },
+      "new_faq_6": {
+        "q": "Can I select columns and keep source file or sheet names?",
+        "a": "Yes. Column selection keeps only the columns you choose. Source filename and source sheet name columns are optional and start off by default."
+      },
+      "new_faq_7": {
+        "q": "How is the item-by-item summary sheet built?",
+        "a": "Choose group columns and numeric columns to add a summary sheet with sums, averages and counts. Numbers stored as text are excluded from sums under Excel SUMIFS rules, and the excluded count is shown."
       }
     },
     "pathFaqs": {
@@ -1371,7 +1397,10 @@
         "faq_1",
         "faq_2",
         "new_faq_3",
-        "new_faq_4"
+        "new_faq_4",
+        "new_faq_5",
+        "new_faq_6",
+        "new_faq_7"
       ]
     },
     "pathBlocks": {
@@ -1901,9 +1930,9 @@
     }
   },
   "excelCompare": {
-    "intro": "Match records by key to spot changed values and unmatched rows even when the sheets are ordered differently.",
+    "intro": "Compare two Excel files, paste two lists into four result tabs, and save the right-hand file with only changed cells highlighted.",
     "title": "Excel Compare Usage Guide",
-    "description": "Pairs two Excel files to find changed contents or mismatched items.",
+    "description": "Compare Excel files by position, key or reconciliation, paste two lists for four-tab comparison, and save the right-hand .xlsx with changed cells highlighted.",
     "blocks": [
       {
         "title": "Use Cases",
@@ -1967,6 +1996,20 @@
         "paragraphs": [
           "XLSX export stops if a cell is too long or contains text the export cannot preserve. Text is not replaced or truncated, and comparison results stay on screen. If any report in a batch fails, the combined ZIP is unavailable; completed individual reports remain downloadable."
         ]
+      },
+      {
+        "title": "Compare two pasted lists",
+        "paragraphs": [
+          "Switch the input source to Paste two lists and paste the left (A) and right (B) lists. The comparison mode is detected automatically: one-column lists are compared by occurrence counts, while two or more columns use the first column as the key.",
+          "Results appear in four tabs: In both, Only in A, Only in B and Value differences. Numeric values show the difference (B - A) and change rate. Copy the current tab as TSV or download all results as a four-sheet XLSX."
+        ]
+      },
+      {
+        "title": "Save the right-hand file with changed cells highlighted",
+        "paragraphs": [
+          "From a file comparison, you can save the right-hand Excel (.xlsx) with only changed cells highlighted in light yellow, plus change notes and a separate removed-rows sheet. Formula cells are marked by cached value and merged cells at the top-left cell.",
+          "Potential loss of charts, pivot tables, macros and other elements is disclosed before saving. An .xlsm original is saved as a macro-free .xlsx, and reconciliation mode compares aggregates so original-cell highlight export is unavailable."
+        ]
       }
     ],
     "faq": {
@@ -2001,6 +2044,14 @@
       "new_faq_7": {
         "q": "What if there are far more changed items than expected?",
         "a": "First, check if the sheets and column header rows to be compared match, and whether the display format or spacing of dates and numbers differ. Manually compare a few rows of the original before drastically changing the tolerance."
+      },
+      "new_faq_8": {
+        "q": "Can I compare pasted lists without Excel files?",
+        "a": "Yes. One-column lists are compared by occurrence counts and two-or-more-column tables use the first column as the key, with four result tabs plus value differences and change rates. Copy the current tab as TSV or download a four-sheet XLSX."
+      },
+      "new_faq_9": {
+        "q": "What should I check before saving a highlighted Excel file?",
+        "a": "Changed cells are marked in light yellow with change notes and a separate removed-rows sheet in the saved .xlsx. Charts, pivot tables and macros may not be preserved, and an .xlsm original becomes a macro-free .xlsx. Reconciliation mode compares aggregates, so highlight export is unavailable there."
       }
     },
     "pathFaqs": {
@@ -2009,14 +2060,16 @@
         "faq_2",
         "faq_3",
         "faq_4",
-        "faq_5"
+        "faq_5",
+        "new_faq_8",
+        "new_faq_9"
       ]
     }
   },
   "excelCleaner": {
-    "intro": "Order the cleanup rules to produce a new workbook and review their effects in the processing report.",
+    "intro": "Apply 31 cleanup rules in order to tidy spaces and duplicates and format formal Hanja amounts.",
     "title": "Excel Data Cleaner Usage Guide",
-    "description": "Applies necessary cleaning rules in order to Excel data and creates a new file and processing report.",
+    "description": "Apply cleaning rules in order to Excel data and create a new file and processing report, including formal Hanja amount format (金 壹佰貳拾伍萬圓整).",
     "blocks": [
       {
         "title": "Use Cases",
@@ -2073,6 +2126,12 @@
           "Select up to 50 XLSX, XLSM, XLS, XLSB or CSV files. A recipe supports up to 100 rules and its JSON file can be up to 256 KiB. A job warns above 2 million selected cells and stops above 10 million, so select only the sheets needed. Reports include up to 100,000 rows of errors or exclusions.",
           "Choose a single XLSX workbook, CSV per sheet, or both. CSV safe mode prefixes values that could be read as formulas with an apostrophe. Check those values in the receiving system."
         ]
+      },
+      {
+        "title": "Formal Korean and Hanja amount formats",
+        "paragraphs": [
+          "When cleaning an amount column, choose the formal Korean amount format or the formal Hanja amount format (金 壹佰貳拾伍萬圓整). Pick the notation required by your official or approval document, then compare the amount cells in the result against the original."
+        ]
       }
     ],
     "faq": {
@@ -2099,6 +2158,10 @@
       "new_faq_5": {
         "q": "The number of rows in the cleaned file decreased.",
         "a": "Check the selected rules, such as delete empty rows, remove duplicates, or filters. Don't just compare the row counts of the original and the result; also look at the reasons for exclusion in the processing report."
+      },
+      "new_faq_6": {
+        "q": "Does it support formal Hanja amount notation?",
+        "a": "Yes. Alongside the formal Korean amount format, you can choose the formal Hanja amount format (金 壹佰貳拾伍萬圓整). Select the notation required by your document and check the amount cells against the original."
       }
     },
     "pathFaqs": {
@@ -2108,7 +2171,8 @@
         "faq_3",
         "faq_0",
         "new_faq_4",
-        "new_faq_5"
+        "new_faq_5",
+        "new_faq_6"
       ]
     }
   },
@@ -3746,21 +3810,21 @@
     }
   },
   "tableExtractor": {
-    "intro": "Extract tables from HWPX, HWP, DOCX and DOC documents into Excel, CSV or TSV in your browser with merged cells preserved.",
-    "title": "Table Extractor Usage Guide",
-    "description": "Extract tables from Hangul and Word documents into Excel, CSV or TSV with merged cells preserved inside your browser.",
+    "intro": "Pick tables from Hangul, Word and digital PDFs, preview and clean them, and export to Excel, CSV or TSV in your browser.",
+    "title": "Extract Tables from HWP, HWPX, PDF & Word to Excel Guide",
+    "description": "Pick the tables you want from HWP, HWPX, DOCX, DOC and digital PDF files and export to Excel, CSV or TSV. Unlike the PDF Converter (/tools/pdf-converter), this tool extracts individual tables.",
     "blocks": [
       {
         "title": "Moving document tables to Excel",
         "paragraphs": [
-          "When a report or contract contains a table, reading its structure from the document is faster than copying cells one by one. This tool reads tables from HWPX, HWP, DOCX and DOC documents and exports them as Excel (.xlsx), CSV or TSV. Files are processed inside your browser and are not sent to a server.",
-          "PDF files are not read directly on this screen. When you choose a PDF, a notice offers to send it to the PDF table and OCR Excel converter so you can continue there."
+          "When a report or contract contains a table, reading its structure from the document is faster than copying cells one by one. This tool reads tables from HWPX, HWP, DOCX, DOC and digital PDF files and exports them as Excel (.xlsx), CSV or TSV. Files are processed inside your browser and are not sent to a server.",
+          "This tool differs from the PDF Converter (/tools/pdf-converter), which converts whole PDF documents between document and Excel formats. Here you pick the individual tables inside a document, preview and clean them, and extract only what you need. Digital PDF tables can be extracted directly; for a PDF with no tables or a scanned image, you can continue with the OCR-capable PDF document converter."
         ]
       },
       {
         "title": "Table structure and merged cells",
         "paragraphs": [
-          "Each table is read with its merged cells so you can keep the original merges or unmerge them and fill values. Nested tables can stay inside the outer cell or be split into separate tables, and legacy .doc files warn that merged cells are flattened on extraction.",
+          "HWPX, HWP, DOCX and DOC tables are read with their merged-cell structure so you can keep the original merges or unmerge them and fill values. Tables extracted from digital PDFs do not include merge information and are saved with merged cells flattened. Nested tables can stay inside the outer cell or be split into separate tables, and legacy .doc files warn that merged cells are flattened on extraction.",
           "Each document can be up to 50 MiB, with up to 200 tables and 200,000 cells in total. When a limit is reached, the remaining tables are skipped and the result screen lists what was left out and why."
         ]
       },
@@ -3778,6 +3842,7 @@
           "Check the pages and headings with tables, then select Extract tables.",
           "If any tables could not be imported, read the reason such as encryption, picture tables or tables inside text boxes and inspect the original.",
           "Choose tables in the preview and export them as XLSX, CSV or TSV, or copy them to the clipboard.",
+          "If no tables were found in a PDF or it appears to be scanned, continue with the OCR-capable PDF document converter.",
           "Open the downloaded file in the spreadsheet program you actually use and check merged cells and formatting."
         ]
       }
@@ -3785,11 +3850,11 @@
     "faq": {
       "faq_0": {
         "q": "Which documents can I extract tables from?",
-        "a": "You can extract tables from HWPX, HWP, DOCX and DOC documents. PDF files are not read directly here and can be sent to the PDF table and OCR Excel converter."
+        "a": "You can extract tables from HWP, HWPX, DOCX, DOC and digital PDF files. Unlike the PDF Converter (/tools/pdf-converter), which converts whole PDF documents, this tool picks the individual tables inside a document, previews and cleans them, and exports them."
       },
       "faq_1": {
         "q": "Are merged cells preserved?",
-        "a": "Yes. You can keep the original merges or unmerge and fill values. Legacy .doc files are extracted with merged cells flattened and show a notice."
+        "a": "HWPX, HWP, DOCX and DOC keep the original merges or can be unmerged with values filled. Tables extracted from digital PDFs do not include merge information and are saved with merged cells flattened, as are legacy .doc files."
       },
       "faq_2": {
         "q": "Are files or results sent to a server?",
@@ -3798,6 +3863,14 @@
       "faq_3": {
         "q": "What happens when a document has many tables?",
         "a": "Up to 200 tables and 200,000 cells in total are processed. When a limit is exceeded, the remaining tables are skipped and the reasons are listed on the result screen."
+      },
+      "new_faq_4": {
+        "q": "How is this different from the PDF Converter?",
+        "a": "The PDF Converter (/tools/pdf-converter) converts an entire PDF document into Word, Excel, Hangul or image formats. Table Extractor picks specific tables inside a document, previews and cleans them, and exports Excel (.xlsx), CSV or TSV."
+      },
+      "new_faq_5": {
+        "q": "What if a PDF has no tables or is a scanned image?",
+        "a": "When no extractable tables are found or the PDF appears to be scanned, you can hand off the current PDF to the OCR-capable PDF document converter to convert tables and the document, then review the result."
       }
     },
     "pathFaqs": {
@@ -3805,7 +3878,9 @@
         "faq_0",
         "faq_1",
         "faq_2",
-        "faq_3"
+        "faq_3",
+        "new_faq_4",
+        "new_faq_5"
       ]
     }
   },
