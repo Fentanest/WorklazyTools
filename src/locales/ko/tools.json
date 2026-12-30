@@ -226,7 +226,7 @@
       "tagline": "HML·HWP·HWPX를 열어 편집하고 호환 사본으로 저장",
       "title": "온라인 한글(HWP·HWPX·HML) 문서 편집·변환",
       "shortTitle": "한글 편집",
-      "description": "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014) 호환 HWP·HWPX·HML로 저장하세요. PDF는 인쇄 창에서 저장합니다.",
+      "description": "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014)에서도 열리는 HWP(.hwp)로 저장하거나 HWPX·HML 형식으로도 저장하세요. PDF는 인쇄 창에서 저장합니다.",
       "eyebrow": "한글 문서",
       "highlights": [
         "HML 빠른 변환",

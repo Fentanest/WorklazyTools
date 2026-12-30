@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import initRhwp, { HwpDocument } from "@rhwp/core";
 
 const DIST_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const HWPX_SAMPLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "fixtures/document-converters/sample.hwpx");
@@ -52,6 +53,21 @@ let appOrigin;
 function assertMagic(bytes, expected, label) {
   assert.ok(bytes.length > 0, `${label} bytes must not be empty`);
   assert.deepEqual(Array.from(bytes.subarray(0, expected.length)), expected, `${label} magic mismatch`);
+}
+
+function extractDocumentText(bytes) {
+  const document = new HwpDocument(new Uint8Array(bytes));
+  try {
+    const text = [];
+    for (let section = 0; section < document.getSectionCount(); section += 1) {
+      for (let paragraph = 0; paragraph < document.getParagraphCount(section); paragraph += 1) {
+        text.push(document.getTextRange(section, paragraph, 0, document.getParagraphLength(section, paragraph)));
+      }
+    }
+    return text.join("\n");
+  } finally {
+    document.free();
+  }
 }
 
 async function startDistServer() {
@@ -101,6 +117,8 @@ async function startDistServer() {
 }
 
 before(async () => {
+  globalThis.measureTextWidth = (_font, text) => Array.from(String(text)).length * 8;
+  await initRhwp({ module_or_path: await fs.readFile(new URL("../node_modules/@rhwp/core/rhwp_bg.wasm", import.meta.url)) });
   tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-hwp-editor-hml-smoke-"));
   if (process.env.TEST_BASE_URL) {
     base = process.env.TEST_BASE_URL.replace(/\/+$/, "");
@@ -124,9 +142,9 @@ after(async () => {
   assert.equal(tempExists, false, "temporary download directory must be removed");
 });
 
-async function createPage(language) {
+async function createPage(language, viewport = { width: 1280, height: 900 }) {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 },
+    viewport,
     reducedMotion: "reduce",
     serviceWorkers: "block",
     acceptDownloads: true,
@@ -271,5 +289,121 @@ test("HML PDF quick action opens the editor and executes the Studio print path",
     } finally {
       await context.close();
     }
+  }
+});
+
+for (const [width, height] of [[360, 800], [390, 844]]) {
+  for (const language of ["ko", "en"]) {
+    test(`${language} ${width}x${height}: HML quick action card fits without horizontal overflow`, async () => {
+      const { context, page } = await createPage(language, { width, height });
+      try {
+        await page.locator('[data-tool-page="hwp-editor"] input[type=file]').first().setInputFiles({
+          name: `mobile-${language}.hml`,
+          mimeType: "application/xml",
+          buffer: HML_BUFFER,
+        });
+        const card = page.getByTestId("hml-quick-actions-card");
+        await card.waitFor({ state: "visible" });
+        const metrics = await page.evaluate(() => {
+          const cardElement = document.querySelector('[data-testid="hml-quick-actions-card"]');
+          const cardRect = cardElement.getBoundingClientRect();
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            cardRight: cardRect.right,
+            buttons: Array.from(cardElement.querySelectorAll("button")).map(button => ({
+              testId: button.getAttribute("data-testid"),
+              right: button.getBoundingClientRect().right,
+            })),
+          };
+        });
+        assert.ok(metrics.scrollWidth <= metrics.innerWidth, `${language} ${width}px page overflows: ${metrics.scrollWidth} > ${metrics.innerWidth}`);
+        assert.deepEqual(metrics.buttons.map(button => button.testId), [
+          "hml-quick-save-hwp",
+          "hml-quick-save-hwpx",
+          "hml-quick-save-pdf",
+          "hml-quick-open-editor",
+        ]);
+        for (const button of metrics.buttons) {
+          assert.ok(button.right <= metrics.cardRight + 1, `${language} ${width}px ${button.testId} overflows the card`);
+        }
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+test("Studio edits survive returning to the tool screen and card HWP/HWPX saves and re-entry", async () => {
+  const { context, page } = await createPage("ko");
+  try {
+    await page.locator('[data-tool-page="hwp-editor"] input[type=file]').first().setInputFiles({
+      name: "edited.hml",
+      mimeType: "application/xml",
+      buffer: HML_BUFFER,
+    });
+    const card = page.getByTestId("hml-quick-actions-card");
+    await card.waitFor({ state: "visible" });
+    await page.getByTestId("hml-quick-open-editor").click();
+    await page.getByTestId("hwp-focus-toolbar").waitFor({ state: "visible" });
+    const studio = page.frameLocator('[data-testid="hwp-editor-shell"] iframe');
+    await studio.locator(".document-page-canvas").first().waitFor();
+    await studio.locator(".document-page-canvas").first().click({ position: { x: 130, y: 130 } });
+    await page.keyboard.type("EDITEDXYZ", { delay: 10 });
+    await page.getByTestId("hwp-focus-toolbar").getByRole("button", { name: "도구 화면", exact: true }).click();
+    await card.waitFor({ state: "visible" });
+
+    const hwpBytes = await saveDownload(
+      page,
+      () => page.getByTestId("hml-quick-save-hwp").click(),
+      "edited-compat.hwp",
+    );
+    assertMagic(hwpBytes, CFB_MAGIC, "HWP");
+    assert.ok(extractDocumentText(hwpBytes).includes("EDITEDXYZ"), "card HWP save must keep the Studio edit");
+
+    const hwpxBytes = await saveDownload(
+      page,
+      () => page.getByTestId("hml-quick-save-hwpx").click(),
+      "edited-compat.hwpx",
+    );
+    assertMagic(hwpxBytes, ZIP_MAGIC, "HWPX");
+    assert.ok(extractDocumentText(hwpxBytes).includes("EDITEDXYZ"), "card HWPX save must keep the Studio edit");
+
+    await page.getByTestId("hml-quick-open-editor").click();
+    await page.getByTestId("hwp-focus-toolbar").waitFor({ state: "visible" });
+    await studio.locator(".document-page-canvas").first().waitFor();
+    const editorBytes = await saveDownload(
+      page,
+      () => page.getByTestId("hwp-save").click(),
+      "edited-편집.hwp",
+    );
+    assertMagic(editorBytes, CFB_MAGIC, "editor HWP");
+    assert.ok(extractDocumentText(editorBytes).includes("EDITEDXYZ"), "re-entering the editor must keep the Studio edit");
+  } finally {
+    await context.close();
+  }
+});
+
+test("KO to EN switch immediately localizes the broken HML card error", async () => {
+  const { context, page } = await createPage("ko");
+  try {
+    await page.locator('[data-tool-page="hwp-editor"] input[type=file]').first().setInputFiles({
+      name: "broken.hml",
+      mimeType: "application/xml",
+      buffer: Buffer.from('<?xml version="1.0"?><HWPML><BROKEN', "utf8"),
+    });
+    await page.getByTestId("hml-quick-actions-card").waitFor({ state: "visible" });
+    await page.getByTestId("hml-quick-save-hwp").click();
+    const error = page.getByTestId("hml-quick-error");
+    await error.waitFor({ state: "visible" });
+    assert.match(await error.innerText(), /HML 문서를 읽지 못했습니다/);
+    await page.locator('select[data-ui-component="language-switcher"]:visible').first().selectOption("en");
+    await page.waitForURL(/\/en\//);
+    await page.waitForFunction(() => document.querySelector('[data-testid="hml-quick-error"]')?.textContent?.includes("Could not read the HML document"));
+    const englishError = await page.getByTestId("hml-quick-error").innerText();
+    assert.match(englishError, /^Could not read the HML document\./);
+    assert.doesNotMatch(englishError, /[가-힣]/u);
+  } finally {
+    await context.close();
   }
 });

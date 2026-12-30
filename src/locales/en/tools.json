@@ -226,7 +226,7 @@
       "tagline": "Open, edit and convert HWP, HWPX and HML files",
       "title": "Online HWP, HWPX & HML Document Editor",
       "shortTitle": "HWP Editor",
-      "description": "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, and save older Hangul (2010/2014) compatible HWP, HWPX or HML files. PDFs are saved through the print dialog.",
+      "description": "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, save HWP (.hwp) files that open in older Hangul (2010/2014), and also save as HWPX or HML. PDFs are saved through the print dialog.",
       "eyebrow": "HANGUL DOCUMENTS",
       "highlights": [
         "Quick HML conversion",

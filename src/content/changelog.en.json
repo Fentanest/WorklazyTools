@@ -4,7 +4,7 @@
       "date": "2026-12-30",
       "category": "feature",
       "title": "Quick conversion card for HML files and tool copy cleanup",
-      "summary": "Added a quick action card that lets you save an uploaded HML file in an HWP or HWPX format compatible with older Hangul versions, open it for editing, or save it as PDF through the print dialog. Updated Hangul, time zone, Excel and PDF tool descriptions to match the shipped features.",
+      "summary": "Added a quick action card that lets you save an uploaded HML file as HWP (.hwp) compatible with older Hangul (2010/2014), save as HWPX, open it for editing, or save it as PDF through the print dialog. Updated Hangul, time zone, Excel and PDF tool descriptions to match the shipped features.",
       "toolPath": "/tools/hwp-editor"
     },
     {

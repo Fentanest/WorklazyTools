@@ -4841,7 +4841,7 @@
   },
   "hwpEditor": {
     "title": "Open, edit & convert HWP, HWPX & HML documents",
-    "description": "Open and edit HWP, HWPX and HML documents, or save them in another format. HML files offer HWP and HWPX saving for older Hancom Office Hangul and PDF saving through the print dialog.",
+    "description": "Open and edit HWP, HWPX and HML documents, or save them in another format. HML files offer saving as HWP (.hwp) for older Hancom Office Hangul (2010/2014), saving as HWPX, and PDF saving through the print dialog.",
     "missingContainer": "The editor display area could not be found.",
     "preparing": "Preparing the official rhwp editor…",
     "closed": "The editor was closed.",

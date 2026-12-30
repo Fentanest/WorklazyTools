@@ -286,8 +286,8 @@ export const seoByPath: Record<string, SeoDefinition> = {
   },
   "/tools/hwp-editor": {
     title: "한글(HWP·HWPX·HML) 파일 열기·편집·변환 - 설치 없이 | Worklazy Tools",
-    description: "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014) 호환 HWP·HWPX·HML로 저장합니다. PDF는 인쇄 창에서 저장합니다.",
-    application: { name: "한글 편집", featureList: ["HWP·HWPX·HML 문서 열기·편집", "HML 빠른 변환: HWP 검증 저장·HWPX 보조 저장", "구버전 한글(2010·2014) 호환 저장", "인쇄 창으로 PDF 저장", "본문과 글자 서식 편집", "표·그림·도형·수식 편집", "HWP 재열기 검증"] },
+    description: "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014)에서도 열리는 HWP(.hwp)로 저장하거나 HWPX·HML 형식으로도 저장합니다. PDF는 인쇄 창에서 저장합니다.",
+    application: { name: "한글 편집", featureList: ["HWP·HWPX·HML 문서 열기·편집", "HML 빠른 변환: HWP 검증 저장·HWPX 저장", "구버전 한글(2010·2014) 호환 HWP 저장", "인쇄 창으로 PDF 저장", "본문과 글자 서식 편집", "표·그림·도형·수식 편집", "HWP 재열기 검증"] },
   },
   "/tools/office-editor": {
     title: "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
@@ -488,8 +488,8 @@ seoByPath["/tools/document-compressor"] = {
 };
 englishPageSeo["/tools/hwp-editor"] = {
   title: "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools",
-  description: "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, and save older Hangul (2010/2014) compatible HWP, HWPX or HML files. PDFs are saved through the browser print dialog.",
-  application: { name: "Hangul Editor", featureList: ["Open and edit HWP, HWPX and HML documents", "Quick HML actions: verified HWP save and HWPX companion save", "Older Hangul (2010/2014) compatible saving", "Save PDF through the print dialog", "Body, formatting, table and object editing", "HWP reopen verification"] },
+  description: "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, save HWP (.hwp) files that open in older Hangul (2010/2014), and also save as HWPX or HML. PDFs are saved through the browser print dialog.",
+  application: { name: "Hangul Editor", featureList: ["Open and edit HWP, HWPX and HML documents", "Quick HML actions: verified HWP save and HWPX save", "Older Hangul (2010/2014) compatible HWP saving", "Save PDF through the print dialog", "Body, formatting, table and object editing", "HWP reopen verification"] },
 };
 englishPageSeo["/tools/pdf-editor"] = {
   title: "PDF Page Editor - Reorder, Merge, Split & Number Pages | Worklazy Tools",
