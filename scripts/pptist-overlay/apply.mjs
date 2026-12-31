@@ -237,6 +237,33 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
     "const videoSrc = ref('')\nconst audioSrc = ref('')",
   );
 
+  const prosemirrorEditor = path.join(workspaceDir, "src/views/components/element/ProsemirrorEditor.vue");
+  await replaceOnce(
+    prosemirrorEditor,
+    "const handleInput = debounce(function(isHanldeHistory = false) {\n  if (props.value.replace(/ style=\\\"\\\"/g, '') === editorView.dom.innerHTML.replace(/ style=\\\"\\\"/g, '')) return\n  emit('update', {\n    value: editorView.dom.innerHTML,\n    ignore: isHanldeHistory,\n  })\n}, 300, { trailing: true })",
+    "const handleInput = debounce(function(isHanldeHistory = false) {\n  if (!editorView) return\n  if (props.value.replace(/ style=\\\"\\\"/g, '') === editorView.dom.innerHTML.replace(/ style=\\\"\\\"/g, '')) return\n  emit('update', {\n    value: editorView.dom.innerHTML,\n    ignore: isHanldeHistory,\n  })\n}, 300, { trailing: true })\n\nconst notifyLiveInput = () => {\n  if (!editorView) return\n  if (props.value.replace(/ style=\\\"\\\"/g, '') !== editorView.dom.innerHTML.replace(/ style=\\\"\\\"/g, '')) {\n    window.dispatchEvent(new CustomEvent('worklazy-pptist-live-input'))\n  }\n}\n\nconst flushPending = () => {\n  handleInput.flush()\n  if (editorView && props.value.replace(/ style=\\\"\\\"/g, '') !== editorView.dom.innerHTML.replace(/ style=\\\"\\\"/g, '')) {\n    emit('update', {\n      value: editorView.dom.innerHTML,\n      ignore: false,\n    })\n  }\n}",
+  );
+  await replaceOnce(
+    prosemirrorEditor,
+    "const handleBlur = () => {\n  mainStore.setDisableHotkeysState(false)\n  emit('blur')\n}",
+    "const handleBlur = () => {\n  mainStore.setDisableHotkeysState(false)\n  flushPending()\n  emit('blur')\n}",
+  );
+  await replaceOnce(
+    prosemirrorEditor,
+    "  handleInput(isHanldeHistory)\n  handleClick()",
+    "  handleInput(isHanldeHistory)\n  queueMicrotask(notifyLiveInput)\n  handleClick()",
+  );
+  await replaceOnce(
+    prosemirrorEditor,
+    "  editorView.focus()\n  handleInput()\n  handleClick()",
+    "  editorView.focus()\n  handleInput()\n  notifyLiveInput()\n  handleClick()",
+  );
+  await replaceOnce(
+    prosemirrorEditor,
+    "onMounted(() => {\n  editorView = initProsemirrorEditor((editorViewRef.value as Element), textContent.value, {\n    handleDOMEvents: {\n      focus: handleFocus,\n      blur: handleBlur,\n      keydown: handleKeydown,\n      click: handleClick,\n      mouseup: handleMouseup,\n    },\n    editable: () => props.editable,\n  }, { paragraphFontsize: props.paragraphFontsize })\n  if (props.autoFocus) editorView.focus()\n})\nonUnmounted(() => {\n  editorView && editorView.destroy()\n})",
+    "onMounted(() => {\n  ;((window as any).__WORKLAZY_PPTIST_FLUSHERS__ ??= new Set()).add(flushPending)\n  editorView = initProsemirrorEditor((editorViewRef.value as Element), textContent.value, {\n    handleDOMEvents: {\n      focus: handleFocus,\n      blur: handleBlur,\n      keydown: handleKeydown,\n      input: () => {\n        handleInput(false)\n        notifyLiveInput()\n      },\n      click: handleClick,\n      mouseup: handleMouseup,\n    },\n    editable: () => props.editable,\n  }, { paragraphFontsize: props.paragraphFontsize })\n  if (props.autoFocus) editorView.focus()\n})\nonUnmounted(() => {\n  ;(window as any).__WORKLAZY_PPTIST_FLUSHERS__?.delete(flushPending)\n  handleInput.cancel()\n  editorView && editorView.destroy()\n})",
+  );
+
   const remarkEditor = path.join(workspaceDir, "src/views/Editor/Remark/Editor.vue");
   await replaceOnce(
     remarkEditor,
@@ -245,13 +272,23 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
   );
   await replaceOnce(
     remarkEditor,
-    "    placeholder: '点击输入演讲者备注',",
-    "    placeholder: getLanguage() === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력',",
+    "const handleInput = debounce(function() {\n  emit('update', editorView.dom.innerHTML)\n}, 300, { trailing: true })\n\nconst handleFocus = () => {\n  mainStore.setDisableHotkeysState(true)\n}\n\nconst handleBlur = () => {\n  mainStore.setDisableHotkeysState(false)\n}",
+    "const handleInput = debounce(function() {\n  if (!editorView) return\n  emit('update', editorView.dom.innerHTML)\n}, 300, { trailing: true })\n\nconst notifyLiveInput = () => {\n  if (editorView && props.value !== editorView.dom.innerHTML) {\n    window.dispatchEvent(new CustomEvent('worklazy-pptist-live-input'))\n  }\n}\n\nconst flushPending = () => {\n  handleInput.flush()\n  if (editorView && props.value !== editorView.dom.innerHTML) {\n    emit('update', editorView.dom.innerHTML)\n  }\n}\n\nconst handleFocus = () => {\n  mainStore.setDisableHotkeysState(true)\n}\n\nconst handleBlur = () => {\n  mainStore.setDisableHotkeysState(false)\n  flushPending()\n}",
+  );
+  await replaceOnce(
+    remarkEditor,
+    "  editorView.focus()\n  handleInput()\n  attr.value = getTextAttrs(editorView)",
+    "  editorView.focus()\n  handleInput()\n  notifyLiveInput()\n  attr.value = getTextAttrs(editorView)",
+  );
+  await replaceOnce(
+    remarkEditor,
+    "onMounted(() => {\n  editorView = initProsemirrorEditor((editorViewRef.value as Element), props.value, {\n    handleDOMEvents: {\n      focus: handleFocus,\n      blur: handleBlur,\n      mouseup: handleMouseup,\n      mousedown: () => {\n        window.getSelection()?.removeAllRanges()\n        hideMenuInstance()\n      },\n      keydown: hideMenuInstance,\n      input: handleInput,\n    },\n  }, {\n    placeholder: '点击输入演讲者备注',\n  })",
+    "onMounted(() => {\n  ;((window as any).__WORKLAZY_PPTIST_FLUSHERS__ ??= new Set()).add(flushPending)\n  editorView = initProsemirrorEditor((editorViewRef.value as Element), props.value, {\n    handleDOMEvents: {\n      focus: handleFocus,\n      blur: handleBlur,\n      mouseup: handleMouseup,\n      mousedown: () => {\n        window.getSelection()?.removeAllRanges()\n        hideMenuInstance()\n      },\n      keydown: () => {\n        hideMenuInstance()\n        handleInput()\n        queueMicrotask(notifyLiveInput)\n      },\n      input: () => {\n        handleInput()\n        notifyLiveInput()\n      },\n    },\n  }, {\n    placeholder: getLanguage() === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력',\n  })",
   );
   await replaceOnce(
     remarkEditor,
     "onUnmounted(() => {\n  editorView && editorView.destroy()\n})",
-    "const offRemarkLang = onLanguageChange((nextLang) => {\n  const text = nextLang === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력'\n  editorViewRef.value?.querySelectorAll('[data-placeholder]').forEach((el) => el.setAttribute('data-placeholder', text))\n})\nonUnmounted(() => {\n  offRemarkLang()\n  editorView && editorView.destroy()\n})",
+    "const offRemarkLang = onLanguageChange((nextLang) => {\n  const text = nextLang === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력'\n  editorViewRef.value?.querySelectorAll('[data-placeholder]').forEach((el) => el.setAttribute('data-placeholder', text))\n})\nonUnmounted(() => {\n  ;(window as any).__WORKLAZY_PPTIST_FLUSHERS__?.delete(flushPending)\n  handleInput.cancel()\n  offRemarkLang()\n  editorView && editorView.destroy()\n})",
   );
 
   const variableScss = path.join(workspaceDir, "src/assets/styles/variable.scss");

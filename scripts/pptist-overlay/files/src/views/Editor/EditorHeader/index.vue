@@ -46,6 +46,7 @@
           class="title-input"
           ref="titleInputRef"
           v-model:value="titleValue"
+          @update:value="handleInputTitle"
           @blur="handleUpdateTitle()"
           v-if="editingTitle"
         ></Input>
@@ -149,6 +150,11 @@ const startEditTitle = () => {
   titleValue.value = title.value
   editingTitle.value = true
   nextTick(() => titleInputRef.value?.focus())
+}
+
+const handleInputTitle = (val: string) => {
+  slidesStore.setTitle(val)
+  window.dispatchEvent(new CustomEvent('worklazy-pptist-live-input'))
 }
 
 const handleUpdateTitle = () => {

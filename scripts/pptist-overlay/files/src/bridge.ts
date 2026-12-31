@@ -128,6 +128,8 @@ export function setupBridge(options: {
   let suppressDirty = true
   let hasUserInteracted = false
   let isDirty = false
+  let changeSeq = 0
+  let exportedSeq = 0
   let settleGeneration = 0
   let hasExplicitFile = false
   let currentFileName = defaultFileName()
@@ -137,7 +139,18 @@ export function setupBridge(options: {
     suppressDirty = true
     hasUserInteracted = false
     isDirty = false
+    changeSeq = 0
+    exportedSeq = 0
     return settleGeneration
+  }
+
+  const markDirtyNow = () => {
+    if (suppressDirty) return
+    changeSeq += 1
+    if (!isDirty) {
+      isDirty = true
+      sendEvent({ type: 'worklazy:dirty-change', dirty: true })
+    }
   }
 
   const settleAfterMount = async (generation: number) => {
@@ -168,6 +181,11 @@ export function setupBridge(options: {
     for (const eventName of ['pointerdown', 'keydown', 'paste', 'drop', 'input'] as const) {
       window.addEventListener(eventName, markInteracted, true)
     }
+    window.addEventListener('worklazy-pptist-live-input', () => {
+      if (suppressDirty) return
+      hasUserInteracted = true
+      markDirtyNow()
+    })
   }
 
   onLanguageChange((nextLang) => {
@@ -182,35 +200,39 @@ export function setupBridge(options: {
   watch(
     () => slidesStore.slides,
     () => {
-      if (suppressDirty || !hasUserInteracted || isDirty) return
-      isDirty = true
-      sendEvent({ type: 'worklazy:dirty-change', dirty: true })
+      if (suppressDirty || !hasUserInteracted) return
+      markDirtyNow()
     },
     { deep: true },
   )
 
-  const commitActiveInput = async () => {
-    if (typeof document === 'undefined') return
-    const active = document.activeElement
-    if (!(active instanceof HTMLElement) || active === document.body) return
-    if (active.matches('input, textarea, [contenteditable="true"]') || active.isContentEditable) {
-      const target = active.matches('input, textarea, [contenteditable="true"]')
-        ? active
-        : active.closest<HTMLElement>('[contenteditable="true"]') ?? active
-      target.blur()
-      await nextTick()
+  const flushPendingInputs = async () => {
+    if (typeof window !== 'undefined') {
+      const flushers = (window as any).__WORKLAZY_PPTIST_FLUSHERS__ as Set<() => void> | undefined
+      if (flushers) {
+        for (const flush of [...flushers]) {
+          flush()
+        }
+      }
     }
+    await nextTick()
   }
 
   handlers.add(async (message: any, respond) => {
     if (message.type === 'worklazy:flush-state') {
-      await commitActiveInput()
+      await flushPendingInputs()
       respond({ type: 'worklazy:state-flushed', requestId: message.requestId, ok: true, dirty: isDirty })
       return
     }
 
     if (message.type === 'worklazy:mark-saved') {
-      isDirty = false
+      if (changeSeq === exportedSeq) {
+        isDirty = false
+      }
+      else {
+        isDirty = true
+        sendEvent({ type: 'worklazy:dirty-change', dirty: true })
+      }
       if (message.requestId) {
         respond({ type: 'worklazy:saved-marked', requestId: message.requestId, ok: true })
       }
@@ -276,7 +298,8 @@ export function setupBridge(options: {
 
     if (message.type === 'worklazy:export-request') {
       try {
-        await commitActiveInput()
+        await flushPendingInputs()
+        exportedSeq = changeSeq
         const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
           exportPPTX(slidesStore.slides, false, false, {
             onBytes: (data: ArrayBuffer | null, error?: string) => {

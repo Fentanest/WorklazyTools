@@ -2503,6 +2503,8 @@ function App() {
   const fileNameRef = useRef(defaultFileNameFor(initialLanguage));
   const hasExplicitFileRef = useRef(false);
   const dirtyRef = useRef(false);
+  const changeSeqRef = useRef(0);
+  const lastExportedSeqRef = useRef(0);
   const loadingRef = useRef(true);
   const pendingLoadRef = useRef(null);
   const readyRef = useRef(false);
@@ -2549,6 +2551,8 @@ function App() {
       });
       return;
     }
+    changeSeqRef.current = 0;
+    lastExportedSeqRef.current = 0;
     dirtyRef.current = false;
     pending.reply({ type: "worklazy:loaded", requestId: pending.requestId, fileName: pending.fileName, ok: true });
   }, []);
@@ -2571,7 +2575,12 @@ function App() {
         return;
       }
       if (message.type === "worklazy:mark-saved") {
-        dirtyRef.current = false;
+        if (changeSeqRef.current === lastExportedSeqRef.current) {
+          dirtyRef.current = false;
+        } else {
+          dirtyRef.current = true;
+          sendEvent({ type: "worklazy:dirty-change", dirty: true });
+        }
         if (message.requestId) {
           respond({ type: "worklazy:saved-marked", requestId: message.requestId, ok: true });
         }
@@ -2587,6 +2596,8 @@ function App() {
           hasExplicitFileRef.current = true;
           fileNameRef.current = nextFileName;
           setFileName(nextFileName);
+          changeSeqRef.current = 0;
+          lastExportedSeqRef.current = 0;
           dirtyRef.current = false;
           loadingRef.current = true;
           pendingLoadRef.current = { requestId: message.requestId, fileName: nextFileName, reply: respond };
@@ -2603,6 +2614,8 @@ function App() {
           hasExplicitFileRef.current = Boolean(message.fileName);
           fileNameRef.current = nextFileName;
           setFileName(nextFileName);
+          changeSeqRef.current = 0;
+          lastExportedSeqRef.current = 0;
           dirtyRef.current = false;
           loadingRef.current = true;
           pendingLoadRef.current = { requestId: message.requestId, fileName: nextFileName, reply: respond };
@@ -2617,39 +2630,12 @@ function App() {
         return;
       }
       if (message.type === "worklazy:flush-state") {
-        if (typeof document !== "undefined") {
-          const active = document.activeElement;
-          if (
-            active instanceof HTMLElement &&
-            active !== document.body &&
-            (active.matches('input, textarea, select, [contenteditable="true"]') || active.isContentEditable)
-          ) {
-            const target = active.matches('input, textarea, select, [contenteditable="true"]')
-              ? active
-              : active.closest('[contenteditable="true"]') ?? active;
-            target.blur();
-            await Promise.resolve();
-          }
-        }
         respond({ type: "worklazy:state-flushed", requestId: message.requestId, ok: true, dirty: dirtyRef.current });
         return;
       }
       if (message.type === "worklazy:export-request") {
         try {
-          if (typeof document !== "undefined") {
-            const active = document.activeElement;
-            if (
-              active instanceof HTMLElement &&
-              active !== document.body &&
-              (active.matches('input, textarea, select, [contenteditable="true"]') || active.isContentEditable)
-            ) {
-              const target = active.matches('input, textarea, select, [contenteditable="true"]')
-                ? active
-                : active.closest('[contenteditable="true"]') ?? active;
-              target.blur();
-              await Promise.resolve();
-            }
-          }
+          lastExportedSeqRef.current = changeSeqRef.current;
           const saved = editorRef.current?.save ? await editorRef.current.save() : null;
           if (!(saved instanceof ArrayBuffer)) {
             throw new Error(languageRef.current === "en" ? "The editor is not ready." : "편집기가 준비되지 않았습니다.");
@@ -2695,6 +2681,7 @@ function App() {
         menu={{ reportIssue: false }}
         onChange={(change) => {
           if (!change || change.source || loadingRef.current) return;
+          changeSeqRef.current += 1;
           if (!dirtyRef.current) {
             dirtyRef.current = true;
             sendEvent({ type: "worklazy:dirty-change", dirty: true });
@@ -3045,7 +3032,11 @@ function syncModelQueue(activeModel) {
     if (state.rev < state.savedRev) {
       state.diverged = true;
     }
+    if (state.lastExported && state.rev < state.lastExported.rev) {
+      state.lastExported.branchedAfterExport = true;
+    }
     state.rev += count;
+    state.seq += 1;
     return true;
   }
   return false;
@@ -3062,8 +3053,19 @@ function attachModelRevisionTracker(targetModel, onRevisionChanged) {
   if (!targetModel) return targetModel;
   if (modelRevisionMap.has(targetModel)) return targetModel;
   targetModel.flushSendQueue?.();
-  const state = { rev: 0, savedRev: 0, diverged: false };
+  const state = { rev: 0, savedRev: 0, seq: 0, diverged: false, lastExported: null };
   modelRevisionMap.set(targetModel, state);
+
+  const origSetUserInput = targetModel.setUserInput;
+  if (typeof origSetUserInput === "function") {
+    targetModel.setUserInput = function wrappedSetUserInput(sheet, row, column, value) {
+      if (typeof targetModel.getCellContent === "function") {
+        const existing = targetModel.getCellContent(sheet, row, column);
+        if (existing === String(value ?? "")) return;
+      }
+      return origSetUserInput.call(this, sheet, row, column, value);
+    };
+  }
 
   const origUndo = targetModel.undo;
   if (typeof origUndo === "function") {
@@ -3073,6 +3075,7 @@ function attachModelRevisionTracker(targetModel, onRevisionChanged) {
       const count = readQueuedDiffCount(targetModel.flushSendQueue?.());
       if (count > 0) {
         state.rev -= count;
+        state.seq += 1;
         onRevisionChanged?.(targetModel);
       }
       return result;
@@ -3087,6 +3090,7 @@ function attachModelRevisionTracker(targetModel, onRevisionChanged) {
       const count = readQueuedDiffCount(targetModel.flushSendQueue?.());
       if (count > 0) {
         state.rev += count;
+        state.seq += 1;
         onRevisionChanged?.(targetModel);
       }
       return result;
@@ -3129,6 +3133,7 @@ function App() {
   const hasExplicitFileRef = useRef(false);
   const dirtyRef = useRef(false);
   const uncommittedInputDirtyRef = useRef(false);
+  const lastExportedStateRef = useRef(null);
   const readyRef = useRef(false);
   const hostRef = useRef(null);
   const lastSaveRequestAtRef = useRef(0);
@@ -3207,6 +3212,7 @@ function App() {
           : editorBefore.value || editorBefore.parentElement?.firstElementChild?.textContent || ""
         : null;
 
+      let didBlurEditor = false;
       const activeEl = document.activeElement;
       if (
         activeEl instanceof HTMLElement &&
@@ -3214,10 +3220,12 @@ function App() {
         activeEl.matches('textarea, input, [contenteditable="true"]')
       ) {
         activeEl.blur();
+        didBlurEditor = true;
       }
       const openEditor = readActiveEditorTextarea();
       if (openEditor && openEditor !== activeEl) {
         openEditor.blur();
+        didBlurEditor = true;
       }
       if (
         activeModel &&
@@ -3230,6 +3238,15 @@ function App() {
         editorBefore.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }),
         );
+      }
+      if (
+        didBlurEditor &&
+        (!document.activeElement || document.activeElement === document.body)
+      ) {
+        const workbookContainer = hostRef.current?.querySelector(".ic-workbook-container");
+        if (workbookContainer instanceof HTMLElement) {
+          workbookContainer.focus({ preventScroll: true });
+        }
       }
     }
     uncommittedInputDirtyRef.current = false;
@@ -3396,17 +3413,28 @@ function App() {
         return;
       }
       if (message.type === "worklazy:mark-saved") {
-        commitActiveSheetInput();
         const activeModel = modelRef.current;
         if (activeModel) {
           syncModelQueue(activeModel);
+          evaluateUncommittedDirty(activeModel);
           const state = modelRevisionMap.get(activeModel);
+          const exported = lastExportedStateRef.current;
           if (state) {
-            state.savedRev = state.rev;
-            state.diverged = false;
+            if (exported && exported.model === activeModel) {
+              state.savedRev = exported.rev;
+              state.diverged =
+                Boolean(exported.branchedAfterExport) ||
+                (state.seq !== exported.seq && state.rev === exported.rev);
+            } else {
+              state.savedRev = state.rev;
+              state.diverged = false;
+            }
           }
-          uncommittedInputDirtyRef.current = false;
-          dirtyRef.current = false;
+          const nextDirty = uncommittedInputDirtyRef.current || isModelDirty(activeModel);
+          dirtyRef.current = nextDirty;
+          if (nextDirty) {
+            sendEvent({ type: "worklazy:dirty-change", dirty: true });
+          }
         }
         if (message.requestId) {
           respond({ type: "worklazy:saved-marked", requestId: message.requestId, ok: true });
@@ -3449,6 +3477,7 @@ function App() {
           fileNameRef.current = nextFileName;
           setFileName(nextFileName);
           modelRef.current = nextModel;
+          lastExportedStateRef.current = null;
           uncommittedInputDirtyRef.current = false;
           dirtyRef.current = false;
           setModel(nextModel);
@@ -3480,6 +3509,7 @@ function App() {
           fileNameRef.current = nextFileName;
           setFileName(nextFileName);
           modelRef.current = nextModel;
+          lastExportedStateRef.current = null;
           uncommittedInputDirtyRef.current = false;
           dirtyRef.current = false;
           setModel(nextModel);
@@ -3502,6 +3532,19 @@ function App() {
             throw new Error(
               languageRef.current === "en" ? "The editor is not ready." : "편집기가 준비되지 않았습니다.",
             );
+          }
+          syncModelQueue(activeModel);
+          const state = modelRevisionMap.get(activeModel);
+          if (state) {
+            const snapshot = {
+              model: activeModel,
+              rev: state.rev,
+              seq: state.seq,
+              diverged: state.diverged,
+              branchedAfterExport: false,
+            };
+            lastExportedStateRef.current = snapshot;
+            state.lastExported = snapshot;
           }
           const output = activeModel.toXlsx();
           const bytes = normalizeBytes(output);

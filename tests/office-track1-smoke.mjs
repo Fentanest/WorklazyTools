@@ -275,6 +275,19 @@ async function extractZipXmlText(bytes, { includeNestedOoxml = false, excludeThe
   return xmlText;
 }
 
+async function extractPptxSlidePlainText(bytes) {
+  const zip = await JSZip.loadAsync(bytes);
+  let text = "";
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir) continue;
+    if (/^ppt\/slides\/slide\d+\.xml$/i.test(name)) {
+      const xml = await entry.async("string");
+      text += `\n${xml.replace(/<[^>]+>/g, "")}`;
+    }
+  }
+  return text;
+}
+
 async function readStorage(page) {
   return page.evaluate(async () => {
     const localStorageKeys = [];
@@ -956,6 +969,26 @@ async function runSmoke() {
         const afterArrowsLabel = await session.page.locator('[data-testid="office-toolbar-document"]').textContent();
         assert.ok(!afterArrowsLabel.includes("저장하지 않은 변경 있음"), `arrow keys alone must not mark sheet dirty: ${afterArrowsLabel}`);
 
+        for (let step = 0; step < 6; step += 1) {
+          const formulaText = ((await frame.locator(".ic-formula-bar-editor-wrapper").first().textContent()) || "").trim();
+          if (formulaText.length > 0) break;
+          await session.page.keyboard.press(step % 2 === 0 ? "ArrowUp" : "ArrowLeft");
+        }
+        await session.page.keyboard.press("F2");
+        const openCellTextarea = frame
+          .locator(".sheet-host .ic-editor-container:not(.ic-editor-container--hidden) textarea")
+          .first();
+        await openCellTextarea.waitFor({ state: "visible", timeout: 5_000 });
+        const existingCellText = await openCellTextarea.inputValue();
+        assert.ok(existingCellText.length > 0, "F2 must open cell editor on a populated cell");
+        await session.page.keyboard.press("Enter");
+        await session.page.waitForTimeout(250);
+        const afterNoChangeEnterLabel = await session.page.locator('[data-testid="office-toolbar-document"]').textContent();
+        assert.ok(
+          !afterNoChangeEnterLabel.includes("저장하지 않은 변경 있음"),
+          `opening populated cell (${existingCellText}) with F2 and pressing Enter without change must not mark sheet dirty: ${afterNoChangeEnterLabel}`,
+        );
+
         // Mouse-only toolbar Bold click must mark dirty and arm unsaved guard.
         await frame.locator('[aria-label="굵게"]').first().click();
         await session.page.waitForFunction(
@@ -1169,6 +1202,46 @@ async function runSmoke() {
         assert.ok(
           fbSavedXml2.includes("typedFormulaBarNoEnter") && fbSavedXml2.includes("typedFormulaBarDirectSwitchNoEnter"),
           "formula bar typing without Enter must flush into export on immediate precision switch",
+        );
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        frame = await frameFor(session.page);
+        await frame.locator(".sheet-host").first().click({ position: { x: 180, y: 240 } });
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowDown");
+        const sheetCtrlSDl1 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.keyboard.type("AAA", { delay: 5 });
+        await session.page.keyboard.press("Control+s");
+        const sheetCtrlSBytes1 = await readDownload(await sheetCtrlSDl1);
+        const sheetCtrlSXml1 = (await extractZipXmlText(sheetCtrlSBytes1)).replace(/<[^>]+>/g, "");
+        assert.ok(sheetCtrlSXml1.includes("AAA"), "1st Ctrl+S XLSX export without Enter must include 'AAA'");
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        await session.page.keyboard.type("BBB", { delay: 10 });
+        await session.page.keyboard.press("Enter");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        const sheetCtrlSDl2 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const sheetCtrlSBytes2 = await readDownload(await sheetCtrlSDl2);
+        const sheetCtrlSXml2 = (await extractZipXmlText(sheetCtrlSBytes2)).replace(/<[^>]+>/g, "");
+        assert.ok(sheetCtrlSXml2.includes("BBB"), "2nd Ctrl+S XLSX export after typing 'BBB' without mouse re-click must include 'BBB'");
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
         );
 
         assertCleanEnvironment(session, "sheet uncommitted typing", { allowZetaOffice: true });
@@ -1570,22 +1643,48 @@ async function runSmoke() {
           await reviewTrigger.click();
           await session.page.waitForTimeout(150);
 
-          // Type edit in docx and press Ctrl+S inside iframe -> must trigger host download
           const editable = frame.locator('[contenteditable="true"]').first();
           await editable.click({ position: { x: 180, y: 180 } });
           await session.page.keyboard.press("Control+End");
           await session.page.keyboard.press("Enter");
-          const shortcutMarker = "단축키저장검증_2026";
-          await session.page.keyboard.insertText(shortcutMarker);
 
-          const ctrlSDownloadPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          const ctrlSDownload1Promise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.type("AAA");
           await session.page.keyboard.press("Control+s");
-          const ctrlSBytes = await readDownload(await ctrlSDownloadPromise);
-          const ctrlSXml = await extractZipXmlText(ctrlSBytes);
-          assert.ok(ctrlSXml.replace(/<[^>]+>/g, "").includes(shortcutMarker), "Ctrl+S inside docx iframe must download edited DOCX");
+          const ctrlSBytes1 = await readDownload(await ctrlSDownload1Promise);
+          const ctrlSXml1 = (await extractZipXmlText(ctrlSBytes1)).replace(/<[^>]+>/g, "");
+          assert.ok(ctrlSXml1.includes("AAA"), "1st Ctrl+S inside docx iframe must download DOCX containing 'AAA'");
+          await session.page.waitForFunction(
+            () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 10_000 },
+          );
+
+          await session.page.keyboard.type("BBB");
+          await session.page.waitForFunction(
+            () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 5_000 },
+          );
+          const docxPlainBody = ((await editable.textContent()) || "").replace(/\u200b/g, "");
+          assert.ok(
+            docxPlainBody.includes("AAABBB"),
+            `docx editor must preserve focus across Ctrl+S and contain 'AAABBB' without mouse re-click, got: ${docxPlainBody.slice(-80)}`,
+          );
+
+          const ctrlSDownload2Promise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.locator('[data-testid="office-save"]').click();
+          const ctrlSBytes2 = await readDownload(await ctrlSDownload2Promise);
+          const ctrlSXml2 = (await extractZipXmlText(ctrlSBytes2)).replace(/<[^>]+>/g, "");
+          assert.ok(ctrlSXml2.includes("AAABBB"), "2nd saved DOCX export must contain 'AAABBB'");
+          await session.page.waitForFunction(
+            () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 10_000 },
+          );
 
           assertCleanEnvironment(session, "ko docx menus & Ctrl+S");
-          console.log("PASS /ko docx Korean Insert/Review menus, 0 'pro review module', and Ctrl+S download");
+          console.log("PASS /ko docx Korean Insert/Review menus, 0 'pro review module', and Ctrl+S focus-preserving save");
         } finally {
           await session.context.close();
         }
@@ -1630,11 +1729,105 @@ async function runSmoke() {
           await session.context.close();
         }
       }
+
+      // 10f. PPTist immediate (<= 30ms) Ctrl+S debounce flush, focus retention without mouse re-click, and in-flight save dirty preservation
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: files.pptx.fileName,
+            mimeType: files.pptx.mimeType,
+            buffer: files.pptx.buffer,
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "pptist immediate Ctrl+S & focus");
+          const frame = await frameFor(session.page);
+
+          const textElement = frame.locator(".viewport .editable-element .ProseMirror, .viewport .ProseMirror").first();
+          await textElement.dblclick({ force: true });
+          const editor = frame.locator('.viewport .ProseMirror[contenteditable="true"]').first();
+          await editor.waitFor({ timeout: 5_000 });
+          await editor.click();
+          await session.page.keyboard.press("Control+End");
+
+          const pptDownload1Promise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.insertText("AAA");
+          const ctrlSDelayMs = await frame.evaluate(() => {
+            const started = performance.now();
+            window.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "s",
+                code: "KeyS",
+                ctrlKey: true,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+            return Math.round((performance.now() - started) * 10) / 10;
+          });
+          assert.ok(ctrlSDelayMs <= 30, `PPTist immediate Ctrl+S dispatch took ${ctrlSDelayMs}ms (expected <= 30ms)`);
+          const pptBytes1 = await readDownload(await pptDownload1Promise);
+          const pptSlidePlain1 = await extractPptxSlidePlainText(pptBytes1);
+          assert.ok(pptSlidePlain1.includes("AAA"), "1st immediate Ctrl+S PPTX slide XML must include 'AAA' without waiting 300ms");
+          await session.page.waitForFunction(
+            () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 10_000 },
+          );
+
+          await session.page.keyboard.type("BBB");
+          await session.page.waitForFunction(
+            () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 5_000 },
+          );
+          const pptEditorText = ((await editor.textContent()) || "").replace(/\u200b/g, "");
+          assert.ok(
+            pptEditorText.includes("AAABBB"),
+            `PPTist editor must preserve focus across Ctrl+S and contain 'AAABBB' without mouse re-click, got: ${pptEditorText}`,
+          );
+
+          const pptDownload2Promise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const pptBytes2 = await readDownload(await pptDownload2Promise);
+          const pptSlidePlain2 = await extractPptxSlidePlainText(pptBytes2);
+          assert.ok(pptSlidePlain2.includes("AAABBB"), "2nd Ctrl+S PPTX slide XML must include 'AAABBB'");
+          await session.page.waitForFunction(
+            () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 10_000 },
+          );
+
+          // Typing additional input while exportPPTX (~200ms) is in flight must preserve unsaved state after download finishes.
+          const pptInFlightDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.type("C1");
+          await session.page.keyboard.press("Control+s");
+          await session.page.waitForTimeout(40);
+          await session.page.keyboard.type("C2");
+          await readDownload(await pptInFlightDlPromise);
+          const pptEditorAfterInFlight = ((await editor.textContent()) || "").replace(/\u200b/g, "");
+          assert.ok(
+            pptEditorAfterInFlight.includes("AAABBBC1C2"),
+            `PPTist editor must keep focus across repeated Ctrl+S and contain 'AAABBBC1C2', got: ${pptEditorAfterInFlight}`,
+          );
+          await session.page.waitForFunction(
+            () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 5_000 },
+          );
+
+          assertCleanEnvironment(session, "pptist immediate Ctrl+S & focus");
+          console.log("PASS PPTist immediate Ctrl+S flush (<= 30ms), focus retention ('AAABBB'), and in-flight save dirty preservation");
+        } finally {
+          await session.context.close();
+        }
+      }
       summary.i18nAndShortcuts = {
         enDocxSheetPptist: true,
         koDocxMenusAndZeroPro: true,
         docxCtrlSDownload: true,
         pptistZeroChineseChartAndFormula: true,
+        pptistImmediateCtrlSAndFocus: true,
       };
     }
 
