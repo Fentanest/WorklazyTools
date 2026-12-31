@@ -5,11 +5,13 @@ import path from "node:path";
 import { chromium } from "playwright";
 import {
   PDFArray,
+  PDFBool,
   PDFDict,
   PDFDocument,
   PDFHexString,
   PDFName,
   PDFNull,
+  PDFNumber,
   PDFRawStream,
   StandardFonts,
   decodePDFRawStream,
@@ -118,6 +120,22 @@ async function makeLetterFormAnnotPdf(name) {
   const checkBox = form.createCheckBox("applicantAgree");
   checkBox.addToPage(page, { x: 60, y: 560, width: 36, height: 36, borderWidth: 0 });
   checkBox.check();
+
+  const shownField = form.createTextField("applicantShown");
+  shownField.addToPage(page, { x: 60, y: 460, width: 220, height: 32, borderWidth: 0 });
+  shownField.setText("SHOWN");
+
+  const hiddenField = form.createTextField("applicantHidden");
+  hiddenField.addToPage(page, { x: 60, y: 400, width: 220, height: 32, borderWidth: 0 });
+  hiddenField.setText("HIDDENFIELD");
+  hiddenField.updateAppearances(font);
+  hiddenField.acroField.getWidgets()[0].dict.set(PDFName.of("F"), PDFNumber.of(2));
+
+  const koreanField = form.createTextField("applicantKoreanName");
+  koreanField.addToPage(page, { x: 60, y: 340, width: 220, height: 32, borderWidth: 0 });
+  koreanField.setText("홍길동");
+  koreanField.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+  form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
 
   const stampStream = document.context.flateStream(
     "q 0.88 0.12 0.12 rg 0 0 160 50 re f Q",
@@ -376,6 +394,9 @@ try {
   }
   const fittedFormTexts = await pdfText(fittedFormBytes);
   assert.match(fittedFormTexts[0], /FILLED-VALUE-KIM/);
+  assert.match(fittedFormTexts[0], /\bSHOWN\b/);
+  assert.match(fittedFormTexts[0], /홍길동/);
+  assert.doesNotMatch(fittedFormTexts[0], /HIDDENFIELD/);
   assert.match(fittedFormTexts[1], /FORM-ONLY-E2E-KIM/);
 
   await formFitPage.goto(`${server.url}/ko/tools/pdf-editor/page-numbers/`, { waitUntil: "networkidle" });

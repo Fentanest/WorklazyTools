@@ -10,7 +10,7 @@ import type {
   PdfWorkerResult,
 } from "./types";
 import { ensurePdfExtension as ensureExtension, pdfBinaryResult as binaryResult, sanitizePdfFileName as sanitizeFileName } from "./pdfShared";
-import { copyOrFitPage } from "./pdfA4Fit.ts";
+import { PdfA4FitAppearanceError, copyOrFitPage } from "./pdfA4Fit.ts";
 import { decorateBinderPdf, finalizeCompressedPdfDocument } from "./pdfCompressedFinalize.ts";
 import { createOutlineEntriesForPlans, createPdfOutlines, hasPdfOutlines } from "./pdfOutlines.ts";
 import { workerMessage as featureMessage } from "../../i18n/workerMessages";
@@ -225,6 +225,7 @@ class PdfBinderWorkerError extends Error {
 
 function normalizeError(error: unknown) {
   if (error instanceof PdfBinderWorkerError) return { message: error.message, code: error.code };
+  if (error instanceof PdfA4FitAppearanceError) return { message: error.formatMessage(currentLanguage), code: error.code };
   const message = error instanceof Error ? error.message : featureMessage(currentLanguage, "pdf.messages.pdf.anUnknownErrorOccurredWhileProcessingThePdf");
   return { message, code: "PDF_PROCESSING_ERROR" };
 }

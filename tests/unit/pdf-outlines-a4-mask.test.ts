@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   PDFArray,
+  PDFBool,
   PDFDict,
   PDFDocument,
   PDFHexString,
@@ -26,6 +27,7 @@ import {
   A4_LANDSCAPE_WIDTH,
   A4_PORTRAIT_HEIGHT,
   A4_PORTRAIT_WIDTH,
+  PdfA4FitAppearanceError,
   addA4FittedPage,
   computeA4FitTransform,
   copyOrFitPage,
@@ -574,4 +576,159 @@ test("compressed PDF post-processing applies A4 fitting, Korean UTF-16BE Outline
   const texts = await extractPdfJsTexts(finalizedBytes);
   assert.match(texts[0], /1\s*\/\s*3/);
   assert.match(texts[2], /3\s*\/\s*3/);
+});
+
+test("A4 fitting omits Hidden and NoView widgets including inherited parent /F flags while keeping visible sibling widgets", async () => {
+  const draft = await PDFDocument.create({ updateMetadata: false });
+  const font = await draft.embedFont(StandardFonts.Helvetica);
+  const page = draft.addPage([612, 792]);
+  const form = draft.getForm();
+
+  const shown = form.createTextField("shownField");
+  shown.addToPage(page, { x: 48, y: 700, width: 180, height: 26, borderWidth: 0 });
+  shown.setText("SHOWN");
+  shown.updateAppearances(font);
+
+  const hidden = form.createTextField("hiddenField");
+  hidden.addToPage(page, { x: 48, y: 650, width: 180, height: 26, borderWidth: 0 });
+  hidden.setText("HIDDENFIELD");
+  hidden.updateAppearances(font);
+  hidden.acroField.getWidgets()[0].dict.set(PDFName.of("F"), PDFNumber.of(2));
+
+  const noView = form.createTextField("noViewField");
+  noView.addToPage(page, { x: 48, y: 600, width: 180, height: 26, borderWidth: 0 });
+  noView.setText("NOVIEWFIELD");
+  noView.updateAppearances(font);
+  noView.acroField.getWidgets()[0].dict.set(PDFName.of("F"), PDFNumber.of(32));
+
+  const parentHidden = form.createTextField("parentHiddenField");
+  parentHidden.addToPage(page, { x: 48, y: 550, width: 180, height: 26, borderWidth: 0 });
+  parentHidden.setText("PARENTHIDDENFIELD");
+  parentHidden.updateAppearances(font);
+  parentHidden.acroField.getWidgets()[0].dict.delete(PDFName.of("F"));
+  parentHidden.acroField.dict.set(PDFName.of("F"), PDFNumber.of(2));
+
+  const mixed = form.createTextField("mixedParentField");
+  mixed.addToPage(page, { x: 48, y: 500, width: 180, height: 26, borderWidth: 0 });
+  mixed.addToPage(page, { x: 260, y: 500, width: 180, height: 26, borderWidth: 0 });
+  mixed.setText("MIXEDVISIBLE");
+  mixed.updateAppearances(font);
+  mixed.acroField.dict.set(PDFName.of("F"), PDFNumber.of(2));
+  const mixedWidgets = mixed.acroField.getWidgets();
+  assert.equal(mixedWidgets.length, 2);
+  mixedWidgets[0].dict.set(PDFName.of("F"), PDFNumber.of(4));
+  mixedWidgets[1].dict.delete(PDFName.of("F"));
+
+  const source = await PDFDocument.load(
+    await draft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const output = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(output, source, { sourceId: "flags", pageIndex: 0, rotation: 0 }, { enabled: true });
+
+  const outputBytes = await output.save();
+  const loaded = await PDFDocument.load(outputBytes, { updateMetadata: false });
+  const streams = collectNestedFormStreams(loaded, 0);
+  assert.equal(streams.length, 3, "only the embedded page, SHOWN widget, and single visible child widget must be baked");
+
+  const [pageText] = await extractPdfJsTexts(outputBytes);
+  assert.match(pageText, /\bSHOWN\b/);
+  assert.doesNotMatch(pageText, /HIDDENFIELD/);
+  assert.doesNotMatch(pageText, /NOVIEWFIELD/);
+  assert.doesNotMatch(pageText, /PARENTHIDDENFIELD/);
+  assert.equal((pageText.match(/MIXEDVISIBLE/g) ?? []).length, 1);
+});
+
+test("A4 fitting renders Korean NeedAppearances form values without /AP and fails closed when CJK font loading fails", async () => {
+  const draft = await PDFDocument.create({ updateMetadata: false });
+  const page = draft.addPage([612, 792]);
+  const form = draft.getForm();
+
+  const koreanField = form.createTextField("applicant.koreanName");
+  koreanField.addToPage(page, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  koreanField.setText("홍길동");
+
+  const englishField = form.createTextField("applicant.englishCode");
+  englishField.addToPage(page, { x: 48, y: 620, width: 220, height: 28, borderWidth: 0 });
+  englishField.setText("ENG");
+
+  for (const field of form.getFields()) {
+    for (const widget of field.acroField.getWidgets()) {
+      widget.dict.delete(PDFName.of("AP"));
+    }
+  }
+  form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+  const noApBytes = await draft.save({ updateFieldAppearances: false });
+
+  const source = await PDFDocument.load(noApBytes, { updateMetadata: false });
+  const output = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(output, source, { sourceId: "cjk", pageIndex: 0, rotation: 0 }, { enabled: true });
+  const [renderedText] = await extractPdfJsTexts(await output.save());
+  assert.match(renderedText, /홍길동/);
+  assert.match(renderedText, /\bENG\b/);
+
+  const failingSource = await PDFDocument.load(noApBytes, { updateMetadata: false });
+  const failingOutput = await PDFDocument.create({ updateMetadata: false });
+  const injectedCause = new Error("FONT_LOAD_FAILURE");
+  await assert.rejects(
+    () => copyOrFitPage(
+      failingOutput,
+      failingSource,
+      { sourceId: "cjk-fail", pageIndex: 0, rotation: 0 },
+      {
+        enabled: true,
+        loadFallbackFont: async () => {
+          throw injectedCause;
+        },
+      },
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof PdfA4FitAppearanceError);
+      assert.deepEqual(error.pages, [1]);
+      assert.match(error.message, /1쪽/);
+      assert.match(error.formatMessage("en"), /page 1\b/);
+      assert.equal(error.cause, injectedCause);
+      return true;
+    },
+  );
+
+  const hiddenOnlyDraft = await PDFDocument.create({ updateMetadata: false });
+  const hiddenOnlyPage = hiddenOnlyDraft.addPage([612, 792]);
+  const hiddenOnlyForm = hiddenOnlyDraft.getForm();
+
+  const visibleAscii = hiddenOnlyForm.createTextField("visible.ascii");
+  visibleAscii.addToPage(hiddenOnlyPage, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  visibleAscii.setText("ENG");
+
+  const hiddenKorean = hiddenOnlyForm.createTextField("hidden.korean");
+  hiddenKorean.addToPage(hiddenOnlyPage, { x: 48, y: 620, width: 220, height: 28, borderWidth: 0 });
+  hiddenKorean.setText("숨김한글");
+  hiddenKorean.acroField.getWidgets()[0].dict.set(PDFName.of("F"), PDFNumber.of(2));
+
+  for (const field of hiddenOnlyForm.getFields()) {
+    for (const widget of field.acroField.getWidgets()) {
+      widget.dict.delete(PDFName.of("AP"));
+    }
+  }
+  hiddenOnlyForm.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const hiddenOnlySource = await PDFDocument.load(
+    await hiddenOnlyDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const hiddenOnlyOutput = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(
+    hiddenOnlyOutput,
+    hiddenOnlySource,
+    { sourceId: "hidden-cjk", pageIndex: 0, rotation: 0 },
+    {
+      enabled: true,
+      loadFallbackFont: async () => {
+        throw new Error("HIDDEN_FIELD_MUST_NOT_LOAD_FONT");
+      },
+    },
+  );
+  const [hiddenOnlyText] = await extractPdfJsTexts(await hiddenOnlyOutput.save());
+  assert.match(hiddenOnlyText, /\bENG\b/);
+  assert.doesNotMatch(hiddenOnlyText, /숨김한글/);
 });
