@@ -2540,105 +2540,84 @@
     }
   },
   "officeEditor": {
-    "intro": "Open a document, spreadsheet, or presentation to inspect its formatting and save an edited copy.",
+    "intro": "Open Word (DOCX), Excel (XLSX, CSV), and presentation (PPTX) files on desktop or mobile without a large download and save an edited copy.",
     "title": "Browser office editor guide",
-    "description": "This large editor runs LibreOffice in your browser.",
+    "description": "DOCX, XLSX, CSV, and PPTX open on desktop and mobile without a large download, while legacy formats (DOC, ODT, XLS, ODS, PPT, ODP) and precision editing run on desktop after an initial ~264 MB download.",
     "blocks": [
       {
-        "title": "How do I save the final file after editing the document?",
+        "title": "Quick editing vs. legacy and precision editing",
         "paragraphs": [
-          "Drop or choose one supported file to move to the focused workspace, prepare the editor, and open the document automatically."
+          "Word (.docx), Excel (.xlsx, .csv), and presentation (.pptx) files plus new blank documents open on desktop and mobile browsers without a separate large download. Edited CSV files save as XLSX.",
+          "Legacy and OpenDocument formats (.doc, .odt, .xls, .ods, .ppt, .odp) and switching to the desktop precision editor download about 264 MB of editor files on first use and reuse the browser cache on later visits. On mobile, legacy files skip the large download and show dedicated extraction or conversion tools that support the format."
         ]
       },
       {
-        "title": "First download",
+        "title": "How do I save the edited file?",
         "paragraphs": [
-          "The first start downloads about 33 MB, including a Korean fallback font. A byte-based progress bar and current step are shown, and the files are cached for later visits."
+          "Create a blank document or drop one supported file on the guide or workspace screen to open the matching focused editor. When you edit content, an unsaved-changes indicator appears and a confirmation dialog protects you from leaving by mistake.",
+          "Click Save in the top toolbar to download an edited copy. Your original file on disk is never overwritten, so reopen the downloaded file to review fonts, pagination, formulas, and slide layout before sharing."
         ]
       },
       {
-        "title": "Closing editor",
+        "title": "Updating a copy of a proposal or quantity sheet",
         "paragraphs": [
-          "Pressing 'Save and download' downloads the current document and keeps the editor open so you can continue editing."
+          "Open a single file to revise a schedule paragraph in a DOCX proposal, update cell values in an XLSX or CSV sheet, or edit slide text in a PPTX deck, then download the saved copy from the toolbar. Check the filename and timestamp in your downloads folder so you share the revised copy rather than the original."
         ]
       },
       {
-        "title": "You can select a file even before preparation is complete",
+        "title": "Korean fallback font and blocked external content",
         "paragraphs": [
-          "When you open the page, the browser prepares the Office editing environment. Initially, it may take some time to download the program and fonts, but from the next launch, you can reuse the saved program files. While checking the progress guide, select or drop the file you want to edit.",
-          "Once ready, the selected document will open. While editing the document, use the editor's menus and save tools instead of the site's search bar. When finished, please receive the result file via Save & Download. Reopen the downloaded file to verify fonts, pagination, and formula results before sharing."
+          "Macro execution and automatic updates to external linked documents are blocked when opening files. Workbooks that rely on macros or external data links should be verified in your target desktop suite.",
+          "Korean text renders with the bundled NanumGothic fallback font, so documents authored with proprietary desktop fonts can show different character widths, table wrapping, or page breaks."
         ]
       },
       {
-        "title": "Examples and Selection Help",
+        "title": "Troubleshooting loading or saving issues",
         "paragraphs": [
-          "You can select a file while the editing environment is preparing, but wait until preparation is complete before opening it. Follow the current opening and download status, then reopen the saved file to verify the result."
+          "If the guide page reports that a file could not be handed over, close other Office workspace tabs and check that site storage is enabled. If an initial download fails while preparing the desktop precision environment, check your network connection and available browser storage before retrying.",
+          "If saving fails after editing, keep the current tab open, press Save again, and confirm that the file appears in your browser downloads. For files that refuse to open, verify the file extension and check whether a small copy opens cleanly in the original program."
         ]
       },
       {
-        "title": "Editing a copy of a proposal or inventory sheet",
+        "title": "Viewing content or extracting tables without full editing",
         "paragraphs": [
-          "Open one document in the workspace to update a schedule paragraph in a DOCX proposal or a few cells in an XLSX inventory. After preparation, make the changes and use Save and download. Open the output in the original application to check fonts, formulas or page breaks. In the downloads folder, confirm which file is the revision before sharing it."
-        ]
-      },
-      {
-        "title": "Files and workspace preparation",
-        "paragraphs": [
-          "Supported documents are DOCX, DOC and ODT. For spreadsheets use XLSX, XLS or ODS, and for presentations use PPTX, PPT or ODP. Download the current revision before opening the next document. Initial preparation downloads editor assets and needs a stable connection and browser storage. The selected document stays on your device."
-        ]
-      },
-      {
-        "title": "What to check in the destination application",
-        "paragraphs": [
-          "Macro execution and external document updates are blocked when opening a file. Verify workbooks whose cells depend on macros and reports linked to other documents in the destination environment. For files with special objects or desktop-only fonts, check text widths, formulas, table borders and slide layout. Keep a source copy and verify the downloaded edits before sharing them."
-        ]
-      },
-      {
-        "title": "If preparation stalls or no file downloads",
-        "paragraphs": [
-          "For an initial download error, check your connection and available browser storage. If the guide page cannot hand the file over, close Office workspace tabs and confirm that site storage is allowed. If saving fails after editing, keep the current page open and try Save and download again, then check your downloads. For a persistent open error, check the extension and try a small copy that opens in the original application."
-        ]
-      },
-      {
-        "title": "Browser processing and table extraction",
-        "paragraphs": [
-          "Opening and editing a document runs in the browser and the result downloads as a new file, so the original is never overwritten. Office files can take longer on first start while the editor and fonts are prepared.",
-          "To pull tables into Excel or CSV without full editing, use Table Extractor on DOCX files, or open HWPX files in the HWP editor for a lightweight view."
+          "All opening, editing, and saving runs inside your browser, and selected files are never uploaded to an external server.",
+          "Use Document to Markdown to read body text and tables quickly without editing, Table Extractor to pull tables out of documents into Excel or CSV, and the dedicated HWP Editor for HWP, HWPX, and HML files."
         ]
       }
     ],
     "faq": {
       "faq_0": {
-        "q": "Why is the first start large?",
-        "a": "A browser build of the office suite and its fonts and resources must be stored locally. Later starts can reuse the cache."
+        "q": "Does every file require a large initial download?",
+        "a": "No. Quick-edit formats (DOCX, XLSX, CSV, PPTX) open on desktop and mobile without a large download. Only legacy formats (DOC, ODT, XLS, ODS, PPT, ODP) or switching to the desktop precision editor download about 264 MB on first use and reuse the cached files afterward."
       },
       "faq_1": {
-        "q": "Does dropping a file open it automatically?",
-        "a": "Yes. Dropping one supported file moves to the focused workspace, prepares the editor and opens the document in one flow."
+        "q": "Can I edit Word, Excel, and PowerPoint files on mobile?",
+        "a": "Yes for DOCX, XLSX, CSV, and PPTX files as well as new blank documents on mobile and tablet browsers. Legacy formats (DOC, XLS, PPT, ODT, ODS, ODP) use the desktop-only precision editor; on mobile, the page skips the large download and guides you to dedicated tools."
       },
       "faq_2": {
         "q": "Does it include a Korean font?",
-        "a": "A Korean fallback font is included, though documents requiring proprietary fonts can have different spacing or line breaks."
+        "a": "A NanumGothic Korean fallback font is bundled for Korean text, though documents requiring proprietary fonts can have different spacing or line breaks."
       },
       "faq_3": {
         "q": "Is this an official Microsoft Office web app?",
-        "a": "No. It is a LibreOffice-based browser editor and compatibility can differ from Microsoft Office."
+        "a": "No. It is a self-hosted open-source browser editing environment, so fonts, pagination, and advanced objects can differ from Microsoft Office."
       },
       "faq_4": {
-        "q": "Are HWP files supported here?",
-        "a": "Use the dedicated HWP editor for HWP/HWPX files. This editor focuses on Writer, Calc, and Impress formats."
+        "q": "How are CSV and HWP files handled?",
+        "a": "CSV files open in the quick spreadsheet editor and save as XLSX after editing. Use the dedicated HWP Editor for HWP, HWPX, and HML files."
       },
       "new_faq_5": {
-        "q": "Will I have to download the program files again next time?",
-        "a": "You can reuse them if the necessary program files remain in your browser. If you clear site data or use a different device/browser, it may need to be prepared again."
+        "q": "Will I have to download the desktop precision editor files again next time?",
+        "a": "Desktop precision editor files remain reusable while cached in your browser. If you clear site data or switch devices or browsers, they are downloaded again when needed."
       },
       "new_faq_6": {
-        "q": "Is the result exactly the same as Word, Excel, or PowerPoint?",
-        "a": "Since it is a LibreOffice-based editing environment, there may be differences in fonts, line breaks, and advanced features. Always verify important results in your original program as well."
+        "q": "Is the result identical to Word, Excel, or PowerPoint?",
+        "a": "Because editing runs in a browser environment, fonts, line breaks, macros, and advanced features can differ from desktop suites. Always verify important outputs in your original program."
       },
       "new_faq_7": {
         "q": "How do I know if saving is complete?",
-        "a": "Along with the completion notice, check whether the browser actually downloaded the result file. Just seeing the document on the screen does not mean the file save process is finished."
+        "a": "After clicking Save in the toolbar, confirm that the browser downloaded the output file and the unsaved-changes indicator cleared. Seeing the document on screen alone does not mean it has been saved to disk."
       }
     },
     "pathFaqs": {
@@ -2660,9 +2639,9 @@
     "pathBlocks": {
       "/tools/office-editor/app": [
         {
-          "title": "Brief guide on preparation, file queuing, and save status",
+          "title": "Using the editor workspace",
           "paragraphs": [
-            "The editing environment is being prepared. If you select a file in advance, it will open once preparation is complete. After preparation, drop or select the file you want to edit. When finished, click Save & Download, and verify that the actual result file has been saved."
+            "Create a blank document or drop a file to open the matching editor. DOCX, XLSX, CSV, and PPTX open without a large download, while legacy formats prepare the precision editing environment on desktop. Click Save in the toolbar when finished and verify that the output file downloaded."
           ]
         }
       ]

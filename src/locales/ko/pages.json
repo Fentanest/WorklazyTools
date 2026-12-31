@@ -122,7 +122,7 @@
     "description": "작업 파일의 로컬 처리와 사이트 운영 과정에서 발생하는 네트워크 요청을 구분해 안내합니다.",
     "principleTitle": "핵심 원칙",
     "principle": "선택한 문서, 입력한 파일 암호와 생성된 결과 파일을 Worklazy Tools의 서버로 업로드하거나 저장하지 않습니다.",
-    "date": "시행일: 2026년 12월 30일",
+    "date": "시행일: 2026년 12월 31일",
     "providerLinksTitle": "사업자 안내와 선택",
     "providerLinksDescription": "아래 공식 안내에서 각 사업자의 정보 처리 방식과 선택 방법을 확인할 수 있습니다. 브라우저의 쿠키·콘텐츠 차단 설정도 이용할 수 있습니다.",
     "googlePolicyLink": "Google 개인정보처리방침",
@@ -140,7 +140,8 @@
           "텍스트·급여·비밀번호 입력은 서버 전송 및 영구 저장 없음",
           "일반 작업 상태는 새로고침·탭 종료 시 제거되며 공식 rhwp 편집기는 복구용 로컬 초안을 IndexedDB에 저장할 수 있음",
           "오피스 편집, 개인정보 가리기, 문서 PDF 변환 또는 XLS 보존 화면으로 파일을 넘길 때 이 기기의 브라우저 저장소(IndexedDB)에 잠시 보관할 수 있습니다. 수신 화면이 파일을 가져오면 저장소에서 바로 지우고, 열지 못한 파일은 15분이 지난 뒤 다음 방문 때 지웁니다. 탭을 닫아도 그때까지 남을 수 있으며 서버로는 보내지 않습니다.",
-          "브라우저 오피스 편집기는 공용 프로그램 약 250MB와 편집기 전용 한글 글꼴 약 2MB를, XLS 보존 화면은 공용 프로그램 자산만 Cache Storage에 보관할 수 있으며 사이트 데이터 삭제로 제거 가능; 사용자가 연 문서나 XLS 파일은 이 캐시에 포함하지 않음",
+          "빠른 오피스 편집기(DOCX·XLSX·CSV·PPTX)는 워드 편집기의 로컬 한글 글꼴 캐시(docx-editor-fonts, 약 2MB, 문서 원문 0 byte 미포함)만 Cache Storage에 저장하며 스프레드시트·프레젠테이션 빠른 편집기는 영구 저장을 사용하지 않음",
+          "PC 전용 레거시·정밀 오피스 편집 화면은 공용 프로그램 약 250MB와 한글 글꼴 약 2MB를, XLS 보존 화면과 문서→PDF 변환 화면은 LibreOffice 변환 공용 자산(약 77MB)을 Cache Storage에 보관할 수 있으며 사이트 데이터 삭제로 제거 가능; 사용자가 연 문서나 XLS 파일은 이 캐시에 포함하지 않음",
           "레이어 사진 편집기(베타)로 파일을 넘길 때는 광고 스크립트가 이미 로드된 화면에서만 이 기기의 IndexedDB(worklazy-document-transition)에 최대 30초간 임시 보관하며, 수신 작업 화면이 마운트되자마자 읽어 저장소에서 삭제합니다. 서버로는 전송하지 않습니다."
         ]
       },
@@ -164,7 +165,8 @@
           "Word 비교, PDF OCR, FFmpeg와 LibreOffice 기반 오피스 편집 파일도 이 사이트와 같은 주소에서 제공합니다. 오피스 편집 파일은 빌드 시 크기와 SHA-256을 확인한 고정 스냅샷이며, 처음 접속하거나 캐시에 필요한 파일이 없는 완전한 오프라인 상태에서는 해당 기능을 시작할 수 없습니다.",
           "이미지 편집기에서 Google 글꼴을 선택하면 Google Fonts에 해당 글꼴 요청과 일반 접속 정보가 전달될 수 있습니다. 이미지와 입력한 글자는 전송하지 않습니다. 기본·시스템 글꼴은 외부 요청 없이 사용합니다.",
           "이미지 배경 제거는 없는 모델·실행 파일의 크기를 먼저 안내하고 사용자가 받기를 선택한 뒤 같은 사이트에서 내려받습니다(인물 약 41MB, 사물·제품 약 127MB). 검증된 파일은 Cache Storage(worklazy-models-v1)에 보관할 수 있고 편집기의 저장된 모델 삭제 버튼이나 브라우저 사이트 데이터 삭제로 지울 수 있습니다. 저장 공간이 없으면 이번 처리에는 사용하고 다음에 다시 받습니다. 사용자 이미지와 결과는 이 캐시에 저장하지 않습니다.",
-          "레이어 사진 편집기는 PhotoCraft 0.25.0 정적 WebAssembly 번들과 NanumGothic 한글 글꼴을 이 사이트에서 직접 제공하며, 편집기 자체의 외부 통신 없이 브라우저 안에서만 실행됩니다."
+          "레이어 사진 편집기는 PhotoCraft 0.25.0 정적 WebAssembly 번들과 NanumGothic 한글 글꼴을 이 사이트에서 직접 제공하며, 편집기 자체의 외부 통신 없이 브라우저 안에서만 실행됩니다.",
+          "빠른 오피스 편집기(DOCX·XLSX·CSV·PPTX)의 정적 자산과 공용 NanumGothic 한글 글꼴도 이 사이트에서 직접 제공하며, 외부 통신 없이 브라우저 안에서만 실행됩니다."
         ]
       },
       {
@@ -219,6 +221,14 @@
           "사용자가 등록·저장한 브러시 프리셋, 커스텀 브러시 팁과 패턴(사용자 이미지 조각이 포함될 수 있음), 문자 스타일과 액션은 이 브라우저의 IndexedDB 데이터베이스 photocraft.presets(v2, files 스토어)에 저장됩니다.",
           "모든 값은 서버·광고·방문 분석 서비스로 전송하지 않으며, 아래 원클릭 삭제 버튼이나 브라우저의 사이트 데이터 삭제로 지울 수 있습니다. 다른 탭에서 레이어 사진 편집기가 열려 있으면 삭제가 보류될 수 있으므로 해당 탭을 닫고 다시 시도하세요."
         ]
+      },
+      {
+        "title": "11. 빠른 오피스 편집기의 브라우저 저장",
+        "paragraphs": [
+          "빠른 오피스 편집기 가운데 워드(DOCX) 편집기는 이 사이트가 제공하는 로컬 NanumGothic 한글 글꼴 파일(약 2MB)만 이 브라우저의 Cache Storage(docx-editor-fonts)에 보관하며, 사용자가 열거나 편집한 문서 원문은 0 byte도 저장하지 않습니다.",
+          "스프레드시트(XLSX·CSV)와 프레젠테이션(PPTX) 빠른 편집기는 localStorage, sessionStorage, IndexedDB, Cache Storage에 영구 저장 데이터를 남기지 않습니다(영구 저장 0 byte).",
+          "글꼴 캐시는 서버·광고·방문 분석 서비스로 전송하지 않으며, 아래 원클릭 초기화 버튼이나 브라우저의 사이트 데이터 삭제로 언제든지 지울 수 있습니다."
+        ]
       }
     ],
     "localTitle": "문서·암호",
@@ -250,6 +260,13 @@
       "ok": "레이어 사진 편집기의 브라우저 저장 정보를 모두 지웠습니다.",
       "blocked": "다른 탭에서 레이어 사진 편집기를 사용 중입니다. 다른 탭을 닫은 뒤 다시 시도해 주세요.",
       "error": "브라우저 저장소가 차단돼 레이어 사진 편집기 저장 정보를 지우지 못했습니다."
+    },
+    "officeFontCache": {
+      "title": "빠른 오피스 편집기 글꼴 캐시",
+      "description": "워드 빠른 편집기가 이 브라우저의 Cache Storage(docx-editor-fonts)에 보관한 로컬 NanumGothic 한글 글꼴 캐시(약 2MB, 문서 원문 0 byte)를 지웁니다.",
+      "clear": "빠른 오피스 글꼴 캐시 초기화",
+      "ok": "빠른 오피스 편집기의 글꼴 캐시를 초기화했습니다.",
+      "error": "브라우저 저장소가 차단돼 글꼴 캐시를 초기화하지 못했습니다."
     }
   },
   "terms": {
@@ -363,6 +380,24 @@
         "purpose": "HWP·HWPX·HML 문서 해석, 편집기 UI와 파일 저장"
       },
       {
+        "name": "@docx-editor.dev/core·react·i18n 2.46.0",
+        "license": "Apache-2.0",
+        "url": "https://github.com/eigenpal/docx-editor",
+        "purpose": "워드(DOCX) 빠른 브라우저 편집기 코어·UI·다국어 구성요소"
+      },
+      {
+        "name": "@ironcalc/workbook·wasm-xlsx 0.9.1",
+        "license": "MIT OR Apache-2.0",
+        "url": "https://github.com/ironcalc/IronCalc",
+        "purpose": "스프레드시트(XLSX·CSV) 빠른 브라우저 편집과 수식 계산"
+      },
+      {
+        "name": "PPTist 2.0.0",
+        "license": "AGPL-3.0",
+        "url": "https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay",
+        "purpose": "프레젠테이션(PPTX) 빠른 브라우저 편집기 · 업스트림 pipipi-pikachu/PPTist 고정 커밋(34bc6cc4e485e10c986a09e1594daa784e25cd41) 및 오버레이 대응 소스 제공"
+      },
+      {
         "name": "ZetaOffice / LibreOffice browser build snapshot 2026-08-25",
         "license": "MPL-2.0",
         "url": "https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2",
@@ -378,7 +413,7 @@
         "name": "Nanum Gothic",
         "license": "SIL OFL-1.1",
         "url": "https://github.com/google/fonts/tree/main/ofl/nanumgothic",
-        "purpose": "브라우저 오피스 편집기와 레이어 사진 편집기의 한글 표시와 대체 글꼴"
+        "purpose": "빠른 오피스·정밀 오피스·레이어 사진 편집기·PDF OCR 공용 한글 표시와 대체 글꼴"
       },
       {
         "name": "PhotoCraft 0.25.0",

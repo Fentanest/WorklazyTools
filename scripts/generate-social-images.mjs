@@ -48,7 +48,7 @@ const tools = [
   tool("video-studio-extract-audio", "#d8468f", "미디어", "비디오 음원 추출", "소리만 · MP3 저장", "Media", "Extract Audio from Video", "Sound only · MP3"),
   tool("audio-studio-trim", "#7554d8", "미디어", "오디오 자르기", "음악·녹음 구간 선택 · 저장", "Media", "Trim Audio", "Section · save"),
   tool("hwp-editor", "#db7a16", "한글 문서", "한글(HWP·HWPX·HML) 열기·편집·변환", "HML 빠른 변환 · 설치 없이 · 인쇄 창 PDF", "Hangul documents", "Open, Edit & Convert HWP, HWPX & HML", "Quick HML actions · no install · print PDF"),
-  tool("office-editor", "#7554d8", "브라우저 오피스", "워드·엑셀·PPT 온라인 편집", "설치 없이 열기 · 브라우저 저장", "Browser office", "Office Editor", "Writer · Calc · Impress · local saving"),
+  tool("office-editor", "#7554d8", "브라우저 오피스", "워드·엑셀·PPT 온라인 편집", ".docx·.xlsx·.pptx 빠른 편집 · PC 레거시 편집", "Browser office", "Office Editor", ".docx, .xlsx & .pptx quick edit · desktop legacy"),
   tool("video-studio", "#d8468f", "미디어", "비디오 스튜디오", "영상 자르기 · 이어붙이기 · 음원 추출", "Media", "Video Studio", "Trim · join · extract audio"),
   tool("audio-studio", "#7554d8", "미디어", "오디오 스튜디오", "파형 편집 · 구간 자르기 · 피치 조절", "Media", "Audio Studio", "Waveform editing · trimming · pitch"),
   tool("image-studio", "#0b91c9", "미디어", "이미지 편집", "이미지 편집 · 모자이크 · 콜라주 · GIF · 분할", "Media", "Image Editor", "Image editing · mosaic · collage · GIF · split"),

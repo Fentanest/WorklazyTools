@@ -84,6 +84,17 @@ export async function validatePinnedAssets({
       throw new Error(`Pinned office asset verification failed in static output: ${name}`);
     }
   }
+  const sharedNanumAssets = [
+    ["NanumGothic-Regular.ttf", 2054744, "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31"],
+    ["NanumGothic-OFL.txt", 4534, "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f"],
+  ];
+  for (const [name, expectedSize, expectedHash] of sharedNanumAssets) {
+    const filePath = path.join("dist", "vendor", "fonts", "nanumgothic", name);
+    const bytes = await fs.readFile(filePath);
+    if (bytes.length !== expectedSize || createHash("sha256").update(bytes).digest("hex") !== expectedHash) {
+      throw new Error(`Pinned shared NanumGothic font verification failed in static output: ${name}`);
+    }
+  }
   for (const [name, expectedSize, expectedHash] of [
     ["soffice.wasm.parts.json", 161667499, "9ebd9a487e849a24b9c69f843ebdb451709c27b7722c010e36846433474a5bd4"],
     ["soffice.data.parts.json", 99520604, "3dab0a5448e599dccc1b1e69f4f86ea9eb30777c3f1ed7b9c386a5f4163e361c"],
@@ -167,7 +178,8 @@ export async function validatePinnedAssets({
     for (const isolatedRoute of isolatedWorkerRoutes) {
       const officeIsolationPath = path.join("dist", language, ...isolatedRoute, "coi-serviceworker.js");
       const [officeIsolationWorker, officeIsolationText] = await Promise.all([fs.stat(officeIsolationPath), fs.readFile(officeIsolationPath, "utf8")]);
-      if (officeIsolationWorker.size < 1_000 || !officeIsolationText.includes("caches.match(request)") || !officeIsolationText.includes("vendor\\/zetaoffice")
+      if (officeIsolationWorker.size < 1_000 || !officeIsolationText.includes("caches.match(request)")
+        || !officeIsolationText.includes("vendor\\/libreoffice-converter") || !officeIsolationText.includes("vendor\\/zetaoffice")
         || !officeIsolationText.includes("worklazy_coi_reload:") || !officeIsolationText.includes("sessionStorage")) {
         throw new Error(`${language}/${isolatedRoute.join("/")} is missing its document-scoped preparation and asset-cache behavior.`);
       }
@@ -220,6 +232,8 @@ export async function validatePinnedAssets({
   if (!thirdPartyLicenses.includes("@ffmpeg/core ") || !thirdPartyLicenses.includes("coi-serviceworker")
     || !thirdPartyLicenses.includes(`@rhwp/core ${rhwpCoreVersion}`) || !thirdPartyLicenses.includes(`@rhwp/editor ${rhwpEditorVersion}`)
     || !thirdPartyLicenses.includes("ZetaOffice / LibreOffice") || !thirdPartyLicenses.includes("zetajs") || !thirdPartyLicenses.includes("JSDoc legacy Word reader")
+    || !thirdPartyLicenses.includes("@docx-editor.dev") || !thirdPartyLicenses.includes("@ironcalc")
+    || !thirdPartyLicenses.includes("PPTist 2.0.0") || !thirdPartyLicenses.includes("AGPL-3.0")
     || !thirdPartyLicenses.includes("Twemoji graphics 17.0.3") || !thirdPartyLicenses.includes("Attribution 4.0 International")
     || !thirdPartyLicenses.includes("Noto Sans KR label font") || !thirdPartyLicenses.includes("PhotoCraft 0.25.0")) throw new Error("Third-party license bundle is incomplete.");
   if (!favicon.includes("facet-4") || !logo.includes("Worklazy")) throw new Error("Worklazy favicon or logo is missing from the build.");

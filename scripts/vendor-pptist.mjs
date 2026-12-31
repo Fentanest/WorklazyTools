@@ -113,6 +113,16 @@ async function collectFiles(root) {
 
 async function main() {
   const updateManifest = process.argv.includes("--update-manifest");
+  const force = process.argv.includes("--force");
+  if (!updateManifest && !force) {
+    const existingManifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+    validatePptistManifest(existingManifest);
+    const existingResult = await validatePptistDirectory(destination, existingManifest).catch(() => null);
+    if (existingResult) {
+      console.log(`PPTist ${version} already verified (${existingResult.fileCount} files, ${existingResult.totalBytes} bytes, max ${existingResult.maxFileBytes} bytes).`);
+      return;
+    }
+  }
   const archiveBytes = await readArchive();
   await extractWorkspace(archiveBytes);
   await applyPptistOverlay(workspace, overlayDir);

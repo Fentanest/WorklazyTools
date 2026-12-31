@@ -38,7 +38,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
       "/tools/excel-lookup": "엑셀 값 찾아 채우기 - 수식 없는 VLOOKUP·기준 열 매칭 | Worklazy Tools",
       "/tools/document-generator": "워드·한글(HWPX) 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
-      "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
+      "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - DOCX·XLSX·PPTX 바로 열기 | Worklazy Tools",
       "/tools/text-tools": "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
     },
     en: {
@@ -61,7 +61,7 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
       "/tools/excel-lookup": "Excel Lookup & Fill - Match & Join Two Spreadsheets Without VLOOKUP | Worklazy Tools",
       "/tools/document-generator": "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools",
-      "/tools/office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
+      "/tools/office-editor": "Online Office Editor - Quick DOCX, XLSX & PPTX Editing | Worklazy Tools",
       "/tools/text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
     },
   } as const;
@@ -233,6 +233,7 @@ test("hwp-editor SEO and FAQs cover HML conversion and exclude unshipped promise
 test("updated routes describe only shipped features in Korean and English SEO metadata", () => {
   const routes = [
     "/tools/hwp-editor",
+    "/tools/office-editor",
     "/tools/timezone-calculator",
     "/tools/tenure-calculator",
     "/tools/market-calendar",
@@ -250,9 +251,9 @@ test("updated routes describe only shipped features in Korean and English SEO me
     "법원 호증", "호증 스탬프", "court exhibit",
     "미국 휴일 배지", "US holiday badge", "U.S. holiday badge",
     "프리장", "미국 프리마켓", "미국 애프터마켓", "US pre-market", "U.S. pre-market", "US after-market", "US after-hours", "U.S. after-hours",
-    "Word로 저장", "Save as Word", "즉시", "1초", "300ms", "배포용 문서 해제", "편집 제한 해제", "암호 해제",
+    "Word로 저장", "Save as Word", "즉시", "1초대", "1초", "300ms", "배포용 문서 해제", "편집 제한 해제", "암호 해제",
     "PyMuPDF", "Rust WASM", "WASM", "Worker", "ExcelJS", "DOMParser",
-    "WordCraft", "GridCraft", "DeckCraft", "IronCalc", "PPTist", "LibreOffice",
+    "WordCraft", "GridCraft", "DeckCraft", "IronCalc", "docx-editor", "PPTist", "LibreOffice",
   ];
   const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const route of routes) {
@@ -322,6 +323,10 @@ test("binder, image split, planner, calendar, redactor and compressor routes kee
     "/tools/document-compressor": {
       ko: ["PPTX·XLSX·PDF", "문서 속성", "실제 값", "회사·관리자·총 편집 시간", "docProps/app.xml", "기본 꺼짐"],
       en: ["PPTX, XLSX and PDF", "property names", "actual values", "Company, Manager", "docProps/app.xml", "off by default"],
+    },
+    "/tools/office-editor": {
+      ko: ["DOCX", "XLSX", "CSV", "PPTX", "PC", "모바일", "대용량 내려받기 없이", "264MB", "NanumGothic", "매크로"],
+      en: ["DOCX", "XLSX", "CSV", "PPTX", "desktop", "mobile", "without a large download", "264 MB", "NanumGothic", "Macro"],
     },
   };
 

@@ -61,8 +61,8 @@
   },
   "/tools/office-editor": {
     "slug": "office-editor",
-    "ko": "처음 실행 용량이 큰 이유는 무엇인가요?",
-    "en": "Why is the first start large?"
+    "ko": "모든 파일을 열 때 대용량 내려받기가 필요한가요?",
+    "en": "Does every file require a large initial download?"
   },
   "/tools/photo-editor": {
     "slug": "photo-editor",

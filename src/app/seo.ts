@@ -299,9 +299,21 @@ export const seoByPath: Record<string, SeoDefinition> = {
     application: { name: "한글 편집", featureList: ["HWP·HWPX·HML 문서 열기·편집", "HML 빠른 변환: HWP 검증 저장·HWPX 저장", "구버전 한글(2010·2014) 호환 HWP 저장", "인쇄 창으로 PDF 저장", "본문과 글자 서식 편집", "표·그림·도형·수식 편집", "HWP 재열기 검증"] },
   },
   "/tools/office-editor": {
-    title: "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
-    description: "Word, Excel, PowerPoint 문서를 브라우저에서 간편하게 편집하고 저장할 수 있습니다.",
-    application: { name: "오피스 편집", featureList: ["파일 드롭 자동 시작", "전체 화면 집중 편집", "한글 대체 글꼴", "DOCX·DOC·ODT Writer", "XLSX·XLS·ODS Calc", "PPTX·PPT·ODP Impress", "실제 다운로드 진행률", "매크로·외부 갱신 차단", "브라우저 내 파일 처리"] },
+    title: "워드·엑셀·PPT 온라인 편집 - DOCX·XLSX·PPTX 바로 열기 | Worklazy Tools",
+    description: "DOCX, XLSX·CSV, PPTX 문서를 PC·모바일 브라우저에서 대용량 내려받기 없이 바로 열어 편집·저장하세요(CSV는 XLSX로 저장). DOC·ODT·XLS·ODS·PPT·ODP 레거시 형식과 정밀 편집은 PC 브라우저에서 첫 실행 약 264MB 내려받기 후 지원하며(모바일은 지원 전용 도구 안내), 모든 파일은 서버 업로드 없이 브라우저 안에서 처리합니다.",
+    application: {
+      name: "오피스 편집",
+      featureList: [
+        "DOCX·XLSX·CSV·PPTX PC·모바일 빠른 편집(대용량 내려받기 없음)",
+        "원본 형식 저장 및 CSV 편집 후 XLSX 저장",
+        "새 빈 워드·엑셀·프레젠테이션 문서 생성",
+        "DOC·ODT·XLS·ODS·PPT·ODP PC 레거시·정밀 편집(첫 실행 약 264MB)",
+        "모바일 레거시 형식 지원 전용 도구 안내",
+        "NanumGothic 한글 대체 글꼴",
+        "매크로 실행·외부 문서 갱신 차단",
+        "서버 업로드 없는 브라우저 로컬 처리",
+      ],
+    },
   },
   "/tools/video-studio": {
     title: "온라인 동영상 편집 - 자르기·합치기·변환 | Worklazy Tools",
@@ -426,7 +438,7 @@ const englishToolTitles: Record<ToolSlug, string> = {
   "pre-send-check": "Pre-Send Document Check - Flag Old Names & Dates in HWPX & Word | Worklazy Tools",
   "pdf-compare": "Compare PDF Files - Check Visual & Text Differences | Worklazy Tools",
   "hwp-editor": "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools",
-  "office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
+  "office-editor": "Online Office Editor - Quick DOCX, XLSX & PPTX Editing | Worklazy Tools",
   "photo-editor": "Layered Photo Editor (Beta) - Free Browser Layers, Masks & PSD | Worklazy Tools",
   "video-studio": "Online Video Editor - Trim, Merge & Convert | Worklazy Tools",
   "audio-studio": "Online Audio Editor - Mute, Trim & Pitch Shift | Worklazy Tools",
@@ -506,6 +518,23 @@ englishPageSeo["/tools/hwp-editor"] = {
   title: "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools",
   description: "Open HML files that appear as XML code in Notepad and HWP/HWPX documents in your browser without installing software or uploading to a server, edit them, save HWP (.hwp) files that open in older Hangul (2010/2014), and also save as HWPX or HML. PDFs are saved through the browser print dialog.",
   application: { name: "Hangul Editor", featureList: ["Open and edit HWP, HWPX and HML documents", "Quick HML actions: verified HWP save and HWPX save", "Older Hangul (2010/2014) compatible HWP saving", "Save PDF through the print dialog", "Body, formatting, table and object editing", "HWP reopen verification"] },
+};
+englishPageSeo["/tools/office-editor"] = {
+  title: "Online Office Editor - Quick DOCX, XLSX & PPTX Editing | Worklazy Tools",
+  description: "Open, edit and save DOCX, XLSX, CSV and PPTX files right in desktop and mobile browsers without a large download (CSV saves as XLSX). Legacy formats (.doc, .odt, .xls, .ods, .ppt, .odp) and precision editing run in desktop browsers after an initial ~264 MB download, with dedicated tool guidance on mobile and local browser processing with no server upload.",
+  application: {
+    name: "Office Editor",
+    featureList: [
+      "Quick DOCX, XLSX, CSV and PPTX editing on desktop and mobile (no large download)",
+      "Save in original format and export edited CSV as XLSX",
+      "Create blank Word, Excel and presentation files",
+      "Desktop legacy and precision editing for DOC, ODT, XLS, ODS, PPT and ODP (~264 MB first download)",
+      "Mobile guidance to dedicated tools for legacy formats",
+      "NanumGothic Korean fallback font",
+      "Macro execution and external update blocking",
+      "Local browser processing with no server upload",
+    ],
+  },
 };
 englishPageSeo["/tools/pdf-editor"] = {
   title: "PDF Page Editor & Binder - Bookmarks & Page Numbers | Worklazy Tools",

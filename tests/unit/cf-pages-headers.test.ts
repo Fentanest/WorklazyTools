@@ -33,7 +33,7 @@ async function withTempDist(run, headers) {
 test("public _headers parses and matches Cloudflare Pages caching, CSP and preview host rules", async () => {
   const headersText = await fs.readFile(publicHeadersPath, "utf8");
   const rules = parseAndValidateCfHeaders(headersText);
-  assert.equal(rules.length, 11);
+  assert.equal(rules.length, 13);
   const header = (target, name) => resolveCfHeadersForUrl(target, rules).get(name.toLowerCase()) ?? "";
 
   assert.match(header("/vendor/rhwp-studio/0.9.2/wasm/rhwp_bg.wasm.a26dc0ea.part-00", "Cache-Control"), /public, max-age=31536000, immutable/);
@@ -43,6 +43,16 @@ test("public _headers parses and matches Cloudflare Pages caching, CSP and previ
   assert.match(header("/assets/hero/coral-960.webp", "Cache-Control"), /max-age=86400/);
   assert.match(header("/ko/tools/office-editor/app/coi-serviceworker.js", "Cache-Control"), /no-cache, must-revalidate/);
   assert.match(header("/vendor/photocraft/0.25.0/index.html", "Content-Security-Policy"), /connect-src 'self' blob: data:/);
+  const expectedOfficeFastCsp = "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
+  const expectedPptistCsp = "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'";
+  for (const target of ["/vendor/office-fast/1.0.0/docx/index.html", "/vendor/office-fast/1.0.0/sheet/index.html"]) {
+    assert.equal(header(target, "Content-Security-Policy"), expectedOfficeFastCsp);
+    assert.equal(header(target, "Cross-Origin-Resource-Policy"), "same-origin");
+    assert.match(header(target, "Cache-Control"), /public, max-age=0, must-revalidate/);
+  }
+  assert.equal(header("/vendor/pptist/2.0.0/index.html", "Content-Security-Policy"), expectedPptistCsp);
+  assert.equal(header("/vendor/pptist/2.0.0/index.html", "Cross-Origin-Resource-Policy"), "same-origin");
+  assert.match(header("/vendor/pptist/2.0.0/index.html", "Cache-Control"), /public, max-age=0, must-revalidate/);
   assert.equal(header("https://worklazytools.pages.dev/", "X-Robots-Tag"), "noindex");
   assert.equal(header("https://abc123.worklazytools.pages.dev/", "X-Robots-Tag"), "noindex");
 });
@@ -100,6 +110,34 @@ test("parseAndValidateCfHeaders rejects violating _headers documents", async () 
     )),
     /"\/vendor\/photocraft\/\*" rule must set Content-Security-Policy/,
   );
+  assert.throws(
+    () => parse(headersText.replace(
+      "/vendor/office-fast/*\n  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'\n",
+      "/vendor/office-fast/*\n  X-Placeholder: yes\n",
+    )),
+    /"\/vendor\/office-fast\/\*" rule must set Content-Security-Policy/,
+  );
+  assert.throws(
+    () => parse(headersText.replace(
+      "/vendor/office-fast/*\n  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'\n",
+      "",
+    )),
+    /must define a "\/vendor\/office-fast\/\*" rule/,
+  );
+  assert.throws(
+    () => parse(headersText.replace(
+      "/vendor/pptist/*\n  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'",
+      "/vendor/pptist/*\n  X-Placeholder: yes",
+    )),
+    /"\/vendor\/pptist\/\*" rule must set Content-Security-Policy/,
+  );
+  assert.throws(
+    () => parse(headersText.replace(
+      "\n/vendor/pptist/*\n  Content-Security-Policy: default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'",
+      "",
+    )),
+    /must define a "\/vendor\/pptist\/\*" rule/,
+  );
 });
 
 test("checkCfPagesLimits requires _headers and rejects _redirects and mismatched vendor parts", async () => {
@@ -122,7 +160,7 @@ test("checkCfPagesLimits requires _headers and rejects _redirects and mismatched
     await fs.mkdir(officeDirectory, { recursive: true });
     await fs.writeFile(path.join(officeDirectory, "office_thread.js"), "export {};\n");
     const summary = await checkCfPagesLimits(dist);
-    assert.equal(summary.headersRules, 11);
+    assert.equal(summary.headersRules, 13);
     assert.equal(summary.partsManifests, 1);
   });
 });

@@ -4,6 +4,7 @@ import { clearAllWorkDeskData } from "../app/workDeskStore";
 import { FileLock2, Globe2, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { clearRecipes } from "../features/excel-cleaner/recipeStore";
+import { clearOfficeFontCache } from "../features/office-editor/officeTrack1Bridge";
 import { clearPhotoCraftBrowserStorage, type PhotoCraftStorageClearStatus } from "../features/photo-editor/photocraftBridge";
 import { Button } from "../components/ui/button";
 import { useTranslation } from "react-i18next";
@@ -23,6 +24,7 @@ export function PrivacyPage() {
   const [clearStatus, setClearStatus] = useState<"ok" | "storage">();
   const [workDeskStatus, setWorkDeskStatus] = useState<"ok" | "storage">();
   const [photoEditorStatus, setPhotoEditorStatus] = useState<PhotoCraftStorageClearStatus>();
+  const [officeFontCacheStatus, setOfficeFontCacheStatus] = useState<"ok" | "error">();
   const personal = usePersonalization();
   const sections = t("privacy.sections", { returnObjects: true }) as PolicySection[];
   return (
@@ -72,6 +74,20 @@ export function PrivacyPage() {
             {t("privacy.photoEditorStorage.clear")}
           </Button>
           {photoEditorStatus && <p role="status">{t(`privacy.photoEditorStorage.${photoEditorStatus}`)}</p>}
+        </section>
+        <section data-testid="privacy-office-font-cache">
+          <h2>{t("privacy.officeFontCache.title")}</h2>
+          <p>{t("privacy.officeFontCache.description")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              void clearOfficeFontCache().then(({ status }) => setOfficeFontCacheStatus(status));
+            }}
+          >
+            {t("privacy.officeFontCache.clear")}
+          </Button>
+          {officeFontCacheStatus && <p role="status">{t(`privacy.officeFontCache.${officeFontCacheStatus}`)}</p>}
         </section>
         <section>
           <h2>{t("privacy.providerLinksTitle")}</h2>

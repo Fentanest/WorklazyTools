@@ -737,14 +737,12 @@ const interactionDefinitions = Object.freeze({
   "office-editor": Object.freeze({
     stateId: "interaction-workspace",
     path: "/tools/office-editor/app/",
-    isolatedCapture: true,
     actions: [
       { type: "wait", selector: "[data-tool-page='office-editor-app']" },
-      { type: "wait", selector: "[data-testid='office-progress-region'] .ui-status-success", timeoutMs: 180_000 },
-      { type: "wait-stable-canvas", selector: "[data-testid='office-canvas']", quietMs: 750, timeoutMs: 60_000 },
+      { type: "wait", selector: "[data-testid='office-app-landing']" },
     ],
     readySelector: "[data-tool-page='office-editor-app']",
-    assertSelector: "[data-testid='office-canvas-shell']",
+    assertSelector: "[data-testid='office-app-landing']",
   }),
   "image-privacy": Object.freeze({
     stateId: "interaction-clean-result",

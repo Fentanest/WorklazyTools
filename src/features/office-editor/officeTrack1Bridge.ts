@@ -2,6 +2,20 @@ export type Track1Engine = "docx" | "sheet" | "pptist";
 
 export type Track1Extension = "docx" | "xlsx" | "csv" | "pptx";
 
+export const OFFICE_FONT_CACHE_NAME = "docx-editor-fonts";
+
+export async function clearOfficeFontCache(): Promise<{ status: "ok" | "error" }> {
+  if (typeof caches === "undefined" || typeof caches.delete !== "function") {
+    return { status: "error" };
+  }
+  try {
+    await caches.delete(OFFICE_FONT_CACHE_NAME);
+    return { status: "ok" };
+  } catch {
+    return { status: "error" };
+  }
+}
+
 export interface OfficeTrack1Session {
   loadFile(file: File): Promise<void>;
   createBlank(fileName: string): Promise<void>;

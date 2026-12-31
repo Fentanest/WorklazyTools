@@ -327,15 +327,29 @@ export function createPageValidators({
       }
     }
     {
-      const unprefixedIsolationPath = path.join("dist", "tools", "excel-merger", "xls-preserve", "coi-serviceworker.js");
+        const unprefixedIsolationPath = path.join("dist", "tools", "excel-merger", "xls-preserve", "coi-serviceworker.js");
       const [unprefixedIsolationWorker, unprefixedIsolationText] = await Promise.all([
         fs.stat(unprefixedIsolationPath),
         fs.readFile(unprefixedIsolationPath, "utf8"),
       ]);
       if (unprefixedIsolationWorker.size < 1_000 || !unprefixedIsolationText.includes("caches.match(request)")
+        || !unprefixedIsolationText.includes("vendor\\/libreoffice-converter")
         || !unprefixedIsolationText.includes("vendor\\/zetaoffice") || !unprefixedIsolationText.includes("worklazy_coi_reload:")
         || !unprefixedIsolationText.includes("sessionStorage")) {
         throw new Error("The unprefixed XLS preservation route is missing its document-scoped preparation and asset-cache behavior.");
+      }
+      for (const language of ["ko", "en"]) {
+        for (const isolatedRoute of [
+          ["tools", "office-editor", "app"],
+          ["tools", "excel-merger", "xls-preserve"],
+          ...(COMPARISON_PORT_PUBLIC ? [["tools", "document-compare", "page-view"]] : []),
+        ]) {
+          const workerPath = path.join("dist", language, ...isolatedRoute, "coi-serviceworker.js");
+          const workerText = await fs.readFile(workerPath, "utf8");
+          if (!workerText.includes("vendor\\/libreoffice-converter") || !workerText.includes("vendor\\/zetaoffice")) {
+            throw new Error(`${workerPath}: coi-serviceworker.js must cover both vendor/libreoffice-converter and vendor/zetaoffice.`);
+          }
+        }
       }
     }
   }
@@ -509,7 +523,7 @@ export function createPageValidators({
       // canvas or script obfuscation).
       const operatorEmail = "lazydevfenta@gmail.com";
       const operatorStart = language === "ko" ? "2026년 8월" : "August 2026";
-      const privacyDate = language === "ko" ? "2026년 12월 30일" : "December 30, 2026";
+      const privacyDate = language === "ko" ? "2026년 12월 31일" : "December 31, 2026";
       for (const route of ["about", "contact", "privacy"]) {
         const filePath = path.join("dist", language, route, "index.html");
         const document = new JSDOM(await fs.readFile(filePath, "utf8")).window.document;
@@ -550,6 +564,9 @@ export function createPageValidators({
       ["vendor/rhwp-studio/0.9.2/print.html", "RHWP snapshot owner: upstream print document, validated by validate-rhwp-vendor.mjs"],
       ["naver05161fb06bc9701a23cfc09ad5773578.html", "Publishing integration owner: exact Naver site verification payload"],
       ["vendor/photocraft/0.25.0/index.html", "PhotoCraft snapshot owner: upstream entry, validated by validate-photocraft-vendor.mjs"],
+      ["vendor/office-fast/1.0.0/docx/index.html", "Office-fast snapshot owner: docx iframe entry, validated by validate-office-fast-vendor.mjs"],
+      ["vendor/office-fast/1.0.0/sheet/index.html", "Office-fast snapshot owner: sheet iframe entry, validated by validate-office-fast-vendor.mjs"],
+      ["vendor/pptist/2.0.0/index.html", "PPTist snapshot owner: presentation iframe entry, validated by validate-pptist-vendor.mjs"],
     ]);
     let recoveryPages = 0;
     for (const item of await fs.readdir("dist", { recursive: true, withFileTypes: true })) {

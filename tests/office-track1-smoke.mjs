@@ -6,6 +6,10 @@ import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
 import { chromium } from "playwright";
+import {
+  parseAndValidateCfHeaders,
+  resolveCfHeadersForUrl,
+} from "../scripts/check-cf-pages-limits.mjs";
 
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const distRoot = path.join(projectRoot, "dist");
@@ -33,15 +37,21 @@ function contentType(filePath) {
 }
 
 async function startStaticServer() {
+  const headersPath = await fs.stat(path.join(distRoot, "_headers")).then(
+    () => path.join(distRoot, "_headers"),
+    () => path.join(projectRoot, "public", "_headers"),
+  );
+  const cfRules = parseAndValidateCfHeaders(await fs.readFile(headersPath, "utf8"));
   const requests = [];
   const server = http.createServer(async (req, res) => {
     const parsed = new URL(req.url || "/", "http://127.0.0.1");
     const pathname = decodeURIComponent(parsed.pathname);
+    const cfHeaders = Object.fromEntries(resolveCfHeadersForUrl(pathname, cfRules));
     const baseHeaders = {
-      "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "require-corp",
-      "Cross-Origin-Resource-Policy": "same-origin",
-      "Cache-Control": "no-store",
+      ...cfHeaders,
+      "cross-origin-opener-policy": "same-origin",
+      "cross-origin-embedder-policy": "require-corp",
+      "cache-control": "no-store",
     };
     try {
       let target = path.resolve(distRoot, `.${pathname}`);
@@ -56,7 +66,7 @@ async function startStaticServer() {
         if (!pathname.endsWith("/")) {
           const location = `${pathname}/${parsed.search}`;
           requests.push({ pathname, status: 308, location, bytes: 0 });
-          res.writeHead(308, { ...baseHeaders, Location: location });
+          res.writeHead(308, { ...baseHeaders, location });
           res.end();
           return;
         }
@@ -65,16 +75,16 @@ async function startStaticServer() {
       }
       if (!stat?.isFile()) {
         requests.push({ pathname, status: 404, bytes: 0 });
-        res.writeHead(404, { ...baseHeaders, "Content-Type": "text/plain; charset=utf-8" });
+        res.writeHead(404, { ...baseHeaders, "content-type": "text/plain; charset=utf-8" });
         res.end("Not Found");
         return;
       }
       const body = await fs.readFile(target);
-      requests.push({ pathname, status: 200, bytes: body.length });
+      requests.push({ pathname, status: 200, bytes: body.length, csp: Boolean(baseHeaders["content-security-policy"]) });
       res.writeHead(200, {
         ...baseHeaders,
-        "Content-Type": contentType(target),
-        "Content-Length": body.length,
+        "content-type": contentType(target),
+        "content-length": body.length,
       });
       res.end(body);
     } catch (error) {
@@ -187,6 +197,7 @@ async function createSession(browser, server, { viewport = { width: 1440, height
   const errorResponses = [];
   const consoleErrors = [];
   const pageErrors = [];
+  const vendorFrameHeaders = [];
   await context.route("**/*", async (route) => {
     const req = route.request();
     const url = req.url();
@@ -206,10 +217,20 @@ async function createSession(browser, server, { viewport = { width: 1440, height
     const url = response.url();
     if (!url.startsWith(server.url)) return;
     const status = response.status();
-    if (status >= 300 && status < 400) redirects.push({ url: url.slice(server.url.length), status });
-    if (status >= 400) errorResponses.push({ url: url.slice(server.url.length), status });
+    const relative = url.slice(server.url.length);
+    if (status >= 300 && status < 400) redirects.push({ url: relative, status });
+    if (status >= 400) errorResponses.push({ url: relative, status });
+    if (relative.startsWith("/vendor/office-fast/") || relative.startsWith("/vendor/pptist/")) {
+      const headers = response.headers();
+      vendorFrameHeaders.push({
+        url: relative,
+        csp: headers["content-security-policy"] || "",
+        corp: headers["cross-origin-resource-policy"] || "",
+        xfo: headers["x-frame-options"] || "",
+      });
+    }
   });
-  return { context, page, externalRequests, localRequests, redirects, errorResponses, consoleErrors, pageErrors };
+  return { context, page, externalRequests, localRequests, redirects, errorResponses, consoleErrors, pageErrors, vendorFrameHeaders };
 }
 
 function assertCleanEnvironment(session, label) {
@@ -219,6 +240,11 @@ function assertCleanEnvironment(session, label) {
   assert.deepEqual(session.errorResponses, [], `${label}: HTTP errors: ${JSON.stringify(session.errorResponses)}`);
   assert.deepEqual(session.redirects, [], `${label}: redirects: ${JSON.stringify(session.redirects)}`);
   assert.equal(session.localRequests.filter((url) => url.includes("/vendor/zetaoffice/")).length, 0, `${label}: ZetaOffice must not be requested`);
+  for (const item of session.vendorFrameHeaders) {
+    assert.match(item.csp, /default-src 'self'.*frame-ancestors 'self'/, `${label}: missing HTTP CSP on ${item.url}`);
+    assert.equal(item.corp, "same-origin", `${label}: missing CORP on ${item.url}`);
+    assert.equal(item.xfo, "SAMEORIGIN", `${label}: missing X-Frame-Options on ${item.url}`);
+  }
 }
 
 async function waitForTrack1Ready(page, expectedPath, label) {
@@ -371,6 +397,7 @@ async function runSmoke() {
         const afterStorage = await readStorage(session.page);
         assert.deepEqual(afterStorage.localStorageKeys, beforeStorage.localStorageKeys, `blank ${blank.format} must not add localStorage keys`);
         assert.deepEqual(afterStorage.sessionStorageKeys, beforeStorage.sessionStorageKeys, `blank ${blank.format} must not add sessionStorage keys`);
+        assert.ok(session.vendorFrameHeaders.length > 0, `blank ${blank.format} must load vendor assets with HTTP CSP`);
         assertCleanEnvironment(session, `blank ${blank.format}`);
         console.log(`PASS blank ${blank.format}`);
       } finally {
@@ -534,6 +561,23 @@ async function runSmoke() {
         assertCleanEnvironment(session, `edit/save ${format}`);
         summary[format] = { opened: true, dirtyGuard: true, exportedBytes: bytes.length, editedXml: true, chineseUi: 0 };
         console.log(`PASS ${format} edit/save/guard (${bytes.length} bytes)`);
+
+        if (format === "docx") {
+          const hadFontCache = await session.page.evaluate(async () => (await caches.keys()).includes("docx-editor-fonts"));
+          assert.equal(hadFontCache, true, "docx quick editor must populate docx-editor-fonts CacheStorage");
+          await session.page.goto(`${server.url}/ko/privacy/`, { waitUntil: "domcontentloaded" });
+          const cacheSection = session.page.locator('[data-testid="privacy-office-font-cache"]');
+          await cacheSection.waitFor({ state: "visible", timeout: 30_000 });
+          await cacheSection.locator("button").click();
+          const status = cacheSection.locator('[role="status"]');
+          await status.waitFor({ state: "visible", timeout: 10_000 });
+          assert.ok((await status.textContent() || "").includes("초기화"), "privacy office font cache status text mismatch");
+          const hasFontCacheAfter = await session.page.evaluate(async () => (await caches.keys()).includes("docx-editor-fonts"));
+          assert.equal(hasFontCacheAfter, false, "privacy clear button must delete docx-editor-fonts CacheStorage");
+          assertCleanEnvironment(session, "privacy office font cache clear");
+          summary.privacyOfficeFontCache = { hadCacheBefore: hadFontCache, clearedAfterClick: !hasFontCacheAfter };
+          console.log("PASS privacy office font cache one-click clear");
+        }
       } finally {
         await session.context.close();
       }
