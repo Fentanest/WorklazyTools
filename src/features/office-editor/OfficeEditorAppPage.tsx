@@ -30,6 +30,7 @@ import {
   type CraftOfficeSession,
   type CraftSavePayload,
 } from "./craftOfficeBridge";
+import { verifySavedCraftOoxmlBytes } from "./craftFileValidation";
 import { editorError, officeDropzoneHint } from "./OfficeEditorCopy.tsx";
 import {
   computeAssetDownloadPercent,
@@ -548,23 +549,38 @@ export function OfficeEditorAppPage() {
   openFileFlowRef.current = openFileFlow;
 
   const handleExternalCraftSave = useCallback((payload: CraftSavePayload) => {
-    const mimeType = mimeTypeForSavedFileName(payload.name);
-    downloadBlob(new Blob([payload.bytes], { type: mimeType }), payload.name);
     if (payload.name.toLowerCase().endsWith(".pdf")) {
+      const mimeType = mimeTypeForSavedFileName(payload.name);
+      downloadBlob(new Blob([payload.bytes], { type: mimeType }), payload.name);
       operation.succeed(L("PDF를 내려받았습니다.", "The PDF was downloaded."));
       return;
     }
-    const updatedFile = new File([payload.bytes], payload.name, { type: mimeType });
-    fileRef.current = updatedFile;
-    latestFileRef.current = updatedFile;
-    setFile(updatedFile);
-    lastSavedTrack1FileRef.current = updatedFile;
-    track1DirectFromOriginalRef.current = false;
-    track1ModifiedSinceOpenRef.current = true;
-    updateCraftDirty(false);
-    clearSwitchedFromTrack1();
-    operation.succeed(L("저장한 파일을 내려받았습니다.", "The saved file was downloaded."));
-  }, [L, clearSwitchedFromTrack1, operation, updateCraftDirty]);
+    const activeApp = craftSessionRef.current?.app ?? craftApp;
+    if (!activeApp) return;
+    void (async () => {
+      try {
+        await verifySavedCraftOoxmlBytes(activeApp, payload.name, payload.bytes);
+        const targetFormat = CRAFT_OFFICE_APPS[activeApp].track1Format;
+        const outputName = replaceFileNameExtension(payload.name, targetFormat);
+        const mimeType = mimeTypeForSavedFileName(outputName);
+        downloadBlob(new Blob([payload.bytes], { type: mimeType }), outputName);
+        const updatedFile = new File([payload.bytes], outputName, { type: mimeType });
+        fileRef.current = updatedFile;
+        latestFileRef.current = updatedFile;
+        setFile(updatedFile);
+        lastSavedTrack1FileRef.current = updatedFile;
+        track1DirectFromOriginalRef.current = false;
+        track1ModifiedSinceOpenRef.current = true;
+        updateCraftDirty(false);
+        clearSwitchedFromTrack1();
+        operation.succeed(L("저장한 파일을 내려받았습니다.", "The saved file was downloaded."));
+      } catch (reason) {
+        const message = editorError(reason, normalizedLang);
+        setError(message);
+        operation.fail(message);
+      }
+    })();
+  }, [L, clearSwitchedFromTrack1, craftApp, normalizedLang, operation, updateCraftDirty]);
 
   useEffect(() => {
     if (view !== "craft" || !craftRequest) return;
@@ -610,7 +626,10 @@ export function OfficeEditorAppPage() {
             if (!active) return;
             const msg = editorError(new Error(detail), normalizedLang);
             setError(msg);
-            if (detail !== "save-failed" || stateRef.current !== "editing") {
+            if (
+              (detail !== "save-failed" && detail !== "office-save-verification-failed")
+              || stateRef.current !== "editing"
+            ) {
               setState("error");
             }
             operation.fail(msg);
@@ -1006,19 +1025,13 @@ export function OfficeEditorAppPage() {
       const targetFormat = CRAFT_OFFICE_APPS[craftSession.app].track1Format;
       const currentName = fileRef.current?.name ?? `document.${targetFormat}`;
       const origExt = fileExtension(currentName);
-      const needsExplicitFormat =
-        (craftSession.app === "wordcraft" && (origExt === "odt" || origExt === "rtf"))
-        || (craftSession.app === "gridcraft" && (origExt === "csv" || origExt === "xls" || origExt === "ods" || origExt === "xlsb"))
-        || (craftSession.app === "deckcraft" && origExt !== "pptx");
-      const saved = await craftSession.saveBytes(
-        needsExplicitFormat
-          ? { format: targetFormat, fileName: currentName }
-          : { fileName: currentName },
-      );
-      const outputName = needsExplicitFormat
-        ? replaceFileNameExtension(currentName, targetFormat)
-        : (fileExtension(saved.name) ? saved.name : replaceFileNameExtension(currentName, targetFormat));
-      const savedExt = fileExtension(outputName) || targetFormat;
+      const saved = await craftSession.saveBytes({
+        format: targetFormat,
+        fileName: currentName,
+      });
+      const outputName = replaceFileNameExtension(currentName, targetFormat);
+      await verifySavedCraftOoxmlBytes(craftSession.app, outputName, saved.bytes);
+      const savedExt = targetFormat;
       const mimeType = mimeTypeForSavedFileName(outputName);
       const savedFile = new File([saved.bytes], outputName, { type: mimeType });
       fileRef.current = savedFile;
@@ -1031,7 +1044,7 @@ export function OfficeEditorAppPage() {
       updateCraftDirty(false);
       clearSwitchedFromTrack1();
       setState("editing");
-      const converted = Boolean(origExt && savedExt && origExt !== savedExt);
+      const converted = Boolean(origExt && origExt !== savedExt);
       operation.succeed(
         converted
           ? L(
@@ -1168,14 +1181,10 @@ export function OfficeEditorAppPage() {
     try {
       const targetFormat = CRAFT_OFFICE_APPS[craftSession.app].track1Format;
       const currentName = fileRef.current?.name ?? `document.${targetFormat}`;
-      const currentExt = fileExtension(currentName);
-      const needsExplicitFormat =
-        craftSession.app !== "wordcraft" || currentExt !== "docx";
-      const saved = await craftSession.saveBytes(
-        needsExplicitFormat
-          ? { format: targetFormat, fileName: currentName }
-          : { fileName: currentName },
-      );
+      const saved = await craftSession.saveBytes({
+        format: targetFormat,
+        fileName: currentName,
+      });
       const nextName = replaceFileNameExtension(currentName, targetFormat);
       const nextFile = new File([saved.bytes], nextName, {
         type: mimeTypeForExtension(targetFormat),

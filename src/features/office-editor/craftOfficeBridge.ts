@@ -1,5 +1,9 @@
 import { ensureVendorCoiServiceWorker } from "../../lib/vendorCoiServiceWorker.ts";
-import { validateCraftDocumentBytes } from "./craftFileValidation.ts";
+import {
+  normalizeCraftTextBytesForEngine,
+  validateCraftDocumentBytes,
+  verifySavedCraftOoxmlBytes,
+} from "./craftFileValidation.ts";
 
 export type CraftOfficeApp = "wordcraft" | "gridcraft" | "deckcraft";
 
@@ -784,8 +788,9 @@ export function connectCraftOfficeFrame(
       async openFile(file: File) {
         if (closed) throw new Error("office-closed");
         lastOpenedFileName = file.name || `document.${meta.track1Format}`;
-        const bytes = await file.arrayBuffer();
-        await validateCraftDocumentBytes(lastOpenedFileName, bytes);
+        const rawBytes = await file.arrayBuffer();
+        await validateCraftDocumentBytes(lastOpenedFileName, rawBytes, app);
+        const bytes = normalizeCraftTextBytesForEngine(rawBytes, app);
         if (closed) throw new Error("office-closed");
         if ((app === "wordcraft" || app === "deckcraft") && supportsOpenVerify && !fontsReady) {
           await waitForFontsReady(fontsReadyTimeoutMs);
@@ -805,19 +810,23 @@ export function connectCraftOfficeFrame(
           }
         }
       },
-      saveBytes(saveOptions?: { format?: string; fileName?: string }) {
+      async saveBytes(saveOptions?: { format?: string; fileName?: string }) {
+        const targetFormat = saveOptions?.format
+          ? normalizeExtension(saveOptions.format) || meta.track1Format
+          : meta.track1Format;
         const baseName = saveOptions?.fileName || lastOpenedFileName;
-        const defaultName = saveOptions?.format
-          ? replaceExtension(baseName, saveOptions.format)
-          : replaceExtension(baseName, normalizeExtension(baseName) || meta.track1Format);
-        return enqueueCommand(
+        const defaultName = replaceExtension(baseName, targetFormat);
+        const payload = await enqueueCommand(
           {
             type: "worklazy:craft-save",
-            ...(saveOptions?.format ? { format: saveOptions.format } : {}),
+            format: targetFormat,
             path: defaultName,
           },
           defaultName,
         );
+        await verifySavedCraftOoxmlBytes(app, payload.name, payload.bytes);
+        lastOpenedFileName = payload.name;
+        return payload;
       },
       exportPdf(defaultFileName?: string) {
         const defaultName = defaultFileName || replaceExtension(lastOpenedFileName, "pdf");
@@ -929,9 +938,6 @@ export function connectCraftOfficeFrame(
         if (head) {
           clearTimeout(head.timer);
           const resolvedName = cleanCraftSavedName(rawName, head.defaultName);
-          if (!resolvedName.toLowerCase().endsWith(".pdf")) {
-            lastOpenedFileName = resolvedName;
-          }
           head.resolve({ name: resolvedName, bytes, saveAs });
           return;
         }
@@ -942,27 +948,38 @@ export function connectCraftOfficeFrame(
           return;
         }
         const expectedFormat = meta.track1Format;
+        const requestNormalizedSave = () => {
+          const normalizedTargetName = replaceExtension(lastOpenedFileName, expectedFormat);
+          void session
+            .saveBytes({ format: expectedFormat, fileName: normalizedTargetName })
+            .then((normalized) => {
+              if (closed) return;
+              lastOpenedFileName = normalized.name;
+              onExternalSave?.({ name: normalized.name, bytes: normalized.bytes, saveAs });
+            })
+            .catch((err) => {
+              if (closed) return;
+              const code =
+                err instanceof Error && err.message === "office-save-verification-failed"
+                  ? "office-save-verification-failed"
+                  : "save-failed";
+              onFailed?.(code);
+            });
+        };
         if (normalizeExtension(resolvedName) === expectedFormat && hasZipMagic(bytes)) {
-          lastOpenedFileName = resolvedName;
-          onExternalSave?.({ name: resolvedName, bytes, saveAs });
+          void verifySavedCraftOoxmlBytes(app, resolvedName, bytes)
+            .then(() => {
+              if (closed) return;
+              lastOpenedFileName = resolvedName;
+              onExternalSave?.({ name: resolvedName, bytes, saveAs });
+            })
+            .catch(() => {
+              if (closed) return;
+              requestNormalizedSave();
+            });
           return;
         }
-        const normalizedTargetName = replaceExtension(lastOpenedFileName, expectedFormat);
-        void session
-          .saveBytes({ format: expectedFormat, fileName: normalizedTargetName })
-          .then((normalized) => {
-            if (closed) return;
-            if (normalizeExtension(normalized.name) !== expectedFormat || !hasZipMagic(normalized.bytes)) {
-              onFailed?.("save-failed");
-              return;
-            }
-            lastOpenedFileName = normalized.name;
-            onExternalSave?.({ name: normalized.name, bytes: normalized.bytes, saveAs });
-          })
-          .catch(() => {
-            if (closed) return;
-            onFailed?.("save-failed");
-          });
+        requestNormalizedSave();
         return;
       }
 
@@ -986,9 +1003,6 @@ export function connectCraftOfficeFrame(
             const bytes = toArrayBuffer(data.bytes);
             const rawName = typeof data.name === "string" ? data.name : "";
             const resolvedName = cleanCraftSavedName(rawName, pending.defaultName);
-            if (!resolvedName.toLowerCase().endsWith(".pdf")) {
-              lastOpenedFileName = resolvedName;
-            }
             pending.resolve({ name: resolvedName, bytes, saveAs: false });
           } catch (err) {
             pending.reject(err instanceof Error ? err : new Error("save-failed"));

@@ -171,6 +171,138 @@ function createRtfBuffer() {
   return Buffer.from("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 NanumGothic;}}\\f0\\fs24 RTF_SMOKE_MARKER_2026 \\u54620?\\u44544?}", "ascii");
 }
 
+async function createMinimalOdtBuffer(marker) {
+  const zip = new JSZip();
+  zip.file("mimetype", "application/vnd.oasis.opendocument.text", { compression: "STORE" });
+  zip.file("META-INF/manifest.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">
+  <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+  <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`);
+  zip.file("content.xml", `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content
+  xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+  xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+  office:version="1.2">
+  <office:body>
+    <office:text>
+      <text:p>${marker}</text:p>
+    </office:text>
+  </office:body>
+</office:document-content>`);
+  return zip.generateAsync({ type: "nodebuffer" });
+}
+
+async function createPresentationVariantBuffer(basePptxBuffer, presentationContentType) {
+  const zip = await JSZip.loadAsync(basePptxBuffer);
+  const ctFile = zip.file("[Content_Types].xml");
+  assert.ok(ctFile, "base pptx must have [Content_Types].xml");
+  const updatedCt = (await ctFile.async("string")).replace(
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml",
+    presentationContentType,
+  );
+  zip.file("[Content_Types].xml", updatedCt);
+  return zip.generateAsync({ type: "nodebuffer" });
+}
+
+async function createDocxWithDocument2Buffer(marker) {
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`);
+  zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document2.xml"/>
+</Relationships>`);
+  zip.file("word/_rels/document2.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`);
+  zip.file("word/document2.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>${marker}</w:t></w:r></w:p>
+    <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+  </w:body>
+</w:document>`);
+  return zip.generateAsync({ type: "nodebuffer" });
+}
+
+function buildEncryptedBiffXlsBuffer() {
+  const sectorSize = 512;
+  const workbookStreamSize = 4096;
+  const workbookSectorCount = workbookStreamSize / sectorSize;
+  const totalBytes = sectorSize * (1 + 2 + workbookSectorCount);
+  const out = new Uint8Array(totalBytes);
+  const view = new DataView(out.buffer);
+
+  out.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1], 0);
+  view.setUint16(0x18, 0x003e, true);
+  view.setUint16(0x1a, 0x0003, true);
+  view.setUint16(0x1c, 0xfffe, true);
+  view.setUint16(0x1e, 9, true);
+  view.setUint16(0x20, 6, true);
+  view.setUint32(0x2c, 1, true);
+  view.setUint32(0x30, 1, true);
+  view.setUint32(0x38, 4096, true);
+  view.setUint32(0x3c, 0xfffffffe, true);
+  view.setUint32(0x40, 0, true);
+  view.setUint32(0x44, 0xfffffffe, true);
+  view.setUint32(0x48, 0, true);
+  view.setUint32(0x4c, 0, true);
+  for (let i = 1; i < 109; i += 1) {
+    view.setUint32(0x4c + i * 4, 0xffffffff, true);
+  }
+
+  const fatOffset = sectorSize;
+  for (let i = 0; i < 128; i += 1) {
+    view.setUint32(fatOffset + i * 4, 0xffffffff, true);
+  }
+  view.setUint32(fatOffset + 0 * 4, 0xfffffffd, true);
+  view.setUint32(fatOffset + 1 * 4, 0xfffffffe, true);
+  for (let s = 0; s < workbookSectorCount; s += 1) {
+    const secId = 2 + s;
+    const nextSec = s + 1 < workbookSectorCount ? secId + 1 : 0xfffffffe;
+    view.setUint32(fatOffset + secId * 4, nextSec, true);
+  }
+
+  const writeDirEntry = (slot, name, objectType, startSecId, streamSize) => {
+    const base = sectorSize * 2 + slot * 128;
+    for (let i = 0; i < name.length; i += 1) {
+      view.setUint16(base + i * 2, name.charCodeAt(i), true);
+    }
+    view.setUint16(base + name.length * 2, 0, true);
+    view.setUint16(base + 0x40, (name.length + 1) * 2, true);
+    out[base + 0x42] = objectType;
+    out[base + 0x43] = 1;
+    view.setUint32(base + 0x44, 0xffffffff, true);
+    view.setUint32(base + 0x48, 0xffffffff, true);
+    view.setUint32(base + 0x4c, slot === 0 ? 1 : 0xffffffff, true);
+    view.setUint32(base + 0x74, startSecId, true);
+    view.setUint32(base + 0x78, streamSize, true);
+  };
+
+  writeDirEntry(0, "Root Entry", 5, 0xfffffffe, 0);
+  writeDirEntry(1, "Workbook", 2, 2, workbookStreamSize);
+
+  const streamBase = sectorSize * 3;
+  view.setUint16(streamBase + 0, 0x0809, true);
+  view.setUint16(streamBase + 2, 16, true);
+  view.setUint16(streamBase + 4, 0x0600, true);
+  view.setUint16(streamBase + 6, 0x0005, true);
+  view.setUint16(streamBase + 20, 0x002f, true);
+  view.setUint16(streamBase + 22, 54, true);
+  view.setUint16(streamBase + 24, 0x0001, true);
+  view.setUint16(streamBase + 78, 0x0085, true);
+  view.setUint16(streamBase + 80, 14, true);
+  view.setUint32(streamBase + 82, 0xdeadbeef, true);
+  view.setUint16(streamBase + 96, 0x000a, true);
+  view.setUint16(streamBase + 98, 0, true);
+
+  return Buffer.from(out);
+}
+
 async function readDownload(download) {
   const filePath = await download.path();
   assert.ok(filePath, "download path must exist");
@@ -880,54 +1012,266 @@ async function run() {
       }
     }
 
-    // 9. Legacy .ppt opened in DeckCraft -> click canvas focus -> Ctrl+S downloads valid .pptx (never .deckcraft).
+    // 9. Four consecutive edit-save cycles (1: top Save, 2: top Save without conversion mis-notice, 3: canvas Ctrl+S, 4: top Save)
+    //    with craftDirty reactivation verified on every subsequent edit across .ppt, .potx, .ppsx, .odt, .rtf, and .xls.
     {
       const session = await createSession(browser, cfServer, { locale: "ko-KR" });
       try {
         await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
-        await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
-          name: "sample.ppt",
-          mimeType: "application/vnd.ms-powerpoint",
-          buffer: pptBuffer,
-        });
-        const dcFrame = await waitCraftEditing(session.page, "deckcraft", "9 .ppt deckcraft");
-        await dcFrame.locator("#deckcraft_canvas").click({ position: { x: 240, y: 200 } });
+        const odtBuffer = await createMinimalOdtBuffer("ODT_CONSEC_BASE_2026");
+        const potxBuffer = await createPresentationVariantBuffer(
+          pptxBuffer,
+          "application/vnd.openxmlformats-officedocument.presentationml.template.main+xml",
+        );
+        const ppsxBuffer = await createPresentationVariantBuffer(
+          pptxBuffer,
+          "application/vnd.openxmlformats-officedocument.presentationml.slideshow.main+xml",
+        );
 
-        const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
-        await session.page.keyboard.press("Control+s");
-        const dl = await dlPromise;
-        assert.match(dl.suggestedFilename(), /\.pptx$/i, `Ctrl+S inside DeckCraft canvas must output .pptx: ${dl.suggestedFilename()}`);
-        assert.doesNotMatch(dl.suggestedFilename(), /\.deckcraft$/i);
-        const dlBytes = await readDownload(dl);
-        assert.equal(dlBytes[0], 0x50);
-        assert.equal(dlBytes[1], 0x4b);
-        const zip = await JSZip.loadAsync(dlBytes);
-        assert.ok(zip.file("ppt/presentation.xml"), "Ctrl+S saved .pptx must contain ppt/presentation.xml");
+        const multiSaveCases = [
+          {
+            ext: "ppt",
+            stem: "consec-ppt",
+            mimeType: "application/vnd.ms-powerpoint",
+            buffer: pptBuffer,
+            app: "deckcraft",
+            targetExt: "pptx",
+            requiredXmlEntry: "ppt/presentation.xml",
+          },
+          {
+            ext: "potx",
+            stem: "consec-potx",
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.template",
+            buffer: potxBuffer,
+            app: "deckcraft",
+            targetExt: "pptx",
+            requiredXmlEntry: "ppt/presentation.xml",
+            checkPresentationMainCt: true,
+          },
+          {
+            ext: "ppsx",
+            stem: "consec-ppsx",
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
+            buffer: ppsxBuffer,
+            app: "deckcraft",
+            targetExt: "pptx",
+            requiredXmlEntry: "ppt/presentation.xml",
+            checkPresentationMainCt: true,
+          },
+          {
+            ext: "odt",
+            stem: "consec-odt",
+            mimeType: "application/vnd.oasis.opendocument.text",
+            buffer: odtBuffer,
+            app: "wordcraft",
+            targetExt: "docx",
+            requiredXmlEntry: "word/document.xml",
+          },
+          {
+            ext: "rtf",
+            stem: "consec-rtf",
+            mimeType: "application/rtf",
+            buffer: rtfBuffer,
+            app: "wordcraft",
+            targetExt: "docx",
+            requiredXmlEntry: "word/document.xml",
+          },
+          {
+            ext: "xls",
+            stem: "consec-xls",
+            mimeType: "application/vnd.ms-excel",
+            buffer: xlsBuffer,
+            app: "gridcraft",
+            targetExt: "xlsx",
+            requiredXmlEntry: "xl/workbook.xml",
+          },
+        ];
 
-        assertClean(session, "deckcraft .ppt canvas Ctrl+S -> .pptx");
-        summary.deckcraftCanvasCtrlS = { fileName: dl.suggestedFilename(), validPptx: true };
-        console.log("PASS 9: .ppt DeckCraft canvas Ctrl+S downloads valid .pptx");
+        const consecutiveReport = {};
+        for (let caseIdx = 0; caseIdx < multiSaveCases.length; caseIdx += 1) {
+          const tc = multiSaveCases[caseIdx];
+          const inputLocator = caseIdx === 0
+            ? session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]')
+            : session.page.locator('[data-testid="office-file-picker"]');
+          await inputLocator.setInputFiles({
+            name: `${tc.stem}.${tc.ext}`,
+            mimeType: tc.mimeType,
+            buffer: tc.buffer,
+          });
+          const frame = await waitCraftEditing(session.page, tc.app, `9 ${tc.ext} -> ${tc.app}`);
+          const expectedOutName = `${tc.stem}.${tc.targetExt}`;
+          const markers = [];
+
+          for (let round = 1; round <= 4; round += 1) {
+            const canvasFocusPos = tc.app === "wordcraft" ? { x: 500, y: 420 } : { x: 240, y: 200 };
+            if (round === 2) {
+              await frame.locator(`#${tc.app}_canvas`).click({ position: canvasFocusPos });
+              await session.page.waitForTimeout(200);
+              const idleToolbar = (await session.page.locator('[data-testid="office-toolbar-document"]').textContent()) || "";
+              assert.equal(
+                idleToolbar.includes("저장하지 않은 변경 있음"),
+                false,
+                `${tc.ext} round 2 plain click must not falsely set craftDirty: ${idleToolbar}`,
+              );
+            }
+
+            const marker = `CONSEC_${tc.ext.toUpperCase()}_R${round}_2026`;
+            markers.push(marker);
+            if (tc.app === "deckcraft") {
+              await frame.evaluate(
+                async ({ m, r }) => {
+                  await window.deckcraft.execute("shape.insert", {
+                    preset: "roundRect",
+                    rect: [60, 40 + r * 55, 420, 44],
+                    text: m,
+                  });
+                },
+                { m: marker, r: round },
+              );
+            } else if (tc.app === "wordcraft") {
+              await frame.locator("#wordcraft_canvas").click({ position: canvasFocusPos });
+              await frame.evaluate(async (m) => {
+                await window.wordcraft.execute("text.insert", { text: `\n${m}` });
+              }, marker);
+            } else {
+              await frame.evaluate(
+                async ({ cell, m }) => {
+                  await window.gridcraft.execute("cell.set", { cell, input: m });
+                },
+                { cell: `E${round + 1}`, m: marker },
+              );
+            }
+
+            await session.page.waitForFunction(
+              () =>
+                (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes(
+                  "저장하지 않은 변경 있음",
+                ),
+              null,
+              { timeout: 15_000 },
+            );
+
+            const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+            if (round === 3) {
+              await frame.locator(`#${tc.app}_canvas`).click({ position: canvasFocusPos });
+              await session.page.keyboard.press("Control+s");
+            } else {
+              await session.page.locator('[data-testid="office-save"]').click();
+            }
+            const dl = await dlPromise;
+            assert.equal(
+              dl.suggestedFilename(),
+              expectedOutName,
+              `${tc.ext} round ${round} must download ${expectedOutName}, got ${dl.suggestedFilename()}`,
+            );
+            assert.doesNotMatch(dl.suggestedFilename(), /\.(deckcraft|odt|rtf|ppt|potx|ppsx|xls)$/i);
+
+            await session.page.waitForFunction(
+              (expectedName) => {
+                const docNode = document.querySelector('[data-testid="office-toolbar-document"]');
+                const text = docNode?.textContent || "";
+                const title = docNode?.querySelector("strong")?.textContent || "";
+                return title === expectedName && !text.includes("저장하지 않은 변경 있음");
+              },
+              expectedOutName,
+              { timeout: 15_000 },
+            );
+
+            const currentOpMsg =
+              (await session.page
+                .locator('[data-testid="office-progress-region"] .ui-operation-current-message')
+                .textContent()) || "";
+            if (round === 1) {
+              assert.ok(
+                currentOpMsg.includes(`원본 .${tc.ext.toUpperCase()}`) && currentOpMsg.includes(tc.targetExt.toUpperCase()),
+                `${tc.ext} round 1 must display conversion notice: ${currentOpMsg}`,
+              );
+            } else {
+              assert.equal(
+                currentOpMsg.trim(),
+                "저장한 파일을 내려받았습니다.",
+                `${tc.ext} round ${round} must not show bogus conversion notice: ${currentOpMsg}`,
+              );
+            }
+
+            const dlBytes = await readDownload(dl);
+            assert.equal(dlBytes[0], 0x50);
+            assert.equal(dlBytes[1], 0x4b);
+            const zip = await JSZip.loadAsync(dlBytes, { checkCRC32: true });
+            assert.equal(zip.file("mimetype"), null, `${tc.ext} round ${round} must not output non-OOXML mimetype`);
+            assert.equal(zip.file("presentation.json"), null, `${tc.ext} round ${round} must not output .deckcraft`);
+            assert.ok(
+              zip.file(tc.requiredXmlEntry),
+              `${tc.ext} round ${round} saved archive must contain ${tc.requiredXmlEntry}`,
+            );
+            if (tc.checkPresentationMainCt) {
+              const ctXml = await zip.file("[Content_Types].xml").async("string");
+              assert.match(
+                ctXml,
+                /PartName="\/ppt\/presentation\.xml"[^>]*ContentType="application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation\.main\+xml"/,
+                `${tc.ext} round ${round} must normalize presentation.xml ContentType to presentation.main+xml`,
+              );
+            }
+            const allXml = await extractZipXmlText(dlBytes);
+            for (const prevMarker of markers) {
+              assert.ok(
+                allXml.includes(prevMarker),
+                `${tc.ext} round ${round} saved OOXML must contain ${prevMarker}`,
+              );
+            }
+          }
+          consecutiveReport[tc.ext] = { target: expectedOutName, rounds: 4, dirtyReactivated: true };
+        }
+
+        assertClean(session, "4-round consecutive save + dirty reactivation across 6 legacy formats");
+        summary.consecutiveSaves = consecutiveReport;
+        console.log("PASS 9: 4-round consecutive saves + craftDirty reactivation across .ppt/.potx/.ppsx/.odt/.rtf/.xls");
       } finally {
         await session.context.close();
       }
     }
 
-    // 10. Corrupted .doc, .xls, and .ppt transition to honest error alert and never report "문서를 열었습니다".
+    // 10. Genuine corrupted .doc, .xls, .ppt and BIFF FILEPASS encrypted .xls transition to honest error alerts.
     {
       const session = await createSession(browser, cfServer, { locale: "ko-KR" });
       try {
         await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
         const badCases = [
-          { name: "corrupt.doc", mimeType: "application/msword", buffer: Buffer.from("not-a-valid-doc-container") },
-          { name: "corrupt.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("a,b,c\n1,2,3\n") },
-          { name: "corrupt.ppt", mimeType: "application/vnd.ms-powerpoint", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x01]) },
+          {
+            name: "corrupt.doc",
+            mimeType: "application/msword",
+            buffer: Buffer.from("not-a-valid-doc-container"),
+            expectedAlert: "문서를 열지 못했습니다",
+          },
+          {
+            name: "corrupt.xls",
+            mimeType: "application/vnd.ms-excel",
+            buffer: Buffer.from([0x13, 0x00, 0x07, 0xff, 0x02, 0x1b, 0x80, 0x00, 0x41]),
+            expectedAlert: "문서를 열지 못했습니다",
+          },
+          {
+            name: "corrupt.ppt",
+            mimeType: "application/vnd.ms-powerpoint",
+            buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x01]),
+            expectedAlert: "문서를 열지 못했습니다",
+          },
+          {
+            name: "encrypted-biff.xls",
+            mimeType: "application/vnd.ms-excel",
+            buffer: buildEncryptedBiffXlsBuffer(),
+            expectedAlert: "암호가 걸린 문서",
+          },
         ];
         for (let idx = 0; idx < badCases.length; idx += 1) {
           const item = badCases[idx];
           const inputLocator = idx === 0
             ? session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]')
             : session.page.locator('[data-testid="office-file-picker"]');
-          await inputLocator.setInputFiles(item);
+          await inputLocator.setInputFiles({
+            name: item.name,
+            mimeType: item.mimeType,
+            buffer: item.buffer,
+          });
           await session.page.waitForFunction(
             (expectedName) =>
               document.querySelector('[data-testid="office-toolbar-document"] strong')?.textContent === expectedName
@@ -939,16 +1283,19 @@ async function run() {
             { timeout: 90_000 },
           );
           const alertText = (await session.page.locator('[role="alert"]').textContent()) || "";
-          assert.ok(alertText.includes("문서를 열지 못했습니다"), `${item.name} must show honest open failure alert: ${alertText}`);
+          assert.ok(
+            alertText.includes(item.expectedAlert),
+            `${item.name} must show honest alert (${item.expectedAlert}): ${alertText}`,
+          );
           const activeAttr = await session.page.locator('[data-testid="office-canvas-shell"]').getAttribute("data-active");
           assert.equal(activeAttr, "false", `${item.name} must not enter active editing state`);
           const opText = (await session.page.locator('[data-testid="office-progress-region"]').textContent()) || "";
           assert.equal(opText.includes("문서를 열었습니다"), false, `${item.name} must never claim document opened: ${opText}`);
         }
 
-        assertClean(session, "corrupted doc/xls/ppt honest error");
-        summary.corruptedRejected = { doc: true, xls: true, ppt: true };
-        console.log("PASS 10: Corrupted .doc / .xls / .ppt transition to honest role=alert error");
+        assertClean(session, "corrupted doc/xls/ppt and encrypted xls honest error");
+        summary.corruptedRejected = { doc: true, xls: true, ppt: true, encryptedBiffXls: true };
+        console.log("PASS 10: Corrupted .doc / .xls / .ppt and BIFF FILEPASS encrypted .xls transition to honest role=alert errors");
       } finally {
         await session.context.close();
       }
@@ -997,6 +1344,153 @@ async function run() {
         assertClean(session, "gridcraft modal dismissal + compat banner + deckcraft font pre-registration");
         summary.compatAndFonts = { xlsModalNull: true, odsModalNull: true, compatBanners: true, deckcraftFontsReady: true };
         console.log("PASS 11: GridCraft .xls/.ods 0 modal + Korean compat banners + DeckCraft Korean font pre-registration");
+      } finally {
+        await session.context.close();
+      }
+    }
+
+    // 12. Real-world content-first 6 Office variants open cleanly and save as valid target OOXML:
+    //     (1) HTML table .xls, (2) Korean delimited text .xls (CP949 & UTF-8), (3) XLSX in .xls,
+    //     (4) DOCX in .doc & HTML in .doc, (5) PPTX in .ppt, (6) word/document2.xml .docx (Track 1 -> WordCraft -> save).
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+
+        // 12-1: HTML table .xls -> GridCraft (modal null + compat banner + .xlsx save & cell verification)
+        const htmlTableXls = Buffer.from(
+          `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><table><tr><th>부서</th><th>매출</th></tr><tr><td>영업1팀</td><td>125000</td></tr></table></body></html>`,
+          "utf8",
+        );
+        await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "erp-report.xls",
+          mimeType: "application/vnd.ms-excel",
+          buffer: htmlTableXls,
+        });
+        const gcHtmlFrame = await waitCraftEditing(session.page, "gridcraft", "12-1 html .xls gridcraft");
+        const htmlXlsUi = await gcHtmlFrame.evaluate(() => window.gridcraft.uiInspect());
+        assert.equal(htmlXlsUi?.message ?? null, null, `HTML .xls must dismiss import modal: ${JSON.stringify(htmlXlsUi?.message)}`);
+        const htmlXlsCompat = (await session.page.locator('[data-testid="office-craft-compat-notice"]').textContent()) || "";
+        assert.ok(htmlXlsCompat.includes("구형 엑셀(.xls) 호환 안내"), `HTML .xls compat banner mismatch: ${htmlXlsCompat}`);
+        const htmlSaveDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const htmlSaved = await htmlSaveDl;
+        assert.equal(htmlSaved.suggestedFilename(), "erp-report.xlsx");
+        const htmlWb = new ExcelJS.Workbook();
+        await htmlWb.xlsx.load(await readDownload(htmlSaved));
+        assert.equal(String(htmlWb.worksheets[0].getCell(1, 1).value ?? ""), "부서");
+        assert.equal(String(htmlWb.worksheets[0].getCell(2, 1).value ?? ""), "영업1팀");
+        assert.equal(Number(htmlWb.worksheets[0].getCell(2, 2).value), 125000);
+
+        // 12-2: Korean delimited text .xls (CP949 CSV & UTF-8 TSV) -> GridCraft (modal null + .xlsx save & Korean preserved)
+        const cp949DelimitedXls = Buffer.from([
+          199, 215, 184, 241, 44, 196, 218, 181, 229, 10,
+          187, 231, 176, 250, 44, 48, 48, 49, 50, 51, 10,
+        ]);
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "delimited-ko.xls",
+          mimeType: "application/vnd.ms-excel",
+          buffer: cp949DelimitedXls,
+        });
+        const gcDelimFrame = await waitCraftEditing(session.page, "gridcraft", "12-2 delimited .xls gridcraft");
+        const delimUi = await gcDelimFrame.evaluate(() => window.gridcraft.uiInspect());
+        assert.equal(delimUi?.message ?? null, null, `Delimited .xls must have 0 modal: ${JSON.stringify(delimUi?.message)}`);
+        const delimSaveDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const delimSaved = await delimSaveDl;
+        assert.equal(delimSaved.suggestedFilename(), "delimited-ko.xlsx");
+        const delimWb = new ExcelJS.Workbook();
+        await delimWb.xlsx.load(await readDownload(delimSaved));
+        assert.equal(String(delimWb.worksheets[0].getCell(1, 1).value ?? ""), "항목");
+        assert.equal(String(delimWb.worksheets[0].getCell(1, 2).value ?? ""), "코드");
+        assert.equal(String(delimWb.worksheets[0].getCell(2, 1).value ?? ""), "사과");
+
+        // 12-3: XLSX bytes saved as .xls -> GridCraft + .xlsx save
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "xlsx-inside.xls",
+          mimeType: "application/vnd.ms-excel",
+          buffer: xlsxBuffer,
+        });
+        await waitCraftEditing(session.page, "gridcraft", "12-3 xlsx-in-.xls gridcraft");
+        const xlsxInXlsDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const xlsxInXlsOut = await xlsxInXlsDl;
+        assert.equal(xlsxInXlsOut.suggestedFilename(), "xlsx-inside.xlsx");
+        assert.ok((await extractZipXmlText(await readDownload(xlsxInXlsOut))).includes("XLSX_BASE_MARKER"));
+
+        // 12-4a: DOCX bytes saved as .doc -> WordCraft + .docx save
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "docx-inside.doc",
+          mimeType: "application/msword",
+          buffer: docxBuffer,
+        });
+        await waitCraftEditing(session.page, "wordcraft", "12-4a docx-in-.doc wordcraft");
+        const docxInDocDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const docxInDocOut = await docxInDocDl;
+        assert.equal(docxInDocOut.suggestedFilename(), "docx-inside.docx");
+        assert.ok((await extractZipXmlText(await readDownload(docxInDocOut))).includes("DOCX_BASE_MARKER"));
+
+        // 12-4b: HTML document saved as .doc -> WordCraft + .docx save
+        const htmlDocBuffer = Buffer.from(
+          `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><h1>공문서HTML표제</h1><p>HTML_DOC_BODY_한글검증</p></body></html>`,
+          "utf8",
+        );
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "html-notice.doc",
+          mimeType: "application/msword",
+          buffer: htmlDocBuffer,
+        });
+        await waitCraftEditing(session.page, "wordcraft", "12-4b html .doc wordcraft");
+        const htmlDocDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const htmlDocOut = await htmlDocDl;
+        assert.equal(htmlDocOut.suggestedFilename(), "html-notice.docx");
+        const htmlDocOutXml = await extractZipXmlText(await readDownload(htmlDocOut));
+        assert.ok(htmlDocOutXml.includes("HTML_DOC_BODY_한글검증"), "HTML .doc saved as .docx must preserve Korean body");
+
+        // 12-5: PPTX bytes saved as .ppt -> DeckCraft + .pptx save
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "pptx-inside.ppt",
+          mimeType: "application/vnd.ms-powerpoint",
+          buffer: pptxBuffer,
+        });
+        await waitCraftEditing(session.page, "deckcraft", "12-5 pptx-in-.ppt deckcraft");
+        const pptxInPptDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const pptxInPptOut = await pptxInPptDl;
+        assert.equal(pptxInPptOut.suggestedFilename(), "pptx-inside.pptx");
+        assert.ok((await extractZipXmlText(await readDownload(pptxInPptOut))).includes("PPTX_BASE_MARKER"));
+
+        // 12-6: DOCX with _rels/.rels -> word/document2.xml (Track 1 open -> switch to WordCraft -> .docx save)
+        const doc2Marker = "DOC2_DYNAMIC_RELS_SMOKE_한글";
+        const doc2Buffer = await createDocxWithDocument2Buffer(doc2Marker);
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "nondefault-part.docx",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          buffer: doc2Buffer,
+        });
+        await waitTrack1Editing(session.page, "12-6 word/document2.xml track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const wcDoc2Frame = await waitCraftEditing(session.page, "wordcraft", "12-6 word/document2.xml wordcraft");
+        const wcDoc2Text = JSON.stringify(await wcDoc2Frame.evaluate(() => window.wordcraft.docInspect()));
+        assert.ok(wcDoc2Text.includes(doc2Marker), `WordCraft must open word/document2.xml body: ${wcDoc2Text.slice(0, 300)}`);
+        const doc2SaveDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const doc2Saved = await doc2SaveDl;
+        assert.equal(doc2Saved.suggestedFilename(), "nondefault-part.docx");
+        assert.ok((await extractZipXmlText(await readDownload(doc2Saved))).includes(doc2Marker));
+
+        assertClean(session, "content-first 6 variants open and save");
+        summary.contentFirstVariants = {
+          htmlXls: true,
+          delimitedXls: true,
+          xlsxInXls: true,
+          docxAndHtmlInDoc: true,
+          pptxInPpt: true,
+          document2Docx: true,
+        };
+        console.log("PASS 12: Content-first 6 Office variants (HTML/CSV .xls, XLSX-in-.xls, DOCX/HTML-in-.doc, PPTX-in-.ppt, word/document2.xml .docx) open & save");
       } finally {
         await session.context.close();
       }

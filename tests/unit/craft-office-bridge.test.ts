@@ -6,6 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { JSDOM } from "jsdom";
+import JSZip from "jszip";
 
 import {
   CRAFT_META_CSP,
@@ -30,6 +31,59 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(import.meta.url);
 const sampleDocBytes = fs.readFileSync(path.join(repositoryRoot, "tests/fixtures/document-converters/sample.doc"));
 const samplePptBytes = fs.readFileSync(path.join(repositoryRoot, "tests/fixtures/document-converters/sample.ppt"));
+
+async function buildMinimalOoxmlSaveBuffer(kind: "docx" | "xlsx" | "pptx", marker: string): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  if (kind === "docx") {
+    zip.file(
+      "_rels/.rels",
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
+    );
+    zip.file(
+      "word/document.xml",
+      `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${marker}</w:t></w:r></w:p></w:body></w:document>`,
+    );
+  } else if (kind === "xlsx") {
+    zip.file(
+      "_rels/.rels",
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    );
+    zip.file(
+      "xl/workbook.xml",
+      `<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet name="${marker}" sheetId="1" r:id="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/></sheets></workbook>`,
+    );
+  } else {
+    zip.file(
+      "_rels/.rels",
+      `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>`,
+    );
+    zip.file(
+      "ppt/presentation.xml",
+      `<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><!-- ${marker} --></p:presentation>`,
+    );
+  }
+  const u8 = await zip.generateAsync({ type: "uint8array" });
+  return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
+}
+
+async function buildDeckcraftArchiveBuffer(): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  zip.file("mimetype", "application/vnd.deckcraft");
+  zip.file("presentation.json", JSON.stringify({ format: "deckcraft", slides: [] }));
+  const u8 = await zip.generateAsync({ type: "uint8array" });
+  return u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength) as ArrayBuffer;
+}
+
+async function readAllXmlFromZip(buffer: ArrayBuffer): Promise<string> {
+  const zip = await JSZip.loadAsync(buffer);
+  const parts: string[] = [];
+  for (const entry of Object.values(zip.files)) {
+    if (!entry.dir && entry.name.endsWith(".xml")) {
+      parts.push(await entry.async("string"));
+    }
+  }
+  return parts.join("\n");
+}
 
 function setGlobal(name: string, value: unknown): () => void {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -455,9 +509,11 @@ test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigni
       const savePromise = session.saveBytes();
       const saveCommand = sentToFrame.at(-1)!.payload;
       assert.equal(saveCommand.type, "worklazy:craft-save");
+      assert.equal(saveCommand.format, "docx");
+      assert.equal(saveCommand.path, "proposal.docx");
       assert.equal(typeof saveCommand.requestId, "string");
 
-      const savedBytes = Uint8Array.from(new TextEncoder().encode("PK\x03\x04DOCX_SAVED")).buffer;
+      const savedBytes = await buildMinimalOoxmlSaveBuffer("docx", "DOCX_SAVED");
       dom.window.dispatchEvent(
         new dom.window.MessageEvent("message", {
           origin: "https://worklazy.test",
@@ -468,10 +524,10 @@ test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigni
       const saveResult = await savePromise;
       assert.equal(saveResult.name, "proposal.docx");
       assert.equal(saveResult.saveAs, true);
-      assert.equal(new TextDecoder().decode(saveResult.bytes), "PK\x03\x04DOCX_SAVED");
+      assert.ok((await readAllXmlFromZip(saveResult.bytes)).includes("DOCX_SAVED"));
       assert.equal(sentToFrame.at(-1)!.payload.type, "wordcraft:saved", "host must acknowledge wordcraft:save with wordcraft:saved");
 
-      const externalBytes = Uint8Array.from(new TextEncoder().encode("PK\x03\x04CTRL_S_INSIDE")).buffer;
+      const externalBytes = await buildMinimalOoxmlSaveBuffer("docx", "CTRL_S_INSIDE");
       dom.window.dispatchEvent(
         new dom.window.MessageEvent("message", {
           origin: "https://worklazy.test",
@@ -479,8 +535,24 @@ test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigni
           data: { type: "wordcraft:save", name: "proposal.docx", saveAs: false, bytes: externalBytes },
         }),
       );
+      await new Promise((resolve) => setTimeout(resolve, 25));
       assert.deepEqual(externalSaves, [{ name: "proposal.docx", byteLength: externalBytes.byteLength, saveAs: false }]);
       assert.equal(sentToFrame.at(-1)!.payload.type, "wordcraft:saved");
+
+      const invalidRtfSave = session.saveBytes();
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: {
+            type: "wordcraft:save",
+            name: "proposal.docx",
+            saveAs: true,
+            bytes: new TextEncoder().encode("{\\rtf1\\ansi leaked rtf}").buffer,
+          },
+        }),
+      );
+      await assert.rejects(invalidRtfSave, /office-save-verification-failed/);
 
       const pdfPromise = session.exportPdf("proposal.pdf");
       const pdfCommand = sentToFrame.at(-1)!.payload;
@@ -568,6 +640,7 @@ test("connectCraftOfficeFrame supports DeckCraft command-result transferable sav
     const pptxSave = deckSession.saveBytes({ format: "pptx", fileName: "slides.ppt" });
     const reqId = sentToDeck.at(-1)!.requestId as string;
     assert.equal(sentToDeck.at(-1)!.format, "pptx");
+    assert.equal(sentToDeck.at(-1)!.path, "slides.pptx");
     dom.window.dispatchEvent(
       new dom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
@@ -577,13 +650,33 @@ test("connectCraftOfficeFrame supports DeckCraft command-result transferable sav
           app: "deckcraft",
           requestId: reqId,
           ok: true,
-          bytes: new TextEncoder().encode("PK\x03\x04PPTX_OUT").buffer,
+          bytes: await buildMinimalOoxmlSaveBuffer("pptx", "PPTX_OUT_1"),
         },
       }),
     );
     const pptxOut = await pptxSave;
     assert.equal(pptxOut.name, "slides.pptx");
-    assert.equal(new TextDecoder().decode(pptxOut.bytes), "PK\x03\x04PPTX_OUT");
+    assert.ok((await readAllXmlFromZip(pptxOut.bytes)).includes("PPTX_OUT_1"));
+
+    // Second consecutive save without explicit format still sends format: "pptx" and rejects .deckcraft ZIP payload.
+    const secondSave = deckSession.saveBytes({ fileName: "slides.pptx" });
+    const secondCmd = sentToDeck.at(-1)!;
+    assert.equal(secondCmd.format, "pptx");
+    assert.equal(secondCmd.path, "slides.pptx");
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: deckWindow as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: secondCmd.requestId,
+          ok: true,
+          bytes: await buildDeckcraftArchiveBuffer(),
+        },
+      }),
+    );
+    await assert.rejects(secondSave, /office-save-verification-failed/);
     deckSession.close();
 
     const sentToGrid: Array<Record<string, unknown>> = [];
@@ -666,7 +759,7 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
       onExternalSave: (payload) => {
         externalSaves.push({
           name: payload.name,
-          text: new TextDecoder().decode(payload.bytes),
+          text: String(payload.bytes.byteLength),
           saveAs: payload.saveAs,
         });
       },
@@ -718,8 +811,8 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
 
     await session.openFile(new File([samplePptBytes], "legacy-deck.ppt"));
 
-    // Unsolicited .deckcraft save from internal File > Save menu must NOT leak .deckcraft bytes.
-    const deckcraftJsonBytes = new TextEncoder().encode('{"format":"deckcraft","slides":[]}').buffer;
+    // Unsolicited .deckcraft ZIP save from internal File > Save menu must NOT leak .deckcraft bytes.
+    const deckcraftZipBytes = await buildDeckcraftArchiveBuffer();
     hostDom.window.dispatchEvent(
       new hostDom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
@@ -728,7 +821,7 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
           type: "deckcraft:save",
           name: "Presentation1.deckcraft",
           saveAs: true,
-          bytes: deckcraftJsonBytes,
+          bytes: deckcraftZipBytes,
         },
       }),
     );
@@ -737,6 +830,7 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
     assert.equal(normalizeCmd.type, "worklazy:craft-save");
     assert.equal(normalizeCmd.format, "pptx");
 
+    const normalizedPptxBytes = await buildMinimalOoxmlSaveBuffer("pptx", "NORMALIZED_PPTX");
     hostDom.window.dispatchEvent(
       new hostDom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
@@ -746,16 +840,51 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
           app: "deckcraft",
           requestId: normalizeCmd.requestId,
           ok: true,
-          bytes: new TextEncoder().encode("PK\x03\x04NORMALIZED_PPTX").buffer,
+          bytes: normalizedPptxBytes,
         },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 25));
     assert.deepEqual(externalSaves, [
-      { name: "legacy-deck.pptx", text: "PK\x03\x04NORMALIZED_PPTX", saveAs: true },
+      { name: "legacy-deck.pptx", text: String(normalizedPptxBytes.byteLength), saveAs: true },
     ]);
 
-    // When normalization fails, onFailed("save-failed") is reported without calling onExternalSave.
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: {
+          type: "deckcraft:save",
+          name: "legacy-deck.pptx",
+          saveAs: false,
+          bytes: deckcraftZipBytes,
+        },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(externalSaves.length, 1, "disguised .deckcraft ZIP must never pass verification");
+    const verifyFailCmd = sentToDeck.at(-1)!;
+    assert.equal(verifyFailCmd.type, "worklazy:craft-save");
+    assert.equal(verifyFailCmd.format, "pptx");
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: verifyFailCmd.requestId,
+          ok: true,
+          bytes: deckcraftZipBytes,
+        },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(externalSaves.length, 1);
+    assert.deepEqual(failedEvents, ["office-save-verification-failed"]);
+    failedEvents.length = 0;
+
+    // When normalization command fails, onFailed("save-failed") is reported without calling onExternalSave.
     hostDom.window.dispatchEvent(
       new hostDom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
