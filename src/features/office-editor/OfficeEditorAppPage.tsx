@@ -1334,7 +1334,7 @@ export function OfficeEditorAppPage() {
             </strong>
             <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
               {L(
-                "DOCX·XLSX·CSV·PPTX는 대용량 프로그램 내려받기 없이 브라우저에서 바로 열립니다. DOC·ODT·RTF·XLS·XLSB·ODS·PPT·POTX·PPSX 형식은 이 PC에서 고급 편집 화면(약 14~46MB)으로 열 수 있습니다.",
+                "DOCX · XLSX · CSV · PPTX는 대용량 프로그램 내려받기 없이 브라우저에서 바로 열립니다. DOC · ODT · RTF · XLS · XLSB · ODS · PPT · POTX · PPSX 형식은 이 PC에서 고급 편집 화면(약 14~46MB)으로 열 수 있습니다.",
                 "DOCX, XLSX, CSV and PPTX open without a large download in your browser. DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX and PPSX open in the desktop advanced editor (~14–46 MB) on this computer.",
               )}
             </p>

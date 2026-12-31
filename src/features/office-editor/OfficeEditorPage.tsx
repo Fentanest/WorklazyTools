@@ -97,7 +97,7 @@ export function OfficeEditorPage() {
       <UtilityNotice className="my-3" kind="info" data-testid="office-size-notice">
         <span>
           {L(
-            "빠른 편집 형식(DOCX·XLSX·CSV·PPTX)은 대용량 내려받기 없이 바로 열립니다. 레거시·고급 편집 형식(DOC·ODT·RTF·XLS·XLSB·ODS·PPT·POTX·PPSX)은 PC에서 열 수 있으며 형식에 따라 첫 실행 시 약 14~46MB의 편집기 파일을 내려받습니다(.odp 형식은 미지원).",
+            "빠른 편집 형식(DOCX · XLSX · CSV · PPTX)은 대용량 내려받기 없이 바로 열립니다. 레거시·고급 편집 형식(DOC · ODT · RTF · XLS · XLSB · ODS · PPT · POTX · PPSX)은 PC에서 열 수 있으며 형식에 따라 첫 실행 시 약 14~46MB의 편집기 파일을 내려받습니다(.odp 형식은 미지원).",
             "Quick-edit formats (DOCX, XLSX, CSV, PPTX) open immediately without a large download. Legacy and advanced formats (DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX, PPSX) open on desktop and download about 14–46 MB of editor files on first use depending on format (.odp is not supported).",
           )}
         </span>
@@ -248,11 +248,11 @@ export function OfficeEditorPage() {
             accent="coral"
             disabled={handoffBusy}
           />
-          <small className="text-center text-xs text-muted-foreground">
+          <small className="break-words text-center text-xs text-muted-foreground">
             {handoffBusy
               ? L("집중 편집 화면으로 이동하는 중…", "Opening the focused editor workspace…")
               : L(
-                  "DOCX·DOC·ODT·RTF·XLSX·CSV·XLS·XLSB·ODS·PPTX·PPT·POTX·PPSX · 한 파일",
+                  "DOCX · DOC · ODT · RTF · XLSX · CSV · XLS · XLSB · ODS · PPTX · PPT · POTX · PPSX (한 파일)",
                   "DOCX, DOC, ODT, RTF, XLSX, CSV, XLS, XLSB, ODS, PPTX, PPT, POTX, PPSX · one file",
                 )}
           </small>

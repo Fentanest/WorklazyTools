@@ -187,8 +187,12 @@ async function extractZipXmlText(buffer) {
   return chunks.join("\n");
 }
 
-async function createSession(browser, server, { locale = "ko-KR", viewport = { width: 1440, height: 900 } } = {}) {
+async function createSession(browser, server, { locale = "ko-KR", viewport = { width: 1440, height: 900 }, stubAdsense = false } = {}) {
   const context = await browser.newContext({ locale, viewport, acceptDownloads: true });
+  await context.addInitScript((enableMockProviders) => {
+    window.__docToken = Math.random().toString(36).slice(2);
+    if (enableMockProviders) window.__WORKLAZY_MOCK_PROVIDERS__ = true;
+  }, stubAdsense);
   const externalRequests = [];
   const localRequests = [];
   const errorResponses = [];
@@ -199,6 +203,30 @@ async function createSession(browser, server, { locale = "ko-KR", viewport = { w
     if (url.startsWith(server.url) || url.startsWith("data:") || url.startsWith("blob:")) {
       if (url.startsWith(server.url)) localRequests.push(url.slice(server.url.length));
       return route.continue();
+    }
+    if (stubAdsense) {
+      const parsed = new URL(url);
+      if (url.startsWith("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript",
+          headers: { "Access-Control-Allow-Origin": "*" },
+          body: "window.adsbygoogle = window.adsbygoogle || [];",
+        });
+      }
+      if (/^(?:www\.googletagmanager\.com|wcs\.pstatic\.net|ads-partners\.coupang\.com)$/.test(parsed.hostname)) {
+        const body = parsed.hostname === "wcs.pstatic.net"
+          ? "window.wcs={event(){}};window.wcs_do=function(){};"
+          : parsed.hostname === "ads-partners.coupang.com"
+            ? "window.PartnersCoupang={G:function(){}};"
+            : "";
+        return route.fulfill({
+          status: 200,
+          contentType: "application/javascript",
+          headers: { "Access-Control-Allow-Origin": "*" },
+          body,
+        });
+      }
     }
     externalRequests.push(url);
     return route.abort();
@@ -238,7 +266,7 @@ async function waitTrack1Editing(page, label) {
 }
 
 async function waitCraftEditing(page, expectedApp, label) {
-  const frameEl = page.locator(`[data-testid="office-craft-frame"][data-craft-app="${expectedApp}"]`);
+  const frameEl = page.locator(`[data-testid="office-craft-frame"][data-app="${expectedApp}"]`);
   await frameEl.waitFor({ state: "visible", timeout: 90_000 });
   await page.waitForFunction(
     () => document.querySelector('[data-testid="office-canvas-shell"]')?.getAttribute("data-active") === "true"
@@ -568,7 +596,7 @@ async function run() {
 
     // 5. PC legacy auto-entry (.doc/.rtf, .xls/.ods, .ppt) with 0 auto modals + .odp honest rejection + openInOfficeEditor 30s IDB handoff.
     {
-      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      const session = await createSession(browser, cfServer, { locale: "ko-KR", stubAdsense: true });
       let unexpectedDialogs = 0;
       session.page.on("dialog", async (dialog) => {
         unexpectedDialogs += 1;
@@ -577,6 +605,7 @@ async function run() {
       try {
         // .odp rejected honestly on intro page
         await session.page.goto(`${cfServer.url}/ko/tools/office-editor/`, { waitUntil: "domcontentloaded" });
+        await session.page.waitForSelector("script[data-worklazy-adsense]", { state: "attached", timeout: 10_000 });
         await session.page.locator('[data-testid="office-landing-drop"] input[type="file"]').setInputFiles({
           name: "slides.odp",
           mimeType: "application/vnd.oasis.opendocument.presentation",
@@ -585,12 +614,8 @@ async function run() {
         const odpAlert = await session.page.locator('[role="alert"]').textContent({ timeout: 10_000 });
         assert.ok(odpAlert.includes(".odp") && odpAlert.includes("지원하지 않습니다"), `intro .odp rejection mismatch: ${odpAlert}`);
 
-        // Simulate ad-script present (pre-send-check / ad-bearing page 30s documentHandoff path)
-        await session.page.evaluate(() => {
-          const s = document.createElement("script");
-          s.setAttribute("data-worklazy-adsense", "true");
-          document.head.appendChild(s);
-        });
+        // Real AdSenseLoader mounted script[data-worklazy-adsense] -> 30s documentHandoff full-reload path
+        const docTokenBefore = await session.page.evaluate(() => window.__docToken);
         await session.page.locator('[data-testid="office-landing-drop"] input[type="file"]').setInputFiles({
           name: "sample.rtf",
           mimeType: "application/rtf",
@@ -598,6 +623,9 @@ async function run() {
         });
         await session.page.waitForURL((url) => url.pathname.includes("/ko/tools/office-editor/app"), { timeout: 30_000 });
         const rtfFrame = await waitCraftEditing(session.page, "wordcraft", "legacy .rtf auto entry");
+        assert.notEqual(await session.page.evaluate(() => window.__docToken), docTokenBefore, "ad-bearing handoff must perform a clean full document reload");
+        assert.equal(await session.page.locator("script[data-worklazy-adsense]").count(), 0, "workspace must remain ad-free after documentHandoff");
+        assert.equal(await session.page.evaluate(() => sessionStorage.getItem("worklazy-document-transition:office-editor")), null, "handoff token must be deleted immediately");
         const rtfText = JSON.stringify(await rtfFrame.evaluate(() => window.wordcraft.docInspect()));
         assert.ok(rtfText.includes("RTF_SMOKE_MARKER_2026"), `RTF content not opened in WordCraft: ${rtfText.slice(0, 200)}`);
 

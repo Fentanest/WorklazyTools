@@ -599,7 +599,7 @@ async function runSmoke() {
         for (const format of [".doc", ".odt", ".rtf", ".xls", ".xlsb", ".ods", ".ppt", ".potx", ".ppsx"]) {
           assert.ok(intro.legacy.includes(format), `legacy support card missing ${format}`);
         }
-        assert.ok(intro.legacy.includes(".odp") && intro.legacy.includes("미지원"), "legacy support card must explicitly note .odp is unsupported");
+        assert.ok(intro.legacy.includes(".odp") && (intro.legacy.includes("지원하지 않습니다") || intro.legacy.includes("미지원")), "legacy support card must explicitly note .odp is unsupported");
         assert.ok(!intro.fast.includes("원본 형식으로 저장합니다"), "fast support card must not unconditionally promise full original preservation");
         for (const requiredDetail of ["머리글", "메모", "변경 추적", "유효성 검사", "자동 필터", "인쇄 설정", "CP949", "SmartArt"]) {
           assert.ok(intro.fast.includes(requiredDetail), `fast support card must honestly describe "${requiredDetail}"`);
@@ -836,7 +836,7 @@ async function runSmoke() {
           await cacheSection.locator('[data-testid="privacy-advanced-editors-clear"]').click();
           const status = cacheSection.locator('[role="status"]');
           await status.waitFor({ state: "visible", timeout: 10_000 });
-          assert.ok((await status.textContent() || "").includes("지웠습니다"), "privacy advanced editors storage status text mismatch");
+          assert.ok((await status.textContent() || "").includes("초기화했습니다"), "privacy advanced editors storage status text mismatch");
           const hasFontCacheAfter = await session.page.evaluate(async () => (await caches.keys()).includes("docx-editor-fonts"));
           assert.equal(hasFontCacheAfter, false, "privacy clear button must delete docx-editor-fonts CacheStorage");
           assertCleanEnvironment(session, "privacy office font cache clear");
@@ -932,7 +932,7 @@ async function runSmoke() {
           { timeout: 10_000 },
         );
 
-        // Switch to precision editor while ZetaOffice asset download is held pending, then click Cancel.
+        // Switch to precision editor while Track 2 Craft asset download is held pending, then click Cancel.
         await session.page.locator('[data-testid="office-switch-legacy"]').click();
         const cancelBtn = session.page.locator('[data-testid="office-cancel-download"]');
         await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
@@ -1307,7 +1307,7 @@ async function runSmoke() {
           { timeout: 10_000 },
         );
 
-        assertCleanEnvironment(session, "sheet uncommitted typing", { allowZetaOffice: true });
+        assertCleanEnvironment(session, "sheet uncommitted typing", { allowTrack2Craft: true });
         summary.uncommittedSheetTyping = {
           singleCharImmediateDirty: true,
           escapeCancelsClean: true,
@@ -2250,7 +2250,7 @@ async function runSmoke() {
       };
     }
 
-    // 11. Mobile legacy formats show honest guide cards without downloading ZetaOffice.
+    // 11. Mobile legacy formats show honest guide cards without downloading Craft desktop editors.
     const mobileCases = [
       { extension: "doc", links: ["/ko/tools/table-extractor", "/ko/tools/pdf-converter/document-to-pdf", "/ko/tools/document-compare"] },
       { extension: "xls", links: ["/ko/tools/excel-merger", "/ko/tools/excel-cleaner", "/ko/tools/document-markdown", "/ko/tools/pdf-converter/document-to-pdf"] },
@@ -2261,7 +2261,7 @@ async function runSmoke() {
       const session = await createSession(browser, server, { viewport: { width: 390, height: 844 }, hasTouch: true });
       try {
         await session.page.goto(`${server.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
-        await session.page.waitForFunction(() => window.crossOriginIsolated === true, null, { timeout: 30_000 });
+        await session.page.waitForFunction(() => window.crossOriginIsolated === false, null, { timeout: 30_000 });
         await session.page.locator('[data-testid="office-app-landing"]').waitFor({ timeout: 30_000 });
         for (const mobileCase of mobileCases) {
           await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
