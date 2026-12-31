@@ -13,6 +13,7 @@ import type { PdfWatermarkSettings, WatermarkRiskCode } from "./watermark.ts";
 import type { PdfStampSettings } from "./stamp.ts";
 import type { PdfStructureOptions } from "./structure.ts";
 import type { PdfRasterOptions } from "./raster.ts";
+import { isValidBottomMask, type PdfBottomMaskOptions } from "./bottomMask.ts";
 import type { PdfFinishInputFile } from "./engine.ts";
 
 export const PDF_FINISH_OUTPUT_OPACITY = 0.9;
@@ -106,6 +107,7 @@ export interface PdfFinishTextDecorationOptions {
   startPage: number;
   excludeCover: boolean;
   opacity?: number;
+  bottomMask?: PdfBottomMaskOptions;
   // Header-footer filename policy marker. Absent = legacy width ellipsis;
   // { limit: null } = fit the filename cell without character truncation;
   // { limit: 1..1000 } = grapheme truncation, then width fit.
@@ -150,6 +152,9 @@ export function validateOptions(options: PdfFinishDecorationOptions) {
     if (!/^#[0-9a-f]{6}$/iu.test(decoration.color)) throw new PdfFinishEngineError("invalid-field", { field: "color" });
     if (decoration.opacity !== undefined && (!Number.isFinite(decoration.opacity) || decoration.opacity < 0 || decoration.opacity > 1)) {
       throw new PdfFinishEngineError("invalid-field", { field: "opacity" });
+    }
+    if (decoration.bottomMask !== undefined && !isValidBottomMask(decoration.bottomMask)) {
+      throw new PdfFinishEngineError("invalid-field", { field: "bottomMask" });
     }
   }
   if (options.textDecorations?.some(({ region }) => !("top-left top-center top-right bottom-left bottom-center bottom-right".split(" ") as FinishRegion[]).includes(region))) {

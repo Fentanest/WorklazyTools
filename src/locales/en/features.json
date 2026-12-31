@@ -1396,6 +1396,8 @@
       "cleanerFailed": "Could not open the cleaner. Download your result or try again.",
       "cleanerIsolated": "Download the result, then upload it to the cleaner."
     },
+    "lookupCrossLink": "Need to fill values from another sheet?",
+    "lookupCrossLinkAction": "Match and fill with Excel Lookup & Fill →",
     "smart": {
       "strategyLabel": "Vertical merge strategy",
       "strategyPosition": "Merge by column position (default)",
@@ -1408,8 +1410,6 @@
       "summarySheet": "Source sheet column",
       "on": "On",
       "off": "Off",
-      "lookupHint": "To look up values by a key column instead of stacking files →",
-      "lookupLink": "Excel lookup and fill",
       "headerRowLabel": "Header row",
       "headerRowSuggested": "Suggested row {{row}}",
       "headerRowAria": "{{name}} header row",
@@ -1433,6 +1433,7 @@
       "average": "Average",
       "count": "Count",
       "summaryExcludedNotice": "{{count}} numeric cell(s) stored as text were excluded from the total, matching Excel SUMIFS rules",
+      "summarySelectionRequired": "Select a group column, a value column, and at least one metric to create the summary sheet.",
       "vbaTitle": "Folder merge VBA snippet (reference)",
       "vbaNoMacro": "Excel files created by this tool do not contain macros.",
       "vbaSecurityNotice": "Macros (VBA) from external sources can trigger security warnings; use them only in files you trust.",
@@ -3582,7 +3583,8 @@
       "resultSheetName": "Result",
       "unmatchedSheetName": "Unmatched_Rows",
       "saveXlsx": "Save result XLSX",
-      "saving": "Saving"
+      "saving": "Saving",
+      "exportNotice": "The exported XLSX is saved from the target sheet's values. Existing formulas are saved as calculated values, and some display formats (such as currency or percentage) may be simplified."
     },
     "ooxmlLoss": {
       "title": "Possible elements lost",
@@ -3628,6 +3630,11 @@
       "parse": "Could not read the file. Check that it is a supported spreadsheet file.",
       "lookup": "Could not look up values. Check the file and column settings.",
       "export": "Could not save the result file."
+    },
+    "handoff": {
+      "sendToCleaner": "Send to Excel Cleaner",
+      "sendToCompare": "Compare before and after in Excel Compare",
+      "handoffFailed": "Could not send. Please try again from this page."
     }
   },
   "excelCompare": {
@@ -3938,11 +3945,12 @@
         "threeRows": "Shows original, changed and changes from top to bottom in three rows."
       }
     },
+    "lookupCrossLink": "Need to fill values from a matching key?",
+    "lookupCrossLinkAction": "Open Excel Lookup & Fill →",
     "inputSource": {
       "label": "Input method",
       "file": "Compare files (default)",
-      "paste": "Paste two lists",
-      "lookupLink": "Need to pull values from another table by a key column? → Fill values by lookup"
+      "paste": "Paste two lists"
     },
     "paste": {
       "title": "Compare two pasted lists",
@@ -5087,8 +5095,8 @@
     "pasteEmpty": "There is no image in the clipboard. Copy an image, then use Ctrl+V / Cmd+V."
   },
   "hwpEditor": {
-    "title": "Edit HWP & HWPX documents",
-    "description": "Use the official rhwp Studio menus, toolbar, formatting, and table editing, then save your document as HWP or HWPX.",
+    "title": "Open, edit & convert HWP, HWPX & HML documents",
+    "description": "Open and edit HWP, HWPX and HML documents, or save them in another format. HML files offer saving as HWP (.hwp) for older Hancom Office Hangul (2010/2014), saving as HWPX, and PDF saving through the print dialog.",
     "missingContainer": "The editor display area could not be found.",
     "preparing": "Preparing the official rhwp editor…",
     "closed": "The editor was closed.",
@@ -5104,7 +5112,7 @@
     "editedSuffix": "edited",
     "downloadStarted": "Started downloading {{name}}{{verification}}.",
     "openTitle": "Open a document",
-    "openDescription": "Select a file to open it in the editor below. If it is password-protected, you can enter the password in the editor.",
+    "openDescription": "Select a file to open it in the editor. HML files show a quick action card first for conversion, printing and editing. If it is password-protected, you can enter the password in the editor.",
     "dropHint": "HWP · HWPX · HML · Select a file to open it in the editor",
     "reopen": "Reopen",
     "logTitle": "HWP editor log",
@@ -5139,7 +5147,32 @@
     "printPdf": "Print / Save as PDF",
     "printingPdf": "Opening the PDF print dialog…",
     "pdfPrintStarted": "Print dialog opened. Choose Save as PDF as the destination.",
-    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again."
+    "pdfPrintUnavailable": "Could not start PDF printing. Check the document and try again.",
+    "hmlQuickTitle": "HML quick actions",
+    "hmlSaveHwp": "Save as HWP (.hwp) for older Hancom Office Hangul (2010·2014)",
+    "hmlSaveHwpx": "Save as HWPX (.hwpx)",
+    "hmlSavePdf": "Save as PDF (print dialog)",
+    "hmlSavePdfNote": "Opens the editor and launches the print dialog. Choose 'Save as PDF' as the destination.",
+    "hmlOpenEditor": "Open in editor",
+    "hmlPreparing": "Preparing the HML document…",
+    "hmlRuntimeProgress": "Loading runtime {{loaded}}MB / {{total}}MB ({{percent}}%)",
+    "hmlVerifying": "Verifying the converted file…",
+    "hmlExporting": "Creating the file…",
+    "contentLossNone": "No content loss",
+    "contentLossNotices": "{{count}} notice(s)",
+    "contentLossDetails": "View notices",
+    "hmlEncrypted": "Encrypted HML documents cannot be converted.",
+    "hmlParseFailed": "Could not read the HML document. The file may be damaged or not in HML format.",
+    "hmlExportFailed": "Could not create the file.",
+    "hmlRuntimeUnavailable": "Could not load the conversion runtime. Check your connection and try again.",
+    "saveHwpCompatHint": "Saves an edited HWP copy that opens in older Hancom Office Hangul (2010·2014).",
+    "contentLossTermBinaryData": "Binary data",
+    "contentLossTermControl": "Object",
+    "contentLossTermFieldParameters": "Field settings",
+    "contentLossTermResourceReadFailedOrLimitExceeded": "Resource could not be read or exceeded the size limit",
+    "contentLossTermStoredCompressionMismatch": "Stored compression format does not match",
+    "contentLossTermRawPassthroughUnavailable": "Original content could not be preserved as-is",
+    "contentLossTermUnsupportedByOutputFormat": "Not supported by the selected output format"
   },
   "preSendCheck": {
     "page": {

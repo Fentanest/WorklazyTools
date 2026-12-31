@@ -117,11 +117,11 @@ try{
  await page.locator('[data-testid=image-editor-panel-layers]').click();assert.equal(await page.locator('[data-layer-id]').count(),1);assert.equal(await page.locator('[data-layer-base=true]').count(),1);await page.locator('[data-testid=image-editor-panel-text]').click();
  const imageDownload=page.waitForEvent('download');await page.locator('[data-testid=image-editor-export-action] button').click();await (await imageDownload).saveAs(path.join(out,'watermark-empty.png'));const exportedPng=PNG.sync.read(await fs.readFile(path.join(out,'watermark-empty.png')));assert.equal(exportedPng.width,900);assert.equal(exportedPng.height,600);
  await page.screenshot({path:path.join(out,'image-watermark-en.png')});check('image file/panel survive rejection; language/search/hash/resize do not reset; watermark empty');
- await page.getByRole('button',{name:'Batch edit',exact:true}).click();await page.locator('[data-image-owner=batch] input[type=file]').first().setInputFiles(path.join(out,'input.png'));
+ await page.getByRole('button',{name:'Batch',exact:true}).click();await page.locator('[data-image-owner=batch] input[type=file]').first().setInputFiles(path.join(out,'input.png'));
  await navigate('/en/tools/image-studio/resize/');await confirm('accept');await settleSyntheticImageBack();
- await page.getByRole('button',{name:'Batch edit',exact:true}).click();assert.equal(await page.locator('[data-image-owner=batch]').getByText('input.png',{exact:true}).count(),1);
+ await page.getByRole('button',{name:'Batch',exact:true}).click();assert.equal(await page.locator('[data-image-owner=batch]').getByText('input.png',{exact:true}).count(),1);
  await page.keyboard.press('Delete');
- await page.getByRole('button',{name:'Image editor',exact:true}).click();await page.locator('[data-image-owner=editor]').getByText('1 files selected',{exact:true}).waitFor();check('image other-tab inputs retained after purpose acceptance; hidden editor key listener gated');
+ await page.getByRole('button',{name:'Edit',exact:true}).click();await page.locator('[data-image-owner=editor]').getByText('1 files selected',{exact:true}).waitFor();check('image other-tab inputs retained after purpose acceptance; hidden editor key listener gated');
  }
  }
  if(selected.has('audio')) {

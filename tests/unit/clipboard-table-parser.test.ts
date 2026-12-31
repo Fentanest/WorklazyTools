@@ -55,6 +55,63 @@ test("HTML parsing never inserts into the live document and ignores script and s
   dom.window.close();
 });
 
+test("HTML cell text treats a single trailing br as empty and keeps inner br line breaks", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  const html = `
+    <table>
+      <tr>
+        <td><br></td>
+        <td> <br> </td>
+        <td>가<br></td>
+        <td>서울시<br>강남구</td>
+      </tr>
+      <tr>
+        <td><p>가<br></p><p>나</p></td>
+        <td><p><br></p></td>
+        <td>가<br><br>나</td>
+        <td>가<br><br></td>
+      </tr>
+    </table>
+  `;
+  const parsed = parseHtmlTableString(html, new dom.window.DOMParser());
+  assert.ok(parsed);
+  assert.deepEqual(parsed.rows, [
+    ["", "", "가", "서울시\n강남구"],
+    ["가\n나", "", "가\n\n나", "가\n"],
+  ]);
+  dom.window.close();
+});
+
+test("HTML cell text preserves br and block line breaks and normalizes source whitespace", () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  const html = `
+    <table>
+      <tr>
+        <td>서울시<br>강남구</td>
+        <td>서울시 <br>  강남구</td>
+        <td>긴\r\n  글자</td>
+        <td><span>긴</span>\r\n  <span>글자</span></td>
+      </tr>
+      <tr>
+        <td>
+  <p>서울시</p>
+  <p>강남구</p>
+</td>
+        <td>   </td>
+        <td><div>첫줄</div><div>둘째줄</div></td>
+        <td>첫줄<div>둘째줄</div></td>
+      </tr>
+    </table>
+  `;
+  const parsed = parseHtmlTableString(html, new dom.window.DOMParser());
+  assert.ok(parsed);
+  assert.deepEqual(parsed.rows, [
+    ["서울시\n강남구", "서울시\n강남구", "긴 글자", "긴 글자"],
+    ["서울시\n강남구", "", "첫줄\n둘째줄", "첫줄\n둘째줄"],
+  ]);
+  dom.window.close();
+});
+
 test("RFC 4180 TSV and CSV parsing handles quoted newlines, escaped quotes and empty cells", () => {
   const tsv = parseClipboardTable({
     text: 'name\tnote\tempty\n"line1\nline2"\t"say ""hi"""\t',

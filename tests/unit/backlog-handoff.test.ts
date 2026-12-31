@@ -8,6 +8,8 @@ import * as React from "react";
 import * as jsx from "react/jsx-runtime";
 import { createRoot } from "react-dom/client";
 import { JSDOM } from "jsdom";
+import { buildUnionSchema, selectUnionColumns } from "../../src/features/excel-merger/smartVerticalMerge.ts";
+import { VBA_SNIPPET } from "../../src/features/excel-merger/vbaSnippet.ts";
 
 // Execute the actual page and React effects. Only the parser boundary and UI
 // shells are fixtures; intake, state writes, adapter and notice are production.
@@ -36,7 +38,7 @@ async function mountPage(tool: string, overrides: Record<string, unknown> = {}, 
     if (id.includes("fileAccepts")) return { acceptsFile: () => true };
     if (id === "./client") return { createDocumentGeneratorClient: () => typeof overrides.clientFactory === "function" ? (overrides.clientFactory as Function)() : client };
     if (id === "./errors") return { GeneratorError: Error, generatorMessage: () => "Could not open file" };
-    if (id === "react-router-dom") return { useLocation: () => ({ pathname: dom.window.location.pathname, search: "" }), Link: ({ children, ...props }: any) => React.createElement("a", props, children) };
+    if (id === "react-router-dom") return { useLocation: () => ({ pathname: dom.window.location.pathname, search: "" }), Link: ({ to, children, ...props }: any) => React.createElement("a", { href: to, ...props }, children) };
     if (id.includes("i18n/languages")) return { stripLanguagePrefix: (value: string) => value.replace(/^\/(en|ko)/, "") };
     if (id.includes("i18n/routing")) return { useLocalizedPath: (value: string) => value };
     if (id.includes("AppShell")) return { useMemoryHandoff: () => ({ send() {} }) };
@@ -44,8 +46,8 @@ async function mountPage(tool: string, overrides: Record<string, unknown> = {}, 
     if (id === "./recipeStore.ts") return { readRecipes: () => ({ recipes: [] }) };
     if (id === "./types.ts") return { EXCEL_CLEANER_RULE_TYPES: [] };
     if (id === "./schema.ts") return { validateExcelCleanerPipeline: () => ({ version: 1, rules: [] }) };
-    if (id === "./smartVerticalMerge.ts") return { buildUnionSchema: () => ({ columns: [], reports: [] }), selectUnionColumns: () => [] };
-    if (id === "./vbaSnippet.ts") return { VBA_SNIPPET: "" };
+    if (id === "./smartVerticalMerge.ts") return { buildUnionSchema, selectUnionColumns };
+    if (id === "./vbaSnippet.ts") return { VBA_SNIPPET };
     if (id.includes("useOperationProgress")) return { useOperationProgress: () => ({ status: "idle", reset() {}, update() {}, start() {}, updateCurrent() {}, succeed() {}, fail() {} }) };
     if (id === "../../components/ui/button") return { Button: ({ children, ...props }: any) => React.createElement("button", props, children) };
     if (id === "../../components/ui") return { ...fallback, FileDropZone: (props: any) => { zones.set(props.label, props); return React.createElement("div", null, props.files.map((file: File) => file.name).join(","), React.createElement("input", { type: "file", onClick: () => clicked.push(props.label) })); }, PageHeader: shell, PrimaryButton: shell, ResultCard: shell, SegmentedControl: shell, ToggleRow: shell, formatBytes: String };

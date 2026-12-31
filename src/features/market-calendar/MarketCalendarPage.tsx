@@ -10,7 +10,7 @@ import type { TranslationResources } from '../../i18n/resources'
 import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
 import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection, type CalendarViewMode } from './calendarSelection'
-import { annualCalendarEntries, buildMarketCalendarIcs, calendarIcsAvailability, isoDateFromCompact, kstDateStamp, kstSessionStartChanges, marketCalendarIcsFilename, upcomingMarketEvents } from './marketCalendarAnnual'
+import { annualCalendarEntries, buildMarketCalendarIcs, calendarDayDiffCompact, calendarIcsAvailability, formatDdayBadge, isoDateFromCompact, kstDateStamp, kstSessionStartChanges, marketCalendarIcsFilename, upcomingKstSessionStartChanges, upcomingMarketEvents } from './marketCalendarAnnual'
 import { formatExtraCopy, marketCalendarExtraCopy, marketCalendarSummaryEmptyCopy } from './marketCalendarExtraCopy'
 import './market-calendar.css'
 
@@ -72,9 +72,13 @@ export function MarketCalendarPage() {
   const offset = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
   const weekdays = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 4 + i))))
   const monthTitle = new Intl.DateTimeFormat(i18n.language, { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 1)))
+  const todayStamp = kstDateStamp(new Date(now))
   const summaryEvents = view.status === 'ready' && manifest
-    ? upcomingMarketEvents(view.rows, manifest, venue, kstDateStamp(new Date(now)), 5)
+    ? upcomingMarketEvents(view.rows, manifest, venue, todayStamp, 5)
     : []
+  const upcomingKstPreview = view.status === 'ready'
+    ? upcomingKstSessionStartChanges(view.rows, venue, todayStamp, i18n.language)[0] ?? null
+    : null
   const nyseByDate = view.status === 'ready' && venue === 'nasdaq'
     ? new Map(view.rows.filter(row => row.venue === 'nyse').map(row => [row.date, row]))
     : null
@@ -124,9 +128,10 @@ export function MarketCalendarPage() {
           </div>
         </div>
         {warnings.map(warning => <p key={warning} role="status" className="mcal-warning">{warning}</p>)}
+        {upcomingKstPreview && <p className="mcal-kst-preview" role="note" data-testid="mcal-kst-change-preview">{upcomingKstPreview.text}</p>}
         <div className="mcal-summary">
           {summaryEvents.length > 0 ? <>
-            <p className="mcal-next-event"><strong>{extra.summaryNext}</strong> · {eventLine(summaryEvents[0].row)}</p>
+            <p className="mcal-next-event"><span className="mcal-dday" data-testid="mcal-dday">{formatDdayBadge(calendarDayDiffCompact(todayStamp, summaryEvents[0].row.date))}</span> <strong>{extra.summaryNext}</strong> · {eventLine(summaryEvents[0].row)}</p>
             <h3>{extra.summaryUpcoming}</h3>
             <ul>{summaryEvents.map(({ row, kind }) => <li key={`${row.date}-${kind}`}>
               <button type="button" className="mcal-event-button" onClick={() => select({

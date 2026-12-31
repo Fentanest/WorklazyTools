@@ -34,6 +34,8 @@ import {
 } from "./finish/engine.ts";
 import { isThumbnailDisabled, createPageSelection, toggleThumbnailPage, type PageParity } from "./finish/selection.ts";
 import { parseFilenameLimit } from "./finish/tokens.ts";
+import { bottomMaskSelectedTargets, type BottomMaskUnit } from "./finish/bottomMask.ts";
+import { pdfBinderCopy } from "./pdfBinderCopy";
 import type { FinishRegion } from "./finish/geometry.ts";
 import type { PdfWatermarkSettings, WatermarkContentKind, WatermarkLayer, WatermarkPattern, WatermarkRegion } from "./finish/watermark.ts";
 import { commitStamp, createStampHistory, redoStamp, undoStamp, type NormalizedStamp } from "./finish/stamp.ts";
@@ -73,13 +75,14 @@ const DEFAULT_FORMS: Record<ImplementedFinishTab, FinishFormState> = {
 const regions: FinishRegion[] = ["top-left", "top-center", "top-right", "bottom-left", "bottom-center", "bottom-right"];
 const watermarkRegions: WatermarkRegion[] = ["top-left", "top-center", "top-right", "center", "bottom-left", "bottom-center", "bottom-right"];
 
-export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHandoffFailed, organizePath, onBackToOrganize }: {
+export function PdfFinishPanel({ preset, handoffIntake, handoffIntent, onHandoffAccepted, onHandoffFailed, organizePath, onBackToOrganize }: {
   preset: PdfFinishPreset;
   /**
    * Prepared handoff from organize. The panel inserts it
    * via the normal inspection path and acks only on inspection success.
    */
   handoffIntake?: { blob: Blob; name: string; generation: number; attempt: number } | null;
+  handoffIntent?: "page-numbers";
   onHandoffAccepted?: (generation: number, attempt: number) => void;
   /**
    * Reports the completed intake inspection's failure, bound to
@@ -145,6 +148,13 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   const [startNumber, setStartNumber] = useState("1");
   const [startPage, setStartPage] = useState("1");
   const [excludeCover, setExcludeCover] = useState(false);
+  const [bottomMaskEnabled, setBottomMaskEnabled] = useState(false);
+  const [bottomMaskUnit, setBottomMaskUnit] = useState<BottomMaskUnit>("percent");
+  const [bottomMaskValue, setBottomMaskValue] = useState("4");
+  const [maskPreviewConfirmed, setMaskPreviewConfirmed] = useState(false);
+  const [maskPreviewStatuses, setMaskPreviewStatuses] = useState<Record<string, "rendering" | "ready" | "failed">>({});
+  const appliedHandoffPresetRef = useRef("");
+  const maskCopy = pdfBinderCopy(language).finish;
   const [error, setError] = useState("");
   const [inspecting, setInspecting] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -161,8 +171,9 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   const executionOwnerRef = useRef(0);
   const fileLifecycleControllerRef = useRef<AbortController | undefined>(undefined);
   const fileRequestRef = useRef(0);
-  const previewOwnerRef = useRef<object | undefined>(undefined);
+  const previewOwnerRef = useRef<Set<object> | undefined>(undefined);
   const fileRef = useRef<File | null>(null);
+  const sourcesRef = useRef<FinishSource[]>([]);
   const tabPanelId = useId();
   const form = forms[activeTab];
   const profileChipFields = (["name", "department", "company", "watermarkText"] as const).flatMap((field) => {
@@ -227,7 +238,20 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     setActiveTab(tab);
     setEnabled((current) => ({ ...current, [tab]: true }));
   }, [preset.initialTab]);
+  useEffect(() => {
+    if (!handoffIntake || handoffIntent !== "page-numbers") return;
+    const key = `${handoffIntake.generation}:${handoffIntake.attempt}`;
+    if (appliedHandoffPresetRef.current === key) return;
+    appliedHandoffPresetRef.current = key;
+    setActiveTab("page-numbers");
+    setEnabled((current) => ({ ...current, "page-numbers": true }));
+    setForms((current) => ({ ...current, "page-numbers": { ...current["page-numbers"], template: "- {page} / {pages} -" } }));
+    setPreflight({ status: "idle", errors: [], warnings: [], embeddedFontOutputCount: 0, failure: "" });
+    setRiskAccepted(false);
+    download.clearResults();
+  }, [download, handoffIntent, handoffIntake]);
   useEffect(() => { fileRef.current = file; }, [file]);
+  useEffect(() => { sourcesRef.current = sources; }, [sources]);
   useEffect(() => {
     if (!stampImage) {
       setStampImageStatus("empty");
@@ -265,6 +289,9 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     // commit or notify after unmount (leave/discard paths rely on this).
     fileRequestRef.current += 1;
     if (fileRef.current) void releasePdf(fileRef.current);
+    for (const source of sourcesRef.current) {
+      if (source.file !== fileRef.current) void releasePdf(source.file);
+    }
   }, []);
 
   const selectionEvaluation = useMemo(() => {
@@ -283,6 +310,70 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     }
     return { files, error: "" };
   }, [lowerBound, parity, rangeText, sources]);
+
+  const bottomMaskActive = enabled["page-numbers"] && bottomMaskEnabled;
+  const bottomMaskNumber = numericInput(bottomMaskValue);
+  const bottomMaskError = !bottomMaskActive
+    ? ""
+    : !bottomMaskValue.trim() || !Number.isFinite(bottomMaskNumber)
+      ? maskCopy.heightRequired
+      : bottomMaskUnit === "percent"
+        ? bottomMaskNumber < 1 || bottomMaskNumber > 25 ? maskCopy.percentRange : ""
+        : bottomMaskNumber < 8 || bottomMaskNumber > 180 ? maskCopy.ptRange : "";
+  const bottomMaskSettings = bottomMaskActive && !bottomMaskError ? { unit: bottomMaskUnit, value: bottomMaskNumber } : undefined;
+  const sourcesKey = useMemo(() => sources.map((source) => source.key).join("|"), [sources]);
+  const maskResetKey = `${sourcesKey}|${bottomMaskActive}|${bottomMaskUnit}|${bottomMaskValue}|${rangeText}|${parity}|${startPage}|${excludeCover}`;
+  const maskPreviewGroups = useMemo(() => {
+    if (!bottomMaskActive) return [];
+    return batchSelection.files.flatMap((entry) => {
+      if (entry.selection.exactPages.length === 0) return [];
+      return [{
+        key: entry.key,
+        file: entry.file,
+        pageCount: entry.selection.totalPages,
+        pages: bottomMaskSelectedTargets(entry.selection.exactPages),
+      }];
+    });
+  }, [batchSelection.files, bottomMaskActive]);
+  const maskStatusCallbacks = useMemo(() => {
+    const callbacks = new Map<string, (status: "rendering" | "ready" | "failed") => void>();
+    for (const group of maskPreviewGroups) {
+      for (const pageNumber of group.pages) {
+        const cardKey = `${maskResetKey}::${group.key}:${pageNumber}`;
+        callbacks.set(`${group.key}:${pageNumber}`, (status) => {
+          setMaskPreviewStatuses((current) => current[cardKey] === status ? current : { ...current, [cardKey]: status });
+        });
+      }
+    }
+    return callbacks;
+  }, [maskPreviewGroups, maskResetKey]);
+  const totalMaskPreviewCount = useMemo(
+    () => maskPreviewGroups.reduce((sum, group) => sum + group.pages.length, 0),
+    [maskPreviewGroups],
+  );
+  const allMaskPreviewsReady = useMemo(
+    () => totalMaskPreviewCount > 0 && maskPreviewGroups.every((group) =>
+      group.pages.every((pageNumber) => maskPreviewStatuses[`${maskResetKey}::${group.key}:${pageNumber}`] === "ready"),
+    ),
+    [maskPreviewGroups, maskPreviewStatuses, maskResetKey, totalMaskPreviewCount],
+  );
+  const maskPreviewBlocked = bottomMaskActive && (!!bottomMaskError || !allMaskPreviewsReady || !maskPreviewConfirmed);
+
+  useEffect(() => {
+    setMaskPreviewConfirmed(false);
+    setMaskPreviewStatuses((current) => {
+      const prefix = `${maskResetKey}::`;
+      const entries = Object.entries(current).filter(([key]) => key.startsWith(prefix));
+      return entries.length === Object.keys(current).length ? current : Object.fromEntries(entries);
+    });
+  }, [maskResetKey]);
+
+  useEffect(() => {
+    if (bottomMaskActive || sources.length <= 1) return;
+    for (let index = 1; index < sources.length; index += 1) {
+      void releasePdf(sources[index].file);
+    }
+  }, [bottomMaskActive, sources]);
 
   const pages = useMemo<PdfPageItem[]>(() => file ? Array.from({ length: pageCount }, (_, index) => ({
     id: `${fileKey}-page-${index + 1}`,
@@ -403,6 +494,30 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     download.clearResults();
   };
 
+  const resetBottomMaskValidation = () => {
+    setPreflight({ status: "idle", errors: [], warnings: [], embeddedFontOutputCount: 0, failure: "" });
+    setRiskAccepted(false);
+    download.clearResults();
+  };
+
+  const updateBottomMaskEnabled = (checked: boolean) => {
+    if (Object.is(bottomMaskEnabled, checked)) return;
+    setBottomMaskEnabled(checked);
+    resetBottomMaskValidation();
+  };
+
+  const updateBottomMaskUnit = (unit: BottomMaskUnit) => {
+    if (unit === bottomMaskUnit) return;
+    setBottomMaskUnit(unit);
+    resetBottomMaskValidation();
+  };
+
+  const updateBottomMaskValue = (value: string) => {
+    if (value === bottomMaskValue) return;
+    setBottomMaskValue(value);
+    resetBottomMaskValidation();
+  };
+
   const selectTab = (tab: ImplementedFinishTab) => {
     if (activeTab === tab) return;
     setActiveTab(tab);
@@ -427,9 +542,11 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
 
   const updatePreviewing = useCallback((next: boolean, owner: object) => {
     if (next) {
-      previewOwnerRef.current = owner;
+      const owners = previewOwnerRef.current ?? new Set<object>();
+      owners.add(owner);
+      previewOwnerRef.current = owners;
       setPreviewing(true);
-    } else if (previewOwnerRef.current === owner) {
+    } else if (previewOwnerRef.current?.delete(owner) && previewOwnerRef.current.size === 0) {
       previewOwnerRef.current = undefined;
       setPreviewing(false);
     }
@@ -466,7 +583,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     handoffRollback.current = context ? { requestId, signal: context.signal, controller, files: incoming.filter(next => !retainedSources.has(next)) } : null;
     setInspecting(true);
     const resetForInput = () => {
-      previewOwnerRef.current = undefined; setPreviewing(false); setError("");
+      previewOwnerRef.current?.clear(); previewOwnerRef.current = undefined; setPreviewing(false); setError("");
       setPreflight({ status: "idle", errors: [], warnings: [], embeddedFontOutputCount: 0, failure: "" });
       setRiskAccepted(false); operation.reset(); download.clearResults();
     };
@@ -499,7 +616,11 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
       // or newer request may have invalidated this run after its last await.
       if (!isCurrent()) return;
       if (context) resetForInput();
+      const nextFiles = new Set(inspectedSources.map((source) => source.file));
       if (previous && !retainPrimary) void releasePdf(previous);
+      for (const oldSource of sourcesRef.current) {
+        if (!nextFiles.has(oldSource.file)) void releasePdf(oldSource.file);
+      }
       fileRef.current = first.file;
       setFile(first.file);
       setSources(inspectedSources);
@@ -558,7 +679,12 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     const current = fileRef.current;
     fileRef.current = null;
     if (current) void releasePdf(current);
+    for (const oldSource of sourcesRef.current) {
+      if (oldSource.file !== current) void releasePdf(oldSource.file);
+    }
+    sourcesRef.current = [];
     setInspecting(false);
+    previewOwnerRef.current?.clear();
     previewOwnerRef.current = undefined;
     setPreviewing(false);
     setFile(null);
@@ -672,6 +798,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
         fontSize: numericInput(forms[tab].fontSize),
         margin: numericInput(forms[tab].margin),
         ...(tab === "header-footer" && headerFilenamePolicy ? { filenamePolicy: headerFilenamePolicy } : {}),
+        ...(tab === "page-numbers" && bottomMaskSettings ? { bottomMask: bottomMaskSettings } : {}),
         startNumber: startingNumber,
         startPage: startingPage,
         excludeCover,
@@ -730,7 +857,8 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
     || (enabled.watermark && (!Number.isFinite(watermarkSize) || watermarkSize < 1 || watermarkSize > 100) ? copy.fieldErrors.size : "")
     || (enabled.watermark && watermark.pattern === "tile" && (!Number.isFinite(watermarkGap) || watermarkGap < 0 || watermarkGap > 2_000) ? copy.fieldErrors.gap : "")
     || (enabled.watermark && watermark.pattern === "tile" && (!Number.isFinite(watermarkOffsetX) || watermarkOffsetX < -2_000 || watermarkOffsetX > 2_000) ? copy.fieldErrors.offset : "")
-    || (enabled.watermark && watermark.pattern === "tile" && (!Number.isFinite(watermarkOffsetY) || watermarkOffsetY < -2_000 || watermarkOffsetY > 2_000) ? copy.fieldErrors.offset : "");
+    || (enabled.watermark && watermark.pattern === "tile" && (!Number.isFinite(watermarkOffsetY) || watermarkOffsetY < -2_000 || watermarkOffsetY > 2_000) ? copy.fieldErrors.offset : "")
+    || bottomMaskError;
 
   useEffect(() => {
     if (!file || !batchSelection.files.length || combinedFieldError || batchSelection.error || !lowerBound) {
@@ -757,7 +885,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [activeTab, baseFieldError, batchSelection, combinedFieldError, enabled, excludeCover, file, fileKey, fontSize, form.color, form.fontSize, form.margin, form.region, form.template, forms, language, lowerBound, margin, rasterDpi, rasterEnabled, rasterFormat, selection, selectionEvaluation.error, stampHistory.present, stampImage, stampImageStatus, startNumber, startPage, startingNumber, startingPage, structure, watermark.content, watermark.gap, watermark.image, watermark.layer, watermark.offsetX, watermark.offsetY, watermark.opacity, watermark.pattern, watermark.rotation, watermark.sizePercent, watermarkGap, watermarkOffsetX, watermarkOffsetY, watermarkOpacity, watermarkRotation, watermarkSize]);
+  }, [activeTab, baseFieldError, batchSelection, bottomMaskActive, bottomMaskError, bottomMaskNumber, bottomMaskUnit, combinedFieldError, enabled, excludeCover, file, fileKey, fontSize, form.color, form.fontSize, form.margin, form.region, form.template, forms, language, lowerBound, margin, rasterDpi, rasterEnabled, rasterFormat, selection, selectionEvaluation.error, stampHistory.present, stampImage, stampImageStatus, startNumber, startPage, startingNumber, startingPage, structure, watermark.content, watermark.gap, watermark.image, watermark.layer, watermark.offsetX, watermark.offsetY, watermark.opacity, watermark.pattern, watermark.rotation, watermark.sizePercent, watermarkGap, watermarkOffsetX, watermarkOffsetY, watermarkOpacity, watermarkRotation, watermarkSize]);
 
   const firstPreflightError = preflight.errors[0];
   const preflightErrorText = firstPreflightError ? formatPreflightError(copy, firstPreflightError) : "";
@@ -775,7 +903,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
   const preflightBlocked = preflight.status !== "ready" || preflight.errors.length > 0 || !!preflight.failure || riskWarnings.length > 0 && !riskAccepted;
 
   const execute = async () => {
-    if (!file || !batchSelection.files.length || fieldError || batchSelection.error || preflightBlocked) return;
+    if (!file || !batchSelection.files.length || fieldError || batchSelection.error || preflightBlocked || maskPreviewBlocked || !!bottomMaskError) return;
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -957,6 +1085,23 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
                   <UtilityField>{copy.startPage}<UtilityInput data-testid="pdf-finish-start-page" type="number" min={1} max={pageCount} step={1} value={startPage} disabled={locked} aria-invalid={!!fieldErrors.startPage || undefined} aria-describedby={fieldErrors.startPage ? `${tabPanelId}-start-page-error` : undefined} onChange={(event) => updatePreflightInput(startPage, event.target.value, setStartPage)} />{fieldErrors.startPage && <span id={`${tabPanelId}-start-page-error`} className="text-xs leading-relaxed text-destructive" data-testid="pdf-finish-start-page-error" role="alert">{fieldErrors.startPage}</span>}</UtilityField>
                 </div>
                 <div className="mt-4 overflow-hidden rounded-2xl border border-border"><ToggleRow label={copy.excludeCover} description={copy.excludeCoverDescription} checked={excludeCover} onChange={(checked) => updatePreflightInput(excludeCover, checked, setExcludeCover)} disabled={locked} /></div></>}
+                {activeTab === "page-numbers" && (
+                  <div className="mt-4 rounded-2xl border border-border p-4" data-testid="pdf-finish-bottom-mask" data-pdf-bottom-mask-owned>
+                    <div data-testid="pdf-finish-bottom-mask-toggle">
+                      <ToggleRow label={maskCopy.bottomMaskToggle} description={maskCopy.bottomMaskDescription} checked={bottomMaskEnabled} onChange={updateBottomMaskEnabled} disabled={locked || !enabled["page-numbers"]} />
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200" data-testid="pdf-finish-bottom-mask-warning" role="note">{maskCopy.bottomMaskWarning}</p>
+                    {bottomMaskActive && (
+                      <div className="mt-3 grid gap-2">
+                        <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
+                          <UtilityField>{maskCopy.heightLabel}<UtilityInput data-testid="pdf-finish-bottom-mask-value" type="number" min={bottomMaskUnit === "percent" ? 1 : 8} max={bottomMaskUnit === "percent" ? 25 : 180} step={1} value={bottomMaskValue} disabled={locked} aria-invalid={!!bottomMaskError || undefined} onChange={(event) => updateBottomMaskValue(event.target.value)} /><span className="text-xs leading-relaxed text-muted-foreground">{maskCopy.heightHint}</span></UtilityField>
+                          <UtilityField>{maskCopy.unitLabel}<UtilitySelect data-testid="pdf-finish-bottom-mask-unit" value={bottomMaskUnit} disabled={locked} onChange={(event) => updateBottomMaskUnit(event.target.value as BottomMaskUnit)}><option value="percent">{maskCopy.unitPercent}</option><option value="pt">{maskCopy.unitPt}</option></UtilitySelect></UtilityField>
+                        </div>
+                        {bottomMaskError && <span className="text-xs leading-relaxed text-destructive" role="alert" data-testid="pdf-finish-bottom-mask-error">{bottomMaskError}</span>}
+                      </div>
+                    )}
+                  </div>
+                )}
                 <details className="mt-4 rounded-2xl border border-border p-4" data-testid="pdf-finish-structure" data-pdf-structure-owned>
                   <summary className="cursor-pointer font-heading font-medium" data-testid="pdf-finish-structure-summary">{copy.structure.title}</summary>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{copy.structure.description}</p>
@@ -1017,7 +1162,61 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
                 <div className="mb-4 flex items-center gap-2 text-primary "><SquareDashed size={18} /><h2 id={`${tabPanelId}-preview-title`} className="font-heading text-base font-medium text-foreground">{stampActive ? copy.stamp.previewTitle : copy.previewTitle}</h2></div>
                 <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{stampActive ? copy.stamp.previewDescription : copy.previewDescription}</p>
                 {!enabled[activeTab] && <p className="mb-3 text-xs leading-relaxed text-muted-foreground" data-testid="pdf-finish-excluded-draft" data-pdf-finish-owned>{copy.excludedDraft}</p>}
-                <FinishPreview file={file} pageIndex={Math.max(0, (selection.exactPages[0] ?? 1) - 1)} language={language} form={{ template: form.template, region: form.region, color: form.color, fontSize: Number.isFinite(fontSize) ? fontSize : 10, margin: Number.isFinite(margin) ? margin : 24, filenamePolicy: activeTab === "header-footer" ? headerFilenamePolicy : undefined }} startNumber={Number.isSafeInteger(startingNumber) ? startingNumber : 1} startPage={validLowerBound ? startingPage : 1} excludeCover={excludeCover} pageCount={pageCount} copy={copy} lifecycleSignal={fileLifecycleControllerRef.current?.signal} onRenderingChange={updatePreviewing} watermark={watermarkActive ? { ...watermark, rotation: watermarkRotation, opacity: watermarkOpacity, sizePercent: watermarkSize, gap: watermarkGap, offsetX: watermarkOffsetX, offsetY: watermarkOffsetY } : undefined} stamp={stampActive && stampImage && stampImageStatus === "ready" ? { image: stampImage, placement: stampHistory.present, onCommit: updateStampPlacement } : undefined} locked={locked} />
+                <FinishPreview file={file} pageIndex={Math.max(0, (selection.exactPages[0] ?? 1) - 1)} language={language} form={{ template: form.template, region: form.region, color: form.color, fontSize: Number.isFinite(fontSize) ? fontSize : 10, margin: Number.isFinite(margin) ? margin : 24, filenamePolicy: activeTab === "header-footer" ? headerFilenamePolicy : undefined }} startNumber={Number.isSafeInteger(startingNumber) ? startingNumber : 1} startPage={validLowerBound ? startingPage : 1} excludeCover={excludeCover} pageCount={pageCount} copy={copy} lifecycleSignal={fileLifecycleControllerRef.current?.signal} onRenderingChange={updatePreviewing} watermark={watermarkActive ? { ...watermark, rotation: watermarkRotation, opacity: watermarkOpacity, sizePercent: watermarkSize, gap: watermarkGap, offsetX: watermarkOffsetX, offsetY: watermarkOffsetY } : undefined} stamp={stampActive && stampImage && stampImageStatus === "ready" ? { image: stampImage, placement: stampHistory.present, onCommit: updateStampPlacement } : undefined} locked={locked} bottomMask={bottomMaskSettings} />
+                {bottomMaskActive && (
+                  <div className="mt-4 rounded-2xl border border-amber-300/70 bg-amber-50/40 p-3 dark:border-amber-800 dark:bg-amber-950/20" data-testid="pdf-finish-bottom-mask-previews">
+                    <strong className="block text-sm font-bold text-foreground">{maskCopy.previewTitle}</strong>
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{maskCopy.previewDescription}</p>
+                    <div className="mt-3 grid gap-3">
+                      {maskPreviewGroups.map((group) => (
+                        <div key={group.key} className="grid gap-3">
+                          {maskPreviewGroups.length > 1 && (
+                            <strong
+                              className="block truncate rounded-lg bg-amber-100/70 px-2.5 py-1 text-xs font-bold text-foreground dark:bg-amber-900/30"
+                              data-testid="pdf-finish-bottom-mask-file-header"
+                              title={group.file.name}
+                            >
+                              {group.file.name}
+                            </strong>
+                          )}
+                          {group.pages.map((pageNumber) => (
+                            <div
+                              key={`${group.key}:${pageNumber}`}
+                              className="rounded-xl border border-border bg-card p-2"
+                              data-testid="pdf-finish-bottom-mask-preview"
+                              data-mask-page={pageNumber}
+                              data-mask-file={group.file.name}
+                            >
+                              <span className="mb-2 block text-xs font-bold text-foreground">{maskCopy.previewPageLabel(pageNumber)}</span>
+                              <FinishPreview
+                                testId="pdf-finish-bottom-mask-page"
+                                file={group.file}
+                                pageIndex={pageNumber - 1}
+                                language={language}
+                                form={{ template: form.template, region: form.region, color: form.color, fontSize: Number.isFinite(fontSize) ? fontSize : 10, margin: Number.isFinite(margin) ? margin : 24, filenamePolicy: activeTab === "header-footer" ? headerFilenamePolicy : undefined }}
+                                startNumber={Number.isSafeInteger(startingNumber) ? startingNumber : 1}
+                                startPage={validLowerBound ? startingPage : 1}
+                                excludeCover={excludeCover}
+                                pageCount={group.pageCount}
+                                copy={copy}
+                                lifecycleSignal={fileLifecycleControllerRef.current?.signal}
+                                onRenderingChange={updatePreviewing}
+                                onStatusChange={maskStatusCallbacks.get(`${group.key}:${pageNumber}`)}
+                                locked={locked}
+                                bottomMask={bottomMaskSettings}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                    <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-bold text-foreground">
+                      <input type="checkbox" className="mt-0.5" data-testid="pdf-finish-bottom-mask-confirm" checked={maskPreviewConfirmed} disabled={locked || !allMaskPreviewsReady || !!bottomMaskError} onChange={(event) => setMaskPreviewConfirmed(event.target.checked)} />
+                      <span>{maskCopy.confirmLabel}</span>
+                    </label>
+                    {!maskPreviewConfirmed && <p className="mt-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200" data-testid="pdf-finish-bottom-mask-confirm-hint">{maskCopy.confirmRequired}</p>}
+                  </div>
+                )}
                 {!stampActive && <UtilityNotice className="mt-3" kind="warning" data-testid="pdf-finish-preview-disclaimer" data-pdf-watermark-owned={watermarkActive || undefined}>{copy.previewDisclaimer}</UtilityNotice>}
                 {preflight.status === "checking" && <UtilityNotice className="mt-3" kind="warning" role="status" data-testid="pdf-finish-preflight-checking" data-pdf-watermark-owned={watermarkActive || undefined}>{copy.preflightChecking}</UtilityNotice>}
                 {preflight.status === "ready" && <span className="sr-only" data-testid="pdf-finish-preflight-ready">ready</span>}
@@ -1030,7 +1229,7 @@ export function PdfFinishPanel({ preset, handoffIntake, onHandoffAccepted, onHan
                 {!!riskWarnings.length && <div className="mt-3 overflow-hidden rounded-2xl border border-amber-300/70 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/20" data-testid="pdf-watermark-risk-confirmation" data-pdf-watermark-owned><p className="px-4 pt-4 text-sm font-bold text-foreground">{copy.watermark.riskTitle}</p><ToggleRow label={copy.watermark.riskConsent} description={copy.watermark.riskConsentDescription} checked={riskAccepted} onChange={(checked) => { setRiskAccepted(checked); download.clearResults(); }} disabled={locked} /></div>}
                 {(selectionEvaluation.error || batchSelection.error) && <UtilityNotice className="mt-3" kind="error" role="alert">{copy.rangeErrors[selectionEvaluation.error || batchSelection.error]}</UtilityNotice>}
                 <div className="mt-4">
-                  <PrimaryButton accent="violet" disabled={!batchSelection.files.length || !!fieldError || !!(selectionEvaluation.error || batchSelection.error) || preflightBlocked || locked} loading={operation.status === "running"} onClick={() => void execute()}>{operation.status !== "running" && <FileCheck2 size={18} />}{operation.status === "running" ? copy.creating : operation.status === "error" ? copy.retry : copy.create}</PrimaryButton>
+                  <PrimaryButton accent="violet" disabled={!batchSelection.files.length || !!fieldError || !!(selectionEvaluation.error || batchSelection.error) || preflightBlocked || maskPreviewBlocked || !!bottomMaskError || locked} loading={operation.status === "running"} onClick={() => void execute()}>{operation.status !== "running" && <FileCheck2 size={18} />}{operation.status === "running" ? copy.creating : operation.status === "error" ? copy.retry : copy.create}</PrimaryButton>
                   {operation.status === "running" && <Button type="button" variant="outline" className="mt-2 min-h-11 w-full rounded-xl text-destructive" data-testid="pdf-finish-cancel" onClick={() => controllerRef.current?.abort()}><X size={17} />{copy.cancel}</Button>}
                 </div>
                 <OperationProgress {...operation} compact accent="coral" title={copy.progressTitle} />

@@ -1,6 +1,76 @@
 {
   "entries": [
     {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "PDF Page Editor: file bookmarks, A4 page fitting and bottom number cover",
+      "summary": "Added automatic first-page file bookmarks when merging two or more PDFs, open-bookmarks-pane view, inline title editing (with a notice that detailed source bookmarks are not carried over), and proportional centered A4 fitting for non-standard pages only (keep landscape A4 or fit portrait, with a flattening notice). Continue in one click to add full page numbers and cover existing bottom page numbers in white (% or pt, with mandatory first, middle and last page preview confirmation).",
+      "toolPath": "/tools/pdf-editor"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "Image Editor: Split tab for margin detection, grids and vertical slicing",
+      "summary": "Added a fifth Split tab supporting auto-detected margins, even grids and vertical height slicing for long detail pages (0px default overlap and A4 portrait ratio preset). Exclude unwanted pieces, download a single file for 1 piece or a ZIP for 2 or more, or send pieces straight to Image to PDF.",
+      "toolPath": "/tools/image-studio"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "Timezone, Tenure Calculator and Stock Market Calendar planning updates",
+      "summary": "Added balanced biweekly rotation (Week A/Week B) recommendations when regular hours do not overlap plus English one-line copy in the Time Zone Calculator, a read-only horizontal mini timeline (employed, gap, overlap and excluded ranges) and per-row short resume copy in the Tenure Calculator, and a D-n (D-Day) badge on the next upcoming event with a 30-day Korea-time (KST) regular-session shift notice in the Stock Market Calendar.",
+      "toolPath": "/tools/timezone-calculator"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
+      "title": "Document Redactor separator checks and Document Compressor property options",
+      "summary": "Document Redactor now recognizes single-space and en-dash (–) separators in resident, foreigner and business registration numbers when checksum validation passes (tilde ~ excluded). Document Compressor summarizes detected property names in PPTX, XLSX and PDF on one line without exposing values, and adds an opt-in checkbox to clear Company, Manager and total editing time (docProps/app.xml) in PPTX and XLSX.",
+      "toolPath": "/tools/document-compressor"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Excel Compare: paste two lists and save highlighted cells",
+      "summary": "Paste two lists to detect one-column occurrence counts or first-column key matching across four result tabs, with value differences, change rates, TSV copy and a four-sheet XLSX. File comparisons can save the right-hand .xlsx with only changed cells highlighted in light yellow, change notes and a separate removed-rows sheet, with a pre-save notice about unsupported elements.",
+      "toolPath": "/tools/excel-compare"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Excel Merger: header matching, source columns and summary sheet",
+      "summary": "Set a header row per file in vertical merge to match columns by header name, with missing and extra columns reported. Added column selection, optional source filename and sheet name columns (off by default), and an item-by-item SUMIFS sum, average and count summary sheet.",
+      "toolPath": "/tools/excel-merger"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Table Extractor: digital PDF tables and clearer role distinction",
+      "summary": "Pick tables from HWP, HWPX, DOCX, DOC and digital PDF files, preview and clean them, and export to Excel, CSV or TSV. Unlike the PDF Converter, which converts whole documents, this tool extracts individual tables; digital PDF tables are saved with merged cells flattened, and table-less or scanned PDFs can continue with the OCR-capable PDF document converter.",
+      "toolPath": "/tools/table-extractor"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Excel Cleaner: formal Hanja amount format",
+      "summary": "Added the formal Hanja amount format (金 壹佰貳拾伍萬圓整) alongside the formal Korean amount format in the amount-cleaning rules.",
+      "toolPath": "/tools/excel-cleaner"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "new",
+      "title": "Excel Lookup & Fill released",
+      "summary": "Added a tool that matches two Excel or CSV tables by key or composite key columns, fills values into a target table, reviews duplicate keys and unmatched rows, and saves the result as XLSX, with XLOOKUP and VLOOKUP formula examples.",
+      "toolPath": "/tools/excel-lookup"
+    },
+    {
+      "date": "2026-12-30",
+      "category": "feature",
+      "title": "Quick conversion card for HML files and tool copy cleanup",
+      "summary": "Added a quick action card that lets you save an uploaded HML file as HWP (.hwp) compatible with older Hangul (2010/2014), save as HWPX, open it for editing, or save it as PDF through the print dialog. Updated Hangul, time zone, Excel and PDF tool descriptions to match the shipped features.",
+      "toolPath": "/tools/hwp-editor"
+    },
+    {
       "date": "2026-12-29",
       "category": "new",
       "title": "Layered Photo Editor (Beta) added",

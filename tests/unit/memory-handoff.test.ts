@@ -489,7 +489,7 @@ const legacyFileReceivers = [
 const newFileReceivers = [
   "text-tools", "text-merger", "text-compare", "text-formatter", "data-converter", "audio-studio",
   "video-studio", "folder-compare", "document-markdown", "pre-send-check",
-  "table-extractor", "document-compressor", "photo-editor",
+  "table-extractor", "document-compressor", "photo-editor", "excel-lookup",
 ];
 const registeredTextReceivers = ["text-tools-text", "text-compare-text"] as const;
 
@@ -511,6 +511,11 @@ test("new file receivers enforce count limits and deliver text-compare pairs in 
     const tooMany = id === "folder-compare" ? [file, file, file] : [file, file];
     assert.equal(validateHandoff({ ...single, files: tooMany }), "count", id);
   }
+  const lookupFile = new File(["Key,Value\nA,1"], "lookup.csv");
+  for (const files of [[lookupFile], [lookupFile, lookupFile]]) {
+    assert.equal(validateHandoff(input({ receiverId: "excel-lookup", entryPath: "/tools/excel-lookup", files, origin: "user-input" })), null);
+  }
+  assert.equal(validateHandoff(input({ receiverId: "excel-lookup", entryPath: "/tools/excel-lookup", files: [lookupFile, lookupFile, lookupFile], origin: "user-input" })), "count");
   assert.equal(validateHandoff(input({ receiverId: "text-merger", entryPath: "/tools/text-tools", files: Array(50).fill(before), origin: "user-input" })), null);
   assert.equal(validateHandoff(input({ receiverId: "text-merger", entryPath: "/tools/text-tools", files: Array(51).fill(before), origin: "user-input" })), "count");
   assert.equal(validateHandoff(input({ receiverId: "document-markdown", entryPath: "/tools/document-markdown", files: Array(20).fill(new File(["x"], "a.pdf")), origin: "user-input" })), null);
@@ -567,7 +572,7 @@ test("registered text receivers validate, enforce size limits, deliver accepted 
 
 test("registered file receiver definitions remain file-only and their file paths/tabs validate", () => {
   assert.equal(legacyFileReceivers.length, 16);
-  assert.equal(newFileReceivers.length, 13);
+  assert.equal(newFileReceivers.length, 14);
   assert.deepEqual(Object.keys(fileAccepts).sort(), [...legacyFileReceivers, ...newFileReceivers, ...registeredTextReceivers].sort());
   for (const id of [...legacyFileReceivers, ...newFileReceivers]) {
     const definition = fileAccepts[id as keyof typeof fileAccepts] as HandoffReceiverDefinition;

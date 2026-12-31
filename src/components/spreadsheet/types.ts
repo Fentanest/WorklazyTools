@@ -80,8 +80,10 @@ export interface SheetPreviewGridProps {
   getCellValue?: (rowIndex: number, colIndex: number) => string;
   getCellMeta?: (rowIndex: number, colIndex: number) => SheetCellMeta | undefined;
   rowNumberOffset?: number;
+  rowNumbers?: readonly number[];
   renderColumnHeaderAction?: (column: SheetPreviewColumn) => ReactNode;
   onColumnHeaderClick?: (columnIndex: number) => void;
+  headerHeight?: number;
   height?: number;
   rowHeight?: number;
   overscanRows?: number;

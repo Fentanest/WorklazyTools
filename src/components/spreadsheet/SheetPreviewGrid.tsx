@@ -18,7 +18,7 @@ export { DEFAULT_SHEET_PREVIEW_GRID_LABELS } from "./types.ts";
 
 const DEFAULT_COLUMN_WIDTH = 120;
 const ROW_NUMBER_WIDTH = 56;
-const HEADER_HEIGHT = 108;
+const DEFAULT_HEADER_HEIGHT = 108;
 const STATUS_STYLES: Record<Exclude<SheetCellStatus, "normal">, { background: string; color: string; symbol: string }> = {
   filled: { background: "#DCFCE7", color: "#14532D", symbol: "＋" },
   warning: { background: "#FEF08A", color: "#713F12", symbol: "!" },
@@ -31,9 +31,9 @@ function clamp(value: number, minimum: number, maximum: number): number {
 }
 
 function highlightHeaderBackground(highlight: SheetPreviewColumn["highlight"]): string {
-  if (highlight === "key") return "var(--wl-infoBg)";
-  if (highlight === "value") return "var(--wl-successBg)";
-  if (highlight === "added") return "var(--wl-soft)";
+  if (highlight === "key") return "var(--blue-soft)";
+  if (highlight === "value") return "var(--green-soft)";
+  if (highlight === "added") return "var(--brand-soft)";
   return "transparent";
 }
 
@@ -60,8 +60,10 @@ export function SheetPreviewGrid({
   getCellValue,
   getCellMeta,
   rowNumberOffset = 1,
+  rowNumbers,
   renderColumnHeaderAction,
   onColumnHeaderClick,
+  headerHeight = DEFAULT_HEADER_HEIGHT,
   height = 420,
   rowHeight = 32,
   overscanRows = 6,
@@ -97,7 +99,7 @@ export function SheetPreviewGrid({
   const totalColumnWidth = columnPrefix[columnPrefix.length - 1] ?? 0;
   const totalWidth = ROW_NUMBER_WIDTH + totalColumnWidth;
   const totalBodyHeight = totalRows * rowHeight;
-  const totalContentHeight = HEADER_HEIGHT + totalBodyHeight;
+  const totalContentHeight = headerHeight + totalBodyHeight;
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const cellRefs = useRef(new Map<string, HTMLDivElement>());
@@ -150,6 +152,14 @@ export function SheetPreviewGrid({
   for (let rowIndex = firstVisibleRow; rowIndex < lastVisibleRowExclusive; rowIndex += 1) rowIndexes.push(rowIndex);
   const columnIndexes: number[] = [];
   for (let colIndex = firstVisibleCol; colIndex < lastVisibleColExclusive; colIndex += 1) columnIndexes.push(colIndex);
+  const hasMountedActiveCell = rowIndexes.includes(activeCell.row) && columnIndexes.includes(activeCell.col);
+  const fallbackRowIndex = rowIndexes[0];
+  const fallbackColIndex = columnIndexes[0];
+  const isTabStopCell = (rowIndex: number, colIndex: number): boolean => (
+    hasMountedActiveCell
+      ? activeCell.row === rowIndex && activeCell.col === colIndex
+      : rowIndex === fallbackRowIndex && colIndex === fallbackColIndex
+  );
 
   const cellValue = useCallback((rowIndex: number, colIndex: number): string => {
     if (getCellValue) return getCellValue(rowIndex, colIndex);
@@ -163,9 +173,13 @@ export function SheetPreviewGrid({
     return columnIndexToLetter(column.index ?? colIndex);
   }, [columns]);
 
+  const rowNumberFor = useCallback((rowIndex: number): number => (
+    rowNumbers?.[rowIndex] ?? (rowIndex + rowNumberOffset)
+  ), [rowNumberOffset, rowNumbers]);
+
   const coordinateFor = useCallback((rowIndex: number, colIndex: number): string => (
-    `${columnLetter(colIndex)}${rowIndex + rowNumberOffset}`
-  ), [columnLetter, rowNumberOffset]);
+    `${columnLetter(colIndex)}${rowNumberFor(rowIndex)}`
+  ), [columnLetter, rowNumberFor]);
 
   const applyScroll = useCallback((nextTop: number, nextLeft: number) => {
     const maximumTop = Math.max(0, totalContentHeight - height);
@@ -183,16 +197,16 @@ export function SheetPreviewGrid({
   const ensureCellVisible = useCallback((rowIndex: number, colIndex: number, top: number, left: number) => {
     let nextTop = top;
     let nextLeft = left;
-    const rowTop = HEADER_HEIGHT + rowIndex * rowHeight;
+    const rowTop = headerHeight + rowIndex * rowHeight;
     const rowBottom = rowTop + rowHeight;
-    if (rowTop < top + HEADER_HEIGHT) nextTop = rowTop - HEADER_HEIGHT;
+    if (rowTop < top + headerHeight) nextTop = rowTop - headerHeight;
     else if (rowBottom > top + height) nextTop = rowBottom - height;
     const columnLeft = ROW_NUMBER_WIDTH + (columnPrefix[colIndex] ?? 0);
     const columnRight = columnLeft + (columnWidths[colIndex] ?? DEFAULT_COLUMN_WIDTH);
     if (columnLeft < left + ROW_NUMBER_WIDTH) nextLeft = columnLeft - ROW_NUMBER_WIDTH;
     else if (columnRight > left + viewportWidth) nextLeft = columnRight - viewportWidth;
     return { top: nextTop, left: nextLeft };
-  }, [columnPrefix, columnWidths, height, rowHeight, viewportWidth]);
+  }, [columnPrefix, columnWidths, headerHeight, height, rowHeight, viewportWidth]);
 
   const moveActiveCell = useCallback((rowIndex: number, colIndex: number) => {
     if (totalRows === 0 || columnCount === 0) return;
@@ -217,7 +231,7 @@ export function SheetPreviewGrid({
 
   const handleKeyDown = useCallback((event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (totalRows === 0 || columnCount === 0) return;
-    const pageSize = Math.max(1, Math.floor((height - HEADER_HEIGHT) / rowHeight));
+    const pageSize = Math.max(1, Math.floor((height - headerHeight) / rowHeight));
     const { row, col } = activeCell;
     let nextRow = row;
     let nextCol = col;
@@ -254,7 +268,7 @@ export function SheetPreviewGrid({
     }
     event.preventDefault();
     moveActiveCell(nextRow, nextCol);
-  }, [activeCell, columnCount, height, moveActiveCell, rowHeight, totalRows]);
+  }, [activeCell, columnCount, headerHeight, height, moveActiveCell, rowHeight, totalRows]);
 
   const handleCellFocus = useCallback((rowIndex: number, colIndex: number) => {
     setActiveCell({ row: rowIndex, col: colIndex });
@@ -339,9 +353,9 @@ export function SheetPreviewGrid({
     zIndex: 20,
     display: "flex",
     width: totalWidth,
-    height: HEADER_HEIGHT,
-    background: "var(--wl-surface)",
-    borderBottom: "1px solid var(--wl-border)",
+    height: headerHeight,
+    background: "var(--bg-solid)",
+    borderBottom: "1px solid var(--border)",
   };
   const cornerStyle: CSSProperties = {
     position: "sticky",
@@ -352,19 +366,19 @@ export function SheetPreviewGrid({
     display: "flex",
     alignItems: "flex-end",
     padding: "4px 6px",
-    background: "var(--wl-surface)",
-    borderRight: "1px solid var(--wl-border)",
-    color: "var(--wl-secondary)",
+    background: "var(--bg-solid)",
+    borderRight: "1px solid var(--border)",
+    color: "var(--muted-foreground)",
     fontSize: 11,
   };
 
   return (
     <div
       className="w-full max-w-full overflow-hidden rounded-lg border"
-      style={{ ...outerStyle, borderColor: "var(--wl-border)", background: "var(--wl-surface)" }}
+      style={{ ...outerStyle, borderColor: "var(--border)", background: "var(--bg-solid)" }}
       data-testid={dataTestId}
     >
-      <div className="flex flex-wrap items-center gap-3 px-2 py-1 text-xs" style={{ color: "var(--wl-secondary)" }}>
+      <div className="flex flex-wrap items-center gap-3 px-2 py-1 text-xs" style={{ color: "var(--muted-foreground)" }}>
         {(["filled", "warning", "unmatched", "error"] as const).map((status) => {
           const style = STATUS_STYLES[status];
           const labelKey = status === "filled" ? "legendFilled"
@@ -387,17 +401,17 @@ export function SheetPreviewGrid({
       <div
         aria-live="polite"
         className="whitespace-nowrap overflow-hidden text-ellipsis border-t px-2 py-1 text-xs"
-        style={{ borderColor: "var(--wl-border)", color: "var(--wl-text)", minHeight: 26 }}
+        style={{ borderColor: "var(--border)", color: "var(--foreground)", minHeight: 26 }}
       >
         {statusLine}
       </div>
       {showPasteArea && (
-        <div className="flex flex-col gap-1 border-t p-2" style={{ borderColor: "var(--wl-border)" }}>
-          <label className="text-xs" style={{ color: "var(--wl-secondary)" }}>
+        <div className="flex flex-col gap-1 border-t p-2" style={{ borderColor: "var(--border)" }}>
+          <label className="text-xs" style={{ color: "var(--muted-foreground)" }}>
             <span>{text("pasteLabel")}</span>
             <textarea
               className="mt-1 min-h-[64px] w-full rounded-md border p-2 text-sm"
-              style={{ borderColor: "var(--wl-border)", background: "var(--wl-surface)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--border)", background: "var(--bg-solid)", color: "var(--foreground)" }}
               value={pasteText}
               placeholder={text("pastePlaceholder")}
               onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setPasteText(event.target.value)}
@@ -408,7 +422,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-solid)", color: "var(--foreground)" }}
               onClick={() => handleApplyPaste()}
             >
               {text("pasteApply")}
@@ -416,7 +430,7 @@ export function SheetPreviewGrid({
             <button
               type="button"
               className="min-h-[40px] rounded-md border px-3 text-sm"
-              style={{ borderColor: "var(--wl-border)", color: "var(--wl-text)" }}
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-solid)", color: "var(--foreground)" }}
               onClick={() => setPasteText("")}
             >
               {text("pasteClear")}
@@ -425,7 +439,7 @@ export function SheetPreviewGrid({
         </div>
       )}
       {totalRows === 0 || columnCount === 0 ? (
-        <div className="px-3 py-6 text-sm" style={{ color: "var(--wl-secondary)" }}>{text("emptyTable")}</div>
+        <div className="px-3 py-6 text-sm" style={{ color: "var(--muted-foreground)" }}>{text("emptyTable")}</div>
       ) : (
         <div
           ref={scrollRef}
@@ -461,42 +475,42 @@ export function SheetPreviewGrid({
                     key={`header-${colIndex}`}
                     role="columnheader"
                     aria-colindex={colIndex + 2}
-                    className="flex flex-col justify-between border-r"
+                    className="flex flex-col justify-between overflow-hidden border-r"
                     style={{
                       width,
                       flexShrink: 0,
-                      minHeight: HEADER_HEIGHT,
-                      borderColor: "var(--wl-border)",
+                      height: headerHeight,
+                      borderColor: "var(--border)",
                       background: highlightHeaderBackground(column.highlight),
                     }}
                   >
-                    <div className="flex items-center justify-between gap-1 px-1 text-[11px] font-semibold" style={{ color: "var(--wl-secondary)" }}>
+                    <div className="flex shrink-0 items-center justify-between gap-1 px-1.5 py-1 text-[11px] leading-4 font-semibold" style={{ color: "var(--muted-foreground)" }}>
                       <span>{letter}</span>
                       {column.badgeText && (
                         <span
                           data-column-badge=""
                           className="inline-flex items-center rounded border px-1 text-[10px] font-semibold leading-4"
-                          style={{ backgroundColor: "var(--wl-infoBg)", color: "var(--wl-text)", borderColor: "var(--wl-border)" }}
+                          style={{ backgroundColor: "var(--blue-soft)", color: "var(--foreground)", borderColor: "var(--border)" }}
                         >
                           {column.badgeText}
                         </span>
                       )}
                     </div>
-                    <div className="min-h-[40px] flex items-center px-1">
+                    <div className={`${onColumnHeaderClick ? "min-h-[40px]" : "min-h-[28px]"} flex min-w-0 items-center px-1`}>
                       {onColumnHeaderClick ? (
                         <button
                           type="button"
-                          className="min-h-[40px] text-left text-xs font-medium"
-                          style={{ color: "var(--wl-text)" }}
+                          className="min-h-[40px] w-full truncate text-left text-xs font-medium"
+                          style={{ color: "var(--foreground)" }}
                           onClick={() => onColumnHeaderClick(column.index)}
                         >
                           {column.label}
                         </button>
                       ) : (
-                        <span className="text-xs font-medium" style={{ color: "var(--wl-text)" }}>{column.label}</span>
+                        <span className="w-full truncate text-xs font-medium" style={{ color: "var(--foreground)" }}>{column.label}</span>
                       )}
                     </div>
-                    <div className="min-h-[40px] flex items-center px-1">
+                    <div className="shrink-0 px-1 pb-1">
                       {renderColumnHeaderAction?.(column)}
                     </div>
                   </div>
@@ -516,7 +530,7 @@ export function SheetPreviewGrid({
                 aria-rowindex={rowIndex + 2}
                 style={{
                   position: "absolute",
-                  top: HEADER_HEIGHT + rowIndex * rowHeight,
+                  top: headerHeight + rowIndex * rowHeight,
                   left: 0,
                   display: "flex",
                   width: totalWidth,
@@ -534,12 +548,12 @@ export function SheetPreviewGrid({
                     zIndex: 5,
                     width: ROW_NUMBER_WIDTH,
                     flexShrink: 0,
-                    background: "var(--wl-surface)",
-                    borderColor: "var(--wl-border)",
-                    color: "var(--wl-secondary)",
+                    background: "var(--bg-solid)",
+                    borderColor: "var(--border)",
+                    color: "var(--muted-foreground)",
                   }}
                 >
-                  {rowIndex + rowNumberOffset}
+                  {rowNumberFor(rowIndex)}
                 </div>
                 {firstVisibleCol > 0 && <div aria-hidden="true" style={{ width: columnPrefix[firstVisibleCol], flexShrink: 0 }} />}
                 {columnIndexes.map((colIndex) => {
@@ -548,6 +562,7 @@ export function SheetPreviewGrid({
                   const status = meta?.status ?? "normal";
                   const statusStyle = status === "normal" ? undefined : STATUS_STYLES[status];
                   const isActive = activeCell.row === rowIndex && activeCell.col === colIndex;
+                  const isTabStop = isTabStopCell(rowIndex, colIndex);
                   const label = describeCell(rowIndex, colIndex, value, meta);
                   const cellKey = `${rowIndex}:${colIndex}`;
                   return (
@@ -562,14 +577,14 @@ export function SheetPreviewGrid({
                       aria-colindex={colIndex + 2}
                       aria-label={label}
                       aria-selected={isActive}
-                      tabIndex={isActive ? 0 : -1}
+                      tabIndex={isTabStop ? 0 : -1}
                       className="relative flex items-center gap-1 overflow-hidden border-b border-r px-1 text-xs"
                       style={{
                         width: columnWidths[colIndex],
                         flexShrink: 0,
                         backgroundColor: statusStyle?.background,
-                        color: statusStyle?.color ?? "var(--wl-text)",
-                        borderColor: "var(--wl-border)",
+                        color: statusStyle?.color ?? "var(--foreground)",
+                        borderColor: "var(--border)",
                       }}
                       onFocus={() => handleCellFocus(rowIndex, colIndex)}
                       onMouseEnter={() => setHoverCell({ row: rowIndex, col: colIndex })}
@@ -588,7 +603,7 @@ export function SheetPreviewGrid({
                         <span
                           data-inline-diff=""
                           className="ml-1 shrink-0 text-[10px] opacity-80"
-                          style={{ color: "var(--wl-secondary)" }}
+                          style={{ color: "var(--muted-foreground)" }}
                         >
                           {`${meta.previousValue} → ${value}`}
                         </span>

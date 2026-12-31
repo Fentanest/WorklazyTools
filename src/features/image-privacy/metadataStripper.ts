@@ -263,6 +263,50 @@ export function readJpegOrientation(input: ArrayBuffer | Uint8Array): number | n
   return null;
 }
 
+export function readImageOrientation(input: ArrayBuffer | Uint8Array): number {
+  const bytes = toBytes(input);
+  if (isJpeg(bytes)) {
+    return readJpegOrientation(bytes) ?? 1;
+  }
+  if (isPng(bytes)) {
+    let offset = 8;
+    while (offset + 12 <= bytes.length) {
+      const length = readUint32BE(bytes, offset);
+      const type = ascii(bytes, offset + 4, offset + 8);
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + length;
+      const chunkEnd = dataEnd + 4;
+      if (dataEnd < dataStart || chunkEnd > bytes.length) return 1;
+      if (type === "eXIf") {
+        return parseTiffOrientation(bytes, dataStart, dataEnd) ?? 1;
+      }
+      if (type === "IEND") break;
+      offset = chunkEnd;
+    }
+    return 1;
+  }
+  if (isWebp(bytes)) {
+    const riffSize = readUint32LE(bytes, 4);
+    if (riffSize < 4) return 1;
+    const riffEnd = Math.min(bytes.length, 8 + riffSize);
+    let offset = 12;
+    while (offset + 8 <= riffEnd) {
+      const id = ascii(bytes, offset, offset + 4);
+      const size = readUint32LE(bytes, offset + 4);
+      const dataStart = offset + 8;
+      const dataEnd = dataStart + size;
+      const paddedEnd = dataEnd + (size & 1);
+      if (dataEnd < dataStart || dataEnd > riffEnd) return 1;
+      if (id === "EXIF") {
+        return parseWebpExifOrientation(bytes, dataStart, dataEnd) ?? 1;
+      }
+      offset = paddedEnd;
+    }
+    return 1;
+  }
+  return 1;
+}
+
 function parseJpegSegments(bytes: Uint8Array): JpegSegment[] {
   const segments: JpegSegment[] = [];
   let offset = 2;

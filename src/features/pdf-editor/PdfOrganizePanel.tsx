@@ -18,9 +18,10 @@ import { useAppLanguage } from "../../i18n/routing";
 import { PdfThumbnail, pdfRangeTone, type PdfRangeHighlight, type PdfRangeTone } from "./PdfThumbnail";
 import { inspectPdf, parsePageRange, releasePdf, renderPdfPageAsJpeg } from "./pdfPreview";
 import { PdfDownloadCard, PdfError, normalizeOutputName, useDownloadResult } from "./pdfUi";
-import { exportPdfGroups, imagesToPdf, mergePdfPages } from "./pdfWorkerClient";
+import { detectPdfOutlines, exportPdfGroups, finalizeCompressedPdf, imagesToPdf, mergePdfPages } from "./pdfWorkerClient";
+import { bookmarkTitleFromFileName, pdfBinderCopy } from "./pdfBinderCopy";
 import { downloadRetainedPdf } from "./retainedPdfDownload";
-import { createLocalId, type PdfPageItem, type PdfSourceFile } from "./types";
+import { createLocalId, type PdfPageItem, type PdfSourceFile, type PdfWorkerResult } from "./types";
 import { compactPdfPageRange, extractContinuousSplitBoundaries, groupPdfPagesBySource, hasOverlappingPdfRanges, mapWithConcurrency, mergePdfRangeIndexes, movePdfItemsById, pdfPageIndexesById, normalizePdfRotation as normalizeRotation, splitBoundariesBySource, splitBoundariesEveryNPages, splitBoundariesIntoEqualParts, splitPdfPageRanges } from "./pdfShared";
 import { featureMessage } from "../../i18n/featureMessages";
 import { cn } from "../../lib/utils";
@@ -81,7 +82,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   /** Download anchor click or completed share (best-effort saved signal). */
   onResultSaved: () => void;
   /** [② 마무리로 넘기기] (single PDF + current result only; parent checks). */
-  onHandoffRequest: () => void;
+  onHandoffRequest: (intent?: "page-numbers") => void;
   /** Files handed back from finish via [① 정리로 돌아가기]; consumed once. */
   initialFiles?: File[] | null;
   onInitialFilesConsumed?: () => void;
@@ -132,6 +133,11 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   }, [cancelPendingBlurFrame]);
   const [committedIndexesByRange, setCommittedIndexesByRange] = useState<Record<string, number[]>>({});
   const sourceGroups = useMemo(() => groupPdfPagesBySource(pages), [pages]);
+  const firstPageIdBySource = useMemo(() => {
+    const first = new Map<string, string>();
+    for (const page of pages) if (!first.has(page.sourceId)) first.set(page.sourceId, page.id);
+    return first;
+  }, [pages]);
   const dragStateRef = useRef({ movePageIds, sourceGroups, outputMode });
   dragStateRef.current = { movePageIds, sourceGroups, outputMode };
   const [quickSplitOpen, setQuickSplitOpen] = useState(false);
@@ -140,6 +146,49 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
   const [watermarkText, setWatermarkText] = useState("");
   const [pageNumbers, setPageNumbers] = useState(false);
   const [imageCompression, setImageCompression] = useState(false);
+  const [bookmarkChoice, setBookmarkChoice] = useState<boolean | null>(null);
+  const [bookmarkPageMode, setBookmarkPageMode] = useState(true);
+  const [bookmarkTitles, setBookmarkTitles] = useState<Record<string, string>>({});
+  const [sourceHasOutlines, setSourceHasOutlines] = useState<Record<string, boolean>>({});
+  const [a4FitEnabled, setA4FitEnabled] = useState(false);
+  const [a4LandscapeMode, setA4LandscapeMode] = useState<"keep-landscape" | "fit-portrait">("keep-landscape");
+  const binder = pdfBinderCopy(language);
+  const bookmarksEnabled = bookmarkChoice ?? sources.length >= 2;
+  const hasExistingOutlines = sources.some((source) => sourceHasOutlines[source.id]);
+  const checkedOutlinesRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const activeIds = new Set(sources.map((source) => source.id));
+    for (const id of [...checkedOutlinesRef.current]) {
+      if (!activeIds.has(id)) checkedOutlinesRef.current.delete(id);
+    }
+    if (sources.length) {
+      setBookmarkTitles((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const source of sources) {
+          if (!(source.id in next)) {
+            next[source.id] = bookmarkTitleFromFileName(source.file.name);
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
+    }
+    const pending = sources.filter((source) => !checkedOutlinesRef.current.has(source.id));
+    if (!pending.length) return;
+    const controller = new AbortController();
+    void detectPdfOutlines(pending.map((source) => ({ id: source.id, file: source.file })), language, controller.signal)
+      .then((detected) => {
+        if (controller.signal.aborted) return;
+        for (const source of pending) checkedOutlinesRef.current.add(source.id);
+        setSourceHasOutlines((current) => ({ ...current, ...detected }));
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted || (reason instanceof DOMException && reason.name === "AbortError")) return;
+        console.warn("Outline inspection failed:", reason);
+      });
+    return () => controller.abort();
+  }, [sources, language]);
   const [error, setError] = useState("");
   const [inspecting, setInspecting] = useState(false);
   const [mobileWorkspace, setMobileWorkspace] = useState(() => window.matchMedia("(max-width: 820px)").matches);
@@ -641,6 +690,13 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     invalidateResult();
   };
 
+  const outputOptions = () => ({
+    watermarkText,
+    pageNumbers,
+    outlines: { enabled: bookmarksEnabled, pageMode: bookmarkPageMode, titles: bookmarkTitles },
+    a4Fit: { enabled: a4FitEnabled, landscapeMode: a4LandscapeMode },
+  });
+
   const exportPdf = async () => {
     activeController.current?.abort();
     const controller = new AbortController();
@@ -654,14 +710,48 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
       const archiveName = normalizeOutputName(outputName, featureMessage(language, "pdf.messages.PdfOrganizePanel.worklazyPdfEdited"));
       if (outputMode === "merged") {
         if (!selectedPages.length) throw new Error(featureMessage(language, "pdf.messages.PdfOrganizePanel.selectPagesToSaveInOnePdf"));
-        const output = imageCompression
-          ? await imagesToPdf(await mapWithConcurrency(selectedPages, 4, async (page, index) => {
+        let output: PdfWorkerResult;
+        if (imageCompression) {
+          const compressedImages = await mapWithConcurrency(selectedPages, 4, async (page, index) => {
             const source = sources.find((candidate) => candidate.id === page.sourceId);
             if (!source) throw new Error(featureMessage(language, "pdf.messages.PdfOrganizePanel.theSourcePageCouldNotBeFound"));
             update(5 + (index / selectedPages.length) * 55, featureMessage(language, "pdf.messages.PdfOrganizePanel.renderingCompressedPage", { p0: index + 1, p1: selectedPages.length }));
             return renderPdfPageAsJpeg(source.file, page.sourcePageIndex, page.rotation, language, controller.signal);
-          }), "image", archiveName, update, language, { watermarkText, pageNumbers, imagesAlreadyNormalized: true }, controller.signal)
-          : await mergePdfPages(sourceFiles, selectedPages.map(toPagePlan), archiveName, update, language, { watermarkText, pageNumbers }, controller.signal);
+          });
+          if (bookmarksEnabled || a4FitEnabled) {
+            const rawCompressed = await imagesToPdf(
+              compressedImages,
+              "image",
+              archiveName,
+              (value, message) => update(60 + value * 0.2, message),
+              language,
+              { imagesAlreadyNormalized: true },
+              controller.signal,
+            );
+            output = await finalizeCompressedPdf(
+              rawCompressed.buffer,
+              selectedPages.map((page, index) => ({ sourceId: page.sourceId, pageIndex: index, rotation: 0 })),
+              sources.map((source) => ({ id: source.id, name: source.file.name })),
+              archiveName,
+              (value, message) => update(80 + value * 0.2, message),
+              language,
+              outputOptions(),
+              controller.signal,
+            );
+          } else {
+            output = await imagesToPdf(
+              compressedImages,
+              "image",
+              archiveName,
+              update,
+              language,
+              { watermarkText, pageNumbers, imagesAlreadyNormalized: true },
+              controller.signal,
+            );
+          }
+        } else {
+          output = await mergePdfPages(sourceFiles, selectedPages.map(toPagePlan), archiveName, update, language, outputOptions(), controller.signal);
+        }
         if (controller.signal.aborted) return;
         download.makeResult(output);
         const resultBlob = new Blob([output.buffer], { type: output.mimeType });
@@ -684,7 +774,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
         });
       }
       if (groups.length === 1) groups[0].fileName = archiveName;
-      const output = await exportPdfGroups(sourceFiles, groups, archiveName, update, language, { watermarkText, pageNumbers }, controller.signal);
+      const output = await exportPdfGroups(sourceFiles, groups, archiveName, update, language, outputOptions(), controller.signal);
       if (controller.signal.aborted) return;
       download.makeResult(output);
       const resultBlob = new Blob([output.buffer], { type: output.mimeType });
@@ -943,7 +1033,7 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     operation.start(featureMessage(language, "pdf.messages.PdfOrganizePanel.creatingRangePdf", { p0: rangeLabel }));
     try {
       const sourceFiles = sources.map((source) => ({ id: source.id, file: source.file }));
-      const output = await mergePdfPages(sourceFiles, row.indexes.map((index) => toPagePlan(pages[index])), fileName, update, language, { watermarkText, pageNumbers }, controller.signal);
+      const output = await mergePdfPages(sourceFiles, row.indexes.map((index) => toPagePlan(pages[index])), fileName, update, language, outputOptions(), controller.signal);
       if (controller.signal.aborted) return;
       downloadRetainedPdf(new Blob([output.buffer], { type: output.mimeType }), output.fileName);
       operation.succeed(featureMessage(language, "pdf.messages.PdfOrganizePanel.savedRangePdf", { p0: output.fileName }));
@@ -1011,7 +1101,8 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
     const selected = inRanges
       ? !quickSplitOpen && (sectionView ? sectionRowId !== undefined : activeRangeIndexes.has(index))
       : selectedPageIds.has(page.id);
-    return <PdfThumbnail key={page.id} item={page} file={source.file} outputIndex={index} totalItems={pages.length} selected={selected} groupNumbers={[]} rangeTone={rangeTone} rangeHighlights={highlights} excluded={excluded} editingTarget={editingTarget} previewRange={previewRange} draggable={!pageEditingLocked && !groupByFile} moveSelected={!inRanges && !groupByFile && movePageIds.has(page.id)} onSelect={locked || quickSplitOpen ? undefined : inRanges ? (selectedState, extend) => toggleRangePage(page.id, selectedState, extend, sectionRowId) : (selectedState, extend) => togglePageSelection(page.id, selectedState, extend)} onSplitAfter={inRanges && quickSplitOpen && index < pages.length - 1 ? () => toggleSplitAfter(page.id) : undefined} splitAfter={splitAfterPageIds.has(page.id)} onRotate={pageEditingLocked ? undefined : () => rotatePage(page.id)} onRemove={pageEditingLocked ? undefined : () => removePage(page.id)} onMove={pageEditingLocked || groupByFile ? undefined : (direction) => movePage(index, direction)} />;
+    const fileDividerName = sources.length > 1 && !groupByFile && firstPageIdBySource.get(page.sourceId) === page.id ? page.sourceName : undefined;
+    return <PdfThumbnail key={page.id} item={page} file={source.file} outputIndex={index} totalItems={pages.length} selected={selected} groupNumbers={[]} rangeTone={rangeTone} rangeHighlights={highlights} excluded={excluded} editingTarget={editingTarget} previewRange={previewRange} fileDividerName={fileDividerName} draggable={!pageEditingLocked && !groupByFile} moveSelected={!inRanges && !groupByFile && movePageIds.has(page.id)} onSelect={locked || quickSplitOpen ? undefined : inRanges ? (selectedState, extend) => toggleRangePage(page.id, selectedState, extend, sectionRowId) : (selectedState, extend) => togglePageSelection(page.id, selectedState, extend)} onSplitAfter={inRanges && quickSplitOpen && index < pages.length - 1 ? () => toggleSplitAfter(page.id) : undefined} splitAfter={splitAfterPageIds.has(page.id)} onRotate={pageEditingLocked ? undefined : () => rotatePage(page.id)} onRemove={pageEditingLocked ? undefined : () => removePage(page.id)} onMove={pageEditingLocked || groupByFile ? undefined : (direction) => movePage(index, direction)} />;
   };
 
   return (
@@ -1037,6 +1128,66 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
           {!!pages.length && (
             <SectionCard step={2} title={featureMessage(language, "pdf.messages.PdfOrganizePanel.editAndSelectPages")} description={outputMode === "ranges" ? featureMessage(language, "pdf.messages.PdfOrganizePanel.defineEachOutputRangeThenDragRotateOr") : featureMessage(language, "pdf.messages.PdfOrganizePanel.chooseOutputPagesInTheCurrentOrderThen")} className="overflow-visible ">
               <UtilityNotice className="mb-4 bg-primary/10 text-muted-foreground">{outputMode === "ranges" ? featureMessage(language, "pdf.messages.PdfOrganizePanel.numberBadgesShowWhichOutputRangesIncludeA") : featureMessage(language, "pdf.messages.PdfOrganizePanel.deselectingExcludesAPageFromThisOutputDeleting")}</UtilityNotice>
+              <div className="pdf-binder-options mb-4 grid gap-3 rounded-2xl border border-border bg-card p-3" data-testid="pdf-organize-binder-options">
+                <div className="grid gap-2">
+                  <label className="flex cursor-pointer items-start gap-2 text-sm font-bold text-foreground">
+                    <input type="checkbox" className="mt-0.5" data-testid="pdf-organize-bookmarks-toggle" checked={bookmarksEnabled} disabled={locked} onChange={(event) => { setBookmarkChoice(event.target.checked); invalidateResult(); }} />
+                    <span className="min-w-0">{binder.organize.bookmarkToggle}</span>
+                  </label>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{binder.organize.bookmarkDescription}</p>
+                  {bookmarksEnabled && (
+                    <>
+                      <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-foreground">
+                        <input type="checkbox" className="mt-0.5" data-testid="pdf-organize-bookmark-pagemode" checked={bookmarkPageMode} disabled={locked} onChange={(event) => { setBookmarkPageMode(event.target.checked); invalidateResult(); }} />
+                        <span className="min-w-0">{binder.organize.pageModeToggle}</span>
+                      </label>
+                      <p className="text-xs leading-relaxed text-muted-foreground">{binder.organize.pageModeDescription}</p>
+                      <div className="grid gap-1.5" data-testid="pdf-organize-bookmark-titles">
+                        <strong className="text-xs font-bold text-muted-foreground">{binder.organize.bookmarkTitlesTitle}</strong>
+                        {sources.map((source) => (
+                          <label key={source.id} className="grid gap-1 rounded-xl border border-border bg-muted/40 px-2 py-1.5">
+                            <span className="min-w-0 truncate text-[11px] font-semibold text-muted-foreground" title={source.file.name}>{source.file.name}</span>
+                            <UtilityInput
+                              className="h-8 text-xs"
+                              data-testid="pdf-organize-bookmark-title"
+                              data-source-id={source.id}
+                              aria-label={`${binder.organize.bookmarkTitleLabel}: ${source.file.name}`}
+                              value={bookmarkTitles[source.id] ?? bookmarkTitleFromFileName(source.file.name)}
+                              disabled={locked}
+                              maxLength={160}
+                              onChange={(event) => { const value = event.target.value; setBookmarkTitles((current) => ({ ...current, [source.id]: value })); invalidateResult(); }}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {hasExistingOutlines && <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200" data-testid="pdf-organize-existing-outlines-notice" role="note">{binder.organize.existingOutlinesNotice}</p>}
+                </div>
+                <div className="grid gap-2 border-t border-border pt-3">
+                  <label className="flex cursor-pointer items-start gap-2 text-sm font-bold text-foreground">
+                    <input type="checkbox" className="mt-0.5" data-testid="pdf-organize-a4-toggle" checked={a4FitEnabled} disabled={locked} onChange={(event) => { setA4FitEnabled(event.target.checked); invalidateResult(); }} />
+                    <span className="min-w-0">{binder.organize.a4FitToggle}</span>
+                  </label>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{binder.organize.a4FitDescription}</p>
+                  {a4FitEnabled && (
+                    <>
+                      <fieldset className="grid gap-1.5" data-testid="pdf-organize-a4-landscape" disabled={locked}>
+                        <legend className="text-xs font-bold text-muted-foreground">{binder.organize.landscapeModeLabel}</legend>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-foreground">
+                          <input type="radio" name="pdf-a4-landscape-mode" value="keep-landscape" checked={a4LandscapeMode === "keep-landscape"} disabled={locked} onChange={() => { setA4LandscapeMode("keep-landscape"); invalidateResult(); }} />
+                          <span>{binder.organize.landscapeKeep}</span>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-foreground">
+                          <input type="radio" name="pdf-a4-landscape-mode" value="fit-portrait" checked={a4LandscapeMode === "fit-portrait"} disabled={locked} onChange={() => { setA4LandscapeMode("fit-portrait"); invalidateResult(); }} />
+                          <span>{binder.organize.landscapeFitPortrait}</span>
+                        </label>
+                      </fieldset>
+                      <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200" data-testid="pdf-organize-a4-notice" role="note">{binder.organize.a4FitNotice}</p>
+                    </>
+                  )}
+                </div>
+              </div>
               {outputMode !== "ranges" && (
                 <div className="pdf-selection-toolbar mb-3 flex items-center justify-between gap-2.5 rounded-xl bg-muted p-2 max-[620px]:flex-col max-[620px]:items-stretch">
                   <div className="flex items-center gap-1 max-[620px]:justify-between">
@@ -1302,8 +1453,11 @@ export function PdfOrganizePanel({ preset, initialFiles, onInitialFilesConsumed,
                   <PdfDownloadCard result={download.result} compact onSaved={onResultSaved} />
                   {singleFileOutput && <div className="mt-2 grid gap-2" data-testid="pdf-organize-send-actions"><Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={locked} data-testid="pdf-send-to-document" onClick={() => void sendResult("pdf-to-document")}>{sender.reason || sendError ? `${t("sendTo.retry")} · ` : ""}{t("sendTo.pdfDocument")}</Button><Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" disabled={locked} data-testid="pdf-send-to-images" onClick={() => void sendResult("pdf-to-image")}>{sender.reason || sendError ? `${t("sendTo.retry")} · ` : ""}{t("sendTo.pdfImages")}</Button>{(sender.reason || sendError) && <p role="alert">{t("sendTo.failed")}</p>}</div>}
                   {/* [② 마무리로 넘기기]: single PDF + current result only. */}
-                  <Button type="button" className="mt-2 min-h-11 w-full rounded-xl" variant="secondary" data-testid="pdf-organize-send-to-finish" disabled={locked || !singleFileOutput} onClick={onHandoffRequest}>
+                  <Button type="button" className="mt-2 min-h-11 w-full rounded-xl" variant="secondary" data-testid="pdf-organize-send-to-finish" disabled={locked || !singleFileOutput} onClick={() => onHandoffRequest()}>
                     {featureMessage(language, "pdf.messages.PdfEditorPage.sendToFinish")}
+                  </Button>
+                  <Button type="button" className="mt-2 min-h-11 w-full rounded-xl" variant="outline" data-testid="pdf-organize-continue-page-numbers" disabled={locked || !singleFileOutput} onClick={() => onHandoffRequest("page-numbers")}>
+                    {binder.organize.continuePageNumbers}
                   </Button>
                   {singleFileOutput ? (
                     <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{featureMessage(language, "pdf.messages.PdfEditorPage.handoffHint")}</p>

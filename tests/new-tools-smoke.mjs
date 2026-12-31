@@ -72,6 +72,18 @@ try {
       console.error("[request failed]", request.url(), request.failure()?.errorText);
     });
 
+    let beforeUnloadHandlerInstalled = false;
+    const ensureBeforeUnloadHandler = () => {
+      if (beforeUnloadHandlerInstalled) return;
+      beforeUnloadHandlerInstalled = true;
+      page.on("dialog", (dialog) => {
+        if (dialog.handled) return;
+        if (dialog.type() === "beforeunload") void dialog.accept();
+        // Preserve Puppeteer's default dismissal when no scenario owns a confirm.
+        else if (page.listenerCount("dialog") === 1) void dialog.dismiss();
+      });
+    };
+
     if (onlyHwp) {
       console.log("[1/1] HWP editor and comparison");
       await testHwpEditor(page, fixtures.hwpFiles, fixtures.wordDocx, fixtures.editorHwp).catch(async (error) => {
@@ -79,20 +91,23 @@ try {
         throw error;
       });
     } else if (onlyImageMobile) {
+      ensureBeforeUnloadHandler();
       console.log("[1/1] Image studio mobile interactions");
       await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
-      await page.goto(`${baseUrl}/en/tools/image-studio/`);
+      await page.goto(`${baseUrl}/en/tools/image-studio/`, { waitUntil: "domcontentloaded" });
       if (await isLibraryImageEditor(page)) await runLibraryImageSmoke(baseUrl,path.join(tempDirectory,'library'),{deviceScaleFactor:2});
       else await testImageStudioMobile(page);
     } else if (onlyImageAccessibility) {
+      ensureBeforeUnloadHandler();
       console.log("[1/1] Image studio accessibility alternatives");
-      await page.goto(`${baseUrl}/en/tools/image-studio/`);
+      await page.goto(`${baseUrl}/en/tools/image-studio/`, { waitUntil: "domcontentloaded" });
       if (await isLibraryImageEditor(page)) await runLibraryImageSmoke(baseUrl,path.join(tempDirectory,'library'),{deviceScaleFactor:2});
       else await testImageStudioAccessibility(page);
     } else if (onlyImageSizing) {
+      ensureBeforeUnloadHandler();
       console.log("[1/1] Image studio sizing and panel");
       await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
-      await page.goto(`${baseUrl}/en/tools/image-studio/`);
+      await page.goto(`${baseUrl}/en/tools/image-studio/`, { waitUntil: "domcontentloaded" });
       if (await isLibraryImageEditor(page)) await runLibraryImageSmoke(baseUrl,path.join(tempDirectory,'library'),{deviceScaleFactor:2});
       else await testImageStudioSizingAndPanel(page);
     } else if (!onlyVideo && !onlyAudio) {
@@ -100,9 +115,20 @@ try {
         console.log("[1/4] HWP editor");
         await testHwpEditor(page, fixtures.hwpFiles, fixtures.wordDocx, fixtures.editorHwp);
       }
+      ensureBeforeUnloadHandler();
     console.log("[2/4] Image studio");
-    await page.goto(`${baseUrl}/en/tools/image-studio/`);
-    if (await isLibraryImageEditor(page)) await runLibraryImageSmoke(baseUrl,path.join(tempDirectory,'library'),{deviceScaleFactor:2});
+    await page.goto(`${baseUrl}/en/tools/image-studio/`, { waitUntil: "domcontentloaded" });
+    if (await isLibraryImageEditor(page)) {
+      await page.waitForFunction(() => {
+        const labels = [...document.querySelectorAll(".studio-tabs button")].map((button) => button.textContent?.trim());
+        return labels.length === 5 && ["Edit", "Batch", "Collage", "GIF", "Split"].every((expected, index) => labels[index] === expected);
+      });
+      const tabStates = await page.$$eval(".studio-tabs button", (buttons) => buttons.map((button) => button.getAttribute("aria-pressed")));
+      if (tabStates.filter((state) => state === "true").length !== 1 || tabStates.filter((state) => state === "false").length !== 4) {
+        throw new Error(`Image Studio modes do not expose their current state: ${JSON.stringify(tabStates)}`);
+      }
+      await runLibraryImageSmoke(baseUrl,path.join(tempDirectory,'library'),{deviceScaleFactor:2});
+    }
     else {
     await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
     await testImageStudio(page, fixtures.images);
@@ -130,10 +156,12 @@ try {
       await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
     }
     if (!onlyHwp && !onlyVideo && !onlyImage) {
+      ensureBeforeUnloadHandler();
       console.log("[3/4] Audio studio");
       await testAudioStudio(page, fixtures.audio);
     }
     if (!onlyHwp && !onlyAudio && !onlyImage) {
+      ensureBeforeUnloadHandler();
       if (VIDEO_STUDIO_PUBLIC) {
         console.log("[4/4] Video studio");
         await testVideoStudio(
@@ -393,23 +421,18 @@ async function assertHwpComparisonResult(page, expectedWarning) {
 }
 
 async function testImageStudio(page, imagePaths) {
-  // Image work now registers beforeunload protection. These tests explicitly
-  // replace their synthetic documents between independent image scenarios.
-  page.on("dialog", (dialog) => {
-    if (dialog.handled) return;
-    if (dialog.type() === "beforeunload") void dialog.accept();
-    // Preserve Puppeteer's default dismissal when no scenario owns a confirm.
-    else if (page.listenerCount("dialog") === 1) void dialog.dismiss();
-  });
   const clickImageControl = async (selector, options) => {
     await page.$eval(selector, element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await page.click(selector, options);
   };
   await page.goto(`${koBaseUrl}/tools/image-studio`, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelectorAll(".studio-tabs button").length === 4 && document.querySelector(".studio-tabs button")?.textContent?.includes("이미지 편집"));
+  await page.waitForFunction(() => {
+    const labels = [...document.querySelectorAll(".studio-tabs button")].map((button) => button.textContent?.trim());
+    return labels.length === 5 && ["편집", "일괄", "콜라주", "GIF", "분할"].every((expected, index) => labels[index] === expected);
+  });
   const tabStates = await page.$$eval(".studio-tabs button", (buttons) => buttons.map((button) => button.getAttribute("aria-pressed")));
-  if (tabStates.filter((state) => state === "true").length !== 1 || tabStates.filter((state) => state === "false").length !== 3) throw new Error(`Image Studio modes do not expose their current state: ${JSON.stringify(tabStates)}`);
+  if (tabStates.filter((state) => state === "true").length !== 1 || tabStates.filter((state) => state === "false").length !== 4) throw new Error(`Image Studio modes do not expose their current state: ${JSON.stringify(tabStates)}`);
   await page.waitForSelector(".fabric-stage");
   await dropCanvasImages(page, ".fabric-stage", ["#159bd7"]);
   await page.waitForSelector(".fabric-stage .canvas-container");
@@ -1399,7 +1422,7 @@ async function testImageStudioRegionInteractions(page) {
 async function testImageStudioAccessibility(page) {
   await loadSyntheticImageEditor(page);
   const tabStates = await page.$$eval(".studio-tabs button", (buttons) => buttons.map((button) => button.getAttribute("aria-pressed")));
-  if (tabStates.filter((state) => state === "true").length !== 1 || tabStates.filter((state) => state === "false").length !== 3) throw new Error(`Image Studio modes do not expose their current state: ${JSON.stringify(tabStates)}`);
+  if (tabStates.filter((state) => state === "true").length !== 1 || tabStates.filter((state) => state === "false").length !== 4) throw new Error(`Image Studio modes do not expose their current state: ${JSON.stringify(tabStates)}`);
   await page.click('[data-testid="image-editor-panel-crop"]');
   const stageSemantics = await page.$eval('[data-testid="image-editor-canvas-stage"]', (stage) => {
     const describedBy = stage.getAttribute("aria-describedby") || "";

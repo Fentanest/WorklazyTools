@@ -124,31 +124,32 @@
       "synonyms": ["개인정보 마스킹", "검정 박스", "PDF 가리기", "문서 가리기"]
     },
     "excel-merger": {
-      "tagline": "여러 엑셀·CSV를 하나로 합치기",
+      "tagline": "여러 엑셀·CSV를 머리글 맞춰 합치기",
       "title": "엑셀 파일·시트 합치기",
       "shortTitle": "엑셀 병합",
-      "description": "여러 엑셀 파일의 시트나 자료를 하나의 XLSX로 합치기(병합)하세요. 수식·서식을 보존하고 암호 입출력을 지원합니다.",
+      "description": "여러 엑셀 파일의 시트나 자료를 하나의 XLSX로 합치고 수식·서식과 암호 입출력을 지원합니다. 머리글 이름으로 열을 맞춰 합치고, 내보낼 열 선택, 출처 파일명·시트명 열 추가, 항목별 SUMIFS 합계·평균·건수 요약 시트까지 활용하세요.",
       "eyebrow": "스프레드시트",
       "highlights": [
-        "시트·자료 모으기",
-        "세로 병합",
-        "가로 병합",
-        "빈 영역·암호"
+        "시트·세로·가로 병합",
+        "머리글 이름으로 열 맞춤",
+        "내보낼 열 선택·출처 열",
+        "SUMIFS 합계·요약 시트",
+        "수식·서식·암호"
       ],
       "synonyms": ["엑셀", "xls", "xlsx"]
     },
     "excel-compare": {
-      "tagline": "값·수식·서식 차이를 비교",
+      "tagline": "두 목록 대조와 바뀐 셀 색칠까지",
       "title": "엑셀 파일·데이터 비교",
       "shortTitle": "엑셀 비교",
-      "description": "Excel·CSV 파일 쌍을 위치나 키 기준으로 비교하세요. 값·수식·서식 차이를 XLSX 보고서로 확인할 수 있습니다.",
+      "description": "Excel·CSV 파일 쌍을 위치·키·회계 대사 기준으로 비교하고, 두 목록 붙여넣기로 4개 탭 대조와 값 차이·증감률을 확인하세요. 바뀐 셀만 색칠한 오른쪽 엑셀(.xlsx) 저장도 가능합니다.",
       "eyebrow": "스프레드시트 비교",
       "highlights": [
-        "머리글 후보 선택",
-        "위치·키 비교",
+        "위치·키·회계 대사 비교",
+        "두 목록 붙여넣기 4탭 대조",
+        "바뀐 셀 색칠 .xlsx 저장",
         "중복 키 좌우 묶음",
-        "회계 대사",
-        "쌍별 Excel 보고서"
+        "쌍별 9개 시트 보고서"
       ],
       "synonyms": ["엑셀", "xls", "xlsx", "엑셀 대사", "대사", "diff", "diff checker", "spreadsheet reconciliation"]
     },
@@ -156,7 +157,7 @@
       "tagline": "빈 행·중복·공백을 한 번에 정리",
       "title": "엑셀 데이터 일괄 정리",
       "shortTitle": "엑셀 정리",
-      "description": "Excel·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 한글 금액·법인명 정리까지 31종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
+      "description": "Excel·CSV 파일에 공백 제거, 빈 행 삭제, 중복 정리부터 전화번호·사업자번호 정리, 날짜 통일, 정식 한글 금액(금 ○원정)과 한자 갖은자 금액 표기(金 壹佰貳拾伍萬圓整), 법인명 정리까지 31종 규칙을 순서대로 적용하여 데이터를 깔끔하게 정리하세요.",
       "eyebrow": "스프레드시트 정리",
       "highlights": [
         "구조 규칙 13종",
@@ -166,19 +167,33 @@
       ],
       "synonyms": ["엑셀", "xls", "xlsx", "엑셀 중복 제거", "공백 제거", "중복 제거", "빈 행 삭제", "remove duplicates", "trim spaces"]
     },
+    "excel-lookup": {
+      "tagline": "VLOOKUP 없이 기준 열로 매칭",
+      "title": "엑셀 값 찾아 채우기",
+      "shortTitle": "엑셀 값 찾기",
+      "description": "두 엑셀·CSV 표에서 기준 열과 복합 키로 값을 매칭해 다른 표에 채우고, 중복 키 경고와 미일치 행을 검토한 뒤 XLSX로 저장합니다.",
+      "eyebrow": "스프레드시트 매칭",
+      "highlights": [
+        "기준 열·복합 키 매칭",
+        "중복 키 경고·대안",
+        "선행 0 보존 XLSX",
+        "XLOOKUP·VLOOKUP 수식"
+      ],
+      "synonyms": ["엑셀", "xls", "xlsx", "vlookup", "xlookup", "엑셀 값 찾기", "기준 열 매칭", "lookup", "lookup and fill"]
+    },
     "pdf-editor": {
-      "tagline": "PDF 페이지 정리부터 번호·스탬프까지",
+      "tagline": "파일별 책갈피·비규격 A4 맞춤·전체 쪽 번호까지",
       "title": "PDF 페이지 편집",
       "shortTitle": "PDF 편집",
-      "description": "PDF 페이지를 병합·분할·추출·회전하고 페이지 번호·워터마크·스탬프를 추가하세요.",
+      "description": "여러 PDF 병합 시 파일별 첫 쪽 자동 책갈피·목차 창 펼치기·제목 편집과 비규격 페이지 중앙 A4 맞춤을 지원하고, 1클릭 전체 쪽 번호 달기 및 기존 번호 하단 흰색 덮기(3장 미리보기 확인)로 이어갑니다.",
       "eyebrow": "PDF 페이지·마무리",
       "highlights": [
-        "체크 선택·연속 분할",
-        "번호·워터마크",
-        "회전·순서 변경",
-        "머리글·스탬프"
+        "파일별 첫 쪽 책갈피·목차",
+        "비규격 페이지 중앙 A4 맞춤",
+        "기존 번호 덮고 쪽 번호",
+        "분할·회전·워터마크·도장"
       ],
-      "synonyms": ["피디에프", "pdf", "PDF 나누기", "PDF 자르기", "PDF 직인", "쪽번호", "stamp", "watermark"]
+      "synonyms": ["피디에프", "pdf", "PDF 나누기", "PDF 자르기", "PDF 직인", "쪽번호", "책갈피", "목차", "stamp", "watermark"]
     },
     "pre-send-check": {
       "tagline": "보내기 전, 옛 이름·날짜와 숨은 정보 확인",
@@ -223,18 +238,18 @@
       "synonyms": ["pdf 비교", "diff", "diff checker"]
     },
     "hwp-editor": {
-      "tagline": "한글 문서를 열어 편집하고 저장",
-      "title": "온라인 한글 문서 편집",
+      "tagline": "HML·HWP·HWPX를 열어 편집하고 호환 사본으로 저장",
+      "title": "온라인 한글(HWP·HWPX·HML) 문서 편집·변환",
       "shortTitle": "한글 편집",
-      "description": "HWP와 HWPX 문서를 브라우저에서 바로 열어 본문과 서식을 편집하고 저장하세요.",
+      "description": "메모장 XML 코드로 열리는 HML 파일과 HWP·HWPX 문서를 설치·서버 업로드 없이 브라우저에서 열어 편집하고, 구버전 한글(2010·2014)에서도 열리는 HWP(.hwp)로 저장하거나 HWPX·HML 형식으로도 저장하세요. PDF는 인쇄 창에서 저장합니다.",
       "eyebrow": "한글 문서",
       "highlights": [
-        "HWP·HWPX·HML",
-        "전체 문서 편집",
-        "서식·표·개체",
-        "암호 문서"
+        "HML 빠른 변환",
+        "HWP·HWPX·HML 열기·편집",
+        "구버전 한글 호환 저장",
+        "인쇄 창 PDF 저장"
       ],
-      "synonyms": ["한글", "hwp", "hwpx", "한글 편집", "한글 뷰어", "hwp 뷰어", "hwp viewer", "Hangul viewer"]
+      "synonyms": ["한글", "hwp", "hwpx", "hml", "HML 변환", "HML 파일", "한글 편집", "한글 뷰어", "hwp 뷰어", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
       "tagline": "워드·엑셀·발표 자료를 브라우저에서 편집",
@@ -280,18 +295,18 @@
       "synonyms": ["음악 자르기", "mp3 cutter", "오디오", "mp3", "음악", "녹음", "music cutter"]
     },
     "image-studio": {
-      "tagline": "이미지 크기 조절·모자이크·그리기",
+      "tagline": "이미지 크기 조절·모자이크·그리기·분할",
       "title": "이미지 편집",
       "shortTitle": "이미지 편집",
-      "description": "이미지 크기 조절, 자르기, 모자이크, 필터 적용 및 자유 그리기 기능을 제공하는 다목적 이미지 편집기입니다.",
+      "description": "이미지 자르기·크기 조절·모자이크·그리기와 일괄 편집, 콜라주, GIF에 더해 분할 탭에서 여백 자동 감지·균등 격자·상세페이지 세로 높이 분할(겹침 0px, A4 세로 비율, 이미지→PDF 연결)을 제공합니다.",
       "eyebrow": "이미지 편집",
       "highlights": [
         "영역 모자이크·블러",
         "이미지·그리기 통합",
         "이미지·캔버스 크기",
-        "출력 크기 지정",
+        "여백·격자·세로 분할",
         "도형·스티커 레이어",
-        "콜라주·GIF"
+        "콜라주·GIF·ZIP"
       ],
       "synonyms": ["사진", "사진 크기 줄이기", "사진 크기 조절", "사진 모자이크", "사진 워터마크 넣기", "이미지", "png", "jpg", "리사이즈", "image resizer", "블러", "얼굴 모자이크", "pixelate", "mosaic", "resize", "blur", "face mosaic"]
     },
@@ -375,30 +390,30 @@
       "synonyms": ["work calculator", "연차", "연차수당", "공휴일", "대체공휴일", "황금연휴", "근무일수", "수습기간", "휴가", "연차 계산기", "영업일 계산기", "annual leave", "pto", "public holiday", "business days", "working days", "probation"]
     },
     "timezone-calculator": {
-      "tagline": "도시별 시각과 회의 가능 시간 비교",
+      "tagline": "도시별 시각과 격주 교대 회의 시간 비교",
       "title": "세계지도 시차 계산기",
       "shortTitle": "시차 계산",
-      "description": "지도 핀 44개와 검색 108개 도시(+UTC)에서 도시를 골라 현지 시각·서머타임·겹치는 근무 시간과 차선 시간 후보를 비교하고, 회의 길이·한 줄 복사·.ics 일정 파일까지 만드세요.",
+      "description": "지도 핀 44개와 검색 108개 도시(+UTC)에서 현지 시각·서머타임·겹치는 근무 시간과 차선 후보를 비교하고, 정규 근무시간 겹침이 없을 때 격주 교대(A주/B주) 추천과 영문 한 줄 복사·.ics 파일을 제공합니다.",
       "eyebrow": "글로벌 협업",
       "highlights": [
         "지도 핀 44개·검색 108개 도시(+UTC)",
-        "서머타임",
-        "근무시간 중첩·차선 후보",
-        "회의 길이·한 줄 복사·.ics"
+        "서머타임·근무시간 중첩",
+        "격주 교대(A주/B주) 추천",
+        "한·영 한 줄 복사·.ics"
       ],
       "synonyms": ["timezone calculator", "서머타임", "세계시간", "국제회의", "UTC", "시차", "현지 시각", "미국 시간", "시차 계산기", "세계 시각", "daylight saving", "dst", "world clock", "meeting planner", "utc", "time converter", "timezone converter"]
     },
     "tenure-calculator": {
-      "tagline": "경력 기간을 겹침 없이 합산",
+      "tagline": "경력 기간을 겹침 없이 합산하고 타임라인 확인",
       "title": "재직 기간 계산기",
       "shortTitle": "재직 기간",
-      "description": "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율·제외 기간을 반영해 년·월·일과 인정 일수를 계산하세요.",
+      "description": "여러 경력의 재직 기간을 겹침 없이 합산하고 인정 비율·제외 기간을 반영해 년·월·일과 인정 일수를 계산하세요. 재직·공백·겹침·제외 수평 미니 타임라인과 행별 국·영문 이력서 단축 복사를 지원합니다.",
       "eyebrow": "경력 기간",
       "highlights": [
         "최대 20개 경력 합산",
-        "인정 비율·제외 기간",
-        "이력서·Resume·TSV 복사",
-        "퇴직금·연차 계산기로 바로 연결"
+        "수평 미니 타임라인",
+        "행별 국·영문 단축 복사",
+        "퇴직금·연차 계산기 연결"
       ],
       "synonyms": ["재직 기간", "근속 기간", "경력 합산", "경력 계산기", "근속 계산기", "tenure", "tenure calculator", "work history", "career total"]
     },
@@ -487,43 +502,44 @@
       "synonyms": ["워드 메일머지", "메일머지", "mail merge", "문서 일괄 생성", "양식 자동 채우기", "DOCX", "HWPX", "Word", "워드 온라인", "엑셀 온라인"]
     },
     "table-extractor": {
-      "tagline": "문서 표를 엑셀·CSV로 바로 추출",
-      "title": "표 엑셀 추출기",
+      "tagline": "한글·PDF·워드에서 원하는 표만 골라 엑셀로",
+      "title": "한글·PDF·워드 표 엑셀 추출기",
       "shortTitle": "표 추출",
-      "description": "HWPX·HWP·DOCX·DOC 문서의 표를 병합 구조까지 살려 엑셀(.xlsx)·CSV·TSV로 추출하세요.",
+      "description": "한글(HWP·HWPX)·워드(DOCX·DOC)·디지털 PDF에서 원하는 표를 골라 미리보고 정제해 엑셀(.xlsx)·CSV·TSV로 추출하세요. PDF 전체를 변환하는 PDF 변환기와 달리 표만 추출하며, 한글·워드는 병합 셀을 유지하고 디지털 PDF 표는 병합 정보가 펼쳐집니다.",
       "eyebrow": "표 추출",
       "highlights": [
-        "표 구조 추출",
-        "병합 셀 유지",
-        "XLSX·CSV·TSV",
-        "HWPX·HWP·DOCX·DOC"
+        "HWPX·HWP·DOCX·DOC·디지털 PDF",
+        "원하는 표 선택·미리보기",
+        "한글·워드 병합 셀 유지",
+        "PDF 표는 병합 펼침 저장",
+        "XLSX·CSV·TSV"
       ],
-      "synonyms": ["표 추출", "엑셀 추출", "문서 표", "hwp 표", "hwpx 표", "docx 표", "table extractor", "table to excel"]
+      "synonyms": ["표 추출", "엑셀 추출", "문서 표", "hwp 표", "hwpx 표", "docx 표", "pdf 표 추출", "table extractor", "table to excel"]
     },
     "document-compressor": {
       "tagline": "형식을 유지한 채 목표 용량에 맞추기",
       "title": "문서 용량 줄이기",
       "shortTitle": "문서 압축",
-      "description": "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞춥니다. PPTX·XLSX·PDF는 파일 속성 비우기를 선택할 수 있습니다.",
+      "description": "DOCX·PPTX·XLSX·HWPX·PDF의 삽입 그림을 형식 그대로 다시 압축해 목표 용량에 맞춥니다. PPTX·XLSX·PDF의 감지된 문서 속성 이름만 1줄로 요약하며, PPTX·XLSX에서는 회사·관리자·총 편집 시간(docProps/app.xml) 비우기도 선택할 수 있습니다.",
       "eyebrow": "문서 압축",
       "highlights": [
-        "형식 유지 압축",
-        "삽입 그림 재압축",
-        "목표 용량 프리셋",
-        "브라우저 내 처리"
+        "형식 유지·삽입 그림 재압축",
+        "감지된 속성 이름 1줄 요약",
+        "회사·관리자·편집 시간 선택 비우기",
+        "목표 용량 프리셋·자가검증"
       ],
       "synonyms": ["문서 압축", "용량 줄이기", "pdf 압축", "pptx 압축", "xlsx 압축", "hwpx 압축", "compress document", "reduce size"]
     },
     "market-calendar": {
-      "tagline": "휴장일과 거래 시간을 한눈에",
+      "tagline": "휴장일·거래 시간과 D-n 요약을 한눈에",
       "title": "주식시장 거래 달력",
       "shortTitle": "주식시장 거래 달력",
-      "description": "KRX·NXT·NYSE·Nasdaq의 휴장일과 거래 시간을 확인하고, 월 달력과 연간 휴장·조기폐장 표를 보고 .ics 일정 파일로 내려받으세요. 미국 시장은 한국 시간도 함께 보여줍니다.",
+      "description": "KRX·NXT·NYSE·Nasdaq의 휴장일·조기폐장과 거래 시간을 확인하고, 다가오는 요약 첫 줄 D-n(D-Day) 배지와 30일 내 한국 시간(KST) 정규장 시작 시각 변경 예고, 월 달력·연간 표와 .ics 일정 내려받기를 이용하세요.",
       "eyebrow": "휴장일 · 거래시간",
       "highlights": [
-        "휴장일·조기폐장",
-        "개장·마감 시간",
-        "미국 시장 한국 시간",
+        "휴장일·조기폐장·D-n 배지",
+        "30일 내 한국 시간 변경 예고",
+        "미국 시장 한국 시간(KST)",
         "연간 표·.ics 내려받기"
       ],
       "synonyms": ["증시", "휴장일", "krx", "nxt", "nyse", "nasdaq", "stock", "market", "calendar", "market holidays", "stock exchange calendar"]

@@ -3,7 +3,7 @@ import { useConfirmation } from "../../hooks/useConfirmation";
 import { getSeoDefinition } from "../../app/seo";
 import { ToolGuideLink } from "../../components/ToolGuideLink";
 import type { DeliveryResult, IntakeContext } from "../../app/memoryHandoff";
-import { ImageIcon, Images, LayoutGrid, Sparkles } from "lucide-react";
+import { ImageIcon, Images, LayoutGrid, Scissors, Sparkles } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -29,10 +29,12 @@ import { useImageDirect } from "./imageDirectLifecycle";
 import { acceptsFile } from "../../app/fileAccepts";
 import { useHandoffReceiver } from "../../app/useHandoffReceiver";
 import { ImageEditor } from "./ImageEditorLegacy";
+import { ImageSplitPanel } from "./split/ImageSplitPanel";
+import { imageSplitTabs } from "./split/imageSplitCopy";
 
 const LibraryImageEditor = lazy(() => import("./editor/LibraryImageEditor"));
 
-type StudioTab = "editor" | "batch" | "collage" | "gif";
+type StudioTab = "editor" | "batch" | "collage" | "gif" | "split";
 
 export interface ImageEditorDirectHandle {
   apply: (preset?: ImageDirectPreset) => void;
@@ -57,6 +59,7 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
   const activeController = useRef<AbortController | undefined>(undefined);
 
   const language = i18n.language === "en" ? "en" : "ko";
+  const tabsCopy = imageSplitTabs[language];
   const photoEditorPath = useLocalizedPath("/tools/photo-editor");
   const [visited, setVisited] = useState<Set<StudioTab>>(() => new Set(["editor"]));
   const [editorDirty, setEditorDirty] = useState(false);
@@ -197,19 +200,19 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
         <PageHeader intro={<ToolIntro toolId="image-studio" guideSlug="image" />} eyebrow="IMAGE EDITOR" title={direct.acceptedPreset ? getSeoDefinition(language, `/tools/image-studio/${direct.acceptedPreset.purpose}`).title.split(/\s(?:\||—|-)\s/)[0] : t("image.title")} description={t("image.description")}>
           <PrivacyBanner compact />
         </PageHeader>
-        <Card as="nav" className="studio-tabs mb-3 grid grid-cols-4 gap-1 rounded-2xl border border-border bg-muted p-1.5 py-1.5 shadow-none ring-0 max-[620px]:grid-cols-2" aria-label={t("image.tabs.label")} data-testid="image-studio-tabs">
+        <Card as="nav" className="studio-tabs mb-3 grid grid-cols-5 gap-1 rounded-2xl border border-border bg-muted p-1.5 py-1.5 shadow-none ring-0" aria-label={t("image.tabs.label")} data-testid="image-studio-tabs">
           {([
-            ["editor", t("image.tabs.editor"), ImageIcon], ["batch", t("image.tabs.batch"), Images], ["collage", t("image.tabs.collage"), LayoutGrid], ["gif", t("image.tabs.gif"), Sparkles],
-          ] as const).map(([value, label, Icon]) => <Button type="button" variant="ghost" className={cn("min-h-11 rounded-xl text-muted-foreground hover:bg-card hover:text-foreground", tab === value && "active bg-card text-sky-700 shadow-sm hover:bg-card dark:text-sky-300")} aria-pressed={tab === value} data-state={tab === value ? "active" : "inactive"} onClick={() => { batchEditorIntake.current?.abort(); activeController.current?.abort(); activeController.current = undefined; editorHandle.current?.cancel(); setVisited(current => new Set([...current, value])); setTab(value); progress.reset(); }} key={value}><Icon size={17} /><span>{label}</span></Button>)}
+            ["editor", tabsCopy.editor, ImageIcon], ["batch", tabsCopy.batch, Images], ["collage", tabsCopy.collage, LayoutGrid], ["gif", tabsCopy.gif, Sparkles], ["split", tabsCopy.split, Scissors],
+          ] as const).map(([value, label, Icon]) => <Button type="button" variant="ghost" className={cn("min-h-11 flex-col gap-0.5 rounded-xl px-1 py-1.5 text-xs text-muted-foreground hover:bg-card hover:text-foreground", tab === value && "active bg-card text-sky-700 shadow-sm hover:bg-card dark:text-sky-300")} aria-pressed={tab === value} data-state={tab === value ? "active" : "inactive"} onClick={() => { batchEditorIntake.current?.abort(); activeController.current?.abort(); activeController.current = undefined; editorHandle.current?.cancel(); setVisited(current => new Set([...current, value])); setTab(value); progress.reset(); }} key={value}><Icon size={17} /><span>{label}</span></Button>)}
         </Card>
       </div>
       {direct.acceptedPreset && <p className="mb-3 text-sm"><ToolGuideLink /></p>}
 
       <UtilityNotice className="image-format-notice mb-2">{t("image.heic")}</UtilityNotice>
-      {(tab === "batch" || tab === "collage" || tab === "gif") && <UtilityNotice className="image-worker-notice mb-2">{t("image.offscreen")}</UtilityNotice>}
+      {(tab === "batch" || tab === "collage" || tab === "gif" || tab === "split") && <UtilityNotice className="image-worker-notice mb-2">{t("image.offscreen")}</UtilityNotice>}
       {!(tab === "editor" && editorFileLoaded) && <p className="mb-2 text-xs text-muted-foreground" data-testid="image-studio-layer-editor-link">
         {language === "ko" ? "레이어·마스크·PSD 편집이 필요하면 " : "Need layers, masks, or PSD editing? "}
-        <Link to={photoEditorPath} className="font-bold text-primary underline">{language === "ko" ? "레이어 사진 편집기 (베타)" : "Layered Photo Editor (Beta)"}</Link>
+        <Link to={photoEditorPath} className="font-bold text-primary underline">{language === "ko" ? "레이어 편집기 (베타)" : "Layered Editor (Beta)"}</Link>
       </p>}
 
       {(notReceived || recoveryFiles.length > 0) && <UtilityNotice role="status" className="mb-3" data-testid="image-handoff-recovery">
@@ -226,6 +229,7 @@ export function ImageStudioPage({ preset }: { preset?: ImageDirectPreset }) {
       {visited.has("batch") && <div hidden={tab !== "batch"} data-image-owner="batch"><BatchImagePanel onOpenResult={file => void openBatchResult(file)} inputFiles={batchQueue.inputFiles} handoffFiles={batchQueue.handoffFiles} onFiles={appendBatchFiles} onRemove={removeBatchFile} limitReached={batchNotice === "limit"} progress={progress} controllerRef={activeController} active={tab === "batch"} onDirty={reportOtherDirty} resetResults={resultReset} /></div>}
       {visited.has("collage") && <div hidden={tab !== "collage"} data-image-owner="collage"><CollagePanel progress={progress} controllerRef={activeController} active={tab === "collage"} onDirty={reportOtherDirty} resetResults={resultReset} /></div>}
       {visited.has("gif") && <div hidden={tab !== "gif"} data-image-owner="gif"><GifPanel progress={progress} controllerRef={activeController} active={tab === "gif"} onDirty={reportOtherDirty} resetResults={resultReset} /></div>}
+      {visited.has("split") && <div hidden={tab !== "split"} data-image-owner="split"><ImageSplitPanel progress={progress} controllerRef={activeController} active={tab === "split"} onDirty={reportOtherDirty} resetResults={resultReset} /></div>}
 
       </div>
       <OperationProgress {...progress} accent="sky" title={t("image.log")} />

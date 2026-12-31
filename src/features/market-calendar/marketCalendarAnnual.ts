@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import { dateDescriptions, dateReasonKeys, isWeekend, koreaSessionRange, sessionDetails, type CalendarTextKey } from './calendarDisplay.ts'
 import type { CalendarManifest, CalendarRow, CalendarStatus, Venue } from './loadCalendar.ts'
-import { marketCalendarExtraCopy } from './marketCalendarExtraCopy.ts'
+import { formatExtraCopy, marketCalendarExtraCopy } from './marketCalendarExtraCopy.ts'
 import { escapeIcsText, formatIcsAllDayProperty, formatIcsUtcTimestamp, joinIcsLines } from '../../utils/icsFormat.ts'
 
 export type CalendarEventKind = 'closed' | 'early-close'
@@ -35,6 +35,17 @@ export type CalendarIcsAvailability =
 
 export function isoDateFromCompact(date: string): string {
   return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`
+}
+
+export function calendarDayDiffCompact(fromDate: string, targetDate: string): number {
+  const from = Date.UTC(Number(fromDate.slice(0, 4)), Number(fromDate.slice(4, 6)) - 1, Number(fromDate.slice(6, 8)))
+  const target = Date.UTC(Number(targetDate.slice(0, 4)), Number(targetDate.slice(4, 6)) - 1, Number(targetDate.slice(6, 8)))
+  return Math.round((target - from) / 86_400_000)
+}
+
+export function formatDdayBadge(days: number): string {
+  if (days === 0) return 'D-Day'
+  return days > 0 ? `D-${days}` : ''
 }
 
 function nextIsoDate(isoDate: string): string {
@@ -145,6 +156,42 @@ export function kstSessionStartChanges(
     previous = { row, session, offset: start.offset }
   }
   return changes
+}
+
+export interface UpcomingKstChangePreview {
+  date: string
+  from: string | null
+  to: string | null
+  daysUntil: number
+  text: string
+}
+
+export function upcomingKstSessionStartChanges(
+  rows: readonly CalendarRow[],
+  venue: Venue,
+  fromDate: string,
+  language: string,
+  windowDays = 30,
+): UpcomingKstChangePreview[] {
+  const year = Number(fromDate.slice(0, 4))
+  const changes = [
+    ...kstSessionStartChanges(rows, venue, year, language),
+    ...kstSessionStartChanges(rows, venue, year + 1, language),
+  ]
+  const template = marketCalendarExtraCopy(language).kstChange
+  return changes
+    .map(change => ({ change, daysUntil: calendarDayDiffCompact(fromDate, change.date) }))
+    .filter(entry => entry.daysUntil >= 0 && entry.daysUntil <= windowDays)
+    .sort((left, right) => left.change.date.localeCompare(right.change.date))
+    .map(({ change, daysUntil }) => ({
+      date: change.date,
+      from: change.from,
+      to: change.to,
+      daysUntil,
+      text: formatExtraCopy(template, {
+        date: isoDateFromCompact(change.date), from: change.from ?? '', to: change.to ?? '',
+      }),
+    }))
 }
 
 export function calendarIcsAvailability(manifest: CalendarManifest, venue: Venue, year: number): CalendarIcsAvailability {

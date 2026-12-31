@@ -172,6 +172,7 @@
       },
       "receivers": {
         "excel-cleaner": "Clean data",
+        "excel-lookup": "Excel Lookup & Fill",
         "excel-merger": "Merge spreadsheets",
         "document-generator": "Generate documents",
         "pdf-organize": "Organize · merge PDFs",

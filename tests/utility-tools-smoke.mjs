@@ -248,6 +248,8 @@ try {
       title: sheet.querySelector('[data-slot="sheet-title"]')?.textContent || "",
       overlay: Boolean(document.querySelector('[data-slot="sheet-overlay"]')),
       links: sheet.querySelectorAll(".sheet-tool-item").length,
+      workDeskButton: Boolean(sheet.querySelector('button.sheet-tool-item[data-testid="mobile-workdesk-button"]')),
+      feedbackLink: Boolean(sheet.querySelector('a.sheet-tool-item[href$="/Fentanest/WorklazyTools/issues"]')),
       paths: Array.from(sheet.querySelectorAll("a.sheet-tool-item"), (a) => a.getAttribute("href")).filter((href) => href.startsWith("/ko/tools/")),
       top: rect.top,
       bottom: rect.bottom,
@@ -263,7 +265,9 @@ try {
   }
   verifyPaths(mobileNavigationSheet.paths, "ko");
   if (mobileNavigationSheet.role !== "dialog" || mobileNavigationSheet.modal !== "true" || mobileNavigationSheet.label !== "바로가기"
-    || mobileNavigationSheet.title !== "어떤 작업을 할까요?" || !mobileNavigationSheet.overlay || mobileNavigationSheet.links !== expectedPaths("ko").length + 1
+    || mobileNavigationSheet.title !== "어떤 작업을 할까요?" || !mobileNavigationSheet.overlay
+    || !mobileNavigationSheet.workDeskButton || !mobileNavigationSheet.feedbackLink
+    || mobileNavigationSheet.links !== expectedPaths("ko").length + 2
     || mobileNavigationSheet.top < -1 || mobileNavigationSheet.bottom > 845 || mobileNavigationSheet.listOverflowY !== "auto" || !mobileNavigationSheet.listScrollable || mobileNavigationSheet.pageOverflow > 1) {
     throw new Error(`Mobile navigation drawer semantics or clipping failed: ${JSON.stringify(mobileNavigationSheet)}`);
   }
@@ -473,7 +477,7 @@ try {
   await page.waitForSelector("[data-testid='image-privacy-result']");
 
   await leaveSyntheticWork(page, `${koBaseUrl}/tools/image-studio`, "image privacy");
-  await page.waitForFunction(() => document.querySelectorAll(".studio-tabs button").length === 4);
+  await page.waitForFunction(() => document.querySelectorAll(".studio-tabs button").length === 5);
   const canvas = await page.waitForSelector('[data-testid="library-image-editor"] .upper-canvas, .fabric-stage .upper-canvas', { visible: true });
   const libraryEditor = await canvas.evaluate((element) => Boolean(element.closest('[data-testid="library-image-editor"]')));
   let undo;

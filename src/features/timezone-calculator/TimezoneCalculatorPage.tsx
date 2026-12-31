@@ -42,6 +42,7 @@ import {
   formatTimeDifference,
   hourStepFromTime,
   parseBookmarkQuery,
+  recommendBiweeklyRotationPair,
   recommendMeetingSlots,
   type HourClass,
   type SummaryLabels,
@@ -169,6 +170,9 @@ export function TimezoneCalculatorPage() {
 
   const searchResults = useMemo(() => searchTimezones(query, language), [query, language]);
   const recommendation = useMemo(() => recommendMeetingSlots(date, baseEntry, selectedEntries, language), [date, baseEntry, selectedEntries, language]);
+  const biweeklyPair = useMemo(() => recommendation.exactSlots.length === 0
+    ? recommendBiweeklyRotationPair(date, baseEntry, selectedEntries, language)
+    : null, [recommendation.exactSlots.length, date, baseEntry, selectedEntries, language]);
   const sliderSteps = useMemo(() => buildBaseDaySteps(baseDayAnchor, TIMELINE_STEP_MINUTES), [baseDayAnchor]);
   const sliderStep = useMemo(() => {
     if (!sliderSteps.length) return 0;
@@ -506,10 +510,29 @@ export function TimezoneCalculatorPage() {
           ) : <p className="m-0 rounded-xl bg-muted p-[22px] text-center text-sm text-muted-foreground">{t("timezone.meetingNeedMore")}</p>}
       </UtilitySectionCard>
 
+      {biweeklyPair && <UtilitySectionCard title={extraCopy.biweeklyTitle} description={extraCopy.biweeklyHelp}>
+        <div className="grid gap-2.5 sm:grid-cols-2" data-testid="timezone-biweekly-rotation">
+          {[biweeklyPair.weekA, biweeklyPair.weekB].map((week) => (
+            <div className="rounded-xl border border-sky-600/15 bg-sky-500/5 p-2.5" key={week.label} data-week={week.label}>
+              <div className="flex flex-wrap items-center gap-2">
+                <strong className="text-sm text-sky-700 dark:text-sky-300">{week.label === "A" ? extraCopy.weekA : extraCopy.weekB}</strong>
+                <Clock3 size={16} className="text-sky-700 dark:text-sky-300" />
+                <strong className="text-sm text-foreground">{week.slot.base}</strong>
+                <Button type="button" size="sm" variant="secondary" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" onClick={() => applyInstant(week.slot.instantMillis, week.slot.baseTime)}>{t("timezone.applyTime")}</Button>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {week.cityBurdens.map((city) => <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold", CLASS_BADGE_COLORS[city.classification])} key={city.id}>{city.name} {city.localTime} · {t(STATUS_SHORT_KEYS[city.classification])}</span>)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </UtilitySectionCard>}
+
       <UtilitySectionCard title={t("timezone.copyTitle")} description={t("timezone.copyHelp")}>
         <div className="flex flex-wrap gap-2.5">
           <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-summary" onClick={() => void copyText(formatMeetingSummary(base, baseEntry, selectedEntries, language, summaryLabels, durationMinutes), t("timezone.copiedSummary"))}><Copy size={16} /> {t("timezone.copySummary")}</Button>
           <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-oneline" onClick={() => void copyText(formatOneLineCopy(base, baseEntry, selectedEntries, language, durationMinutes), extraCopy.copiedOneLine)}><Copy size={16} /> {extraCopy.copyOneLine}</Button>
+          {language === "ko" && <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-oneline-en" onClick={() => void copyText(formatOneLineCopy(base, baseEntry, selectedEntries, "en", durationMinutes), extraCopy.copiedOneLineEn)}><Copy size={16} /> {extraCopy.copyOneLineEn}</Button>}
           <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-copy-link" onClick={() => void copyText(shareUrl, t("timezone.copiedLink"))}><Link2 size={16} /> {t("timezone.copyLink")}</Button>
           <Button type="button" variant="secondary" size="lg" className="min-h-9 rounded-xl font-bold max-[620px]:min-h-11" data-testid="timezone-download-ics" onClick={handleIcsDownload}><Clock3 size={16} /> {extraCopy.downloadIcs}</Button>
         </div>

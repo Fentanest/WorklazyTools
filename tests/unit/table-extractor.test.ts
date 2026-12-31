@@ -865,7 +865,31 @@ test("PDF table matrices convert to flattened ExtractedTable with page titles an
   assert.equal(overLimit.truncatedReason, "tables");
 });
 
-test("PDF conversion falls back to OCR handoff on zero tables or scanned pages", () => {
+test("PDF conversion keeps digital tables when only some pages are image-heavy", () => {
+  const payload = {
+    tables: [{ page: 2, rows: [["항목", "값"], ["매출", "100"]] }],
+    pageCount: 2,
+    scannedLikely: true,
+    maxImageCoverage: 0.95,
+    totalVisibleCharacters: 120,
+    pageProfiles: [
+      { page: 1, imageCoverage: 0.95, visibleCharacters: 0 },
+      { page: 2, imageCoverage: 0.05, visibleCharacters: 120 },
+    ],
+  };
+  const result = convertPdfTableMatricesToExtractionResult(payload, "ko");
+  assert.equal(result.status, "ok");
+  assert.equal(result.tables.length, 1);
+  assert.equal(result.tables[0].title, "표 1 (2쪽)");
+  assert.equal(result.pdfImageOnlyPagesWithoutTables, 1);
+  assert.equal(result.pdfScanFallback, undefined);
+
+  const withoutProfiles = convertPdfTableMatricesToExtractionResult({ ...payload, pageProfiles: undefined }, "ko");
+  assert.equal(withoutProfiles.status, "ok");
+  assert.equal(withoutProfiles.pdfImageOnlyPagesWithoutTables, 1);
+});
+
+test("PDF conversion falls back to OCR handoff when no valid tables are found", () => {
   const base = {
     tables: [{ page: 1, rows: [["a"]] }],
     pageCount: 1,
@@ -875,9 +899,19 @@ test("PDF conversion falls back to OCR handoff on zero tables or scanned pages",
   };
   for (const payload of [
     { ...base, tables: [] },
-    { ...base, maxImageCoverage: 0.55 },
-    { ...base, totalVisibleCharacters: 0 },
-    { ...base, scannedLikely: true },
+    { ...base, tables: [{ page: 1, rows: [] }] },
+    {
+      ...base,
+      pageCount: 2,
+      tables: [],
+      scannedLikely: true,
+      maxImageCoverage: 0.95,
+      totalVisibleCharacters: 0,
+      pageProfiles: [
+        { page: 1, imageCoverage: 0.95, visibleCharacters: 0 },
+        { page: 2, imageCoverage: 0.9, visibleCharacters: 10 },
+      ],
+    },
   ]) {
     const result = convertPdfTableMatricesToExtractionResult(payload, "ko");
     assert.equal(result.status, "empty");

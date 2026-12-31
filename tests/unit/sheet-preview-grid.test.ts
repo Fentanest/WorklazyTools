@@ -321,9 +321,9 @@ test("header badges and highlight backgrounds render and text never uses the sur
     assert.ok(headers[2].textContent?.includes("NEW"));
     assert.equal(headers[3].querySelector("[data-column-badge]"), null);
     assert.equal(view.container.querySelectorAll("[data-column-badge]").length, 3);
-    assert.equal(headers[0].style.background, "var(--wl-infoBg)");
-    assert.equal(headers[1].style.background, "var(--wl-successBg)");
-    assert.equal(headers[2].style.background, "var(--wl-soft)");
+    assert.equal(headers[0].style.background, "var(--blue-soft)");
+    assert.equal(headers[1].style.background, "var(--green-soft)");
+    assert.equal(headers[2].style.background, "var(--brand-soft)");
     assert.equal(headers[3].style.background, "transparent");
   } finally {
     await view.unmount();
@@ -333,8 +333,53 @@ test("header badges and highlight backgrounds render and text never uses the sur
     path.join(repositoryRoot, "src/components/spreadsheet/SheetPreviewGrid.tsx"),
     "utf8",
   );
+  assert.equal(source.includes("var(--wl-"), false);
+  assert.equal(/color:\s*["']var\(--muted\)/u.test(source), false);
   assert.equal(/color:\s*["']var\(--wl-muted\)/u.test(source), false);
-  assert.ok(source.includes('color: "var(--wl-secondary)"'));
+  assert.ok(source.includes('color: "var(--muted-foreground)"'));
+});
+
+test("rowNumbers override rowheader numbers and cell coordinates", async () => {
+  const view = await mount({
+    columns: columns(2),
+    rows: [["a", "b"], ["c", "d"]],
+    rowNumbers: [4, 9],
+  });
+  try {
+    const rowHeaders = Array.from(view.container.querySelectorAll('[role="rowheader"]'))
+      .map((node) => node.textContent?.trim());
+    assert.deepEqual(rowHeaders, ["4", "9"]);
+    const labels = Array.from(view.container.querySelectorAll('[role="gridcell"]'))
+      .map((node) => node.getAttribute("aria-label") ?? "");
+    assert.ok(labels[0].startsWith("A4"));
+    assert.ok(labels[2].startsWith("A9"));
+    assert.ok(labels[3].startsWith("B9"));
+  } finally {
+    await view.unmount();
+  }
+});
+
+test("scrolling an active cell out of the window keeps exactly one mounted tab stop", async () => {
+  const view = await mount({
+    columns: columns(2),
+    rowCount: 50_000,
+    getCellValue: (row: number, col: number) => `${row}:${col}`,
+    height: 420,
+    rowHeight: 32,
+  });
+  try {
+    const grid = view.container.querySelector('[role="grid"]') as HTMLElement;
+    assert.ok(grid);
+    await act(async () => {
+      grid.scrollTop = 1_000_000;
+      grid.dispatchEvent(new dom.window.Event("scroll", { bubbles: true }));
+    });
+    assert.equal(view.container.querySelector('[role="gridcell"][aria-rowindex="2"]'), null);
+    const tabbable = view.container.querySelectorAll('[role="gridcell"][tabindex="0"]');
+    assert.equal(tabbable.length, 1);
+  } finally {
+    await view.unmount();
+  }
 });
 
 test("label overrides apply while English defaults work without an initialized i18next instance", async () => {

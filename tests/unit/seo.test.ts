@@ -8,7 +8,7 @@ import { tools } from "../../src/app/toolRegistry.ts";
 const toolRoutes = [
   "/tools/document-markdown", "/tools/pdf-converter/document-to-pdf", "/tools/pdf-converter/pdf-to-document",
   "/tools/pdf-converter", "/tools/pdf-converter/image-to-pdf", "/tools/pdf-converter/pdf-to-image",
-  "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/table-extractor", "/tools/document-generator", "/tools/document-compare", "/tools/pre-send-check", "/tools/document-compressor", "/tools/pdf-compare", "/tools/pdf-editor",
+  "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/excel-lookup", "/tools/table-extractor", "/tools/document-generator", "/tools/document-compare", "/tools/pre-send-check", "/tools/document-compressor", "/tools/pdf-compare", "/tools/pdf-editor",
   "/tools/pdf-editor/convert", "/tools/hwp-editor", "/tools/office-editor",
   "/tools/pdf-editor/finish", "/tools/pdf-editor/page-numbers", "/tools/pdf-editor/header-footer", "/tools/pdf-editor/watermark", "/tools/pdf-editor/stamp",
   "/tools/video-studio", "/tools/audio-studio", "/tools/image-studio", "/tools/text-tools",
@@ -27,11 +27,16 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/qr-studio/bulk": "QR 코드 일괄 생성 - 엑셀·CSV로 대량 생성 | Worklazy Tools",
       "/tools/data-converter": "CSV·JSON·HTML 표 변환기 | Worklazy Tools",
       "/tools/document-compare": "워드·한글 문서 비교 - Word ↔ HWP 교차 비교·수정 전후 차이 | Worklazy Tools",
-      "/tools/table-extractor": "표 엑셀 추출기 - HWPX·HWP·DOCX·DOC 표를 Excel로 | Worklazy Tools",
+      "/tools/table-extractor": "한글(HWP·HWPX)·PDF·워드 표 엑셀 추출기 | Worklazy Tools",
       "/tools/document-compressor": "문서 용량 줄이기 - DOCX·PPTX·XLSX·HWPX·PDF 압축 | Worklazy Tools",
       "/tools/pdf-compare": "PDF 파일 비교 - 화면·텍스트 변경사항 확인 | Worklazy Tools",
-      "/tools/excel-compare": "엑셀 파일 비교 - 값·수식·기준 항목별 차이 | Worklazy Tools",
+      "/tools/hwp-editor": "한글(HWP·HWPX·HML) 파일 열기·편집·변환 - 설치 없이 | Worklazy Tools",
+      "/tools/timezone-calculator": "시차 계산기 - 도시별 시간·회의 시간 조율·서머타임 | Worklazy Tools",
+      "/tools/excel-compare": "엑셀 비교·대조 - 두 목록 붙여넣기·바뀐 셀 색칠 | Worklazy Tools",
+      "/tools/excel-merger": "엑셀 여러 파일·시트 합치기 - 머리글 맞춤·출처 열·합계 | Worklazy Tools",
+      "/tools/pdf-editor": "PDF 페이지 편집·합치기 - 파일명 책갈피·전체 쪽 번호 | Worklazy Tools",
       "/tools/excel-cleaner": "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools",
+      "/tools/excel-lookup": "엑셀 값 찾아 채우기 - 수식 없는 VLOOKUP·기준 열 매칭 | Worklazy Tools",
       "/tools/document-generator": "워드·한글(HWPX) 문서 일괄 생성 - 엑셀 명단으로 메일머지 | Worklazy Tools",
       "/tools/office-editor": "워드·엑셀·PPT 온라인 편집 - 설치 없이 열기·저장 | Worklazy Tools",
       "/tools/text-tools": "텍스트 정돈·한국어 검사·TXT 병합 | Worklazy Tools",
@@ -45,11 +50,16 @@ test("tool metadata keeps a distinct identity in Korean and English", () => {
       "/tools/qr-studio/bulk": "Bulk QR Code Generator - Excel & CSV | Worklazy Tools",
       "/tools/data-converter": "CSV, JSON & HTML Table Converter | Worklazy Tools",
       "/tools/document-compare": "Compare Word & HWP Documents - Cross-Format Text & Table Check | Worklazy Tools",
-      "/tools/table-extractor": "Table Extractor - Export HWPX, HWP, DOCX & DOC Tables to Excel | Worklazy Tools",
+      "/tools/table-extractor": "Extract Tables from HWP, HWPX, PDF & Word to Excel | Worklazy Tools",
       "/tools/document-compressor": "Reduce Document Size - DOCX, PPTX, XLSX, HWPX & PDF | Worklazy Tools",
       "/tools/pdf-compare": "PDF Compare | Visual and Extracted Text Differences",
-      "/tools/excel-compare": "Excel Compare | Compare XLSX, XLS, XLSB & CSV Files",
+      "/tools/hwp-editor": "Open, Edit & Convert HWP, HWPX & HML Files Online | Worklazy Tools",
+      "/tools/timezone-calculator": "Time Zone Calculator & Meeting Planner with DST | Worklazy Tools",
+      "/tools/excel-compare": "Excel Compare - Paste Two Lists & Highlight Changed Cells | Worklazy Tools",
+      "/tools/excel-merger": "Merge Excel Files & Sheets - Match Headers & Summary | Worklazy Tools",
+      "/tools/pdf-editor": "PDF Page Editor & Binder - Bookmarks & Page Numbers | Worklazy Tools",
       "/tools/excel-cleaner": "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools",
+      "/tools/excel-lookup": "Excel Lookup & Fill - Match & Join Two Spreadsheets Without VLOOKUP | Worklazy Tools",
       "/tools/document-generator": "Word & HWPX Document Batch Generator - Mail Merge | Worklazy Tools",
       "/tools/office-editor": "Online Office Editor - Word, Excel & PowerPoint | Worklazy Tools",
       "/tools/text-tools": "Text Cleanup, Korean Writing Check & TXT Merge | Worklazy Tools",
@@ -100,7 +110,7 @@ test("PDF finish subpaths preserve distinct metadata and per-path FAQs with the 
 });
 
 test("new document tools expose matching Korean and English static FAQs", () => {
-  for (const [route, expectedCount] of [["/tools/document-redactor", 6], ["/tools/document-generator", 6], ["/tools/document-compare", 5], ["/tools/pdf-compare", 5], ["/tools/office-editor", 5], ["/tools/table-extractor", 4], ["/tools/document-compressor", 4]] as const) {
+  for (const [route, expectedCount] of [["/tools/document-redactor", 6], ["/tools/document-generator", 6], ["/tools/document-compare", 5], ["/tools/pdf-compare", 5], ["/tools/office-editor", 5], ["/tools/table-extractor", 6], ["/tools/document-compressor", 4]] as const) {
     const koreanFaq = getSeoDefinition("ko", route).faq;
     const englishFaq = getSeoDefinition("en", route).faq;
     assert.equal(koreanFaq?.length, expectedCount);
@@ -119,18 +129,18 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.deepEqual(textToolsFaq?.filter((item) => mergeQuestions.includes(item.question)).map((item) => item.question), mergeQuestions);
     assert.equal(canonicalSeoPath("/tools/text-merger/"), "/tools/text-tools");
     const excelFaq = getSeoDefinition(language, "/tools/excel-merger").faq;
-    assert.equal(excelFaq?.length, 5);
+    assert.equal(excelFaq?.length, 8);
     assert.ok(excelFaq?.every((item) => item.question && item.answer));
     const excelCompareFaq = getSeoDefinition(language, "/tools/excel-compare").faq;
-    assert.equal(excelCompareFaq?.length, 5);
+    assert.equal(excelCompareFaq?.length, 7);
     assert.ok(excelCompareFaq?.every((item) => item.question && item.answer));
     assert.ok(excelCompareFaq?.some((item) => /중복 키|duplicate key/i.test(`${item.question} ${item.answer}`)));
     assert.ok(excelCompareFaq?.some((item) => /머리글|header/i.test(`${item.question} ${item.answer}`)));
     const excelCleanerFaq = getSeoDefinition(language, "/tools/excel-cleaner").faq;
-    assert.equal(excelCleanerFaq?.length, 6);
+    assert.equal(excelCleanerFaq?.length, 7);
     assert.ok(excelCleanerFaq?.every((item) => item.question && item.answer));
     const pdfFaq = getSeoDefinition(language, "/tools/pdf-editor").faq;
-    assert.equal(pdfFaq?.length, 4);
+    assert.equal(pdfFaq?.length, 6);
     assert.ok(pdfFaq?.every((item) => item.question && item.answer));
     const videoFaq = getSeoDefinition(language, "/tools/video-studio").faq;
     assert.equal(videoFaq?.length, 8);
@@ -140,7 +150,7 @@ test("new document tools expose matching Korean and English static FAQs", () => 
     assert.equal(qrBulkFaq?.length, 3);
     assert.ok(qrBulkFaq?.every((item) => item.question && item.answer));
   }
-  for (const route of ["/tools/text-tools", "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/pdf-editor", "/tools/video-studio", "/tools/qr-studio/bulk"] as const) {
+  for (const route of ["/tools/text-tools", "/tools/excel-merger", "/tools/excel-compare", "/tools/excel-cleaner", "/tools/excel-lookup", "/tools/pdf-editor", "/tools/image-studio", "/tools/timezone-calculator", "/tools/tenure-calculator", "/tools/market-calendar", "/tools/document-redactor", "/tools/document-compressor", "/tools/video-studio", "/tools/qr-studio/bulk"] as const) {
     assert.equal(getSeoDefinition("ko", route).faq?.length, getSeoDefinition("en", route).faq?.length, `${route} FAQ counts differ between ko and en`);
   }
 });
@@ -197,9 +207,197 @@ test("document-redactor SEO and FAQs describe partial masking, literal words and
   }
 });
 
+test("hwp-editor SEO and FAQs cover HML conversion and exclude unshipped promises", () => {
+  const collect = (language: "ko" | "en") => {
+    const definition = getSeoDefinition(language, "/tools/hwp-editor");
+    return [definition.title, definition.description, ...(definition.application?.featureList ?? []), ...(definition.faq ?? []).flatMap((item) => [item.question, item.answer])].join("\n");
+  };
+  const koText = collect("ko");
+  const enText = collect("en");
+  assert.match(koText, /HML/);
+  assert.match(enText, /HML/);
+  assert.match(koText, /2010·2014/);
+  assert.match(enText, /2010\/2014/);
+  for (const phrase of ["Word로 저장", "즉시", "1초", "300ms", "배포용 문서 해제", "편집 제한 해제", "암호 해제", "Rust WASM", "Worker"]) {
+    assert.doesNotMatch(koText, new RegExp(phrase, "i"), `Korean hwp-editor copy contains ${phrase}`);
+  }
+  for (const phrase of ["Save as Word", "Rust WASM", "Worker"]) {
+    assert.doesNotMatch(enText, new RegExp(phrase, "i"), `English hwp-editor copy contains ${phrase}`);
+  }
+  assert.equal(getSeoDefinition("ko", "/tools/hwp-editor").faq?.length, getSeoDefinition("en", "/tools/hwp-editor").faq?.length);
+  assert.ok(getSeoDefinition("ko", "/tools/hwp-editor").faq?.some((item) => /HML/.test(`${item.question}${item.answer}`)));
+  assert.ok(getSeoDefinition("en", "/tools/hwp-editor").faq?.some((item) => /HML/.test(`${item.question}${item.answer}`)));
+  assert.doesNotMatch((getSeoDefinition("en", "/tools/hwp-editor").faq ?? []).map((item) => `${item.question}${item.answer}`).join("\n"), /[\uAC00-\uD7A3]/);
+});
+
+test("updated routes describe only shipped features in Korean and English SEO metadata", () => {
+  const routes = [
+    "/tools/hwp-editor",
+    "/tools/timezone-calculator",
+    "/tools/tenure-calculator",
+    "/tools/market-calendar",
+    "/tools/excel-compare",
+    "/tools/excel-merger",
+    "/tools/pdf-editor",
+    "/tools/image-studio",
+    "/tools/document-redactor",
+    "/tools/document-compressor",
+    "/tools/table-extractor",
+    "/tools/excel-cleaner",
+  ] as const;
+  const forbidden = [
+    "`",
+    "법원 호증", "호증 스탬프", "court exhibit",
+    "미국 휴일 배지", "US holiday badge", "U.S. holiday badge",
+    "프리장", "미국 프리마켓", "미국 애프터마켓", "US pre-market", "U.S. pre-market", "US after-market", "US after-hours", "U.S. after-hours",
+    "Word로 저장", "Save as Word", "즉시", "1초", "300ms", "배포용 문서 해제", "편집 제한 해제", "암호 해제",
+    "PyMuPDF", "Rust WASM", "WASM", "Worker", "ExcelJS", "DOMParser",
+    "WordCraft", "GridCraft", "DeckCraft", "IronCalc", "PPTist", "LibreOffice",
+  ];
+  const escapePattern = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const route of routes) {
+    for (const language of ["ko", "en"] as const) {
+      const definition = getSeoDefinition(language, route);
+      const fullCopy = [
+        definition.title,
+        definition.description,
+        definition.application?.name ?? "",
+        ...(definition.application?.featureList ?? []),
+        ...(definition.faq ?? []).flatMap((item) => [item.question, item.answer]),
+      ].join("\n");
+      for (const phrase of forbidden) {
+        assert.doesNotMatch(fullCopy, new RegExp(escapePattern(phrase), "i"), `${language} ${route} copy contains ${phrase}`);
+      }
+      if (route === "/tools/image-studio") {
+        for (const bannedName of ["사진 편집", "Photo Editor", "Image Studio", "이미지 스튜디오"]) {
+          assert.doesNotMatch(fullCopy, new RegExp(escapePattern(bannedName), "i"), `${language} ${route} copy contains ${bannedName}`);
+        }
+      }
+      if (route === "/tools/market-calendar") {
+        const metadata = `${definition.title}\n${definition.description}\n${(definition.application?.featureList ?? []).join("\n")}`;
+        for (const sessionTerm of ["프리장", "프리마켓", "애프터마켓", "pre-market", "after-market", "after-hours"]) {
+          assert.doesNotMatch(metadata, new RegExp(escapePattern(sessionTerm), "i"), `${language} ${route} metadata contains ${sessionTerm}`);
+        }
+      }
+    }
+  }
+});
+
+test("binder, image split, planner, calendar, redactor and compressor routes keep honest bilingual parity with zero Hangul in English", () => {
+  const collect = (language: "ko" | "en", route: string) => {
+    const definition = getSeoDefinition(language, route);
+    return [
+      definition.title,
+      definition.description,
+      definition.application?.name ?? "",
+      ...(definition.application?.featureList ?? []),
+      ...(definition.faq ?? []).flatMap((item) => [item.question, item.answer]),
+    ].join("\n");
+  };
+  const requirements: Record<string, { ko: string[]; en: string[] }> = {
+    "/tools/pdf-editor": {
+      ko: ["파일별 첫 쪽", "책갈피", "목차 창 펼치기", "세부 책갈피", "비규격 페이지", "A4", "평탄화", "가로 A4 유지", "전체 쪽 번호 달기", "흰색", "%", "pt", "3장 미리보기", "개인정보 가리기"],
+      en: ["first-page", "bookmarks", "bookmarks pane", "detailed source bookmarks", "non-standard pages", "A4", "flatten", "landscape A4", "page numbers", "white", "%", "pt", "first, middle", "redaction"],
+    },
+    "/tools/image-studio": {
+      ko: ["분할 탭", "여백 자동 감지", "균등 격자", "세로 높이", "0px", "A4 세로 비율", "제외", "단일", "ZIP", "이미지→PDF"],
+      en: ["Split tab", "margin", "even grid", "vertical", "0px", "A4 portrait", "Exclude", "single", "ZIP", "Image to PDF"],
+    },
+    "/tools/timezone-calculator": {
+      ko: ["격주 교대", "A주", "B주", "영문 한 줄 복사"],
+      en: ["biweekly rotation", "Week A", "Week B", "English one-line"],
+    },
+    "/tools/tenure-calculator": {
+      ko: ["수평 미니 타임라인", "재직", "공백", "겹침", "제외", "YYYY.MM ~ YYYY.MM", "Mar 2021 – Aug 2023 (2 yrs 6 mos)"],
+      en: ["horizontal mini timeline", "employed", "gap", "overlap", "excluded", "YYYY.MM ~ YYYY.MM", "Mar 2021 – Aug 2023 (2 yrs 6 mos)"],
+    },
+    "/tools/market-calendar": {
+      ko: ["D-n", "D-Day", "30일", "한국 시간(KST)", "정규장 시작 시각 변경"],
+      en: ["D-n", "D-Day", "30-day", "Korea-time (KST)", "regular-session start"],
+    },
+    "/tools/document-redactor": {
+      ko: ["외국인등록번호", "사업자등록번호", "공백", "엔대시(–)", "물결표 ~ 제외"],
+      en: ["foreigner", "business registration", "single-space", "en-dash (–)", "tilde ~ excluded"],
+    },
+    "/tools/document-compressor": {
+      ko: ["PPTX·XLSX·PDF", "문서 속성", "실제 값", "회사·관리자·총 편집 시간", "docProps/app.xml", "기본 꺼짐"],
+      en: ["PPTX, XLSX and PDF", "property names", "actual values", "Company, Manager", "docProps/app.xml", "off by default"],
+    },
+  };
+
+  for (const [route, phrases] of Object.entries(requirements)) {
+    const koDef = getSeoDefinition("ko", route);
+    const enDef = getSeoDefinition("en", route);
+    assert.ok(koDef.title.trim() && enDef.title.trim(), `${route} missing localized title`);
+    assert.ok(koDef.description.trim() && enDef.description.trim(), `${route} missing localized description`);
+    assert.ok((koDef.application?.featureList.length ?? 0) > 0 && (enDef.application?.featureList.length ?? 0) > 0, `${route} missing featureList`);
+    assert.equal(koDef.faq?.length, enDef.faq?.length, `${route} FAQ counts differ`);
+    assert.ok((koDef.faq?.length ?? 0) > 0, `${route} missing FAQs`);
+
+    const koText = collect("ko", route);
+    const enText = collect("en", route);
+    for (const phrase of phrases.ko) assert.ok(koText.includes(phrase), `Korean ${route} copy lacks ${phrase}`);
+    for (const phrase of phrases.en) assert.ok(enText.includes(phrase), `English ${route} copy lacks ${phrase}`);
+    assert.doesNotMatch(enText, /[\uAC00-\uD7A3ㄱ-ㅎㅏ-ㅣ]/u, `English ${route} copy contains Hangul`);
+  }
+
+  assert.equal(getSeoDefinition("ko", "/tools/image-studio").title, "온라인 이미지 편집 - 자르기·그리기·콜라주 | Worklazy Tools");
+  assert.equal(getSeoDefinition("en", "/tools/image-studio").title, "Online Image Editor - Crop, Draw & Collage | Worklazy Tools");
+});
+
+test("released Excel and table routes reflect shipped features, PDF role distinction, 31-rule invariance and English-only copy", () => {
+  const collect = (language: "ko" | "en", route: string) => {
+    const definition = getSeoDefinition(language, route);
+    return [definition.title, definition.description, ...(definition.application?.featureList ?? []), ...(definition.faq ?? []).flatMap((item) => [item.question, item.answer])].join("\n");
+  };
+  const requirements: Record<string, { ko: string[]; en: string[] }> = {
+    "/tools/excel-compare": {
+      ko: ["두 목록 붙여넣기", "등장 횟수", "첫 열", "값 차이", "증감률", "TSV", "4시트", "바뀐 셀만", "연노랑", "변경 메모", "삭제 행", "차트", "피벗", "매크로", "대사 모드"],
+      en: ["Paste two lists", "occurrence counts", "first column", "value differences", "change rates", "TSV", "four-sheet", "changed cells", "light yellow", "change notes", "removed-rows", "charts", "pivot", "macros", "reconciliation"],
+    },
+    "/tools/excel-merger": {
+      ko: ["머리글 이름으로", "머리글 행", "누락", "추가", "유사어", "내보낼 열", "출처 파일명", "출처 시트명", "기본 꺼짐", "SUMIFS", "합계", "평균", "건수", "문자 형식"],
+      en: ["header name", "header row", "missing", "extra", "synonym", "Column selection", "source filename", "sheet name", "off by default", "SUMIFS", "sum", "average", "count", "stored as text"],
+    },
+    "/tools/table-extractor": {
+      ko: ["한글(HWP·HWPX)", "워드(DOCX·DOC)", "디지털 PDF", "원하는 표", "미리보고 정제", "/tools/pdf-converter", "병합 셀 구조를 유지", "병합 정보가 펼쳐져", "OCR 지원 PDF 문서 변환"],
+      en: ["HWP, HWPX", "DOCX, DOC", "digital PDF", "individual tables", "preview and clean", "/tools/pdf-converter", "merged-cell structure", "merged cells flattened", "OCR-capable PDF document converter"],
+    },
+    "/tools/excel-cleaner": {
+      ko: ["31종", "금 ○원정", "金 壹佰貳拾伍萬圓整"],
+      en: ["31 ordered rules", "formal Hanja amount format", "金 壹佰貳拾伍萬圓整"],
+    },
+  };
+  for (const [route, phrases] of Object.entries(requirements)) {
+    const koText = collect("ko", route);
+    const enText = collect("en", route);
+    for (const phrase of phrases.ko) assert.ok(koText.includes(phrase), `Korean ${route} copy lacks ${phrase}`);
+    for (const phrase of phrases.en) assert.ok(enText.includes(phrase), `English ${route} copy lacks ${phrase}`);
+    assert.doesNotMatch(enText, /[\uAC00-\uD7A3ㄱ-ㅎ]/, `English ${route} copy contains Hangul`);
+  }
+  assert.equal(getSeoDefinition("ko", "/tools/excel-cleaner").title, "엑셀 데이터 정리 - 중복 제거·앞뒤 공백 제거·빈 행 삭제 | Worklazy Tools");
+  assert.equal(getSeoDefinition("en", "/tools/excel-cleaner").title, "Excel Data Cleaner - Remove Duplicates, Trim Spaces & Delete Blank Rows | Worklazy Tools");
+  assert.match(getSeoDefinition("ko", "/tools/table-extractor").description, /PDF 변환기\(/);
+  assert.match(getSeoDefinition("en", "/tools/table-extractor").description, /PDF Converter \(/);
+});
+
+test("excel-lookup SEO and FAQs describe matching, duplicate keys, leading zeros and local processing", () => {
+  for (const language of ["ko", "en"] as const) {
+    const definition = getSeoDefinition(language, "/tools/excel-lookup");
+    const text = [definition.title, definition.description, ...(definition.application?.featureList ?? []), ...(definition.faq ?? []).flatMap((item) => [item.question, item.answer])].join("\n");
+    assert.equal(definition.faq?.length, 5);
+    assert.ok(definition.faq?.every((item) => item.question && item.answer));
+    for (const term of ["Worker", "WASM", "ExcelJS", "DOMParser", "Hash-Join"]) {
+      assert.doesNotMatch(text, new RegExp(term, "i"), `${language} excel-lookup copy exposes ${term}`);
+    }
+  }
+  assert.doesNotMatch(getSeoDefinition("en", "/tools/excel-lookup").description, /[가-힣]/);
+  assert.doesNotMatch(getSeoDefinition("en", "/tools/excel-lookup").title, /[가-힣]/);
+});
+
 test("RELATED_TOOLS covers every public tool with balanced inbound links to the new tools", () => {
   const publishedPaths = new Set(tools.map((tool) => canonicalSeoPath(tool.path)));
-  assert.equal(tools.length, 35);
+  assert.equal(tools.length, 36);
   for (const tool of tools) {
     const key = canonicalSeoPath(tool.path);
     const targets = RELATED_TOOLS[key] ?? [];
@@ -215,7 +413,7 @@ test("RELATED_TOOLS covers every public tool with balanced inbound links to the 
       inbound.set(canonical, (inbound.get(canonical) ?? 0) + 1);
     }
   }
-  for (const route of ["/tools/tenure-calculator", "/tools/table-extractor", "/tools/document-compressor"]) {
+  for (const route of ["/tools/tenure-calculator", "/tools/table-extractor", "/tools/document-compressor", "/tools/excel-lookup"]) {
     assert.ok((inbound.get(route) ?? 0) >= 2, `${route} has fewer than 2 inbound links`);
   }
 });

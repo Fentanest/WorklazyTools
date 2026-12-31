@@ -2,6 +2,7 @@ import { Encodings } from "@pdf-lib/standard-fonts";
 import { degrees as pdfDegrees, drawText as drawTextOperator, rgb as pdfRgb, type PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { createFinishAnchors, type PdfPageRotation, type PdfViewportGeometry } from "./geometry.ts";
+import { bottomMaskPdfRect, type PdfRect } from "./bottomMask.ts";
 import {
   createSixTextRegions,
   decideDocumentFont,
@@ -41,6 +42,7 @@ export interface PageDecorationPlan extends PreparedPage {
   fontSize: number;
   color: string;
   opacity: number;
+  bottomMask?: PdfRect;
   watermarkPlacements?: WatermarkPlacement[];
   watermarkWidth?: number;
   watermarkHeight?: number;
@@ -213,6 +215,7 @@ export function createPageDecorationPlan(
     fontSize: preserveFilename ? layout.size : options.fontSize,
     color: options.color,
     opacity: options.opacity ?? PDF_FINISH_OUTPUT_OPACITY,
+    bottomMask: options.bottomMask ? bottomMaskPdfRect(viewport, options.bottomMask) : undefined,
   };
 }
 

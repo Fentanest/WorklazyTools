@@ -182,21 +182,35 @@ function localState(instant: DateTime, city: TimezoneEntry, language: "ko" | "en
   return { state: { id: city.id, name: cityName(city, language), localTime: local.toFormat("HH:mm"), classification }, deviation: deviationMinutesFromComfort(hour) };
 }
 
-export function recommendMeetingSlots(
+interface EvaluatedPoint {
+  step: number;
+  instant: DateTime;
+  base: string;
+  baseDate: string;
+  baseTime: string;
+  instantMillis: number;
+  offsetMinutes: number;
+  offsetNameShort: string;
+  states: readonly SlotCityState[];
+  score: SlotScore;
+  deviations: readonly number[];
+}
+
+function evaluateBaseDayPoints(
   date: string,
   baseCity: TimezoneEntry,
   cities: readonly TimezoneEntry[],
   language: "ko" | "en",
-): MeetingRecommendation {
-  if (cities.length < 2) return { exactSlots: [], compromiseSlots: [] };
+): readonly EvaluatedPoint[] {
+  if (cities.length < 2) return [];
   const start = DateTime.fromISO(`${date}T00:00`, { zone: baseCity.zone }).setLocale(language);
-  if (!start.isValid) return { exactSlots: [], compromiseSlots: [] };
+  if (!start.isValid) return [];
 
   const steps = buildBaseDaySteps(start, TIMELINE_STEP_MINUTES);
   const duplicateBaseTimes = new Set(steps
     .filter((step, index) => steps.some((other, otherIndex) => otherIndex !== index && other.baseTime === step.baseTime))
     .map((step) => step.baseTime));
-  const points = steps.map((stepInfo) => {
+  return steps.map((stepInfo) => {
     const instant = DateTime.fromMillis(stepInfo.instantMillis, { zone: baseCity.zone }).setLocale(language);
     const evaluated = cities.map((city) => localState(instant, city, language));
     const base = `${stepInfo.baseTime}${duplicateBaseTimes.has(stepInfo.baseTime) ? ` ${stepInfo.offsetNameShort}` : ""} (${cityName(baseCity, language)})`;
@@ -211,8 +225,19 @@ export function recommendMeetingSlots(
       offsetNameShort: stepInfo.offsetNameShort,
       states: evaluated.map(({ state }) => state),
       score: scoreCityStates(evaluated.map(({ state }) => state), evaluated.map(({ deviation }) => deviation)),
+      deviations: evaluated.map(({ deviation }) => deviation),
     };
   });
+}
+
+export function recommendMeetingSlots(
+  date: string,
+  baseCity: TimezoneEntry,
+  cities: readonly TimezoneEntry[],
+  language: "ko" | "en",
+): MeetingRecommendation {
+  const points = evaluateBaseDayPoints(date, baseCity, cities, language);
+  if (!points.length) return { exactSlots: [], compromiseSlots: [] };
 
   const exactSlots: MeetingSlot[] = points
     .filter((point) => point.score.nightCount === 0 && point.score.deviationMinutes === 0)
@@ -240,6 +265,100 @@ export function recommendMeetingSlots(
     if (compromiseSlots.length >= MAX_COMPROMISE_SLOTS) break;
   }
   return { exactSlots: [], compromiseSlots };
+}
+
+export interface BiweeklyRotationWeek {
+  label: "A" | "B";
+  slot: MeetingSlot;
+  favoredCityIds: readonly string[];
+  cityBurdens: readonly { id: string; name: string; localTime: string; classification: HourClass; deviationMinutes: number }[];
+}
+
+export interface BiweeklyRotationPair {
+  weekA: BiweeklyRotationWeek;
+  weekB: BiweeklyRotationWeek;
+}
+
+function toMeetingSlot(point: EvaluatedPoint): MeetingSlot {
+  return {
+    key: point.instant.toMillis(),
+    step: point.step,
+    base: point.base,
+    baseDate: point.baseDate,
+    baseTime: point.baseTime,
+    instantMillis: point.instantMillis,
+    offsetMinutes: point.offsetMinutes,
+    offsetNameShort: point.offsetNameShort,
+    cities: point.states,
+  };
+}
+
+function rotationWeek(label: "A" | "B", point: EvaluatedPoint): BiweeklyRotationWeek {
+  return {
+    label,
+    slot: toMeetingSlot(point),
+    favoredCityIds: point.states
+      .filter((_, index) => point.deviations[index] === Math.min(...point.deviations))
+      .map((state) => state.id),
+    cityBurdens: point.states.map((state, index) => ({
+      id: state.id,
+      name: state.name,
+      localTime: state.localTime,
+      classification: state.classification,
+      deviationMinutes: point.deviations[index],
+    })),
+  };
+}
+
+function compareRank(a: readonly number[], b: readonly number[]): number {
+  for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
+    if (a[index] !== b[index]) return a[index] - b[index];
+  }
+  return 0;
+}
+
+export function recommendBiweeklyRotationPair(
+  date: string,
+  baseCity: TimezoneEntry,
+  cities: readonly TimezoneEntry[],
+  language: "ko" | "en",
+): BiweeklyRotationPair | null {
+  const recommendation = recommendMeetingSlots(date, baseCity, cities, language);
+  if (recommendation.exactSlots.length > 0) return null;
+  const points = evaluateBaseDayPoints(date, baseCity, cities, language);
+  if (points.length < 2) return null;
+
+  let best: { first: EvaluatedPoint; second: EvaluatedPoint; rank: number[] } | null = null;
+  for (let firstIndex = 0; firstIndex < points.length; firstIndex += 1) {
+    for (let secondIndex = firstIndex + 1; secondIndex < points.length; secondIndex += 1) {
+      const first = points[firstIndex];
+      const second = points[secondIndex];
+      const firstFavored = first.deviations.filter((value, index) => value < second.deviations[index]).length;
+      const secondFavored = second.deviations.filter((value, index) => value < first.deviations[index]).length;
+      if (firstFavored === 0 || secondFavored === 0) continue;
+
+      let nightOverlap = 0;
+      let minTotal = Number.POSITIVE_INFINITY;
+      let maxTotal = Number.NEGATIVE_INFINITY;
+      for (let index = 0; index < cities.length; index += 1) {
+        if (first.states[index].classification === "night" && second.states[index].classification === "night") nightOverlap += 1;
+        const total = first.deviations[index] + second.deviations[index];
+        if (total < minTotal) minTotal = total;
+        if (total > maxTotal) maxTotal = total;
+      }
+      const rank = [
+        nightOverlap,
+        maxTotal - minTotal,
+        first.score.nightCount + second.score.nightCount,
+        first.score.deviationMinutes + second.score.deviationMinutes,
+        first.step,
+        second.step,
+      ];
+      if (!best || compareRank(rank, best.rank) < 0) best = { first, second, rank };
+    }
+  }
+
+  return best ? { weekA: rotationWeek("A", best.first), weekB: rotationWeek("B", best.second) } : null;
 }
 
 export interface SummaryLabels {

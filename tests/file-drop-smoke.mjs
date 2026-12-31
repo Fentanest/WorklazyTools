@@ -247,13 +247,13 @@ try {
   results.push('UtilityInput file input: background drop delivered');
   await page.screenshot({ path: path.join(output, 'data-converter.png'), fullPage: true });
   await page.goto(`${base}/en/tools/image-studio`);
-  await page.getByRole('button', { name: 'Batch edit', exact: true }).click();
-  await page.getByRole('button', { name: 'Join & collage', exact: true }).click();
+  await page.getByRole('button', { name: 'Batch', exact: true }).click();
+  await page.getByRole('button', { name: 'Collage', exact: true }).click();
   await drop('image.png');
   assert.equal(await page.getByTestId('file-drop-target-choice').count(), 0);
   await page.locator('[data-image-owner=collage] [data-ui-component=file-list] li').waitFor();
   assert.equal(await page.locator('[data-image-owner=batch] [data-ui-component=file-list] li').count(), 0);
-  await page.getByRole('button', { name: 'Batch edit', exact: true }).click();
+  await page.getByRole('button', { name: 'Batch', exact: true }).click();
   await drop('image.png');
   await page.getByTestId('file-drop-target-choice').waitFor();
   assert.equal(await page.getByTestId('file-drop-target-choice').getByRole('button').count(), 3);

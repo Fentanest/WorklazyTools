@@ -188,6 +188,7 @@ function baseTextOptions(options: PdfFinishDecorationOptions): PdfFinishTextDeco
     startPage: options.startPage,
     excludeCover: options.excludeCover,
     opacity: options.opacity,
+    bottomMask: options.bottomMask,
   };
 }
 
@@ -495,6 +496,16 @@ async function decorateDocument(input: PdfFinishEngineInput, plans: readonly Dec
       );
       await addWatermarkXObject(plan.page, form.reference, plan.watermarkWidth, plan.watermarkHeight, plan.viewport, plan.watermarkPlacements, watermark.opacity, watermark.layer, input.signal);
     } else {
+      if (plan.bottomMask) {
+        plan.page.drawRectangle({
+          x: plan.bottomMask.x,
+          y: plan.bottomMask.y,
+          width: plan.bottomMask.width,
+          height: plan.bottomMask.height,
+          color: rgb(1, 1, 1),
+          opacity: 1,
+        });
+      }
       const color = colorComponents(plan.color);
       const unit = pageUserUnit(plan.page);
       for (const run of plan.runs) {

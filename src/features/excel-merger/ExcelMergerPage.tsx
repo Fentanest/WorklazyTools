@@ -47,7 +47,8 @@ import { ExcelOutputSettingsSection } from "./ExcelMergerSettingsSection.tsx";
 import { ExcelOutputProtectSection } from "./ExcelMergerProtectSection.tsx";
 import { ExcelResultSection } from "./ExcelMergerResultSection.tsx";
 import { MergerColumnChipPicker } from "./MergerColumnChipPicker.tsx";
-import { buildUnionSchema, selectUnionColumns, type HeaderSheetInput } from "./smartVerticalMerge.ts";
+import { buildHeaderColumns, buildUnionSchema, selectUnionColumns, type HeaderSheetInput } from "./smartVerticalMerge.ts";
+import { pickDefaultSummaryValueColumn } from "./summarySheetBuilder.ts";
 import { VBA_SNIPPET } from "./vbaSnippet.ts";
 
 const SUPPORTED_EXTENSIONS = new Set(["xlsx", "xls", "xlsb", "xlsm", "csv"]);
@@ -63,11 +64,11 @@ export function ExcelMergerPage() {
   const { t, i18n } = useTranslation("features");
   const translate = t as unknown as (key: string, opts?: Record<string, unknown>) => string;
   const language = i18n.resolvedLanguage === "en" ? "en" : "ko";
-  const excelLookupPath = useLocalizedPath("/tools/excel-lookup");
   const location = useLocation();
   const preserveLegacyXls = stripLanguagePrefix(location.pathname).replace(/\/+$/, "") === "/tools/excel-merger/xls-preserve";
   const initialXlsRetention = getInitialXlsRetention(preserveLegacyXls, location.search);
   const standardPath = useLocalizedPath("/tools/excel-merger/");
+  const lookupPath = useLocalizedPath("/tools/excel-lookup");
   const preservePath = useLocalizedPath("/tools/excel-merger/xls-preserve/");
   const [entries, setEntries] = useState<ExcelFileEntry[]>([]);
   const handoffRollback = useRef<{ generation: number; signal: AbortSignal; ids: Set<string> } | null>(null);
@@ -179,6 +180,31 @@ export function ExcelMergerPage() {
   })();
   const effectiveSummaryGroups = summaryGroupColumns.filter((name) => outputColumnNames.includes(name)).slice(0, 2);
   const effectiveSummaryValues = summaryValueColumns.filter((name) => outputColumnNames.includes(name));
+  const activeSourceHeaders: string[] = [];
+  if (mergeMode === "vertical" && includeSourceFile) activeSourceHeaders.push(translate("excel.smart.sourceFileHeader"));
+  if (mergeMode === "vertical" && includeSourceSheet) activeSourceHeaders.push(translate("excel.smart.sourceSheetHeader"));
+  const summarySelectionIncomplete = summaryEnabled
+    && (effectiveSummaryGroups.length === 0 || effectiveSummaryValues.length === 0 || !Object.values(summaryMetrics).some(Boolean));
+
+  const toggleSummary = (checked: boolean) => {
+    if (checked && outputColumnNames.length > 0) {
+      const previewValues = collectOutputColumnPreviewValues(entries, selectedSheetsByFile, outputColumnNames, activeSourceHeaders.length, verticalStrategy);
+      let nextGroups = effectiveSummaryGroups;
+      if (effectiveSummaryGroups.length === 0) {
+        const group = pickDefaultSummaryGroup(outputColumnNames, activeSourceHeaders, previewValues);
+        if (group) {
+          nextGroups = [group];
+          setSummaryGroupColumns([group]);
+        }
+      }
+      if (effectiveSummaryValues.length === 0) {
+        const value = pickDefaultSummaryValue(outputColumnNames, activeSourceHeaders, nextGroups[0], previewValues);
+        if (value) setSummaryValueColumns([value]);
+      }
+    }
+    setSummaryEnabled(checked);
+    clearResult();
+  };
 
   const updateHeaderRow = (id: string, value: number) => {
     setEntries((current) => current.map((entry) => entry.id === id
@@ -689,6 +715,14 @@ export function ExcelMergerPage() {
       >
         <div className="max-[620px]:-mb-[10px]"><PrivacyBanner compact /></div>
       </PageHeader>
+      {!preserveLegacyXls && (
+        <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground" data-testid="excel-lookup-cross-link">
+          {t("excel.lookupCrossLink")}
+          <Link className="font-semibold text-foreground underline underline-offset-4 hover:text-[var(--brand-strong)]" to={lookupPath}>
+            {t("excel.lookupCrossLinkAction")}
+          </Link>
+        </p>
+      )}
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)_280px] items-start gap-5 max-[900px]:grid-cols-1">
         <div className="min-w-0">
@@ -768,12 +802,6 @@ export function ExcelMergerPage() {
               />
             </div>
             <UtilityNotice className="mt-3" kind="info">{t(`excel.modeHelp.${mergeMode}`)}</UtilityNotice>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {translate("excel.smart.lookupHint")}{" "}
-              <Link className="font-bold text-[var(--brand-on-bg)] hover:underline" to={excelLookupPath}>
-                {translate("excel.smart.lookupLink")}
-              </Link>
-            </p>
             {mergeMode === "vertical" && (
               <div className="mt-3 grid gap-3 rounded-2xl border border-border p-3" data-testid="excel-vertical-options">
                 <div className="flex flex-wrap gap-x-5 gap-y-2">
@@ -875,12 +903,17 @@ export function ExcelMergerPage() {
                       type="checkbox"
                       data-testid="excel-summary-toggle"
                       checked={summaryEnabled}
-                      onChange={(event) => { setSummaryEnabled(event.target.checked); clearResult(); }}
+                      onChange={(event) => { toggleSummary(event.target.checked); }}
                     />
                     {translate("excel.smart.summaryToggle")}
                   </label>
                   {summaryEnabled && (
                     <div className="mt-2 grid gap-3">
+                      {summarySelectionIncomplete && (
+                        <UtilityNotice kind="warning" data-testid="excel-summary-selection-notice">
+                          {translate("excel.smart.summarySelectionRequired")}
+                        </UtilityNotice>
+                      )}
                       <div>
                         <p className="mb-1 text-sm font-bold">{translate("excel.smart.summaryGroup")}</p>
                         <MergerColumnChipPicker
@@ -1048,6 +1081,63 @@ export function ExcelMergerPage() {
       </div>
     </div></UtilityPage>
   );
+}
+
+function collectOutputColumnPreviewValues(
+  entries: readonly ExcelFileEntry[],
+  selectedSheetsByFile: readonly { id: string; names: string[] }[],
+  outputColumnNames: readonly string[],
+  sourceColumnCount: number,
+  verticalStrategy: VerticalStrategy,
+): Map<string, string[]> {
+  const values = new Map<string, string[]>();
+  outputColumnNames.forEach((name) => { if (!values.has(name)) values.set(name, []); });
+  const dataColumnNames = outputColumnNames.slice(sourceColumnCount);
+  selectedSheetsByFile.forEach((item) => {
+    const entry = entries.find((candidate) => candidate.id === item.id);
+    if (!entry) return;
+    const headerRow = entry.headerRow || 1;
+    item.names.forEach((sheetName) => {
+      const preview = entry.sheetPreviews?.[sheetName];
+      if (!preview) return;
+      const headerLabels = (preview[headerRow - 1] ?? []).map((cell) => String(cell ?? "").trim());
+      const headerColumns = verticalStrategy === "header" ? buildHeaderColumns(headerLabels) : undefined;
+      for (let rowIndex = headerRow; rowIndex < preview.length; rowIndex += 1) {
+        const row = preview[rowIndex] ?? [];
+        dataColumnNames.forEach((name, index) => {
+          const sourcePosition = verticalStrategy === "header"
+            ? headerColumns?.find((column) => column.name === name)?.position
+            : index;
+          if (sourcePosition === undefined) return;
+          values.get(name)?.push(String(row[sourcePosition] ?? "").trim());
+        });
+      }
+    });
+  });
+  return values;
+}
+
+function pickDefaultSummaryGroup(
+  outputColumnNames: readonly string[],
+  sourceHeaders: readonly string[],
+  previewValues: Map<string, string[]>,
+): string | undefined {
+  const sourceSet = new Set(sourceHeaders);
+  const dataColumns = outputColumnNames.filter((name) => !sourceSet.has(name));
+  for (const name of dataColumns) {
+    const values = previewValues.get(name) ?? [];
+    if (values.some((value) => value !== "" && !Number.isFinite(Number(value)))) return name;
+  }
+  return outputColumnNames[0];
+}
+
+function pickDefaultSummaryValue(
+  outputColumnNames: readonly string[],
+  sourceHeaders: readonly string[],
+  groupName: string | undefined,
+  previewValues: Map<string, string[]>,
+): string | undefined {
+  return pickDefaultSummaryValueColumn(outputColumnNames, sourceHeaders, groupName, previewValues);
 }
 
 function applyInspectionResult(entry: ExcelFileEntry, result: ExcelInspectionResult, preserveSelection = false): ExcelFileEntry {

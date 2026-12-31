@@ -26,6 +26,7 @@ import { createOwnedPdfTextVerifier } from "./browserPdfVerifier.ts";
 import { analyzeInWorker, compressPdfInWorker, compressZipInWorker, type WorkerJob } from "./documentCompressorClient.ts";
 import { compressPdfSecondStage, verifyCompressedPdfTextIntegrity } from "./pdfCompression.ts";
 import {
+  DETECTED_PROPERTY_LABELS,
   DocumentCompressorError,
   MAX_INPUT_BYTES,
   MAX_TARGET_MB,
@@ -112,6 +113,7 @@ export function DocumentCompressorPage() {
   const [customTargetMb, setCustomTargetMb] = useState("10");
   const [stripProperties, setStripProperties] = useState(false);
   const [clearAuthors, setClearAuthors] = useState(true);
+  const [clearAppProperties, setClearAppProperties] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<CompressionResult | null>(null);
   const [resultFile, setResultFile] = useState<File | null>(null);
@@ -219,6 +221,7 @@ export function DocumentCompressorPage() {
     setPdfSecondBusy(false);
     setStripProperties(false);
     setClearAuthors(true);
+    setClearAppProperties(false);
     if (incoming.size > MAX_INPUT_BYTES) {
       setFile(incoming);
       setError(L("100 MiB 이하 파일만 처리할 수 있습니다.", "Files must be no larger than 100 MiB."));
@@ -339,7 +342,7 @@ export function DocumentCompressorPage() {
         applyResult(finalResult, file);
         operation.succeed(L("압축과 자가검증을 마쳤습니다.", "Compression and self-verification completed."));
       } else {
-        const job = compressZipInWorker(fileBytes, file.name, analysis.format, targetBytes, strip, clearAuthors, onProgress);
+        const job = compressZipInWorker(fileBytes, file.name, analysis.format, targetBytes, strip, clearAuthors, clearAppProperties, onProgress);
         compressJob.current = job;
         const zipResult = await job.promise;
         compressJob.current = undefined;
@@ -441,6 +444,7 @@ export function DocumentCompressorPage() {
         customTargetMb,
         stripProperties,
         clearAuthors,
+        clearAppProperties,
       },
     });
     setPresetSaved(Boolean(saved));
@@ -558,6 +562,14 @@ export function DocumentCompressorPage() {
               {L("삭제하지 않고 유지합니다.", "These items are kept, not deleted.")}
             </p>
           )}
+          {analysis.detectedPropertyNames && analysis.detectedPropertyNames.length > 0 && (
+            <p className="mt-3 text-sm" data-testid="detected-property-names">
+              {L(
+                `감지된 문서 속성: ${analysis.detectedPropertyNames.map(key => DETECTED_PROPERTY_LABELS[key].ko).join(', ')}`,
+                `Detected document properties: ${analysis.detectedPropertyNames.map(key => DETECTED_PROPERTY_LABELS[key].en).join(', ')}`,
+              )}
+            </p>
+          )}
         </UtilitySectionCard>
       )}
 
@@ -636,6 +648,19 @@ export function DocumentCompressorPage() {
                     onChange={(event) => setClearAuthors(event.currentTarget.checked)}
                   />
                   {L("작성자·최종 저장자 비우기", "Clear author and last saved by")}
+                </label>
+              )}
+              {stripProperties && (analysis.format === "pptx" || analysis.format === "xlsx") && (
+                <label className="ml-6 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={clearAppProperties}
+                    disabled={controlsDisabled}
+                    data-testid="clear-app-properties-checkbox"
+                    onChange={(event) => setClearAppProperties(event.currentTarget.checked)}
+                  />
+                  {L("회사·관리자·총 편집 시간(app.xml)도 함께 비우기", "Also clear Company, Manager, and TotalTime (app.xml)")}
                 </label>
               )}
               {stripProperties && analysis.format !== "pdf" && (

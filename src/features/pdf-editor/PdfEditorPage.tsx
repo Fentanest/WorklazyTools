@@ -66,6 +66,7 @@ interface HandoffSlot extends RetainedOrganizeResult {
   auto: boolean;
   /** insert attempts so retry re-runs the finish inspection. */
   attempt: number;
+  intent?: "page-numbers";
 }
 
 let handoffSlot: HandoffSlot | null = null;
@@ -217,10 +218,11 @@ function OrganizeHandoffHost({ organizePreset }: { organizePreset?: PdfOrganizeP
   const requestGuardedNavigate = useGuardedNavigate();
   const [retained, setRetained] = useState<RetainedOrganizeResult | null>(() => {
     if (handoffSlot) {
-      const { inFlight, auto, attempt, ...result } = handoffSlot;
+      const { inFlight, auto, attempt, intent, ...result } = handoffSlot;
       void inFlight;
       void auto;
       void attempt;
+      void intent;
       return result;
     }
     return null;
@@ -314,14 +316,15 @@ function OrganizeHandoffHost({ organizePreset }: { organizePreset?: PdfOrganizeP
     };
   }, []);
 
-  const requestHandoff = useCallback(() => {
+  const requestHandoff = useCallback((intent?: "page-numbers") => {
     const current = retainedRef.current;
     if (!current || current.blob.type !== "application/pdf") return;
     cancelPendingTeardown();
-    handoffSlot = { ...current, inFlight: true, auto: true, attempt: (handoffSlot?.attempt ?? 0) + 1 };
+    handoffSlot = { ...current, inFlight: true, auto: true, intent, attempt: (handoffSlot?.attempt ?? 0) + 1 };
     acquireHold();
-    grantOneShotSafeTarget("pdf-organize", "/tools/pdf-editor/watermark");
-    const target = localizedPath(language, "/tools/pdf-editor/watermark");
+    const targetPath = intent === "page-numbers" ? "/tools/pdf-editor/finish" : "/tools/pdf-editor/watermark";
+    grantOneShotSafeTarget("pdf-organize", targetPath);
+    const target = localizedPath(language, targetPath);
     requestGuardedNavigate(target, () => {
       navigate(target);
       return true;
@@ -354,7 +357,7 @@ function OrganizeHandoffHost({ organizePreset }: { organizePreset?: PdfOrganizeP
               {featureMessage(language, "pdf.messages.PdfEditorPage.retainedDownload")}
             </button>
             {retained.blob.type === "application/pdf" ? (
-              <Button type="button" variant="secondary" className="min-h-10 rounded-xl text-xs font-bold" data-testid="pdf-retained-send-to-finish" onClick={requestHandoff}>
+              <Button type="button" variant="secondary" className="min-h-10 rounded-xl text-xs font-bold" data-testid="pdf-retained-send-to-finish" onClick={() => requestHandoff()}>
                 {featureMessage(language, "pdf.messages.PdfEditorPage.sendToFinish")}
               </Button>
             ) : (
@@ -385,6 +388,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
   const language = useAppLanguage();
   const [slotTick, setSlotTick] = useState(0);
   const [intake, setIntake] = useState<{ blob: Blob; name: string; generation: number; attempt: number } | null>(null);
+  const [handoffIntent, setHandoffIntent] = useState<"page-numbers" | undefined>(() => handoffSlot?.intent);
   const [timedOut, setTimedOut] = useState(false);
   const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
   // requestInsert is stable; read the latest failure through a ref.
@@ -485,11 +489,13 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
         slot.auto = false;
         setAdoptKind("auto");
         insertInFlightRef.current = true;
+        setHandoffIntent(slot.intent);
         setIntake({ blob: slot.blob, name: slot.name, generation: slot.generation, attempt: slot.attempt });
         armAckTimerFor(slot.generation, slot.attempt);
       } else {
         // Suggestion: no auto insert; the chip below offers it.
         setAdoptKind("suggest");
+        setHandoffIntent(slot.intent);
       }
     } else if (
       armedTimerRef.current &&
@@ -555,6 +561,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     setUnsavedWork("pdf-result", { hasWork: false, ...RESULT_GUARD });
     handoffSlot = null;
     setIntake(null);
+    setHandoffIntent(undefined);
     setFailedAttempt(null);
     failedKindRef.current = null;
     setTimedOut(false);
@@ -615,6 +622,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     setFailedAttempt(null);
     failedKindRef.current = null;
     setReloadRequired(false);
+    setHandoffIntent(slot.intent);
     setIntake({ blob: slot.blob, name: slot.name, generation: slot.generation, attempt: slot.attempt });
     setSlotTick((tick) => tick + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -625,6 +633,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     insertInFlightRef.current = false;
     handoffSlot = null;
     setIntake(null);
+    setHandoffIntent(undefined);
     setFailedAttempt(null);
     failedKindRef.current = null;
     setTimedOut(false);
@@ -664,6 +673,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
     insertInFlightRef.current = false;
     releaseHold();
     setIntake(null);
+    setHandoffIntent(undefined);
     setFailedAttempt(null);
     failedKindRef.current = null;
     setTimedOut(false);
@@ -733,6 +743,7 @@ function FinishHandoffHost({ preset }: { preset: PdfFinishPreset }) {
           <ToolReady><LazyFinish
             preset={preset}
             handoffIntake={intake}
+            handoffIntent={handoffIntent}
             onHandoffAccepted={handleAccepted}
             onHandoffFailed={handleFailed}
             organizePath={lastOrganizePath ?? localizedPath(language, "/tools/pdf-editor")}
