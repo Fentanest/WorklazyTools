@@ -1679,9 +1679,76 @@ async function runSmoke() {
           );
         }
 
-        assertCleanEnvironment(dateSession, "formatted date/time no-op retention");
+        await dateSession.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        await navigateSheetToCell(dateSession.page, dateFrame, "A1");
+        await dateSession.page.keyboard.press("F2");
+        const editA1Textarea = dateFrame
+          .locator(".ic-worksheet-editor-wrapper .ic-editor-container:not(.ic-editor-container--hidden) textarea")
+          .first();
+        await editA1Textarea.waitFor({ state: "visible", timeout: 5_000 });
+        assert.equal(await editA1Textarea.inputValue(), "2026년 1월 15일", "A1 editor text before Korean date edit mismatch");
+        await editA1Textarea.fill("2026년 1월 16일");
+        await dateSession.page.keyboard.press("Enter");
+
+        await navigateSheetToCell(dateSession.page, dateFrame, "C2");
+        await editSheetFormulaBar(dateSession.page, dateFrame, "2026년 2월 30일");
+
+        await dateSession.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+
+        const editedDateDlPromise = dateSession.page.waitForEvent("download", { timeout: 30_000 });
+        await dateSession.page.locator('[data-testid="office-save"]').click();
+        const editedDateBytes = await readDownload(await editedDateDlPromise);
+        const editedDateWb = new ExcelJS.Workbook();
+        await editedDateWb.xlsx.load(editedDateBytes);
+        const wsEditedDates = editedDateWb.worksheets[0];
+        assert.ok(wsEditedDates, "edited formatted date/time worksheet missing");
+
+        const editedA1Ms = toUtcEpochMs(wsEditedDates.getCell("A1").value, "edited A1");
+        assert.ok(
+          Math.abs(editedA1Ms - Date.UTC(2026, 0, 16)) < 1_000,
+          `edited A1 timestamp mismatch: expected 2026-01-16, got ${new Date(editedA1Ms).toISOString()}`,
+        );
+        assert.equal(wsEditedDates.getCell("A1").numFmt, 'yyyy"년" m"월" d"일"', "edited A1 Korean date numFmt must be preserved");
+
+        const editedB1 = wsEditedDates.getCell("B1");
+        assert.equal(editedB1.formula, "A1+1", "edited B1 formula mismatch");
+        assert.equal(
+          Boolean(editedB1.result && typeof editedB1.result === "object" && "error" in editedB1.result),
+          false,
+          `edited B1 formula result must not be #VALUE! or error: ${JSON.stringify(editedB1.result)}`,
+        );
+        const editedB1Ms = toUtcEpochMs(editedB1.result, "edited B1 result");
+        assert.ok(
+          Math.abs(editedB1Ms - Date.UTC(2026, 0, 17)) < 1_000,
+          `edited B1 result timestamp mismatch: expected 2026-01-17 (serial 46039), got ${new Date(editedB1Ms).toISOString()}`,
+        );
+
+        const invalidKoDateVal = wsEditedDates.getCell("C2").value;
+        assert.equal(typeof invalidKoDateVal, "string", "non-existent calendar date '2026년 2월 30일' must stay string");
+        assert.equal(invalidKoDateVal, "2026년 2월 30일", "non-existent calendar date text must be preserved verbatim");
+
+        await dateSession.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+        await pressF2AndEnter("A1", "2026년 1월 16일");
+        await dateSession.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on edited Korean date A1 must remain clean");
+
+        assertCleanEnvironment(dateSession, "formatted date/time no-op retention and Korean date edit");
         summary.sheetTextCoercion.formattedDateTimeNoOpPreserved = true;
-        console.log("PASS sheet non-ISO date/time formatted cell unchanged F2+Enter and double-click type preservation");
+        summary.sheetTextCoercion.koreanDateEditNormalized = true;
+        console.log("PASS sheet non-ISO date/time formatted cell unchanged F2+Enter, Korean date edit normalization, and invalid date preservation");
       } finally {
         await dateSession.context.close();
       }

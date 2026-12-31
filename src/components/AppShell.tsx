@@ -220,7 +220,7 @@ export function AppShell() {
     pendingIsBackRef.current = false;
     leavingRef.current = false;
     setGuardOpen(false);
-    if ((hasUnsavedWork() || hasIsolatedBackHandler()) && !guardEntryRef.current) {
+    if ((hasUnsavedWork() || hasIsolatedBackHandler()) && !guardEntryRef.current && !skipPopRef.current) {
       window.history.pushState({ ...window.history.state, worklazyUnsavedGuard: true }, "", window.location.href);
       guardEntryRef.current = true;
       guardKeyRef.current = location.key;
@@ -254,6 +254,7 @@ export function AppShell() {
       // behaves normally, then run the pending navigation once it pops.
       guardEntryRef.current = false;
       guardKeyRef.current = null;
+      guardIdxRef.current = null;
       skipPopRef.current = true;
       leaveAfterPopRef.current = action;
       window.history.back();
@@ -278,7 +279,7 @@ export function AppShell() {
       restoreLastOneShotSafeTarget();
       leavingRef.current = false;
       setGuardTick(tick => tick + 1);
-      if ((hasUnsavedWork() || hasIsolatedBackHandler()) && !guardEntryRef.current) {
+      if ((hasUnsavedWork() || hasIsolatedBackHandler()) && !guardEntryRef.current && !skipPopRef.current) {
         window.history.pushState({ ...window.history.state, worklazyUnsavedGuard: true }, "", window.location.href);
         guardEntryRef.current = true;
         guardKeyRef.current = location.key;
@@ -386,6 +387,7 @@ export function AppShell() {
   useEffect(() => {
     if (leavingRef.current || isErrorDocumentNavigationPending() || isIsolationNavigationPending()) return;
     if (backSentinelActive && !guardOpen) {
+      if (skipPopRef.current) return;
       // Keep a guard entry at the top of the stack (also after exempt
       // same-scope navigations, which push real entries above it) so Back is
       // always intercepted first and silent removal only ever pops our own
@@ -401,8 +403,11 @@ export function AppShell() {
     } else if (!backSentinelActive && guardEntryRef.current) {
       guardEntryRef.current = false;
       guardKeyRef.current = null;
-      skipPopRef.current = true;
-      window.history.back();
+      guardIdxRef.current = null;
+      if (window.history.state?.worklazyUnsavedGuard) {
+        skipPopRef.current = true;
+        window.history.back();
+      }
     }
   }, [backSentinelActive, guardOpen, location.key, pageShowTick]);
 
@@ -413,6 +418,9 @@ export function AppShell() {
         const deferred = leaveAfterPopRef.current;
         leaveAfterPopRef.current = null;
         deferred?.();
+        if (!deferred && !leavingRef.current) {
+          setPageShowTick((tick) => tick + 1);
+        }
         return;
       }
       if (!guardEntryRef.current) return;

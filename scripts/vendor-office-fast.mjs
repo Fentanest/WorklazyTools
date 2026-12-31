@@ -3057,6 +3057,7 @@ function isTrueNoOpCellInput(targetModel, sheet, row, column, nextStr) {
   if (nextStr.startsWith("=")) {
     return targetModel.getFormattedCellValue(sheet, row, column) !== existingContent;
   }
+  if (normalizeKoreanDateUserInput(targetModel, sheet, row, column, nextStr)) return false;
   let probe = null;
   try {
     probe = getProbeModel(targetModel);
@@ -3111,6 +3112,174 @@ function isModelDirty(activeModel) {
   return state.diverged || state.rev !== state.savedRev;
 }
 
+const KO_DATE_ONLY_RE = /^(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일$/;
+const KO_DATETIME_COLON_RE = /^(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/;
+const KO_DATETIME_UNIT_RE = /^(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일\\s+(\\d{1,2})\\s*시\\s*(\\d{1,2})\\s*분(?:\\s*(\\d{1,2})\\s*초)?$/;
+const KO_MONTH_DAY_RE = /^(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일$/;
+const EXCEL_EPOCH_UTC_MS = Date.UTC(1899, 11, 30);
+const MS_PER_DAY = 86_400_000;
+
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function isValidCalendarDate(year, month, day) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (year < 1900 || year > 9999) return false;
+  if (month < 1 || month > 12 || day < 1) return false;
+  const maxDays = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= maxDays[month - 1];
+}
+
+function isDateNumFmt(numFmt) {
+  if (typeof numFmt !== "string") return false;
+  const trimmed = numFmt.trim();
+  if (!trimmed || trimmed === "@" || trimmed.toLowerCase() === "general") return false;
+  const primarySection = trimmed.split(";")[0] ?? "";
+  const stripped = primarySection
+    .replace(/"[^"]*"/g, "")
+    .replace(/\\\\./g, "")
+    .replace(/[_*]./g, "")
+    .replace(/\\[[^\\]]*\\]/g, "")
+    .replace(/\\b(?:am\\/pm|a\\/p)\\b/gi, "");
+  if (/[#0?]/.test(stripped)) return false;
+  return /[yd]/i.test(stripped);
+}
+
+function toExcelDateTimeSerial(year, month, day, hour, minute, second) {
+  const days = (Date.UTC(year, month - 1, day) - EXCEL_EPOCH_UTC_MS) / MS_PER_DAY;
+  const totalSeconds = hour * 3600 + minute * 60 + second;
+  const f64 = new Float64Array([days + totalSeconds / 86_400]);
+  const u64 = new BigUint64Array(f64.buffer);
+  while ((f64[0] - days) * 86_400 < totalSeconds) {
+    u64[0] += 1n;
+  }
+  return f64[0];
+}
+
+function extractExistingCellYear(targetModel, sheet, row, column, beforeNumFmt) {
+  if (!targetModel || typeof targetModel.getCellType !== "function") {
+    return new Date().getFullYear();
+  }
+  const cellType = targetModel.getCellType(sheet, row, column);
+  const content = typeof targetModel.getCellContent === "function"
+    ? targetModel.getCellContent(sheet, row, column)
+    : "";
+  if (cellType === 1 && content !== "") {
+    if (!/\\d{4}/.test(String(beforeNumFmt || ""))) {
+      const formatted = typeof targetModel.getFormattedCellValue === "function"
+        ? targetModel.getFormattedCellValue(sheet, row, column)
+        : content;
+      const yearMatch = /(?:^|\\D)(\\d{4})(?:\\D|$)/.exec(String(formatted || content));
+      if (yearMatch) {
+        const parsedYear = Number(yearMatch[1]);
+        if (parsedYear >= 1900 && parsedYear <= 9999) return parsedYear;
+      }
+    }
+    if (typeof targetModel.toBytes === "function" && typeof Model?.fromBytes === "function") {
+      let clone = null;
+      try {
+        clone = Model.fromBytes(targetModel.toBytes(), MODEL_LANGUAGE);
+        clone.updateRangeStyle({ sheet, row, column, width: 1, height: 1 }, "num_fmt", "general");
+        const serial = Number(clone.getFormattedCellValue(sheet, row, column));
+        if (Number.isFinite(serial) && serial >= 1) {
+          const year = new Date(EXCEL_EPOCH_UTC_MS + Math.floor(serial) * MS_PER_DAY).getUTCFullYear();
+          if (year >= 1900 && year <= 9999) return year;
+        }
+      } catch {
+      } finally {
+        clone?.free?.();
+      }
+    }
+    const numericSerial = Number(content);
+    if (Number.isFinite(numericSerial) && numericSerial >= 1) {
+      const year = new Date(EXCEL_EPOCH_UTC_MS + Math.floor(numericSerial) * MS_PER_DAY).getUTCFullYear();
+      if (year >= 1900 && year <= 9999) return year;
+    }
+  }
+  return new Date().getFullYear();
+}
+
+export function normalizeKoreanDateUserInput(targetModel, sheet, row, column, rawValue) {
+  const rawStr = String(rawValue ?? "");
+  if (rawStr.startsWith("=") || rawStr.startsWith("'")) return null;
+  const trimmed = rawStr.trim();
+  if (!trimmed || trimmed.startsWith("=") || trimmed.startsWith("'")) return null;
+
+  const beforeNumFmt = targetModel && typeof targetModel.getCellStyle === "function"
+    ? readCellNumFmt(targetModel, sheet, row, column)
+    : "";
+  const existingHasDateFmt = isDateNumFmt(beforeNumFmt);
+
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let hasTime = false;
+  let hasSeconds = false;
+  let hour = 0;
+  let minute = 0;
+  let second = 0;
+
+  const dateOnlyMatch = KO_DATE_ONLY_RE.exec(trimmed);
+  if (dateOnlyMatch) {
+    year = Number(dateOnlyMatch[1]);
+    month = Number(dateOnlyMatch[2]);
+    day = Number(dateOnlyMatch[3]);
+  } else {
+    const dtMatch = KO_DATETIME_COLON_RE.exec(trimmed) || KO_DATETIME_UNIT_RE.exec(trimmed);
+    if (dtMatch) {
+      year = Number(dtMatch[1]);
+      month = Number(dtMatch[2]);
+      day = Number(dtMatch[3]);
+      hour = Number(dtMatch[4]);
+      minute = Number(dtMatch[5]);
+      hasSeconds = dtMatch[6] !== undefined;
+      second = hasSeconds ? Number(dtMatch[6]) : 0;
+      if (
+        !Number.isInteger(hour) || hour < 0 || hour > 23 ||
+        !Number.isInteger(minute) || minute < 0 || minute > 59 ||
+        !Number.isInteger(second) || second < 0 || second > 59
+      ) {
+        return null;
+      }
+      hasTime = true;
+    } else {
+      const mdMatch = KO_MONTH_DAY_RE.exec(trimmed);
+      if (!mdMatch || !existingHasDateFmt) return null;
+      year = extractExistingCellYear(targetModel, sheet, row, column, beforeNumFmt);
+      month = Number(mdMatch[1]);
+      day = Number(mdMatch[2]);
+    }
+  }
+
+  if (!isValidCalendarDate(year, month, day)) return null;
+
+  const pad2 = (n) => String(n).padStart(2, "0");
+  const isoDate = \`\${String(year).padStart(4, "0")}-\${pad2(month)}-\${pad2(day)}\`;
+  const iso = hasTime
+    ? \`\${isoDate} \${pad2(hour)}:\${pad2(minute)}\${hasSeconds ? \`:\${pad2(second)}\` : ""}\`
+    : isoDate;
+  const engineInput = hasTime
+    ? String(toExcelDateTimeSerial(year, month, day, hour, minute, second))
+    : isoDate;
+  const needsKoreanDateFmt =
+    !existingHasDateFmt ||
+    !beforeNumFmt ||
+    beforeNumFmt === "@" ||
+    beforeNumFmt.toLowerCase() === "general";
+  const defaultNumFmt = hasTime
+    ? hasSeconds
+      ? 'yyyy"년" m"월" d"일" hh:mm:ss'
+      : 'yyyy"년" m"월" d"일" hh:mm'
+    : 'yyyy"년" m"월" d"일"';
+
+  return {
+    iso,
+    engineInput,
+    targetNumFmt: needsKoreanDateFmt ? defaultNumFmt : null,
+  };
+}
+
 function attachModelRevisionTracker(targetModel, onRevisionChanged) {
   if (!targetModel) return targetModel;
   if (modelRevisionMap.has(targetModel)) return targetModel;
@@ -3123,6 +3292,18 @@ function attachModelRevisionTracker(targetModel, onRevisionChanged) {
     targetModel.setUserInput = function wrappedSetUserInput(sheet, row, column, value) {
       const nextStr = String(value ?? "");
       if (isTrueNoOpCellInput(targetModel, sheet, row, column, nextStr)) return;
+      const normalizedKoDate = normalizeKoreanDateUserInput(targetModel, sheet, row, column, nextStr);
+      if (normalizedKoDate) {
+        const result = origSetUserInput.call(this, sheet, row, column, normalizedKoDate.engineInput);
+        if (normalizedKoDate.targetNumFmt && typeof targetModel.updateRangeStyle === "function") {
+          targetModel.updateRangeStyle(
+            { sheet, row, column, width: 1, height: 1 },
+            "num_fmt",
+            normalizedKoDate.targetNumFmt,
+          );
+        }
+        return result;
+      }
       return origSetUserInput.call(this, sheet, row, column, value);
     };
   }
