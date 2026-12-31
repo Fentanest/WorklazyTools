@@ -217,7 +217,10 @@ function defaultLoadFallbackFont(): Promise<Uint8Array> {
     const { readFile } = await import(/* @vite-ignore */ fsModuleName) as {
       readFile: (path: URL) => Promise<Uint8Array>;
     };
-    const bytes = await readFile(new URL(`../../../public/${QR_LABEL_FONT_PATH}`, import.meta.url));
+    // Avoid literal new URL(..., import.meta.url) so Vite does not glob public/ into dist/assets/.
+    const relativeFontPath = `../../../public/${QR_LABEL_FONT_PATH}`;
+    const moduleUrl = import.meta.url;
+    const bytes = await readFile(new URL(relativeFontPath, moduleUrl));
     return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   })().catch((error) => {
     cachedFallbackFontPromise = undefined;
