@@ -1106,7 +1106,7 @@ async function run() {
             const canvasFocusPos = tc.app === "wordcraft" ? { x: 500, y: 420 } : { x: 240, y: 200 };
             if (round === 2) {
               await frame.locator(`#${tc.app}_canvas`).click({ position: canvasFocusPos });
-              await session.page.waitForTimeout(200);
+              await session.page.waitForTimeout(550);
               const idleToolbar = (await session.page.locator('[data-testid="office-toolbar-document"]').textContent()) || "";
               assert.equal(
                 idleToolbar.includes("저장하지 않은 변경 있음"),
