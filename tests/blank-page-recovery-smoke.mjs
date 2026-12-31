@@ -359,7 +359,7 @@ try {
       });
     }
     if (!only || only === "isolation") {
-      for (const tool of ["office-editor/app", "excel-merger/xls-preserve"]) {
+      for (const tool of ["pdf-converter/document-to-pdf", "excel-merger/xls-preserve"]) {
         await attempt(`isolation-${tool.replaceAll("/", "-")}`, profile, async ({ page, record }) => {
           await page.goto(`${server.url}/en/tools/${tool}/?sample=1`);
           await page.waitForFunction(() => crossOriginIsolated && typeof SharedArrayBuffer !== "undefined");
@@ -372,22 +372,22 @@ try {
         });
         await attempt(`isolation-storage-${tool.replaceAll("/", "-")}`, profile, async ({ page, record }) => {
           await page.goto(`${server.url}/en/tools/${tool}/`);
-          await page.locator(tool === "office-editor/app" ? '[data-tool-page="office-editor-app"]' : ".app-shell .ui-page-header").waitFor();
+          await page.locator(".app-shell .ui-page-header").waitFor();
           await page.waitForTimeout(1000);
           assert.equal(automaticReloads(record), 0);
           assert.equal(record.errors.length, 0);
         }, { storageThrows: true });
       }
       await attempt("isolation-lazy-failure", profile, async ({ page, record, cdp }) => {
-        await page.goto(`${server.url}/en/tools/office-editor/app/`);
+        await page.goto(`${server.url}/en/tools/pdf-converter/document-to-pdf/`);
         await page.waitForFunction(() => crossOriginIsolated);
-        await page.locator('[data-tool-page="office-editor-app"]').waitFor();
+        await page.locator(".app-shell .ui-page-header").waitFor();
         const preparationReloads = automaticReloads(record);
         // Force the injected fault past the warm-up's positive HTTP cache.
         await cdp.send("Network.clearBrowserCache");
-        server.state.fault = "404"; server.state.asset = "OfficeEditorAppPage-";
+        server.state.fault = "404"; server.state.asset = "PdfConverterPage-";
         await page.reload({ waitUntil: "domcontentloaded" });
-        await assertBoundary(page, { expectIndexable: false });
+        await assertBoundary(page, { expectIndexable: true });
         assert.equal(automaticReloads(record) - preparationReloads, 2, "one explicit reload plus one owner chunk retry");
         assert.equal(record.storage.filter((item) => item.action === "set" && item.value.startsWith("chunk:")).length, 1);
         assert.equal(record.storage.filter((item) => item.key.startsWith("worklazy_tool_reload:")).length, 0);

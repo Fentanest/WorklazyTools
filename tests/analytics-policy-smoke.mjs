@@ -248,14 +248,17 @@ try {
     } finally { await context.close(); }
   }
 
-  for (const workspace of ["office-editor/app", "excel-merger/xls-preserve"]) {
+  for (const { workspace, isolated } of [
+    { workspace: "office-editor/app", isolated: false },
+    { workspace: "excel-merger/xls-preserve", isolated: true },
+  ]) {
     const { context, page, external } = await trackedContext(false, "allow");
     const documents = [];
     page.on("domcontentloaded", () => { documents.push(page.url()); });
     try {
       await page.goto(`${server.url}/ko/tools/${workspace}/`, { waitUntil: "domcontentloaded" });
-      await page.waitForFunction(() => window.crossOriginIsolated && window.__naverViews?.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"), null, { timeout: 60_000 }).catch(async (error) => {
-        console.error("ISOLATED DIAGNOSTIC", workspace, {
+      await page.waitForFunction((expectIsolated) => (expectIsolated ? window.crossOriginIsolated : !window.crossOriginIsolated) && window.__naverViews?.length === 1 && (window.dataLayer || []).some((entry) => entry[0] === "event" && entry[1] === "page_view"), isolated, { timeout: 60_000 }).catch(async (error) => {
+        console.error("WORKSPACE DIAGNOSTIC", workspace, {
           documents,
           external,
           state: await page.evaluate(() => ({
@@ -276,8 +279,8 @@ try {
       assert.equal(external.filter((url) => url.includes("/pagead/js/adsbygoogle.js")).length, 0);
       assert.equal(external.filter((url) => url.includes("googletagmanager.com/gtag/js")).length, 1);
       assert.equal(external.filter((url) => url.includes("wcs.pstatic.net/wcslog.js")).length, 1);
-      assert.ok(documents.length <= 2, `${workspace}: at most one bootstrap reload; documents=${JSON.stringify(documents)}`);
-      console.log(`PASS ${workspace}: final isolated document, one GA/Naver page view, one supplier init`);
+      assert.ok(documents.length <= (isolated ? 2 : 1), `${workspace}: expected at most ${isolated ? 2 : 1} document load(s); documents=${JSON.stringify(documents)}`);
+      console.log(`PASS ${workspace}: ${isolated ? "final isolated" : "non-isolated"} document, one GA/Naver page view, one supplier init`);
     } finally { await context.close(); }
   }
 
