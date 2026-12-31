@@ -1,4 +1,5 @@
 import { ensureVendorCoiServiceWorker } from "../../lib/vendorCoiServiceWorker.ts";
+import { validateCraftDocumentBytes } from "./craftFileValidation.ts";
 
 export type CraftOfficeApp = "wordcraft" | "gridcraft" | "deckcraft";
 
@@ -216,8 +217,24 @@ function guardCraftWindowOpen(win: Window): void {
   }
 }
 
-function attachCraftDocumentGuard(win: Window, doc: Document, onEscapeFocus: () => void): () => void {
+function attachCraftDocumentGuard(
+  win: Window,
+  doc: Document,
+  onEscapeFocus: () => void,
+  onRequestSave?: () => void,
+): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
+    const isSaveShortcut =
+      (event.ctrlKey || event.metaKey)
+      && !event.altKey
+      && !event.shiftKey
+      && (event.key === "s" || event.key === "S" || event.code === "KeyS");
+    if (isSaveShortcut) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      onRequestSave?.();
+      return;
+    }
     const primary = event.altKey && event.shiftKey && (event.code === "KeyH" || event.key === "H" || event.key === "h");
     const secondary = event.ctrlKey && (event.key === "F6" || event.code === "F6");
     if (!primary && !secondary) return;
@@ -255,6 +272,7 @@ export function installCraftFrameGuards(
   expectedUrl: string,
   onEscapeFocus: () => void,
   onUnexpectedNavigate?: (href: string) => void,
+  onRequestSave?: () => void,
 ): () => void {
   let detachDocument: (() => void) | undefined;
 
@@ -306,7 +324,7 @@ export function installCraftFrameGuards(
       recoverEscape();
       return;
     }
-    detachDocument = attachCraftDocumentGuard(win, doc, onEscapeFocus);
+    detachDocument = attachCraftDocumentGuard(win, doc, onEscapeFocus, onRequestSave);
   };
 
   const onLoad = () => syncDocument(true);
@@ -446,6 +464,7 @@ export interface CraftBridgeOptions {
   src?: string;
   language: "ko" | "en";
   onDirty: (dirty: boolean) => void;
+  onRequestSave?: () => void;
   onExternalSave?: (payload: CraftSavePayload) => void;
   onFailed?: (error: string) => void;
   onProgress?: (progress: CraftProgressInfo) => void;
@@ -454,6 +473,7 @@ export interface CraftBridgeOptions {
   signal?: AbortSignal;
   readyTimeoutMs?: number;
   requestTimeoutMs?: number;
+  fontsReadyTimeoutMs?: number;
 }
 
 export interface CraftOfficeSession {
@@ -472,6 +492,21 @@ interface PendingCraftCommand {
   resolve: (payload: CraftSavePayload) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
+}
+
+interface PendingCraftVoidCommand {
+  requestId: string;
+  resolve: () => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+const SAVE_REQUEST_DEBOUNCE_MS = 120;
+
+function hasZipMagic(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 4) return false;
+  const view = new Uint8Array(buffer, 0, 4);
+  return view[0] === 0x50 && view[1] === 0x4b && view[2] === 0x03 && view[3] === 0x04;
 }
 
 function nextCraftRequestId(): string {
@@ -514,6 +549,7 @@ export function connectCraftOfficeFrame(
     baseUrl = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/",
     language,
     onDirty,
+    onRequestSave,
     onExternalSave,
     onFailed,
     onProgress,
@@ -522,6 +558,7 @@ export function connectCraftOfficeFrame(
     signal,
     readyTimeoutMs = 90_000,
     requestTimeoutMs = 60_000,
+    fontsReadyTimeoutMs = 5_000,
   } = options;
   const meta = CRAFT_OFFICE_APPS[app];
   const src = options.src ?? craftIframeUrl(app, baseUrl, language);
@@ -533,14 +570,51 @@ export function connectCraftOfficeFrame(
   return new Promise<CraftOfficeSession>((resolve, reject) => {
     let closed = false;
     let settled = false;
+    let supportsOpenVerify = false;
+    let fontsReady = app === "gridcraft";
+    let lastSaveRequestAt = -Infinity;
     let lastOpenedFileName = `document.${meta.track1Format}`;
     const pendingCommands: PendingCraftCommand[] = [];
+    const pendingVoidCommands = new Map<string, PendingCraftVoidCommand>();
+    const fontsReadyWaiters = new Set<() => void>();
+
+    const notifyFontsReady = () => {
+      if (fontsReady) return;
+      fontsReady = true;
+      for (const resolveWaiter of fontsReadyWaiters) {
+        resolveWaiter();
+      }
+      fontsReadyWaiters.clear();
+    };
+
+    const waitForFontsReady = (timeoutMs: number): Promise<void> => {
+      if (fontsReady || closed) return Promise.resolve();
+      return new Promise<void>((resolveWaiter) => {
+        const done = () => {
+          clearTimeout(timer);
+          fontsReadyWaiters.delete(done);
+          resolveWaiter();
+        };
+        const timer = setTimeout(done, timeoutMs);
+        (timer as unknown as { unref?: () => void }).unref?.();
+        fontsReadyWaiters.add(done);
+      });
+    };
+
+    const triggerRequestSave = () => {
+      if (closed) return;
+      const now = Date.now();
+      if (now - lastSaveRequestAt < SAVE_REQUEST_DEBOUNCE_MS) return;
+      lastSaveRequestAt = now;
+      onRequestSave?.();
+    };
 
     const removeGuards = installCraftFrameGuards(
       frame,
       src,
       () => onEscapeFocus?.(),
       onUnexpectedNavigate,
+      triggerRequestSave,
     );
 
     const rejectAllPending = (error: Error) => {
@@ -549,6 +623,11 @@ export function connectCraftOfficeFrame(
         clearTimeout(entry.timer);
         entry.reject(error);
       }
+      for (const entry of pendingVoidCommands.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(error);
+      }
+      pendingVoidCommands.clear();
     };
 
     const removePendingById = (requestId: string): PendingCraftCommand | undefined => {
@@ -594,6 +673,7 @@ export function connectCraftOfficeFrame(
       if (closed) return;
       closed = true;
       clearBootTimers();
+      notifyFontsReady();
       if (typeof window !== "undefined") {
         window.removeEventListener("message", onWindowMessage);
       }
@@ -671,6 +751,33 @@ export function connectCraftOfficeFrame(
       });
     };
 
+    const enqueueVoidCommand = (
+      message: Record<string, unknown>,
+      transfer?: Transferable[],
+    ): Promise<void> => {
+      if (closed) return Promise.reject(new Error("office-closed"));
+      const requestId = nextCraftRequestId();
+      return new Promise<void>((resolveCmd, rejectCmd) => {
+        const timer = setTimeout(() => {
+          pendingVoidCommands.delete(requestId);
+          rejectCmd(new Error("office-operation-timeout"));
+        }, requestTimeoutMs);
+        (timer as unknown as { unref?: () => void }).unref?.();
+        pendingVoidCommands.set(requestId, {
+          requestId,
+          resolve: resolveCmd,
+          reject: rejectCmd,
+          timer,
+        });
+        const posted = postToFrame({ ...message, requestId }, transfer);
+        if (!posted) {
+          clearTimeout(timer);
+          pendingVoidCommands.delete(requestId);
+          rejectCmd(new Error("office-open-failed"));
+        }
+      });
+    };
+
     const session: CraftOfficeSession = {
       app,
       src,
@@ -678,6 +785,19 @@ export function connectCraftOfficeFrame(
         if (closed) throw new Error("office-closed");
         lastOpenedFileName = file.name || `document.${meta.track1Format}`;
         const bytes = await file.arrayBuffer();
+        await validateCraftDocumentBytes(lastOpenedFileName, bytes);
+        if (closed) throw new Error("office-closed");
+        if ((app === "wordcraft" || app === "deckcraft") && supportsOpenVerify && !fontsReady) {
+          await waitForFontsReady(fontsReadyTimeoutMs);
+          if (closed) throw new Error("office-closed");
+        }
+        if (supportsOpenVerify) {
+          await enqueueVoidCommand(
+            { type: "worklazy:craft-open-verify", name: lastOpenedFileName, bytes },
+            [bytes],
+          );
+          return;
+        }
         const posted = postToFrame({ type: `${app}:open`, name: lastOpenedFileName, bytes }, [bytes]);
         if (!posted) {
           if (!injectFileDropToCraft(frame, app, file)) {
@@ -732,6 +852,23 @@ export function connectCraftOfficeFrame(
       }
       const data = event.data as Record<string, unknown> | undefined;
       if (!data || typeof data !== "object" || typeof data.type !== "string") return;
+
+      if (data.type === "worklazy:craft-bridge-ready") {
+        if (data.supportsOpenVerify === true) {
+          supportsOpenVerify = true;
+        }
+        return;
+      }
+
+      if (data.type === "worklazy:craft-fonts-ready") {
+        notifyFontsReady();
+        return;
+      }
+
+      if (data.type === "worklazy:craft-request-save") {
+        triggerRequestSave();
+        return;
+      }
 
       if (data.type === "worklazy:craft-progress") {
         if (
@@ -800,14 +937,48 @@ export function connectCraftOfficeFrame(
         }
         const fallbackName = replaceExtension(lastOpenedFileName, meta.track1Format);
         const resolvedName = cleanCraftSavedName(rawName, fallbackName);
-        if (!resolvedName.toLowerCase().endsWith(".pdf")) {
-          lastOpenedFileName = resolvedName;
+        if (resolvedName.toLowerCase().endsWith(".pdf")) {
+          onExternalSave?.({ name: resolvedName, bytes, saveAs });
+          return;
         }
-        onExternalSave?.({ name: resolvedName, bytes, saveAs });
+        const expectedFormat = meta.track1Format;
+        if (normalizeExtension(resolvedName) === expectedFormat && hasZipMagic(bytes)) {
+          lastOpenedFileName = resolvedName;
+          onExternalSave?.({ name: resolvedName, bytes, saveAs });
+          return;
+        }
+        const normalizedTargetName = replaceExtension(lastOpenedFileName, expectedFormat);
+        void session
+          .saveBytes({ format: expectedFormat, fileName: normalizedTargetName })
+          .then((normalized) => {
+            if (closed) return;
+            if (normalizeExtension(normalized.name) !== expectedFormat || !hasZipMagic(normalized.bytes)) {
+              onFailed?.("save-failed");
+              return;
+            }
+            lastOpenedFileName = normalized.name;
+            onExternalSave?.({ name: normalized.name, bytes: normalized.bytes, saveAs });
+          })
+          .catch(() => {
+            if (closed) return;
+            onFailed?.("save-failed");
+          });
         return;
       }
 
       if (data.type === "worklazy:craft-command-result" && typeof data.requestId === "string") {
+        const pendingVoid = pendingVoidCommands.get(data.requestId);
+        if (pendingVoid) {
+          clearTimeout(pendingVoid.timer);
+          pendingVoidCommands.delete(data.requestId);
+          if (data.ok === true) {
+            pendingVoid.resolve();
+          } else {
+            const reason = typeof data.error === "string" && data.error ? data.error : "office-open-failed";
+            pendingVoid.reject(new Error(reason));
+          }
+          return;
+        }
         const pending = removePendingById(data.requestId);
         if (!pending) return;
         if (data.ok === true && data.bytes !== undefined) {
@@ -815,6 +986,9 @@ export function connectCraftOfficeFrame(
             const bytes = toArrayBuffer(data.bytes);
             const rawName = typeof data.name === "string" ? data.name : "";
             const resolvedName = cleanCraftSavedName(rawName, pending.defaultName);
+            if (!resolvedName.toLowerCase().endsWith(".pdf")) {
+              lastOpenedFileName = resolvedName;
+            }
             pending.resolve({ name: resolvedName, bytes, saveAs: false });
           } catch (err) {
             pending.reject(err instanceof Error ? err : new Error("save-failed"));

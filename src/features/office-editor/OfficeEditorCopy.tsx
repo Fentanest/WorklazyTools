@@ -26,6 +26,10 @@ export function editorError(reason: unknown, language: "ko" | "en") {
       return language === "en"
         ? "Preparation took longer than expected. Keep this tab open and try again."
         : "준비 시간이 예상보다 길어 중단했습니다. 이 탭을 유지한 채 다시 시도해 주세요.";
+    case "office-encrypted":
+      return language === "en"
+        ? "Password-protected documents cannot be opened directly. Remove the password in the original app and try again with an unlocked copy."
+        : "암호가 걸린 문서는 직접 열 수 없습니다. 원래 프로그램에서 암호를 해제한 사본으로 다시 시도해 주세요.";
     case "save-failed":
       return language === "en"
         ? "The changes could not be saved. Keep this page open and try again."

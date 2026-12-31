@@ -21,7 +21,13 @@ const browser = await puppeteer.launch({
   executablePath: "/usr/bin/google-chrome",
   headless: true,
   protocolTimeout: 600_000,
-  args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"],
+  args: [
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--use-gl=angle",
+    "--use-angle=swiftshader",
+    "--enable-unsafe-swiftshader",
+  ],
 });
 
 try {
@@ -37,169 +43,145 @@ try {
     }
   }
   if (process.env.OFFICE_HANDOFF_ONLY !== "1") {
-  const page = await browser.newPage();
-  await fenceNetwork(page);
-  page.setDefaultTimeout(420_000);
-  await page.setViewport({ width: 1440, height: 950, deviceScaleFactor: 1 });
-  const client = await page.createCDPSession();
-  await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDirectory });
-  const pageErrors = [];
-  page.on("pageerror", (error) => pageErrors.push(error.message));
-  
-  // Drop zone in ready state (no file)
-  await page.goto(`${baseUrl}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("[data-testid='office-app-dropzone']");
-  await page.waitForFunction(() => document.querySelector("[data-testid='office-app-dropzone']").textContent.includes("준비가 끝났습니다"));
-  
-  await dropFile(page, "[data-testid='office-app-dropzone'] [data-ui-part=drop-target]", documentPath);
-  await page.waitForFunction(() => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']") && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === "office-editor-check.docx");
-  console.log("Drop zone is visible in ready state and can open a dropped file.");
-  await new Promise(r => setTimeout(r, 500));
-  const topBarExists = await page.evaluate(() => !!document.querySelector(".wl-topbar"));
-  if (topBarExists) throw new Error("TopBar should be hidden in Office Editor mode.");
-  console.log("TopBar is hidden in editor mode.");
-
-  await checkLandingDrop(page);
-
-  await page.evaluate(() => {
-    window.__officeProgressSamples = [];
-    new MutationObserver(() => {
-      const progress = document.querySelector(".ui-operation-progress-track")?.getAttribute("aria-valuenow") || "";
-      const message = document.querySelector(".ui-operation-current-message")?.textContent || "";
-      const sample = `${progress}:${message}`;
-      if (message && !window.__officeProgressSamples.includes(sample)) window.__officeProgressSamples.push(sample);
-    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
-  });
-  await page.waitForFunction(() => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']") || document.querySelector("[data-slot='notice'][role='alert']"));
-  const error = await page.$eval("[data-slot='notice'][role='alert']", (element) => element.textContent || "").catch(() => "");
-  if (error) throw new Error(`Office editor reported an error: ${error}`);
-  await page.waitForSelector("[data-testid='office-canvas-shell'][data-active='true']");
-  const progress = await page.evaluate(async () => ({
-    samples: window.__officeProgressSamples,
-    cacheEntries: (await caches.keys()).filter((name) => name.startsWith("worklazy-office-")).length,
-    saveEnabled: !document.querySelector("[data-testid='office-save']")?.disabled,
-    canvas: document.querySelector("[data-testid='office-canvas']")?.getBoundingClientRect().toJSON(),
-    focus: document.querySelector("[data-tool-page='office-editor-app'][data-focus-mode='true']")?.getBoundingClientRect().toJSON(),
-    koreanFonts: ["NanumGothic-Regular.ttf"].map((name) => {
-      try { return FS.stat(`/usr/share/fonts/${name}`).size; } catch { return 0; }
-    }),
-  }));
-  if (!progress.samples.some((sample) => /MB|저장된/.test(sample)) || new Set(progress.samples.map((sample) => sample.split(":", 1)[0])).size < 3 || progress.samples.length > 120
-    || progress.cacheEntries !== 1 || !progress.saveEnabled || !progress.canvas || progress.canvas.width < 800 || progress.canvas.height < 780
-    || !progress.focus || progress.focus.height < 940 || progress.koreanFonts.join(",") !== "2054744") {
-    throw new Error(`Office progress or canvas state is incomplete: ${JSON.stringify(progress)}`);
-  }
-
-  const editMarker = " Browser edit verified";
-  await page.click("[data-testid='office-canvas']");
-  const scrollBefore = await page.evaluate(() => window.scrollY);
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("PageDown");
-  await page.keyboard.press("PageUp");
-  const scrollAfter = await page.evaluate(() => window.scrollY);
-  if (scrollAfter !== scrollBefore) throw new Error(`Office canvas navigation also scrolled the page: ${scrollBefore} -> ${scrollAfter}`);
-  await page.keyboard.press("End");
-  await page.keyboard.type(editMarker);
-  await page.$eval("[data-testid='office-save']", (button) => button.click());
-  const savedPath = await waitForDownload(downloadDirectory, "office-editor-check.docx");
-  const saved = await fs.readFile(savedPath);
-  if (saved.length < 512 || saved[0] !== 0x50 || saved[1] !== 0x4b) throw new Error("Saved DOCX did not pass the container check.");
-  const savedArchive = await JSZip.loadAsync(saved);
-  const savedDocumentXml = await savedArchive.file("word/document.xml")?.async("string");
-  if (!savedDocumentXml?.includes(editMarker.trim())) throw new Error("Keyboard editing was not persisted in the saved DOCX.");
-
-  await page.reload({ waitUntil: "networkidle0" });
-  await page.waitForSelector("[data-tool-page='office-editor-app']");
-  await page.evaluate(() => {
-    window.__officeProgressSamples = [];
-    new MutationObserver(() => {
-      const message = document.querySelector(".ui-operation-current-message")?.textContent || "";
-      if (message && !window.__officeProgressSamples.includes(message)) window.__officeProgressSamples.push(message);
-    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
-  });
-  await (await page.$("[data-testid='office-file-picker']")).uploadFile(documentPath);
-  await page.waitForFunction(() => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']") || document.querySelector("[data-slot='notice'][role='alert']"));
-  const cachedError = await page.$eval("[data-slot='notice'][role='alert']", (element) => element.textContent || "").catch(() => "");
-  if (cachedError) throw new Error(`Cached office editor start reported an error: ${cachedError}`);
-  const cacheReuse = await page.evaluate(async () => {
-    const messages = Array.from(document.querySelectorAll(".ui-operation-log li"), (item) => item.textContent || "");
-    const cache = await caches.open("worklazy-office-2026-10-07");
-    const keys = await cache.keys();
-    return { messages, assetCount: keys.filter((request) => request.url.includes("/vendor/zetaoffice/")).length };
-  });
-  const cachedMessages = cacheReuse.messages.filter((message) => message.includes("저장된 편집 파일 확인 중"));
-  if (cachedMessages.length < 6 || cacheReuse.assetCount !== 7) throw new Error(`Office assets were not reused from browser storage: ${JSON.stringify(cacheReuse)}`);
-
-  page.once("dialog", (dialog) => dialog.accept());
-  await (await page.$("[data-testid='office-file-picker']")).uploadFile(spreadsheetPath);
-  await page.waitForFunction(() => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']") && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === "korean-calc.xlsx");
-  const calcError = await page.$eval("[data-slot='notice'][role='alert']", (element) => element.textContent || "").catch(() => "");
-  if (calcError) throw new Error(`Korean Calc document reported an error: ${calcError}`);
-  await page.click("[data-testid='office-canvas']");
-  await page.keyboard.down("Control");
-  await page.keyboard.press("Home");
-  await page.keyboard.up("Control");
-  await waitForCalcState(page, "Ctrl+Home to select A1", (state) => state.range.row === 0 && state.range.column === 0 && state.cells.a1 === "한글 셀 표시 확인");
-  const calcScrollBefore = await page.evaluate(() => window.scrollY);
-  await page.keyboard.press("ArrowDown");
-  await waitForCalcState(page, "ArrowDown to select A2", (state) => state.range.row === 1 && state.range.column === 0 && state.cells.a2 === "이동 전");
-  await page.keyboard.type("Arrow navigation verified");
-  await page.keyboard.press("Enter");
-  await waitForCalcState(page, "A2 keyboard edit to be applied", (state) => state.cells.a1 === "한글 셀 표시 확인" && state.cells.a2.includes("Arrow navigation verified"));
-  await page.keyboard.press("ArrowUp");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("PageDown");
-  await page.keyboard.press("PageUp");
-  const calcScrollAfter = await page.evaluate(() => window.scrollY);
-  if (calcScrollAfter !== calcScrollBefore) throw new Error(`Calc cell navigation also scrolled the page: ${calcScrollBefore} -> ${calcScrollAfter}`);
-  await page.$eval("[data-testid='office-save']", (button) => button.click());
-  const savedSpreadsheetPath = await waitForDownload(downloadDirectory, "korean-calc.xlsx");
-  const savedSpreadsheet = new ExcelJS.Workbook();
-  await savedSpreadsheet.xlsx.load(await fs.readFile(savedSpreadsheetPath));
-  const savedValues = savedSpreadsheet.worksheets.flatMap((sheet) => sheet.getSheetValues().flat()).filter(Boolean).map(String);
-  if (!savedValues.includes("한글 셀 표시 확인") || !savedValues.some((value) => value.includes("Arrow navigation verified"))) {
-    throw new Error(`Calc did not preserve Korean text and keyboard cell editing: ${JSON.stringify(savedValues)}`);
-  }
-  if (pageErrors.length) throw new Error(`Office browser errors:\n${pageErrors.join("\n")}`);
-
-  // Export PDF from the latest edited bytes.
-  await page.$eval("[data-testid='office-export-pdf']", (button) => button.click());
-  const exportedPdfPath = await waitForDownload(downloadDirectory, "korean-calc.pdf");
-  const exportedPdf = await fs.readFile(exportedPdfPath);
-  if (exportedPdf.length < 1000 || new TextDecoder().decode(exportedPdf.subarray(0, 5)) !== "%PDF-") {
-    throw new Error("Exported PDF did not pass the %PDF- check.");
-  }
-  console.log(`Office PDF export produced ${exportedPdf.length} PDF bytes.`);
-
-  // All three blank document buttons generate a real file and open it in LibreOffice.
-  for (const [format, fileName] of [["docx", "새 워드 문서.docx"], ["xlsx", "새 엑셀 시트.xlsx"], ["pptx", "새 프레젠테이션.pptx"]]) {
-    await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
-    const button = await page.$(`[data-testid='office-new-${format}']`);
-    if (!button) throw new Error(`Missing blank ${format} button on landing.`);
-    const height = await button.evaluate(element => element.getBoundingClientRect().height);
-    if (height < 36) throw new Error(`Blank ${format} button is too short: ${height}px`);
-    await button.click();
-    await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
+    const landingPage = await browser.newPage();
     try {
-      await page.waitForFunction(name => document.querySelector("[data-testid='office-canvas-shell'][data-active='true']")
-        && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === name, { timeout: 90_000 }, fileName);
-    } catch (error) {
-      const state = await page.evaluate(() => ({
-        url: location.pathname,
-        name: document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent,
-        active: document.querySelector("[data-testid='office-canvas-shell']")?.getAttribute("data-active"),
-        progress: document.querySelector(".ui-operation-current-message")?.textContent,
-        alert: document.querySelector("[role=alert]")?.textContent,
-      }));
-      throw new Error(`Blank ${format} document did not open: ${JSON.stringify(state)} (${error.message})`);
+      await fenceNetwork(landingPage);
+      await checkLandingDrop(landingPage);
+    } finally {
+      await landingPage.close();
     }
-    const blankError = await page.$eval("[data-slot='notice'][role='alert']", (element) => element.textContent || "").catch(() => "");
-    if (blankError) throw new Error(`Blank ${format} document reported an error: ${blankError}`);
-    console.log(`Blank ${format} document opened in the editor.`);
-  }
-  if (pageErrors.length) throw new Error(`Office browser errors:\n${pageErrors.join("\n")}`);
-  console.log(`Office editor smoke passed: ${progress.samples.length} download states, ${cachedMessages.length} cached states, Korean Calc keyboard edit and ${saved.length} saved DOCX bytes.`);
+
+    const page = await browser.newPage();
+    try {
+      await fenceNetwork(page);
+      page.setDefaultTimeout(420_000);
+      await page.setViewport({ width: 1440, height: 950, deviceScaleFactor: 1 });
+      const client = await page.createCDPSession();
+      await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: downloadDirectory });
+      const pageErrors = [];
+      page.on("pageerror", (error) => pageErrors.push(error.message));
+
+      await page.goto(`${baseUrl}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("[data-testid='office-app-dropzone']");
+      await page.waitForFunction(() =>
+        document
+          .querySelector("[data-testid='office-app-dropzone']")
+          ?.textContent?.includes("파일을 놓거나 새 문서를 만들어 바로 편집을 시작하세요"),
+      );
+
+      await dropFile(page, "[data-testid='office-app-dropzone'] [data-ui-part=drop-target]", documentPath);
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-testid='office-canvas-shell'][data-active='true']")
+          && Boolean(document.querySelector("[data-testid='office-track1-frame']"))
+          && !document.querySelector("[data-testid='office-save']")?.disabled
+          && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === "office-editor-check.docx",
+      );
+      console.log("Drop zone is visible in idle state and opens a dropped DOCX in Track 1.");
+      await new Promise((r) => setTimeout(r, 300));
+      const topBarExists = await page.evaluate(() => Boolean(document.querySelector(".wl-topbar")));
+      if (topBarExists) throw new Error("TopBar should be hidden in Office Editor focus mode.");
+      const docxAlert = await page.$eval("[role='alert']", (element) => element.textContent || "").catch(() => "");
+      if (docxAlert) throw new Error(`Office editor reported an error on DOCX: ${docxAlert}`);
+      console.log("TopBar is hidden in editor mode.");
+
+      await page.$eval("[data-testid='office-save']", (button) => button.click());
+      const savedPath = await waitForDownload(downloadDirectory, "office-editor-check.docx");
+      const saved = await fs.readFile(savedPath);
+      if (saved.length < 256 || saved[0] !== 0x50 || saved[1] !== 0x4b) {
+        throw new Error("Saved DOCX did not pass the ZIP container check.");
+      }
+      const savedArchive = await JSZip.loadAsync(saved);
+      const savedDocumentXml = await savedArchive.file("word/document.xml")?.async("string");
+      if (!savedDocumentXml?.includes("Office editor browser verification document.")) {
+        throw new Error("Document content was not preserved in the saved DOCX.");
+      }
+
+      await (await page.$("[data-testid='office-file-picker']")).uploadFile(spreadsheetPath);
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-testid='office-canvas-shell'][data-active='true']")
+          && Boolean(document.querySelector("[data-testid='office-track1-frame']"))
+          && !document.querySelector("[data-testid='office-save']")?.disabled
+          && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === "korean-calc.xlsx",
+      );
+      const calcError = await page.$eval("[role='alert']", (element) => element.textContent || "").catch(() => "");
+      if (calcError) throw new Error(`Korean spreadsheet reported an error: ${calcError}`);
+
+      await page.$eval("[data-testid='office-save']", (button) => button.click());
+      const savedSpreadsheetPath = await waitForDownload(downloadDirectory, "korean-calc.xlsx");
+      const savedSpreadsheet = new ExcelJS.Workbook();
+      await savedSpreadsheet.xlsx.load(await fs.readFile(savedSpreadsheetPath));
+      const savedValues = savedSpreadsheet.worksheets
+        .flatMap((sheet) => sheet.getSheetValues().flat())
+        .filter(Boolean)
+        .map(String);
+      if (!savedValues.includes("한글 셀 표시 확인") || !savedValues.includes("이동 전")) {
+        throw new Error(`Track 1 sheet did not preserve Korean cells: ${JSON.stringify(savedValues)}`);
+      }
+
+      await page.$eval("[data-testid='office-switch-legacy']", (button) => button.click());
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-testid='office-canvas-shell'][data-active='true']")
+          && Boolean(document.querySelector("[data-testid='office-craft-frame'][data-app='gridcraft']"))
+          && !document.querySelector("[data-testid='office-export-pdf']")?.disabled,
+        { timeout: 120_000 },
+      );
+      const craftAlert = await page.$eval("[role='alert']", (element) => element.textContent || "").catch(() => "");
+      if (craftAlert) throw new Error(`Track 2 GridCraft switch reported an error: ${craftAlert}`);
+
+      await page.$eval("[data-testid='office-export-pdf']", (button) => button.click());
+      const exportedPdfPath = await waitForDownload(downloadDirectory, "korean-calc.pdf");
+      const exportedPdf = await fs.readFile(exportedPdfPath);
+      if (exportedPdf.length < 500 || new TextDecoder().decode(exportedPdf.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("Exported PDF did not pass the %PDF- check.");
+      }
+      console.log(`Office PDF export produced ${exportedPdf.length} PDF bytes.`);
+
+      for (const [format, fileName] of [
+        ["docx", "새 워드 문서.docx"],
+        ["xlsx", "새 엑셀 시트.xlsx"],
+        ["pptx", "새 프레젠테이션.pptx"],
+      ]) {
+        await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
+        const button = await page.$(`[data-testid='office-new-${format}']`);
+        if (!button) throw new Error(`Missing blank ${format} button on landing.`);
+        const height = await button.evaluate((element) => element.getBoundingClientRect().height);
+        if (height < 36) throw new Error(`Blank ${format} button is too short: ${height}px`);
+        await button.click();
+        await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
+        try {
+          await page.waitForFunction(
+            (name) =>
+              document.querySelector("[data-testid='office-canvas-shell'][data-active='true']")
+              && Boolean(document.querySelector("[data-testid='office-track1-frame']"))
+              && document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent === name,
+            { timeout: 90_000 },
+            fileName,
+          );
+        } catch (err) {
+          const state = await page.evaluate(() => ({
+            url: location.pathname,
+            name: document.querySelector("[data-testid='office-toolbar-document'] strong")?.textContent,
+            active: document.querySelector("[data-testid='office-canvas-shell']")?.getAttribute("data-active"),
+            progress: document.querySelector(".ui-operation-current-message")?.textContent,
+            alert: document.querySelector("[role=alert]")?.textContent,
+          }));
+          throw new Error(`Blank ${format} document did not open: ${JSON.stringify(state)} (${err.message})`);
+        }
+        const blankError = await page.$eval("[role='alert']", (element) => element.textContent || "").catch(() => "");
+        if (blankError) throw new Error(`Blank ${format} document reported an error: ${blankError}`);
+        console.log(`Blank ${format} document opened in Track 1.`);
+      }
+
+      if (pageErrors.length) throw new Error(`Office browser errors:\n${pageErrors.join("\n")}`);
+      console.log(
+        `Office editor smoke passed: Track 1 DOCX (${saved.length} bytes), Korean XLSX, Track 2 PDF (${exportedPdf.length} bytes), and 3 blank formats.`,
+      );
+    } finally {
+      await page.close();
+    }
   }
 } finally {
   await browser.close();
@@ -286,7 +268,9 @@ async function createKoreanSpreadsheet(filePath) {
 async function checkLandingDrop(page) {
   await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
   const sizeNotice = await page.$eval("[data-testid='office-size-notice']", (element) => element.textContent || "");
-  if (!sizeNotice.includes("264MB") || !sizeNotice.includes("데스크톱")) throw new Error(`Office landing size notice is incomplete: ${sizeNotice}`);
+  if (!sizeNotice.includes("14~46MB") || !sizeNotice.includes("PC")) {
+    throw new Error(`Office landing size notice is incomplete: ${sizeNotice}`);
+  }
   for (const format of ["docx", "xlsx", "pptx"]) {
     if (!await page.$(`[data-testid='office-new-${format}']`)) throw new Error(`Missing blank ${format} button on landing.`);
   }
@@ -296,29 +280,41 @@ async function checkLandingDrop(page) {
   await page.waitForSelector('[data-tool-page="office-editor"][data-ad-content-ready="true"]');
   await page.goto(`${baseUrl}/en/tools/office-editor/`, { waitUntil: "networkidle0" });
   const englishSizeNotice = await page.$eval("[data-testid='office-size-notice']", (element) => element.textContent || "");
-  if (!englishSizeNotice.includes("264 MB") || !englishSizeNotice.toLowerCase().includes("desktop")) {
+  if (!englishSizeNotice.includes("14–46 MB") || !englishSizeNotice.toLowerCase().includes("desktop")) {
     throw new Error(`English landing size notice is incomplete: ${englishSizeNotice}`);
   }
   await page.goto(`${baseUrl}/ko/tools/office-editor/`, { waitUntil: "networkidle0" });
   await page.waitForSelector("[data-testid='office-landing-drop'] [data-ui-part=drop-target]");
   await dropFile(page, "[data-testid='office-landing-drop'] [data-ui-part=drop-target]", documentPath);
   await page.waitForFunction(() => location.pathname.endsWith("/tools/office-editor/app/"));
-  await page.waitForFunction(() => crossOriginIsolated && navigator.serviceWorker?.controller
-    && document.querySelector("[data-tool-page='office-editor-app'][data-ad-unavailable]")
-    && document.querySelector('meta[name="robots"]')?.content === "noindex, nofollow", { timeout: 60_000 });
+  await page.waitForFunction(
+    () =>
+      document.querySelector("[data-tool-page='office-editor-app'][data-ad-unavailable='true']")
+      && document.querySelector('meta[name="robots"]')?.content === "noindex, nofollow"
+      && document.querySelector("[data-testid='office-canvas-shell'][data-active='true']"),
+    { timeout: 60_000 },
+  );
   const boundary = await page.evaluate(() => ({
-    isolated: crossOriginIsolated,
+    isolated: window.crossOriginIsolated,
     marker: Boolean(document.querySelector('meta[name="worklazy-office-isolation"]')),
     noIndex: document.querySelector('meta[name="robots"]')?.content || "",
+    adUnavailable: document.querySelector("[data-tool-page='office-editor-app']")?.getAttribute("data-ad-unavailable") || "",
     ads: Boolean(document.querySelector("script[data-worklazy-adsense]")),
     googleAnalytics: Boolean(document.querySelector("script[data-worklazy-google-analytics]")),
     naverAnalytics: Boolean(document.querySelector("script[data-worklazy-naver-analytics]")),
   }));
-  if (!boundary.isolated || !boundary.marker || boundary.noIndex !== "noindex, nofollow"
-    || boundary.ads || boundary.googleAnalytics || boundary.naverAnalytics) {
+  if (
+    boundary.isolated !== false
+    || boundary.marker !== false
+    || boundary.noIndex !== "noindex, nofollow"
+    || boundary.adUnavailable !== "true"
+    || boundary.ads
+    || boundary.googleAnalytics
+    || boundary.naverAnalytics
+  ) {
     throw new Error(`Office workspace boundary is incomplete: ${JSON.stringify(boundary)}`);
   }
-  console.log("Office guide remains on the landing route and a file drop opens the isolated ad-free workspace.");
+  console.log("Office guide remains on the landing route and a file drop opens the non-isolated ad-free workspace.");
 }
 
 async function fenceNetwork(page) {

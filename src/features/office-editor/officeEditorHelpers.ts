@@ -15,6 +15,7 @@ export type OfficeErrorKind =
   | "cache-unavailable"
   | "asset-download-failed"
   | "office-operation-timeout"
+  | "office-encrypted"
   | "save-failed"
   | "office-save-verification-failed"
   | "pdf-failed"
@@ -81,6 +82,7 @@ export function classifyOfficeError(reason: unknown): OfficeErrorKind {
   if (code === "cache-unavailable") return "cache-unavailable";
   if (code === "asset-download-failed") return "asset-download-failed";
   if (code === "office-operation-timeout") return "office-operation-timeout";
+  if (code === "office-encrypted") return "office-encrypted";
   if (code === "save-failed") return "save-failed";
   if (code === "office-save-verification-failed") return "office-save-verification-failed";
   if (["convert-failed", "unsupported-office-format", "office-convert-verification-failed", "pdf-failed"].includes(code)) return "pdf-failed";

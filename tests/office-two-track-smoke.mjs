@@ -715,6 +715,293 @@ async function run() {
       }
     }
 
+    // 7. Track 2 edit -> Host Save -> Switch to Track 1 -> Re-switch to Track 2 preserves edits across DOCX, XLSX, and PPTX (including 2 slides).
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+
+        // 7a: DOCX
+        const docxRoundtripMarker = "CRAFT_DOCX_SAVED_ROUNDTRIP_2026";
+        await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "roundtrip.docx",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          buffer: docxBuffer,
+        });
+        await waitTrack1Editing(session.page, "7a docx track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const wc1 = await waitCraftEditing(session.page, "wordcraft", "7a track1->wordcraft");
+        await wc1.evaluate(async (marker) => {
+          await window.wordcraft.execute("text.insert", { text: ` ${marker} ` });
+        }, docxRoundtripMarker);
+        const wcDl1 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        assert.ok((await extractZipXmlText(await readDownload(await wcDl1))).includes(docxRoundtripMarker));
+
+        session.page.once("dialog", (d) => d.accept());
+        await session.page.locator('[data-testid="office-switch-track1"]').click();
+        await waitTrack1Editing(session.page, "7a wordcraft->track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const wc2 = await waitCraftEditing(session.page, "wordcraft", "7a track1->wordcraft again");
+        const wc2InspectText = JSON.stringify(await wc2.evaluate(() => window.wordcraft.docInspect()));
+        assert.ok(wc2InspectText.includes(docxRoundtripMarker), `WordCraft re-switch lost saved edit: ${wc2InspectText.slice(0, 300)}`);
+        const wcDl2 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        assert.ok((await extractZipXmlText(await readDownload(await wcDl2))).includes(docxRoundtripMarker));
+
+        // 7b: XLSX
+        const xlsxRoundtripMarker = "CRAFT_XLSX_SAVED_ROUNDTRIP_2026";
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "roundtrip.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: xlsxBuffer,
+        });
+        await waitTrack1Editing(session.page, "7b xlsx track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const gc1 = await waitCraftEditing(session.page, "gridcraft", "7b track1->gridcraft");
+        await gc1.evaluate(async (marker) => {
+          await window.gridcraft.execute("cell.set", { cell: "C5", input: marker });
+        }, xlsxRoundtripMarker);
+        const gcDl1 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        assert.ok((await extractZipXmlText(await readDownload(await gcDl1))).includes(xlsxRoundtripMarker));
+
+        session.page.once("dialog", (d) => d.accept());
+        await session.page.locator('[data-testid="office-switch-track1"]').click();
+        await waitTrack1Editing(session.page, "7b gridcraft->track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const gc2 = await waitCraftEditing(session.page, "gridcraft", "7b track1->gridcraft again");
+        const gc2InspectText = JSON.stringify(await gc2.evaluate(() => window.gridcraft.docInspect()));
+        assert.ok(gc2InspectText.includes("C5"), `GridCraft re-switch used range mismatch: ${gc2InspectText.slice(0, 300)}`);
+        const gcDl2 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        assert.ok((await extractZipXmlText(await readDownload(await gcDl2))).includes(xlsxRoundtripMarker));
+
+        // 7c: PPTX (add 2nd slide)
+        const pptxSlide2Marker = "CRAFT_PPTX_SLIDE2_2026";
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "roundtrip.pptx",
+          mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          buffer: pptxBuffer,
+        });
+        await waitTrack1Editing(session.page, "7c pptx track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const dc1 = await waitCraftEditing(session.page, "deckcraft", "7c track1->deckcraft");
+        const dc1AfterAdd = await dc1.evaluate(async (marker) => {
+          await window.deckcraft.execute("slide.new", {});
+          await window.deckcraft.execute("shape.insert", {
+            preset: "roundRect",
+            rect: [100, 100, 340, 120],
+            text: marker,
+          });
+          return window.deckcraft.docInspect();
+        }, pptxSlide2Marker);
+        assert.equal(dc1AfterAdd.slides.length, 2, "DeckCraft must have 2 slides after slide.new");
+        const dcDl1 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const dcSaved1 = await readDownload(await dcDl1);
+        assert.ok((await extractZipXmlText(dcSaved1)).includes(pptxSlide2Marker));
+
+        session.page.once("dialog", (d) => d.accept());
+        await session.page.locator('[data-testid="office-switch-track1"]').click();
+        await waitTrack1Editing(session.page, "7c deckcraft->track1");
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const dc2 = await waitCraftEditing(session.page, "deckcraft", "7c track1->deckcraft again");
+        const dc2Doc = await dc2.evaluate(() => window.deckcraft.docInspect());
+        assert.equal(dc2Doc.slides.length, 2, `DeckCraft re-switch must preserve 2 slides: ${JSON.stringify(dc2Doc)}`);
+        const dcDl2 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const dcSaved2Xml = await extractZipXmlText(await readDownload(await dcDl2));
+        assert.ok(dcSaved2Xml.includes(pptxSlide2Marker), "DeckCraft re-switch saved PPTX must preserve slide 2 text");
+
+        assertClean(session, "craft edit->save->track1->craft 3 formats");
+        summary.craftSavedRoundtrip = { docx: true, xlsx: true, pptxSlides: dc2Doc.slides.length };
+        console.log("PASS 7: Craft Edit -> Save -> Track 1 -> Craft preserves DOCX, XLSX, and 2-slide PPTX");
+      } finally {
+        await session.context.close();
+      }
+    }
+
+    // 8. CP949 CSV -> Cancel during GridCraft switch -> Re-switch to GridCraft preserves Korean text and leading-zero string "00123".
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      const held = [];
+      const cp949CsvBuffer = Buffer.from([
+        199, 215, 184, 241, 44, 196, 218, 181, 229, 10,
+        187, 231, 176, 250, 44, 48, 48, 49, 50, 51, 10,
+      ]);
+      const holdGridCraftParts = async (route) => {
+        held.push(route);
+      };
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "cp949-items.csv",
+          mimeType: "text/csv",
+          buffer: cp949CsvBuffer,
+        });
+        await waitTrack1Editing(session.page, "8 cp949 csv track1");
+        const csvNotice = (await session.page.locator('[data-testid="office-track1-csv-notice"]').textContent()) || "";
+        assert.ok(csvNotice.includes("CP949"), `Expected CP949 CSV notice: ${csvNotice}`);
+
+        await session.context.route("**/vendor/gridcraft/**/*.part-*", holdGridCraftParts);
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const cancelBtn = session.page.locator('[data-testid="office-cancel-download"]');
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await cancelBtn.click();
+        await waitTrack1Editing(session.page, "8 cp949 cancel restored track1");
+
+        await session.context.unroute("**/vendor/gridcraft/**/*.part-*", holdGridCraftParts);
+        while (held.length) await held.pop().abort().catch(() => {});
+
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const gcFrame = await waitCraftEditing(session.page, "gridcraft", "8 cp949 re-switch gridcraft");
+        const gcDoc = await gcFrame.evaluate(() => window.gridcraft.docInspect());
+        assert.equal(gcDoc.trust, "fromFile");
+
+        const saveDl = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const savedXlsxBytes = await readDownload(await saveDl);
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(savedXlsxBytes);
+        const sheet = wb.worksheets[0];
+        assert.equal(String(sheet.getCell(1, 1).value ?? ""), "항목");
+        assert.equal(String(sheet.getCell(1, 2).value ?? ""), "코드");
+        assert.equal(String(sheet.getCell(2, 1).value ?? ""), "사과");
+        assert.equal(sheet.getCell(2, 2).value, "00123", "leading zero string 00123 must remain intact");
+
+        assertClean(session, "cp949 csv cancel and re-switch");
+        summary.cp949CancelReswitch = { koreanPreserved: true, leadingZero: "00123" };
+        console.log("PASS 8: CP949 CSV Cancel + Re-switch to GridCraft preserves Korean & leading-zero 00123");
+      } finally {
+        await session.context.unroute("**/vendor/gridcraft/**/*.part-*", holdGridCraftParts).catch(() => {});
+        while (held.length) await held.pop().abort().catch(() => {});
+        await session.context.close();
+      }
+    }
+
+    // 9. Legacy .ppt opened in DeckCraft -> click canvas focus -> Ctrl+S downloads valid .pptx (never .deckcraft).
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "sample.ppt",
+          mimeType: "application/vnd.ms-powerpoint",
+          buffer: pptBuffer,
+        });
+        const dcFrame = await waitCraftEditing(session.page, "deckcraft", "9 .ppt deckcraft");
+        await dcFrame.locator("#deckcraft_canvas").click({ position: { x: 240, y: 200 } });
+
+        const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.keyboard.press("Control+s");
+        const dl = await dlPromise;
+        assert.match(dl.suggestedFilename(), /\.pptx$/i, `Ctrl+S inside DeckCraft canvas must output .pptx: ${dl.suggestedFilename()}`);
+        assert.doesNotMatch(dl.suggestedFilename(), /\.deckcraft$/i);
+        const dlBytes = await readDownload(dl);
+        assert.equal(dlBytes[0], 0x50);
+        assert.equal(dlBytes[1], 0x4b);
+        const zip = await JSZip.loadAsync(dlBytes);
+        assert.ok(zip.file("ppt/presentation.xml"), "Ctrl+S saved .pptx must contain ppt/presentation.xml");
+
+        assertClean(session, "deckcraft .ppt canvas Ctrl+S -> .pptx");
+        summary.deckcraftCanvasCtrlS = { fileName: dl.suggestedFilename(), validPptx: true };
+        console.log("PASS 9: .ppt DeckCraft canvas Ctrl+S downloads valid .pptx");
+      } finally {
+        await session.context.close();
+      }
+    }
+
+    // 10. Corrupted .doc, .xls, and .ppt transition to honest error alert and never report "문서를 열었습니다".
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        const badCases = [
+          { name: "corrupt.doc", mimeType: "application/msword", buffer: Buffer.from("not-a-valid-doc-container") },
+          { name: "corrupt.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("a,b,c\n1,2,3\n") },
+          { name: "corrupt.ppt", mimeType: "application/vnd.ms-powerpoint", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x01]) },
+        ];
+        for (let idx = 0; idx < badCases.length; idx += 1) {
+          const item = badCases[idx];
+          const inputLocator = idx === 0
+            ? session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]')
+            : session.page.locator('[data-testid="office-file-picker"]');
+          await inputLocator.setInputFiles(item);
+          await session.page.waitForFunction(
+            (expectedName) =>
+              document.querySelector('[data-testid="office-toolbar-document"] strong')?.textContent === expectedName
+              && Array.from(document.querySelectorAll('[data-testid="office-app-toolbar"] button')).some((btn) =>
+                (btn.textContent || "").includes("다시 시도"),
+              )
+              && Boolean(document.querySelector('[role="alert"]')),
+            item.name,
+            { timeout: 90_000 },
+          );
+          const alertText = (await session.page.locator('[role="alert"]').textContent()) || "";
+          assert.ok(alertText.includes("문서를 열지 못했습니다"), `${item.name} must show honest open failure alert: ${alertText}`);
+          const activeAttr = await session.page.locator('[data-testid="office-canvas-shell"]').getAttribute("data-active");
+          assert.equal(activeAttr, "false", `${item.name} must not enter active editing state`);
+          const opText = (await session.page.locator('[data-testid="office-progress-region"]').textContent()) || "";
+          assert.equal(opText.includes("문서를 열었습니다"), false, `${item.name} must never claim document opened: ${opText}`);
+        }
+
+        assertClean(session, "corrupted doc/xls/ppt honest error");
+        summary.corruptedRejected = { doc: true, xls: true, ppt: true };
+        console.log("PASS 10: Corrupted .doc / .xls / .ppt transition to honest role=alert error");
+      } finally {
+        await session.context.close();
+      }
+    }
+
+    // 11. GridCraft .xls/.ods automatic English modal dismissed (message === null) + Korean compatibility notice banner + DeckCraft Korean font pre-registered before open.
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+
+        // .xls in GridCraft
+        await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "compat.xls",
+          mimeType: "application/vnd.ms-excel",
+          buffer: xlsBuffer,
+        });
+        const gcXlsFrame = await waitCraftEditing(session.page, "gridcraft", "11 .xls gridcraft");
+        const xlsUi = await gcXlsFrame.evaluate(() => window.gridcraft.uiInspect());
+        assert.equal(xlsUi?.message ?? null, null, `.xls open must have 0 blocking modal: ${JSON.stringify(xlsUi?.message)}`);
+        const xlsCompat = (await session.page.locator('[data-testid="office-craft-compat-notice"]').textContent()) || "";
+        assert.ok(xlsCompat.includes("구형 엑셀(.xls) 호환 안내") && xlsCompat.includes(".xlsx"), `.xls compat banner mismatch: ${xlsCompat}`);
+
+        // .ods in GridCraft
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "compat.ods",
+          mimeType: "application/vnd.oasis.opendocument.spreadsheet",
+          buffer: odsBuffer,
+        });
+        const gcOdsFrame = await waitCraftEditing(session.page, "gridcraft", "11 .ods gridcraft");
+        const odsUi = await gcOdsFrame.evaluate(() => window.gridcraft.uiInspect());
+        assert.equal(odsUi?.message ?? null, null, `.ods open must have 0 blocking modal: ${JSON.stringify(odsUi?.message)}`);
+        const odsCompat = (await session.page.locator('[data-testid="office-craft-compat-notice"]').textContent()) || "";
+        assert.ok(odsCompat.includes("ODS 호환 안내") && odsCompat.includes(".xlsx"), `.ods compat banner mismatch: ${odsCompat}`);
+
+        // DeckCraft Korean font pre-registered before open finishes
+        await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+          name: "korean-font.ppt",
+          mimeType: "application/vnd.ms-powerpoint",
+          buffer: pptBuffer,
+        });
+        const dcFrame = await waitCraftEditing(session.page, "deckcraft", "11 deckcraft fonts ready");
+        const fontsReady = await dcFrame.evaluate(() => window.__worklazyFontsReady === true);
+        assert.equal(fontsReady, true, "DeckCraft must finish Korean font registration before open completes");
+
+        assertClean(session, "gridcraft modal dismissal + compat banner + deckcraft font pre-registration");
+        summary.compatAndFonts = { xlsModalNull: true, odsModalNull: true, compatBanners: true, deckcraftFontsReady: true };
+        console.log("PASS 11: GridCraft .xls/.ods 0 modal + Korean compat banners + DeckCraft Korean font pre-registration");
+      } finally {
+        await session.context.close();
+      }
+    }
+
     console.log("OFFICE_TWO_TRACK_SMOKE_PASS", JSON.stringify(summary));
   } finally {
     await browser.close();

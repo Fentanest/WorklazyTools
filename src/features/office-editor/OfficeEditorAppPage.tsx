@@ -153,6 +153,25 @@ function craftLossSwitchLabel(app: CraftOfficeApp, language: "ko" | "en"): strin
     : `PC 고급 편집으로 전환 (약 ${meta.approxDownloadMb} MB${meta.betaEnglishMenu ? " · 베타 · 영문 메뉴 · 한글 본문 지원" : ""})`;
 }
 
+function gridcraftCompatibilityNotice(extension: string, language: "ko" | "en"): string | undefined {
+  if (extension === "xls") {
+    return language === "en"
+      ? "Legacy Excel (.xls) compatibility — Values, formulas, cell formatting, merges, and data validation are imported, while charts, pictures, comments, and some objects may be omitted. Saves and downloads in .xlsx format."
+      : "구형 엑셀(.xls) 호환 안내 — 값·수식·셀 서식·병합·데이터 유효성 검사를 불러오며 차트·그림·메모 등 일부 개체는 제외될 수 있습니다. 저장 시 .xlsx 형식으로 내려받습니다.";
+  }
+  if (extension === "ods") {
+    return language === "en"
+      ? "ODS compatibility — Imports saved result values only; formulas are converted to their cached values and formatting, charts, and images are omitted. Saves and downloads in .xlsx format."
+      : "ODS 호환 안내 — 저장된 계산 결과값 위주로 불러오며 수식(결과값으로 변환)·셀 서식·차트·이미지는 제외됩니다. 저장 시 .xlsx 형식으로 내려받습니다.";
+  }
+  if (extension === "xlsb") {
+    return language === "en"
+      ? "Excel binary (.xlsb) compatibility — Some advanced objects, macros, and format-specific features may be omitted. Saves and downloads in .xlsx format."
+      : "바이너리 엑셀(.xlsb) 호환 안내 — 일부 고급 개체·매크로·전용 서식은 제외될 수 있으며, 저장 시 .xlsx 형식으로 내려받습니다.";
+  }
+  return undefined;
+}
+
 function mobileLegacyTools(extension: string): Array<{ path: string; ko: string; en: string }> {
   if (extension === "doc") {
     return [
@@ -202,6 +221,7 @@ export function OfficeEditorAppPage() {
   const [track1Dirty, setTrack1Dirty] = useState(false);
   const track1DirtyRef = useRef(false);
   const track1ModifiedSinceOpenRef = useRef(false);
+  const track1DirectFromOriginalRef = useRef(false);
   const [craftDirty, setCraftDirty] = useState(false);
   const craftDirtyRef = useRef(false);
   const switchedFromTrack1Ref = useRef<SwitchedFromTrack1Snapshot | undefined>(undefined);
@@ -311,12 +331,19 @@ export function OfficeEditorAppPage() {
   const startTrack1File = useCallback((
     nextFile: File,
     extension: string,
-    options?: { restoreDirty?: boolean; restoreModified?: boolean },
+    options?: { restoreDirty?: boolean; restoreModified?: boolean; directFromOriginal?: boolean },
   ) => {
     bootFileReceivedRef.current = true;
     stopTrack1();
     stopCraft();
     setCraftApp(undefined);
+    track1DirectFromOriginalRef.current = Boolean(
+      options?.directFromOriginal
+      && extension !== "csv"
+      && !options?.restoreDirty
+      && !options?.restoreModified
+      && nextFile === originalFileRef.current,
+    );
     track1ModifiedSinceOpenRef.current = Boolean(options?.restoreModified || options?.restoreDirty);
     if (!options?.restoreModified && !options?.restoreDirty) {
       lastSavedTrack1FileRef.current = undefined;
@@ -351,6 +378,7 @@ export function OfficeEditorAppPage() {
     stopCraft();
     setCraftApp(undefined);
     clearSwitchedFromTrack1();
+    track1DirectFromOriginalRef.current = false;
     track1ModifiedSinceOpenRef.current = true;
     lastSavedTrack1FileRef.current = undefined;
     updateTrack1Dirty(false);
@@ -391,6 +419,7 @@ export function OfficeEditorAppPage() {
     stopTrack1();
     stopCraft();
     setTrack1Engine(undefined);
+    track1DirectFromOriginalRef.current = false;
     updateTrack1Dirty(false);
     updateCraftDirty(Boolean(options?.initialDirty));
     setError(undefined);
@@ -425,6 +454,7 @@ export function OfficeEditorAppPage() {
     startTrack1File(snapshot.file, resolvedExt, {
       restoreDirty: snapshot.hadUnsavedEdits,
       restoreModified: snapshot.modifiedSinceOpen,
+      directFromOriginal: false,
     });
   }, [clearSwitchedFromTrack1, startTrack1File, stopCraft]);
 
@@ -462,7 +492,7 @@ export function OfficeEditorAppPage() {
     lastBlankRef.current = undefined;
 
     if (isTrack1Extension(extension)) {
-      startTrack1File(nextFile, extension);
+      startTrack1File(nextFile, extension, { directFromOriginal: extension !== "csv" });
       return;
     }
 
@@ -528,6 +558,9 @@ export function OfficeEditorAppPage() {
     fileRef.current = updatedFile;
     latestFileRef.current = updatedFile;
     setFile(updatedFile);
+    lastSavedTrack1FileRef.current = updatedFile;
+    track1DirectFromOriginalRef.current = false;
+    track1ModifiedSinceOpenRef.current = true;
     updateCraftDirty(false);
     clearSwitchedFromTrack1();
     operation.succeed(L("저장한 파일을 내려받았습니다.", "The saved file was downloaded."));
@@ -552,94 +585,93 @@ export function OfficeEditorAppPage() {
       ),
     );
 
-    const sessionPromise = connectCraftOfficeFrame(frame, {
-      app: craftRequest.app,
-      baseUrl: import.meta.env.BASE_URL,
-      src: craftRequest.src,
-      language: craftRequest.language,
-      signal: controller.signal,
-      onDirty: (dirty) => {
-        if (!active) return;
-        updateCraftDirty(dirty);
-      },
-      onExternalSave: (payload) => {
-        if (!active) return;
-        handleExternalCraftSave(payload);
-      },
-      onFailed: (detail) => {
-        if (!active) return;
-        const msg = editorError(new Error(detail), normalizedLang);
-        setError(msg);
-        setState("error");
-        operation.fail(msg);
-      },
-      onProgress: ({ loadedBytes, totalBytes }) => {
-        if (!active || stateRef.current !== "downloading") return;
-        const percent = computeAssetDownloadPercent(loadedBytes, totalBytes);
-        if (progressUiRef.current === percent) return;
-        progressUiRef.current = percent;
-        operation.updateCurrent(
-          percent,
-          L(
-            `편집기 파일 내려받는 중 · ${formatOfficeBytes(loadedBytes)} / ${formatOfficeBytes(totalBytes)}`,
-            `Downloading editor files · ${formatOfficeBytes(loadedBytes)} / ${formatOfficeBytes(totalBytes)}`,
-          ),
-        );
-      },
-      onEscapeFocus: () => {
-        escapeTargetRef.current?.focus();
-      },
-      onUnexpectedNavigate: () => {
-        if (!active) return;
-        operation.updateCurrent(
-          operation.progress,
-          L("외부 페이지 이동을 차단하고 편집 화면을 유지했습니다.", "Blocked external navigation and kept the editor active."),
-        );
-      },
-    });
+    let session: CraftOfficeSession | undefined;
+    void (async () => {
+      try {
+        const connected = await connectCraftOfficeFrame(frame, {
+          app: craftRequest.app,
+          baseUrl: import.meta.env.BASE_URL,
+          src: craftRequest.src,
+          language: craftRequest.language,
+          signal: controller.signal,
+          onDirty: (dirty) => {
+            if (!active) return;
+            updateCraftDirty(dirty);
+          },
+          onRequestSave: () => {
+            if (!active) return;
+            saveRef.current();
+          },
+          onExternalSave: (payload) => {
+            if (!active) return;
+            handleExternalCraftSave(payload);
+          },
+          onFailed: (detail) => {
+            if (!active) return;
+            const msg = editorError(new Error(detail), normalizedLang);
+            setError(msg);
+            if (detail !== "save-failed" || stateRef.current !== "editing") {
+              setState("error");
+            }
+            operation.fail(msg);
+          },
+          onProgress: ({ loadedBytes, totalBytes }) => {
+            if (!active || stateRef.current !== "downloading") return;
+            const percent = computeAssetDownloadPercent(loadedBytes, totalBytes);
+            if (progressUiRef.current === percent) return;
+            progressUiRef.current = percent;
+            operation.updateCurrent(
+              percent,
+              L(
+                `편집기 파일 내려받는 중 · ${formatOfficeBytes(loadedBytes)} / ${formatOfficeBytes(totalBytes)}`,
+                `Downloading editor files · ${formatOfficeBytes(loadedBytes)} / ${formatOfficeBytes(totalBytes)}`,
+              ),
+            );
+          },
+          onEscapeFocus: () => {
+            escapeTargetRef.current?.focus();
+          },
+          onUnexpectedNavigate: () => {
+            if (!active) return;
+            operation.updateCurrent(
+              operation.progress,
+              L("외부 페이지 이동을 차단하고 편집 화면을 유지했습니다.", "Blocked external navigation and kept the editor active."),
+            );
+          },
+        });
 
-    sessionPromise
-      .then(async (session) => {
-        if (!active) {
-          session.close();
+        if (!active || controller.signal.aborted) {
+          connected.close();
           return;
         }
-        craftSessionRef.current = session;
+        session = connected;
+        craftSessionRef.current = connected;
         setState("opening");
         setElapsed(0);
         operation.update(
           92,
           L(`${craftRequest.file.name} 문서를 여는 중…`, `Opening ${craftRequest.file.name}…`),
         );
-        try {
-          await session.openFile(craftRequest.file);
-          if (!active) return;
-          updateCraftDirty(Boolean(craftRequest.initialDirty));
-          clearSwitchedFromTrack1();
-          setState("editing");
-          operation.succeed(
-            L(`${craftRequest.file.name} 문서를 열었습니다.`, `${craftRequest.file.name} is open.`),
-          );
-        } catch (reason) {
-          if (!active) return;
-          const msg = editorError(reason, normalizedLang);
-          setError(msg);
-          setState("error");
-          operation.fail(msg);
-        }
-      })
-      .catch((reason) => {
+        await connected.openFile(craftRequest.file);
+        if (!active) return;
+        updateCraftDirty(Boolean(craftRequest.initialDirty));
+        clearSwitchedFromTrack1();
+        setState("editing");
+        operation.succeed(
+          L(`${craftRequest.file.name} 문서를 열었습니다.`, `${craftRequest.file.name} is open.`),
+        );
+      } catch (reason) {
         if (!active || controller.signal.aborted) return;
         const msg = editorError(reason, normalizedLang);
         setError(msg);
         setState("error");
         operation.fail(msg);
-      })
-      .finally(() => {
+      } finally {
         if (craftControllerRef.current === controller) {
           craftControllerRef.current = undefined;
         }
-      });
+      }
+    })();
 
     return () => {
       active = false;
@@ -647,7 +679,7 @@ export function OfficeEditorAppPage() {
       if (craftControllerRef.current === controller) {
         craftControllerRef.current = undefined;
       }
-      sessionPromise.then((s) => s.close()).catch(() => undefined);
+      session?.close();
       if (craftSessionRef.current) {
         craftSessionRef.current.close();
         craftSessionRef.current = undefined;
@@ -674,15 +706,17 @@ export function OfficeEditorAppPage() {
         const wasDirty = craftDirtyRef.current;
         void (async () => {
           let nextFile = currentFile;
-          if (wasDirty) {
-            try {
-              const saved = await activeSession.saveBytes({ fileName: currentFile.name });
-              nextFile = new File([saved.bytes], saved.name, {
-                type: mimeTypeForSavedFileName(saved.name),
-              });
-            } catch {
-              nextFile = currentFile;
-            }
+          try {
+            const saved = await activeSession.saveBytes({ format: "docx", fileName: currentFile.name });
+            const outputName = replaceFileNameExtension(currentFile.name, "docx");
+            nextFile = new File([saved.bytes], outputName, {
+              type: mimeTypeForSavedFileName(outputName),
+            });
+            lastSavedTrack1FileRef.current = nextFile;
+            track1DirectFromOriginalRef.current = false;
+            track1ModifiedSinceOpenRef.current = true;
+          } catch {
+            nextFile = currentFile;
           }
           startCraftFile(nextFile, "wordcraft", {
             initialDirty: wasDirty,
@@ -733,7 +767,10 @@ export function OfficeEditorAppPage() {
       signal: abort.signal,
       onDirty: (dirty) => {
         if (!active) return;
-        if (dirty) track1ModifiedSinceOpenRef.current = true;
+        if (dirty) {
+          track1DirectFromOriginalRef.current = false;
+          track1ModifiedSinceOpenRef.current = true;
+        }
         updateTrack1Dirty(dirty);
       },
       onRequestSave: () => saveRef.current(),
@@ -934,6 +971,7 @@ export function OfficeEditorAppPage() {
         const mimeType = mimeTypeForExtension(outputExtension);
         const savedFile = new File([bytes], outputName, { type: mimeType });
         lastSavedTrack1FileRef.current = savedFile;
+        track1DirectFromOriginalRef.current = false;
         track1ModifiedSinceOpenRef.current = true;
         session.markSaved();
         downloadBlob(new Blob([bytes], { type: mimeType }), outputName);
@@ -970,23 +1008,30 @@ export function OfficeEditorAppPage() {
       const origExt = fileExtension(currentName);
       const needsExplicitFormat =
         (craftSession.app === "wordcraft" && (origExt === "odt" || origExt === "rtf"))
-        || (craftSession.app === "gridcraft" && origExt === "csv")
+        || (craftSession.app === "gridcraft" && (origExt === "csv" || origExt === "xls" || origExt === "ods" || origExt === "xlsb"))
         || (craftSession.app === "deckcraft" && origExt !== "pptx");
       const saved = await craftSession.saveBytes(
         needsExplicitFormat
           ? { format: targetFormat, fileName: currentName }
           : { fileName: currentName },
       );
-      const savedExt = fileExtension(saved.name) || targetFormat;
-      const outputName = savedExt !== origExt && needsExplicitFormat
+      const outputName = needsExplicitFormat
         ? replaceFileNameExtension(currentName, targetFormat)
-        : saved.name;
+        : (fileExtension(saved.name) ? saved.name : replaceFileNameExtension(currentName, targetFormat));
+      const savedExt = fileExtension(outputName) || targetFormat;
       const mimeType = mimeTypeForSavedFileName(outputName);
+      const savedFile = new File([saved.bytes], outputName, { type: mimeType });
+      fileRef.current = savedFile;
+      latestFileRef.current = savedFile;
+      setFile(savedFile);
+      lastSavedTrack1FileRef.current = savedFile;
+      track1DirectFromOriginalRef.current = false;
+      track1ModifiedSinceOpenRef.current = true;
       downloadBlob(new Blob([saved.bytes], { type: mimeType }), outputName);
       updateCraftDirty(false);
       clearSwitchedFromTrack1();
       setState("editing");
-      const converted = origExt && savedExt && origExt !== savedExt;
+      const converted = Boolean(origExt && savedExt && origExt !== savedExt);
       operation.succeed(
         converted
           ? L(
@@ -1052,13 +1097,15 @@ export function OfficeEditorAppPage() {
       }
       const wasDirty = track1DirtyRef.current || flushed.dirty;
       const currentExtension = fileExtension(currentFile.name);
-      const mustExportCurrent =
-        wasDirty ||
-        track1ModifiedSinceOpenRef.current ||
-        !originalFileRef.current ||
-        currentExtension === "csv";
+      const canReuseOriginalBytes =
+        track1DirectFromOriginalRef.current
+        && !wasDirty
+        && !track1ModifiedSinceOpenRef.current
+        && Boolean(originalFileRef.current)
+        && currentFile === originalFileRef.current
+        && currentExtension !== "csv";
 
-      let fileToOpen = !mustExportCurrent ? originalFileRef.current : undefined;
+      let fileToOpen = canReuseOriginalBytes ? originalFileRef.current : undefined;
       if (!fileToOpen) {
         const session = sessionRef.current;
         if (!session) return;
@@ -1086,7 +1133,7 @@ export function OfficeEditorAppPage() {
       const snapshot: SwitchedFromTrack1Snapshot = {
         file: fileToOpen,
         hadUnsavedEdits: wasDirty,
-        modifiedSinceOpen: wasDirty || track1ModifiedSinceOpenRef.current,
+        modifiedSinceOpen: !canReuseOriginalBytes || wasDirty || track1ModifiedSinceOpenRef.current,
       };
       switchedFromTrack1Ref.current = snapshot;
       setSwitchedFromTrack1(snapshot);
@@ -1134,12 +1181,12 @@ export function OfficeEditorAppPage() {
         type: mimeTypeForExtension(targetFormat),
       });
       const wasDirty = craftDirtyRef.current;
-      const wasModified = wasDirty || currentExt !== targetFormat || Boolean(lastSavedTrack1FileRef.current);
       lastSavedTrack1FileRef.current = nextFile;
       clearSwitchedFromTrack1();
       startTrack1File(nextFile, targetFormat, {
         restoreDirty: wasDirty,
-        restoreModified: wasModified,
+        restoreModified: true,
+        directFromOriginal: false,
       });
     } catch {
       const message = L(
@@ -1205,11 +1252,18 @@ export function OfficeEditorAppPage() {
       } else if (lastSavedTrack1FileRef.current) {
         const extension = fileExtension(lastSavedTrack1FileRef.current.name);
         if (isTrack1Extension(extension)) {
-          startTrack1File(lastSavedTrack1FileRef.current, extension, { restoreModified: true });
+          startTrack1File(lastSavedTrack1FileRef.current, extension, {
+            restoreModified: true,
+            directFromOriginal: false,
+          });
         }
       } else if (originalFileRef.current) {
         const extension = fileExtension(originalFileRef.current.name);
-        if (isTrack1Extension(extension)) startTrack1File(originalFileRef.current, extension);
+        if (isTrack1Extension(extension)) {
+          startTrack1File(originalFileRef.current, extension, {
+            directFromOriginal: extension !== "csv",
+          });
+        }
       }
       return;
     }
@@ -1252,6 +1306,11 @@ export function OfficeEditorAppPage() {
   const formattedLossItems =
     track1LossItems.length > 0 ? formatTrack1LossItems(track1LossItems, normalizedLang) : "";
   const activeCraftBetaEnglishMenu = Boolean(craftApp && CRAFT_OFFICE_APPS[craftApp].betaEnglishMenu);
+  const craftSourceExtension = craftRequest ? fileExtension(craftRequest.file.name) : "";
+  const gridcraftCompatMessage =
+    view === "craft" && craftApp === "gridcraft" && state !== "error"
+      ? gridcraftCompatibilityNotice(craftSourceExtension, normalizedLang)
+      : undefined;
 
   return (
     <div
@@ -1484,6 +1543,12 @@ export function OfficeEditorAppPage() {
               "Advanced presentation editor (Beta) — English menus with full Korean slide editing, saving, and PDF export.",
             )}
           </span>
+        </UtilityNotice>
+      )}
+
+      {gridcraftCompatMessage && (
+        <UtilityNotice className="mb-2 shrink-0" kind="info" data-testid="office-craft-compat-notice">
+          <span className="text-[13px] leading-snug">{gridcraftCompatMessage}</span>
         </UtilityNotice>
       )}
 

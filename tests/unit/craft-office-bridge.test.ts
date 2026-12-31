@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -27,6 +28,8 @@ import {
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(import.meta.url);
+const sampleDocBytes = fs.readFileSync(path.join(repositoryRoot, "tests/fixtures/document-converters/sample.doc"));
+const samplePptBytes = fs.readFileSync(path.join(repositoryRoot, "tests/fixtures/document-converters/sample.ppt"));
 
 function setGlobal(name: string, value: unknown): () => void {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
@@ -434,10 +437,10 @@ test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigni
     );
     const session = await connectPromise;
     try {
-      await session.openFile(new File(["hello-docx"], "proposal.doc"));
+      await session.openFile(new File([sampleDocBytes], "proposal.doc"));
       assert.equal(sentToFrame[0].payload.type, "wordcraft:open");
       assert.equal(sentToFrame[0].payload.name, "proposal.doc");
-      assert.equal((sentToFrame[0].payload.bytes as ArrayBuffer).byteLength, 10);
+      assert.equal((sentToFrame[0].payload.bytes as ArrayBuffer).byteLength, sampleDocBytes.byteLength);
       assert.equal(sentToFrame[0].transferCount, 1);
 
       dom.window.dispatchEvent(
@@ -560,7 +563,7 @@ test("connectCraftOfficeFrame supports DeckCraft command-result transferable sav
       }),
     );
     const deckSession = await deckPromise;
-    await deckSession.openFile(new File(["legacy-ppt"], "slides.ppt"));
+    await deckSession.openFile(new File([samplePptBytes], "slides.ppt"));
 
     const pptxSave = deckSession.saveBytes({ format: "pptx", fileName: "slides.ppt" });
     const reqId = sentToDeck.at(-1)!.requestId as string;
@@ -613,6 +616,294 @@ test("connectCraftOfficeFrame supports DeckCraft command-result transferable sav
     assert.deepEqual(gridSession.setLanguage("en"), { appliedLive: true, requiresReload: false });
     assert.deepEqual(sentToGrid.at(-1), { type: "worklazy:craft-set-lang", lang: "en" });
     gridSession.close();
+  } finally {
+    delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreWindow();
+    dom.window.close();
+  }
+});
+
+test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication and normalizes unsolicited .deckcraft saves to .pptx", async () => {
+  const { connectCraftOfficeFrame } = await loadCraftBridgeWithCoiSpy(async () => {});
+  const hostDom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const frameDom = new JSDOM("<!doctype html><html><head></head><body><canvas id='deckcraft_canvas'></canvas></body></html>", {
+    url: "https://worklazy.test/vendor/deckcraft/0.21.0/?host=parent&lang=ko&presenter=false",
+  });
+  const restoreWindow = setGlobal("window", hostDom.window);
+  try {
+    const sentToDeck: Array<Record<string, unknown>> = [];
+    const externalSaves: Array<{ name: string; text: string; saveAs: boolean }> = [];
+    const failedEvents: string[] = [];
+    let saveRequests = 0;
+
+    (frameDom.window as unknown as { postMessage: (payload: Record<string, unknown>) => void }).postMessage = (payload) => {
+      sentToDeck.push(payload);
+    };
+
+    const loadListeners = new Set<() => void>();
+    const deckFrame = {
+      src: "",
+      contentWindow: frameDom.window,
+      contentDocument: frameDom.window.document,
+      addEventListener(type: string, fn: () => void) {
+        if (type === "load") loadListeners.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        if (type === "load") loadListeners.delete(fn);
+      },
+    } as unknown as HTMLIFrameElement;
+
+    const connectPromise = connectCraftOfficeFrame(deckFrame, {
+      app: "deckcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: () => {},
+      onRequestSave: () => {
+        saveRequests += 1;
+      },
+      onExternalSave: (payload) => {
+        externalSaves.push({
+          name: payload.name,
+          text: new TextDecoder().decode(payload.bytes),
+          saveAs: payload.saveAs,
+        });
+      },
+      onFailed: (detail) => failedEvents.push(detail),
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    for (const listener of loadListeners) listener();
+
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: { type: "deckcraft:ready", version: "1", appVersion: "0.21.0" },
+      }),
+    );
+    const session = await connectPromise;
+
+    const ctrlSEvent = new frameDom.window.KeyboardEvent("keydown", {
+      key: "s",
+      code: "KeyS",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    frameDom.window.document.dispatchEvent(ctrlSEvent);
+    assert.equal(ctrlSEvent.defaultPrevented, true);
+    assert.equal(saveRequests, 1);
+
+    // Immediate postMessage within 120ms debounce window does not double-fire.
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: { type: "worklazy:craft-request-save", app: "deckcraft" },
+      }),
+    );
+    assert.equal(saveRequests, 1);
+
+    await new Promise((resolve) => setTimeout(resolve, 140));
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: { type: "worklazy:craft-request-save", app: "deckcraft" },
+      }),
+    );
+    assert.equal(saveRequests, 2);
+
+    await session.openFile(new File([samplePptBytes], "legacy-deck.ppt"));
+
+    // Unsolicited .deckcraft save from internal File > Save menu must NOT leak .deckcraft bytes.
+    const deckcraftJsonBytes = new TextEncoder().encode('{"format":"deckcraft","slides":[]}').buffer;
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: {
+          type: "deckcraft:save",
+          name: "Presentation1.deckcraft",
+          saveAs: true,
+          bytes: deckcraftJsonBytes,
+        },
+      }),
+    );
+    assert.equal(externalSaves.length, 0, ".deckcraft payload must never reach onExternalSave");
+    const normalizeCmd = sentToDeck.at(-1)!;
+    assert.equal(normalizeCmd.type, "worklazy:craft-save");
+    assert.equal(normalizeCmd.format, "pptx");
+
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: normalizeCmd.requestId,
+          ok: true,
+          bytes: new TextEncoder().encode("PK\x03\x04NORMALIZED_PPTX").buffer,
+        },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.deepEqual(externalSaves, [
+      { name: "legacy-deck.pptx", text: "PK\x03\x04NORMALIZED_PPTX", saveAs: true },
+    ]);
+
+    // When normalization fails, onFailed("save-failed") is reported without calling onExternalSave.
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: {
+          type: "deckcraft:save",
+          name: "Presentation1.deckcraft",
+          saveAs: true,
+          bytes: new TextEncoder().encode("{}").buffer,
+        },
+      }),
+    );
+    const failCmd = sentToDeck.at(-1)!;
+    hostDom.window.dispatchEvent(
+      new hostDom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameDom.window as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: failCmd.requestId,
+          ok: false,
+          error: "Empty PPTX payload",
+        },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(externalSaves.length, 1);
+    assert.deepEqual(failedEvents, ["save-failed"]);
+
+    session.close();
+  } finally {
+    delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreWindow();
+    frameDom.window.close();
+    hostDom.window.close();
+  }
+});
+
+test("connectCraftOfficeFrame waits for worklazy:craft-fonts-ready and enforces pre-open and post-open verification", async () => {
+  const { connectCraftOfficeFrame } = await loadCraftBridgeWithCoiSpy(async () => {});
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const restoreWindow = setGlobal("window", dom.window);
+  try {
+    const sent: Array<Record<string, unknown>> = [];
+    const frameWindow = {
+      postMessage(payload: Record<string, unknown>) {
+        sent.push(payload);
+      },
+    };
+    const frame = {
+      src: "",
+      contentWindow: frameWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLIFrameElement;
+
+    const connectPromise = connectCraftOfficeFrame(frame, {
+      app: "deckcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: () => {},
+      fontsReadyTimeoutMs: 2_000,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "worklazy:craft-bridge-ready", app: "deckcraft", supportsOpenVerify: true },
+      }),
+    );
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "deckcraft:ready", version: "1", appVersion: "0.21.0" },
+      }),
+    );
+    const session = await connectPromise;
+
+    // Stage 1 rejection happens before posting anything to the iframe.
+    await assert.rejects(
+      () => session.openFile(new File(["corrupted-bytes"], "corrupted.ppt")),
+      /office-open-failed/,
+    );
+    assert.equal(sent.length, 0);
+
+    // Valid container waits for worklazy:craft-fonts-ready before sending worklazy:craft-open-verify.
+    let openSettled = false;
+    const openPromise = session.openFile(new File([samplePptBytes], "deck.ppt")).then(() => {
+      openSettled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    assert.equal(sent.length, 0, "open-verify must wait until Korean font registration finishes");
+
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "worklazy:craft-fonts-ready", app: "deckcraft" },
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].type, "worklazy:craft-open-verify");
+    assert.equal(sent[0].name, "deck.ppt");
+    assert.equal(openSettled, false);
+
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: sent[0].requestId,
+          ok: true,
+        },
+      }),
+    );
+    await openPromise;
+    assert.equal(openSettled, true);
+
+    // Stage 2 engine rejection surfaces office-open-failed instead of false success.
+    const failingOpen = session.openFile(new File([samplePptBytes], "engine-fail.ppt"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const failVerifyCmd = sent.at(-1)!;
+    assert.equal(failVerifyCmd.type, "worklazy:craft-open-verify");
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: failVerifyCmd.requestId,
+          ok: false,
+          error: "office-open-failed",
+        },
+      }),
+    );
+    await assert.rejects(failingOpen, /office-open-failed/);
+
+    session.close();
   } finally {
     delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
     restoreWindow();
