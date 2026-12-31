@@ -14,6 +14,9 @@ import {
 const projectRoot = path.resolve(import.meta.dirname, "..");
 const distRoot = path.join(projectRoot, "dist");
 const CJK = /[\u4e00-\u9fff]/;
+const HANGUL = /[가-힣]/;
+const ONE_PIXEL_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 function contentType(filePath) {
   const ext = path.extname(filePath).toLowerCase();
@@ -36,28 +39,34 @@ function contentType(filePath) {
   })[ext] || "application/octet-stream";
 }
 
-async function startStaticServer() {
-  const headersPath = await fs.stat(path.join(distRoot, "_headers")).then(
-    () => path.join(distRoot, "_headers"),
-    () => path.join(projectRoot, "public", "_headers"),
-  );
-  const cfRules = parseAndValidateCfHeaders(await fs.readFile(headersPath, "utf8"));
+async function startStaticServer({ useCfHeaders = true } = {}) {
+  let cfRules = [];
+  if (useCfHeaders) {
+    const headersPath = await fs.stat(path.join(distRoot, "_headers")).then(
+      () => path.join(distRoot, "_headers"),
+      () => path.join(projectRoot, "public", "_headers"),
+    );
+    cfRules = parseAndValidateCfHeaders(await fs.readFile(headersPath, "utf8"));
+  }
   const requests = [];
   const server = http.createServer(async (req, res) => {
     const parsed = new URL(req.url || "/", "http://127.0.0.1");
     const pathname = decodeURIComponent(parsed.pathname);
-    const cfHeaders = Object.fromEntries(resolveCfHeadersForUrl(pathname, cfRules));
+    const cfHeaders = useCfHeaders ? Object.fromEntries(resolveCfHeadersForUrl(pathname, cfRules)) : {};
     const baseHeaders = {
       ...cfHeaders,
-      "cross-origin-opener-policy": "same-origin",
-      "cross-origin-embedder-policy": "require-corp",
       "cache-control": "no-store",
     };
+    const isHead = req.method === "HEAD";
     try {
       let target = path.resolve(distRoot, `.${pathname}`);
       if (!target.startsWith(`${distRoot}${path.sep}`) && target !== distRoot) {
-        requests.push({ pathname, status: 403, bytes: 0 });
+        requests.push({ pathname, method: req.method, status: 403, bytes: 0 });
         res.writeHead(403, baseHeaders);
+        if (isHead) {
+          res.end();
+          return;
+        }
         res.end("Forbidden");
         return;
       }
@@ -65,7 +74,7 @@ async function startStaticServer() {
       if (stat?.isDirectory()) {
         if (!pathname.endsWith("/")) {
           const location = `${pathname}/${parsed.search}`;
-          requests.push({ pathname, status: 308, location, bytes: 0 });
+          requests.push({ pathname, method: req.method, status: 308, location, bytes: 0 });
           res.writeHead(308, { ...baseHeaders, location });
           res.end();
           return;
@@ -74,13 +83,27 @@ async function startStaticServer() {
         stat = await fs.stat(target).catch(() => null);
       }
       if (!stat?.isFile()) {
-        requests.push({ pathname, status: 404, bytes: 0 });
+        requests.push({ pathname, method: req.method, status: 404, bytes: 0 });
         res.writeHead(404, { ...baseHeaders, "content-type": "text/plain; charset=utf-8" });
+        if (isHead) {
+          res.end();
+          return;
+        }
         res.end("Not Found");
         return;
       }
+      if (isHead) {
+        requests.push({ pathname, method: "HEAD", status: 200, bytes: 0, csp: Boolean(baseHeaders["content-security-policy"]) });
+        res.writeHead(200, {
+          ...baseHeaders,
+          "content-type": contentType(target),
+          "content-length": stat.size,
+        });
+        res.end();
+        return;
+      }
       const body = await fs.readFile(target);
-      requests.push({ pathname, status: 200, bytes: body.length, csp: Boolean(baseHeaders["content-security-policy"]) });
+      requests.push({ pathname, method: req.method, status: 200, bytes: body.length, csp: Boolean(baseHeaders["content-security-policy"]) });
       res.writeHead(200, {
         ...baseHeaders,
         "content-type": contentType(target),
@@ -88,8 +111,12 @@ async function startStaticServer() {
       });
       res.end(body);
     } catch (error) {
-      requests.push({ pathname, status: 500, error: String(error), bytes: 0 });
+      requests.push({ pathname, method: req.method, status: 500, error: String(error), bytes: 0 });
       res.writeHead(500, baseHeaders);
+      if (isHead) {
+        res.end();
+        return;
+      }
       res.end("Internal Server Error");
     }
   });
@@ -141,6 +168,24 @@ async function createXlsxBuffer(marker) {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
+async function createLossyXlsxBuffer() {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("보고서");
+  sheet.pageSetup.orientation = "landscape";
+  sheet.autoFilter = "A1:B2";
+  sheet.addRow(["구분", "상태"]);
+  sheet.addRow(["항목A", "승인"]);
+  sheet.getCell("A1").note = "검토 메모";
+  sheet.getCell("B2").dataValidation = {
+    type: "list",
+    allowBlank: true,
+    formulae: ['"승인,대기"'],
+  };
+  const imageId = workbook.addImage({ base64: ONE_PIXEL_PNG_BASE64, extension: "png" });
+  sheet.addImage(imageId, "C1:D2");
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
 async function createPptxBuffer(marker) {
   const pptx = new PptxGenJS();
   const slide = pptx.addSlide();
@@ -149,8 +194,48 @@ async function createPptxBuffer(marker) {
   return Buffer.from(await pptx.write({ outputType: "nodebuffer" }));
 }
 
+async function createChartPptxBuffer(seriesName) {
+  const pptx = new PptxGenJS();
+  const slide = pptx.addSlide();
+  slide.addChart(
+    pptx.ChartType.bar,
+    [{ name: seriesName, labels: ["1분기", "2분기"], values: [120, 180] }],
+    { x: 0.8, y: 0.8, w: 7.5, h: 4.2 },
+  );
+  return Buffer.from(await pptx.write({ outputType: "nodebuffer" }));
+}
+
+async function createTablePptxBuffer() {
+  const pptx = new PptxGenJS();
+  const slide = pptx.addSlide();
+  slide.addTable(
+    [
+      ["구분", "수량"],
+      ["품목A", "15"],
+    ],
+    { x: 0.8, y: 0.8, w: 6.5, h: 2.2 },
+  );
+  return Buffer.from(await pptx.write({ outputType: "nodebuffer" }));
+}
+
 function createCsvBuffer(marker) {
   return Buffer.from(`항목,금액,비고\n${marker},125000,정상\n한글항목,375000,확인\n`, "utf8");
+}
+
+function createLargeCsvBuffer(totalRows = 12500) {
+  const lines = ["번호,코드,금액"];
+  for (let row = 2; row <= totalRows; row += 1) {
+    lines.push(`${row - 1},ITEM_${row},${row * 10}`);
+  }
+  return Buffer.from(`${lines.join("\n")}\n`, "utf8");
+}
+
+function createCp949KoreanCsvBuffer() {
+  // Exact CP949 bytes for: "사번,이름\n00123,홍길동\n01012345678,김철수"
+  return Buffer.from(
+    "bbe7b9f82cc0ccb8a70a30303132332cc8abb1e6b5bf0a30313031323334353637382cb1e8c3b6bcf6",
+    "hex",
+  );
 }
 
 async function readDownload(download) {
@@ -159,6 +244,21 @@ async function readDownload(download) {
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   return Buffer.concat(chunks);
+}
+
+async function extractZipXmlText(bytes, { includeNestedOoxml = false } = {}) {
+  const zip = await JSZip.loadAsync(bytes);
+  let xmlText = "";
+  for (const [name, entry] of Object.entries(zip.files)) {
+    if (entry.dir) continue;
+    if (name.endsWith(".xml") || name.endsWith(".rels")) {
+      xmlText += `\n${await entry.async("string")}`;
+    } else if (includeNestedOoxml && name.endsWith(".xlsx")) {
+      const nestedBytes = await entry.async("nodebuffer");
+      xmlText += `\n${await extractZipXmlText(nestedBytes, { includeNestedOoxml: false })}`;
+    }
+  }
+  return xmlText;
 }
 
 async function readStorage(page) {
@@ -189,7 +289,16 @@ async function readStorage(page) {
   });
 }
 
-async function createSession(browser, server, { viewport = { width: 1440, height: 900 }, hasTouch = false, locale = "ko-KR" } = {}) {
+async function createSession(
+  browser,
+  server,
+  {
+    viewport = { width: 1440, height: 900 },
+    hasTouch = false,
+    locale = "ko-KR",
+    ignoreSimulatedZetaFailure = false,
+  } = {},
+) {
   const context = await browser.newContext({ locale, viewport, hasTouch, acceptDownloads: true });
   const externalRequests = [];
   const localRequests = [];
@@ -210,7 +319,12 @@ async function createSession(browser, server, { viewport = { width: 1440, height
   });
   const page = await context.newPage();
   page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
+    if (msg.type() !== "error") return;
+    const text = msg.text();
+    if (ignoreSimulatedZetaFailure && /Failed to load resource: the server responded with a status of 503/i.test(text)) {
+      return;
+    }
+    consoleErrors.push(text);
   });
   page.on("pageerror", (error) => pageErrors.push(String(error)));
   page.on("response", (response) => {
@@ -219,13 +333,19 @@ async function createSession(browser, server, { viewport = { width: 1440, height
     const status = response.status();
     const relative = url.slice(server.url.length);
     if (status >= 300 && status < 400) redirects.push({ url: relative, status });
-    if (status >= 400) errorResponses.push({ url: relative, status });
+    if (status >= 400) {
+      if (ignoreSimulatedZetaFailure && relative.includes("/vendor/zetaoffice/") && status === 503) {
+        return;
+      }
+      errorResponses.push({ url: relative, status });
+    }
     if (relative.startsWith("/vendor/office-fast/") || relative.startsWith("/vendor/pptist/")) {
       const headers = response.headers();
       vendorFrameHeaders.push({
         url: relative,
         csp: headers["content-security-policy"] || "",
         corp: headers["cross-origin-resource-policy"] || "",
+        coep: headers["cross-origin-embedder-policy"] || "",
         xfo: headers["x-frame-options"] || "",
       });
     }
@@ -233,24 +353,37 @@ async function createSession(browser, server, { viewport = { width: 1440, height
   return { context, page, externalRequests, localRequests, redirects, errorResponses, consoleErrors, pageErrors, vendorFrameHeaders };
 }
 
-function assertCleanEnvironment(session, label) {
+function assertCleanEnvironment(
+  session,
+  label,
+  { allowZetaOffice = false, expectHttpVendorHeaders = true } = {},
+) {
   assert.deepEqual(session.externalRequests, [], `${label}: external requests: ${JSON.stringify(session.externalRequests)}`);
   assert.deepEqual(session.consoleErrors, [], `${label}: console errors: ${JSON.stringify(session.consoleErrors)}`);
   assert.deepEqual(session.pageErrors, [], `${label}: page errors: ${JSON.stringify(session.pageErrors)}`);
   assert.deepEqual(session.errorResponses, [], `${label}: HTTP errors: ${JSON.stringify(session.errorResponses)}`);
   assert.deepEqual(session.redirects, [], `${label}: redirects: ${JSON.stringify(session.redirects)}`);
-  assert.equal(session.localRequests.filter((url) => url.includes("/vendor/zetaoffice/")).length, 0, `${label}: ZetaOffice must not be requested`);
-  for (const item of session.vendorFrameHeaders) {
-    assert.match(item.csp, /default-src 'self'.*frame-ancestors 'self'/, `${label}: missing HTTP CSP on ${item.url}`);
-    assert.equal(item.corp, "same-origin", `${label}: missing CORP on ${item.url}`);
-    assert.equal(item.xfo, "SAMEORIGIN", `${label}: missing X-Frame-Options on ${item.url}`);
+  if (!allowZetaOffice) {
+    assert.equal(
+      session.localRequests.filter((url) => url.includes("/vendor/zetaoffice/")).length,
+      0,
+      `${label}: ZetaOffice must not be requested`,
+    );
+  }
+  if (expectHttpVendorHeaders) {
+    for (const item of session.vendorFrameHeaders) {
+      assert.match(item.csp, /default-src 'self'.*frame-ancestors 'self'/, `${label}: missing HTTP CSP on ${item.url}`);
+      assert.equal(item.corp, "same-origin", `${label}: missing CORP on ${item.url}`);
+      assert.equal(item.coep, "require-corp", `${label}: missing COEP on ${item.url}`);
+      assert.equal(item.xfo, "SAMEORIGIN", `${label}: missing X-Frame-Options on ${item.url}`);
+    }
   }
 }
 
 async function waitForTrack1Ready(page, expectedPath, label) {
-  await page.waitForURL((url) => url.pathname === expectedPath, { timeout: 30_000 });
-  await page.locator('[data-tool-page="office-editor-app"]').waitFor({ timeout: 30_000 });
-  await page.locator('[data-testid="office-track1-frame"]').waitFor({ timeout: 30_000 });
+  await page.waitForURL((url) => url.pathname === expectedPath, { timeout: 45_000 });
+  await page.locator('[data-tool-page="office-editor-app"]').waitFor({ timeout: 45_000 });
+  await page.locator('[data-testid="office-track1-frame"]').waitFor({ timeout: 45_000 });
   await page.waitForFunction(() => {
     const save = document.querySelector('[data-testid="office-save"]');
     return Boolean(save && !save.disabled);
@@ -308,8 +441,26 @@ async function startTrack1Flow(session, server, { source, fileName, mimeType, bu
   return beforeStorage;
 }
 
+async function editSheetFormulaBar(page, frame, text) {
+  const formulaBar = frame.locator(".ic-formula-bar-editor-wrapper").first();
+  await formulaBar.click();
+  await formulaBar.locator("input, textarea").first().evaluate((element) => element.select());
+  await page.keyboard.insertText(text);
+  await page.keyboard.press("Enter");
+}
+
+async function verifyUnsavedGuardBlocksLeave(page, expectedPathname, label) {
+  await page.locator('[data-testid="office-app-toolbar"] a').first().click();
+  const stayButton = page.locator('[data-testid="unsaved-stay"]');
+  await stayButton.waitFor({ state: "visible", timeout: 10_000 });
+  assert.equal(new URL(page.url()).pathname, expectedPathname, `${label}: dirty navigation must be blocked by unsaved guard`);
+  await stayButton.click();
+  await stayButton.waitFor({ state: "hidden", timeout: 10_000 });
+}
+
 async function runSmoke() {
-  const server = await startStaticServer();
+  const server = await startStaticServer({ useCfHeaders: true });
+  const plainServer = await startStaticServer({ useCfHeaders: false });
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_EXECUTABLE || "/usr/bin/google-chrome",
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--enable-unsafe-swiftshader"],
@@ -320,6 +471,11 @@ async function runSmoke() {
     {
       const session = await createSession(browser, server);
       try {
+        const headCheck = await fetch(`${server.url}/ko/tools/office-editor/`, { method: "HEAD" });
+        assert.equal(headCheck.status, 200, "HEAD request must return 200");
+        assert.equal(headCheck.headers.get("cross-origin-embedder-policy"), null, "intro page must not have injected COEP");
+        assert.equal((await headCheck.text()).length, 0, "HEAD response body must be empty");
+
         await session.page.goto(`${server.url}/ko/tools/office-editor/`, { waitUntil: "domcontentloaded" });
         await session.page.locator('[data-tool-page="office-editor"][data-ad-content-ready="true"]').waitFor({ timeout: 30_000 });
         const intro = await session.page.evaluate(() => {
@@ -346,6 +502,10 @@ async function runSmoke() {
         for (const format of [".doc", ".odt", ".xls", ".ods", ".ppt", ".odp"]) {
           assert.ok(intro.legacy.includes(format), `legacy support card missing ${format}`);
         }
+        assert.ok(!intro.fast.includes("원본 형식으로 저장합니다"), "fast support card must not unconditionally promise full original preservation");
+        for (const requiredDetail of ["머리글", "메모", "변경 추적", "유효성 검사", "자동 필터", "인쇄 설정", "CP949", "SmartArt"]) {
+          assert.ok(intro.fast.includes(requiredDetail), `fast support card must honestly describe "${requiredDetail}"`);
+        }
         assert.ok(intro.fast.includes("PC") && intro.fast.includes("모바일"), "fast support scope must mention PC and mobile");
         assert.ok(intro.legacy.includes("PC"), "legacy support scope must mention PC");
         for (const forbidden of ["IronCalc", "docx-editor", "Rust WASM", "1초대", "300ms"]) {
@@ -353,36 +513,41 @@ async function runSmoke() {
         }
         assert.deepEqual(intro.body.match(/[\u4e00-\u9fff]/g) || [], [], "intro page must not contain Chinese UI text");
         assertCleanEnvironment(session, "intro");
-        summary.intro = { adReady: true, formats: true, hiddenInternals: true };
-        console.log("PASS intro page");
+        summary.intro = { adReady: true, formats: true, honestScope: true, hiddenInternals: true };
+        console.log("PASS intro page honesty");
       } finally {
         await session.context.close();
       }
     }
 
-    // 2. Direct app entry must not auto-download ZetaOffice.
+    // 2. Direct app entry on _headers server must isolate via COI SW and not auto-download ZetaOffice.
     {
       const session = await createSession(browser, server);
       try {
         await session.page.goto(`${server.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        await session.page.waitForFunction(() => window.crossOriginIsolated === true, null, { timeout: 30_000 });
         await session.page.locator('[data-testid="office-app-landing"]').waitFor({ timeout: 30_000 });
         for (const ext of ["docx", "xlsx", "pptx"]) {
           assert.ok(await session.page.locator(`[data-testid="office-app-new-${ext}"]`).isVisible(), `direct entry blank ${ext} missing`);
         }
-        assert.ok(await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').isVisible() || await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').count() === 1, "direct entry dropzone missing");
-        await session.page.waitForTimeout(500);
+        assert.ok(
+          await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').isVisible() ||
+            await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').count() === 1,
+          "direct entry dropzone missing",
+        );
+        await session.page.waitForTimeout(400);
         assertCleanEnvironment(session, "direct entry");
-        summary.directEntry = { noDownload: true };
+        summary.directEntry = { noDownload: true, crossOriginIsolated: true };
         console.log("PASS direct entry landing");
       } finally {
         await session.context.close();
       }
     }
 
-    // 3. Blank document buttons from the introduction open Track 1 immediately.
+    // 3. Blank document buttons from the introduction open Track 1 immediately under real dist/_headers.
     const blankCases = [
-      { format: "docx", path: "/vendor/office-fast/1.0.0/docx/", name: "새 워드 문서.docx" },
-      { format: "xlsx", path: "/vendor/office-fast/1.0.0/sheet/", name: "새 엑셀 시트.xlsx" },
+      { format: "docx", path: "/vendor/office-fast/1.0.0/docx/?lang=ko", name: "새 워드 문서.docx" },
+      { format: "xlsx", path: "/vendor/office-fast/1.0.0/sheet/?lang=ko", name: "새 엑셀 시트.xlsx" },
       { format: "pptx", path: "/vendor/pptist/2.0.0/?lang=ko", name: "새 프레젠테이션.pptx" },
     ];
     for (const blank of blankCases) {
@@ -397,15 +562,15 @@ async function runSmoke() {
         const afterStorage = await readStorage(session.page);
         assert.deepEqual(afterStorage.localStorageKeys, beforeStorage.localStorageKeys, `blank ${blank.format} must not add localStorage keys`);
         assert.deepEqual(afterStorage.sessionStorageKeys, beforeStorage.sessionStorageKeys, `blank ${blank.format} must not add sessionStorage keys`);
-        assert.ok(session.vendorFrameHeaders.length > 0, `blank ${blank.format} must load vendor assets with HTTP CSP`);
+        assert.ok(session.vendorFrameHeaders.length > 0, `blank ${blank.format} must load vendor assets with HTTP headers`);
         assertCleanEnvironment(session, `blank ${blank.format}`);
-        console.log(`PASS blank ${blank.format}`);
+        console.log(`PASS blank ${blank.format} (_headers server)`);
       } finally {
         await session.context.close();
       }
     }
 
-    // 4. Dropped files open Track 1 and edit/save round-trip in docx/xlsx/pptx.
+    // 4. Dropped files open Track 1 and edit/save round-trip in docx/xlsx/csv/pptx on dist/_headers server.
     const markers = {
       docx: "TRACK1_DOCX_한글원본_2026",
       xlsx: "TRACK1_SHEET_한글원본_2026",
@@ -415,31 +580,35 @@ async function runSmoke() {
     const files = {
       docx: {
         fileName: "sample-korean.docx",
+        expectedOutName: "sample-korean.docx",
         mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         buffer: await createDocxBuffer(markers.docx),
-        path: "/vendor/office-fast/1.0.0/docx/",
+        path: "/vendor/office-fast/1.0.0/docx/?lang=ko",
         edit: "추가편집한글",
       },
       xlsx: {
         fileName: "sample-korean.xlsx",
+        expectedOutName: "sample-korean.xlsx",
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await createXlsxBuffer(markers.xlsx),
-        path: "/vendor/office-fast/1.0.0/sheet/",
+        path: "/vendor/office-fast/1.0.0/sheet/?lang=ko",
         edit: "시트수정한글",
+      },
+      csv: {
+        fileName: "sample-korean.csv",
+        expectedOutName: "sample-korean.xlsx",
+        mimeType: "text/csv",
+        buffer: createCsvBuffer(markers.csv),
+        path: "/vendor/office-fast/1.0.0/sheet/?lang=ko",
+        edit: "CSV수정한글",
       },
       pptx: {
         fileName: "sample-korean.pptx",
+        expectedOutName: "sample-korean.pptx",
         mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         buffer: await createPptxBuffer(markers.pptx),
         path: "/vendor/pptist/2.0.0/?lang=ko",
         edit: "슬라이드수정한글",
-      },
-      csv: {
-        fileName: "sample-korean.csv",
-        mimeType: "text/csv",
-        buffer: createCsvBuffer(markers.csv),
-        path: "/vendor/office-fast/1.0.0/sheet/",
-        edit: "CSV수정한글",
       },
     };
 
@@ -461,12 +630,25 @@ async function runSmoke() {
         const afterOpenStorage = await readStorage(session.page);
         assert.deepEqual(afterOpenStorage.localStorageKeys, beforeStorage.localStorageKeys, `${format} must not add localStorage keys`);
         assert.deepEqual(afterOpenStorage.sessionStorageKeys, beforeStorage.sessionStorageKeys, `${format} must not add sessionStorage keys`);
-        assert.ok(afterOpenStorage.databases.every((name) => ["worklazy-office-handoff", "worklazy-document-transition"].includes(name)), `${format} unexpected IndexedDB database: ${JSON.stringify(afterOpenStorage.databases)}`);
+        assert.ok(
+          afterOpenStorage.databases.every((name) => ["worklazy-office-handoff", "worklazy-document-transition"].includes(name)),
+          `${format} unexpected IndexedDB database: ${JSON.stringify(afterOpenStorage.databases)}`,
+        );
         assert.equal(afterOpenStorage.handoffRecords, 0, `${format} pending handoff record must be consumed`);
+
+        if (format === "xlsx" || format === "pptx") {
+          assert.equal(
+            await session.page.locator('[data-testid="office-track1-loss-notice"]').count(),
+            0,
+            `plain ${format} must not show false-positive loss warning`,
+          );
+        }
         if (format === "csv") {
-          assertCleanEnvironment(session, "drop csv");
-          console.log("PASS drop csv opens Track 1 sheet");
-          continue;
+          const csvNotice = session.page.locator('[data-testid="office-track1-csv-notice"]');
+          await csvNotice.waitFor({ state: "visible", timeout: 10_000 });
+          const noticeText = await csvNotice.textContent();
+          assert.ok(noticeText.includes("UTF-8"), `UTF-8 CSV notice must report UTF-8: ${noticeText}`);
+          assert.ok(noticeText.includes("저장 시 XLSX 형식으로 내려받습니다"), `CSV notice must state XLSX download format: ${noticeText}`);
         }
 
         const frame = await frameFor(session.page);
@@ -478,12 +660,8 @@ async function runSmoke() {
           await session.page.keyboard.press("Enter");
           await session.page.keyboard.insertText(fixture.edit);
           await frame.locator('[contenteditable="true"]').first().waitFor();
-        } else if (format === "xlsx") {
-          const formulaBar = frame.locator(".ic-formula-bar-editor-wrapper").first();
-          await formulaBar.click();
-          await formulaBar.locator("input, textarea").first().evaluate((element) => element.select());
-          await session.page.keyboard.insertText(fixture.edit);
-          await session.page.keyboard.press("Enter");
+        } else if (format === "xlsx" || format === "csv") {
+          await editSheetFormulaBar(session.page, frame, fixture.edit);
         } else if (format === "pptx") {
           const textElement = frame.locator(".viewport .editable-element .ProseMirror, .viewport .ProseMirror").first();
           await textElement.dblclick({ force: true });
@@ -499,13 +677,7 @@ async function runSmoke() {
           return documentLabel.includes("저장하지 않은 변경 있음");
         }, null, { timeout: 15_000 });
 
-        // Unsaved guard: leaving via the guide link must show the confirmation dialog.
-        await session.page.locator('[data-testid="office-app-toolbar"] a').first().click();
-        const stayButton = session.page.locator('[data-testid="unsaved-stay"]');
-        await stayButton.waitFor({ state: "visible", timeout: 10_000 });
-        assert.equal(new URL(session.page.url()).pathname, "/ko/tools/office-editor/app/", `${format} dirty navigation must be blocked by unsaved guard`);
-        await stayButton.click();
-        await stayButton.waitFor({ state: "hidden", timeout: 10_000 });
+        await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", format);
 
         if (format === "pptx") {
           const license = session.page.locator('[data-testid="office-pptist-license"]');
@@ -527,15 +699,11 @@ async function runSmoke() {
         assert.equal(bytes[1], 0x4b, `${format} export must start with PK`);
         assert.equal(bytes[2], 0x03, `${format} export must be ZIP`);
         assert.equal(bytes[3], 0x04, `${format} export must be ZIP`);
-        const zip = await JSZip.loadAsync(bytes);
-        let xmlText = "";
-        for (const [name, entry] of Object.entries(zip.files)) {
-          if (!entry.dir && name.endsWith(".xml")) xmlText += await entry.async("string");
-        }
+        const xmlText = await extractZipXmlText(bytes);
         const plainText = xmlText.replace(/<[^>]+>/g, "");
         assert.ok(plainText.includes(markers[format]), `${format} exported OOXML must preserve original marker`);
         assert.ok(plainText.includes(fixture.edit), `${format} exported OOXML must contain edited Korean text`);
-        assert.equal(download.suggestedFilename(), fixture.fileName, `${format} download file name should remain original format`);
+        assert.equal(download.suggestedFilename(), fixture.expectedOutName, `${format} download file name mismatch`);
         await session.page.waitForFunction(() => {
           const documentLabel = document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "";
           return !documentLabel.includes("저장하지 않은 변경 있음");
@@ -583,51 +751,610 @@ async function runSmoke() {
       }
     }
 
-    // 5. English PPTist UI must also contain zero Chinese.
+    // 5. Pure static server without _headers (GitHub Pages simulation): direct entry & intro handoff for docx/xlsx/pptx via /vendor/coi-serviceworker.js fallback.
     {
-      const session = await createSession(browser, server, { locale: "en-US" });
+      const plainVendorHead = await fetch(`${plainServer.url}/vendor/office-fast/1.0.0/docx/index.html`, { method: "HEAD" });
+      assert.equal(plainVendorHead.status, 200, "plain server vendor HEAD must return 200");
+      assert.equal(plainVendorHead.headers.get("cross-origin-embedder-policy"), null, "plain server must not send COEP header");
+
+      // 5a. Direct entry to /ko/tools/office-editor/app/ opening docx, xlsx, pptx
+      {
+        const session = await createSession(browser, plainServer);
+        try {
+          await session.page.goto(`${plainServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+          await session.page.waitForFunction(() => window.crossOriginIsolated === true, null, { timeout: 30_000 });
+          await session.page.locator('[data-testid="office-app-landing"]').waitFor({ state: "visible", timeout: 30_000 });
+          await session.page.locator('[data-testid="office-app-new-docx"]').click();
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "plain direct docx");
+
+          const hasVendorSw = await session.page.evaluate(async () => {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            return regs.some((reg) => (reg.active?.scriptURL || "").endsWith("/vendor/coi-serviceworker.js"));
+          });
+          assert.equal(hasVendorSw, true, "plain static server must activate /vendor/coi-serviceworker.js fallback");
+
+          for (const format of ["xlsx", "pptx"]) {
+            await session.page.goto(`${plainServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+            await session.page.locator('[data-testid="office-app-landing"]').waitFor({ state: "visible", timeout: 30_000 });
+            await session.page.locator(`[data-testid="office-app-new-${format}"]`).click();
+            await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", `plain direct ${format}`);
+          }
+          assertCleanEnvironment(session, "plain static direct entry", { expectHttpVendorHeaders: false });
+          console.log("PASS plain static server (GitHub Pages mode) direct entry docx/xlsx/pptx");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 5b. Intro page handoff entry opening docx, xlsx, pptx on fresh headerless browser contexts
+      for (const format of ["docx", "xlsx", "pptx"]) {
+        const session = await createSession(browser, plainServer);
+        try {
+          await startTrack1Flow(session, plainServer, { source: "blank", fileName: format });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", `plain intro ${format}`);
+          assertCleanEnvironment(session, `plain static intro ${format}`, { expectHttpVendorHeaders: false });
+          console.log(`PASS plain static server (GitHub Pages mode) intro handoff ${format}`);
+        } finally {
+          await session.context.close();
+        }
+      }
+      summary.githubPagesFallback = { directEntry: ["docx", "xlsx", "pptx"], introHandoff: ["docx", "xlsx", "pptx"] };
+    }
+
+    // 6. Save -> switch to precision editor preserves saved edits + cancel returns to Track 1 + failure offers recovery download/return.
+    {
+      const session = await createSession(browser, server, { ignoreSimulatedZetaFailure: true });
+      let zetaMode = "hold";
+      const heldRoutes = [];
+      try {
+        await session.page.route("**/vendor/zetaoffice/**", async (route) => {
+          if (zetaMode === "fail") {
+            await route.fulfill({ status: 503, contentType: "text/plain", body: "Simulated download failure" });
+            return;
+          }
+          heldRoutes.push(route);
+        });
+
+        await startTrack1Flow(session, server, {
+          source: "drop",
+          fileName: files.xlsx.fileName,
+          mimeType: files.xlsx.mimeType,
+          buffer: files.xlsx.buffer,
+        });
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "save-then-switch xlsx");
+        const frame1 = await frameFor(session.page);
+        const savedEditMarker = "저장후정밀전환검증_2026";
+        await editSheetFormulaBar(session.page, frame1, savedEditMarker);
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 15_000 },
+        );
+
+        // Save first so track1Dirty becomes false while track1ModifiedSinceOpen remains true.
+        const firstSavePromise = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const firstSavedBytes = await readDownload(await firstSavePromise);
+        assert.ok((await extractZipXmlText(firstSavedBytes)).includes(savedEditMarker), "first saved xlsx must contain edit");
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        // Switch to precision editor while ZetaOffice asset download is held pending, then click Cancel.
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const cancelBtn = session.page.locator('[data-testid="office-cancel-download"]');
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await cancelBtn.click();
+
+        // Must immediately return to Track 1 without an error banner and preserve the saved edit (not originalFile).
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after cancel 1");
+        assert.equal(await session.page.locator('[role="alert"]').count(), 0, "cancelling precision download must not trap user on error alert");
+
+        const verifyReturnedSavePromise = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const verifyReturnedBytes = await readDownload(await verifyReturnedSavePromise);
+        const verifyReturnedXml = await extractZipXmlText(verifyReturnedBytes);
+        assert.ok(
+          verifyReturnedXml.includes(savedEditMarker),
+          "switchToLegacy after save must pass modified document instead of reverting to originalFile",
+        );
+
+        // Make an unsaved edit, switch to precision editor, verify unsaved guard stays active during download, then cancel and verify dirty badge restores.
+        const frame2 = await frameFor(session.page);
+        const unsavedEditMarker = "취소전미저장편집_2026";
+        await editSheetFormulaBar(session.page, frame2, unsavedEditMarker);
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 15_000 },
+        );
+
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "legacy downloading unsaved guard");
+        await cancelBtn.click();
+
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after cancel 2");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        // Simulate precision editor download failure and verify recovery download + return to quick editor buttons.
+        zetaMode = "fail";
+        while (heldRoutes.length) {
+          const pendingRoute = heldRoutes.pop();
+          await pendingRoute.abort().catch(() => {});
+        }
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const returnBtn = session.page.locator('[data-testid="office-return-track1"]');
+        const recoveryDlBtn = session.page.locator('[data-testid="office-download-recovery"]');
+        await returnBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await recoveryDlBtn.waitFor({ state: "visible", timeout: 15_000 });
+
+        const recoveryDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+        await recoveryDlBtn.click();
+        const recoveryBytes = await readDownload(await recoveryDlPromise);
+        const recoveryXml = await extractZipXmlText(recoveryBytes);
+        assert.ok(recoveryXml.includes(savedEditMarker) && recoveryXml.includes(unsavedEditMarker), "recovery download must contain all edits");
+
+        await returnBtn.click();
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after legacy error");
+        assertCleanEnvironment(session, "save -> switch -> cancel/recover", { allowZetaOffice: true });
+        summary.legacyTransitionProtection = {
+          savedEditsForwarded: true,
+          cancelReturnsToTrack1: true,
+          unsavedGuardInherited: true,
+          errorRecoveryButtons: true,
+        };
+        console.log("PASS save -> precision switch modified forwarding & cancel/error recovery");
+      } finally {
+        while (heldRoutes.length) {
+          const pendingRoute = heldRoutes.pop();
+          await pendingRoute.abort().catch(() => {});
+        }
+        await session.context.close();
+      }
+    }
+
+    // 7. Sheet unsaved detection: arrow keys clean -> mouse Bold dirty & guard -> save resets -> mouse Add Sheet dirty & guard.
+    {
+      const session = await createSession(browser, server);
       try {
         await startTrack1Flow(session, server, {
           source: "drop",
-          language: "en",
-          fileName: files.pptx.fileName,
-          mimeType: files.pptx.mimeType,
-          buffer: files.pptx.buffer,
+          fileName: files.xlsx.fileName,
+          mimeType: files.xlsx.mimeType,
+          buffer: files.xlsx.buffer,
         });
-        await waitForTrack1Ready(session.page, "/en/tools/office-editor/app/", "en pptx");
-        const src = await session.page.locator('[data-testid="office-track1-frame"]').getAttribute("src");
-        assert.equal(src, "/vendor/pptist/2.0.0/?lang=en");
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "sheet dirty detection");
         const frame = await frameFor(session.page);
-        await frame.locator(".layout-content-right .tabs").waitFor({ timeout: 15_000 });
-        assert.equal(await frame.evaluate(() => document.documentElement.lang), "en", "PPTist iframe language must be en");
-        let hits = await auditCjkDom(frame);
-        assert.deepEqual(hits, [], `PPTist English DOM must not contain Chinese: ${JSON.stringify(hits.slice(0, 10))}`);
-        const tabs = frame.locator(".layout-content-right .tabs .tab");
-        const tabCount = await tabs.count();
-        for (let index = 0; index < tabCount; index += 1) {
-          await tabs.nth(index).click();
-          await session.page.waitForTimeout(150);
-          hits = await auditCjkDom(frame);
-          assert.deepEqual(hits, [], `PPTist English tab ${index} must not contain Chinese: ${JSON.stringify(hits.slice(0, 10))}`);
+
+        // Arrow navigation alone must NOT mark the sheet dirty.
+        await frame.locator(".sheet-host canvas, .sheet-host").first().click({ position: { x: 120, y: 120 } });
+        for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"]) {
+          await session.page.keyboard.press(key);
         }
-        const license = session.page.locator('[data-testid="office-pptist-license"]');
-        assert.ok((await license.textContent()).includes("PPTist (AGPL-3.0)"), "English host AGPL notice missing");
-        // worklazy:set-lang must switch the rendered UI language live.
-        await frame.evaluate(() => {
-          window.postMessage({ type: "worklazy:set-lang", lang: "ko" }, "*");
-        });
-        await session.page.waitForFunction(() => true);
-        await frame.locator("body").evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
-        assert.equal(await frame.evaluate(() => document.documentElement.lang), "ko", "worklazy:set-lang must update document language");
-        assertCleanEnvironment(session, "en pptx");
-        summary.enPptx = { chineseUi: 0, liveLangSwitch: true };
-        console.log("PASS English PPTist UI and set-lang");
+        await session.page.waitForTimeout(300);
+        const afterArrowsLabel = await session.page.locator('[data-testid="office-toolbar-document"]').textContent();
+        assert.ok(!afterArrowsLabel.includes("저장하지 않은 변경 있음"), `arrow keys alone must not mark sheet dirty: ${afterArrowsLabel}`);
+
+        // Mouse-only toolbar Bold click must mark dirty and arm unsaved guard.
+        await frame.locator('[aria-label="굵게"]').first().click();
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+        await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "sheet mouse bold");
+
+        // Save must clear dirty state.
+        const saveDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        await readDownload(await saveDlPromise);
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        // Subsequent mouse-only Add Sheet click after first save must re-trigger dirty state and unsaved guard.
+        await frame.locator('[aria-label="시트 추가"]').first().click();
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+        await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "sheet mouse add-sheet after save");
+
+        assertCleanEnvironment(session, "sheet dirty detection");
+        summary.sheetDirtyDetection = { arrowClean: true, mouseBoldDirty: true, saveResets: true, postSaveMouseAddSheetDirty: true };
+        console.log("PASS sheet dirty detection (arrows clean, mouse Bold/Add Sheet, post-save re-edit)");
       } finally {
         await session.context.close();
       }
     }
 
-    // 6. Mobile legacy formats show honest guide cards without downloading ZetaOffice.
+    // 8. Large 12,500-row CSV & real CP949 Korean CSV with leading zeros.
+    {
+      // 8a. 12,500-row CSV full preservation
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: "large-12500.csv",
+            mimeType: "text/csv",
+            buffer: createLargeCsvBuffer(12500),
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "12500-row csv");
+          const csvNotice = session.page.locator('[data-testid="office-track1-csv-notice"]');
+          await csvNotice.waitFor({ state: "visible", timeout: 15_000 });
+          assert.ok((await csvNotice.textContent()).includes("12,500"), "CSV notice must report 12,500 rows");
+
+          const dlPromise = session.page.waitForEvent("download", { timeout: 45_000 });
+          await session.page.locator('[data-testid="office-save"]').click();
+          const bytes = await readDownload(await dlPromise);
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load(bytes);
+          const ws = wb.worksheets[0];
+          assert.ok(ws, "saved 12,500-row xlsx worksheet missing");
+          assert.equal(ws.rowCount, 12500, `expected all 12,500 CSV rows in saved XLSX, got ${ws.rowCount}`);
+          assert.equal(String(ws.getCell("B12500").text || ws.getCell("B12500").value), "ITEM_12500", "row 12,500 value missing");
+          assertCleanEnvironment(session, "12500-row csv");
+          console.log("PASS 12,500-row CSV preserved without silent truncation");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 8b. Real CP949 Korean CSV with leading-zero identifiers
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: "korean-cp949.csv",
+            mimeType: "text/csv",
+            buffer: createCp949KoreanCsvBuffer(),
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "cp949 csv");
+          const csvNotice = session.page.locator('[data-testid="office-track1-csv-notice"]');
+          await csvNotice.waitFor({ state: "visible", timeout: 15_000 });
+          const noticeText = await csvNotice.textContent();
+          assert.ok(noticeText.includes("CP949"), `CP949 CSV notice must report CP949 encoding: ${noticeText}`);
+          assert.ok(noticeText.includes("앞자리 0"), `CP949 CSV notice must mention leading-zero preservation: ${noticeText}`);
+          assert.ok(noticeText.includes("저장 시 XLSX 형식으로 내려받습니다"), `CP949 CSV notice must mention XLSX output: ${noticeText}`);
+
+          const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.locator('[data-testid="office-save"]').click();
+          const bytes = await readDownload(await dlPromise);
+          const xmlText = await extractZipXmlText(bytes);
+          assert.equal(xmlText.includes("\uFFFD"), false, "CP949 CSV export must contain 0 replacement characters (U+FFFD)");
+
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load(bytes);
+          const ws = wb.worksheets[0];
+          assert.equal(String(ws.getCell("A1").text || ws.getCell("A1").value), "사번");
+          assert.equal(String(ws.getCell("B1").text || ws.getCell("B1").value), "이름");
+          assert.equal(String(ws.getCell("A2").text || ws.getCell("A2").value), "00123", "leading zero in 00123 must be preserved");
+          assert.equal(String(ws.getCell("B2").text || ws.getCell("B2").value), "홍길동");
+          assert.equal(String(ws.getCell("A3").text || ws.getCell("A3").value), "01012345678", "leading zero in 01012345678 must be preserved");
+          assert.equal(String(ws.getCell("B3").text || ws.getCell("B3").value), "김철수");
+          assertCleanEnvironment(session, "cp949 csv");
+          console.log("PASS CP949 Korean CSV encoding & leading-zero preservation");
+        } finally {
+          await session.context.close();
+        }
+      }
+      summary.csvIntegrity = { rows12500: true, cp949Hangul: true, leadingZerosPreserved: true };
+    }
+
+    // 9. Loss pre-warning notice, PPTX chart Korean series name preservation, and PPTX table initial clean state.
+    {
+      // 9a. Rich .xlsx shows loss pre-warning banner with precision-editor switch button
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: "rich-loss-warning.xlsx",
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            buffer: await createLossyXlsxBuffer(),
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "lossy xlsx");
+          const lossNotice = session.page.locator('[data-testid="office-track1-loss-notice"]');
+          await lossNotice.waitFor({ state: "visible", timeout: 15_000 });
+          const lossText = await lossNotice.textContent();
+          for (const expectedItem of ["그림", "메모", "데이터 유효성 검사", "자동 필터", "인쇄 설정", "빠른 편집기에서 저장하면 위 항목이 제외되거나 단순화됩니다"]) {
+            assert.ok(lossText.includes(expectedItem), `loss notice missing "${expectedItem}": ${lossText}`);
+          }
+          assert.ok(await session.page.locator('[data-testid="office-loss-switch-legacy"]').isVisible(), "desktop loss notice must show precision editor switch button");
+          assertCleanEnvironment(session, "lossy xlsx notice");
+          console.log("PASS rich XLSX loss pre-warning banner");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 9b. PPTX with chart series name '매출액' preserves '매출액' on save with zero '系列1'
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: "chart-series-korean.pptx",
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            buffer: await createChartPptxBuffer("매출액"),
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "chart series pptx");
+          await session.page.locator('[data-testid="office-track1-loss-notice"]').waitFor({ state: "visible", timeout: 15_000 });
+
+          const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.locator('[data-testid="office-save"]').click();
+          const bytes = await readDownload(await dlPromise);
+          const allXml = await extractZipXmlText(bytes, { includeNestedOoxml: true });
+          assert.ok(allXml.includes("매출액"), "exported PPTX chart XML must preserve Korean series name '매출액'");
+          assert.equal(allXml.includes("系列1"), false, "exported PPTX chart XML must not overwrite series name with '系列1'");
+          assert.equal(CJK.test(allXml), false, "exported PPTX chart XML must contain 0 Chinese characters");
+          assertCleanEnvironment(session, "chart series pptx");
+          console.log("PASS PPTX chart series name '매출액' preserved (0 '系列1')");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 9c. PPTX with table must NOT become dirty immediately after opening before user edits
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: "table-clean.pptx",
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            buffer: await createTablePptxBuffer(),
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "table clean pptx");
+          await session.page.waitForTimeout(450);
+          const docLabel = await session.page.locator('[data-testid="office-toolbar-document"]').textContent();
+          assert.ok(!docLabel.includes("저장하지 않은 변경 있음"), `table PPTX must not be dirty immediately on open: ${docLabel}`);
+          assert.equal(await session.page.locator('[data-testid="office-track1-loss-notice"]').count(), 0, "table-only PPTX must not show loss notice");
+          assertCleanEnvironment(session, "table clean pptx");
+          console.log("PASS table PPTX remains clean on open");
+        } finally {
+          await session.context.close();
+        }
+      }
+      summary.lossAndPptxIntegrity = { xlsxLossNotice: true, chartSeriesPreserved: true, tableInitialClean: true };
+    }
+
+    // 10. KO/EN UI language consistency, zero 'pro review module', zero Chinese in PPTist chart/formula, and Ctrl+S in docx.
+    {
+      // 10a. /en docx UI must be English (zero Hangul, zero Chinese)
+      {
+        const session = await createSession(browser, server, { locale: "en-US" });
+        try {
+          await startTrack1Flow(session, server, { source: "blank", language: "en", fileName: "docx" });
+          await waitForTrack1Ready(session.page, "/en/tools/office-editor/app/", "en docx");
+          assert.equal(await session.page.locator('[data-testid="office-track1-frame"]').getAttribute("src"), "/vendor/office-fast/1.0.0/docx/?lang=en");
+          const frame = await frameFor(session.page);
+          const uiText = await frame.evaluate(() => {
+            const controls = [...document.querySelectorAll('button, [role="menuitem"], [role="toolbar"] *')];
+            return controls
+              .map((el) => `${el.textContent || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""}`)
+              .join(" ");
+          });
+          for (const enMenu of ["File", "Insert", "Format", "Review"]) {
+            assert.ok(uiText.includes(enMenu), `/en docx must render "${enMenu}" menu in English`);
+          }
+          assert.equal(HANGUL.test(uiText), false, `/en docx toolbar/menu must not contain Korean UI text: ${uiText.match(/[가-힣]+/g)}`);
+          assert.deepEqual(await auditCjkDom(frame), [], "/en docx DOM must contain 0 Chinese characters");
+          assertCleanEnvironment(session, "en docx");
+          console.log("PASS /en docx English UI");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 10b. /en sheet UI must be English (zero Hangul, zero Chinese)
+      {
+        const session = await createSession(browser, server, { locale: "en-US" });
+        try {
+          await startTrack1Flow(session, server, { source: "blank", language: "en", fileName: "xlsx" });
+          await waitForTrack1Ready(session.page, "/en/tools/office-editor/app/", "en sheet");
+          assert.equal(await session.page.locator('[data-testid="office-track1-frame"]').getAttribute("src"), "/vendor/office-fast/1.0.0/sheet/?lang=en");
+          const frame = await frameFor(session.page);
+          await frame.locator('[aria-label="Bold"]').first().waitFor({ state: "visible", timeout: 15_000 });
+          await frame.locator('[aria-label="Add sheet"]').first().waitFor({ state: "visible", timeout: 15_000 });
+          const uiLabels = await frame.evaluate(() =>
+            [...document.querySelectorAll("button, [aria-label], [title]")]
+              .map((el) => `${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""}`)
+              .join(" "),
+          );
+          assert.equal(HANGUL.test(uiLabels), false, `/en sheet UI labels must not contain Korean: ${uiLabels.match(/[가-힣]+/g)}`);
+          assert.deepEqual(await auditCjkDom(frame), [], "/en sheet DOM must contain 0 Chinese characters");
+          assertCleanEnvironment(session, "en sheet");
+          console.log("PASS /en sheet English UI");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 10c. /en pptist UI (including hamburger menu, export dialog, shortcuts drawer) must be English with 0 Hangul and 0 Chinese
+      {
+        const session = await createSession(browser, server, { locale: "en-US" });
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            language: "en",
+            fileName: files.pptx.fileName,
+            mimeType: files.pptx.mimeType,
+            buffer: files.pptx.buffer,
+          });
+          await waitForTrack1Ready(session.page, "/en/tools/office-editor/app/", "en pptx");
+          assert.equal(await session.page.locator('[data-testid="office-track1-frame"]').getAttribute("src"), "/vendor/pptist/2.0.0/?lang=en");
+          const frame = await frameFor(session.page);
+          await frame.locator(".layout-content-right .tabs").waitFor({ timeout: 15_000 });
+          assert.equal(await frame.evaluate(() => document.documentElement.lang), "en", "PPTist iframe language must be en");
+          assert.deepEqual(await auditCjkDom(frame), [], "PPTist English initial DOM must contain 0 Chinese");
+
+          // Check right-hand property tabs
+          const tabs = frame.locator(".layout-content-right .tabs .tab");
+          const tabCount = await tabs.count();
+          for (let index = 0; index < tabCount; index += 1) {
+            await tabs.nth(index).click();
+            await session.page.waitForTimeout(120);
+            assert.deepEqual(await auditCjkDom(frame), [], `PPTist English tab ${index} must not contain Chinese`);
+          }
+
+          // Open hamburger menu and check import/export/menu items
+          await frame.locator(".editor-header .left .menu-item").first().click();
+          await frame.locator(".tippy-box .import-section").first().waitFor({ state: "visible", timeout: 10_000 });
+          const hamburgerText = await frame.locator(".tippy-box").first().innerText();
+          assert.equal(HANGUL.test(hamburgerText), false, `/en PPTist hamburger menu must not contain Korean: ${hamburgerText}`);
+          assert.deepEqual(await auditCjkDom(frame), [], "/en PPTist hamburger menu must not contain Chinese");
+
+          // Open shortcuts drawer from hamburger menu
+          const shortcutMenuItem = frame
+            .locator(".tippy-box .popover-menu-item")
+            .filter({ hasText: /shortcut|hotkey|quick/i })
+            .first();
+          await shortcutMenuItem.click();
+          await frame.locator(".drawer").first().waitFor({ state: "visible", timeout: 10_000 });
+          const drawerText = await frame.locator(".drawer").first().innerText();
+          assert.equal(HANGUL.test(drawerText), false, `/en PPTist shortcuts drawer must not contain Korean: ${drawerText.slice(0, 120)}`);
+          assert.deepEqual(await auditCjkDom(frame), [], "/en PPTist shortcuts drawer must not contain Chinese");
+          await frame.locator(".drawer .close-btn").first().click();
+
+          // Open export dialog
+          await frame.locator(".editor-header .left .menu-item").first().click();
+          await frame.locator(".tippy-box .popover-menu-item").filter({ hasText: /export/i }).first().click();
+          await frame.locator(".export-dialog").first().waitFor({ state: "visible", timeout: 10_000 });
+          const exportText = await frame.locator(".export-dialog").first().innerText();
+          assert.equal(HANGUL.test(exportText), false, `/en PPTist export dialog must not contain Korean: ${exportText.slice(0, 120)}`);
+          assert.deepEqual(await auditCjkDom(frame), [], "/en PPTist export dialog must not contain Chinese");
+          await frame.locator(".modal .mask").first().click({ position: { x: 5, y: 5 }, force: true });
+
+          // Also check AGPL license panel in /en
+          const license = session.page.locator('[data-testid="office-pptist-license"]');
+          assert.ok((await license.textContent()).includes("PPTist (AGPL-3.0)"), "English host AGPL notice missing");
+
+          // worklazy:set-lang must switch live to ko
+          await frame.evaluate(() => {
+            window.postMessage({ type: "worklazy:set-lang", lang: "ko" }, "*");
+          });
+          await frame.locator("body").evaluate(() => new Promise((resolve) => setTimeout(resolve, 120)));
+          assert.equal(await frame.evaluate(() => document.documentElement.lang), "ko", "worklazy:set-lang must update document language");
+
+          assertCleanEnvironment(session, "en pptx full menus");
+          console.log("PASS /en PPTist (hamburger, shortcuts, export, live set-lang)");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 10d. /ko docx Insert & Review Korean menus, 0 'pro review module', and Ctrl+S host download
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, {
+            source: "drop",
+            fileName: files.docx.fileName,
+            mimeType: files.docx.mimeType,
+            buffer: files.docx.buffer,
+          });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "ko docx menus & Ctrl+S");
+          const frame = await frameFor(session.page);
+
+          // Open '삽입' menu and verify Korean items
+          await frame.getByRole("menuitem", { name: "삽입" }).or(frame.locator("button", { hasText: /^삽입$/ })).first().click();
+          await session.page.waitForTimeout(150);
+          const insertHtml = await frame.evaluate(() => document.body.innerText);
+          assert.equal(/Header & Footer|Horizontal Rule|Insert Table/i.test(insertHtml), false, `/ko docx Insert menu must not leave English items: ${insertHtml.slice(0, 200)}`);
+          assert.equal(/pro review module/i.test(await frame.evaluate(() => document.documentElement.outerHTML)), false, "docx Insert DOM must not mention 'pro review module'");
+          await session.page.keyboard.press("Escape");
+
+          // Open '검토' menu and verify Korean items + 0 'pro review module' anywhere in DOM
+          await frame.getByRole("menuitem", { name: "검토" }).or(frame.locator("button", { hasText: /^검토$/ })).first().click();
+          await session.page.waitForTimeout(150);
+          const reviewText = await frame.evaluate(() => document.body.innerText);
+          assert.equal(/Track Changes|Display for Review|Accept All|Reject All/i.test(reviewText), false, `/ko docx Review menu must not leave English items: ${reviewText.slice(0, 200)}`);
+          const fullReviewHtml = await frame.evaluate(() => document.documentElement.outerHTML);
+          assert.equal(/pro review module/i.test(fullReviewHtml), false, "docx Review DOM must contain 0 'pro review module' references");
+          await session.page.keyboard.press("Escape");
+
+          // Type edit in docx and press Ctrl+S inside iframe -> must trigger host download
+          const editable = frame.locator('[contenteditable="true"]').first();
+          await editable.click({ position: { x: 20, y: 20 } });
+          await session.page.keyboard.press("Control+End");
+          await session.page.keyboard.press("Enter");
+          const shortcutMarker = "단축키저장검증_2026";
+          await session.page.keyboard.insertText(shortcutMarker);
+
+          const ctrlSDownloadPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const ctrlSBytes = await readDownload(await ctrlSDownloadPromise);
+          const ctrlSXml = await extractZipXmlText(ctrlSBytes);
+          assert.ok(ctrlSXml.replace(/<[^>]+>/g, "").includes(shortcutMarker), "Ctrl+S inside docx iframe must download edited DOCX");
+
+          assertCleanEnvironment(session, "ko docx menus & Ctrl+S");
+          console.log("PASS /ko docx Korean Insert/Review menus, 0 'pro review module', and Ctrl+S download");
+        } finally {
+          await session.context.close();
+        }
+      }
+
+      // 10e. PPTist formula placeholder Chinese 0건 & newly inserted chart saved PPTX XML Chinese 0건
+      {
+        const session = await createSession(browser, server);
+        try {
+          await startTrack1Flow(session, server, { source: "blank", fileName: "pptx" });
+          await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "pptist chart & formula");
+          const frame = await frameFor(session.page);
+
+          // Formula dialog placeholder check
+          await frame.locator(".add-element-handler .insert-handler-item").filter({ hasText: /수식|Formula/i }).first().click();
+          const latexInput = frame.locator(".latex-editor textarea").first();
+          await latexInput.waitFor({ state: "visible", timeout: 10_000 });
+          const placeholder = (await latexInput.getAttribute("placeholder")) || "";
+          assert.ok(placeholder.length > 0, "LaTeX formula input placeholder must not be empty");
+          assert.equal(CJK.test(placeholder), false, `LaTeX formula placeholder must contain 0 Chinese characters: ${placeholder}`);
+          assert.deepEqual(await auditCjkDom(frame), [], "LaTeX formula dialog DOM must contain 0 Chinese characters");
+          await frame.locator(".modal .mask").first().click({ position: { x: 5, y: 5 }, force: true });
+          await session.page.waitForTimeout(200);
+
+          // Insert chart in PPTist and verify exported PPTX XML (including any embedded workbook) has 0 Chinese characters
+          await frame.locator(".add-element-handler .insert-handler-item").filter({ hasText: /차트|Chart/i }).first().click();
+          const firstChart = frame.locator(".chart-pool .chart-content").first();
+          await firstChart.waitFor({ state: "visible", timeout: 10_000 });
+          await firstChart.click();
+          await session.page.waitForTimeout(250);
+          assert.deepEqual(await auditCjkDom(frame), [], "PPTist canvas after chart insertion must contain 0 Chinese characters");
+
+          const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.locator('[data-testid="office-save"]').click();
+          const chartPptxBytes = await readDownload(await dlPromise);
+          const exportedChartXml = await extractZipXmlText(chartPptxBytes, { includeNestedOoxml: true });
+          assert.equal(CJK.test(exportedChartXml), false, `PPTist inserted chart exported XML must contain 0 Chinese characters: ${(exportedChartXml.match(/[\u4e00-\u9fff]+/g) || []).slice(0, 5)}`);
+
+          assertCleanEnvironment(session, "pptist chart & formula");
+          console.log("PASS PPTist formula placeholder & inserted chart XML contain 0 Chinese characters");
+        } finally {
+          await session.context.close();
+        }
+      }
+      summary.i18nAndShortcuts = {
+        enDocxSheetPptist: true,
+        koDocxMenusAndZeroPro: true,
+        docxCtrlSDownload: true,
+        pptistZeroChineseChartAndFormula: true,
+      };
+    }
+
+    // 11. Mobile legacy formats show honest guide cards without downloading ZetaOffice.
     const mobileCases = [
       { extension: "doc", links: ["/ko/tools/table-extractor", "/ko/tools/pdf-converter/document-to-pdf", "/ko/tools/document-compare"] },
       { extension: "xls", links: ["/ko/tools/excel-merger", "/ko/tools/excel-cleaner", "/ko/tools/document-markdown", "/ko/tools/pdf-converter/document-to-pdf"] },
@@ -638,6 +1365,7 @@ async function runSmoke() {
       const session = await createSession(browser, server, { viewport: { width: 390, height: 844 }, hasTouch: true });
       try {
         await session.page.goto(`${server.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        await session.page.waitForFunction(() => window.crossOriginIsolated === true, null, { timeout: 30_000 });
         await session.page.locator('[data-testid="office-app-landing"]').waitFor({ timeout: 30_000 });
         for (const mobileCase of mobileCases) {
           await session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
@@ -661,7 +1389,6 @@ async function runSmoke() {
           assert.equal(url.hash, "", `mobile ${mobileCase.extension} URL hash must stay empty`);
           await session.page.waitForTimeout(150);
           assertCleanEnvironment(session, `mobile ${mobileCase.extension}`);
-          // Remove the selected file and return to the landing state for the next format.
           await session.page.locator('[data-testid="office-mobile-legacy-file"] button').click();
           await session.page.locator('[data-testid="office-app-landing"]').waitFor({ state: "visible", timeout: 10_000 });
           console.log(`PASS mobile legacy ${mobileCase.extension}`);
@@ -672,13 +1399,12 @@ async function runSmoke() {
       }
     }
 
-    // 7. Desktop legacy format request must be the only path that starts ZetaOffice downloads;
-    // this smoke checks the switch button is present without downloading 264 MB.
     console.log("ALL OFFICE TRACK 1 SMOKE CHECKS PASSED");
     console.log(JSON.stringify(summary, null, 2));
   } finally {
     await browser.close();
     await server.close();
+    await plainServer.close();
   }
 }
 

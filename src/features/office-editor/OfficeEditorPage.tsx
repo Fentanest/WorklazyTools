@@ -59,7 +59,7 @@ export function OfficeEditorPage() {
   }
  };
  return <UtilityPage toolId="office-editor">
-  <PageHeader intro={<ToolIntro toolId="office-editor" guideSlug="officeEditor" />} eyebrow="OFFICE TOOL" title={L("브라우저 오피스 편집기", "Browser Office Editor")} description={L("워드·엑셀·프레젠테이션 문서를 브라우저에서 열고 원본 형식으로 저장하세요. 빠른 편집 형식은 대용량 내려받기 없이 바로 열립니다.", "Open Word, Excel, and presentation documents in your browser and save them in their original formats. Quick-edit formats open immediately without a large download.")}>
+  <PageHeader intro={<ToolIntro toolId="office-editor" guideSlug="officeEditor" />} eyebrow="OFFICE TOOL" title={L("브라우저 오피스 편집기", "Browser Office Editor")} description={L("워드·엑셀·프레젠테이션 문서를 브라우저에서 열어 수정하고 사본으로 저장하세요. 빠른 편집 형식은 대용량 내려받기 없이 바로 열리고, 복합 개체 보존이 필요하면 PC 정밀 편집을 이용할 수 있습니다.", "Open, edit, and save copies of Word, Excel, and presentation documents in your browser. Quick-edit formats open immediately without a large download, and desktop precision editing is available when complex objects must be preserved.")}>
    <PrivacyBanner compact />
   </PageHeader>
 
@@ -71,12 +71,12 @@ export function OfficeEditorPage() {
    <div className="mt-4 grid gap-3 lg:grid-cols-2" data-testid="office-format-grid">
     <Card className="flex flex-col items-start gap-2 rounded-[15px] bg-muted p-[17px] text-primary shadow-none dark:text-primary" data-testid="office-format-fast">
      <div className="flex items-center gap-2"><FileEdit size={20} /><strong className="text-base text-foreground">{L("빠른 편집 (PC·모바일 즉시 열기)", "Quick editing (desktop and mobile)")}</strong></div>
-     <ul className="grid gap-1 text-[13px] text-foreground">
-      <li>{L("워드: .docx", "Word: .docx")}</li>
-      <li>{L("엑셀: .xlsx · .csv", "Excel: .xlsx · .csv")}</li>
-      <li>{L("프레젠테이션: .pptx", "Presentation: .pptx")}</li>
+     <ul className="grid gap-1.5 text-[13px] leading-relaxed text-foreground">
+      <li>{L("워드(.docx): 본문·표·머리글/바닥글·메모·변경 추적 보존", "Word (.docx): preserves body text, tables, headers/footers, comments, and tracked changes")}</li>
+      <li>{L("엑셀(.xlsx · .csv): 값·수식·기본 셀 서식 편집 (그림·메모·유효성 검사·자동 필터·인쇄 설정·차트 보존은 PC 정밀 편집 이용, CSV는 UTF-8·CP949 자동 판별 후 XLSX 저장)", "Excel (.xlsx · .csv): edits values, formulas, and basic cell styles (use desktop precision editing to preserve images, comments, data validation, auto-filters, print setup, and charts; CSV auto-detects UTF-8/CP949 and saves as XLSX)")}</li>
+      <li>{L("프레젠테이션(.pptx): 텍스트·도형·표·이미지·기본 차트 편집 (복합 차트 서식·SmartArt·애니메이션 보존은 PC 정밀 편집 이용)", "Presentation (.pptx): edits text, shapes, tables, images, and basic charts (use desktop precision editing to preserve complex chart formatting, SmartArt, and animations)")}</li>
      </ul>
-     <p className="text-[13px] leading-relaxed text-muted-foreground">{L("별도 대용량 다운로드 없이 바로 열리고 원본 형식으로 저장합니다. CSV는 편집 후 XLSX로 저장됩니다.", "Opens immediately without a separate large download and saves in the original format. CSV is saved as XLSX after editing.")}</p>
+     <p className="text-[13px] leading-relaxed text-muted-foreground">{L("별도 대용량 내려받기 없이 바로 열리며, 제외·단순화될 수 있는 개체가 포함된 파일을 열면 화면 상단에 먼저 안내합니다.", "Opens immediately without a separate large download, and warns at the top of the workspace when a file contains objects that may be omitted or simplified.")}</p>
     </Card>
     <Card className="flex flex-col items-start gap-2 rounded-[15px] bg-muted p-[17px] text-primary shadow-none dark:text-primary" data-testid="office-format-legacy">
      <div className="flex items-center gap-2"><FileSpreadsheet size={20} /><strong className="text-base text-foreground">{L("레거시·정밀 편집 (PC 전용)", "Legacy and precision editing (desktop only)")}</strong></div>
