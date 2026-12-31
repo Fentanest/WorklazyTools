@@ -62,9 +62,10 @@ export function HomeDropzone() {
         try { await openInIsolatedTool(receiverId, item.files, withSiteBasePath(to, import.meta.env.BASE_URL)); return true; }
         catch { setFailed(true); setBusy(false); return false; }
       });
-    } else if (item.receiverId === "office") {
+    } else if (item.receiverId === "office" || item.receiverId === "office-editor") {
       setBusy(true); setFailed(false);
-      try { await openInOfficeEditor(item.files[0], withSiteBasePath(localizedPath(language, item.entryPath), import.meta.env.BASE_URL)); }
+      const appPath = localizedPath(language, item.entryPath);
+      try { await openInOfficeEditor(item.files[0], withSiteBasePath(appPath, import.meta.env.BASE_URL), { navigate, routePath: appPath, source: "home" }); }
       catch { setFailed(true); setBusy(false); }
     } else if (item.receiverId === "photo-editor") {
       setBusy(true); setFailed(false);
@@ -91,7 +92,10 @@ export function HomeDropzone() {
           return <div className="home-drop-group" key={index} data-intake-kind={group.kind}>
             <strong>{t(`home.dropzone.groups.${group.kind}`)} · {group.files.length}</strong>
             {group.kind === "video" && !candidates.length && <p>{t("home.dropzone.video")}</p>}
-            <div className="home-drop-actions">{candidates.map(item => <Button key={item.receiverId} type="button" variant="outline" disabled={busy} data-receiver={item.receiverId} onClick={() => { void open(item); }}>{t(`home.dropzone.receivers.${item.receiverId}`)}</Button>)}
+            <div className="home-drop-actions">{candidates.map(item => {
+              const labelId = item.receiverId === "office-editor" ? "office" : item.receiverId;
+              return <Button key={item.receiverId} type="button" variant="outline" disabled={busy} data-receiver={item.receiverId} onClick={() => { void open(item); }}>{t(`home.dropzone.receivers.${labelId}`)}</Button>;
+            })}
               {!candidates.length && <Link to={localizedPath(language, "/tools")}>{t("home.dropzone.allTools")}</Link>}</div>
             {group.hint && <p>{t(`home.dropzone.hints.${group.hint}`)}</p>}
           </div>;

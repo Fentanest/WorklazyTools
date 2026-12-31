@@ -14,15 +14,20 @@ import { acceptsFile, fileAccepts, isolatedFileAccepts } from "../../src/app/fil
 const file = (extension: string, body = "synthetic") => new File([body], `fixture.${extension}`);
 const receivers = async (files: File[]) => (await intakeFiles(files)).groups[0]?.candidates.map(item => item.receiverId) ?? [];
 test("(a)(b) complete rule rows: candidates belong to receiver table and every file satisfies its accept", async () => {
+  assert.deepEqual([...OFFICE_EXTENSIONS].sort(), [...fileAccepts["office-editor"].extensions].sort());
+  const odpIntake = await intakeFiles([file("odp")]);
+  assert.equal(odpIntake.groups[0].kind, "other");
+  assert.deepEqual(odpIntake.groups[0].candidates, []);
+
   const rows: [File[], string[]][] = [
     [[file("xlsx")], ["excel-cleaner", "office", "document-compressor"]],
-    [[file("xlsm")], ["excel-cleaner"]], [[file("xlsb")], ["excel-cleaner"]],
+    [[file("xlsm")], ["excel-cleaner"]], [[file("xlsb")], ["excel-cleaner", "office"]],
     [[file("xls")], ["excel-cleaner", "office"]], [[file("csv")], ["excel-cleaner", "excel-merger"]],
     [[file("xlsx"),file("xlsm")], ["excel-merger", "excel-cleaner", "excel-lookup"]],
     [[file("docx"),file("csv")], ["document-generator"]],
     [[file("pdf")], ["pdf-organize", "pdf-finish", "pdf-to-image", "pdf-to-document", "document-markdown", "document-compressor"]], [[file("pdf"),file("pdf")], ["pdf-organize", "pdf-finish", "pdf-compare"]],
     [[file("webp")], ["image-edit", "photo-editor", "image-privacy", "image-batch"]], [[file("psd")], ["photo-editor"]], [[file("png"),file("jpg")], ["image-batch", "image-privacy"]],
-    ...[["docx", ["office", "pre-send-check", "table-extractor", "document-compressor"]], ["doc", ["office", "pre-send-check", "table-extractor"]], ["pptx", ["office", "document-compressor"]], ...["odt","ppt","odp","ods"].map(ext => [ext, ["office"]])].map(([ext, expected]) => [[file(ext as string)], expected as string[]] as [File[], string[]]),
+    ...[["docx", ["office", "pre-send-check", "table-extractor", "document-compressor"]], ["doc", ["office", "pre-send-check", "table-extractor"]], ["pptx", ["office", "document-compressor"]], ...["odt","rtf","ppt","potx","ppsx","ods"].map(ext => [ext, ["office"]])].map(([ext, expected]) => [[file(ext as string)], expected as string[]] as [File[], string[]]),
   ];
   for (const [files, expected] of rows) {
     const result = await intakeFiles(files); assert.deepEqual(result.groups[0].candidates.filter(item => !(item.receiverId in isolatedFileAccepts)).map(item => item.receiverId), expected);

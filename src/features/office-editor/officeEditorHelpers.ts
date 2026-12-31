@@ -20,22 +20,39 @@ export type OfficeErrorKind =
   | "pdf-failed"
   | "unknown";
 
-export const OFFICE_ACCEPT = ".docx,.doc,.odt,.xlsx,.csv,.xls,.ods,.pptx,.ppt,.odp";
+export const OFFICE_ACCEPT = ".docx,.doc,.odt,.rtf,.xlsx,.csv,.xls,.xlsb,.ods,.pptx,.ppt,.potx,.ppsx";
 export const OFFICE_EXTENSIONS = new Set([
   "docx",
   "doc",
   "odt",
+  "rtf",
   "xlsx",
   "csv",
   "xls",
+  "xlsb",
   "ods",
   "pptx",
   "ppt",
-  "odp",
+  "potx",
+  "ppsx",
 ]);
 
 export function isSupportedOfficeFile(file: File) {
   return OFFICE_EXTENSIONS.has(file.name.split(".").pop()?.toLowerCase() ?? "");
+}
+
+export function unsupportedOdpMessage(language: "ko" | "en"): string {
+  return language === "en"
+    ? ".odp (OpenDocument Presentation) files are not supported. Convert the file to PPTX or PPT first."
+    : ".odp(OpenDocument 프레젠테이션) 형식은 지원하지 않습니다. PPTX 또는 PPT 형식으로 변환한 뒤 열어 주세요.";
+}
+
+export function unsupportedOfficeFileMessage(file: File | undefined, language: "ko" | "en"): string {
+  const ext = file?.name?.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "odp") return unsupportedOdpMessage(language);
+  return language === "en"
+    ? "Choose one DOCX, DOC, ODT, RTF, XLSX, CSV, XLS, XLSB, ODS, PPTX, PPT, POTX or PPSX file."
+    : "DOCX, DOC, ODT, RTF, XLSX, CSV, XLS, XLSB, ODS, PPTX, PPT, POTX 또는 PPSX 파일 한 개를 선택해 주세요.";
 }
 
 export function formatOfficeBytes(bytes: number) {
@@ -66,6 +83,6 @@ export function classifyOfficeError(reason: unknown): OfficeErrorKind {
   if (code === "office-operation-timeout") return "office-operation-timeout";
   if (code === "save-failed") return "save-failed";
   if (code === "office-save-verification-failed") return "office-save-verification-failed";
-  if (["convert-failed", "unsupported-office-format", "office-convert-verification-failed"].includes(code)) return "pdf-failed";
+  if (["convert-failed", "unsupported-office-format", "office-convert-verification-failed", "pdf-failed"].includes(code)) return "pdf-failed";
   return "unknown";
 }

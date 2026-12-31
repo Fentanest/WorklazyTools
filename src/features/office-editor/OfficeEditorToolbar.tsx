@@ -1,4 +1,5 @@
-import { FileDown, FileText, FileUp, MonitorUp, Save } from "lucide-react";
+import { ArrowLeftRight, FileDown, FileText, FileUp, MonitorUp, Save } from "lucide-react";
+import type { RefObject } from "react";
 import { Link } from "react-router-dom";
 
 import { FileInput } from "../../components/FileDropProvider";
@@ -9,19 +10,23 @@ import { OFFICE_ACCEPT, type EditorState } from "./officeEditorHelpers.ts";
 
 interface OfficeEditorToolbarProps {
   landingPath: string;
+  escapeTargetRef?: RefObject<HTMLAnchorElement | null>;
   file: File | undefined;
   state: EditorState;
   operationMessage: string;
   dropDisabled: boolean;
   focusMode: boolean;
   exportingPdf: boolean;
-  runtimeTainted: boolean;
-  hasRuntime: boolean;
-  mode: "landing" | "track1" | "legacy" | "mobile-legacy";
+  mode: "landing" | "track1" | "craft" | "mobile-legacy";
   track1Dirty: boolean;
-  legacyDirty?: boolean;
-  showSwitchLegacy: boolean;
-  onSwitchLegacy: () => void;
+  craftDirty?: boolean;
+  craftBetaEnglishMenu?: boolean;
+  showSwitchToCraft: boolean;
+  switchToCraftLabel: string;
+  onSwitchToCraft: () => void;
+  showSwitchToTrack1: boolean;
+  onSwitchToTrack1: () => void;
+  showCancelLoading: boolean;
   onChooseFile: (file: File) => void;
   onRetry: () => void;
   onSave: () => void;
@@ -31,19 +36,23 @@ interface OfficeEditorToolbarProps {
 
 export function OfficeEditorToolbar({
   landingPath,
+  escapeTargetRef,
   file,
   state,
   operationMessage,
   dropDisabled,
   focusMode,
   exportingPdf,
-  runtimeTainted,
-  hasRuntime,
   mode,
   track1Dirty,
-  legacyDirty = false,
-  showSwitchLegacy,
-  onSwitchLegacy,
+  craftDirty = false,
+  craftBetaEnglishMenu = false,
+  showSwitchToCraft,
+  switchToCraftLabel,
+  onSwitchToCraft,
+  showSwitchToTrack1,
+  onSwitchToTrack1,
+  showCancelLoading,
   onChooseFile,
   onRetry,
   onSave,
@@ -53,7 +62,11 @@ export function OfficeEditorToolbar({
   const language = useAppLanguage();
   const L = (ko: string, en: string) => (language === "en" ? en : ko);
   const isTrack1 = mode === "track1";
-  const isLegacy = mode === "legacy";
+  const isCraft = mode === "craft";
+  const betaSuffix = isCraft && craftBetaEnglishMenu && language === "ko"
+    ? " · (베타 · 영문 메뉴 · 한글 본문 지원)"
+    : "";
+
   return (
     <div
       className={cn(
@@ -64,7 +77,7 @@ export function OfficeEditorToolbar({
       data-testid="office-app-toolbar"
     >
       <Button
-        render={<Link to={`${landingPath}?guide=1`} />}
+        render={<Link ref={escapeTargetRef} to={`${landingPath}?guide=1`} data-testid="office-escape-target" />}
         className="min-h-10 rounded-xl font-bold"
         variant="secondary"
       >
@@ -72,7 +85,7 @@ export function OfficeEditorToolbar({
       </Button>
       {file && (
         <span
-          className="flex min-w-0 flex-1 items-center gap-2 text-primary max-[620px]:col-span-full max-[620px]:justify-start "
+          className="flex min-w-0 flex-1 items-center gap-2 text-primary max-[620px]:col-span-full max-[620px]:justify-start"
           data-testid="office-toolbar-document"
         >
           <FileText className="shrink-0" size={17} />
@@ -80,15 +93,15 @@ export function OfficeEditorToolbar({
             <strong className="max-w-[420px] overflow-hidden text-ellipsis whitespace-nowrap text-sm text-foreground">
               {file.name}
             </strong>
-            <small className="max-w-[520px] overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">
+            <small className="max-w-[560px] overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground">
               {state === "editing"
                 ? isTrack1
                   ? track1Dirty
                     ? L("빠른 편집 중 · 저장하지 않은 변경 있음", "Quick editing · unsaved changes")
                     : L("빠른 편집 중", "Quick editing")
-                  : legacyDirty
-                    ? L("브라우저에서 편집 중 · 저장하지 않은 변경 있음", "Editing in this browser · unsaved changes")
-                    : L("브라우저에서 편집 중", "Editing in this browser")
+                  : craftDirty
+                    ? `${L("PC 고급 편집 중 · 저장하지 않은 변경 있음", "Desktop advanced editing · unsaved changes")}${betaSuffix}`
+                    : `${L("PC 고급 편집 중", "Desktop advanced editing")}${betaSuffix}`
                 : operationMessage}
             </small>
           </span>
@@ -104,7 +117,8 @@ export function OfficeEditorToolbar({
         {file
           ? L("다른 파일 열기", "Open another file")
           : L("파일 선택 / 다른 파일 열기", "Choose / open another file")}
-        <FileInput dropEnabled={state === "editing" || state === "saving"}
+        <FileInput
+          dropEnabled={state === "editing" || state === "saving"}
           className="sr-only"
           data-testid="office-file-picker"
           type="file"
@@ -123,9 +137,7 @@ export function OfficeEditorToolbar({
           disabled={dropDisabled}
           onClick={onRetry}
         >
-          {runtimeTainted && !hasRuntime
-            ? L("페이지 새로고침", "Reload Page")
-            : L("다시 시도", "Try again")}
+          {L("다시 시도", "Try again")}
         </Button>
       ) : null}
       <Button
@@ -137,7 +149,7 @@ export function OfficeEditorToolbar({
       >
         <Save size={15} /> {L("저장 및 다운로드", "Save and download")}
       </Button>
-      {isLegacy && (
+      {isCraft && (
         <Button
           className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
           variant="secondary"
@@ -149,16 +161,28 @@ export function OfficeEditorToolbar({
           <FileDown size={15} /> {L("PDF로 내보내기", "Export as PDF")}
         </Button>
       )}
-      {showSwitchLegacy && (
+      {showSwitchToCraft && (
         <Button
           className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
           variant="secondary"
           data-testid="office-switch-legacy"
           type="button"
           disabled={state !== "editing"}
-          onClick={() => void onSwitchLegacy()}
+          onClick={() => void onSwitchToCraft()}
         >
-          <MonitorUp size={15} /> {L("기존 정밀 편집으로 열기", "Open in legacy precision editor")}
+          <MonitorUp size={15} /> {switchToCraftLabel}
+        </Button>
+      )}
+      {showSwitchToTrack1 && (
+        <Button
+          className="min-h-10 rounded-xl font-bold focus-visible:ring-3 focus-visible:ring-ring/40"
+          variant="secondary"
+          data-testid="office-switch-track1"
+          type="button"
+          disabled={state !== "editing" || exportingPdf}
+          onClick={() => void onSwitchToTrack1()}
+        >
+          <ArrowLeftRight size={15} /> {L("빠른 편집으로 전환", "Switch to quick editor")}
         </Button>
       )}
       {mode === "mobile-legacy" && (
@@ -166,7 +190,7 @@ export function OfficeEditorToolbar({
           {L("모바일 안내", "Mobile guidance")}
         </span>
       )}
-      {state === "downloading" && (
+      {showCancelLoading && (
         <Button
           className="min-h-10 rounded-xl font-bold"
           data-testid="office-cancel-download"
