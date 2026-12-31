@@ -2616,8 +2616,40 @@ function App() {
         }
         return;
       }
+      if (message.type === "worklazy:flush-state") {
+        if (typeof document !== "undefined") {
+          const active = document.activeElement;
+          if (
+            active instanceof HTMLElement &&
+            active !== document.body &&
+            (active.matches('input, textarea, select, [contenteditable="true"]') || active.isContentEditable)
+          ) {
+            const target = active.matches('input, textarea, select, [contenteditable="true"]')
+              ? active
+              : active.closest('[contenteditable="true"]') ?? active;
+            target.blur();
+            await Promise.resolve();
+          }
+        }
+        respond({ type: "worklazy:state-flushed", requestId: message.requestId, ok: true, dirty: dirtyRef.current });
+        return;
+      }
       if (message.type === "worklazy:export-request") {
         try {
+          if (typeof document !== "undefined") {
+            const active = document.activeElement;
+            if (
+              active instanceof HTMLElement &&
+              active !== document.body &&
+              (active.matches('input, textarea, select, [contenteditable="true"]') || active.isContentEditable)
+            ) {
+              const target = active.matches('input, textarea, select, [contenteditable="true"]')
+                ? active
+                : active.closest('[contenteditable="true"]') ?? active;
+              target.blur();
+              await Promise.resolve();
+            }
+          }
           const saved = editorRef.current?.save ? await editorRef.current.save() : null;
           if (!(saved instanceof ArrayBuffer)) {
             throw new Error(languageRef.current === "en" ? "The editor is not ready." : "편집기가 준비되지 않았습니다.");
@@ -2983,6 +3015,7 @@ export function workbookFromCsv(bytesOrText, name, lang = "ko", ModelCtor = Mode
     model.resumeEvaluation?.();
     model.evaluate?.();
   }
+  model.flushSendQueue?.();
 
   return {
     model,
@@ -2995,358 +3028,95 @@ export function workbookFromCsv(bytesOrText, name, lang = "ko", ModelCtor = Mode
   };
 }
 
-const SHA256_K = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-]);
+const modelRevisionMap = new WeakMap();
 
-function sha256Hex(bytes) {
-  const len = bytes.byteLength;
-  const bitLenHi = Math.floor((len * 8) / 0x100000000);
-  const bitLenLo = (len * 8) >>> 0;
-  const paddedLen = ((len + 9 + 63) >> 6) << 6;
-  const buf = new Uint8Array(paddedLen);
-  buf.set(bytes);
-  buf[len] = 0x80;
-  const view = new DataView(buf.buffer);
-  view.setUint32(paddedLen - 8, bitLenHi, false);
-  view.setUint32(paddedLen - 4, bitLenLo, false);
+// IronCalc WASM flushSendQueue() bitcode-encodes an empty Vec as Uint8Array([0]).
+function readQueuedDiffCount(delta) {
+  if (!delta || delta.byteLength <= 1) return 0;
+  return delta[0] > 0 && delta[0] < 255 ? delta[0] : 1;
+}
 
-  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
-  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
-  const w = new Uint32Array(64);
-
-  for (let offset = 0; offset < paddedLen; offset += 64) {
-    for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(offset + i * 4, false);
-    for (let i = 16; i < 64; i += 1) {
-      const x = w[i - 15];
-      const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
-      const y = w[i - 2];
-      const s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+function syncModelQueue(activeModel) {
+  if (!activeModel) return false;
+  const state = modelRevisionMap.get(activeModel);
+  if (!state) return false;
+  const count = readQueuedDiffCount(activeModel.flushSendQueue?.());
+  if (count > 0) {
+    if (state.rev < state.savedRev) {
+      state.diverged = true;
     }
-    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
-    for (let i = 0; i < 64; i += 1) {
-      const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
-      const ch = (e & f) ^ (~e & g);
-      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
-      const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (S0 + maj) >>> 0;
-      h = g; g = f; f = e; e = (d + temp1) >>> 0;
-      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
-    }
-    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
-    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    state.rev += count;
+    return true;
   }
-
-  return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, "0")).join("");
+  return false;
 }
 
-function fastBytesKey(bytes) {
-  let h1 = 0x811c9dc5;
-  let h2 = 0x811c9dc5;
-  for (let i = 0; i < bytes.length; i += 1) {
-    const b = bytes[i];
-    h1 ^= b;
-    h1 = Math.imul(h1, 0x01000193) >>> 0;
-    h2 ^= (b + (i & 0xff)) & 0xff;
-    h2 = Math.imul(h2, 0x01000193) >>> 0;
-  }
-  return \`\${bytes.length}:\${h1.toString(16).padStart(8, "0")}\${h2.toString(16).padStart(8, "0")}\`;
+function isModelDirty(activeModel) {
+  if (!activeModel) return false;
+  const state = modelRevisionMap.get(activeModel);
+  if (!state) return false;
+  return state.diverged || state.rev !== state.savedRev;
 }
 
-async function inflateRawBytes(compressed) {
-  const ds = new DecompressionStream("deflate-raw");
-  const writer = ds.writable.getWriter();
-  writer.write(compressed);
-  writer.close();
-  const chunks = [];
-  const reader = ds.readable.getReader();
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    total += value.byteLength;
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
-}
+function attachModelRevisionTracker(targetModel, onRevisionChanged) {
+  if (!targetModel) return targetModel;
+  if (modelRevisionMap.has(targetModel)) return targetModel;
+  targetModel.flushSendQueue?.();
+  const state = { rev: 0, savedRev: 0, diverged: false };
+  modelRevisionMap.set(targetModel, state);
 
-async function readXlsxXmlEntries(zipBytes) {
-  const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
-  let eocd = -1;
-  for (let i = zipBytes.byteLength - 22; i >= Math.max(0, zipBytes.byteLength - 65558); i -= 1) {
-    if (view.getUint32(i, true) === 0x06054b50) {
-      eocd = i;
-      break;
-    }
-  }
-  if (eocd === -1) throw new Error("Invalid XLSX zip");
-  const entryCount = view.getUint16(eocd + 10, true);
-  let cdOffset = view.getUint32(eocd + 16, true);
-  const utf8 = new TextDecoder("utf-8");
-  const entries = new Map();
-  for (let idx = 0; idx < entryCount; idx += 1) {
-    if (view.getUint32(cdOffset, true) !== 0x02014b50) throw new Error("Invalid central directory");
-    const method = view.getUint16(cdOffset + 10, true);
-    const compSize = view.getUint32(cdOffset + 20, true);
-    const nameLen = view.getUint16(cdOffset + 28, true);
-    const extraLen = view.getUint16(cdOffset + 30, true);
-    const commentLen = view.getUint16(cdOffset + 32, true);
-    const localOffset = view.getUint32(cdOffset + 42, true);
-    const name = utf8.decode(zipBytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
-    cdOffset += 46 + nameLen + extraLen + commentLen;
-    if (name.endsWith("/") || name.startsWith("docProps/") || name === "[Content_Types].xml") continue;
-    const localNameLen = view.getUint16(localOffset + 26, true);
-    const localExtraLen = view.getUint16(localOffset + 28, true);
-    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
-    const slice = zipBytes.subarray(dataStart, dataStart + compSize);
-    const raw = method === 0 ? slice : method === 8 ? await inflateRawBytes(slice) : null;
-    if (raw) entries.set(name, utf8.decode(raw));
-  }
-  return entries;
-}
-
-function parseXmlAttributes(attrText) {
-  const attrs = {};
-  const re = /([A-Za-z0-9_:-]+)="([^"]*)"/g;
-  for (const match of attrText.matchAll(re)) attrs[match[1]] = match[2];
-  return attrs;
-}
-
-function extractXmlElements(xml, tagName) {
-  if (!xml) return [];
-  const list = [];
-  const tokenRe = new RegExp(\`<(\\\\/)?\${tagName}(?=[\\\\s/>])([^>]*?)(\\\\/)?>\`, "g");
-  let depth = 0;
-  let startIdx = -1;
-  let startAttrs = "";
-  for (const match of xml.matchAll(tokenRe)) {
-    const isClose = Boolean(match[1]);
-    const isSelf = Boolean(match[3]);
-    if (!isClose && isSelf && depth === 0) {
-      list.push({ attrs: parseXmlAttributes(match[2]), inner: "" });
-    } else if (!isClose) {
-      if (depth === 0) {
-        startIdx = match.index + match[0].length;
-        startAttrs = match[2];
+  const origUndo = targetModel.undo;
+  if (typeof origUndo === "function") {
+    targetModel.undo = function wrappedUndo(...args) {
+      syncModelQueue(targetModel);
+      const result = origUndo.apply(this, args);
+      const count = readQueuedDiffCount(targetModel.flushSendQueue?.());
+      if (count > 0) {
+        state.rev -= count;
+        onRevisionChanged?.(targetModel);
       }
-      depth += 1;
-    } else {
-      depth -= 1;
-      if (depth === 0 && startIdx !== -1) {
-        list.push({ attrs: parseXmlAttributes(startAttrs), inner: xml.slice(startIdx, match.index) });
-        startIdx = -1;
-      }
-    }
+      return result;
+    };
   }
-  return list;
+
+  const origRedo = targetModel.redo;
+  if (typeof origRedo === "function") {
+    targetModel.redo = function wrappedRedo(...args) {
+      syncModelQueue(targetModel);
+      const result = origRedo.apply(this, args);
+      const count = readQueuedDiffCount(targetModel.flushSendQueue?.());
+      if (count > 0) {
+        state.rev += count;
+        onRevisionChanged?.(targetModel);
+      }
+      return result;
+    };
+  }
+
+  return targetModel;
 }
 
-function extractFirstXmlInner(xml, tagName) {
-  const found = extractXmlElements(xml, tagName)[0];
-  return found ? found.inner : "";
-}
-
-function parseSharedStringsTable(xml) {
-  if (!xml) return [];
-  return extractXmlElements(xml, "si").map((si) =>
-    [...si.inner.matchAll(/<t(?:\\s[^>]*)?>([\\s\\S]*?)<\\/t>/g)].map((m) => m[1]).join(""),
+function readActiveEditorTextarea() {
+  if (typeof document === "undefined") return null;
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLTextAreaElement &&
+    active.matches(".sheet-host .ic-editor-container textarea")
+  ) {
+    return active;
+  }
+  const openEditors = document.querySelectorAll(
+    ".sheet-host .ic-editor-container:not(.ic-editor-container--hidden) textarea",
   );
-}
-
-function parseStylesTable(xml) {
-  if (!xml) return { defaultXf: "", resolveXf: () => "", resolveDxf: () => "", cellStyles: "" };
-  const numFmts = new Map();
-  for (const nf of extractXmlElements(extractFirstXmlInner(xml, "numFmts"), "numFmt")) {
-    numFmts.set(nf.attrs.numFmtId, nf.attrs.formatCode ?? "");
-  }
-  const fonts = extractXmlElements(extractFirstXmlInner(xml, "fonts"), "font").map((e) => e.inner.trim());
-  const fills = extractXmlElements(extractFirstXmlInner(xml, "fills"), "fill").map((e) => e.inner.trim());
-  const borders = extractXmlElements(extractFirstXmlInner(xml, "borders"), "border").map((e) => e.inner.trim());
-  const dxfs = extractXmlElements(extractFirstXmlInner(xml, "dxfs"), "dxf").map((e) => e.inner.trim());
-  const xfs = extractXmlElements(extractFirstXmlInner(xml, "cellXfs"), "xf").map((xf) => {
-    const nfId = xf.attrs.numFmtId ?? "0";
-    const nf = numFmts.has(nfId) ? \`fmt:\${numFmts.get(nfId)}\` : \`nf:\${nfId}\`;
-    const font = fonts[Number(xf.attrs.fontId ?? 0)] ?? "";
-    const fill = fills[Number(xf.attrs.fillId ?? 0)] ?? "";
-    const border = borders[Number(xf.attrs.borderId ?? 0)] ?? "";
-    const quotePrefix = xf.attrs.quotePrefix === "1" || xf.attrs.quotePrefix === "true" ? "qp:1" : "";
-    return \`\${nf}|f:\${font}|fl:\${fill}|b:\${border}|\${quotePrefix}|a:\${xf.inner.trim()}\`;
-  });
-  const defaultXf = xfs[0] ?? "";
-  return {
-    defaultXf,
-    resolveXf: (idx) => xfs[Number(idx ?? 0)] ?? defaultXf,
-    resolveDxf: (idx) => dxfs[Number(idx ?? 0)] ?? "",
-    cellStyles: extractFirstXmlInner(xml, "cellStyles").trim(),
-  };
-}
-
-function canonicalizeWorksheet(xml, relsXml, sharedStrings, styles) {
-  const relMap = new Map();
-  if (relsXml) {
-    for (const r of extractXmlElements(relsXml, "Relationship")) {
-      relMap.set(r.attrs.Id, \`\${r.attrs.Type}|\${r.attrs.Target}|\${r.attrs.TargetMode ?? ""}\`);
+  for (const candidate of openEditors) {
+    if (
+      candidate instanceof HTMLTextAreaElement &&
+      !candidate.closest(".ic-formula-bar-editor-wrapper")
+    ) {
+      return candidate;
     }
   }
-  const fmtPr = extractXmlElements(xml, "sheetFormatPr")[0]?.attrs ?? {};
-  const defaultColWidth = Number(fmtPr.defaultColWidth ?? 10);
-  const defaultRowHeight = Number(fmtPr.defaultRowHeight ?? 16);
-
-  const views = extractXmlElements(extractFirstXmlInner(xml, "sheetViews"), "sheetView").map((sv) => {
-    const showGrid = sv.attrs.showGridLines === "0" || sv.attrs.showGridLines === "false" ? "grid:0" : "grid:1";
-    const panes = extractXmlElements(sv.inner, "pane").map((p) =>
-      \`pane:\${p.attrs.xSplit ?? 0},\${p.attrs.ySplit ?? 0},\${p.attrs.state ?? ""}\`,
-    ).join(";");
-    return \`\${showGrid}|\${panes}\`;
-  }).join("||");
-
-  const colMap = new Map();
-  for (const col of extractXmlElements(extractFirstXmlInner(xml, "cols"), "col")) {
-    const min = Number(col.attrs.min ?? 0);
-    const max = Number(col.attrs.max ?? min);
-    const hidden = col.attrs.hidden === "1" || col.attrs.hidden === "true";
-    const widthNum = col.attrs.width !== undefined ? Number(col.attrs.width) : defaultColWidth;
-    const effectiveWidth = Math.abs(widthNum - defaultColWidth) > 1e-6 ? widthNum : defaultColWidth;
-    const xf = styles.resolveXf(col.attrs.style ?? 0);
-    if (!hidden && effectiveWidth === defaultColWidth && xf === styles.defaultXf) continue;
-    for (let c = min; c <= max; c += 1) {
-      colMap.set(c, \`w:\${effectiveWidth}|h:\${hidden ? 1 : 0}|s:\${xf}\`);
-    }
-  }
-  const colsNorm = [...colMap.entries()].sort((a, b) => a[0] - b[0]).map(([c, v]) => \`\${c}=\${v}\`).join(";");
-
-  const rowsNorm = [];
-  for (const row of extractXmlElements(extractFirstXmlInner(xml, "sheetData"), "row")) {
-    const rNum = row.attrs.r ?? "";
-    const hidden = row.attrs.hidden === "1" || row.attrs.hidden === "true";
-    const htNum = row.attrs.ht !== undefined ? Number(row.attrs.ht) : defaultRowHeight;
-    const nonDefaultHt = Math.abs(htNum - defaultRowHeight) > 1e-6;
-    const rowXf = (row.attrs.customFormat === "1" || row.attrs.customFormat === "true")
-      ? styles.resolveXf(row.attrs.s ?? 0)
-      : styles.defaultXf;
-
-    const cellsNorm = [];
-    for (const cell of extractXmlElements(row.inner, "c")) {
-      const ref = cell.attrs.r ?? "";
-      const t = cell.attrs.t ?? "";
-      const cellXf = styles.resolveXf(cell.attrs.s ?? 0);
-      const fMatch = cell.inner.match(/<f(?:\\s([^>]*))?>([\\s\\S]*?)<\\/f>/);
-      const vMatch = cell.inner.match(/<v(?:\\s[^>]*)?>([\\s\\S]*?)<\\/v>/);
-      const isMatch = cell.inner.match(/<is(?:\\s[^>]*)?>([\\s\\S]*?)<\\/is>/);
-      const formula = fMatch ? \`\${fMatch[1] ?? ""}:\${fMatch[2]}\` : "";
-      let val = "";
-      if (t === "s" && vMatch) {
-        val = \`str:\${sharedStrings[Number(vMatch[1])] ?? ""}\`;
-      } else if (t === "inlineStr" && isMatch) {
-        const inlineText = [...isMatch[1].matchAll(/<t(?:\\s[^>]*)?>([\\s\\S]*?)<\\/t>/g)].map((m) => m[1]).join("");
-        val = \`str:\${inlineText}\`;
-      } else if (vMatch) {
-        val = \`\${t || "n"}:\${vMatch[1]}\`;
-      }
-      if (!formula && !val && cellXf === styles.defaultXf) continue;
-      cellsNorm.push(\`\${ref}[f=\${formula}|v=\${val}|s=\${cellXf}]\`);
-    }
-
-    if (!hidden && !nonDefaultHt && rowXf === styles.defaultXf && cellsNorm.length === 0) continue;
-    rowsNorm.push(\`r\${rNum}(h=\${hidden ? 1 : 0},ht=\${nonDefaultHt ? htNum : "d"},s=\${rowXf === styles.defaultXf ? "d" : rowXf}){\${cellsNorm.join(",")}}\`);
-  }
-
-  const merges = extractXmlElements(extractFirstXmlInner(xml, "mergeCells"), "mergeCell")
-    .map((m) => m.attrs.ref ?? "").sort().join(",");
-  const links = extractXmlElements(extractFirstXmlInner(xml, "hyperlinks"), "hyperlink")
-    .map((h) => \`\${h.attrs.ref ?? ""}|\${h.attrs.location ?? ""}|\${h.attrs.display ?? ""}|\${relMap.get(h.attrs["r:id"] ?? "") ?? ""}\`)
-    .sort().join(";");
-  const cfs = extractXmlElements(xml, "conditionalFormatting").map((cf) => {
-    const sqref = cf.attrs.sqref ?? "";
-    const rules = extractXmlElements(cf.inner, "cfRule").map((rule) => {
-      const dxf = rule.attrs.dxfId !== undefined ? styles.resolveDxf(rule.attrs.dxfId) : "";
-      const attrsClean = Object.entries(rule.attrs)
-        .filter(([k]) => k !== "dxfId")
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([k, v]) => \`\${k}=\${v}\`)
-        .join(",");
-      return \`\${attrsClean}|dxf:\${dxf}|\${rule.inner.trim()}\`;
-    }).join("||");
-    return \`\${sqref}=>[\${rules}]\`;
-  }).join(";;");
-  const pageSetup = extractXmlElements(xml, "pageSetup").map((p) =>
-    Object.entries(p.attrs).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => \`\${k}=\${v}\`).join(","),
-  ).join(";");
-  const pageMargins = extractXmlElements(xml, "pageMargins").map((p) =>
-    Object.entries(p.attrs).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => \`\${k}=\${v}\`).join(","),
-  ).join(";");
-
-  return \`V(\${views})|C(\${colsNorm})|R(\${rowsNorm.join(";")})|M(\${merges})|L(\${links})|CF(\${cfs})|PS(\${pageSetup})|PM(\${pageMargins})\`;
-}
-
-const signatureMemo = new WeakMap();
-
-export async function computeWorkbookContentSignature(model) {
-  if (!model) return "";
-  const rawBytes = model.toBytes();
-  const rawKey = fastBytesKey(rawBytes);
-  let perModel = signatureMemo.get(model);
-  if (!perModel) {
-    perModel = new Map();
-    signatureMemo.set(model, perModel);
-  }
-  const cached = perModel.get(rawKey);
-  if (cached !== undefined) return cached;
-
-  const entries = await readXlsxXmlEntries(model.toXlsx());
-  const wbXml = entries.get("xl/workbook.xml") ?? "";
-  const wbRelsXml = entries.get("xl/_rels/workbook.xml.rels") ?? "";
-  const wbRels = new Map();
-  for (const r of extractXmlElements(wbRelsXml, "Relationship")) {
-    const target = (r.attrs.Target ?? "").replace(/^\\/+/, "");
-    wbRels.set(r.attrs.Id, target.startsWith("xl/") ? target : \`xl/\${target}\`);
-  }
-  const sharedStrings = parseSharedStringsTable(entries.get("xl/sharedStrings.xml"));
-  const styles = parseStylesTable(entries.get("xl/styles.xml"));
-  const themes = [...entries.entries()]
-    .filter(([k]) => k.startsWith("xl/theme/"))
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => \`\${k}:\${v.trim()}\`)
-    .join("||");
-  const definedNames = extractXmlElements(extractFirstXmlInner(wbXml, "definedNames"), "definedName")
-    .map((d) => \`\${d.attrs.name ?? ""}|\${d.attrs.localSheetId ?? ""}|\${d.attrs.hidden ?? ""}|\${d.inner.trim()}\`)
-    .join(";;");
-
-  const sheetsOut = [];
-  for (const s of extractXmlElements(extractFirstXmlInner(wbXml, "sheets"), "sheet")) {
-    const relId = s.attrs["r:id"] ?? "";
-    const sheetPath = wbRels.get(relId) ?? "";
-    const sheetXml = entries.get(sheetPath) ?? "";
-    const sheetFile = sheetPath.split("/").pop() ?? "";
-    const sheetRelsPath = \`\${sheetPath.slice(0, sheetPath.length - sheetFile.length)}_rels/\${sheetFile}.rels\`;
-    const sheetRelsXml = entries.get(sheetRelsPath) ?? "";
-    const norm = canonicalizeWorksheet(sheetXml, sheetRelsXml, sharedStrings, styles);
-    sheetsOut.push(\`S(\${s.attrs.name ?? ""}|state:\${s.attrs.state ?? "visible"}){\${norm}}\`);
-  }
-
-  const canonical = \`TH(\${themes})|CS(\${styles.cellStyles})|DN(\${definedNames})|SH[\${sheetsOut.join("||")}]\`;
-  const digest = sha256Hex(new TextEncoder().encode(canonical));
-  if (perModel.size >= 32) {
-    const oldest = perModel.keys().next().value;
-    perModel.delete(oldest);
-  }
-  perModel.set(rawKey, digest);
-  return digest;
+  return null;
 }
 
 function App() {
@@ -3358,8 +3128,7 @@ function App() {
   const fileNameRef = useRef(defaultSheetFileName(initialLang));
   const hasExplicitFileRef = useRef(false);
   const dirtyRef = useRef(false);
-  const baselineSignatureRef = useRef("");
-  const signatureSeqRef = useRef(0);
+  const uncommittedInputDirtyRef = useRef(false);
   const readyRef = useRef(false);
   const hostRef = useRef(null);
   const lastSaveRequestAtRef = useRef(0);
@@ -3386,22 +3155,89 @@ function App() {
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [requestHostSave]);
 
-  const checkDirtyFromModel = useCallback(async () => {
-    const activeModel = modelRef.current;
-    if (!readyRef.current || !activeModel || !baselineSignatureRef.current) return;
-    const seq = (signatureSeqRef.current += 1);
-    try {
-      const currentSig = await computeWorkbookContentSignature(activeModel);
-      if (seq !== signatureSeqRef.current || modelRef.current !== activeModel) return;
-      const nextDirty = currentSig !== baselineSignatureRef.current;
-      if (nextDirty !== dirtyRef.current) {
-        dirtyRef.current = nextDirty;
-        sendEvent({ type: "worklazy:dirty-change", dirty: nextDirty });
-      }
-    } catch (error) {
-      console.error(error);
+  const evaluateUncommittedDirty = useCallback((activeModel = modelRef.current) => {
+    if (!readyRef.current || !activeModel || modelRef.current !== activeModel) {
+      uncommittedInputDirtyRef.current = false;
+      return false;
+    }
+    const editorEl = readActiveEditorTextarea();
+    if (!editorEl) {
+      uncommittedInputDirtyRef.current = false;
+      return false;
+    }
+    const view = activeModel.getSelectedView();
+    const committed = activeModel.getCellContent(view.sheet, view.row, view.column);
+    const liveValue =
+      typeof document !== "undefined" && document.activeElement === editorEl
+        ? editorEl.value
+        : editorEl.value || editorEl.parentElement?.firstElementChild?.textContent || "";
+    const isUncommitted = liveValue !== committed;
+    uncommittedInputDirtyRef.current = isUncommitted;
+    return isUncommitted;
+  }, []);
+
+  const emitDirtyIfChanged = useCallback((activeModel = modelRef.current) => {
+    if (!readyRef.current || !activeModel || modelRef.current !== activeModel) return;
+    syncModelQueue(activeModel);
+    const nextDirty = uncommittedInputDirtyRef.current || isModelDirty(activeModel);
+    if (nextDirty !== dirtyRef.current) {
+      dirtyRef.current = nextDirty;
+      sendEvent({ type: "worklazy:dirty-change", dirty: nextDirty });
     }
   }, []);
+
+  const handleModelRevisionChanged = useCallback((targetModel) => {
+    if (modelRef.current !== targetModel) return;
+    evaluateUncommittedDirty(targetModel);
+    emitDirtyIfChanged(targetModel);
+  }, [emitDirtyIfChanged, evaluateUncommittedDirty]);
+
+  const commitActiveSheetInput = useCallback(() => {
+    const activeModel = modelRef.current;
+    if (typeof document !== "undefined") {
+      const editorBefore = readActiveEditorTextarea();
+      const viewBefore = activeModel ? activeModel.getSelectedView() : null;
+      const committedBefore =
+        activeModel && viewBefore
+          ? activeModel.getCellContent(viewBefore.sheet, viewBefore.row, viewBefore.column)
+          : null;
+      const pendingText = editorBefore
+        ? document.activeElement === editorBefore
+          ? editorBefore.value
+          : editorBefore.value || editorBefore.parentElement?.firstElementChild?.textContent || ""
+        : null;
+
+      const activeEl = document.activeElement;
+      if (
+        activeEl instanceof HTMLElement &&
+        activeEl.closest(".sheet-host") &&
+        activeEl.matches('textarea, input, [contenteditable="true"]')
+      ) {
+        activeEl.blur();
+      }
+      const openEditor = readActiveEditorTextarea();
+      if (openEditor && openEditor !== activeEl) {
+        openEditor.blur();
+      }
+      if (
+        activeModel &&
+        editorBefore &&
+        viewBefore &&
+        pendingText !== null &&
+        pendingText !== committedBefore &&
+        activeModel.getCellContent(viewBefore.sheet, viewBefore.row, viewBefore.column) === committedBefore
+      ) {
+        editorBefore.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }),
+        );
+      }
+    }
+    uncommittedInputDirtyRef.current = false;
+    if (activeModel) {
+      syncModelQueue(activeModel);
+      emitDirtyIfChanged(activeModel);
+    }
+  }, [emitDirtyIfChanged]);
 
   useEffect(() => {
     let disposed = false;
@@ -3410,11 +3246,13 @@ function App() {
         await init();
         if (disposed) return;
         applySheetLanguage(languageRef.current);
-        const initialModel = new Model("Workbook1", MODEL_LOCALE, MODEL_TIMEZONE, MODEL_LANGUAGE);
-        const baseline = await computeWorkbookContentSignature(initialModel);
+        const initialModel = attachModelRevisionTracker(
+          new Model("Workbook1", MODEL_LOCALE, MODEL_TIMEZONE, MODEL_LANGUAGE),
+          handleModelRevisionChanged,
+        );
         if (disposed) return;
         modelRef.current = initialModel;
-        baselineSignatureRef.current = baseline;
+        uncommittedInputDirtyRef.current = false;
         dirtyRef.current = false;
         setModel(initialModel);
         readyRef.current = true;
@@ -3426,7 +3264,7 @@ function App() {
     return () => {
       disposed = true;
     };
-  }, []);
+  }, [handleModelRevisionChanged]);
 
   useEffect(() => {
     const blockExternalAnchor = (event) => {
@@ -3447,21 +3285,90 @@ function App() {
   }, []);
 
   useEffect(() => {
-    let timerId = 0;
-    const scheduleCheck = () => {
-      if (timerId) window.clearTimeout(timerId);
-      timerId = window.setTimeout(() => {
-        timerId = 0;
-        void checkDirtyFromModel();
-      }, 100);
+    let rafId = 0;
+    let zeroTimerId = 0;
+    const runFullSync = () => {
+      const activeModel = modelRef.current;
+      if (!activeModel) return;
+      syncModelQueue(activeModel);
+      evaluateUncommittedDirty(activeModel);
+      emitDirtyIfChanged(activeModel);
     };
-    const events = ["pointerup", "click", "keyup", "input", "change", "paste", "cut"];
-    for (const name of events) document.addEventListener(name, scheduleCheck, true);
+    const onCaptureInput = () => {
+      const activeModel = modelRef.current;
+      if (!activeModel) return;
+      evaluateUncommittedDirty(activeModel);
+      emitDirtyIfChanged(activeModel);
+    };
+    const onCaptureClipboard = () => {
+      queueMicrotask(runFullSync);
+    };
+    const onCaptureKeyDown = (event) => {
+      if (event.key === "Escape") {
+        queueMicrotask(() => {
+          const activeModel = modelRef.current;
+          if (!activeModel) return;
+          uncommittedInputDirtyRef.current = false;
+          syncModelQueue(activeModel);
+          emitDirtyIfChanged(activeModel);
+        });
+        return;
+      }
+      queueMicrotask(runFullSync);
+      if (!zeroTimerId) {
+        zeroTimerId = window.setTimeout(() => {
+          zeroTimerId = 0;
+          runFullSync();
+        }, 0);
+      }
+      if (!rafId && typeof window.requestAnimationFrame === "function") {
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          runFullSync();
+        });
+      }
+    };
+    const onFocusIn = () => {
+      runFullSync();
+    };
+    const onFocusOut = () => {
+      // React onBlur commits pending editor text into Model before focusout bubbles to document.
+      runFullSync();
+    };
+    const onWindowBlur = () => {
+      queueMicrotask(runFullSync);
+    };
+    const bubbleEvents = ["pointerup", "click", "keyup", "change", "paste", "cut"];
+
+    document.addEventListener("input", onCaptureInput, true);
+    document.addEventListener("compositionend", onCaptureInput, true);
+    document.addEventListener("keydown", onCaptureKeyDown, true);
+    document.addEventListener("paste", onCaptureClipboard, true);
+    document.addEventListener("cut", onCaptureClipboard, true);
+    document.addEventListener("focusin", onFocusIn, false);
+    document.addEventListener("focusout", onFocusOut, false);
+    window.addEventListener("blur", onWindowBlur);
+    for (const name of bubbleEvents) {
+      document.addEventListener(name, runFullSync, false);
+    }
     return () => {
-      if (timerId) window.clearTimeout(timerId);
-      for (const name of events) document.removeEventListener(name, scheduleCheck, true);
+      if (zeroTimerId) window.clearTimeout(zeroTimerId);
+      if (rafId && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(rafId);
+      }
+      document.removeEventListener("input", onCaptureInput, true);
+      document.removeEventListener("compositionend", onCaptureInput, true);
+      document.removeEventListener("keydown", onCaptureKeyDown, true);
+      document.removeEventListener("paste", onCaptureClipboard, true);
+      document.removeEventListener("cut", onCaptureClipboard, true);
+      document.removeEventListener("focusin", onFocusIn, false);
+      document.removeEventListener("focusout", onFocusOut, false);
+      window.removeEventListener("blur", onWindowBlur);
+      for (const name of bubbleEvents) {
+        document.removeEventListener(name, runFullSync, false);
+      }
     };
-  }, [checkDirtyFromModel]);
+  }, [emitDirtyIfChanged, evaluateUncommittedDirty]);
 
   useEffect(() => {
     const off = onMessage(async (message, respond) => {
@@ -3478,11 +3385,27 @@ function App() {
         }
         return;
       }
+      if (message.type === "worklazy:flush-state") {
+        commitActiveSheetInput();
+        respond({
+          type: "worklazy:state-flushed",
+          requestId: message.requestId,
+          ok: true,
+          dirty: dirtyRef.current,
+        });
+        return;
+      }
       if (message.type === "worklazy:mark-saved") {
+        commitActiveSheetInput();
         const activeModel = modelRef.current;
         if (activeModel) {
-          signatureSeqRef.current += 1;
-          baselineSignatureRef.current = await computeWorkbookContentSignature(activeModel);
+          syncModelQueue(activeModel);
+          const state = modelRevisionMap.get(activeModel);
+          if (state) {
+            state.savedRev = state.rev;
+            state.diverged = false;
+          }
+          uncommittedInputDirtyRef.current = false;
           dirtyRef.current = false;
         }
         if (message.requestId) {
@@ -3521,13 +3444,12 @@ function App() {
                 : "지원하지 않는 스프레드시트 형식입니다.",
             );
           }
-          signatureSeqRef.current += 1;
-          const baseline = await computeWorkbookContentSignature(nextModel);
+          attachModelRevisionTracker(nextModel, handleModelRevisionChanged);
           hasExplicitFileRef.current = true;
           fileNameRef.current = nextFileName;
           setFileName(nextFileName);
           modelRef.current = nextModel;
-          baselineSignatureRef.current = baseline;
+          uncommittedInputDirtyRef.current = false;
           dirtyRef.current = false;
           setModel(nextModel);
           respond({
@@ -3550,14 +3472,15 @@ function App() {
       if (message.type === "worklazy:create-blank") {
         try {
           const nextFileName = message.fileName || defaultSheetFileName(languageRef.current);
-          const nextModel = new Model("Workbook1", MODEL_LOCALE, MODEL_TIMEZONE, MODEL_LANGUAGE);
-          signatureSeqRef.current += 1;
-          const baseline = await computeWorkbookContentSignature(nextModel);
+          const nextModel = attachModelRevisionTracker(
+            new Model("Workbook1", MODEL_LOCALE, MODEL_TIMEZONE, MODEL_LANGUAGE),
+            handleModelRevisionChanged,
+          );
           hasExplicitFileRef.current = Boolean(message.fileName);
           fileNameRef.current = nextFileName;
           setFileName(nextFileName);
           modelRef.current = nextModel;
-          baselineSignatureRef.current = baseline;
+          uncommittedInputDirtyRef.current = false;
           dirtyRef.current = false;
           setModel(nextModel);
           respond({ type: "worklazy:loaded", requestId: message.requestId, fileName: nextFileName, ok: true });
@@ -3573,6 +3496,7 @@ function App() {
       }
       if (message.type === "worklazy:export-request") {
         try {
+          commitActiveSheetInput();
           const activeModel = modelRef.current;
           if (!activeModel) {
             throw new Error(

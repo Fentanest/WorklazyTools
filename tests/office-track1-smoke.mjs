@@ -168,6 +168,19 @@ async function createXlsxBuffer(marker) {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
+async function createLargeXlsxBuffer(rowCount = 5000, colCount = 10) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("대용량시트");
+  for (let r = 1; r <= rowCount; r += 1) {
+    const row = new Array(colCount);
+    for (let c = 0; c < colCount; c += 1) {
+      row[c] = c === 0 ? `ROW_${r}` : r * 100 + c;
+    }
+    sheet.addRow(row);
+  }
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
 async function createLossyXlsxBuffer() {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("보고서");
@@ -952,6 +965,20 @@ async function runSmoke() {
         );
         await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "sheet mouse bold");
 
+        // Undo back to initial revision must restore clean state; Redo must re-mark dirty.
+        await frame.locator('[aria-label="실행 취소"]').first().click();
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+        await frame.locator('[aria-label="다시 실행"]').first().click();
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
         // Save must clear dirty state.
         const saveDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
         await session.page.locator('[data-testid="office-save"]').click();
@@ -972,8 +999,257 @@ async function runSmoke() {
         await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "sheet mouse add-sheet after save");
 
         assertCleanEnvironment(session, "sheet dirty detection");
-        summary.sheetDirtyDetection = { arrowClean: true, mouseBoldDirty: true, saveResets: true, postSaveMouseAddSheetDirty: true };
-        console.log("PASS sheet dirty detection (arrows clean, mouse Bold/Add Sheet, post-save re-edit)");
+        summary.sheetDirtyDetection = {
+          arrowClean: true,
+          mouseBoldDirty: true,
+          undoRestoresClean: true,
+          saveResets: true,
+          postSaveMouseAddSheetDirty: true,
+        };
+        console.log("PASS sheet dirty detection (arrows clean, Undo/Redo revision tracking, mouse Bold/Add Sheet, post-save re-edit)");
+      } finally {
+        await session.context.close();
+      }
+    }
+
+    // 7b. Enter-less cell direct typing & formula bar typing: 1-char immediate dirty, unsaved leave guard, and precision switch value preservation.
+    {
+      const session = await createSession(browser, server);
+      const heldRoutes = [];
+      try {
+        await session.context.route("**/vendor/zetaoffice/**", async (route) => {
+          heldRoutes.push(route);
+        });
+
+        await startTrack1Flow(session, server, {
+          source: "drop",
+          fileName: files.xlsx.fileName,
+          mimeType: files.xlsx.mimeType,
+          buffer: files.xlsx.buffer,
+        });
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "sheet uncommitted typing");
+        let frame = await frameFor(session.page);
+
+        // 1-char direct cell typing without Enter must immediately mark dirty, and Escape must restore clean.
+        await frame.locator(".sheet-host").first().click({ position: { x: 180, y: 180 } });
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.type("Z");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 2_000 },
+        );
+        await session.page.keyboard.press("Escape");
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 2_000 },
+        );
+
+        // Direct cell typing "typedCellNoEnter" without Enter -> immediate dirty -> leave warning -> precision switch preserves value.
+        await session.page.keyboard.type("typedCellNoEnter", { delay: 10 });
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 2_000 },
+        );
+        await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "cell typing without Enter");
+
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        const cancelBtn = session.page.locator('[data-testid="office-cancel-download"]');
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await cancelBtn.click();
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after cell no-enter switch");
+
+        const cellSaveDl1 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const cellSavedBytes1 = await readDownload(await cellSaveDl1);
+        assert.ok(
+          (await extractZipXmlText(cellSavedBytes1)).includes("typedCellNoEnter"),
+          "typedCellNoEnter without Enter must be preserved across precision editor switch",
+        );
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        // Also verify direct cell typing without Enter followed immediately by precision switch (without clicking leave link first).
+        frame = await frameFor(session.page);
+        await frame.locator(".sheet-host").first().click({ position: { x: 180, y: 210 } });
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.type("typedCellDirectSwitchNoEnter", { delay: 10 });
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 2_000 },
+        );
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await cancelBtn.click();
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after direct cell no-enter switch");
+
+        const cellSaveDl2 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const cellSavedBytes2 = await readDownload(await cellSaveDl2);
+        const cellSavedXml2 = await extractZipXmlText(cellSavedBytes2);
+        assert.ok(
+          cellSavedXml2.includes("typedCellNoEnter") && cellSavedXml2.includes("typedCellDirectSwitchNoEnter"),
+          "direct cell typing without Enter must flush into export on immediate precision switch",
+        );
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        // Formula bar typing "typedFormulaBarNoEnter" without Enter -> immediate dirty -> leave warning -> precision switch preserves value.
+        frame = await frameFor(session.page);
+        await frame.locator(".sheet-host").first().click({ position: { x: 240, y: 220 } });
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowRight");
+        await frame.locator(".ic-formula-bar-editor-wrapper").first().click();
+        await session.page.waitForTimeout(120);
+        assert.equal(
+          (await session.page.locator('[data-testid="office-toolbar-document"]').textContent() || "").includes("저장하지 않은 변경 있음"),
+          false,
+          "focusing formula bar without typing must not falsely mark dirty",
+        );
+
+        await session.page.keyboard.type("typedFormulaBarNoEnter", { delay: 10 });
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 2_000 },
+        );
+        await verifyUnsavedGuardBlocksLeave(session.page, "/ko/tools/office-editor/app/", "formula bar typing without Enter");
+
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await cancelBtn.click();
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after formula bar no-enter switch");
+
+        const fbSaveDl1 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const fbSavedBytes1 = await readDownload(await fbSaveDl1);
+        assert.ok(
+          (await extractZipXmlText(fbSavedBytes1)).includes("typedFormulaBarNoEnter"),
+          "typedFormulaBarNoEnter without Enter must be preserved across precision editor switch",
+        );
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 10_000 },
+        );
+
+        // Formula bar typing without Enter followed immediately by precision switch (without clicking leave link first).
+        frame = await frameFor(session.page);
+        await frame.locator(".sheet-host").first().click({ position: { x: 240, y: 240 } });
+        await session.page.keyboard.press("ArrowDown");
+        await session.page.keyboard.press("ArrowDown");
+        await frame.locator(".ic-formula-bar-editor-wrapper").first().click();
+        await session.page.keyboard.type("typedFormulaBarDirectSwitchNoEnter", { delay: 10 });
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 2_000 },
+        );
+        await session.page.locator('[data-testid="office-switch-legacy"]').click();
+        await cancelBtn.waitFor({ state: "visible", timeout: 15_000 });
+        await cancelBtn.click();
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after direct formula bar switch");
+
+        const fbSaveDl2 = session.page.waitForEvent("download", { timeout: 30_000 });
+        await session.page.locator('[data-testid="office-save"]').click();
+        const fbSavedBytes2 = await readDownload(await fbSaveDl2);
+        const fbSavedXml2 = await extractZipXmlText(fbSavedBytes2);
+        assert.ok(
+          fbSavedXml2.includes("typedFormulaBarNoEnter") && fbSavedXml2.includes("typedFormulaBarDirectSwitchNoEnter"),
+          "formula bar typing without Enter must flush into export on immediate precision switch",
+        );
+
+        assertCleanEnvironment(session, "sheet uncommitted typing", { allowZetaOffice: true });
+        summary.uncommittedSheetTyping = {
+          singleCharImmediateDirty: true,
+          escapeCancelsClean: true,
+          cellNoEnterPreserved: true,
+          formulaBarNoEnterPreserved: true,
+        };
+        console.log("PASS sheet Enter-less cell & formula bar typing immediate dirty guard and precision switch flush");
+      } finally {
+        while (heldRoutes.length) {
+          const pendingRoute = heldRoutes.pop();
+          await pendingRoute.abort().catch(() => {});
+        }
+        await session.context.close();
+      }
+    }
+
+    // 7c. Large 50,000-cell (5,000 rows x 10 cols) XLSX single-cell edit dirty detection latency (< 250ms).
+    {
+      const session = await createSession(browser, server);
+      try {
+        const large50kBuffer = await createLargeXlsxBuffer(5000, 10);
+        await startTrack1Flow(session, server, {
+          source: "drop",
+          fileName: "large-50000-cells.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: large50kBuffer,
+        });
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "50000-cell xlsx");
+        const frame = await frameFor(session.page);
+
+        assert.equal(
+          (await session.page.locator('[data-testid="office-toolbar-document"]').textContent() || "").includes("저장하지 않은 변경 있음"),
+          false,
+          "50,000-cell XLSX must open in clean state",
+        );
+
+        await frame.locator(".sheet-host").first().click({ position: { x: 180, y: 180 } });
+
+        // Measure committed model edit (Bold click -> flushSendQueue O(1) dirty detection) on 50,000-cell sheet.
+        const boldStartMs = await session.page.evaluate(() => performance.now());
+        await frame.locator('[aria-label="굵게"]').first().click();
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        const committedDirtyMs = Math.round(((await session.page.evaluate(() => performance.now())) - boldStartMs) * 10) / 10;
+        assert.ok(
+          committedDirtyMs < 250,
+          `50,000-cell XLSX committed edit dirty detection took ${committedDirtyMs}ms (must be < 250ms)`,
+        );
+
+        // Undo returns 50,000-cell sheet to clean, then measure direct cell typing without Enter (< 250ms).
+        await frame.locator('[aria-label="실행 취소"]').first().click();
+        await session.page.waitForFunction(
+          () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        await frame.locator(".sheet-host").first().click({ position: { x: 220, y: 200 } });
+        const typeStartMs = await session.page.evaluate(() => performance.now());
+        await session.page.keyboard.type("F");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        const typingDirtyMs = Math.round(((await session.page.evaluate(() => performance.now())) - typeStartMs) * 10) / 10;
+        assert.ok(
+          typingDirtyMs < 250,
+          `50,000-cell XLSX typing dirty detection took ${typingDirtyMs}ms (must be < 250ms)`,
+        );
+        await session.page.keyboard.type("AST50K", { delay: 10 });
+        await session.page.keyboard.press("Enter");
+
+        assertCleanEnvironment(session, "50000-cell xlsx latency");
+        summary.largeSheet50kLatency = { cells: 50000, committedDirtyMs, typingDirtyMs };
+        console.log(`PASS 50,000-cell XLSX edit responsiveness (committed=${committedDirtyMs}ms, typing=${typingDirtyMs}ms < 250ms)`);
       } finally {
         await session.context.close();
       }
@@ -1092,7 +1368,12 @@ async function runSmoke() {
             buffer: await createChartPptxBuffer("매출액"),
           });
           await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "chart series pptx");
-          await session.page.locator('[data-testid="office-track1-loss-notice"]').waitFor({ state: "visible", timeout: 15_000 });
+          const chartLossNotice = session.page.locator('[data-testid="office-track1-loss-notice"]');
+          await chartLossNotice.waitFor({ state: "visible", timeout: 15_000 });
+          const chartLossText = (await chartLossNotice.textContent()) || "";
+          assert.ok(chartLossText.includes("복합 차트 서식"), `chart-only PPTX loss notice must mention chart formatting: ${chartLossText}`);
+          assert.equal(chartLossText.includes("매크로"), false, `chart-only PPTX loss notice must not warn about macros: ${chartLossText}`);
+          assert.equal(chartLossText.includes("내장 개체"), false, `chart-only PPTX loss notice must not warn about embedded objects: ${chartLossText}`);
 
           const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
           await session.page.locator('[data-testid="office-save"]').click();

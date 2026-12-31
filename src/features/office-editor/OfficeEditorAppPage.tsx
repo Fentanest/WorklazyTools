@@ -160,6 +160,7 @@ export function OfficeEditorAppPage() {
   const sequenceRef = useRef(0);
   const dragDepth = useRef(0);
   const savingLockRef = useRef(false);
+  const switchingLockRef = useRef(false);
   const saveRef = useRef<() => void>(() => {});
   const openPickerRef = useRef<() => void>(() => {});
 
@@ -804,66 +805,78 @@ export function OfficeEditorAppPage() {
   };
 
   const switchToLegacy = async () => {
-    if (view !== "track1" || state !== "editing" || isMobileOrTouchViewport()) return;
+    if (switchingLockRef.current || view !== "track1" || state !== "editing" || isMobileOrTouchViewport()) return;
     const currentFile = fileRef.current;
     if (!currentFile) return;
-    setError(undefined);
-    const wasDirty = track1DirtyRef.current;
-    const currentExtension = fileExtension(currentFile.name);
-    const mustExportCurrent =
-      wasDirty ||
-      track1ModifiedSinceOpenRef.current ||
-      !originalFileRef.current ||
-      currentExtension === "csv";
-
-    let fileToOpen = !mustExportCurrent ? originalFileRef.current : undefined;
-    if (!fileToOpen) {
-      const session = sessionRef.current;
-      if (!session) return;
-      setState("saving");
-      operation.start(L("현재 편집 내용을 준비하는 중…", "Preparing the current edits…"));
-      try {
-        const bytes = await session.exportBytes();
-        const outputExtension: "docx" | "xlsx" | "pptx" =
-          currentExtension === "docx" ? "docx" : currentExtension === "pptx" ? "pptx" : "xlsx";
-        const outputName = outputFileNameFor(currentFile.name, currentExtension);
-        fileToOpen = new File([bytes], outputName, { type: mimeTypeForExtension(outputExtension) });
-        lastSavedTrack1FileRef.current = fileToOpen;
-      } catch {
-        const message = L(
-          "현재 문서를 정밀 편집 형식으로 준비하지 못했습니다. 다시 시도해 주세요.",
-          "Could not prepare the current document for the precision editor. Please try again.",
-        );
-        setError(message);
-        setState("editing");
-        operation.fail(message);
-        return;
+    switchingLockRef.current = true;
+    try {
+      setError(undefined);
+      const flushed = sessionRef.current
+        ? await sessionRef.current.flushState().catch(() => ({ dirty: track1DirtyRef.current }))
+        : { dirty: track1DirtyRef.current };
+      if (flushed.dirty) {
+        updateDirty(true);
+        track1ModifiedSinceOpenRef.current = true;
       }
-    }
+      const wasDirty = track1DirtyRef.current || flushed.dirty;
+      const currentExtension = fileExtension(currentFile.name);
+      const mustExportCurrent =
+        wasDirty ||
+        track1ModifiedSinceOpenRef.current ||
+        !originalFileRef.current ||
+        currentExtension === "csv";
 
-    const snapshot: SwitchedFromTrack1Snapshot = {
-      file: fileToOpen,
-      hadUnsavedEdits: wasDirty,
-      modifiedSinceOpen: wasDirty || track1ModifiedSinceOpenRef.current,
-    };
-    switchedFromTrack1Ref.current = snapshot;
-    setSwitchedFromTrack1(snapshot);
-    setLegacyHasUnsavedEdits(wasDirty);
+      let fileToOpen = !mustExportCurrent ? originalFileRef.current : undefined;
+      if (!fileToOpen) {
+        const session = sessionRef.current;
+        if (!session) return;
+        setState("saving");
+        operation.start(L("현재 편집 내용을 준비하는 중…", "Preparing the current edits…"));
+        try {
+          const bytes = await session.exportBytes();
+          const outputExtension: "docx" | "xlsx" | "pptx" =
+            currentExtension === "docx" ? "docx" : currentExtension === "pptx" ? "pptx" : "xlsx";
+          const outputName = outputFileNameFor(currentFile.name, currentExtension);
+          fileToOpen = new File([bytes], outputName, { type: mimeTypeForExtension(outputExtension) });
+          lastSavedTrack1FileRef.current = fileToOpen;
+        } catch {
+          const message = L(
+            "현재 문서를 정밀 편집 형식으로 준비하지 못했습니다. 다시 시도해 주세요.",
+            "Could not prepare the current document for the precision editor. Please try again.",
+          );
+          setError(message);
+          setState("editing");
+          operation.fail(message);
+          return;
+        }
+      }
 
-    stopTrack1();
-    updateDirty(false);
-    setTrack1Engine(undefined);
-    setFile(fileToOpen);
-    fileRef.current = fileToOpen;
-    latestFileRef.current = fileToOpen;
-    setView("legacy");
-    if (runtimeRef.current) {
-      setLegacyRequest(undefined);
-      void openFile(fileToOpen, runtimeRef.current);
-      window.dispatchEvent(new Event("resize"));
-      window.requestAnimationFrame?.(() => window.dispatchEvent(new Event("resize")));
-    } else {
-      setLegacyRequest({ id: ++sequenceRef.current, file: fileToOpen });
+      const snapshot: SwitchedFromTrack1Snapshot = {
+        file: fileToOpen,
+        hadUnsavedEdits: wasDirty,
+        modifiedSinceOpen: wasDirty || track1ModifiedSinceOpenRef.current,
+      };
+      switchedFromTrack1Ref.current = snapshot;
+      setSwitchedFromTrack1(snapshot);
+      setLegacyHasUnsavedEdits(wasDirty);
+
+      stopTrack1();
+      updateDirty(false);
+      setTrack1Engine(undefined);
+      setFile(fileToOpen);
+      fileRef.current = fileToOpen;
+      latestFileRef.current = fileToOpen;
+      setView("legacy");
+      if (runtimeRef.current) {
+        setLegacyRequest(undefined);
+        void openFile(fileToOpen, runtimeRef.current);
+        window.dispatchEvent(new Event("resize"));
+        window.requestAnimationFrame?.(() => window.dispatchEvent(new Event("resize")));
+      } else {
+        setLegacyRequest({ id: ++sequenceRef.current, file: fileToOpen });
+      }
+    } finally {
+      switchingLockRef.current = false;
     }
   };
 

@@ -167,7 +167,10 @@ test("BentoOfficeLoader marks file conversion failures recoverable only when the
   });
 });
 
-function loadOfficeClient(onCreate?: (loader: any) => void) {
+function loadOfficeClient(
+  onCreate?: (loader: any) => void,
+  windowTimers: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } = { setTimeout, clearTimeout },
+) {
   const instances: any[] = [];
   class FakeBentoOfficeLoader {
     convertError: unknown;
@@ -203,10 +206,52 @@ function loadOfficeClient(onCreate?: (loader: any) => void) {
     globals: {
       crossOriginIsolated: true,
       location: { origin: "https://test" },
-      window: { setTimeout, clearTimeout },
+      window: windowTimers,
     },
   }) as any;
   return { client, instances };
+}
+
+function createVirtualWindowTimers() {
+  let nowMs = 0;
+  let nextId = 1;
+  const scheduled = new Map<number, { dueMs: number; callback: () => void }>();
+  return {
+    timers: {
+      setTimeout: ((callback: (...args: unknown[]) => void, delay = 0, ...args: unknown[]) => {
+        const id = nextId++;
+        scheduled.set(id, {
+          dueMs: nowMs + Math.max(0, Number(delay) || 0),
+          callback: () => callback(...args),
+        });
+        return id as unknown as ReturnType<typeof setTimeout>;
+      }) as typeof setTimeout,
+      clearTimeout: ((id?: ReturnType<typeof setTimeout>) => {
+        if (id !== undefined) scheduled.delete(Number(id));
+      }) as typeof clearTimeout,
+    },
+    async advanceBy(deltaMs: number) {
+      const targetMs = nowMs + deltaMs;
+      while (true) {
+        let nextTimerId: number | undefined;
+        let nextDueMs = Infinity;
+        for (const [id, item] of scheduled) {
+          if (item.dueMs <= targetMs && item.dueMs < nextDueMs) {
+            nextDueMs = item.dueMs;
+            nextTimerId = id;
+          }
+        }
+        if (nextTimerId === undefined) break;
+        const entry = scheduled.get(nextTimerId)!;
+        scheduled.delete(nextTimerId);
+        nowMs = entry.dueMs;
+        entry.callback();
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      nowMs = targetMs;
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+  };
 }
 
 test("convertOfficeXlsx keeps a live worker after recoverable conversion failure and releases it on demand", async () => {
@@ -276,6 +321,73 @@ test("convertOfficeXlsx forwards download byte progress and phase details", asyn
   assert.equal(detailEvents.some((event) => event.detail?.phase === "converting" && event.value === 93), true);
   assert.equal(instances[0].convertFormats.at(-1), "xlsx");
   client.releaseOfficePdfSession();
+});
+
+test("convertOfficePdf and convertOfficeXlsx succeed when loader.convert takes 35s and still enforce 180s session timeout", async () => {
+  const pdfClock = createVirtualWindowTimers();
+  const pdfBytes = Uint8Array.of(0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37);
+  const { client: pdfClient, instances: pdfInstances } = loadOfficeClient((loader) => {
+    loader.bytes = pdfBytes;
+    loader.convert = async (_file: File, outputFormat: string) => {
+      loader.convertFormats.push(outputFormat);
+      return await new Promise<Uint8Array>((resolve) => {
+        pdfClock.timers.setTimeout(() => resolve(loader.bytes), 35_000);
+      });
+    };
+  }, pdfClock.timers);
+
+  const pptxFile = new File([Uint8Array.of(0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4)], "deck-130-slides.pptx");
+  let pdfSettled = false;
+  const pdfPromise = pdfClient.convertOfficePdf(pptxFile, new AbortController().signal, () => {}).finally(() => {
+    pdfSettled = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  await pdfClock.advanceBy(31_000);
+  assert.equal(pdfSettled, false, "convertOfficePdf must not abort at 30s");
+  await pdfClock.advanceBy(4_000);
+  const pdfResult = await pdfPromise;
+  assert.equal(pdfResult.fileName, "deck-130-slides.pdf");
+  assert.deepEqual([...pdfResult.bytes], [...pdfBytes]);
+  assert.equal(pdfInstances[0].disposed, false);
+  pdfClient.releaseOfficePdfSession();
+
+  const xlsxClock = createVirtualWindowTimers();
+  const { client: xlsxClient, instances: xlsxInstances } = loadOfficeClient((loader) => {
+    loader.convert = async (_file: File, outputFormat: string) => {
+      loader.convertFormats.push(outputFormat);
+      return await new Promise<Uint8Array>((resolve) => {
+        xlsxClock.timers.setTimeout(() => resolve(loader.bytes), 35_000);
+      });
+    };
+  }, xlsxClock.timers);
+
+  let xlsxSettled = false;
+  const xlsxPromise = xlsxClient.convertOfficeXlsx(oleFile("large.xls"), new AbortController().signal, () => {}).finally(() => {
+    xlsxSettled = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+
+  await xlsxClock.advanceBy(31_000);
+  assert.equal(xlsxSettled, false, "convertOfficeXlsx must not abort at 30s");
+  await xlsxClock.advanceBy(4_000);
+  const xlsxResult = await xlsxPromise;
+  assert.equal(xlsxResult.fileName, "large.xlsx");
+  assert.deepEqual([...xlsxResult.bytes], [...xlsxInstances[0].bytes]);
+
+  xlsxInstances[0].convert = () => new Promise<Uint8Array>(() => {});
+  const hungPromise = xlsxClient.convertOfficeXlsx(oleFile("stalled.xls"), new AbortController().signal, () => {});
+  const hungAssertion = assert.rejects(hungPromise, (error: any) => {
+    assert.equal(error.message, "office-operation-timeout");
+    return true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
+  await xlsxClock.advanceBy(180_000);
+  await hungAssertion;
+  assert.equal(xlsxInstances[0].disposed, true, "180s session timeout must dispose hung worker session");
 });
 
 async function createBiffSampleWorkbooks(directory: string) {

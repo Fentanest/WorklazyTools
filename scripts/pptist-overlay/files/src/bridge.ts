@@ -189,7 +189,26 @@ export function setupBridge(options: {
     { deep: true },
   )
 
+  const commitActiveInput = async () => {
+    if (typeof document === 'undefined') return
+    const active = document.activeElement
+    if (!(active instanceof HTMLElement) || active === document.body) return
+    if (active.matches('input, textarea, [contenteditable="true"]') || active.isContentEditable) {
+      const target = active.matches('input, textarea, [contenteditable="true"]')
+        ? active
+        : active.closest<HTMLElement>('[contenteditable="true"]') ?? active
+      target.blur()
+      await nextTick()
+    }
+  }
+
   handlers.add(async (message: any, respond) => {
+    if (message.type === 'worklazy:flush-state') {
+      await commitActiveInput()
+      respond({ type: 'worklazy:state-flushed', requestId: message.requestId, ok: true, dirty: isDirty })
+      return
+    }
+
     if (message.type === 'worklazy:mark-saved') {
       isDirty = false
       if (message.requestId) {
@@ -257,6 +276,7 @@ export function setupBridge(options: {
 
     if (message.type === 'worklazy:export-request') {
       try {
+        await commitActiveInput()
         const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
           exportPPTX(slidesStore.slides, false, false, {
             onBytes: (data: ArrayBuffer | null, error?: string) => {

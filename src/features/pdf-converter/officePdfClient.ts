@@ -105,7 +105,6 @@ async function convertOffice(
     current.activeId = operationId;
     return await new Promise<{ bytes: Uint8Array; fileName: string }>((resolve, reject) => {
       let settled = false;
-      let convertTimeout: number | undefined;
       const createTimeoutError = () => (typeof BentoConvertError === "function"
         ? new BentoConvertError("office-operation-timeout", false)
         : Object.assign(new Error("office-operation-timeout"), { name: "BentoConvertError", recoverable: false }));
@@ -113,7 +112,6 @@ async function convertOffice(
         if (settled) return;
         settled = true;
         clearTimeout(timeout);
-        if (convertTimeout !== undefined) clearTimeout(convertTimeout);
         signal.removeEventListener("abort", abort);
         current.activeId = undefined;
         current.abortActive = undefined;
@@ -135,12 +133,7 @@ async function convertOffice(
           if (settled || session !== current) return;
           progress(91, { phase: "converting" });
           if (settled || session !== current) return;
-          convertTimeout = window.setTimeout(() => finish(createTimeoutError(), undefined, true), 30_000);
           const bytes = await current.loader.convert(file, outputFormat);
-          if (convertTimeout !== undefined) {
-            clearTimeout(convertTimeout);
-            convertTimeout = undefined;
-          }
           if (settled || session !== current) return;
           progress(100, { phase: "converting" });
           finish(undefined, { bytes, fileName: file.name.replace(/\.[^.]+$/, "") + `.${outputFormat}` });

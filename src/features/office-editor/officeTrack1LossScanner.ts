@@ -13,7 +13,8 @@ export type PptxTrack1LossItemId =
   | "charts"
   | "smartArt"
   | "animationsOrTransitions"
-  | "embeddedMediaOrMacros";
+  | "embeddedObjects"
+  | "pptxMacros";
 
 export type Track1LossItemId = XlsxTrack1LossItemId | PptxTrack1LossItemId;
 
@@ -31,7 +32,8 @@ const PPTX_ITEM_ORDER: readonly PptxTrack1LossItemId[] = [
   "charts",
   "smartArt",
   "animationsOrTransitions",
-  "embeddedMediaOrMacros",
+  "embeddedObjects",
+  "pptxMacros",
 ];
 
 const LOSS_ITEM_LABELS: Record<Track1LossItemId, { ko: string; en: string }> = {
@@ -45,7 +47,8 @@ const LOSS_ITEM_LABELS: Record<Track1LossItemId, { ko: string; en: string }> = {
   charts: { ko: "복합 차트 서식", en: "complex chart formatting" },
   smartArt: { ko: "SmartArt 다이어그램", en: "SmartArt diagrams" },
   animationsOrTransitions: { ko: "애니메이션·화면 전환", en: "animations/transitions" },
-  embeddedMediaOrMacros: { ko: "내장 개체·매크로", en: "embedded objects/macros" },
+  embeddedObjects: { ko: "내장 개체", en: "embedded objects" },
+  pptxMacros: { ko: "매크로", en: "macros" },
 };
 
 function readAttr(tagAttributes: string, attrName: string): string | undefined {
@@ -236,19 +239,47 @@ export async function scanOfficeTrack1Loss(
 
   const found = new Set<PptxTrack1LossItemId>();
   const slideEntries: Array<JSZip.JSZipObject> = [];
+  const chartRelsEntries: Array<JSZip.JSZipObject> = [];
+  const embeddingPaths: string[] = [];
 
   for (const [entryPath, entry] of fileEntries) {
-    if (/^ppt\/charts\/(?!_rels\/).+/i.test(entryPath)) {
+    const normalizedPath = entryPath.replace(/\\/g, "/");
+    if (/^ppt\/charts\/_rels\/[^/]+\.rels$/i.test(normalizedPath)) {
+      chartRelsEntries.push(entry);
+    } else if (/^ppt\/charts\/(?!_rels\/).+/i.test(normalizedPath)) {
       found.add("charts");
     }
-    if (/^ppt\/diagrams\/(?!_rels\/).+/i.test(entryPath)) {
+    if (/^ppt\/diagrams\/(?!_rels\/).+/i.test(normalizedPath)) {
       found.add("smartArt");
     }
-    if (/^ppt\/embeddings\/(?!_rels\/).+/i.test(entryPath) || /^ppt\/vbaProject\.bin$/i.test(entryPath)) {
-      found.add("embeddedMediaOrMacros");
+    if (/^ppt\/embeddings\/(?!_rels\/).+/i.test(normalizedPath)) {
+      embeddingPaths.push(normalizedPath.toLowerCase());
     }
-    if (/^ppt\/slides\/(?!_rels\/)slide\d+\.xml$/i.test(entryPath)) {
+    if (/^ppt\/vbaProject\.bin$/i.test(normalizedPath)) {
+      found.add("pptxMacros");
+    }
+    if (/^ppt\/slides\/(?!_rels\/)slide\d+\.xml$/i.test(normalizedPath)) {
       slideEntries.push(entry);
+    }
+  }
+
+  if (embeddingPaths.length > 0) {
+    const chartEmbeddingPaths = new Set<string>();
+    for (const relsEntry of chartRelsEntries) {
+      const relsXml = await relsEntry.async("string");
+      for (const match of relsXml.matchAll(/<(?:[a-z0-9_]+:)?Relationship\b([^>]*)>/gi)) {
+        const attrs = match[1] ?? "";
+        if (readAttr(attrs, "TargetMode")?.toLowerCase() === "external") continue;
+        const rawTarget = readAttr(attrs, "Target");
+        if (!rawTarget) continue;
+        const resolved = resolvePptxChartRelationshipTarget(rawTarget);
+        if (resolved && resolved.startsWith("ppt/embeddings/")) {
+          chartEmbeddingPaths.add(resolved);
+        }
+      }
+    }
+    if (embeddingPaths.some((embeddingPath) => !chartEmbeddingPaths.has(embeddingPath))) {
+      found.add("embeddedObjects");
     }
   }
 
@@ -261,6 +292,30 @@ export async function scanOfficeTrack1Loss(
   }
 
   return PPTX_ITEM_ORDER.filter((id) => found.has(id));
+}
+
+function resolvePptxChartRelationshipTarget(rawTarget: string): string | undefined {
+  let cleaned = rawTarget.trim().replace(/\\/g, "/");
+  if (!cleaned || /^[a-z][a-z0-9+.-]*:/i.test(cleaned) || cleaned.startsWith("//")) return undefined;
+  const queryOrHashIndex = cleaned.search(/[?#]/);
+  if (queryOrHashIndex !== -1) {
+    cleaned = cleaned.slice(0, queryOrHashIndex);
+  }
+  try {
+    cleaned = decodeURIComponent(cleaned);
+  } catch {
+    cleaned = cleaned;
+  }
+  const stack = cleaned.startsWith("/") || /^ppt\//i.test(cleaned) ? [] : ["ppt", "charts"];
+  for (const segment of cleaned.replace(/^\/+/, "").split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      stack.pop();
+    } else {
+      stack.push(segment);
+    }
+  }
+  return stack.join("/").toLowerCase();
 }
 
 export function formatTrack1LossItems(

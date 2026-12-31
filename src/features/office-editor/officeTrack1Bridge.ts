@@ -29,6 +29,7 @@ export interface OfficeTrack1Session {
   loadFile(file: File): Promise<{ csvMeta?: Track1CsvMeta }>;
   createBlank(fileName: string): Promise<void>;
   exportBytes(): Promise<ArrayBuffer>;
+  flushState(): Promise<{ dirty: boolean }>;
   setLanguage(language: "ko" | "en"): void;
   markSaved(): void;
   close(): void;
@@ -279,6 +280,13 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
                   return view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength) as ArrayBuffer;
                 }
                 throw new Error("office-export-failed");
+              },
+              async flushState() {
+                const response = await sendOnPort({ type: "worklazy:flush-state" });
+                if (response.type !== "worklazy:state-flushed" || response.ok !== true) {
+                  throw new Error(typeof response.error === "string" ? response.error : "office-flush-failed");
+                }
+                return { dirty: Boolean(response.dirty) };
               },
               setLanguage(nextLanguage: "ko" | "en") {
                 if (closed || !port) return;

@@ -162,16 +162,50 @@ test("xlsx comment VML anchors and chart-only drawing frames do not falsely trig
   assert.deepEqual(await scanOfficeTrack1Loss(chartOnlyFile), ["chartsOrPivots"]);
 });
 
-test("pptx loss scanner detects charts, SmartArt, animations/transitions, and embedded objects/macros", async () => {
-  const presentation = new PptxGenJS();
-  const slide = presentation.addSlide();
-  slide.addChart(
-    presentation.ChartType.bar,
+test("pptx loss scanner separates chart-backed workbooks, standalone embedded objects, and VBA macros", async () => {
+  const chartPres = new PptxGenJS();
+  const chartSlide = chartPres.addSlide();
+  chartSlide.addChart(
+    chartPres.ChartType.bar,
     [{ name: "매출액", labels: ["1분기", "2분기"], values: [120, 180] }],
     { x: 0.8, y: 0.8, w: 7, h: 4 },
   );
-  const zip = await JSZip.loadAsync((await presentation.write({ outputType: "uint8array" })) as Uint8Array);
+  const chartOnlyBytes = (await chartPres.write({ outputType: "uint8array" })) as Uint8Array;
+  const chartOnlyZip = await JSZip.loadAsync(chartOnlyBytes);
+  assert.ok(
+    chartOnlyZip.file("ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx"),
+    "fixture must include chart-owned embedded worksheet",
+  );
+  assert.ok(chartOnlyZip.file("ppt/charts/_rels/chart1.xml.rels"), "fixture must include chart rels");
+  const chartOnlyFile = new File([chartOnlyBytes], "chart-only.pptx");
+  const chartOnlyDetected = await scanOfficeTrack1Loss(chartOnlyFile);
+  assert.deepEqual(chartOnlyDetected, ["charts"]);
+  assert.equal(formatTrack1LossItems(chartOnlyDetected, "ko"), "복합 차트 서식");
+  assert.equal(formatTrack1LossItems(chartOnlyDetected, "en"), "complex chart formatting");
+
+  const olePres = new PptxGenJS();
+  olePres.addSlide().addText("첨부 포함 슬라이드", { x: 0.5, y: 0.5, w: 6, h: 1 });
+  const oleZip = await JSZip.loadAsync((await olePres.write({ outputType: "uint8array" })) as Uint8Array);
+  oleZip.file("ppt/embeddings/oleObject1.bin", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]));
+  const oleOnlyFile = new File([await oleZip.generateAsync({ type: "uint8array" })], "ole-only.pptx");
+  const oleDetected = await scanOfficeTrack1Loss(oleOnlyFile);
+  assert.deepEqual(oleDetected, ["embeddedObjects"]);
+  assert.equal(formatTrack1LossItems(oleDetected, "ko"), "내장 개체");
+  assert.equal(formatTrack1LossItems(oleDetected, "en"), "embedded objects");
+
+  const macroPres = new PptxGenJS();
+  macroPres.addSlide().addText("매크로 슬라이드", { x: 0.5, y: 0.5, w: 6, h: 1 });
+  const macroZip = await JSZip.loadAsync((await macroPres.write({ outputType: "uint8array" })) as Uint8Array);
+  macroZip.file("ppt/vbaProject.bin", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]));
+  const macroOnlyFile = new File([await macroZip.generateAsync({ type: "uint8array" })], "macro-only.ppam.pptx");
+  const macroDetected = await scanOfficeTrack1Loss(macroOnlyFile);
+  assert.deepEqual(macroDetected, ["pptxMacros"]);
+  assert.equal(formatTrack1LossItems(macroDetected, "ko"), "매크로");
+  assert.equal(formatTrack1LossItems(macroDetected, "en"), "macros");
+
+  const zip = await JSZip.loadAsync(chartOnlyBytes);
   zip.file("ppt/diagrams/data1.xml", '<?xml version="1.0" encoding="UTF-8"?><dgm:dataModel xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram"/>');
+  zip.file("ppt/embeddings/oleObject1.bin", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]));
   zip.file("ppt/vbaProject.bin", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]));
   const slideXml = await zip.file("ppt/slides/slide1.xml")!.async("string");
   zip.file(
@@ -185,16 +219,17 @@ test("pptx loss scanner detects charts, SmartArt, animations/transitions, and em
     "charts",
     "smartArt",
     "animationsOrTransitions",
-    "embeddedMediaOrMacros",
+    "embeddedObjects",
+    "pptxMacros",
   ]);
 
   assert.equal(
     formatTrack1LossItems(detected, "ko"),
-    "복합 차트 서식, SmartArt 다이어그램, 애니메이션·화면 전환, 내장 개체·매크로",
+    "복합 차트 서식, SmartArt 다이어그램, 애니메이션·화면 전환, 내장 개체, 매크로",
   );
   assert.equal(
     formatTrack1LossItems(detected, "en"),
-    "complex chart formatting, SmartArt diagrams, animations/transitions, embedded objects/macros",
+    "complex chart formatting, SmartArt diagrams, animations/transitions, embedded objects, macros",
   );
 });
 
@@ -240,6 +275,13 @@ test("connectOfficeTrack1Frame awaits vendor COI check, deduplicates host reques
                 requestId: msg.requestId,
                 ok: true,
                 csvMeta: { encoding: "CP949", rowCount: 3, colCount: 2, leadingZeroCount: 2 },
+              });
+            } else if (msg.type === "worklazy:flush-state") {
+              framePort!.postMessage({
+                type: "worklazy:state-flushed",
+                requestId: msg.requestId,
+                ok: true,
+                dirty: true,
               });
             }
           };
@@ -288,6 +330,10 @@ test("connectOfficeTrack1Frame awaits vendor COI check, deduplicates host reques
     const session = await sessionPromise;
     const loaded = await session.loadFile(new File(["a,b\n1,2"], "sample.csv", { type: "text/csv" }));
     assert.deepEqual(loaded.csvMeta, { encoding: "CP949", rowCount: 3, colCount: 2, leadingZeroCount: 2 });
+
+    const flushed = await session.flushState();
+    assert.deepEqual(flushed, { dirty: true });
+    assert.ok(receivedByFrame.some((msg) => msg.type === "worklazy:flush-state"));
 
     session.markSaved();
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -456,6 +502,9 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
 
   let latestBridgeOptions: any;
   let currentExportPayload = "EDITED_V1";
+  let nextFlushDirty = false;
+  let flushStateCount = 0;
+  let exportBytesCount = 0;
   let markSavedCount = 0;
   const loadedFilesInTrack1: File[] = [];
   const openedFilesInLegacy: File[] = [];
@@ -478,7 +527,12 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
         },
         async createBlank() {},
         async exportBytes() {
+          exportBytesCount += 1;
           return new TextEncoder().encode(currentExportPayload).buffer;
+        },
+        async flushState() {
+          flushStateCount += 1;
+          return { dirty: nextFlushDirty };
         },
         setLanguage() {},
         markSaved() {
@@ -649,6 +703,32 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
     assert.equal(openedFilesInLegacy.length, 2, "2nd precision switch must directly call runtime.open()");
     assert.equal(openedFilesInLegacy[1].name, "staff.xlsx", "CSV precision switch must convert file name to .xlsx");
     assert.equal(new TextDecoder().decode(await openedFilesInLegacy[1].arrayBuffer()), "CSV_CONVERTED_XLSX_BYTES");
+
+    // Uncommitted typing (before onDirty(true) fires): flushState() -> { dirty: true } must force exportBytes() and keep unsavedGuard
+    const uncommittedXlsx = new File([lossXlsxBytes], "uncommitted.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    nextFlushDirty = false;
+    await React.act(async () => {
+      Object.defineProperty(picker, "files", { configurable: true, value: [uncommittedXlsx] });
+      picker.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    await flush();
+    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, false);
+
+    const flushBefore = flushStateCount;
+    const exportBefore = exportBytesCount;
+    nextFlushDirty = true;
+    currentExportPayload = "FLUSHED_TYPING_WITHOUT_ENTER";
+    await React.act(async () => {
+      (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    assert.equal(flushStateCount, flushBefore + 1, "switchToLegacy must call session.flushState()");
+    assert.equal(exportBytesCount, exportBefore + 1, "flushState({ dirty: true }) must export latest uncommitted edits");
+    assert.equal(openedFilesInLegacy.length, 3);
+    assert.equal(new TextDecoder().decode(await openedFilesInLegacy[2].arrayBuffer()), "FLUSHED_TYPING_WITHOUT_ENTER");
+    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, true, "flushState({ dirty: true }) must carry unsavedGuard into legacy view");
     void releaseHeldPrepare;
   } finally {
     await React.act(async () => {
