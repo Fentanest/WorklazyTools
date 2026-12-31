@@ -1,16 +1,22 @@
 import {
   PDFArray,
   PDFBool,
+  PDFButton,
+  PDFCheckBox,
   PDFDict,
   PDFDocument,
+  PDFDropdown,
   PDFHexString,
   PDFName,
   PDFNumber,
+  PDFOptionList,
+  PDFRadioGroup,
   PDFRawStream,
   PDFRef,
   PDFSignature,
   PDFStream,
   PDFString,
+  PDFTextField,
   StandardFonts,
   concatTransformationMatrix,
   decodePDFRawStream,
@@ -24,7 +30,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
-import { embedCustomPdfFont } from "../../utils/pdfFontEmbed.ts";
+import { embedCustomPdfFont, getPdfFontCharacterSet } from "../../utils/pdfFontEmbed.ts";
 import { QR_LABEL_FONT_PATH } from "../qr-studio/qrBulk.ts";
 
 export const A4_PORTRAIT_WIDTH = 595.28;
@@ -195,7 +201,11 @@ export function computeA4FitTransform(
 
 const ANNOT_FLAG_HIDDEN = 2;
 const ANNOT_FLAG_NO_VIEW = 32;
-const preparedDocumentCache = new WeakMap<PDFDocument, Map<PdfFallbackFontLoader, Promise<PDFDocument>>>();
+const fontCharacterSetCache = new WeakMap<Uint8Array, Set<number>>();
+const preparedDocumentCache = new WeakMap<
+  PDFDocument,
+  Map<PdfFallbackFontLoader, Promise<PreparedDocumentState>>
+>();
 let cachedFallbackFontPromise: Promise<Uint8Array> | undefined;
 
 function defaultLoadFallbackFont(): Promise<Uint8Array> {
@@ -341,7 +351,11 @@ function appearanceTransform(
   return transform.every(Number.isFinite) ? transform : undefined;
 }
 
-function propagateAcroFormDefaultFonts(document: PDFDocument, acroForm: PDFDict) {
+function propagatePageAcroFormDefaultFonts(
+  document: PDFDocument,
+  acroForm: PDFDict,
+  pageAnnotations: readonly PDFDict[],
+) {
   const dr = lookupObject(document, acroForm.get(PDFName.of("DR")));
   const drFonts = dr instanceof PDFDict ? lookupObject(document, dr.get(PDFName.of("Font"))) : undefined;
   if (!(drFonts instanceof PDFDict) || drFonts.entries().length === 0) return;
@@ -368,22 +382,16 @@ function propagateAcroFormDefaultFonts(document: PDFDocument, acroForm: PDFDict)
     }
   };
 
-  for (const page of document.getPages()) {
-    const annots = lookupObject(document, page.node.get(PDFName.of("Annots")));
-    if (!(annots instanceof PDFArray)) continue;
-    for (const rawAnnot of annots.asArray()) {
-      const annot = lookupObject(document, rawAnnot);
-      if (!(annot instanceof PDFDict)) continue;
-      const ap = lookupObject(document, annot.get(PDFName.of("AP")));
-      if (!(ap instanceof PDFDict)) continue;
-      const normal = lookupObject(document, ap.get(PDFName.of("N")));
-      if (normal instanceof PDFStream) {
-        mergeIntoStream(normal);
-      } else if (normal instanceof PDFDict) {
-        for (const [, subEntry] of normal.entries()) {
-          const resolved = lookupObject(document, subEntry);
-          if (resolved instanceof PDFStream) mergeIntoStream(resolved);
-        }
+  for (const annot of pageAnnotations) {
+    const ap = lookupObject(document, annot.get(PDFName.of("AP")));
+    if (!(ap instanceof PDFDict)) continue;
+    const normal = lookupObject(document, ap.get(PDFName.of("N")));
+    if (normal instanceof PDFStream) {
+      mergeIntoStream(normal);
+    } else if (normal instanceof PDFDict) {
+      for (const [, subEntry] of normal.entries()) {
+        const resolved = lookupObject(document, subEntry);
+        if (resolved instanceof PDFStream) mergeIntoStream(resolved);
       }
     }
   }
@@ -428,6 +436,198 @@ function decodeStreamLatin1(stream: PDFStream): string {
   }
 }
 
+interface ChoiceOptionEntry {
+  exportValue: string;
+  displayName: string;
+}
+
+interface ChoiceFieldResolution {
+  options: ChoiceOptionEntry[];
+  resolvedSelected: string[];
+}
+
+interface PreparedDocumentState {
+  document: PDFDocument;
+  acroForm: PDFDict | undefined;
+  dirtyFieldNames: ReadonlySet<string>;
+  needAppearances: boolean;
+  form: PDFForm | undefined;
+  fields: PDFField[];
+  fontLoader: PdfFallbackFontLoader;
+  bakedPages: Set<number>;
+  bakingPages: Map<number, Promise<void>>;
+  bakeQueue: Promise<void>;
+  choiceResolutions: Map<PDFField, ChoiceFieldResolution>;
+  updatedFields: Set<PDFField>;
+  defaultFont: PDFFont | undefined;
+  defaultCharSet: Set<number> | undefined;
+  fontBytesPromise: Promise<Uint8Array> | undefined;
+  cjkFontPromise: Promise<PDFFont> | undefined;
+}
+
+function getCachedFontCharSet(fontBytes: Uint8Array): Set<number> {
+  let cached = fontCharacterSetCache.get(fontBytes);
+  if (!cached) {
+    cached = new Set(getPdfFontCharacterSet(fontBytes));
+    fontCharacterSetCache.set(fontBytes, cached);
+  }
+  return cached;
+}
+
+function fontSupportsText(charSet: ReadonlySet<number>, text: string): boolean {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (cp === undefined || cp === 0x09 || cp === 0x0a || cp === 0x0d) continue;
+    if (!charSet.has(cp)) return false;
+  }
+  return true;
+}
+
+function parseChoiceOptions(document: PDFDocument, rawOpt: PDFObject | undefined): ChoiceOptionEntry[] {
+  if (rawOpt instanceof PDFString || rawOpt instanceof PDFHexString) {
+    const text = rawOpt.decodeText();
+    return [{ exportValue: text, displayName: text }];
+  }
+  if (!(rawOpt instanceof PDFArray)) return [];
+  const options: ChoiceOptionEntry[] = [];
+  for (let index = 0; index < rawOpt.size(); index += 1) {
+    const item = lookupObject(document, rawOpt.get(index));
+    if (item instanceof PDFString || item instanceof PDFHexString) {
+      const text = item.decodeText();
+      options.push({ exportValue: text, displayName: text });
+    } else if (item instanceof PDFArray && item.size() >= 1) {
+      const first = lookupObject(document, item.get(0));
+      const second = item.size() >= 2 ? lookupObject(document, item.get(1)) : undefined;
+      if (first instanceof PDFString || first instanceof PDFHexString) {
+        const exportValue = first.decodeText();
+        const displayName = second instanceof PDFString || second instanceof PDFHexString
+          ? second.decodeText()
+          : exportValue;
+        options.push({ exportValue, displayName });
+      }
+    }
+  }
+  return options;
+}
+
+function extractChoiceRawValues(document: PDFDocument, rawValue: PDFObject | undefined): string[] {
+  if (rawValue instanceof PDFString || rawValue instanceof PDFHexString) {
+    return [rawValue.decodeText()];
+  }
+  if (rawValue instanceof PDFArray) {
+    const values: string[] = [];
+    for (let index = 0; index < rawValue.size(); index += 1) {
+      const entry = lookupObject(document, rawValue.get(index));
+      if (entry instanceof PDFString || entry instanceof PDFHexString) {
+        values.push(entry.decodeText());
+      }
+    }
+    return values;
+  }
+  return [];
+}
+
+function extractChoiceIndices(
+  document: PDFDocument,
+  rawIndices: PDFObject | undefined,
+  optionCount: number,
+): number[] {
+  if (!(rawIndices instanceof PDFArray)) return [];
+  const indices: number[] = [];
+  for (let index = 0; index < rawIndices.size(); index += 1) {
+    const entry = lookupObject(document, rawIndices.get(index));
+    if (entry instanceof PDFNumber) {
+      const value = entry.asNumber();
+      if (Number.isInteger(value) && value >= 0 && value < optionCount) {
+        indices.push(value);
+      }
+    }
+  }
+  return indices;
+}
+
+function resolveChoiceSelection(
+  options: readonly ChoiceOptionEntry[],
+  rawValues: readonly string[],
+  indices: readonly number[],
+): string[] {
+  if (rawValues.length > 0) {
+    const indicesMatchValues = indices.length === rawValues.length
+      && rawValues.every((rawVal, k) => {
+        const option = options[indices[k]];
+        return option !== undefined && (rawVal === option.exportValue || rawVal === option.displayName);
+      });
+    if (indicesMatchValues) {
+      return indices.map((idx) => options[idx].displayName);
+    }
+    return rawValues.map((rawVal) => (
+      options.find((option) => option.exportValue === rawVal)?.displayName
+      ?? options.find((option) => option.displayName === rawVal)?.displayName
+      ?? rawVal
+    ));
+  }
+  if (indices.length > 0) {
+    return indices.map((idx) => options[idx].displayName);
+  }
+  return [];
+}
+
+function resolveAndNormalizeChoiceField(
+  state: PreparedDocumentState,
+  field: PDFDropdown | PDFOptionList,
+  widgetDicts: readonly PDFDict[],
+): ChoiceFieldResolution {
+  const existing = state.choiceResolutions.get(field);
+  if (existing) return existing;
+
+  const { document } = state;
+  const fieldDict = (field as unknown as { acroField: { dict: PDFDict } }).acroField.dict;
+  const options = parseChoiceOptions(document, inheritedValue(document, fieldDict, "Opt"));
+  const rawValues = extractChoiceRawValues(document, inheritedValue(document, fieldDict, "V"));
+  const indices = extractChoiceIndices(document, inheritedValue(document, fieldDict, "I"), options.length);
+  const resolvedSelected = resolveChoiceSelection(options, rawValues, indices);
+
+  let normalizedValue: PDFObject | undefined;
+  if (resolvedSelected.length === 1) {
+    normalizedValue = PDFHexString.fromText(resolvedSelected[0]);
+  } else if (resolvedSelected.length >= 2) {
+    normalizedValue = document.context.obj(resolvedSelected.map((value) => PDFHexString.fromText(value)));
+  }
+  if (normalizedValue) {
+    fieldDict.set(PDFName.of("V"), normalizedValue);
+    for (const widget of widgetDicts) {
+      if (widget !== fieldDict && widget.has(PDFName.of("V"))) {
+        widget.set(PDFName.of("V"), normalizedValue);
+      }
+    }
+  }
+  if (options.length > 0) {
+    fieldDict.set(
+      PDFName.of("Opt"),
+      document.context.obj(options.map((option) => PDFHexString.fromText(option.displayName))),
+    );
+  }
+
+  const resolution: ChoiceFieldResolution = { options, resolvedSelected };
+  state.choiceResolutions.set(field, resolution);
+  return resolution;
+}
+
+function collectWidgetButtonCaptions(document: PDFDocument, widgets: readonly PDFDict[]): string[] {
+  const captions: string[] = [];
+  for (const widget of widgets) {
+    const mk = lookupObject(document, widget.get(PDFName.of("MK")));
+    if (!(mk instanceof PDFDict)) continue;
+    for (const key of ["CA", "AC"] as const) {
+      const entry = lookupObject(document, mk.get(PDFName.of(key)));
+      if (entry instanceof PDFString || entry instanceof PDFHexString) {
+        captions.push(entry.decodeText());
+      }
+    }
+  }
+  return captions;
+}
+
 function hasNonEmptyTextOrChoiceValue(document: PDFDocument, dictionary: PDFDict): boolean {
   const rawValue = inheritedValue(document, dictionary, "V");
   if (rawValue instanceof PDFString || rawValue instanceof PDFHexString) {
@@ -439,6 +639,13 @@ function hasNonEmptyTextOrChoiceValue(document: PDFDocument, dictionary: PDFDict
       if ((entry instanceof PDFString || entry instanceof PDFHexString) && entry.decodeText().trim().length > 0) {
         return true;
       }
+    }
+  }
+  if (inheritedValue(document, dictionary, "FT")?.toString() === "/Ch") {
+    const options = parseChoiceOptions(document, inheritedValue(document, dictionary, "Opt"));
+    const indices = extractChoiceIndices(document, inheritedValue(document, dictionary, "I"), options.length);
+    if (indices.some((idx) => options[idx].displayName.trim().length > 0)) {
+      return true;
     }
   }
   return false;
@@ -469,191 +676,250 @@ function widgetHasNormalAppearanceForState(document: PDFDocument, widget: PDFDic
   return false;
 }
 
-function resolveWidgetPages(
-  pages: readonly PDFPage[],
-  annotPageMap: ReadonlyMap<PDFDict, number>,
-  widgets: readonly PDFDict[],
-): number[] {
-  const pageNumbers: number[] = [];
-  for (const widget of widgets) {
-    const mapped = annotPageMap.get(widget);
-    if (mapped !== undefined) {
-      pageNumbers.push(mapped);
-      continue;
-    }
-    const pageRef = widget.get(PDFName.of("P"));
-    if (pageRef instanceof PDFRef) {
-      const index = pages.findIndex((page) => page.ref === pageRef);
-      if (index >= 0) pageNumbers.push(index + 1);
-    }
-  }
-  return pageNumbers;
+function pageHasAnnotations(document: PDFDocument, page: PDFPage): boolean {
+  const annots = lookupObject(document, page.node.get(PDFName.of("Annots")));
+  return annots instanceof PDFArray && annots.size() > 0;
 }
 
-function hasBakeableContent(source: PDFDocument): boolean {
-  if (lookupObject(source, source.catalog.get(PDFName.of("AcroForm"))) instanceof PDFDict) return true;
-  for (const page of source.getPages()) {
-    const annots = lookupObject(source, page.node.get(PDFName.of("Annots")));
-    if (annots instanceof PDFArray && annots.size() > 0) return true;
-  }
-  return false;
-}
-
-async function bakeDocumentAppearances(
-  document: PDFDocument,
-  dirtyFieldNames: ReadonlySet<string>,
-  fontLoader: PdfFallbackFontLoader,
+async function bakePageAppearancesInternal(
+  state: PreparedDocumentState,
+  pageIndex: number,
 ): Promise<void> {
-  const pages = document.getPages();
-  const annotPageMap = new Map<PDFDict, number>();
-  for (let pageIndex = 0; pageIndex < pages.length; pageIndex += 1) {
-    const annots = lookupObject(document, pages[pageIndex].node.get(PDFName.of("Annots")));
-    if (!(annots instanceof PDFArray)) continue;
-    for (const rawAnnot of annots.asArray()) {
+  const { document, acroForm, form, fields } = state;
+  const page = document.getPages()[pageIndex];
+  if (!page) return;
+
+  const pageAnnotList: PDFDict[] = [];
+  const pageAnnotSet = new Set<PDFDict>();
+  const rawAnnots = lookupObject(document, page.node.get(PDFName.of("Annots")));
+  if (rawAnnots instanceof PDFArray) {
+    for (const rawAnnot of rawAnnots.asArray()) {
       const annot = lookupObject(document, rawAnnot);
-      if (annot instanceof PDFDict && !annotPageMap.has(annot)) {
-        annotPageMap.set(annot, pageIndex + 1);
+      if (annot instanceof PDFDict) {
+        pageAnnotList.push(annot);
+        pageAnnotSet.add(annot);
       }
     }
   }
+  if (pageAnnotList.length === 0) {
+    page.node.delete(PDFName.of("Annots"));
+    return;
+  }
 
-  const acroForm = lookupObject(document, document.catalog.get(PDFName.of("AcroForm")));
-  if (acroForm instanceof PDFDict) {
-    propagateAcroFormDefaultFonts(document, acroForm);
-    const needAppearances = lookupObject(document, acroForm.get(PDFName.of("NeedAppearances"))) === PDFBool.True;
-    let form: PDFForm | undefined;
-    let fields: PDFField[] = [];
-    try {
-      form = document.getForm();
-      fields = form.getFields();
-    } catch {
-      form = undefined;
-      fields = [];
-    }
+  if (acroForm) {
+    propagatePageAcroFormDefaultFonts(document, acroForm, pageAnnotList);
+  }
 
-    if (form && fields.length > 0) {
-      let defaultFont: PDFFont | undefined;
-      const getDefaultFont = (): PDFFont => {
-        if (!defaultFont) {
-          const internalForm = form as unknown as { getDefaultFont?: () => PDFFont };
-          defaultFont = internalForm.getDefaultFont
-            ? internalForm.getDefaultFont()
-            : document.embedStandardFont(StandardFonts.Helvetica);
-        }
-        return defaultFont;
-      };
+  if (form && fields.length > 0) {
+    const getDefaultFont = (): PDFFont => {
+      if (!state.defaultFont) {
+        const internalForm = form as unknown as { getDefaultFont?: () => PDFFont };
+        state.defaultFont = internalForm.getDefaultFont
+          ? internalForm.getDefaultFont()
+          : document.embedStandardFont(StandardFonts.Helvetica);
+      }
+      return state.defaultFont;
+    };
 
-      let cjkFontPromise: Promise<PDFFont> | undefined;
-      const getCjkFont = (): Promise<PDFFont> => {
-        if (!cjkFontPromise) {
-          cjkFontPromise = (async () => {
-            const fontBytes = await fontLoader();
-            return embedCustomPdfFont(document, fontBytes, { subset: true });
-          })().catch((error) => {
-            cjkFontPromise = undefined;
-            throw error;
-          });
-        }
-        return cjkFontPromise;
-      };
+    const getDefaultCharSet = (): Set<number> => {
+      if (!state.defaultCharSet) {
+        state.defaultCharSet = new Set(getDefaultFont().getCharacterSet());
+      }
+      return state.defaultCharSet;
+    };
 
-      for (const field of fields) {
-        if (field instanceof PDFSignature) continue;
-        const internalField = field as unknown as {
-          acroField?: {
-            getWidgets?: () => Array<{ dict: PDFDict }>;
-          };
-          defaultUpdateAppearances?: (font: PDFFont) => void;
+    const getFallbackFontBytes = (): Promise<Uint8Array> => {
+      if (!state.fontBytesPromise) {
+        state.fontBytesPromise = (async () => {
+          const loaded = await state.fontLoader();
+          return loaded instanceof Uint8Array ? loaded : new Uint8Array(loaded);
+        })().catch((error) => {
+          state.fontBytesPromise = undefined;
+          throw error;
+        });
+      }
+      return state.fontBytesPromise;
+    };
+
+    const getCjkFont = (): Promise<PDFFont> => {
+      if (!state.cjkFontPromise) {
+        state.cjkFontPromise = (async () => {
+          const fontBytes = await getFallbackFontBytes();
+          return embedCustomPdfFont(document, fontBytes, { subset: true });
+        })().catch((error) => {
+          state.cjkFontPromise = undefined;
+          throw error;
+        });
+      }
+      return state.cjkFontPromise;
+    };
+
+    for (const field of fields) {
+      if (field instanceof PDFSignature) continue;
+      const internalField = field as unknown as {
+        acroField?: {
+          getWidgets?: () => Array<{ dict: PDFDict }>;
         };
-        const widgetDicts = internalField.acroField?.getWidgets?.().map((widget) => widget.dict) ?? [];
-        const visibleWidgets = widgetDicts.filter((widget) => !isHiddenOrNoView(document, widget));
-        if (visibleWidgets.length === 0) continue;
+        defaultUpdateAppearances?: (font: PDFFont) => void;
+      };
+      const widgetDicts = internalField.acroField?.getWidgets?.().map((widget) => widget.dict) ?? [];
+      const pageWidgets = widgetDicts.filter((widget) => pageAnnotSet.has(widget));
+      if (pageWidgets.length === 0) continue;
+      const pageVisibleWidgets = pageWidgets.filter((widget) => !isHiddenOrNoView(document, widget));
+      if (pageVisibleWidgets.length === 0) continue;
 
-        const hasUnrenderedVisibleText = visibleWidgets.some(
-          (widget) => hasNonEmptyTextOrChoiceValue(document, widget) && !widgetHasRenderedTextAppearance(document, widget),
-        );
-        const missingVisibleAppearance = visibleWidgets.some(
-          (widget) => !widgetHasNormalAppearanceForState(document, widget),
-        );
-        if (
-          !needAppearances
-          && !dirtyFieldNames.has(field.getName())
-          && !hasUnrenderedVisibleText
-          && !missingVisibleAppearance
-        ) {
-          continue;
-        }
+      const choiceResolution = (field instanceof PDFDropdown || field instanceof PDFOptionList)
+        ? resolveAndNormalizeChoiceField(state, field, widgetDicts)
+        : undefined;
 
+      if (state.updatedFields.has(field)) continue;
+
+      const hasUnrenderedVisibleText = pageVisibleWidgets.some(
+        (widget) => hasNonEmptyTextOrChoiceValue(document, widget) && !widgetHasRenderedTextAppearance(document, widget),
+      );
+      const missingVisibleAppearance = pageVisibleWidgets.some(
+        (widget) => !widgetHasNormalAppearanceForState(document, widget),
+      );
+      if (
+        !state.needAppearances
+        && !state.dirtyFieldNames.has(field.getName())
+        && !hasUnrenderedVisibleText
+        && !missingVisibleAppearance
+      ) {
+        continue;
+      }
+
+      if (field instanceof PDFCheckBox || field instanceof PDFRadioGroup) {
         form.markFieldAsDirty(field.ref);
         try {
           internalField.defaultUpdateAppearances?.(getDefaultFont());
-        } catch {
-          try {
-            const cjkFont = await getCjkFont();
-            internalField.defaultUpdateAppearances?.(cjkFont);
-          } catch (fallbackError) {
-            throw new PdfA4FitAppearanceError(
-              resolveWidgetPages(pages, annotPageMap, visibleWidgets),
-              { cause: fallbackError },
-            );
-          }
+          state.updatedFields.add(field);
+        } catch (error) {
+          throw new PdfA4FitAppearanceError([pageIndex + 1], { cause: error });
         }
+        continue;
       }
+
+      let textsToRender: string[];
+      if (field instanceof PDFTextField) {
+        try {
+          textsToRender = [field.getText() ?? ""];
+        } catch (error) {
+          throw new PdfA4FitAppearanceError([pageIndex + 1], { cause: error });
+        }
+      } else if (field instanceof PDFDropdown) {
+        textsToRender = [choiceResolution?.resolvedSelected[0] ?? ""];
+      } else if (field instanceof PDFOptionList) {
+        textsToRender = [
+          ...(choiceResolution?.options.map((option) => option.displayName) ?? []),
+          ...(choiceResolution?.resolvedSelected ?? []),
+        ];
+      } else if (field instanceof PDFButton) {
+        textsToRender = collectWidgetButtonCaptions(document, pageVisibleWidgets);
+      } else {
+        textsToRender = collectWidgetButtonCaptions(document, pageVisibleWidgets);
+      }
+
+      const defaultCharSet = getDefaultCharSet();
+      if (textsToRender.every((text) => fontSupportsText(defaultCharSet, text))) {
+        form.markFieldAsDirty(field.ref);
+        try {
+          internalField.defaultUpdateAppearances?.(getDefaultFont());
+          state.updatedFields.add(field);
+        } catch (error) {
+          throw new PdfA4FitAppearanceError([pageIndex + 1], { cause: error });
+        }
+        continue;
+      }
+
+      let cjkCharSet: Set<number>;
+      try {
+        const fontBytes = await getFallbackFontBytes();
+        cjkCharSet = getCachedFontCharSet(fontBytes);
+      } catch (error) {
+        throw new PdfA4FitAppearanceError([pageIndex + 1], { cause: error });
+      }
+
+      if (textsToRender.every((text) => fontSupportsText(cjkCharSet, text))) {
+        try {
+          const cjkFont = await getCjkFont();
+          form.markFieldAsDirty(field.ref);
+          internalField.defaultUpdateAppearances?.(cjkFont);
+          state.updatedFields.add(field);
+        } catch (error) {
+          throw new PdfA4FitAppearanceError([pageIndex + 1], { cause: error });
+        }
+        continue;
+      }
+
+      const canPreserveExistingAppearance = !state.dirtyFieldNames.has(field.getName())
+        && pageVisibleWidgets.every((widget) => widgetHasRenderedTextAppearance(document, widget));
+      if (canPreserveExistingAppearance) {
+        continue;
+      }
+      throw new PdfA4FitAppearanceError([pageIndex + 1]);
     }
   }
 
-  const unrenderedPages: number[] = [];
-  for (let pageIndex = 0; pageIndex < pages.length; pageIndex += 1) {
-    const annots = lookupObject(document, pages[pageIndex].node.get(PDFName.of("Annots")));
-    if (!(annots instanceof PDFArray)) continue;
-    for (const rawAnnot of annots.asArray()) {
-      const annot = lookupObject(document, rawAnnot);
-      if (!(annot instanceof PDFDict)) continue;
-      const subtype = lookupObject(document, annot.get(PDFName.of("Subtype")))?.toString();
-      if (subtype !== "/Widget") continue;
-      if (isHiddenOrNoView(document, annot)) continue;
-      const fieldType = inheritedValue(document, annot, "FT")?.toString();
-      if (fieldType !== "/Tx" && fieldType !== "/Ch") continue;
-      if (!hasNonEmptyTextOrChoiceValue(document, annot)) continue;
-      if (!widgetHasRenderedTextAppearance(document, annot)) {
-        unrenderedPages.push(pageIndex + 1);
-      }
+  for (const annot of pageAnnotList) {
+    const subtype = lookupObject(document, annot.get(PDFName.of("Subtype")))?.toString();
+    if (subtype !== "/Widget") continue;
+    if (isHiddenOrNoView(document, annot)) continue;
+    const fieldType = inheritedValue(document, annot, "FT")?.toString();
+    if (fieldType !== "/Tx" && fieldType !== "/Ch") continue;
+    if (!hasNonEmptyTextOrChoiceValue(document, annot)) continue;
+    if (!widgetHasRenderedTextAppearance(document, annot)) {
+      throw new PdfA4FitAppearanceError([pageIndex + 1]);
     }
-  }
-  if (unrenderedPages.length > 0) {
-    throw new PdfA4FitAppearanceError(unrenderedPages);
   }
 
-  for (const page of pages) {
-    const annots = lookupObject(document, page.node.get(PDFName.of("Annots")));
-    if (annots instanceof PDFArray) {
-      for (const rawAnnot of annots.asArray()) {
-        const annot = lookupObject(document, rawAnnot);
-        if (!(annot instanceof PDFDict)) continue;
-        const subtype = lookupObject(document, annot.get(PDFName.of("Subtype")))?.toString();
-        if (subtype === "/Link" || subtype === "/Popup") continue;
-        if (isHiddenOrNoView(document, annot)) continue;
-        const appearance = selectedNormalAppearance(document, annot);
-        if (!appearance) continue;
-        const transform = appearanceTransform(document, annot, appearance.stream);
-        if (!transform) continue;
-        const xObject = page.node.newXObject("FlatAnnot", appearance.reference);
-        page.pushOperators(
-          pushGraphicsState(),
-          concatTransformationMatrix(...transform),
-          drawObject(xObject),
-          popGraphicsState(),
-        );
-      }
-    }
-    page.node.delete(PDFName.of("Annots"));
+  for (const annot of pageAnnotList) {
+    const subtype = lookupObject(document, annot.get(PDFName.of("Subtype")))?.toString();
+    if (subtype === "/Link" || subtype === "/Popup") continue;
+    if (isHiddenOrNoView(document, annot)) continue;
+    const appearance = selectedNormalAppearance(document, annot);
+    if (!appearance) continue;
+    const transform = appearanceTransform(document, annot, appearance.stream);
+    if (!transform) continue;
+    const xObject = page.node.newXObject("FlatAnnot", appearance.reference);
+    page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(...transform),
+      drawObject(xObject),
+      popGraphicsState(),
+    );
   }
-  document.catalog.delete(PDFName.of("AcroForm"));
+  page.node.delete(PDFName.of("Annots"));
 
   await document.flush();
 }
 
-function getPreparedDocument(source: PDFDocument, fontLoader: PdfFallbackFontLoader): Promise<PDFDocument> {
+function bakePageAppearances(state: PreparedDocumentState, pageIndex: number): Promise<void> {
+  if (state.bakedPages.has(pageIndex)) return Promise.resolve();
+  const inFlight = state.bakingPages.get(pageIndex);
+  if (inFlight) return inFlight;
+
+  const run = async () => {
+    if (state.bakedPages.has(pageIndex)) return;
+    await bakePageAppearancesInternal(state, pageIndex);
+    state.bakedPages.add(pageIndex);
+  };
+  const queued = state.bakeQueue.then(run, run);
+  state.bakeQueue = queued.then(
+    () => undefined,
+    () => undefined,
+  );
+  const tracked = queued.finally(() => {
+    state.bakingPages.delete(pageIndex);
+  });
+  state.bakingPages.set(pageIndex, tracked);
+  return tracked;
+}
+
+function getPreparedDocument(
+  source: PDFDocument,
+  fontLoader: PdfFallbackFontLoader,
+): Promise<PreparedDocumentState> {
   let byLoader = preparedDocumentCache.get(source);
   if (!byLoader) {
     byLoader = new Map();
@@ -662,11 +928,43 @@ function getPreparedDocument(source: PDFDocument, fontLoader: PdfFallbackFontLoa
   const cached = byLoader.get(fontLoader);
   if (cached) return cached;
   const dirtyFieldNames = collectInMemoryDirtyFields(source);
-  const promise = (async () => {
+  const promise = (async (): Promise<PreparedDocumentState> => {
     const bytes = await source.save({ updateFieldAppearances: false, addDefaultPage: false });
     const cloned = await PDFDocument.load(bytes, { updateMetadata: false });
-    await bakeDocumentAppearances(cloned, dirtyFieldNames, fontLoader);
-    return cloned;
+    const rawAcroForm = lookupObject(cloned, cloned.catalog.get(PDFName.of("AcroForm")));
+    const acroForm = rawAcroForm instanceof PDFDict ? rawAcroForm : undefined;
+    const needAppearances = acroForm
+      ? lookupObject(cloned, acroForm.get(PDFName.of("NeedAppearances"))) === PDFBool.True
+      : false;
+    let form: PDFForm | undefined;
+    let fields: PDFField[] = [];
+    if (acroForm) {
+      try {
+        form = cloned.getForm();
+        fields = form.getFields();
+      } catch {
+        form = undefined;
+        fields = [];
+      }
+    }
+    return {
+      document: cloned,
+      acroForm,
+      dirtyFieldNames,
+      needAppearances,
+      form,
+      fields,
+      fontLoader,
+      bakedPages: new Set(),
+      bakingPages: new Map(),
+      bakeQueue: Promise.resolve(),
+      choiceResolutions: new Map(),
+      updatedFields: new Set(),
+      defaultFont: undefined,
+      defaultCharSet: undefined,
+      fontBytesPromise: undefined,
+      cjkFontPromise: undefined,
+    };
   })().catch((error) => {
     byLoader.delete(fontLoader);
     throw error;
@@ -683,9 +981,10 @@ async function prepareSourcePageForEmbedding(
   const sourcePages = source.getPages();
   let pageIndex = sourcePages.indexOf(sourcePage);
   if (pageIndex < 0) pageIndex = sourcePages.findIndex((candidate) => candidate.ref === sourcePage.ref);
-  if (pageIndex < 0 || !hasBakeableContent(source)) return sourcePage;
-  const preparedDoc = await getPreparedDocument(source, fontLoader);
-  return preparedDoc.getPages()[pageIndex] ?? sourcePage;
+  if (pageIndex < 0 || !pageHasAnnotations(source, sourcePage)) return sourcePage;
+  const state = await getPreparedDocument(source, fontLoader);
+  await bakePageAppearances(state, pageIndex);
+  return state.document.getPages()[pageIndex] ?? sourcePage;
 }
 
 export async function addA4FittedPage(

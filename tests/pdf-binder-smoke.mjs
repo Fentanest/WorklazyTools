@@ -13,6 +13,7 @@ import {
   PDFNull,
   PDFNumber,
   PDFRawStream,
+  PDFString,
   StandardFonts,
   decodePDFRawStream,
 } from "pdf-lib";
@@ -135,6 +136,37 @@ async function makeLetterFormAnnotPdf(name) {
   koreanField.addToPage(page, { x: 60, y: 340, width: 220, height: 32, borderWidth: 0 });
   koreanField.setText("홍길동");
   koreanField.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+
+  const thaiField = form.createTextField("applicantThaiPreserved");
+  thaiField.addToPage(page, { x: 60, y: 280, width: 220, height: 32, borderWidth: 0 });
+  thaiField.acroField.dict.set(PDFName.of("V"), PDFHexString.fromText("สมชาย"));
+  const thaiApStream = document.context.flateStream(
+    "BT /F1 12 Tf 4 10 Td (THAI-ORIGINAL-AP-PRESERVED) Tj ET",
+    {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: [0, 0, 220, 32],
+      Matrix: [1, 0, 0, 1, 0, 0],
+      Resources: { Font: { F1: font.ref } },
+    },
+  );
+  thaiField.acroField.getWidgets()[0].dict.set(
+    PDFName.of("AP"),
+    document.context.obj({ N: document.context.register(thaiApStream) }),
+  );
+
+  const regionDropdown = form.createDropdown("applicantRegionCode");
+  regionDropdown.addToPage(page, { x: 60, y: 220, width: 220, height: 32, borderWidth: 0 });
+  regionDropdown.acroField.dict.set(
+    PDFName.of("Opt"),
+    document.context.obj([
+      [PDFHexString.fromText("11"), PDFHexString.fromText("서울특별시")],
+      [PDFHexString.fromText("26"), PDFHexString.fromText("부산광역시")],
+    ]),
+  );
+  regionDropdown.acroField.dict.set(PDFName.of("V"), PDFString.of("11"));
+  regionDropdown.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+
   form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
 
   const stampStream = document.context.flateStream(
@@ -164,9 +196,22 @@ async function makeLetterFormAnnotPdf(name) {
   return { name, mimeType: "application/pdf", buffer: Buffer.from(await document.save({ updateFieldAppearances: false })) };
 }
 
+async function makeUnsupportedNoApLetterPdf(name) {
+  const document = await PDFDocument.create({ updateMetadata: false });
+  const page = document.addPage([612, 792]);
+  const form = document.getForm();
+  const unsupportedField = form.createTextField("unsupportedChineseField");
+  unsupportedField.addToPage(page, { x: 60, y: 650, width: 220, height: 32, borderWidth: 0 });
+  unsupportedField.setText("张伟");
+  unsupportedField.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+  form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+  return { name, mimeType: "application/pdf", buffer: Buffer.from(await document.save({ updateFieldAppearances: false })) };
+}
+
 const firstPdf = await makePdf("01_갑제1호증_계약서.pdf", ["A1", "A2"], false);
 const secondPdf = await makePdf("02_부록_산출내역.pdf", ["B1", "B2", "B3"], true);
 const letterFormPdf = await makeLetterFormAnnotPdf("03_양식_주석_레터.pdf");
+const unsupportedLetterFormPdf = await makeUnsupportedNoApLetterPdf("04_미지원_무외형_레터.pdf");
 const batchThreePagePdf = await makeSizedPdf("01_본문_3쪽.pdf", ["P1", "P2", "P3"], 595.28, 841.89);
 const batchFiveLandscapePdf = await makeSizedPdf("02_별첨_가로5쪽.pdf", ["L1", "L2", "L3", "L4", "L5"], 841.89, 595.28);
 
@@ -396,6 +441,9 @@ try {
   assert.match(fittedFormTexts[0], /FILLED-VALUE-KIM/);
   assert.match(fittedFormTexts[0], /\bSHOWN\b/);
   assert.match(fittedFormTexts[0], /홍길동/);
+  assert.match(fittedFormTexts[0], /THAI-ORIGINAL-AP-PRESERVED/);
+  assert.match(fittedFormTexts[0], /서울특별시/);
+  assert.doesNotMatch(fittedFormTexts[0], /\b11\b/);
   assert.doesNotMatch(fittedFormTexts[0], /HIDDENFIELD/);
   assert.match(fittedFormTexts[1], /FORM-ONLY-E2E-KIM/);
 
@@ -434,6 +482,25 @@ try {
   assert.ok(pixelStats.checkPixels > 5, `expected baked checkbox checkmark pixels > 5, got ${pixelStats.checkPixels}`);
   assert.ok(pixelStats.stampPixels > 50, `expected baked visible stamp pixels > 50, got ${pixelStats.stampPixels}`);
   await formFitPage.close();
+
+  const unsupportedFormPage = await context.newPage();
+  unsupportedFormPage.setDefaultTimeout(60_000);
+  unsupportedFormPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await unsupportedFormPage.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (!["http:", "https:", "blob:", "data:"].includes(url.protocol) || url.origin === new URL(server.url).origin) return route.continue();
+    return route.abort("blockedbyclient");
+  });
+  await unsupportedFormPage.goto(`${server.url}/ko/tools/pdf-editor/`, { waitUntil: "networkidle" });
+  await unsupportedFormPage.locator('input[type="file"]').first().setInputFiles([unsupportedLetterFormPdf]);
+  await unsupportedFormPage.waitForFunction(() => document.querySelectorAll(".pdf-page-card").length === 1);
+  await unsupportedFormPage.locator('[data-testid="pdf-organize-a4-toggle"]').check();
+  await unsupportedFormPage.locator("[data-testid='pdf-output-card'] .pdf-output-action-zone [data-ui-component='primary-button']").click();
+  const unsupportedError = unsupportedFormPage.locator('[data-testid="pdf-error"]');
+  await unsupportedError.waitFor({ state: "visible", timeout: 60_000 });
+  assert.match(await unsupportedError.innerText(), /1쪽/);
+  assert.equal(await unsupportedFormPage.locator('[data-testid="pdf-download"]').count(), 0);
+  await unsupportedFormPage.close();
 
   const compressedPage = await context.newPage();
   compressedPage.setDefaultTimeout(60_000);

@@ -732,3 +732,263 @@ test("A4 fitting renders Korean NeedAppearances form values without /AP and fail
   assert.match(hiddenOnlyText, /\bENG\b/);
   assert.doesNotMatch(hiddenOnlyText, /숨김한글/);
 });
+
+test("A4 fitting preserves valid original /AP /N streams for unsupported Unicode form values under NeedAppearances", async () => {
+  const draft = await PDFDocument.create({ updateMetadata: false });
+  const font = await draft.embedFont(StandardFonts.Helvetica);
+  const page = draft.addPage([612, 792]);
+  const form = draft.getForm();
+
+  const thaiField = form.createTextField("applicant.thaiName");
+  thaiField.addToPage(page, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  thaiField.acroField.dict.set(PDFName.of("V"), PDFHexString.fromText("สมชาย"));
+
+  const thaiAppearance = draft.context.flateStream(
+    "BT /F1 12 Tf 8 8 Td (THAI-ORIGINAL-AP-PRESERVED) Tj ET",
+    {
+      Type: "XObject",
+      Subtype: "Form",
+      BBox: [0, 0, 220, 28],
+      Matrix: [1, 0, 0, 1, 0, 0],
+      Resources: { Font: { F1: font.ref } },
+    },
+  );
+  thaiField.acroField.getWidgets()[0].dict.set(
+    PDFName.of("AP"),
+    draft.context.obj({ N: draft.context.register(thaiAppearance) }),
+  );
+  form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const source = await PDFDocument.load(
+    await draft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const output = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(output, source, { sourceId: "thai-preserved", pageIndex: 0, rotation: 0 }, { enabled: true });
+
+  const outputBytes = await output.save();
+  const loaded = await PDFDocument.load(outputBytes, { updateMetadata: false });
+  approx(loaded.getPage(0).getWidth(), A4_PORTRAIT_WIDTH);
+  approx(loaded.getPage(0).getHeight(), A4_PORTRAIT_HEIGHT);
+
+  const streams = collectNestedFormStreams(loaded, 0);
+  assert.ok(
+    streams.some((stream) => stream.includes("THAI-ORIGINAL-AP-PRESERVED")),
+    "existing normal appearance stream must not be overwritten when fallback fonts lack glyphs",
+  );
+
+  const [pageText] = await extractPdfJsTexts(outputBytes);
+  assert.match(pageText, /THAI-ORIGINAL-AP-PRESERVED/);
+});
+
+test("A4 fitting bakes pages lazily and fails closed on unsupported form characters without original appearances", async () => {
+  const twoPageDraft = await PDFDocument.create({ updateMetadata: false });
+  const page1 = twoPageDraft.addPage([612, 792]);
+  const page2 = twoPageDraft.addPage([612, 792]);
+  const twoPageForm = twoPageDraft.getForm();
+
+  const koreanField = twoPageForm.createTextField("page1.koreanName");
+  koreanField.addToPage(page1, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  koreanField.setText("홍길동");
+  koreanField.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+
+  const unsupportedField = twoPageForm.createTextField("page2.unsupportedName");
+  unsupportedField.addToPage(page2, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  unsupportedField.setText("张伟");
+  unsupportedField.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+
+  twoPageForm.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const twoPageSource = await PDFDocument.load(
+    await twoPageDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+
+  const page1OnlyOutput = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(
+    page1OnlyOutput,
+    twoPageSource,
+    { sourceId: "lazy-two-page", pageIndex: 0, rotation: 0 },
+    { enabled: true },
+  );
+  const [page1Text] = await extractPdfJsTexts(await page1OnlyOutput.save());
+  assert.match(page1Text, /홍길동/);
+
+  const page2Output = await PDFDocument.create({ updateMetadata: false });
+  await assert.rejects(
+    () => copyOrFitPage(
+      page2Output,
+      twoPageSource,
+      { sourceId: "lazy-two-page", pageIndex: 1, rotation: 0 },
+      { enabled: true },
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof PdfA4FitAppearanceError);
+      assert.deepEqual(error.pages, [2]);
+      assert.match(error.message, /2쪽/);
+      assert.match(error.formatMessage("en"), /page 2\b/);
+      return true;
+    },
+  );
+
+  const singleDraft = await PDFDocument.create({ updateMetadata: false });
+  const singlePage = singleDraft.addPage([612, 792]);
+  const singleForm = singleDraft.getForm();
+  const singleUnsupported = singleForm.createTextField("single.unsupportedName");
+  singleUnsupported.addToPage(singlePage, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  singleUnsupported.setText("张伟");
+  singleUnsupported.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+  singleForm.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const singleSource = await PDFDocument.load(
+    await singleDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const singleOutput = await PDFDocument.create({ updateMetadata: false });
+  await assert.rejects(
+    () => copyOrFitPage(
+      singleOutput,
+      singleSource,
+      { sourceId: "single-unsupported", pageIndex: 0, rotation: 0 },
+      { enabled: true },
+    ),
+    (error: unknown) => {
+      assert.ok(error instanceof PdfA4FitAppearanceError);
+      assert.deepEqual(error.pages, [1]);
+      assert.match(error.message, /1쪽/);
+      assert.match(error.formatMessage("en"), /page 1\b/);
+      return true;
+    },
+  );
+
+  const sequentialCjkDraft = await PDFDocument.create({ updateMetadata: false });
+  const seqPage1 = sequentialCjkDraft.addPage([900, 600]);
+  const seqPage2 = sequentialCjkDraft.addPage([612, 792]);
+  const seqForm = sequentialCjkDraft.getForm();
+  const seqField1 = seqForm.createTextField("seq.first");
+  seqField1.addToPage(seqPage1, { x: 48, y: 500, width: 220, height: 28, borderWidth: 0 });
+  seqField1.setText("홍길동");
+  seqField1.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+  const seqField2 = seqForm.createTextField("seq.second");
+  seqField2.addToPage(seqPage2, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  seqField2.setText("김철수");
+  seqField2.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+  seqForm.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const seqSource = await PDFDocument.load(
+    await sequentialCjkDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const seqOutput = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(seqOutput, seqSource, { sourceId: "seq", pageIndex: 0, rotation: 0 }, { enabled: true, landscapeMode: "keep-landscape" });
+  await copyOrFitPage(seqOutput, seqSource, { sourceId: "seq", pageIndex: 0, rotation: 0 }, { enabled: true, landscapeMode: "fit-portrait" });
+  await copyOrFitPage(seqOutput, seqSource, { sourceId: "seq", pageIndex: 1, rotation: 0 }, { enabled: true });
+  const seqTexts = await extractPdfJsTexts(await seqOutput.save());
+  assert.equal(seqTexts.length, 3);
+  assert.match(seqTexts[0], /홍길동/);
+  assert.match(seqTexts[1], /홍길동/);
+  assert.match(seqTexts[2], /김철수/);
+});
+
+test("A4 fitting resolves /Ch /Opt [exportValue, displayName] and /I selections for dropdowns and option lists", async () => {
+  const koreanComboDraft = await PDFDocument.create({ updateMetadata: false });
+  const koreanComboPage = koreanComboDraft.addPage([612, 792]);
+  const koreanComboForm = koreanComboDraft.getForm();
+  const koreanCombo = koreanComboForm.createDropdown("region.code");
+  koreanCombo.addToPage(koreanComboPage, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  koreanCombo.acroField.dict.set(
+    PDFName.of("Opt"),
+    koreanComboDraft.context.obj([
+      [PDFHexString.fromText("11"), PDFHexString.fromText("서울특별시")],
+      [PDFHexString.fromText("26"), PDFHexString.fromText("부산광역시")],
+    ]),
+  );
+  koreanCombo.acroField.dict.set(PDFName.of("V"), PDFString.of("11"));
+  koreanCombo.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+
+  const koreanComboSource = await PDFDocument.load(
+    await koreanComboDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const koreanComboOutput = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(
+    koreanComboOutput,
+    koreanComboSource,
+    { sourceId: "kr-combo", pageIndex: 0, rotation: 0 },
+    { enabled: true },
+  );
+  const [koreanComboText] = await extractPdfJsTexts(await koreanComboOutput.save());
+  assert.match(koreanComboText, /서울특별시/);
+  assert.doesNotMatch(koreanComboText, /\b11\b/);
+
+  const englishComboDraft = await PDFDocument.create({ updateMetadata: false });
+  const englishComboPage = englishComboDraft.addPage([612, 792]);
+  const englishComboForm = englishComboDraft.getForm();
+  const englishCombo = englishComboForm.createDropdown("city.code");
+  englishCombo.setOptions(["CODE11", "CODE26"]);
+  englishCombo.select("CODE11");
+  englishCombo.addToPage(englishComboPage, { x: 48, y: 680, width: 220, height: 28, borderWidth: 0 });
+  englishCombo.acroField.dict.set(
+    PDFName.of("Opt"),
+    englishComboDraft.context.obj([
+      [PDFString.of("CODE11"), PDFString.of("Seoul City")],
+      [PDFString.of("CODE26"), PDFString.of("Busan")],
+    ]),
+  );
+  englishCombo.acroField.dict.set(PDFName.of("V"), PDFString.of("CODE11"));
+  englishComboForm.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const englishComboSource = await PDFDocument.load(
+    await englishComboDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const englishComboOutput = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(
+    englishComboOutput,
+    englishComboSource,
+    { sourceId: "en-combo", pageIndex: 0, rotation: 0 },
+    { enabled: true },
+  );
+  assert.equal(
+    (englishComboSource.getForm().getDropdown("city.code").acroField.dict.get(PDFName.of("V")) as PDFString).decodeText(),
+    "CODE11",
+    "source document choice /V must remain unmutated",
+  );
+  const [englishComboText] = await extractPdfJsTexts(await englishComboOutput.save());
+  assert.match(englishComboText, /Seoul City/);
+  assert.doesNotMatch(englishComboText, /CODE11/);
+
+  const optionListDraft = await PDFDocument.create({ updateMetadata: false });
+  const optionListPage = optionListDraft.addPage([612, 792]);
+  const optionListForm = optionListDraft.getForm();
+  const optionList = optionListForm.createOptionList("evidence.list");
+  optionList.addToPage(optionListPage, { x: 48, y: 560, width: 220, height: 90, borderWidth: 0 });
+  optionList.acroField.dict.set(
+    PDFName.of("Opt"),
+    optionListDraft.context.obj([
+      [PDFHexString.fromText("01"), PDFHexString.fromText("갑제1호증")],
+      [PDFHexString.fromText("02"), PDFHexString.fromText("을제1호증")],
+    ]),
+  );
+  optionList.acroField.dict.delete(PDFName.of("V"));
+  optionList.acroField.dict.set(PDFName.of("I"), optionListDraft.context.obj([PDFNumber.of(1)]));
+  optionList.acroField.getWidgets()[0].dict.delete(PDFName.of("AP"));
+
+  const optionListSource = await PDFDocument.load(
+    await optionListDraft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const optionListOutput = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(
+    optionListOutput,
+    optionListSource,
+    { sourceId: "kr-listbox", pageIndex: 0, rotation: 0 },
+    { enabled: true },
+  );
+  const optionListBytes = await optionListOutput.save();
+  const [optionListText] = await extractPdfJsTexts(optionListBytes);
+  assert.match(optionListText, /갑제1호증/);
+  assert.match(optionListText, /을제1호증/);
+  assert.doesNotMatch(optionListText, /\b01\b/);
+  assert.doesNotMatch(optionListText, /\b02\b/);
+});
