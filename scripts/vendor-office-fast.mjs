@@ -142,6 +142,16 @@ async function collectFiles(root) {
 
 async function main() {
   const updateManifest = process.argv.includes("--update-manifest");
+  const force = process.argv.includes("--force");
+  if (!updateManifest && !force) {
+    const existingManifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+    validateOfficeFastManifest(existingManifest);
+    const existingResult = await validateOfficeFastDirectory(destination, existingManifest).catch(() => null);
+    if (existingResult) {
+      console.log(`Office-fast ${version} already verified (${existingResult.fileCount} files, ${existingResult.totalBytes} bytes, max ${existingResult.maxFileBytes} bytes).`);
+      return;
+    }
+  }
   await writeWorkspaceSources();
   execFileSync("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: workspace, stdio: "inherit" });
   const packageVersions = await verifyInstalledDependencies();

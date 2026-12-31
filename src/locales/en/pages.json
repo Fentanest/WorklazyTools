@@ -122,7 +122,7 @@
     "description": "How local file processing differs from network requests used to operate this site.",
     "principleTitle": "Core principle",
     "principle": "Documents, file passwords and generated results are not uploaded to or stored on a Worklazy Tools server.",
-    "date": "Effective December 30, 2026",
+    "date": "Effective December 31, 2026",
     "providerLinksTitle": "Provider information and your choice",
     "providerLinksDescription": "The providers' official pages explain their data practices and available choices. You can also use browser cookie and content-blocking settings.",
     "googlePolicyLink": "Google Privacy Policy",
@@ -140,7 +140,8 @@
           "Text, payroll and password inputs are not sent to a server or permanently stored",
           "Ordinary task state disappears on reload or tab close; the official rhwp editor may keep a local recovery draft in IndexedDB",
           "When handing files to Office editing, document redaction, document-to-PDF conversion or XLS preservation screens, files may be kept temporarily in IndexedDB on this device. They are deleted from storage as soon as the receiving screen retrieves them. Files that could not be opened are deleted on the next visit after 15 minutes and may remain after the tab closes until then. Files are not sent to a server.",
-          "The browser office editor may cache about 250 MB of shared application assets plus about 2 MB of editor-only Korean font data; the XLS preservation screen caches only the shared assets. Site-data settings can remove them, and opened documents or XLS files are not placed in that cache",
+          "The Quick Office Editor (DOCX, XLSX, CSV, PPTX) stores only the Word editor's local Korean font cache (docx-editor-fonts, about 2 MB, 0 bytes of document content) in Cache Storage, while the spreadsheet and presentation quick editors use no persistent storage",
+          "The desktop-only legacy and precision office editing screen may cache about 250 MB of shared application assets plus about 2 MB of Korean font data, and the XLS preservation and document-to-PDF conversion screens may cache shared LibreOffice conversion assets (about 77 MB) in Cache Storage; site-data settings can remove them, and opened documents or XLS files are not placed in that cache",
           "When handing a file to the Layered Photo Editor (Beta), it is kept temporarily only from a screen where the ad script is already loaded in IndexedDB (worklazy-document-transition) on this device for up to 30 seconds. The receiving workspace reads and deletes it from storage as soon as it mounts. Files are never sent to a server."
         ]
       },
@@ -164,7 +165,8 @@
           "Word comparison, PDF OCR, FFmpeg and LibreOffice-based editor files are served from the same origin as this site. Office editor files are a pinned snapshot whose size and SHA-256 are verified at build time. A first offline visit cannot start features whose required files are not yet cached.",
           "Choosing a Google font in the image editor may send a font request and ordinary connection information to Google Fonts. Images and entered text are not sent. Default and system fonts do not require external requests.",
           "Background removal shows the size of missing model and runtime files before you choose Download from this site (about 41 MB for portraits or 127 MB for objects and products). Verified assets may be kept in Cache Storage (worklazy-models-v1). Use Delete saved models in the editor or clear browser site data to remove them. If storage is unavailable, processing still uses the downloaded files and they must be downloaded again next time. Your images and results are never stored in this cache.",
-          "The layered photo editor serves the PhotoCraft 0.25.0 static WebAssembly bundle and the NanumGothic Korean font directly from this site and runs only inside your browser with no external communication from the editor itself."
+          "The layered photo editor serves the PhotoCraft 0.25.0 static WebAssembly bundle and the NanumGothic Korean font directly from this site and runs only inside your browser with no external communication from the editor itself.",
+          "Static assets for the Quick Office Editor (DOCX, XLSX, CSV, PPTX) and the shared NanumGothic Korean font are also served directly from this site and run only inside your browser with no external communication."
         ]
       },
       {
@@ -219,6 +221,14 @@
           "Brush presets, custom brush tips and patterns (which may include fragments of user images), text styles and actions that you register or save are stored in this browser's IndexedDB database photocraft.presets (v2, files store).",
           "None of these values are sent to a server, advertising or analytics service. You can clear them with the one-click clear button below or by clearing site data in your browser. If the layered photo editor is open in another tab, deletion may be held up until you close that tab and try again."
         ]
+      },
+      {
+        "title": "11. Quick Office Editor data stored in your browser",
+        "paragraphs": [
+          "Within the Quick Office Editor, the Word (DOCX) editor caches only the local NanumGothic Korean font file served from this site (about 2 MB) in this browser's Cache Storage (docx-editor-fonts), storing 0 bytes of user document content.",
+          "The spreadsheet (XLSX, CSV) and presentation (PPTX) quick editors write 0 bytes of persistent data to localStorage, sessionStorage, IndexedDB or Cache Storage.",
+          "The font cache is never sent to a server, advertising or analytics service, and you can clear it at any time with the one-click reset button below or by clearing site data in your browser."
+        ]
       }
     ],
     "localTitle": "Documents & passwords",
@@ -250,6 +260,13 @@
       "ok": "All layered photo editor browser data has been cleared.",
       "blocked": "The layered photo editor is open in another tab. Close the other tab and try again.",
       "error": "Browser storage is blocked, so the layered photo editor data could not be cleared."
+    },
+    "officeFontCache": {
+      "title": "Quick Office Editor font cache",
+      "description": "Clears the local NanumGothic Korean font cache (about 2 MB, 0 bytes of document content) stored in this browser's Cache Storage (docx-editor-fonts) by the Word quick editor.",
+      "clear": "Clear Quick Office font cache",
+      "ok": "The Quick Office Editor font cache has been cleared.",
+      "error": "Browser storage is blocked, so the font cache could not be cleared."
     }
   },
   "terms": {
@@ -355,6 +372,21 @@
         "name": "rhwp / @rhwp/core·@rhwp/editor 0.9.2",
         "license": "MIT",
         "url": "https://github.com/edwardkim/rhwp"
+      },
+      {
+        "name": "@docx-editor.dev/core·react·i18n 2.46.0",
+        "license": "Apache-2.0",
+        "url": "https://github.com/eigenpal/docx-editor"
+      },
+      {
+        "name": "@ironcalc/workbook·wasm-xlsx 0.9.1",
+        "license": "MIT OR Apache-2.0",
+        "url": "https://github.com/ironcalc/IronCalc"
+      },
+      {
+        "name": "PPTist 2.0.0",
+        "license": "AGPL-3.0",
+        "url": "https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay"
       },
       {
         "name": "ZetaOffice / LibreOffice browser build snapshot 2026-08-25",

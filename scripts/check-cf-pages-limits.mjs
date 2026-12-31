@@ -234,12 +234,14 @@ export function parseAndValidateCfHeaders(headersText) {
     throw new Error('_headers "https://:project.pages.dev/*" rule must set X-Robots-Tag: noindex');
   }
 
-  const photocraftRule = rules.find((rule) => rule.pattern === "/vendor/photocraft/*");
-  if (!photocraftRule) {
-    throw new Error('_headers must define a "/vendor/photocraft/*" rule');
-  }
-  if (!(photocraftRule.headers.get("content-security-policy") ?? "").trim()) {
-    throw new Error('_headers "/vendor/photocraft/*" rule must set Content-Security-Policy');
+  for (const vendorCspPattern of ["/vendor/photocraft/*", "/vendor/office-fast/*", "/vendor/pptist/*"]) {
+    const vendorCspRule = rules.find((rule) => rule.pattern === vendorCspPattern);
+    if (!vendorCspRule) {
+      throw new Error(`_headers must define a "${vendorCspPattern}" rule`);
+    }
+    if (!(vendorCspRule.headers.get("content-security-policy") ?? "").trim()) {
+      throw new Error(`_headers "${vendorCspPattern}" rule must set Content-Security-Policy`);
+    }
   }
 
   return rules;

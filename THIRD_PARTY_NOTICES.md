@@ -69,8 +69,30 @@ repeated in this summary.
 - PhotoCraft 0.25.0 is hosted locally and loaded on demand for the layered photo editor.
   It is distributed under MIT OR Apache-2.0 with its LICENSE-MIT, LICENSE-APACHE,
   NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/photocraft>
+- `@docx-editor.dev/core, @docx-editor.dev/react, @docx-editor.dev/i18n 2.46.0 — Apache-2.0 — https://github.com/eigenpal/docx-editor`
+  is hosted locally under `/vendor/office-fast/1.0.0/docx/` and loaded on demand for DOCX editing.
+- `@ironcalc/workbook, @ironcalc/wasm-xlsx 0.9.1 — MIT OR Apache-2.0 — https://github.com/ironcalc/IronCalc`
+  is hosted locally under `/vendor/office-fast/1.0.0/sheet/` and loaded on demand for XLSX and CSV editing.
+- `PPTist 2.0.0 (commit 34bc6cc4e485e10c986a09e1594daa784e25cd41) — AGPL-3.0 — Upstream: https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41 — Corresponding overlay source: https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay`
+  is hosted locally under `/vendor/pptist/2.0.0/` as an isolated iframe presentation editor.
+- ZetaOffice / LibreOffice browser build snapshot 2026-08-25 (MPL-2.0) is hosted locally and loaded
+  on demand on desktop for legacy Office/ODF formats and precision editing.
+  Source: <https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2>
+- Nanum Gothic (`public/vendor/fonts/nanumgothic/NanumGothic-OFL.txt`, SIL Open Font License 1.1) is
+  hosted locally as the shared Korean display and fallback font. Source: <https://github.com/google/fonts/tree/main/ofl/nanumgothic>
 - Google AdSense is an external service and is governed by Google's terms; it is
   not part of the Worklazy source-code license.
+
+## PPTist source and AGPL-3.0 copyleft boundary
+
+`PPTist` 2.0.0 (`pipipi-pikachu/PPTist` commit `34bc6cc4e485e10c986a09e1594daa784e25cd41`) is
+distributed under GNU AGPL-3.0 and served as a separate iframe application under
+`/vendor/pptist/2.0.0/`, communicating with the host workspace only over
+`postMessage`/`MessageChannel` document buffers. The Worklazy proprietary terms do
+not restrict `PPTist`. Complete corresponding source—the pinned upstream commit
+together with Worklazy's overlay source and reproducible build script—is publicly
+provided at <https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41>
+and <https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay>.
 
 ## FFmpeg source and copyleft boundary
 

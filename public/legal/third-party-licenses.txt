@@ -7,6 +7,9 @@ RUNTIME-LOADED COMPONENTS
 Pyodide 0.29.4 — MPL-2.0 — https://github.com/pyodide/pyodide
 Microsoft MarkItDown 0.1.8 official converters — MIT — https://github.com/microsoft/markitdown
 Tesseract language data — see the model's upstream notice and https://github.com/tesseract-ocr/tessdata
+@docx-editor.dev/core, @docx-editor.dev/react, @docx-editor.dev/i18n 2.46.0 — Apache-2.0 — https://github.com/eigenpal/docx-editor
+@ironcalc/workbook, @ironcalc/wasm-xlsx 0.9.1 — MIT OR Apache-2.0 — https://github.com/ironcalc/IronCalc
+PPTist 2.0.0 (commit 34bc6cc4e485e10c986a09e1594daa784e25cd41) — AGPL-3.0 — Upstream: https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41 — Corresponding overlay source: https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay
 ZetaOffice / LibreOffice browser build snapshot 2026-08-25 — MPL-2.0 — https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2
 LibreOffice source and license information — https://www.libreoffice.org/about-us/licenses/
 rhwp Studio / @rhwp/core / @rhwp/editor 0.9.2 — MIT; bundled component/font notices: /vendor/rhwp-studio/0.9.2/notices/THIRD_PARTY_LICENSES.md
@@ -2335,6 +2338,31 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==============================================================================
+@docx-editor.dev/core, @docx-editor.dev/react, @docx-editor.dev/i18n 2.46.0
+Declared license: Apache-2.0
+Source: https://github.com/eigenpal/docx-editor
+
+Only the open-source Apache-2.0 packages (@docx-editor.dev/core, @docx-editor.dev/react, @docx-editor.dev/i18n) are bundled in the isolated vendor build under /vendor/office-fast/1.0.0/docx/.
+Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+==============================================================================
+@ironcalc/workbook, @ironcalc/wasm-xlsx 0.9.1
+Declared license: MIT OR Apache-2.0
+Source: https://github.com/ironcalc/IronCalc
+
+Bundled in the isolated vendor build under /vendor/office-fast/1.0.0/sheet/ under its dual MIT OR Apache-2.0 license terms.
+
+==============================================================================
+PPTist 2.0.0 (commit 34bc6cc4e485e10c986a09e1594daa784e25cd41)
+Declared license: AGPL-3.0
+Upstream: https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41
+Corresponding overlay source: https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay
+
+--- AGPL-3.0 COPYLEFT BOUNDARY & CORRESPONDING SOURCE OFFER ---
+PPTist 2.0.0 runs as an isolated iframe web application served from /vendor/pptist/2.0.0/ and communicates with the host page solely through postMessage/MessageChannel document byte messages.
+The Worklazy proprietary license does not restrict PPTist. In accordance with GNU Affero General Public License v3.0 (AGPL-3.0) Section 13, the complete corresponding source code—consisting of the pinned upstream PPTist commit above together with Worklazy's overlay modifications and build script (scripts/pptist-overlay and scripts/vendor-pptist.mjs)—is publicly available at https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay and https://www.gnu.org/licenses/agpl-3.0.txt.
 
 ==============================================================================
 Noto Sans KR label font

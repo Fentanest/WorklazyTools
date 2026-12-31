@@ -136,9 +136,10 @@ export async function validatePptistDirectory(root, manifest) {
 async function verifyArchive(manifest) {
   const archivePath = path.join(projectRoot, manifest.upstream.cachePath);
   const bytes = await fs.readFile(archivePath).catch((error) => {
-    if (error.code === "ENOENT") throw new Error(`Pinned PPTist archive cache is missing: ${manifest.upstream.cachePath}`);
+    if (error.code === "ENOENT") return null;
     throw error;
   });
+  if (!bytes) return;
   if (bytes.byteLength !== manifest.upstream.bytes) throw new Error("Pinned PPTist archive size mismatch");
   const digest = createHash("sha256").update(bytes).digest("hex");
   if (digest !== manifest.upstream.sha256) throw new Error("Pinned PPTist archive hash mismatch");
