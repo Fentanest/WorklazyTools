@@ -3053,6 +3053,7 @@ function isTrueNoOpCellInput(targetModel, sheet, row, column, nextStr) {
   }
   const existingContent = targetModel.getCellContent(sheet, row, column);
   if (existingContent !== nextStr) return false;
+  if (targetModel.getCellType(sheet, row, column) !== 2) return true;
   if (nextStr.startsWith("=")) {
     return targetModel.getFormattedCellValue(sheet, row, column) !== existingContent;
   }

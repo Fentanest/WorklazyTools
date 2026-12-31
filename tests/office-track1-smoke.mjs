@@ -195,6 +195,24 @@ async function createTextCoercionXlsxBuffer() {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
+async function createFormattedDateTimeXlsxBuffer() {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("날짜시간보존");
+  sheet.getCell("A1").value = new Date(Date.UTC(2026, 0, 15));
+  sheet.getCell("A1").numFmt = 'yyyy"년" m"월" d"일"';
+  sheet.getCell("B1").value = { formula: "A1+1", result: new Date(Date.UTC(2026, 0, 16)) };
+  sheet.getCell("B1").numFmt = 'yyyy"년" m"월" d"일"';
+  sheet.getCell("A2").value = new Date(Date.UTC(2026, 0, 15));
+  sheet.getCell("A2").numFmt = "yyyy. m. d.";
+  sheet.getCell("B2").value = { formula: "A2+1", result: new Date(Date.UTC(2026, 0, 16)) };
+  sheet.getCell("B2").numFmt = "yyyy. m. d.";
+  sheet.getCell("A3").value = new Date(Date.UTC(2026, 0, 15, 14, 30, 0));
+  sheet.getCell("A3").numFmt = "h:mm AM/PM";
+  sheet.getCell("B3").value = { formula: "A3+1", result: new Date(Date.UTC(2026, 0, 16, 14, 30, 0)) };
+  sheet.getCell("B3").numFmt = "h:mm AM/PM";
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
 async function createLossyXlsxBuffer() {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("보고서");
@@ -1526,6 +1544,146 @@ async function runSmoke() {
         console.log("PASS sheet text-stored number/date/percentage/boolean F2+Enter & re-entry coercion and no-op clean retention");
       } finally {
         await session.context.close();
+      }
+
+      const dateSession = await createSession(browser, server);
+      try {
+        await startTrack1Flow(dateSession, server, {
+          source: "drop",
+          fileName: "formatted-datetime.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: await createFormattedDateTimeXlsxBuffer(),
+        });
+        await waitForTrack1Ready(dateSession.page, "/ko/tools/office-editor/app/", "formatted date/time xlsx");
+        const dateFrame = await frameFor(dateSession.page);
+
+        const isToolbarDirty = async () =>
+          ((await dateSession.page.locator('[data-testid="office-toolbar-document"]').textContent()) || "").includes(
+            "저장하지 않은 변경 있음",
+          );
+        const pressF2AndEnter = async (address, expectedEditorText) => {
+          await navigateSheetToCell(dateSession.page, dateFrame, address);
+          await dateSession.page.keyboard.press("F2");
+          const textarea = dateFrame
+            .locator(".ic-worksheet-editor-wrapper .ic-editor-container:not(.ic-editor-container--hidden) textarea")
+            .first();
+          await textarea.waitFor({ state: "visible", timeout: 5_000 });
+          if (expectedEditorText !== undefined) {
+            assert.equal(await textarea.inputValue(), expectedEditorText, `${address} editor text mismatch`);
+          }
+          await dateSession.page.keyboard.press("Enter");
+        };
+
+        assert.equal(await isToolbarDirty(), false, "formatted date/time workbook must open clean");
+
+        await pressF2AndEnter("A1", "2026년 1월 15일");
+        await dateSession.page.waitForTimeout(200);
+        assert.equal(
+          await isToolbarDirty(),
+          false,
+          'unchanged F2+Enter on A1 (yyyy"년" m"월" d"일") must not mark sheet dirty',
+        );
+
+        await navigateSheetToCell(dateSession.page, dateFrame, "C1");
+        const c1OutlineBox = await dateFrame.locator(".ic-worksheet-cell-outline").first().boundingBox();
+        assert.ok(c1OutlineBox, "C1 cell outline bounding box missing");
+        await navigateSheetToCell(dateSession.page, dateFrame, "A1");
+        const a1OutlineBox = await dateFrame.locator(".ic-worksheet-cell-outline").first().boundingBox();
+        assert.ok(a1OutlineBox, "A1 cell outline bounding box missing");
+
+        await dateSession.page.mouse.dblclick(
+          a1OutlineBox.x + a1OutlineBox.width / 2,
+          a1OutlineBox.y + a1OutlineBox.height / 2,
+        );
+        const inlineEditor = dateFrame
+          .locator(".ic-worksheet-editor-wrapper .ic-editor-container:not(.ic-editor-container--hidden) textarea")
+          .first();
+        await inlineEditor.waitFor({ state: "visible", timeout: 5_000 });
+        assert.equal(await inlineEditor.inputValue(), "2026년 1월 15일", "A1 double-click inline editor text mismatch");
+
+        await dateSession.page.mouse.click(
+          c1OutlineBox.x + c1OutlineBox.width / 2,
+          c1OutlineBox.y + c1OutlineBox.height / 2,
+        );
+        await dateFrame
+          .locator(".ic-worksheet-editor-wrapper .ic-editor-container:not(.ic-editor-container--hidden)")
+          .waitFor({ state: "hidden", timeout: 5_000 });
+        assert.equal(
+          ((await dateFrame.locator(".ic-formula-bar-address").first().textContent()) || "").trim(),
+          "C1",
+          "clicking C1 after A1 double-click must move active selection to C1",
+        );
+        await dateSession.page.waitForTimeout(200);
+        assert.equal(
+          await isToolbarDirty(),
+          false,
+          "double-clicking A1 and clicking C1 without editing must not mark sheet dirty",
+        );
+
+        await pressF2AndEnter("A2", "2026. 1. 15.");
+        await dateSession.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on A2 (yyyy. m. d.) must not mark sheet dirty");
+
+        await pressF2AndEnter("A3", "2:30 PM");
+        await dateSession.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on A3 (h:mm AM/PM) must not mark sheet dirty");
+
+        const saveDlPromise = dateSession.page.waitForEvent("download", { timeout: 30_000 });
+        await dateSession.page.locator('[data-testid="office-save"]').click();
+        const savedDateBytes = await readDownload(await saveDlPromise);
+        const savedDateWb = new ExcelJS.Workbook();
+        await savedDateWb.xlsx.load(savedDateBytes);
+        const wsDates = savedDateWb.worksheets[0];
+        assert.ok(wsDates, "saved formatted date/time worksheet missing");
+
+        const toUtcEpochMs = (val, label) => {
+          assert.notEqual(typeof val, "string", `${label} must not be overwritten as string (${JSON.stringify(val)})`);
+          assert.ok(
+            val instanceof Date || typeof val === "number",
+            `${label} must remain Date or numeric serial, got ${typeof val}: ${JSON.stringify(val)}`,
+          );
+          return val instanceof Date ? val.getTime() : Math.round((val - 25569) * 86_400_000);
+        };
+
+        const expectedCells = [
+          { addr: "A1", ms: Date.UTC(2026, 0, 15), formulaAddr: "B1", formula: "A1+1", resultMs: Date.UTC(2026, 0, 16) },
+          { addr: "A2", ms: Date.UTC(2026, 0, 15), formulaAddr: "B2", formula: "A2+1", resultMs: Date.UTC(2026, 0, 16) },
+          {
+            addr: "A3",
+            ms: Date.UTC(2026, 0, 15, 14, 30, 0),
+            formulaAddr: "B3",
+            formula: "A3+1",
+            resultMs: Date.UTC(2026, 0, 16, 14, 30, 0),
+          },
+        ];
+        for (const item of expectedCells) {
+          const sourceVal = wsDates.getCell(item.addr).value;
+          const actualSourceMs = toUtcEpochMs(sourceVal, item.addr);
+          assert.ok(
+            Math.abs(actualSourceMs - item.ms) < 1_000,
+            `${item.addr} timestamp mismatch: expected ${new Date(item.ms).toISOString()}, got ${new Date(actualSourceMs).toISOString()}`,
+          );
+
+          const formulaCell = wsDates.getCell(item.formulaAddr);
+          assert.equal(formulaCell.formula, item.formula, `${item.formulaAddr} formula mismatch`);
+          const formulaResult = formulaCell.result;
+          assert.equal(
+            Boolean(formulaResult && typeof formulaResult === "object" && "error" in formulaResult),
+            false,
+            `${item.formulaAddr} formula result must not be an error: ${JSON.stringify(formulaResult)}`,
+          );
+          const actualResultMs = toUtcEpochMs(formulaResult, `${item.formulaAddr} result`);
+          assert.ok(
+            Math.abs(actualResultMs - item.resultMs) < 1_000,
+            `${item.formulaAddr} result timestamp mismatch: expected ${new Date(item.resultMs).toISOString()}, got ${new Date(actualResultMs).toISOString()}`,
+          );
+        }
+
+        assertCleanEnvironment(dateSession, "formatted date/time no-op retention");
+        summary.sheetTextCoercion.formattedDateTimeNoOpPreserved = true;
+        console.log("PASS sheet non-ISO date/time formatted cell unchanged F2+Enter and double-click type preservation");
+      } finally {
+        await dateSession.context.close();
       }
     }
 
