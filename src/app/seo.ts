@@ -300,14 +300,15 @@ export const seoByPath: Record<string, SeoDefinition> = {
   },
   "/tools/office-editor": {
     title: "워드·엑셀·PPT 온라인 편집 - DOCX·XLSX·PPTX 바로 열기 | Worklazy Tools",
-    description: "DOCX, XLSX·CSV, PPTX 문서를 PC·모바일 브라우저에서 대용량 내려받기 없이 바로 열어 편집·저장하세요(CSV는 XLSX로 저장). DOC·ODT·XLS·ODS·PPT·ODP 레거시 형식과 정밀 편집은 PC 브라우저에서 첫 실행 약 264MB 내려받기 후 지원하며(모바일은 지원 전용 도구 안내), 모든 파일은 서버 업로드 없이 브라우저 안에서 처리합니다.",
+    description: "DOCX, XLSX·CSV, PPTX 문서를 PC·모바일 브라우저에서 대용량 내려받기 없이 바로 열어 편집·저장하세요(CSV는 XLSX로 저장). PC 브라우저에서는 차트·피벗·정밀 레이아웃과 DOC·ODT·RTF·XLS·XLSB·ODS·PPT·POTX·PPSX 고급 편집(약 14~46MB, 프레젠테이션 고급 편집 베타·영문 메뉴·한글 본문 지원, ODP 미지원)으로 양방향 전환할 수 있으며, 모든 파일은 서버 업로드 없이 브라우저 안에서 처리합니다.",
     application: {
       name: "오피스 편집",
       featureList: [
         "DOCX·XLSX·CSV·PPTX PC·모바일 빠른 편집(대용량 내려받기 없음)",
         "원본 형식 저장 및 CSV 편집 후 XLSX 저장",
         "새 빈 워드·엑셀·프레젠테이션 문서 생성",
-        "DOC·ODT·XLS·ODS·PPT·ODP PC 레거시·정밀 편집(첫 실행 약 264MB)",
+        "PC 고급 편집 전환 및 DOC·ODT·RTF·XLS·XLSB·ODS·PPT·POTX·PPSX 지원(약 14~46MB, ODP 미지원)",
+        "프레젠테이션 고급 편집(베타 · 영문 메뉴 · 한글 본문 지원) 및 PDF 내보내기",
         "모바일 레거시 형식 지원 전용 도구 안내",
         "NanumGothic 한글 대체 글꼴",
         "매크로 실행·외부 문서 갱신 차단",
@@ -521,14 +522,15 @@ englishPageSeo["/tools/hwp-editor"] = {
 };
 englishPageSeo["/tools/office-editor"] = {
   title: "Online Office Editor - Quick DOCX, XLSX & PPTX Editing | Worklazy Tools",
-  description: "Open, edit and save DOCX, XLSX, CSV and PPTX files right in desktop and mobile browsers without a large download (CSV saves as XLSX). Legacy formats (.doc, .odt, .xls, .ods, .ppt, .odp) and precision editing run in desktop browsers after an initial ~264 MB download, with dedicated tool guidance on mobile and local browser processing with no server upload.",
+  description: "Open, edit and save DOCX, XLSX, CSV and PPTX files right in desktop and mobile browsers without a large download (CSV saves as XLSX). On desktop, switch both ways into advanced editing (about 14 to 46 MB per format) for charts, pivots, precise layout and DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX and PPSX files (presentation advanced mode is beta with English menus and Korean document text; ODP is not supported), with local browser processing and no server upload.",
   application: {
     name: "Office Editor",
     featureList: [
       "Quick DOCX, XLSX, CSV and PPTX editing on desktop and mobile (no large download)",
       "Save in original format and export edited CSV as XLSX",
       "Create blank Word, Excel and presentation files",
-      "Desktop legacy and precision editing for DOC, ODT, XLS, ODS, PPT and ODP (~264 MB first download)",
+      "Desktop advanced editing for DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX and PPSX (about 14 to 46 MB; ODP not supported)",
+      "Presentation advanced editing (beta, English menus, Korean body text) and PDF export",
       "Mobile guidance to dedicated tools for legacy formats",
       "NanumGothic Korean fallback font",
       "Macro execution and external update blocking",

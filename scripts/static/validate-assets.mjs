@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { verifyChunkedAssetManifest } from "../lib/chunk-asset.mjs";
+import { validateCraftAppDirectory, validateCraftOfficeManifest } from "../validate-craft-office-vendor.mjs";
 
 export async function loadAndValidateRuntimeContracts() {
   const { VIDEO_STUDIO_PUBLIC, COMPARISON_PORT_PUBLIC, COMPARISON_TOOL_IDS } = await import("../../src/app/publicServiceConfig.mjs");
@@ -71,19 +72,6 @@ export async function validatePinnedAssets({
     fs.stat("dist/vendor/ffmpeg-audio/ffmpeg-worker.js"),
   ]);
   if (audioCore.totalBytes < 30_000_000 || audioWorker.size < 1_000) throw new Error("Shared Audio Studio FFmpeg runtime is incomplete.");
-  const officeAssets = [
-    ["soffice.js", 858124, "5143e5354f470b87f86ba272bcfef857bd13e6f07b59666e48a7ccb89643cd77"],
-    ["soffice.data.js.metadata", 215180, "5d9d909d0b9b38443c0f19704032d0fc12d654f6c9c24c2c3b237739c4848ae3"],
-    ["NanumGothic-Regular.ttf", 2054744, "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31"],
-    ["NanumGothic-OFL.txt", 4534, "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f"],
-  ];
-  for (const [name, expectedSize, expectedHash] of officeAssets) {
-    const filePath = path.join("dist", "vendor", "zetaoffice", "2026-10-07", name);
-    const bytes = await fs.readFile(filePath);
-    if (bytes.length !== expectedSize || createHash("sha256").update(bytes).digest("hex") !== expectedHash) {
-      throw new Error(`Pinned office asset verification failed in static output: ${name}`);
-    }
-  }
   const sharedNanumAssets = [
     ["NanumGothic-Regular.ttf", 2054744, "76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31"],
     ["NanumGothic-OFL.txt", 4534, "eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f"],
@@ -95,14 +83,11 @@ export async function validatePinnedAssets({
       throw new Error(`Pinned shared NanumGothic font verification failed in static output: ${name}`);
     }
   }
-  for (const [name, expectedSize, expectedHash] of [
-    ["soffice.wasm.parts.json", 161667499, "9ebd9a487e849a24b9c69f843ebdb451709c27b7722c010e36846433474a5bd4"],
-    ["soffice.data.parts.json", 99520604, "3dab0a5448e599dccc1b1e69f4f86ea9eb30777c3f1ed7b9c386a5f4163e361c"],
-  ]) {
-    await verifyChunkedAssetManifest(path.join("dist", "vendor", "zetaoffice", "2026-10-07", name), {
-      expectedBytes: expectedSize,
-      expectedSha256: expectedHash,
-    });
+  const craftManifest = JSON.parse(await fs.readFile("scripts/craft-office-manifest.json", "utf8"));
+  validateCraftOfficeManifest(craftManifest);
+  for (const appKey of ["wordcraft", "gridcraft", "deckcraft"]) {
+    const app = craftManifest.apps[appKey];
+    await validateCraftAppDirectory(path.join("dist", "vendor", appKey, app.version), appKey, app);
   }
   const converterRoot = path.join("dist", "vendor", "libreoffice-converter", "2.3.1");
   for (const [name, expectedUncompressedSha256] of [
@@ -157,20 +142,7 @@ export async function validatePinnedAssets({
     fs.readFile(path.join(stickerOutputRoot, "manifest.json")),
   ]);
   if (!sourceStickerManifest.equals(outputStickerManifest)) throw new Error("The emitted Image Studio sticker manifest does not match its source.");
-  const [officeThread, officeThreadSource, officeAssetsSource] = await Promise.all([
-    fs.readFile(path.join("dist", "vendor", "zetaoffice", "2026-10-07", "office_thread.js")),
-    fs.readFile(path.join("src", "features", "office-editor", "office_thread.js")),
-    fs.readFile(path.join("src", "features", "office-editor", "officeAssets.ts"), "utf8"),
-  ]);
-  const officeThreadSizeMatch = officeAssetsSource.match(/\{\s*name:\s*["']office_thread\.js["'],\s*size:\s*(\d+)\s*\}/);
-  const expectedOfficeThreadSize = officeThreadSizeMatch ? Number(officeThreadSizeMatch[1]) : NaN;
-  if (!Number.isSafeInteger(expectedOfficeThreadSize) || expectedOfficeThreadSize <= 0
-    || officeThread.length !== expectedOfficeThreadSize
-    || !officeThread.equals(officeThreadSource)) {
-    throw new Error("The pinned office command bridge is missing or does not match officeAssets.ts and the current source.");
-  }
   const isolatedWorkerRoutes = [
-    ["tools", "office-editor", "app"],
     ["tools", "excel-merger", "xls-preserve"],
     ...(COMPARISON_PORT_PUBLIC ? [["tools", "document-compare", "page-view"]] : []),
   ];
@@ -179,7 +151,7 @@ export async function validatePinnedAssets({
       const officeIsolationPath = path.join("dist", language, ...isolatedRoute, "coi-serviceworker.js");
       const [officeIsolationWorker, officeIsolationText] = await Promise.all([fs.stat(officeIsolationPath), fs.readFile(officeIsolationPath, "utf8")]);
       if (officeIsolationWorker.size < 1_000 || !officeIsolationText.includes("caches.match(request)")
-        || !officeIsolationText.includes("vendor\\/libreoffice-converter") || !officeIsolationText.includes("vendor\\/zetaoffice")
+        || !officeIsolationText.includes("vendor\\/libreoffice-converter")
         || !officeIsolationText.includes("worklazy_coi_reload:") || !officeIsolationText.includes("sessionStorage")) {
         throw new Error(`${language}/${isolatedRoute.join("/")} is missing its document-scoped preparation and asset-cache behavior.`);
       }
@@ -231,7 +203,8 @@ export async function validatePinnedAssets({
   if (!worklazyLicense.includes("All rights reserved")) throw new Error("Worklazy proprietary license is missing.");
   if (!thirdPartyLicenses.includes("@ffmpeg/core ") || !thirdPartyLicenses.includes("coi-serviceworker")
     || !thirdPartyLicenses.includes(`@rhwp/core ${rhwpCoreVersion}`) || !thirdPartyLicenses.includes(`@rhwp/editor ${rhwpEditorVersion}`)
-    || !thirdPartyLicenses.includes("ZetaOffice / LibreOffice") || !thirdPartyLicenses.includes("zetajs") || !thirdPartyLicenses.includes("JSDoc legacy Word reader")
+    || !thirdPartyLicenses.includes("WordCraft 0.22.0") || !thirdPartyLicenses.includes("GridCraft 0.20.0") || !thirdPartyLicenses.includes("DeckCraft 0.21.0")
+    || !thirdPartyLicenses.includes("JSDoc legacy Word reader")
     || !thirdPartyLicenses.includes("@docx-editor.dev") || !thirdPartyLicenses.includes("@ironcalc")
     || !thirdPartyLicenses.includes("PPTist 2.0.0") || !thirdPartyLicenses.includes("AGPL-3.0")
     || !thirdPartyLicenses.includes("Twemoji graphics 17.0.3") || !thirdPartyLicenses.includes("Attribution 4.0 International")
@@ -244,7 +217,7 @@ export async function validatePinnedAssets({
   }
   if (!serviceWorker.includes('addEventListener("install"') || !serviceWorker.includes('addEventListener("fetch"')
     || !serviceWorker.includes('Cross-Origin-Embedder-Policy') || !serviceWorker.includes('Cross-Origin-Opener-Policy')
-    || !serviceWorker.includes('Cross-Origin-Resource-Policy') || !serviceWorker.includes('vendor\\/zetaoffice')
+    || !serviceWorker.includes('Cross-Origin-Resource-Policy') || !serviceWorker.includes('tools\\/office-editor\\/app')
     || !serviceWorker.includes('tools\\/document-compare\\/page-view') || !serviceWorker.includes('vendor\\/libreoffice-converter')
     || serviceWorker.includes('document-compare\\/results')
     || !serviceWorker.includes('event.request.destination === "worker"') || !serviceWorker.includes('event.request.destination === "sharedworker"')

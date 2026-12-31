@@ -14,7 +14,7 @@ const MAX_HEADERS_RULES = 90;
 const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const HASHED_VENDOR_PART_SAMPLE = "/vendor/rhwp-studio/0.9.2/wasm/rhwp_bg.wasm.a26dc0ea.part-00";
 const NON_HASHED_VENDOR_SAMPLES = [
-  "/vendor/zetaoffice/2026-10-07/office_thread.js",
+  "/vendor/wordcraft/0.22.0/index.html",
   "/vendor/ffmpeg-audio/single/ffmpeg-core.js",
   "/vendor/rhwp-studio/0.9.2/wasm/rhwp_bg.wasm.parts.json",
 ];
@@ -234,13 +234,28 @@ export function parseAndValidateCfHeaders(headersText) {
     throw new Error('_headers "https://:project.pages.dev/*" rule must set X-Robots-Tag: noindex');
   }
 
-  for (const vendorCspPattern of ["/vendor/photocraft/*", "/vendor/office-fast/*", "/vendor/pptist/*"]) {
+  for (const vendorCspPattern of [
+    "/vendor/photocraft/*",
+    "/vendor/office-fast/*",
+    "/vendor/pptist/*",
+    "/vendor/wordcraft/*",
+    "/vendor/gridcraft/*",
+    "/vendor/deckcraft/*",
+  ]) {
     const vendorCspRule = rules.find((rule) => rule.pattern === vendorCspPattern);
     if (!vendorCspRule) {
       throw new Error(`_headers must define a "${vendorCspPattern}" rule`);
     }
     if (!(vendorCspRule.headers.get("content-security-policy") ?? "").trim()) {
       throw new Error(`_headers "${vendorCspPattern}" rule must set Content-Security-Policy`);
+    }
+    if (["/vendor/wordcraft/*", "/vendor/gridcraft/*", "/vendor/deckcraft/*"].includes(vendorCspPattern)) {
+      if ((vendorCspRule.headers.get("cross-origin-embedder-policy") ?? "").trim() !== "require-corp") {
+        throw new Error(`_headers "${vendorCspPattern}" rule must set Cross-Origin-Embedder-Policy: require-corp`);
+      }
+      if ((vendorCspRule.headers.get("cross-origin-opener-policy") ?? "").trim() !== "same-origin") {
+        throw new Error(`_headers "${vendorCspPattern}" rule must set Cross-Origin-Opener-Policy: same-origin`);
+      }
     }
   }
 

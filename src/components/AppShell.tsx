@@ -464,8 +464,7 @@ export function AppShell() {
     if (!import.meta.env.PROD || redactorActive === redactorDocument) return;
     navigateAcrossIsolation(window.location.href, "replace", { skipBeforeUnload: !hasUnsavedWork() });
   }, [redactorActive, redactorDocument]);
-  const officeEditorAppActive = normalizedPath === "/tools/office-editor/app"
-    || normalizedPath === "/tools/pdf-converter/document-to-pdf"
+  const officeEditorAppActive = normalizedPath === "/tools/pdf-converter/document-to-pdf"
     || normalizedPath === "/tools/document-compare/page-view";
   const excelPreserveActive = normalizedPath === "/tools/excel-merger/xls-preserve";
   const officeIsolationDocument = Boolean(document.querySelector('meta[name="worklazy-office-isolation"]'));

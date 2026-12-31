@@ -43,7 +43,7 @@ export const CRAFT_OFFICE_APPS: Readonly<Record<CraftOfficeApp, CraftOfficeAppMe
 };
 
 export const CRAFT_META_CSP =
-  "default-src 'self'; connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'";
+  "connect-src 'self' blob: data:; img-src 'self' blob: data:; media-src 'self' blob: data:; font-src 'self' blob: data:; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'";
 
 const CRAFT_CSP_META_MARKER = "craft-office-runtime-csp";
 const GUARDED_OPEN_MARKER = "worklazyCraftOfficeOpenGuard";

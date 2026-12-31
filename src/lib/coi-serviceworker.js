@@ -16,8 +16,7 @@ if (typeof window === 'undefined') {
     if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
     const url = new URL(request.url);
     const isOfficeAsset = url.origin === self.location.origin
-      && (/(?:^|\/)vendor\/libreoffice-converter(?:\/|$)/.test(url.pathname)
-        || /(?:^|\/)vendor\/zetaoffice(?:\/|$)/.test(url.pathname));
+      && /(?:^|\/)vendor\/libreoffice-converter(?:\/|$)/.test(url.pathname);
     const responsePromise = isOfficeAsset
       ? caches.match(request).then((cached) => cached || fetch(request))
       : fetch(request);

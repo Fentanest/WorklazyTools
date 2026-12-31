@@ -325,8 +325,8 @@ test("binder, image split, planner, calendar, redactor and compressor routes kee
       en: ["PPTX, XLSX and PDF", "property names", "actual values", "Company, Manager", "docProps/app.xml", "off by default"],
     },
     "/tools/office-editor": {
-      ko: ["DOCX", "XLSX", "CSV", "PPTX", "PC", "모바일", "대용량 내려받기 없이", "264MB", "NanumGothic", "매크로"],
-      en: ["DOCX", "XLSX", "CSV", "PPTX", "desktop", "mobile", "without a large download", "264 MB", "NanumGothic", "Macro"],
+      ko: ["DOCX", "XLSX", "CSV", "PPTX", "PC", "모바일", "대용량 내려받기 없이", "14~46MB", "ODP 미지원", "NanumGothic", "매크로"],
+      en: ["DOCX", "XLSX", "CSV", "PPTX", "desktop", "mobile", "without a large download", "14 to 46 MB", "ODP", "NanumGothic", "Macro"],
     },
   };
 

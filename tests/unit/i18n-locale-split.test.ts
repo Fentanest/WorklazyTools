@@ -65,8 +65,8 @@ test("English licenses libraries mirror the Korean metadata without Korean field
   const enPages = JSON.parse(readFileSync(new URL("../../src/locales/en/pages.json", import.meta.url), "utf8"));
   const koLibraries = koPages.licenses.libraries;
   const enLibraries = enPages.licenses.libraries;
-  assert.equal(koLibraries.length, 33);
-  assert.equal(enLibraries.length, 33);
+  assert.equal(koLibraries.length, 35);
+  assert.equal(enLibraries.length, 35);
   for (const [index, koLibrary] of koLibraries.entries()) {
     const enLibrary = enLibraries[index];
     assert.deepEqual(

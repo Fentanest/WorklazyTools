@@ -31,8 +31,7 @@ export function documentReadiness(
   if (isVideoUnavailablePath(pathname)) return "unavailable";
   const path = stripLanguagePrefix(pathname).replace(/\/+$/, "") || "/";
   const redactor = path === "/tools/document-redactor";
-  const office = path === "/tools/office-editor/app"
-    || path === "/tools/pdf-converter/document-to-pdf"
+  const office = path === "/tools/pdf-converter/document-to-pdf"
     || path === "/tools/document-compare/page-view";
   const excel = path === "/tools/excel-merger/xls-preserve";
   if (redactor !== markers.redactor || office !== markers.office || excel !== markers.excel) return "navigation";

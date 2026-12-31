@@ -199,7 +199,6 @@ const officeCoiSourceText = await fs.readFile(path.join(sourceRoot, "src/lib/coi
 // workers and FFmpeg single core are emitted once at the base-level tools/video-studio/workers and
 // vendor/ffmpeg-audio paths.
 const isolatedOfficeRoutes = [
-  officeAppRoute,
   excelPreserveRoute,
   "tools/pdf-converter/document-to-pdf",
   ...(COMPARISON_PORT_PUBLIC ? [comparePageViewRoute] : []),

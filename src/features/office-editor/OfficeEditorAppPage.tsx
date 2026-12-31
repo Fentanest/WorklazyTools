@@ -141,21 +141,16 @@ function replaceFileNameExtension(fileName: string, nextExt: string): string {
 
 function craftSwitchToolbarLabel(app: CraftOfficeApp, language: "ko" | "en"): string {
   const meta = CRAFT_OFFICE_APPS[app];
-  if (language === "en") {
-    const beta = meta.betaEnglishMenu ? " · Beta" : "";
-    return `Switch to desktop advanced editor (charts, pivots, exact layout · ~${meta.approxDownloadMb} MB${beta})`;
-  }
-  const beta = meta.betaEnglishMenu ? " (베타 · 영문 메뉴 · 한글 본문 지원)" : "";
-  return `PC 고급 편집으로 전환 (차트·피벗·정밀 레이아웃 · 약 ${meta.approxDownloadMb} MB)${beta}`;
+  return language === "en"
+    ? `Switch to desktop advanced editor (charts, pivots, exact layout · ~${meta.approxDownloadMb} MB${meta.betaEnglishMenu ? " · Beta" : ""})`
+    : `PC 고급 편집으로 전환 (차트·피벗·정밀 레이아웃 · 약 ${meta.approxDownloadMb} MB)${meta.betaEnglishMenu ? " (베타 · 영문 메뉴 · 한글 본문 지원)" : ""}`;
 }
 
 function craftLossSwitchLabel(app: CraftOfficeApp, language: "ko" | "en"): string {
   const meta = CRAFT_OFFICE_APPS[app];
-  if (language === "en") {
-    return `Switch to desktop advanced editor (~${meta.approxDownloadMb} MB${meta.betaEnglishMenu ? " · Beta" : ""})`;
-  }
-  const beta = meta.betaEnglishMenu ? " · 베타 · 영문 메뉴 · 한글 본문 지원" : "";
-  return `PC 고급 편집으로 전환 (약 ${meta.approxDownloadMb} MB${beta})`;
+  return language === "en"
+    ? `Switch to desktop advanced editor (~${meta.approxDownloadMb} MB${meta.betaEnglishMenu ? " · Beta" : ""})`
+    : `PC 고급 편집으로 전환 (약 ${meta.approxDownloadMb} MB${meta.betaEnglishMenu ? " · 베타 · 영문 메뉴 · 한글 본문 지원" : ""})`;
 }
 
 function mobileLegacyTools(extension: string): Array<{ path: string; ko: string; en: string }> {
@@ -1484,7 +1479,10 @@ export function OfficeEditorAppPage() {
       {view === "craft" && activeCraftBetaEnglishMenu && normalizedLang === "ko" && (
         <UtilityNotice className="mb-2 shrink-0" kind="info" data-testid="office-craft-beta-notice">
           <span className="text-[13px] leading-snug">
-            고급 프레젠테이션 편집기 (베타 · 영문 메뉴 · 한글 본문 지원) — 상단 메뉴는 영문으로 표시되며 슬라이드 한글 입력·편집·저장과 PDF 내보내기를 지원합니다.
+            {L(
+              "고급 프레젠테이션 편집기 (베타 · 영문 메뉴 · 한글 본문 지원) — 상단 메뉴는 영문으로 표시되며 슬라이드 한글 입력·편집·저장과 PDF 내보내기를 지원합니다.",
+              "Advanced presentation editor (Beta) — English menus with full Korean slide editing, saving, and PDF export.",
+            )}
           </span>
         </UtilityNotice>
       )}

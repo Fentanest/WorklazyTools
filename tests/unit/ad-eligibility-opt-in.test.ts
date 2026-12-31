@@ -926,14 +926,11 @@ test("the office workspace page always renders as ad-unavailable", async () => {
       export function FileList(){ return null; }
     `,
     "src/components/UtilitySurface": `export function UtilityNotice(){ return null; }`,
-    "src/features/office-editor/officeAssetLoader": `export async function prepareOfficeAssets(){ return ""; }`,
-    "src/features/office-editor/officeAssets": `export const OFFICE_EDITOR_FONT_ASSETS = [];`,
     "src/features/office-editor/OfficeEditorCopy.tsx": `
       export function editorError(reason){ return String(reason); }
       export function officeDropzoneHint(){ return "drop"; }
     `,
     "src/features/office-editor/OfficeEditorToolbar.tsx": `export function OfficeEditorToolbar(){ return null; }`,
-    "src/features/office-editor/officeRuntime": `export async function launchOfficeRuntime(){ throw new Error("unused"); }`,
     "src/features/office-editor/pendingOfficeFile": `export async function takePendingOfficeFile(){ return undefined; }`,
   });
   const page = await mountReact(
@@ -996,7 +993,7 @@ test("the office introduction opens the workspace through user actions", async (
       }
     `,
     "src/features/office-editor/openInOfficeEditor": `
-      export const OFFICE_EXTENSIONS = new Set(["docx", "doc", "odt", "xlsx", "xls", "ods", "pptx", "ppt", "odp"]);
+      export const OFFICE_EXTENSIONS = new Set(["docx", "doc", "odt", "rtf", "xlsx", "csv", "xls", "xlsb", "ods", "pptx", "ppt", "potx", "ppsx"]);
       export async function openInOfficeEditor(file, appDocumentPath) {
         globalThis.__wlOfficeCalls.push({ kind: "open", value: { name: file.name, appDocumentPath } });
       }
@@ -1004,7 +1001,6 @@ test("the office introduction opens the workspace through user actions", async (
     "src/app/persistentHandoff": `
       export class PersistentHandoffError extends Error { constructor(code){ super(code); this.code = code; } }
     `,
-    "src/features/office-editor/officeAssets": `export const OFFICE_DOWNLOAD_BYTES = 1024;`,
   });
 
   const page = await mountReact(

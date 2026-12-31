@@ -40,9 +40,7 @@ async function readCandidate(candidate, expected) {
 async function resolveBytes(file) {
   const candidates = [
     path.join(projectRoot, ".cache", "fonts", "nanumgothic", file.relative),
-    path.join(projectRoot, ".cache", "zetaoffice", "2026-08-25", file.relative),
     path.join(projectRoot, "public", "vendor", "photocraft", "0.25.0", "fonts", file.relative),
-    path.join(projectRoot, "public", "vendor", "zetaoffice", "2026-10-07", file.relative),
   ];
   for (const candidate of candidates) {
     const bytes = await readCandidate(candidate, file);

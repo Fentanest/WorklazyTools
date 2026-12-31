@@ -3,6 +3,13 @@
     {
       "date": "2026-12-31",
       "category": "feature",
+      "title": "Browser Office Editor: two-track desktop advanced editing and lighter bundles",
+      "summary": "Completed two-way switching between quick editing (DOCX, XLSX, CSV, PPTX) and desktop advanced editing (DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX, PPSX plus charts, pivots and precise layout at about 14 to 46 MB per format), retiring the legacy ~264 MB browser bundle. Presentation advanced editing ships in beta (English menus with Korean body text), and ODP is listed as unsupported. Also added Korean date edit normalization in quick sheets and fixed an unsaved-work back-navigation race.",
+      "toolPath": "/tools/office-editor"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
       "title": "Browser Office Editor: quick DOCX, XLSX, CSV & PPTX editing on desktop and mobile",
       "summary": "Redesigned the Office Editor so Word (.docx), Excel (.xlsx, .csv), and presentation (.pptx) files plus new blank documents open right away on desktop and mobile browsers without waiting for a large download (CSV saves as XLSX). Desktop precision editing remains available for legacy formats (.doc, .odt, .xls, .ods, .ppt, .odp), and XLS formula-and-formatting preservation in Excel Merger now uses a lighter shared conversion bundle.",
       "toolPath": "/tools/office-editor"

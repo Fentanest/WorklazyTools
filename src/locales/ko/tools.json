@@ -252,15 +252,15 @@
       "synonyms": ["한글", "hwp", "hwpx", "hml", "HML 변환", "HML 파일", "한글 편집", "한글 뷰어", "hwp 뷰어", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
-      "tagline": "DOCX·XLSX·PPTX 빠른 편집과 PC 레거시 문서 편집",
+      "tagline": "DOCX·XLSX·PPTX 빠른 편집과 PC 고급 문서 편집",
       "title": "온라인 오피스 문서 편집",
       "shortTitle": "오피스 편집",
-      "description": "DOCX·XLSX·CSV·PPTX 문서를 PC·모바일 브라우저에서 대용량 내려받기 없이 바로 열어 편집·저장하고(CSV는 XLSX 저장), DOC·XLS·PPT·ODF 레거시 형식은 PC에서 첫 실행 약 264MB 내려받기 후 편집하세요.",
+      "description": "DOCX·XLSX·CSV·PPTX 문서를 PC·모바일 브라우저에서 대용량 내려받기 없이 바로 열어 편집·저장하고(CSV는 XLSX 저장), PC에서는 차트·피벗·정밀 레이아웃과 DOC·ODT·RTF·XLS·XLSB·ODS·PPT·POTX·PPSX 고급 편집(약 14~46MB, ODP 미지원)으로 전환하세요.",
       "eyebrow": "브라우저 오피스",
       "highlights": [
         "DOCX·XLSX·CSV·PPTX 바로 열기",
         "PC·모바일 빠른 편집",
-        "PC 레거시·정밀 편집",
+        "PC 고급 편집·PDF 내보내기",
         "브라우저 로컬 처리"
       ],
       "synonyms": ["워드 온라인", "엑셀 온라인", "word", "excel", "powerpoint", "office", "word online", "excel online"]

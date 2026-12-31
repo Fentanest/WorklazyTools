@@ -123,11 +123,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Restore pinned office editor snapshot
+      - name: Restore pinned office editor bundles
         uses: actions/cache@v4
         with:
-          path: .cache/zetaoffice/2026-08-25
-          key: zetaoffice-2026-08-25-9ebd9a48-3dab0a54-nanum76f45ef4
+          path: |
+            .cache/craft-office
+            .cache/fonts/nanumgothic
+            .cache/office-fast
+            .cache/pptist
+          key: craft-office-v1-${{ hashFiles('scripts/craft-office-manifest.json', 'scripts/office-fast-manifest.json', 'scripts/pptist-manifest.json', 'scripts/vendor-nanumgothic.mjs') }}
+          restore-keys: craft-office-v1-
 
       - name: Restore pinned background removal models
         uses: actions/cache@v4

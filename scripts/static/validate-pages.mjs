@@ -265,13 +265,19 @@ export function createPageValidators({
     for (const language of ["ko", "en"]) {
       const filePath = path.join("dist", language, "tools", "office-editor", "app", "index.html");
       const html = await fs.readFile(filePath, "utf8");
+      const expectedCanonical = `https://worklazy.net/${language}/tools/office-editor/`;
       if (!html.includes('name="robots" content="noindex, nofollow"')
-        || !html.includes('name="worklazy-office-isolation"')
-        || !html.includes('data-worklazy-office-isolation')
-        || !html.includes('./coi-serviceworker.js')
-        || !html.includes(`/${language}/tools/office-editor/`)
+        || !html.includes(`<link rel="canonical" href="${expectedCanonical}" />`)
+        || html.includes('rel="alternate" hreflang=')
+        || html.includes('name="worklazy-office-isolation"')
+        || html.includes('data-worklazy-office-isolation')
+        || html.includes("coi-serviceworker.js")
         || html.includes(adsenseScriptUrl)) {
-        throw new Error(`${filePath} does not keep the office workspace noindex, isolated, canonicalized to its guide, and free of ad code.`);
+        throw new Error(`${filePath} does not keep the office workspace noindex, canonicalized to its guide, excluded from hreflang, and free of COI worker and ad code.`);
+      }
+      const retiredWorkerPath = path.join("dist", language, "tools", "office-editor", "app", "coi-serviceworker.js");
+      if (await fs.stat(retiredWorkerPath).then(() => true, () => false)) {
+        throw new Error(`${retiredWorkerPath} must not exist after office-editor/app COI removal.`);
       }
     }
 
@@ -334,20 +340,20 @@ export function createPageValidators({
       ]);
       if (unprefixedIsolationWorker.size < 1_000 || !unprefixedIsolationText.includes("caches.match(request)")
         || !unprefixedIsolationText.includes("vendor\\/libreoffice-converter")
-        || !unprefixedIsolationText.includes("vendor\\/zetaoffice") || !unprefixedIsolationText.includes("worklazy_coi_reload:")
+        || !unprefixedIsolationText.includes("worklazy_coi_reload:")
         || !unprefixedIsolationText.includes("sessionStorage")) {
         throw new Error("The unprefixed XLS preservation route is missing its document-scoped preparation and asset-cache behavior.");
       }
       for (const language of ["ko", "en"]) {
         for (const isolatedRoute of [
-          ["tools", "office-editor", "app"],
           ["tools", "excel-merger", "xls-preserve"],
+          ["tools", "pdf-converter", "document-to-pdf"],
           ...(COMPARISON_PORT_PUBLIC ? [["tools", "document-compare", "page-view"]] : []),
         ]) {
           const workerPath = path.join("dist", language, ...isolatedRoute, "coi-serviceworker.js");
           const workerText = await fs.readFile(workerPath, "utf8");
-          if (!workerText.includes("vendor\\/libreoffice-converter") || !workerText.includes("vendor\\/zetaoffice")) {
-            throw new Error(`${workerPath}: coi-serviceworker.js must cover both vendor/libreoffice-converter and vendor/zetaoffice.`);
+          if (!workerText.includes("vendor\\/libreoffice-converter")) {
+            throw new Error(`${workerPath}: coi-serviceworker.js must cover vendor/libreoffice-converter.`);
           }
         }
       }
@@ -567,6 +573,9 @@ export function createPageValidators({
       ["vendor/office-fast/1.0.0/docx/index.html", "Office-fast snapshot owner: docx iframe entry, validated by validate-office-fast-vendor.mjs"],
       ["vendor/office-fast/1.0.0/sheet/index.html", "Office-fast snapshot owner: sheet iframe entry, validated by validate-office-fast-vendor.mjs"],
       ["vendor/pptist/2.0.0/index.html", "PPTist snapshot owner: presentation iframe entry, validated by validate-pptist-vendor.mjs"],
+      ["vendor/wordcraft/0.22.0/index.html", "Craft office snapshot owner: WordCraft iframe entry, validated by validate-craft-office-vendor.mjs"],
+      ["vendor/gridcraft/0.20.0/index.html", "Craft office snapshot owner: GridCraft iframe entry, validated by validate-craft-office-vendor.mjs"],
+      ["vendor/deckcraft/0.21.0/index.html", "Craft office snapshot owner: DeckCraft iframe entry, validated by validate-craft-office-vendor.mjs"],
     ]);
     let recoveryPages = 0;
     for (const item of await fs.readdir("dist", { recursive: true, withFileTypes: true })) {

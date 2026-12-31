@@ -20,14 +20,16 @@ test("public tools are eligible by readiness, not an old tool-type ad or analyti
   }
   assert.equal(documentReadiness("/ko/tools/document-redactor/", noMarkers, false), "navigation");
   assert.equal(documentReadiness("/ko/tools/document-redactor/", { ...noMarkers, redactor: true }, false), "ready");
-  assert.equal(documentReadiness("/ko/tools/office-editor/app/", noMarkers, false), "navigation");
-  assert.equal(documentReadiness("/ko/tools/office-editor/app/", { ...noMarkers, office: true }, false), "isolation-pending");
-  assert.equal(documentReadiness("/ko/tools/office-editor/app/", { ...noMarkers, office: true }, true), "isolation-pending");
-  assert.equal(documentReadiness("/ko/tools/office-editor/app/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/ko/tools/office-editor/app/coi-serviceworker.js"), "ready");
-  assert.equal(documentReadiness("/ko/tools/office-editor/app/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/service-worker.js"), "ready");
+  assert.equal(documentReadiness("/ko/tools/office-editor/app/", noMarkers, false), "ready");
+  assert.equal(documentReadiness("/ko/tools/pdf-converter/document-to-pdf/", noMarkers, false), "navigation");
+  assert.equal(documentReadiness("/ko/tools/pdf-converter/document-to-pdf/", { ...noMarkers, office: true }, false), "isolation-pending");
+  assert.equal(documentReadiness("/ko/tools/pdf-converter/document-to-pdf/", { ...noMarkers, office: true }, true), "isolation-pending");
+  assert.equal(documentReadiness("/ko/tools/pdf-converter/document-to-pdf/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/ko/tools/pdf-converter/document-to-pdf/coi-serviceworker.js"), "ready");
+  assert.equal(documentReadiness("/ko/tools/pdf-converter/document-to-pdf/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/service-worker.js"), "ready");
+  assert.equal(documentReadiness("/ko/tools/document-compare/page-view/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/ko/tools/document-compare/page-view/coi-serviceworker.js"), "ready");
   assert.equal(documentReadiness("/ko/tools/excel-merger/xls-preserve/", { ...noMarkers, excel: true }, true, "", "https://worklazy.net/ko/tools/excel-merger/xls-preserve/coi-serviceworker.js"), "ready");
   assert.equal(documentReadiness("/ko/tools/excel-merger/xls-preserve/", { ...noMarkers, excel: true }, true, "", "https://worklazy.net/service-worker.js"), "ready");
-  assert.equal(documentReadiness("/ko/tools/office-editor/app/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/worklazytools/ko/tools/office-editor/app/coi-serviceworker.js", "/worklazytools/"), "ready");
+  assert.equal(documentReadiness("/ko/tools/pdf-converter/document-to-pdf/", { ...noMarkers, office: true }, true, "", "https://worklazy.net/worklazytools/ko/tools/pdf-converter/document-to-pdf/coi-serviceworker.js", "/worklazytools/"), "ready");
   assert.equal(documentReadiness("/ko/tools/excel-merger/xls-preserve/", { ...noMarkers, excel: true }, true, "", "https://worklazy.net/worklazytools/service-worker.js", "/worklazytools/"), "ready");
   assert.equal(documentReadiness("/ko/tools/office-editor/", noMarkers, false), "ready");
   assert.equal(documentReadiness("/ko/tools/office-editor/", noMarkers, false, "?guide=1"), "ready");

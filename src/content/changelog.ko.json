@@ -3,6 +3,13 @@
     {
       "date": "2026-12-31",
       "category": "feature",
+      "title": "브라우저 오피스 편집기: PC 고급 편집 투트랙 완성 및 경량화",
+      "summary": "빠른 편집(DOCX·XLSX·CSV·PPTX)과 PC 고급 편집(DOC·ODT·RTF, XLS·XLSB·ODS, PPT·POTX·PPSX 및 차트·피벗·정밀 레이아웃, 형식별 약 14~46MB) 간 양방향 전환을 완성하고 기존 약 264MB 대용량 편집 환경을 퇴역시켰습니다. 프레젠테이션 고급 편집은 베타(영문 메뉴·한글 본문 지원)로 제공되며 ODP 형식은 미지원으로 정리했습니다. 빠른 시트에서 한국어 날짜 문자열(예: 2026년 1월 16일) 수정 입력 보존과 공용 이탈 방지 경합도 함께 개선했습니다.",
+      "toolPath": "/tools/office-editor"
+    },
+    {
+      "date": "2026-12-31",
+      "category": "feature",
       "title": "브라우저 오피스 편집기: DOCX·XLSX·CSV·PPTX 빠른 편집과 모바일 지원",
       "summary": "워드(.docx)·엑셀(.xlsx·.csv)·프레젠테이션(.pptx) 파일과 새 빈 문서를 PC·모바일 브라우저에서 대용량 내려받기 대기 없이 바로 열어 편집·저장할 수 있도록 개편했습니다(CSV는 XLSX로 저장). 레거시 형식(.doc·.odt·.xls·.ods·.ppt·.odp)의 PC 정밀 편집은 그대로 유지하며, 엑셀 병합의 XLS 수식·서식 보존 변환 자산도 더 가벼운 공용 변환 구성으로 경량화했습니다.",
       "toolPath": "/tools/office-editor"

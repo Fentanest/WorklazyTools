@@ -652,7 +652,7 @@ test("error document navigation prevents the shell sentinel pop; normal cleanup 
     ts.forEachChild(node, visit);
   }; visit(source); assert.ok(effect);
   let pending = true, isolationPending = false, backs = 0;
-  const context = { leavingRef: { current: false }, backSentinelActive: false, guardOpen: false, guardEntryRef: { current: true }, guardKeyRef: { current: "old" }, skipPopRef: { current: false }, location: { key: "old" }, window: { history: { back() { backs++; } } }, isErrorDocumentNavigationPending: () => pending, isIsolationNavigationPending: () => isolationPending };
+  const context = { leavingRef: { current: false }, backSentinelActive: false, guardOpen: false, guardEntryRef: { current: true }, guardKeyRef: { current: "old" }, guardIdxRef: { current: null }, skipPopRef: { current: false }, location: { key: "old" }, window: { history: { state: { worklazyUnsavedGuard: true }, back() { backs++; } } }, isErrorDocumentNavigationPending: () => pending, isIsolationNavigationPending: () => isolationPending };
   const js = ts.transpileModule(`globalThis.effect=(${effect});`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   vm.runInNewContext(js, context); (context as any).effect();
   assert.equal(backs, 0); assert.equal(context.guardEntryRef.current, true);

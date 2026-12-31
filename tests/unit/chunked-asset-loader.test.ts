@@ -348,7 +348,7 @@ test("Cloudflare Pages limit checker passes split gzip assets and rejects violat
     const expectedFiles = 2 + (plainManifest.parts.length + 1) + (gzipManifest.parts.length + 1);
     assert.equal(summary.files, expectedFiles);
     assert.equal(summary.partsManifests, 2);
-    assert.equal(summary.headersRules, 14);
+    assert.equal(summary.headersRules, 17);
     assert.equal(summary.limitBytes, 974 * 1024 * 1024);
     assert.equal(summary.maxFileLimitBytes, 24 * 1024 * 1024);
     assert.equal(summary.totalMiB, Number((summary.totalBytes / (1024 * 1024)).toFixed(3)));

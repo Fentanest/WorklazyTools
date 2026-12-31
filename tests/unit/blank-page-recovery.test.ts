@@ -103,7 +103,7 @@ test("Office/XLS reloadOnce suppresses same path+search and tolerates all storag
   await run({ isolated: true, sab: true, fail: "remove" }); assert.equal(reloads, 2);
 });
 
-test("Office/XLS COI worker caches converter and zetaoffice assets with isolation headers", async () => {
+test("Office/XLS COI worker caches libreoffice-converter assets with isolation headers", async () => {
   const source = read("src/lib/coi-serviceworker.js");
   const listeners = new Map<string, (event: any) => void>();
   const cached: string[] = [];
@@ -127,20 +127,13 @@ test("Office/XLS COI worker caches converter and zetaoffice assets with isolatio
     listeners.get("fetch")!({ request: { url, cache: "default", mode: "same-origin" }, respondWith: (value: Promise<Response>) => { response = value; } });
     return await response;
   };
-  for (const url of [
-    "https://test/vendor/libreoffice-converter/2.3.1/soffice.js",
-    "https://test/vendor/zetaoffice/2026-10-07/soffice.js",
-  ]) {
-    const response = await respond(url);
-    assert.equal(await response.text(), "cached");
-    assert.equal(response.headers.get("Cross-Origin-Embedder-Policy"), "require-corp");
-    assert.equal(response.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
-    assert.equal(response.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
-  }
-  assert.deepEqual(cached, [
-    "https://test/vendor/libreoffice-converter/2.3.1/soffice.js",
-    "https://test/vendor/zetaoffice/2026-10-07/soffice.js",
-  ]);
+  const converterUrl = "https://test/vendor/libreoffice-converter/2.3.1/soffice.js";
+  const response = await respond(converterUrl);
+  assert.equal(await response.text(), "cached");
+  assert.equal(response.headers.get("Cross-Origin-Embedder-Policy"), "require-corp");
+  assert.equal(response.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+  assert.equal(response.headers.get("Cross-Origin-Resource-Policy"), "same-origin");
+  assert.deepEqual(cached, [converterUrl]);
   const other = await respond("https://test/assets/app.js");
   assert.equal(await other.text(), "network");
   assert.deepEqual(fetched, ["https://test/assets/app.js"]);

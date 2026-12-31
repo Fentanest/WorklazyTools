@@ -75,9 +75,18 @@ repeated in this summary.
   is hosted locally under `/vendor/office-fast/1.0.0/sheet/` and loaded on demand for XLSX and CSV editing.
 - `PPTist 2.0.0 (commit 34bc6cc4e485e10c986a09e1594daa784e25cd41) — AGPL-3.0 — Upstream: https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41 — Corresponding overlay source: https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay`
   is hosted locally under `/vendor/pptist/2.0.0/` as an isolated iframe presentation editor.
-- ZetaOffice / LibreOffice browser build snapshot 2026-08-25 (MPL-2.0) is hosted locally and loaded
-  on demand on desktop for legacy Office/ODF formats and precision editing.
-  Source: <https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2>
+- WordCraft 0.22.0 is hosted locally under `/vendor/wordcraft/0.22.0/` and loaded on demand on desktop
+  for Word (DOCX, DOC, ODT, RTF) editing. It is distributed under MIT OR Apache-2.0 with its
+  LICENSE-MIT, LICENSE-APACHE, NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/wordcraft>
+- GridCraft 0.20.0 is hosted locally under `/vendor/gridcraft/0.20.0/` and loaded on demand on desktop
+  for spreadsheet (XLSX, XLS, XLSB, ODS, CSV) editing. It is distributed under MIT OR Apache-2.0 with its
+  LICENSE-MIT, LICENSE-APACHE, NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/gridcraft>
+- DeckCraft 0.21.0 is hosted locally under `/vendor/deckcraft/0.21.0/` and loaded on demand on desktop
+  for presentation (PPTX, PPT, POTX, PPSX) editing. It is distributed under MIT OR Apache-2.0 with its
+  LICENSE-MIT, LICENSE-APACHE and NOTICE files. Source: <https://github.com/storytold/deckcraft>
+- `@matbee/libreoffice-converter` 2.3.1 (MPL-2.0) is hosted locally under `/vendor/libreoffice-converter/2.3.1/`
+  and loaded on demand for XLS preservation, document-to-PDF conversion and comparison page view.
+  Source: <https://github.com/matbeedotcom/libreoffice-document-converter>
 - Nanum Gothic (`public/vendor/fonts/nanumgothic/NanumGothic-OFL.txt`, SIL Open Font License 1.1) is
   hosted locally as the shared Korean display and fallback font. Source: <https://github.com/google/fonts/tree/main/ofl/nanumgothic>
 - Google AdSense is an external service and is governed by Google's terms; it is

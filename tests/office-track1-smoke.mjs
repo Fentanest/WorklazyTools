@@ -355,7 +355,7 @@ async function createSession(
     viewport = { width: 1440, height: 900 },
     hasTouch = false,
     locale = "ko-KR",
-    ignoreSimulatedZetaFailure = false,
+    ignoreSimulatedTrack2Failure = false,
   } = {},
 ) {
   const context = await browser.newContext({ locale, viewport, hasTouch, acceptDownloads: true });
@@ -380,7 +380,7 @@ async function createSession(
   page.on("console", (msg) => {
     if (msg.type() !== "error") return;
     const text = msg.text();
-    if (ignoreSimulatedZetaFailure && /Failed to load resource: the server responded with a status of 503/i.test(text)) {
+    if (ignoreSimulatedTrack2Failure && /Failed to load resource: the server responded with a status of 503|part .* HTTP 503|Unable to load GridCraft/i.test(text)) {
       return;
     }
     consoleErrors.push(text);
@@ -393,7 +393,7 @@ async function createSession(
     const relative = url.slice(server.url.length);
     if (status >= 300 && status < 400) redirects.push({ url: relative, status });
     if (status >= 400) {
-      if (ignoreSimulatedZetaFailure && relative.includes("/vendor/zetaoffice/") && status === 503) {
+      if (ignoreSimulatedTrack2Failure && relative.includes("/vendor/gridcraft/") && status === 503) {
         return;
       }
       errorResponses.push({ url: relative, status });
@@ -415,18 +415,18 @@ async function createSession(
 function assertCleanEnvironment(
   session,
   label,
-  { allowZetaOffice = false, expectHttpVendorHeaders = true } = {},
+  { allowTrack2Craft = false, expectHttpVendorHeaders = true } = {},
 ) {
   assert.deepEqual(session.externalRequests, [], `${label}: external requests: ${JSON.stringify(session.externalRequests)}`);
   assert.deepEqual(session.consoleErrors, [], `${label}: console errors: ${JSON.stringify(session.consoleErrors)}`);
   assert.deepEqual(session.pageErrors, [], `${label}: page errors: ${JSON.stringify(session.pageErrors)}`);
   assert.deepEqual(session.errorResponses, [], `${label}: HTTP errors: ${JSON.stringify(session.errorResponses)}`);
   assert.deepEqual(session.redirects, [], `${label}: redirects: ${JSON.stringify(session.redirects)}`);
-  if (!allowZetaOffice) {
+  if (!allowTrack2Craft) {
     assert.equal(
-      session.localRequests.filter((url) => url.includes("/vendor/zetaoffice/")).length,
+      session.localRequests.filter((url) => /\/vendor\/(?:wordcraft|gridcraft|deckcraft)\//.test(url)).length,
       0,
-      `${label}: ZetaOffice must not be requested`,
+      `${label}: Track 2 Craft bundles must not be requested during Track 1 flow`,
     );
   }
   if (expectHttpVendorHeaders) {
@@ -596,9 +596,10 @@ async function runSmoke() {
         for (const format of [".docx", ".xlsx", ".csv", ".pptx"]) {
           assert.ok(intro.fast.includes(format), `fast support card missing ${format}`);
         }
-        for (const format of [".doc", ".odt", ".xls", ".ods", ".ppt", ".odp"]) {
+        for (const format of [".doc", ".odt", ".rtf", ".xls", ".xlsb", ".ods", ".ppt", ".potx", ".ppsx"]) {
           assert.ok(intro.legacy.includes(format), `legacy support card missing ${format}`);
         }
+        assert.ok(intro.legacy.includes(".odp") && intro.legacy.includes("미지원"), "legacy support card must explicitly note .odp is unsupported");
         assert.ok(!intro.fast.includes("원본 형식으로 저장합니다"), "fast support card must not unconditionally promise full original preservation");
         for (const requiredDetail of ["머리글", "메모", "변경 추적", "유효성 검사", "자동 필터", "인쇄 설정", "CP949", "SmartArt"]) {
           assert.ok(intro.fast.includes(requiredDetail), `fast support card must honestly describe "${requiredDetail}"`);
@@ -617,12 +618,11 @@ async function runSmoke() {
       }
     }
 
-    // 2. Direct app entry on _headers server must isolate via COI SW and not auto-download ZetaOffice.
+    // 2. Direct app entry on _headers server must load without COI and not auto-download Track 2 Craft bundles.
     {
       const session = await createSession(browser, server);
       try {
         await session.page.goto(`${server.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
-        await session.page.waitForFunction(() => window.crossOriginIsolated === true, null, { timeout: 30_000 });
         await session.page.locator('[data-testid="office-app-landing"]').waitFor({ timeout: 30_000 });
         for (const ext of ["docx", "xlsx", "pptx"]) {
           assert.ok(await session.page.locator(`[data-testid="office-app-new-${ext}"]`).isVisible(), `direct entry blank ${ext} missing`);
@@ -634,7 +634,7 @@ async function runSmoke() {
         );
         await session.page.waitForTimeout(400);
         assertCleanEnvironment(session, "direct entry");
-        summary.directEntry = { noDownload: true, crossOriginIsolated: true };
+        summary.directEntry = { noDownload: true };
         console.log("PASS direct entry landing");
       } finally {
         await session.context.close();
@@ -831,17 +831,17 @@ async function runSmoke() {
           const hadFontCache = await session.page.evaluate(async () => (await caches.keys()).includes("docx-editor-fonts"));
           assert.equal(hadFontCache, true, "docx quick editor must populate docx-editor-fonts CacheStorage");
           await session.page.goto(`${server.url}/ko/privacy/`, { waitUntil: "domcontentloaded" });
-          const cacheSection = session.page.locator('[data-testid="privacy-office-font-cache"]');
+          const cacheSection = session.page.locator('[data-testid="privacy-photocraft-storage"]');
           await cacheSection.waitFor({ state: "visible", timeout: 30_000 });
-          await cacheSection.locator("button").click();
+          await cacheSection.locator('[data-testid="privacy-advanced-editors-clear"]').click();
           const status = cacheSection.locator('[role="status"]');
           await status.waitFor({ state: "visible", timeout: 10_000 });
-          assert.ok((await status.textContent() || "").includes("초기화"), "privacy office font cache status text mismatch");
+          assert.ok((await status.textContent() || "").includes("지웠습니다"), "privacy advanced editors storage status text mismatch");
           const hasFontCacheAfter = await session.page.evaluate(async () => (await caches.keys()).includes("docx-editor-fonts"));
           assert.equal(hasFontCacheAfter, false, "privacy clear button must delete docx-editor-fonts CacheStorage");
           assertCleanEnvironment(session, "privacy office font cache clear");
           summary.privacyOfficeFontCache = { hadCacheBefore: hadFontCache, clearedAfterClick: !hasFontCacheAfter };
-          console.log("PASS privacy office font cache one-click clear");
+          console.log("PASS privacy advanced editor storage one-click clear (including docx-editor-fonts)");
         }
       } finally {
         await session.context.close();
@@ -859,16 +859,9 @@ async function runSmoke() {
         const session = await createSession(browser, plainServer);
         try {
           await session.page.goto(`${plainServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
-          await session.page.waitForFunction(() => window.crossOriginIsolated === true, null, { timeout: 30_000 });
           await session.page.locator('[data-testid="office-app-landing"]').waitFor({ state: "visible", timeout: 30_000 });
           await session.page.locator('[data-testid="office-app-new-docx"]').click();
           await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "plain direct docx");
-
-          const hasVendorSw = await session.page.evaluate(async () => {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            return regs.some((reg) => (reg.active?.scriptURL || "").endsWith("/vendor/coi-serviceworker.js"));
-          });
-          assert.equal(hasVendorSw, true, "plain static server must activate /vendor/coi-serviceworker.js fallback");
 
           for (const format of ["xlsx", "pptx"]) {
             await session.page.goto(`${plainServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
@@ -898,14 +891,14 @@ async function runSmoke() {
       summary.githubPagesFallback = { directEntry: ["docx", "xlsx", "pptx"], introHandoff: ["docx", "xlsx", "pptx"] };
     }
 
-    // 6. Save -> switch to precision editor preserves saved edits + cancel returns to Track 1 + failure offers recovery download/return.
+    // 6. Save -> switch to Track 2 preserves saved edits + cancel returns to Track 1 + failure offers recovery download/return.
     {
-      const session = await createSession(browser, server, { ignoreSimulatedZetaFailure: true });
-      let zetaMode = "hold";
+      const session = await createSession(browser, server, { ignoreSimulatedTrack2Failure: true });
+      let track2Mode = "hold";
       const heldRoutes = [];
       try {
-        await session.context.route("**/vendor/zetaoffice/**", async (route) => {
-          if (zetaMode === "fail") {
+        await session.context.route("**/vendor/gridcraft/**/*.part-*", async (route) => {
+          if (track2Mode === "fail") {
             await route.fulfill({ status: 503, contentType: "text/plain", body: "Simulated download failure" });
             return;
           }
@@ -980,8 +973,8 @@ async function runSmoke() {
           { timeout: 10_000 },
         );
 
-        // Simulate precision editor download failure and verify recovery download + return to quick editor buttons.
-        zetaMode = "fail";
+        // Simulate Track 2 download failure and verify recovery download + return to quick editor buttons.
+        track2Mode = "fail";
         while (heldRoutes.length) {
           const pendingRoute = heldRoutes.pop();
           await pendingRoute.abort().catch(() => {});
@@ -999,8 +992,8 @@ async function runSmoke() {
         assert.ok(recoveryXml.includes(savedEditMarker) && recoveryXml.includes(unsavedEditMarker), "recovery download must contain all edits");
 
         await returnBtn.click();
-        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after legacy error");
-        assertCleanEnvironment(session, "save -> switch -> cancel/recover", { allowZetaOffice: true });
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "returned after Track 2 error");
+        assertCleanEnvironment(session, "save -> switch -> cancel/recover", { allowTrack2Craft: true });
         summary.legacyTransitionProtection = {
           savedEditsForwarded: true,
           cancelReturnsToTrack1: true,
@@ -1120,7 +1113,7 @@ async function runSmoke() {
       const session = await createSession(browser, server);
       const heldRoutes = [];
       try {
-        await session.context.route("**/vendor/zetaoffice/**", async (route) => {
+        await session.context.route("**/vendor/gridcraft/**/*.part-*", async (route) => {
           heldRoutes.push(route);
         });
 

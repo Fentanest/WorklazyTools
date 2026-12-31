@@ -109,9 +109,6 @@ export function createHtmlRenderers({
     const canonical = absolute(language, "tools/office-editor");
     const head = [
       `<link rel="canonical" href="${escapeHtml(canonical)}" />`,
-      `<meta name="worklazy-office-isolation" content="document-scope" />`,
-      `<script>globalThis.coi={quiet:true};</script>`,
-      `<script data-worklazy-office-isolation src="./coi-serviceworker.js"></script>`,
       languageModulePreload(language),
     ].filter(Boolean).join("\n    ");
     return template

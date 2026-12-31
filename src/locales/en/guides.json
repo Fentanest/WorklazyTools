@@ -2542,20 +2542,20 @@
   "officeEditor": {
     "intro": "Open Word (DOCX), Excel (XLSX, CSV), and presentation (PPTX) files on desktop or mobile without a large download and save an edited copy.",
     "title": "Browser office editor guide",
-    "description": "DOCX, XLSX, CSV, and PPTX open on desktop and mobile without a large download, while legacy formats (DOC, ODT, XLS, ODS, PPT, ODP) and precision editing run on desktop after an initial ~264 MB download.",
+    "description": "DOCX, XLSX, CSV, and PPTX open on desktop and mobile without a large download, while DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX, PPSX, and chart/pivot/layout editing run in desktop advanced mode (about 14 to 46 MB per format; ODP is not supported).",
     "blocks": [
       {
-        "title": "Quick editing vs. legacy and precision editing",
+        "title": "Quick editing vs. desktop advanced editing",
         "paragraphs": [
-          "Word (.docx), Excel (.xlsx, .csv), and presentation (.pptx) files plus new blank documents open on desktop and mobile browsers without a separate large download. Word preserves body text, tables, headers/footers, comments, and tracked changes, while desktop precision editing is available when Excel images, comments, data validation, auto-filters, print setup, or charts—or presentation SmartArt, animations, or complex chart formatting—must be retained. CSV files open with automatic UTF-8/CP949 encoding detection and save as XLSX.",
-          "Legacy and OpenDocument formats (.doc, .odt, .xls, .ods, .ppt, .odp) and switching to the desktop precision editor download about 264 MB of editor files on first use and reuse the browser cache on later visits. On mobile, legacy files skip the large download and show dedicated extraction or conversion tools that support the format."
+          "Word (.docx), Excel (.xlsx, .csv), and presentation (.pptx) files plus new blank documents open on desktop and mobile browsers without a separate large download. Word preserves body text, tables, headers/footers, comments, and tracked changes, while desktop advanced editing is available when Excel images, comments, data validation, auto-filters, print setup, charts, or pivots—or presentation complex chart formatting and precise layouts—must be retained. You can switch both ways between quick and advanced modes. CSV files open with automatic UTF-8/CP949 encoding detection and save as XLSX.",
+          "Legacy and OpenDocument formats (.doc, .odt, .rtf, .xls, .xlsb, .ods, .ppt, .potx, .ppsx) and switching to desktop advanced editing download only the editor needed for that format (about 46 MB for Word, 14 MB for Excel, and 26 MB for presentations). Presentation advanced editing is in beta with English menus and full Korean document text rendering. ODP files are not supported. On mobile, legacy files skip the large download and show dedicated extraction or conversion tools that support the format."
         ]
       },
       {
         "title": "How do I save the edited file?",
         "paragraphs": [
           "Create a blank document or drop one supported file on the guide or workspace screen to open the matching focused editor. When you edit content, an unsaved-changes indicator appears and a confirmation dialog protects you from leaving by mistake.",
-          "Click Save in the top toolbar to download an edited copy. Your original file on disk is never overwritten, so reopen the downloaded file to review fonts, pagination, formulas, and slide layout before sharing."
+          "Click Save in the top toolbar or press Ctrl+S to download an edited copy; desktop advanced mode also supports PDF export. Your original file on disk is never overwritten, so reopen the downloaded file to review fonts, pagination, formulas, and slide layout before sharing."
         ]
       },
       {
@@ -2574,7 +2574,7 @@
       {
         "title": "Troubleshooting loading or saving issues",
         "paragraphs": [
-          "If the guide page reports that a file could not be handed over, close other Office workspace tabs and check that site storage is enabled. If an initial download fails while preparing the desktop precision environment, check your network connection and available browser storage before retrying.",
+          "If the guide page reports that a file could not be handed over, close other Office workspace tabs and check that site storage is enabled. If you cancel or hit a loading error while preparing desktop advanced editing, you can return to your previous quick-edit document or download the current edits directly.",
           "If saving fails after editing, keep the current tab open, press Save again, and confirm that the file appears in your browser downloads. For files that refuse to open, verify the file extension and check whether a small copy opens cleanly in the original program."
         ]
       },
@@ -2589,15 +2589,15 @@
     "faq": {
       "faq_0": {
         "q": "Does every file require a large initial download?",
-        "a": "No. Quick-edit formats (DOCX, XLSX, CSV, PPTX) open on desktop and mobile without a large download. Only legacy formats (DOC, ODT, XLS, ODS, PPT, ODP) or switching to the desktop precision editor download about 264 MB on first use and reuse the cached files afterward."
+        "a": "No. Quick-edit formats (DOCX, XLSX, CSV, PPTX) open on desktop and mobile without a large download. Only legacy formats (DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX, PPSX) or switching to desktop advanced editing download about 14 to 46 MB for that format (ODP is not supported)."
       },
       "faq_1": {
         "q": "Can I edit Word, Excel, and PowerPoint files on mobile?",
-        "a": "Yes for DOCX, XLSX, CSV, and PPTX files as well as new blank documents on mobile and tablet browsers. Legacy formats (DOC, XLS, PPT, ODT, ODS, ODP) use the desktop-only precision editor; on mobile, the page skips the large download and guides you to dedicated tools."
+        "a": "Yes for DOCX, XLSX, CSV, and PPTX files as well as new blank documents on mobile and tablet browsers. Legacy formats (DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX, PPSX) use desktop-only advanced editing; on mobile, the page skips the download and guides you to dedicated tools (ODP is not supported)."
       },
       "faq_2": {
         "q": "Does it include a Korean font?",
-        "a": "A NanumGothic Korean fallback font is bundled for Korean text, though documents requiring proprietary fonts can have different spacing or line breaks."
+        "a": "A NanumGothic Korean fallback font is bundled for Korean text, including Korean document text in the beta presentation advanced editor (whose menus are in English), though documents requiring proprietary fonts can have different spacing or line breaks."
       },
       "faq_3": {
         "q": "Is this an official Microsoft Office web app?",
@@ -2608,8 +2608,8 @@
         "a": "CSV files open in the quick spreadsheet editor with automatic UTF-8/CP949 encoding detection, preserve leading-zero values as text, and save as XLSX after editing. Use the dedicated HWP Editor for HWP, HWPX, and HML files."
       },
       "new_faq_5": {
-        "q": "Will I have to download the desktop precision editor files again next time?",
-        "a": "Desktop precision editor files remain reusable while cached in your browser. If you clear site data or switch devices or browsers, they are downloaded again when needed."
+        "q": "How large are the desktop advanced editor downloads?",
+        "a": "Only the editor for your document type is downloaded—about 46 MB for Word, 14 MB for Excel, and 26 MB for presentations—and browser HTTP caching reuses it on later visits."
       },
       "new_faq_6": {
         "q": "Is the result identical to Word, Excel, or PowerPoint?",
@@ -2641,7 +2641,7 @@
         {
           "title": "Using the editor workspace",
           "paragraphs": [
-            "Create a blank document or drop a file to open the matching editor. DOCX, XLSX, CSV, and PPTX open without a large download, while legacy formats prepare the precision editing environment on desktop. Click Save in the toolbar when finished and verify that the output file downloaded."
+            "Create a blank document or drop a file to open the matching editor. DOCX, XLSX, CSV, and PPTX open without a large download, while legacy formats prepare the desktop advanced editor (ODP is not supported). Click Save in the toolbar when finished and verify that the output file downloaded."
           ]
         }
       ]

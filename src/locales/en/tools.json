@@ -252,15 +252,15 @@
       "synonyms": ["hwp", "hwpx", "hml", "hml conversion", "hml file", "older Hangul", "hwp viewer", "Hangul viewer"]
     },
     "office-editor": {
-      "tagline": "Quick DOCX, XLSX & PPTX editing plus desktop legacy formats",
+      "tagline": "Quick DOCX, XLSX & PPTX editing plus desktop advanced mode",
       "title": "Online Office Document Editor",
       "shortTitle": "Office Editor",
-      "description": "Open, edit and save DOCX, XLSX, CSV and PPTX files on desktop and mobile without a large download (CSV saves as XLSX), plus desktop editing for legacy DOC, XLS, PPT and ODF formats (~264 MB first download).",
+      "description": "Open, edit and save DOCX, XLSX, CSV and PPTX files on desktop and mobile without a large download (CSV saves as XLSX), or switch on desktop into advanced editing (about 14 to 46 MB per format) for DOC, ODT, RTF, XLS, XLSB, ODS, PPT, POTX and PPSX files (ODP not supported).",
       "eyebrow": "BROWSER OFFICE",
       "highlights": [
         "Quick DOCX, XLSX, CSV & PPTX",
         "Desktop & mobile editing",
-        "Desktop legacy & precision mode",
+        "Desktop advanced edit & PDF",
         "Local browser processing"
       ],
       "synonyms": ["word", "excel", "powerpoint", "office", "word online", "excel online"]
