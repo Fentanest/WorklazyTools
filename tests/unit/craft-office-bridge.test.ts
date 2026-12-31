@@ -85,6 +85,16 @@ async function readAllXmlFromZip(buffer: ArrayBuffer): Promise<string> {
   return parts.join("\n");
 }
 
+async function waitForCondition(predicate: () => boolean, timeoutMs = 2_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!predicate()) {
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs}ms waiting for condition`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
 function setGlobal(name: string, value: unknown): () => void {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
   Object.defineProperty(globalThis, name, { configurable: true, value });
@@ -470,7 +480,7 @@ test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigni
     assert.match(storedLocal.get("wordcraft/config.toml") ?? "", /language = "ko"/);
 
     releaseCoi();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => frame.src !== "");
     assert.equal(frame.src, "/vendor/wordcraft/0.22.0/?host=parent&lang=ko");
 
     dom.window.dispatchEvent(
@@ -535,7 +545,7 @@ test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigni
           data: { type: "wordcraft:save", name: "proposal.docx", saveAs: false, bytes: externalBytes },
         }),
       );
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await waitForCondition(() => externalSaves.length === 1);
       assert.deepEqual(externalSaves, [{ name: "proposal.docx", byteLength: externalBytes.byteLength, saveAs: false }]);
       assert.equal(sentToFrame.at(-1)!.payload.type, "wordcraft:saved");
 
@@ -624,7 +634,7 @@ test("connectCraftOfficeFrame supports DeckCraft command-result transferable sav
       language: "ko",
       onDirty: () => {},
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => deckFrame.src !== "");
     assert.equal(deckFrame.src, "/vendor/deckcraft/0.21.0/?host=parent&lang=ko&presenter=false");
 
     dom.window.dispatchEvent(
@@ -697,7 +707,7 @@ test("connectCraftOfficeFrame supports DeckCraft command-result transferable sav
       language: "ko",
       onDirty: () => {},
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => gridFrame.src !== "");
     dom.window.dispatchEvent(
       new dom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
@@ -766,7 +776,7 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
       onFailed: (detail) => failedEvents.push(detail),
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => deckFrame.src !== "");
     for (const listener of loadListeners) listener();
 
     hostDom.window.dispatchEvent(
@@ -844,11 +854,12 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
         },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await waitForCondition(() => externalSaves.length === 1);
     assert.deepEqual(externalSaves, [
       { name: "legacy-deck.pptx", text: String(normalizedPptxBytes.byteLength), saveAs: true },
     ]);
 
+    const sentBeforeDisguisedSave = sentToDeck.length;
     hostDom.window.dispatchEvent(
       new hostDom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
@@ -861,7 +872,9 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
         },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await waitForCondition(
+      () => sentToDeck.length > sentBeforeDisguisedSave && sentToDeck.at(-1)?.type === "worklazy:craft-save",
+    );
     assert.equal(externalSaves.length, 1, "disguised .deckcraft ZIP must never pass verification");
     const verifyFailCmd = sentToDeck.at(-1)!;
     assert.equal(verifyFailCmd.type, "worklazy:craft-save");
@@ -879,12 +892,13 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
         },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 25));
+    await waitForCondition(() => failedEvents.length === 1);
     assert.equal(externalSaves.length, 1);
     assert.deepEqual(failedEvents, ["office-save-verification-failed"]);
     failedEvents.length = 0;
 
     // When normalization command fails, onFailed("save-failed") is reported without calling onExternalSave.
+    const sentBeforeFailNormalize = sentToDeck.length;
     hostDom.window.dispatchEvent(
       new hostDom.window.MessageEvent("message", {
         origin: "https://worklazy.test",
@@ -896,6 +910,9 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
           bytes: new TextEncoder().encode("{}").buffer,
         },
       }),
+    );
+    await waitForCondition(
+      () => sentToDeck.length > sentBeforeFailNormalize && sentToDeck.at(-1)?.type === "worklazy:craft-save",
     );
     const failCmd = sentToDeck.at(-1)!;
     hostDom.window.dispatchEvent(
@@ -911,7 +928,7 @@ test("connectCraftOfficeFrame forwards Ctrl+S save requests with deduplication a
         },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => failedEvents.length === 1);
     assert.equal(externalSaves.length, 1);
     assert.deepEqual(failedEvents, ["save-failed"]);
 
@@ -951,7 +968,7 @@ test("connectCraftOfficeFrame waits for worklazy:craft-fonts-ready and enforces 
       onDirty: () => {},
       fontsReadyTimeoutMs: 2_000,
     });
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => frame.src !== "");
 
     dom.window.dispatchEvent(
       new dom.window.MessageEvent("message", {
@@ -991,7 +1008,7 @@ test("connectCraftOfficeFrame waits for worklazy:craft-fonts-ready and enforces 
         data: { type: "worklazy:craft-fonts-ready", app: "deckcraft" },
       }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => sent.length === 1);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].type, "worklazy:craft-open-verify");
     assert.equal(sent[0].name, "deck.ppt");
@@ -1013,8 +1030,9 @@ test("connectCraftOfficeFrame waits for worklazy:craft-fonts-ready and enforces 
     assert.equal(openSettled, true);
 
     // Stage 2 engine rejection surfaces office-open-failed instead of false success.
+    const sentBeforeFailOpen = sent.length;
     const failingOpen = session.openFile(new File([samplePptBytes], "engine-fail.ppt"));
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForCondition(() => sent.length > sentBeforeFailOpen);
     const failVerifyCmd = sent.at(-1)!;
     assert.equal(failVerifyCmd.type, "worklazy:craft-open-verify");
     dom.window.dispatchEvent(
