@@ -327,7 +327,7 @@ export function createPageValidators({
       }
     }
     {
-        const unprefixedIsolationPath = path.join("dist", "tools", "excel-merger", "xls-preserve", "coi-serviceworker.js");
+      const unprefixedIsolationPath = path.join("dist", "tools", "excel-merger", "xls-preserve", "coi-serviceworker.js");
       const [unprefixedIsolationWorker, unprefixedIsolationText] = await Promise.all([
         fs.stat(unprefixedIsolationPath),
         fs.readFile(unprefixedIsolationPath, "utf8"),
