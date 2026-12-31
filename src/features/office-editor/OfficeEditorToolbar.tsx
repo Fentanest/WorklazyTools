@@ -19,6 +19,7 @@ interface OfficeEditorToolbarProps {
   hasRuntime: boolean;
   mode: "landing" | "track1" | "legacy" | "mobile-legacy";
   track1Dirty: boolean;
+  legacyDirty?: boolean;
   showSwitchLegacy: boolean;
   onSwitchLegacy: () => void;
   onChooseFile: (file: File) => void;
@@ -40,6 +41,7 @@ export function OfficeEditorToolbar({
   hasRuntime,
   mode,
   track1Dirty,
+  legacyDirty = false,
   showSwitchLegacy,
   onSwitchLegacy,
   onChooseFile,
@@ -84,7 +86,9 @@ export function OfficeEditorToolbar({
                   ? track1Dirty
                     ? L("빠른 편집 중 · 저장하지 않은 변경 있음", "Quick editing · unsaved changes")
                     : L("빠른 편집 중", "Quick editing")
-                  : L("브라우저에서 편집 중", "Editing in this browser")
+                  : legacyDirty
+                    ? L("브라우저에서 편집 중 · 저장하지 않은 변경 있음", "Editing in this browser · unsaved changes")
+                    : L("브라우저에서 편집 중", "Editing in this browser")
                 : operationMessage}
             </small>
           </span>
@@ -165,6 +169,7 @@ export function OfficeEditorToolbar({
       {state === "downloading" && (
         <Button
           className="min-h-10 rounded-xl font-bold"
+          data-testid="office-cancel-download"
           type="button"
           variant="secondary"
           onClick={onCancelDownload}

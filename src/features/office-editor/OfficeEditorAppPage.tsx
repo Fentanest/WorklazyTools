@@ -38,8 +38,14 @@ import {
   track1EngineFor,
   track1PathFor,
   type OfficeTrack1Session,
+  type Track1CsvMeta,
   type Track1Engine,
 } from "./officeTrack1Bridge";
+import {
+  formatTrack1LossItems,
+  scanOfficeTrack1Loss,
+  type Track1LossItemId,
+} from "./officeTrack1LossScanner";
 
 type AppView = "landing" | "track1" | "legacy" | "mobile-legacy";
 type BlankFormat = "docx" | "xlsx" | "pptx";
@@ -51,11 +57,19 @@ interface Track1Request {
   fileName: string;
   file?: File;
   blank: boolean;
+  restoreDirty?: boolean;
+  restoreModified?: boolean;
 }
 
 interface LegacyRequest {
   id: number;
   file: File;
+}
+
+interface SwitchedFromTrack1Snapshot {
+  file: File;
+  hadUnsavedEdits: boolean;
+  modifiedSinceOpen: boolean;
 }
 
 function downloadBlob(blob: Blob, fileName: string) {
@@ -65,6 +79,30 @@ function downloadBlob(blob: Blob, fileName: string) {
   link.download = fileName;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+function isAwaitingOfficeIsolationReload(): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") return false;
+  if (window.crossOriginIsolated !== false) return false;
+  if (!document.querySelector('meta[name="worklazy-office-isolation"]')) return false;
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return false;
+  try {
+    const script = document.querySelector<HTMLScriptElement>('script[data-worklazy-office-isolation][src]');
+    if (script) {
+      const reloadKey = `worklazy_coi_reload:${new URL(script.src, window.location.href).pathname}`;
+      const reloadTarget = `${window.location.pathname}${window.location.search}`;
+      const used = sessionStorage.getItem(reloadKey);
+      if (used === reloadTarget || used === `chunk:${reloadTarget}`) return false;
+    }
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+function formatCsvEncodingLabel(encoding: string): string {
+  if (/^euc-kr$/i.test(encoding)) return "CP949";
+  return encoding.toUpperCase();
 }
 
 function mobileLegacyTools(extension: string): Array<{ path: string; ko: string; en: string }> {
@@ -97,6 +135,7 @@ export function OfficeEditorAppPage() {
   const [file, setFile] = useState<File>();
   const fileRef = useRef<File | undefined>(undefined);
   const originalFileRef = useRef<File | undefined>(undefined);
+  const lastSavedTrack1FileRef = useRef<File | undefined>(undefined);
   const lastBlankRef = useRef<{ format: BlankFormat; fileName: string } | undefined>(undefined);
   const latestFileRef = useRef<File | undefined>(undefined);
   const [state, setState] = useState<EditorState>("idle");
@@ -106,6 +145,12 @@ export function OfficeEditorAppPage() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [track1Dirty, setTrack1Dirty] = useState(false);
   const track1DirtyRef = useRef(false);
+  const track1ModifiedSinceOpenRef = useRef(false);
+  const [legacyHasUnsavedEdits, setLegacyHasUnsavedEdits] = useState(false);
+  const switchedFromTrack1Ref = useRef<SwitchedFromTrack1Snapshot | undefined>(undefined);
+  const [switchedFromTrack1, setSwitchedFromTrack1] = useState<SwitchedFromTrack1Snapshot | undefined>(undefined);
+  const [track1LossItems, setTrack1LossItems] = useState<Track1LossItemId[]>([]);
+  const [track1CsvMeta, setTrack1CsvMeta] = useState<Track1CsvMeta | undefined>(undefined);
   const [track1Engine, setTrack1Engine] = useState<Track1Engine>();
   const [track1Request, setTrack1Request] = useState<Track1Request>();
   const [legacyRequest, setLegacyRequest] = useState<LegacyRequest>();
@@ -114,13 +159,21 @@ export function OfficeEditorAppPage() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const sequenceRef = useRef(0);
   const dragDepth = useRef(0);
+  const savingLockRef = useRef(false);
+  const saveRef = useRef<() => void>(() => {});
+  const openPickerRef = useRef<() => void>(() => {});
 
   const updateDirty = useCallback((dirty: boolean) => {
     track1DirtyRef.current = dirty;
     setTrack1Dirty(dirty);
   }, []);
 
-  useUnsavedWorkGuard("office-editor", track1Dirty, {
+  const clearSwitchedFromTrack1 = useCallback(() => {
+    switchedFromTrack1Ref.current = undefined;
+    setSwitchedFromTrack1(undefined);
+  }, []);
+
+  useUnsavedWorkGuard("office-editor", track1Dirty || legacyHasUnsavedEdits, {
     kind: "edits",
     scopePath: "/tools/office-editor/app",
   });
@@ -171,7 +224,7 @@ export function OfficeEditorAppPage() {
       canvas.removeEventListener("keydown", preventPageMovement);
       canvas.removeEventListener("wheel", preventPageMovement);
     };
-  }, [view]);
+  }, []);
   useEffect(() => {
     const canvas = canvasRef.current;
     const shell = canvas?.parentElement;
@@ -199,23 +252,36 @@ export function OfficeEditorAppPage() {
       observer.disconnect();
       window.cancelAnimationFrame(frame);
     };
-  }, [view]);
+  }, []);
 
   const stopTrack1 = useCallback(() => {
     sessionRef.current?.close();
     sessionRef.current = undefined;
     setTrack1Request(undefined);
+    setTrack1LossItems([]);
+    setTrack1CsvMeta(undefined);
   }, []);
 
-  const startTrack1File = useCallback((nextFile: File, extension: string) => {
+  const startTrack1File = useCallback((
+    nextFile: File,
+    extension: string,
+    options?: { restoreDirty?: boolean; restoreModified?: boolean },
+  ) => {
     stopTrack1();
-    controllerRef.current?.abort();
+    const activeController = controllerRef.current;
     controllerRef.current = undefined;
-    runtimeRef.current = undefined;
-    runtimeTaintedRef.current = false;
+    activeController?.abort();
+    setLegacyRequest(undefined);
+    track1ModifiedSinceOpenRef.current = Boolean(options?.restoreModified || options?.restoreDirty);
+    if (!options?.restoreModified && !options?.restoreDirty) {
+      lastSavedTrack1FileRef.current = undefined;
+    }
     updateDirty(false);
     setError(undefined);
     setExportingPdf(false);
+    fileRef.current = nextFile;
+    latestFileRef.current = nextFile;
+    setFile(nextFile);
     const engine = track1EngineFor(extension as "docx" | "xlsx" | "csv" | "pptx");
     const src = track1PathFor(engine, import.meta.env.BASE_URL, language);
     setTrack1Engine(engine);
@@ -228,15 +294,21 @@ export function OfficeEditorAppPage() {
       fileName: nextFile.name,
       file: nextFile,
       blank: false,
+      restoreDirty: options?.restoreDirty,
+      restoreModified: options?.restoreModified,
     });
   }, [language, stopTrack1, updateDirty]);
 
   const startTrack1Blank = useCallback((format: BlankFormat) => {
     stopTrack1();
-    controllerRef.current?.abort();
+    const activeController = controllerRef.current;
     controllerRef.current = undefined;
-    runtimeRef.current = undefined;
-    runtimeTaintedRef.current = false;
+    activeController?.abort();
+    setLegacyRequest(undefined);
+    clearSwitchedFromTrack1();
+    setLegacyHasUnsavedEdits(false);
+    track1ModifiedSinceOpenRef.current = true;
+    lastSavedTrack1FileRef.current = undefined;
     updateDirty(false);
     setError(undefined);
     setExportingPdf(false);
@@ -263,7 +335,50 @@ export function OfficeEditorAppPage() {
       fileName,
       blank: true,
     });
-  }, [language, stopTrack1, updateDirty]);
+  }, [clearSwitchedFromTrack1, language, stopTrack1, updateDirty]);
+
+  const returnToTrack1FromLegacy = useCallback(() => {
+    const snapshot = switchedFromTrack1Ref.current;
+    if (!snapshot) return;
+    const activeController = controllerRef.current;
+    controllerRef.current = undefined;
+    activeController?.abort();
+    setLegacyRequest(undefined);
+    clearSwitchedFromTrack1();
+    const ext = fileExtension(snapshot.file.name);
+    const resolvedExt = isTrack1Extension(ext) ? ext : "xlsx";
+    startTrack1File(snapshot.file, resolvedExt, {
+      restoreDirty: snapshot.hadUnsavedEdits,
+      restoreModified: snapshot.modifiedSinceOpen,
+    });
+  }, [clearSwitchedFromTrack1, startTrack1File]);
+
+  const openFile = async (nextFile: File, runtime: OfficeRuntime) => {
+    setFile(nextFile);
+    fileRef.current = nextFile;
+    latestFileRef.current = nextFile;
+    setError(undefined);
+    setState("opening");
+    setElapsed(0);
+    operation.update(
+      94,
+      L(`${nextFile.name} 문서를 여는 중…`, `Opening ${nextFile.name}…`),
+    );
+    try {
+      await runtime.open(nextFile);
+      clearSwitchedFromTrack1();
+      setState("editing");
+      window.requestAnimationFrame?.(() => window.dispatchEvent(new Event("resize")));
+      operation.succeed(
+        L(`${nextFile.name} 문서를 열었습니다.`, `${nextFile.name} is open.`),
+      );
+    } catch (reason) {
+      const message = editorError(reason, language);
+      setError(message);
+      setState("error");
+      operation.fail(message);
+    }
+  };
 
   const openFileFlow = useCallback((nextFile: File) => {
     if (!isSupportedOfficeFile(nextFile)) {
@@ -275,7 +390,9 @@ export function OfficeEditorAppPage() {
       operation.fail(message);
       return;
     }
-    const busy = view === "track1" ? track1DirtyRef.current : view === "legacy" && state === "editing";
+    const busy = view === "track1"
+      ? track1DirtyRef.current
+      : view === "legacy" && (state === "editing" || legacyHasUnsavedEdits);
     if (
       busy &&
       !window.confirm(
@@ -287,7 +404,8 @@ export function OfficeEditorAppPage() {
     ) {
       return;
     }
-    if (view === "legacy" && state === "error" && runtimeTaintedRef.current && !runtimeRef.current) {
+    const extension = fileExtension(nextFile.name);
+    if (!isTrack1Extension(extension) && view === "legacy" && state === "error" && runtimeTaintedRef.current && !runtimeRef.current) {
       const message = L(
         "페이지 새로고침이 필요합니다. 아래 버튼을 눌러 다시 시도해 주세요.",
         "A page reload is required. Please click the button below to retry.",
@@ -296,8 +414,10 @@ export function OfficeEditorAppPage() {
       operation.fail(message);
       return;
     }
-    const extension = fileExtension(nextFile.name);
+    clearSwitchedFromTrack1();
+    setLegacyHasUnsavedEdits(false);
     originalFileRef.current = nextFile;
+    lastSavedTrack1FileRef.current = undefined;
     latestFileRef.current = nextFile;
     fileRef.current = nextFile;
     setFile(nextFile);
@@ -309,10 +429,10 @@ export function OfficeEditorAppPage() {
     }
     if (isLegacyOfficeExtension(extension) && isMobileOrTouchViewport()) {
       stopTrack1();
-      controllerRef.current?.abort();
+      const activeController = controllerRef.current;
       controllerRef.current = undefined;
-      runtimeRef.current = undefined;
-      runtimeTaintedRef.current = false;
+      activeController?.abort();
+      setLegacyRequest(undefined);
       updateDirty(false);
       setExportingPdf(false);
       setTrack1Engine(undefined);
@@ -332,14 +452,21 @@ export function OfficeEditorAppPage() {
       setView("legacy");
       const runtime = runtimeRef.current;
       if (runtime) {
+        setLegacyRequest(undefined);
         void openFile(nextFile, runtime);
+        window.dispatchEvent(new Event("resize"));
       } else {
         setLegacyRequest({ id: ++sequenceRef.current, file: nextFile });
       }
     }
-  }, [L, operation, startTrack1File, state, stopTrack1, updateDirty, view]);
+  }, [L, clearSwitchedFromTrack1, legacyHasUnsavedEdits, operation, startTrack1File, state, stopTrack1, updateDirty, view]);
 
   const startLegacy = async (requestedFile: File) => {
+    if (runtimeRef.current) {
+      await openFile(requestedFile, runtimeRef.current);
+      window.dispatchEvent(new Event("resize"));
+      return;
+    }
     if (!canvasRef.current) return;
     setFile(requestedFile);
     fileRef.current = requestedFile;
@@ -357,10 +484,11 @@ export function OfficeEditorAppPage() {
     );
     try {
       if (!window.isSecureContext) throw new Error("insecure-context");
-      if (!crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
+      if (!window.crossOriginIsolated || typeof SharedArrayBuffer === "undefined")
         throw new Error("isolation-required");
       const assetBaseUrl = await prepareOfficeAssets(
         ({ loaded, total, fileNumber, fileCount, cached }) => {
+          if (controllerRef.current !== controller) return;
           const percent = computeAssetDownloadPercent(loaded, total);
           if (
             assetUiRef.current.fileNumber === fileNumber &&
@@ -383,6 +511,7 @@ export function OfficeEditorAppPage() {
         },
         controller.signal,
       );
+      if (controllerRef.current !== controller) return;
       setState("preparing");
       setElapsed(0);
       operation.update(
@@ -400,6 +529,7 @@ export function OfficeEditorAppPage() {
         OFFICE_EDITOR_FONT_ASSETS.map((asset) => asset.name),
       );
       runtimeRef.current = runtime;
+      if (controllerRef.current !== controller) return;
       setState("ready");
       operation.update(
         92,
@@ -414,6 +544,7 @@ export function OfficeEditorAppPage() {
           L("편집 화면을 사용할 수 있습니다.", "The editor is ready to use."),
         );
     } catch (reason) {
+      if (controllerRef.current !== controller) return;
       const message = editorError(reason, language);
       setError(message);
       setState("error");
@@ -421,31 +552,6 @@ export function OfficeEditorAppPage() {
     } finally {
       if (controllerRef.current === controller)
         controllerRef.current = undefined;
-    }
-  };
-
-  const openFile = async (nextFile: File, runtime: OfficeRuntime) => {
-    setFile(nextFile);
-    fileRef.current = nextFile;
-    latestFileRef.current = nextFile;
-    setError(undefined);
-    setState("opening");
-    setElapsed(0);
-    operation.update(
-      94,
-      L(`${nextFile.name} 문서를 여는 중…`, `Opening ${nextFile.name}…`),
-    );
-    try {
-      await runtime.open(nextFile);
-      setState("editing");
-      operation.succeed(
-        L(`${nextFile.name} 문서를 열었습니다.`, `${nextFile.name} is open.`),
-      );
-    } catch (reason) {
-      const message = editorError(reason, language);
-      setError(message);
-      setState("error");
-      operation.fail(message);
     }
   };
 
@@ -465,17 +571,35 @@ export function OfficeEditorAppPage() {
     let active = true;
     const abort = new AbortController();
     updateDirty(false);
+    setTrack1LossItems([]);
+    setTrack1CsvMeta(undefined);
     setError(undefined);
     setState("opening");
     operation.start(L("편집 화면을 준비하고 있습니다.", "Preparing the editor."));
+
+    if (!track1Request.blank && track1Request.file) {
+      const ext = fileExtension(track1Request.fileName);
+      if (ext === "xlsx" || ext === "pptx") {
+        void scanOfficeTrack1Loss(track1Request.file)
+          .then((items) => {
+            if (active) setTrack1LossItems(items);
+          })
+          .catch(() => undefined);
+      }
+    }
+
     const sessionPromise = connectOfficeTrack1Frame(frame, {
       engine: track1Request.engine,
       src: track1Request.src,
       language: language === "en" ? "en" : "ko",
       signal: abort.signal,
       onDirty: (dirty) => {
-        if (active) updateDirty(dirty);
+        if (!active) return;
+        if (dirty) track1ModifiedSinceOpenRef.current = true;
+        updateDirty(dirty);
       },
+      onRequestSave: () => saveRef.current(),
+      onRequestOpen: () => openPickerRef.current(),
     });
     sessionPromise
       .then(async (session) => {
@@ -485,16 +609,30 @@ export function OfficeEditorAppPage() {
         }
         sessionRef.current = session;
         try {
-          if (track1Request.blank) await session.createBlank(track1Request.fileName);
-          else if (track1Request.file) await session.loadFile(track1Request.file);
+          if (track1Request.blank) {
+            track1ModifiedSinceOpenRef.current = true;
+            await session.createBlank(track1Request.fileName);
+          } else if (track1Request.file) {
+            const loaded = await session.loadFile(track1Request.file);
+            if (!active) return;
+            if (fileExtension(track1Request.fileName) === "csv" && loaded?.csvMeta) {
+              setTrack1CsvMeta(loaded.csvMeta);
+            }
+          }
           if (!active) return;
-          updateDirty(false);
+          if (track1Request.restoreModified || track1Request.restoreDirty) {
+            track1ModifiedSinceOpenRef.current = true;
+          }
+          updateDirty(Boolean(track1Request.restoreDirty));
+          setLegacyHasUnsavedEdits(false);
           setState("editing");
           operation.succeed(
             L(`${track1Request.fileName} 문서를 열었습니다.`, `${track1Request.fileName} is open.`),
           );
         } catch {
           if (!active) return;
+          setTrack1LossItems([]);
+          setTrack1CsvMeta(undefined);
           const message = L(
             "문서를 열지 못했습니다. 지원 형식인지, 파일이 손상되지 않았는지 확인해 주세요.",
             "The document could not be opened. Check that the format is supported and the file is not damaged.",
@@ -532,35 +670,47 @@ export function OfficeEditorAppPage() {
 
   useEffect(() => {
     if (pendingFileCheckedRef.current) return;
-    pendingFileCheckedRef.current = true;
-    void Promise.resolve().then(() => purgeExpired()).catch(() => undefined);
-    void Promise.resolve()
-      .then(() => takePendingOfficeFile())
-      .then((pendingFile) => {
-        if (pendingFile) openFileFlow(pendingFile);
-        else {
+    const consumeBootFile = () => {
+      if (pendingFileCheckedRef.current) return;
+      pendingFileCheckedRef.current = true;
+      void Promise.resolve().then(() => purgeExpired()).catch(() => undefined);
+      void Promise.resolve()
+        .then(() => takePendingOfficeFile())
+        .then((pendingFile) => {
+          if (pendingFile) openFileFlow(pendingFile);
+          else {
+            setView("landing");
+            setState("idle");
+          }
+        })
+        .catch((reason) => {
+          const message = reason instanceof PersistentHandoffError && reason.code === "blocked"
+            ? L("다른 탭의 오피스 편집 화면을 닫은 뒤 아래에서 파일을 다시 선택하세요.", "Close the Office editor in other tabs, then choose your file again below.")
+            : L(
+              "이전에 선택한 파일을 가져오지 못했습니다. 아래 영역에서 파일을 다시 선택해 주세요.",
+              "The previously selected file could not be retrieved. Choose it again below.",
+            );
+          setError(message);
           setView("landing");
-          setState("idle");
-        }
-      })
-      .catch((reason) => {
-        const message = reason instanceof PersistentHandoffError && reason.code === "blocked"
-          ? L("다른 탭의 오피스 편집 화면을 닫은 뒤 아래에서 파일을 다시 선택하세요.", "Close the Office editor in other tabs, then choose your file again below.")
-          : L(
-          "이전에 선택한 파일을 가져오지 못했습니다. 아래 영역에서 파일을 다시 선택해 주세요.",
-          "The previously selected file could not be retrieved. Choose it again below.",
-        );
-        setError(message);
-        setView("landing");
-        setState("error");
-        operation.fail(message);
-      });
+          setState("error");
+          operation.fail(message);
+        });
+    };
+
+    if (isAwaitingOfficeIsolationReload()) {
+      const fallbackTimer = window.setTimeout(consumeBootFile, 3_000);
+      return () => window.clearTimeout(fallbackTimer);
+    }
+
+    consumeBootFile();
   }, []);
 
   const save = async () => {
+    if (savingLockRef.current) return;
     if (view === "track1") {
       const session = sessionRef.current;
       if (!session || state !== "editing") return;
+      savingLockRef.current = true;
       setError(undefined);
       setState("saving");
       operation.start(L("변경 내용을 저장하는 중…", "Saving changes…"));
@@ -570,7 +720,12 @@ export function OfficeEditorAppPage() {
         const extension = fileExtension(currentName);
         const outputExtension: "docx" | "xlsx" | "pptx" = extension === "docx" ? "docx" : extension === "pptx" ? "pptx" : "xlsx";
         const outputName = outputFileNameFor(currentName, extension);
-        downloadBlob(new Blob([bytes], { type: mimeTypeForExtension(outputExtension) }), outputName);
+        const mimeType = mimeTypeForExtension(outputExtension);
+        const savedFile = new File([bytes], outputName, { type: mimeType });
+        lastSavedTrack1FileRef.current = savedFile;
+        track1ModifiedSinceOpenRef.current = true;
+        session.markSaved();
+        downloadBlob(new Blob([bytes], { type: mimeType }), outputName);
         updateDirty(false);
         const message = extension === "csv"
           ? L("CSV 내용을 XLSX 파일로 저장해 내려받았습니다.", "Saved the CSV content as an XLSX file.")
@@ -585,11 +740,14 @@ export function OfficeEditorAppPage() {
         setError(message);
         setState("editing");
         operation.fail(message);
+      } finally {
+        savingLockRef.current = false;
       }
       return;
     }
     const runtime = runtimeRef.current;
-    if (!runtime || view !== "legacy") return;
+    if (!runtime || view !== "legacy" || state !== "editing") return;
+    savingLockRef.current = true;
     setError(undefined);
     setState("saving");
     operation.start(
@@ -601,6 +759,8 @@ export function OfficeEditorAppPage() {
     try {
       const output = await runtime.save();
       downloadBlob(new Blob([output.bytes], { type: "application/octet-stream" }), output.fileName);
+      setLegacyHasUnsavedEdits(false);
+      clearSwitchedFromTrack1();
       setState("editing");
       operation.succeed(
         L("저장한 파일을 내려받았습니다.", "The saved file was downloaded."),
@@ -610,6 +770,8 @@ export function OfficeEditorAppPage() {
       setError(message);
       setState("editing");
       operation.fail(message);
+    } finally {
+      savingLockRef.current = false;
     }
   };
 
@@ -646,7 +808,15 @@ export function OfficeEditorAppPage() {
     const currentFile = fileRef.current;
     if (!currentFile) return;
     setError(undefined);
-    let fileToOpen = !track1DirtyRef.current ? originalFileRef.current : undefined;
+    const wasDirty = track1DirtyRef.current;
+    const currentExtension = fileExtension(currentFile.name);
+    const mustExportCurrent =
+      wasDirty ||
+      track1ModifiedSinceOpenRef.current ||
+      !originalFileRef.current ||
+      currentExtension === "csv";
+
+    let fileToOpen = !mustExportCurrent ? originalFileRef.current : undefined;
     if (!fileToOpen) {
       const session = sessionRef.current;
       if (!session) return;
@@ -654,10 +824,11 @@ export function OfficeEditorAppPage() {
       operation.start(L("현재 편집 내용을 준비하는 중…", "Preparing the current edits…"));
       try {
         const bytes = await session.exportBytes();
-        const extension = fileExtension(currentFile.name);
-        const outputExtension: "docx" | "xlsx" | "pptx" = extension === "docx" ? "docx" : extension === "pptx" ? "pptx" : "xlsx";
-        const outputName = outputFileNameFor(currentFile.name, extension);
+        const outputExtension: "docx" | "xlsx" | "pptx" =
+          currentExtension === "docx" ? "docx" : currentExtension === "pptx" ? "pptx" : "xlsx";
+        const outputName = outputFileNameFor(currentFile.name, currentExtension);
         fileToOpen = new File([bytes], outputName, { type: mimeTypeForExtension(outputExtension) });
+        lastSavedTrack1FileRef.current = fileToOpen;
       } catch {
         const message = L(
           "현재 문서를 정밀 편집 형식으로 준비하지 못했습니다. 다시 시도해 주세요.",
@@ -669,6 +840,16 @@ export function OfficeEditorAppPage() {
         return;
       }
     }
+
+    const snapshot: SwitchedFromTrack1Snapshot = {
+      file: fileToOpen,
+      hadUnsavedEdits: wasDirty,
+      modifiedSinceOpen: wasDirty || track1ModifiedSinceOpenRef.current,
+    };
+    switchedFromTrack1Ref.current = snapshot;
+    setSwitchedFromTrack1(snapshot);
+    setLegacyHasUnsavedEdits(wasDirty);
+
     stopTrack1();
     updateDirty(false);
     setTrack1Engine(undefined);
@@ -676,7 +857,28 @@ export function OfficeEditorAppPage() {
     fileRef.current = fileToOpen;
     latestFileRef.current = fileToOpen;
     setView("legacy");
-    setLegacyRequest({ id: ++sequenceRef.current, file: fileToOpen });
+    if (runtimeRef.current) {
+      setLegacyRequest(undefined);
+      void openFile(fileToOpen, runtimeRef.current);
+      window.dispatchEvent(new Event("resize"));
+      window.requestAnimationFrame?.(() => window.dispatchEvent(new Event("resize")));
+    } else {
+      setLegacyRequest({ id: ++sequenceRef.current, file: fileToOpen });
+    }
+  };
+
+  const handleCancelDownload = () => {
+    if (switchedFromTrack1Ref.current) {
+      returnToTrack1FromLegacy();
+      return;
+    }
+    controllerRef.current?.abort();
+  };
+
+  const downloadRecoveryCopy = () => {
+    const snapshot = switchedFromTrack1Ref.current;
+    if (!snapshot) return;
+    downloadBlob(snapshot.file, snapshot.file.name);
   };
 
   const chooseFile = (nextFile: File) => openFileFlow(nextFile);
@@ -684,10 +886,36 @@ export function OfficeEditorAppPage() {
   const dropDisabled = state === "opening" ||
     state === "saving" ||
     (view === "legacy" && state === "error" && runtimeTaintedRef.current && !runtimeRef.current);
+
+  saveRef.current = () => {
+    void save();
+  };
+  openPickerRef.current = () => {
+    if (dropDisabled) return;
+    document.querySelector<HTMLInputElement>('[data-testid="office-file-picker"]')?.click();
+  };
+
+  useEffect(() => {
+    if ((view !== "track1" && view !== "legacy") || state !== "editing") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [state, view]);
+
   const retry = () => {
     if (view === "track1") {
       if (lastBlankRef.current) {
         startTrack1Blank(lastBlankRef.current.format);
+      } else if (lastSavedTrack1FileRef.current) {
+        const extension = fileExtension(lastSavedTrack1FileRef.current.name);
+        if (isTrack1Extension(extension)) {
+          startTrack1File(lastSavedTrack1FileRef.current, extension, { restoreModified: true });
+        }
       } else if (originalFileRef.current) {
         const extension = fileExtension(originalFileRef.current.name);
         if (isTrack1Extension(extension)) startTrack1File(originalFileRef.current, extension);
@@ -704,14 +932,22 @@ export function OfficeEditorAppPage() {
     if (dropDisabled) resetDrag();
   }, [dropDisabled, resetDrag]);
   const focusMode = isOfficeFocusMode(state) && (view === "legacy" || view === "track1");
-  const setAppFocusMode = (mode: string) => window.dispatchEvent(new CustomEvent("worklazy-focus", { detail: mode }));
+  const setAppFocusMode = useCallback(
+    (mode: string) => window.dispatchEvent(new CustomEvent("worklazy-focus", { detail: mode })),
+    [],
+  );
   useEffect(() => {
     setAppFocusMode(focusMode ? "editor" : "standard");
     return () => { setAppFocusMode("standard"); };
   }, [focusMode, setAppFocusMode]);
 
   const mobileGuideTools = mobileLegacyExtension ? mobileLegacyTools(mobileLegacyExtension) : [];
-  const showSwitchLegacy = view === "track1" && state === "editing" && !isMobileOrTouchViewport();
+  const isDesktop = !isMobileOrTouchViewport();
+  const showSwitchLegacy = view === "track1" && state === "editing" && isDesktop;
+  const showCanvasShell = view === "legacy" || view === "track1";
+  const formattedLossItems = track1LossItems.length > 0
+    ? formatTrack1LossItems(track1LossItems, language === "en" ? "en" : "ko")
+    : "";
 
   return (
     <div
@@ -769,13 +1005,14 @@ export function OfficeEditorAppPage() {
         hasRuntime={Boolean(runtimeRef.current)}
         mode={view}
         track1Dirty={track1Dirty}
+        legacyDirty={legacyHasUnsavedEdits}
         showSwitchLegacy={showSwitchLegacy}
         onSwitchLegacy={() => void switchToLegacy()}
         onChooseFile={chooseFile}
         onRetry={retry}
         onSave={() => void save()}
         onExportPdf={() => void exportPdf()}
-        onCancelDownload={() => controllerRef.current?.abort()}
+        onCancelDownload={handleCancelDownload}
       />
 
       {view === "landing" && (
@@ -916,7 +1153,60 @@ export function OfficeEditorAppPage() {
         </div>
       )}
 
-      {(view === "legacy" || view === "track1") && (
+      {view === "track1" && track1LossItems.length > 0 && (
+        <UtilityNotice
+          className="mb-2 shrink-0"
+          kind="warning"
+          data-testid="office-track1-loss-notice"
+        >
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <span className="text-[13px] leading-snug">
+              {L(
+                `감지된 항목(${formattedLossItems}): 빠른 편집기에서 저장하면 위 항목이 제외되거나 단순화됩니다.`,
+                `Detected items (${formattedLossItems}): Saving in the quick editor removes or simplifies the items above.`,
+              )}
+            </span>
+            {isDesktop && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="shrink-0 rounded-lg font-bold"
+                data-testid="office-loss-switch-legacy"
+                disabled={state !== "editing"}
+                onClick={() => void switchToLegacy()}
+              >
+                {L("기존 정밀 편집으로 열기", "Open in legacy precision editor")}
+              </Button>
+            )}
+          </div>
+        </UtilityNotice>
+      )}
+
+      {view === "track1" && track1CsvMeta && (
+        <UtilityNotice
+          className="mb-2 shrink-0"
+          kind="info"
+          data-testid="office-track1-csv-notice"
+        >
+          <span className="text-[13px] leading-snug">
+            {L(
+              `CSV 열기 (${formatCsvEncodingLabel(track1CsvMeta.encoding)} · ${track1CsvMeta.rowCount.toLocaleString()}행 × ${track1CsvMeta.colCount.toLocaleString()}열) · ${
+                track1CsvMeta.leadingZeroCount > 0
+                  ? `앞자리 0 값 ${track1CsvMeta.leadingZeroCount.toLocaleString()}건을 텍스트로 보존했습니다.`
+                  : "앞자리 0 값은 텍스트로 보존합니다."
+              } 저장 시 XLSX 형식으로 내려받습니다.`,
+              `CSV loaded (${formatCsvEncodingLabel(track1CsvMeta.encoding)} · ${track1CsvMeta.rowCount.toLocaleString()} rows × ${track1CsvMeta.colCount.toLocaleString()} columns) · ${
+                track1CsvMeta.leadingZeroCount > 0
+                  ? `Preserved ${track1CsvMeta.leadingZeroCount.toLocaleString()} leading-zero values as text.`
+                  : "Leading-zero values are preserved as text."
+              } Saves and downloads in XLSX format.`,
+            )}
+          </span>
+        </UtilityNotice>
+      )}
+
+      {showCanvasShell && (
         <div
           className={cn(focusMode && "mb-2 shrink-0")}
           hidden={focusMode && state === "editing"}
@@ -942,52 +1232,80 @@ export function OfficeEditorAppPage() {
           kind="error"
           role="alert"
         >
-          <div className="flex flex-col">
-            <strong>
-              {L(
-                "편집기를 준비하지 못했습니다.",
-                "Could not prepare the editor.",
-              )}
-            </strong>
-            <span>{error}</span>
+          <div className="flex w-full flex-col gap-2">
+            <div className="flex flex-col">
+              <strong>
+                {L(
+                  "편집기를 준비하지 못했습니다.",
+                  "Could not prepare the editor.",
+                )}
+              </strong>
+              <span>{error}</span>
+            </div>
+            {view === "legacy" && state === "error" && switchedFromTrack1 && (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="rounded-lg bg-primary font-bold text-primary-foreground hover:bg-primary/90"
+                  data-testid="office-return-track1"
+                  onClick={returnToTrack1FromLegacy}
+                >
+                  {L("빠른 편집으로 돌아가기", "Return to quick editor")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="rounded-lg font-bold"
+                  data-testid="office-download-recovery"
+                  onClick={downloadRecoveryCopy}
+                >
+                  {L("현재 편집본 내려받기", "Download current edits")}
+                </Button>
+              </div>
+            )}
           </div>
         </UtilityNotice>
       )}
-      {(view === "legacy" || view === "track1") && (
-        <div
+      <div
+        hidden={!showCanvasShell}
+        className={cn(
+          "relative mt-[13px] min-h-[680px] overflow-hidden rounded-2xl border border-border bg-[#303035] shadow-lg max-[820px]:min-h-[max(560px,calc(100vh-260px))] max-[820px]:rounded-xl max-[620px]:min-h-[max(500px,calc(100vh-330px))]",
+          state === "editing" && "min-h-[max(680px,calc(100vh-230px))]",
+          focusMode &&
+            "mt-0 h-auto min-h-0 flex-1 rounded-[14px] max-[820px]:rounded-none",
+          !showCanvasShell && "hidden",
+        )}
+        data-active={showCanvasShell && state === "editing" ? "true" : "false"}
+        data-testid="office-canvas-shell"
+      >
+        <canvas
+          ref={canvasRef}
+          id="qtcanvas"
+          hidden={view !== "legacy"}
+          contentEditable
+          tabIndex={0}
           className={cn(
-            "relative mt-[13px] min-h-[680px] overflow-hidden rounded-2xl border border-border bg-[#303035] shadow-lg max-[820px]:min-h-[max(560px,calc(100vh-260px))] max-[820px]:rounded-xl max-[620px]:min-h-[max(500px,calc(100vh-330px))]",
-            state === "editing" && "min-h-[max(680px,calc(100vh-230px))]",
-            focusMode &&
-              "mt-0 h-auto min-h-0 flex-1 rounded-[14px] max-[820px]:rounded-none",
+            "h-full min-h-[inherit] w-full border-0 p-0 outline-0 focus-visible:ring-3 focus-visible:ring-primary/50",
+            view === "legacy" ? "block" : "hidden",
           )}
-          data-active={state === "editing" ? "true" : "false"}
-          data-testid="office-canvas-shell"
-        >
-          {view === "track1" ? (
-            <iframe
-              ref={iframeRef}
-              key={track1Request?.id ?? 0}
-              title={L("오피스 편집 화면", "Office editor workspace")}
-              className="block h-full min-h-[inherit] w-full border-0 bg-white"
-              data-testid="office-track1-frame"
-              data-engine={track1Engine}
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <canvas
-              ref={canvasRef}
-              id="qtcanvas"
-              contentEditable
-              tabIndex={0}
-              className="block h-full min-h-[inherit] w-full border-0 p-0 outline-0 focus-visible:ring-3 focus-visible:ring-primary/50"
-              data-testid="office-canvas"
-              onPointerDown={(event) => event.currentTarget.focus()}
-              onContextMenu={(event) => event.preventDefault()}
-            />
-          )}
-        </div>
-      )}
+          data-testid="office-canvas"
+          onPointerDown={(event) => event.currentTarget.focus()}
+          onContextMenu={(event) => event.preventDefault()}
+        />
+        {view === "track1" && (
+          <iframe
+            ref={iframeRef}
+            key={track1Request?.id ?? 0}
+            title={L("오피스 편집 화면", "Office editor workspace")}
+            className="block h-full min-h-[inherit] w-full border-0 bg-white"
+            data-testid="office-track1-frame"
+            data-engine={track1Engine}
+            referrerPolicy="no-referrer"
+          />
+        )}
+      </div>
       {view === "track1" && track1Engine === "pptist" && (
         <div
           className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/95 px-3 py-2 text-[12px] text-muted-foreground"

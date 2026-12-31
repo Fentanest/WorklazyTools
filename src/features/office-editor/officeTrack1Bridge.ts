@@ -1,3 +1,5 @@
+import { ensureVendorCoiServiceWorker } from "../../lib/vendorCoiServiceWorker";
+
 export type Track1Engine = "docx" | "sheet" | "pptist";
 
 export type Track1Extension = "docx" | "xlsx" | "csv" | "pptx";
@@ -16,19 +18,29 @@ export async function clearOfficeFontCache(): Promise<{ status: "ok" | "error" }
   }
 }
 
+export interface Track1CsvMeta {
+  encoding: string;
+  rowCount: number;
+  colCount: number;
+  leadingZeroCount: number;
+}
+
 export interface OfficeTrack1Session {
-  loadFile(file: File): Promise<void>;
+  loadFile(file: File): Promise<{ csvMeta?: Track1CsvMeta }>;
   createBlank(fileName: string): Promise<void>;
   exportBytes(): Promise<ArrayBuffer>;
   setLanguage(language: "ko" | "en"): void;
+  markSaved(): void;
   close(): void;
 }
 
-interface BridgeOptions {
+export interface BridgeOptions {
   engine: Track1Engine;
   src: string;
   language: "ko" | "en";
   onDirty: (dirty: boolean) => void;
+  onRequestSave?: () => void;
+  onRequestOpen?: () => void;
   signal?: AbortSignal;
   readyTimeoutMs?: number;
   requestTimeoutMs?: number;
@@ -42,6 +54,7 @@ interface PendingRequest {
 
 const FAST_EXTENSIONS = new Set<Track1Extension>(["docx", "xlsx", "csv", "pptx"]);
 const LEGACY_EXTENSIONS = new Set(["doc", "odt", "xls", "ods", "ppt", "odp"]);
+const HOST_REQUEST_DEBOUNCE_MS = 120;
 
 export function isTrack1Extension(extension: string): extension is Track1Extension {
   return FAST_EXTENSIONS.has(extension as Track1Extension);
@@ -63,8 +76,8 @@ export function track1EngineFor(extension: Track1Extension): Track1Engine {
 
 export function track1PathFor(engine: Track1Engine, baseUrl: string, language: "ko" | "en") {
   const base = baseUrl.replace(/\/+$/, "");
-  if (engine === "docx") return `${base}/vendor/office-fast/1.0.0/docx/`;
-  if (engine === "sheet") return `${base}/vendor/office-fast/1.0.0/sheet/`;
+  if (engine === "docx") return `${base}/vendor/office-fast/1.0.0/docx/?lang=${language}`;
+  if (engine === "sheet") return `${base}/vendor/office-fast/1.0.0/sheet/?lang=${language}`;
   return `${base}/vendor/pptist/2.0.0/?lang=${language}`;
 }
 
@@ -91,12 +104,43 @@ function requestId() {
   return `wl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function parseCsvMeta(raw: unknown): Track1CsvMeta | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const candidate = raw as Record<string, unknown>;
+  if (
+    typeof candidate.encoding !== "string" ||
+    typeof candidate.rowCount !== "number" ||
+    typeof candidate.colCount !== "number" ||
+    typeof candidate.leadingZeroCount !== "number"
+  ) {
+    return undefined;
+  }
+  return {
+    encoding: candidate.encoding,
+    rowCount: candidate.rowCount,
+    colCount: candidate.colCount,
+    leadingZeroCount: candidate.leadingZeroCount,
+  };
+}
+
 export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: BridgeOptions): Promise<OfficeTrack1Session> {
-  const { engine, src, language, onDirty, signal, readyTimeoutMs = 45_000, requestTimeoutMs = 60_000 } = options;
+  const {
+    engine,
+    src,
+    language,
+    onDirty,
+    onRequestSave,
+    onRequestOpen,
+    signal,
+    readyTimeoutMs = 45_000,
+    requestTimeoutMs = 60_000,
+  } = options;
   return new Promise((resolve, reject) => {
     let port: MessagePort | undefined;
     let closed = false;
     let settled = false;
+    let lastSaveRequestAt = -Infinity;
+    let lastOpenRequestAt = -Infinity;
     const pending = new Map<string, PendingRequest>();
 
     const failAll = (error: Error) => {
@@ -129,6 +173,10 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
       }
       cleanup();
     };
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
     signal?.addEventListener("abort", onAbort, { once: true });
     readyTimer = window.setTimeout(() => {
       if (settled) return;
@@ -136,6 +184,26 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
       cleanup();
       reject(new Error("office-ready-timeout"));
     }, readyTimeoutMs);
+
+    const triggerHostRequest = (type: unknown): boolean => {
+      if (closed) return false;
+      const now = Date.now();
+      if (type === "worklazy:request-host-save") {
+        if (now - lastSaveRequestAt >= HOST_REQUEST_DEBOUNCE_MS) {
+          lastSaveRequestAt = now;
+          onRequestSave?.();
+        }
+        return true;
+      }
+      if (type === "worklazy:request-host-open") {
+        if (now - lastOpenRequestAt >= HOST_REQUEST_DEBOUNCE_MS) {
+          lastOpenRequestAt = now;
+          onRequestOpen?.();
+        }
+        return true;
+      }
+      return false;
+    };
 
     const sendOnPort = (message: Record<string, unknown>): Promise<Record<string, unknown>> => {
       if (!port) return Promise.reject(new Error("office-not-connected"));
@@ -152,6 +220,7 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
 
     const handlePortMessage = (data: Record<string, unknown>) => {
       if (!data || typeof data !== "object") return;
+      if (triggerHostRequest(data.type)) return;
       if (data.type === "worklazy:dirty-change") {
         if (typeof data.dirty === "boolean") onDirty(data.dirty);
         return;
@@ -190,6 +259,8 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
                 if (response.type !== "worklazy:loaded" || response.ok !== true) {
                   throw new Error(typeof response.error === "string" ? response.error : "office-load-failed");
                 }
+                const csvMeta = parseCsvMeta(response.csvMeta);
+                return csvMeta ? { csvMeta } : {};
               },
               async createBlank(fileName: string) {
                 const response = await sendOnPort({ type: "worklazy:create-blank", fileName });
@@ -213,6 +284,10 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
                 if (closed || !port) return;
                 port.postMessage({ type: "worklazy:set-lang", lang: nextLanguage });
               },
+              markSaved() {
+                if (closed || !port) return;
+                port.postMessage({ type: "worklazy:mark-saved" });
+              },
               close: cleanup,
             };
             resolve(session);
@@ -225,16 +300,28 @@ export function connectOfficeTrack1Frame(frame: HTMLIFrameElement, options: Brid
       target.postMessage({ type: "worklazy:connect" }, "*", [channel.port2]);
     };
 
-    const onWindowMessage = (event: MessageEvent) => {
+    function onWindowMessage(event: MessageEvent) {
       if (event.source !== frame.contentWindow) return;
       const data = event.data as Record<string, unknown> | undefined;
-      if (!data || data.type !== "worklazy:office-ready") return;
+      if (!data || typeof data !== "object") return;
+      if (triggerHostRequest(data.type)) return;
+      if (data.type !== "worklazy:office-ready") return;
       if (data.engine && data.engine !== engine) return;
       if (!port) connectPort(event.source as Window);
-    };
+    }
 
     window.addEventListener("message", onWindowMessage);
-    frame.src = src;
-
+    void ensureVendorCoiServiceWorker(import.meta.env.BASE_URL, src).then(
+      () => {
+        if (closed || settled || signal?.aborted) return;
+        frame.src = src;
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
   });
 }
