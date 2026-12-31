@@ -11,6 +11,14 @@ async function replaceOnce(filePath, search, replacement) {
   await fs.writeFile(filePath, content.slice(0, first) + replacement + content.slice(first + search.length), "utf8");
 }
 
+async function replaceAllExact(filePath, search, replacement) {
+  const content = await fs.readFile(filePath, "utf8");
+  if (!content.includes(search)) {
+    throw new Error(`PPTist overlay patch target missing in ${filePath}: ${search.slice(0, 100)}`);
+  }
+  await fs.writeFile(filePath, content.split(search).join(replacement), "utf8");
+}
+
 async function removeIfExists(target) {
   await fs.rm(target, { recursive: true, force: true });
 }
@@ -54,7 +62,7 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
   }
 
   const useImport = path.join(workspaceDir, "src/hooks/useImport.ts");
-  await replaceOnce(useImport, "import { loadGoogleFonts } from '@/utils/font'\n", "");
+  await replaceOnce(useImport, "import { loadGoogleFonts } from '@/utils/font'\n", "import { getLanguage } from '@/utils/locale'\n");
   await replaceOnce(useImport, "      if (json.usedFonts && json.usedFonts.length) loadGoogleFonts(json.usedFonts)\n\n", "");
   await replaceOnce(
     useImport,
@@ -64,7 +72,12 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
   await replaceOnce(
     useImport,
     "      let json: Awaited<ReturnType<typeof parse>>\n      try {\n        json = await parse(e.target!.result as ArrayBuffer, {\n          imageMode: 'base64',\n          videoMode: 'blob',\n          audioMode: 'blob',\n          singleLineSpacingFactor: 1.15,\n        })\n      }\n      catch {\n        exporting.value = false\n        message.error('无法正确读取 / 解析该文件')\n        return\n      }",
-    "      let json: Awaited<ReturnType<typeof parse>>\n      try {\n        json = await parse(e.target!.result as ArrayBuffer, {\n          imageMode: 'base64',\n          videoMode: 'blob',\n          audioMode: 'blob',\n          singleLineSpacingFactor: 1.15,\n        })\n      }\n      catch {\n        exporting.value = false\n        message.error('无法正确读取 / 解析该文件')\n        onDone?.(false, 'PPTX 파일을 해석하지 못했습니다.')\n        return\n      }",
+    "      let json: Awaited<ReturnType<typeof parse>>\n      try {\n        json = await parse(e.target!.result as ArrayBuffer, {\n          imageMode: 'base64',\n          videoMode: 'blob',\n          audioMode: 'blob',\n          singleLineSpacingFactor: 1.15,\n        })\n      }\n      catch {\n        exporting.value = false\n        const errText = getLanguage() === 'en' ? 'Could not read or parse the PPTX file.' : 'PPTX 파일을 해석하지 못했습니다.'\n        message.error(errText)\n        onDone?.(false, errText)\n        return\n      }",
+  );
+  await replaceAllExact(
+    useImport,
+    "message.error('无法正确读取 / 解析该文件')",
+    "message.error(getLanguage() === 'en' ? 'Could not read or parse the file.' : '파일을 올바르게 읽거나 해석하지 못했습니다.')",
   );
   await replaceOnce(
     useImport,
@@ -75,13 +88,79 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
   const useExport = path.join(workspaceDir, "src/hooks/useExport.ts");
   await replaceOnce(
     useExport,
+    "import { createVNode, render, computed, ref } from 'vue'\n",
+    "import { createVNode, render, computed, ref } from 'vue'\nimport { getLanguage } from '@/utils/locale'\n",
+  );
+  await replaceOnce(
+    useExport,
     "  const exportPPTX = (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {",
     "  const exportPPTX = (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean, options?: { onBytes?: (bytes: ArrayBuffer | null, error?: string) => void }) => {",
   );
   await replaceOnce(
     useExport,
+    "            chartData.push({\n              name: `系列${i + 1}`,\n              labels: el.data.labels,\n              values: item,\n            })",
+    "            chartData.push({\n              name: el.data.legends?.[i] || (getLanguage() === 'en' ? `Series ${i + 1}` : `계열 ${i + 1}`),\n              labels: el.data.labels,\n              values: item,\n            })",
+  );
+  await replaceOnce(
+    useExport,
     "    setTimeout(() => {\n      pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => exporting.value = false).catch(() => {\n        exporting.value = false\n        message.error('导出失败')\n      })\n    }, 200)",
-    "    setTimeout(() => {\n      if (options?.onBytes) {\n        pptx.write({ outputType: 'arraybuffer' }).then(data => {\n          exporting.value = false\n          options.onBytes!(data instanceof ArrayBuffer ? data : (data as ArrayBuffer))\n        }).catch(error => {\n          exporting.value = false\n          options.onBytes!(null, error instanceof Error ? error.message : String(error))\n        })\n        return\n      }\n      pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => exporting.value = false).catch(() => {\n        exporting.value = false\n        message.error('导出失败')\n      })\n    }, 200)",
+    "    setTimeout(() => {\n      if (options?.onBytes) {\n        pptx.write({ outputType: 'arraybuffer' }).then(data => {\n          exporting.value = false\n          options.onBytes!(data instanceof ArrayBuffer ? data : (data as ArrayBuffer))\n        }).catch(error => {\n          exporting.value = false\n          options.onBytes!(null, error instanceof Error ? error.message : String(error))\n        })\n        return\n      }\n      pptx.writeFile({ fileName: `${title.value}.pptx` }).then(() => exporting.value = false).catch(() => {\n        exporting.value = false\n        message.error(getLanguage() === 'en' ? 'Export failed.' : '내보내지 못했습니다.')\n      })\n    }, 200)",
+  );
+  await replaceOnce(
+    useExport,
+    "message.error('导出图片失败')",
+    "message.error(getLanguage() === 'en' ? 'Could not export images.' : '이미지를 내보내지 못했습니다.')",
+  );
+  await replaceOnce(
+    useExport,
+    "message.error('导出失败')",
+    "message.error(getLanguage() === 'en' ? 'Export failed.' : '내보내지 못했습니다.')",
+  );
+
+  const chartConfig = path.join(workspaceDir, "src/configs/chart.ts");
+  await replaceOnce(
+    chartConfig,
+    "import type { ChartData, ChartType } from '@/types/slides'\n",
+    "import type { ChartData, ChartType } from '@/types/slides'\nimport { getLanguage } from '@/utils/locale'\n\nconst defaultCategoryLabels = () => getLanguage() === 'en'\n  ? ['Category 1', 'Category 2', 'Category 3', 'Category 4', 'Category 5']\n  : ['항목 1', '항목 2', '항목 3', '항목 4', '항목 5']\nconst defaultSeriesLegends = () => getLanguage() === 'en'\n  ? ['Series 1', 'Series 2']\n  : ['계열 1', '계열 2']\nconst defaultSingleValueLegend = () => getLanguage() === 'en' ? ['Value'] : ['값']\nconst defaultScatterLabels = () => getLanguage() === 'en'\n  ? ['Point 1', 'Point 2', 'Point 3', 'Point 4', 'Point 5']\n  : ['좌표 1', '좌표 2', '좌표 3', '좌표 4', '좌표 5']\n",
+  );
+  await replaceOnce(
+    chartConfig,
+    "export const CHART_DEFAULT_DATA: Record<ChartType, ChartData> = {\n  'bar': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['系列1', '系列2'],\n    series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],\n  },\n  'column': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['系列1', '系列2'],\n    series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],\n  },\n  'line': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['系列1', '系列2'],\n    series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],\n  },\n  'pie': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['值'],\n    series: [[12, 19, 5, 2, 18]],\n  },\n  'ring': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['值'],\n    series: [[12, 19, 5, 2, 18]],\n  },\n  'area': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['系列1', '系列2'],\n    series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],\n  },\n  'radar': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['系列1', '系列2'],\n    series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],\n  },\n  'scatter': {\n    labels: ['坐标1', '坐标2', '坐标3', '坐标4', '坐标5'],\n    legends: ['X', 'Y'],\n    series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]],\n  },\n  'funnel': {\n    labels: ['类别1', '类别2', '类别3', '类别4', '类别5'],\n    legends: ['值'],\n    series: [[1000, 600, 300, 120, 40]],\n  },\n}",
+    "export const CHART_DEFAULT_DATA: Record<ChartType, ChartData> = {\n  get bar() {\n    return { labels: defaultCategoryLabels(), legends: defaultSeriesLegends(), series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]] }\n  },\n  get column() {\n    return { labels: defaultCategoryLabels(), legends: defaultSeriesLegends(), series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]] }\n  },\n  get line() {\n    return { labels: defaultCategoryLabels(), legends: defaultSeriesLegends(), series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]] }\n  },\n  get pie() {\n    return { labels: defaultCategoryLabels(), legends: defaultSingleValueLegend(), series: [[12, 19, 5, 2, 18]] }\n  },\n  get ring() {\n    return { labels: defaultCategoryLabels(), legends: defaultSingleValueLegend(), series: [[12, 19, 5, 2, 18]] }\n  },\n  get area() {\n    return { labels: defaultCategoryLabels(), legends: defaultSeriesLegends(), series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]] }\n  },\n  get radar() {\n    return { labels: defaultCategoryLabels(), legends: defaultSeriesLegends(), series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]] }\n  },\n  get scatter() {\n    return { labels: defaultScatterLabels(), legends: ['X', 'Y'], series: [[12, 19, 5, 2, 18], [7, 11, 13, 21, 9]] }\n  },\n  get funnel() {\n    return { labels: defaultCategoryLabels(), legends: defaultSingleValueLegend(), series: [[1000, 600, 300, 120, 40]] }\n  },\n}",
+  );
+
+  const chartDataEditor = path.join(workspaceDir, "src/components/ChartDataEditor.vue");
+  await replaceOnce(
+    chartDataEditor,
+    "import { computed, onMounted, onUnmounted, ref } from 'vue'\n",
+    "import { computed, onMounted, onUnmounted, ref } from 'vue'\nimport { getLanguage } from '@/utils/locale'\n",
+  );
+  await replaceOnce(
+    chartDataEditor,
+    "  for (let rowIndex = 1; rowIndex < row; rowIndex++) {\n    let labelsItem = `类别${rowIndex}`",
+    "  for (let rowIndex = 1; rowIndex < row; rowIndex++) {\n    let labelsItem = getLanguage() === 'en' ? `Category ${rowIndex}` : `항목 ${rowIndex}`",
+  );
+  await replaceOnce(
+    chartDataEditor,
+    "  for (let colIndex = 1; colIndex < col; colIndex++) {\n    let legendsItem = `系列${colIndex}`",
+    "  for (let colIndex = 1; colIndex < col; colIndex++) {\n    let legendsItem = getLanguage() === 'en' ? `Series ${colIndex}` : `계열 ${colIndex}`",
+  );
+
+  const latexEditor = path.join(workspaceDir, "src/components/LaTeXEditor/index.vue");
+  await replaceOnce(
+    latexEditor,
+    "          <TextArea v-model:value=\"latex\" placeholder=\"输入 LaTeX 公式\" ref=\"textAreaRef\" />",
+    "          <TextArea v-model:value=\"latex\" :placeholder=\"latexPlaceholder\" ref=\"textAreaRef\" />",
+  );
+  await replaceOnce(
+    latexEditor,
+    "import { computed, onMounted, ref, useTemplateRef } from 'vue'\n",
+    "import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'\nimport { getLanguage, onLanguageChange } from '@/utils/locale'\n",
+  );
+  await replaceOnce(
+    latexEditor,
+    "const latex = ref('')",
+    "const uiLang = ref(getLanguage())\nconst latexPlaceholder = computed(() => uiLang.value === 'en' ? 'Enter LaTeX formula' : 'LaTeX 수식 입력')\nconst offLatexLang = onLanguageChange(next => { uiLang.value = next })\nonUnmounted(() => { offLatexLang() })\nconst latex = ref('')",
   );
 
   const richText = path.join(workspaceDir, "src/views/Editor/Toolbar/common/RichTextBase.vue");
@@ -152,12 +231,17 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
   await replaceOnce(
     remarkEditor,
     "import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'\n",
-    "import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'\nimport { getLanguage } from '@/utils/locale'\n",
+    "import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue'\nimport { getLanguage, onLanguageChange } from '@/utils/locale'\n",
   );
   await replaceOnce(
     remarkEditor,
     "    placeholder: '点击输入演讲者备注',",
     "    placeholder: getLanguage() === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력',",
+  );
+  await replaceOnce(
+    remarkEditor,
+    "onUnmounted(() => {\n  editorView && editorView.destroy()\n})",
+    "const offRemarkLang = onLanguageChange((nextLang) => {\n  const text = nextLang === 'en' ? 'Click to enter speaker notes' : '클릭해 발표자 메모 입력'\n  editorViewRef.value?.querySelectorAll('[data-placeholder]').forEach((el) => el.setAttribute('data-placeholder', text))\n})\nonUnmounted(() => {\n  offRemarkLang()\n  editorView && editorView.destroy()\n})",
   );
 
   const variableScss = path.join(workspaceDir, "src/assets/styles/variable.scss");

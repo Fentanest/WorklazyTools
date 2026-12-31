@@ -8,16 +8,9 @@ for (const [source, ko, en] of UI_ENTRIES) {
 PHRASES.push(...[...UI_ENTRIES].sort((a, b) => b[0].length - a[0].length))
 
 const CJK = /[\u4e00-\u9fff]/
-const SKIP_SELECTOR = 'script, style, noscript, textarea, input, select, option, [contenteditable="true"], .ProseMirror, .viewport, .thumbnail, .thumbnail-slide, .writing-board'
+const TEXT_SKIP_SELECTOR = 'script, style, noscript, textarea, input, select, option, [contenteditable="true"], .ProseMirror, .viewport, .thumbnail, .thumbnail-slide, .writing-board'
+const ATTR_SKIP_SELECTOR = 'script, style, noscript, [contenteditable="true"], .ProseMirror, .viewport, .thumbnail, .thumbnail-slide, .writing-board'
 const TRANSLATED_ATTRIBUTES = ['title', 'placeholder', 'aria-label', 'data-label', 'data-placeholder', 'data-range', 'data-tooltip'] as const
-
-let currentLanguage: UiLanguage = 'ko'
-let installed = false
-const textOriginals = new WeakMap<Node, string>()
-const attributeOriginals = new WeakMap<Element, Map<string, string>>()
-const listeners = new Set<(language: UiLanguage) => void>()
-let observer: MutationObserver | undefined
-let scheduled = false
 
 function detectLanguage(): UiLanguage {
   if (typeof window === 'undefined') return 'ko'
@@ -26,6 +19,14 @@ function detectLanguage(): UiLanguage {
   const navigatorLanguage = typeof navigator !== 'undefined' ? navigator.language.toLowerCase() : 'ko'
   return navigatorLanguage.startsWith('en') ? 'en' : 'ko'
 }
+
+let currentLanguage: UiLanguage = detectLanguage()
+let installed = false
+const textOriginals = new WeakMap<Node, string>()
+const attributeOriginals = new WeakMap<Element, Map<string, string>>()
+const listeners = new Set<(language: UiLanguage) => void>()
+let observer: MutationObserver | undefined
+let scheduled = false
 
 function translateCore(source: string, language: UiLanguage): string {
   const exact = EXACT.get(source)
@@ -46,20 +47,25 @@ export function translateUiText(source: string, language: UiLanguage = currentLa
   return `${leading}${translateCore(core, language)}${trailing}`
 }
 
-function isSkipped(node: Node) {
+function isTextSkipped(node: Node) {
   const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
   if (!element) return true
-  return Boolean(element.closest(SKIP_SELECTOR))
+  return Boolean(element.closest(TEXT_SKIP_SELECTOR))
+}
+
+function isAttributeSkipped(element: Element) {
+  return Boolean(element.closest(ATTR_SKIP_SELECTOR))
 }
 
 function translateTextNode(node: Node) {
-  if (isSkipped(node)) return
+  if (isTextSkipped(node)) return
   let original = textOriginals.get(node)
   if (original === undefined) {
     if (node.nodeValue && CJK.test(node.nodeValue)) {
       original = node.nodeValue
       textOriginals.set(node, original)
-    } else {
+    }
+    else {
       return
     }
   }
@@ -69,7 +75,7 @@ function translateTextNode(node: Node) {
 
 function translateElementAttributes(element: Element) {
   if (!(element instanceof Element)) return
-  if (isSkipped(element)) return
+  if (isAttributeSkipped(element)) return
   for (const name of TRANSLATED_ATTRIBUTES) {
     const value = element.getAttribute(name)
     let stored = attributeOriginals.get(element)
@@ -95,12 +101,13 @@ function translateTree(root: Node) {
   }
   if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE) return
   if (root.nodeType === Node.ELEMENT_NODE) {
-    translateElementAttributes(root as Element)
-    if ((root as Element).closest(SKIP_SELECTOR)) return
+    const element = root as Element
+    if (isAttributeSkipped(element)) return
+    translateElementAttributes(element)
   }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
-      if (node.nodeType === Node.ELEMENT_NODE && (node as Element).closest(SKIP_SELECTOR)) {
+      if (node.nodeType === Node.ELEMENT_NODE && isAttributeSkipped(node as Element)) {
         return NodeFilter.FILTER_REJECT
       }
       return NodeFilter.FILTER_ACCEPT
@@ -119,6 +126,7 @@ function flushMutations() {
   if (typeof document === 'undefined') return
   translateTree(document.documentElement)
 }
+
 function scheduleFlush() {
   if (scheduled) return
   scheduled = true
@@ -130,28 +138,47 @@ function applyDocumentLocale(language: UiLanguage) {
   if (typeof document === 'undefined') return
   document.documentElement.lang = language
   document.title = language === 'en' ? 'Presentation Editor' : '프레젠테이션 편집기'
+  const loadingText = document.querySelector('.first-screen-loading-text')
+  if (loadingText) {
+    loadingText.textContent = language === 'en' ? 'Loading...' : '불러오는 중입니다...'
+  }
 }
 
 export function getLanguage(): UiLanguage {
   return currentLanguage
 }
 
+export function onLanguageChange(listener: (language: UiLanguage) => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 export function installLocale() {
   if (installed || typeof document === 'undefined') return
   installed = true
-  currentLanguage = detectLanguage()
+  const detected = detectLanguage()
+  const changed = detected !== currentLanguage
+  currentLanguage = detected
   applyDocumentLocale(currentLanguage)
   translateTree(document.documentElement)
+  if (changed) {
+    for (const listener of listeners) listener(currentLanguage)
+  }
   observer = new MutationObserver((mutations) => {
     let touched = false
     for (const mutation of mutations) {
       if (mutation.type === 'characterData') {
         translateTextNode(mutation.target)
-      } else if (mutation.type === 'attributes' && mutation.target.nodeType === Node.ELEMENT_NODE) {
+      }
+      else if (mutation.type === 'attributes' && mutation.target.nodeType === Node.ELEMENT_NODE) {
         translateElementAttributes(mutation.target as Element)
-      } else if (mutation.type === 'childList') {
-        mutation.addedNodes.forEach((node) => translateTree(node))
-      } else {
+      }
+      else if (mutation.type === 'childList') {
+        mutation.addedNodes.forEach(node => translateTree(node))
+      }
+      else {
         touched = true
       }
     }
@@ -169,7 +196,10 @@ export function installLocale() {
 export function setLanguage(language: string) {
   if (language !== 'ko' && language !== 'en') return
   if (!installed) installLocale()
-  if (currentLanguage === language) return
+  if (currentLanguage === language) {
+    applyDocumentLocale(language)
+    return
+  }
   currentLanguage = language
   applyDocumentLocale(language)
   translateTree(document.documentElement)
