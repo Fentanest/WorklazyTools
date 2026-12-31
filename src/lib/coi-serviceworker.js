@@ -12,6 +12,7 @@ if (typeof window === 'undefined') {
   });
   self.addEventListener('fetch', (event) => {
     const request = event.request;
+    if (request.headers && request.headers.get('x-worklazy-coi-probe') === '1') return;
     if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
     const url = new URL(request.url);
     const isOfficeAsset = url.origin === self.location.origin
@@ -26,6 +27,13 @@ if (typeof window === 'undefined') {
       headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
       headers.set('Cross-Origin-Opener-Policy', 'same-origin');
       headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+      if (response.status === 204 || response.status === 205 || response.status === 304) {
+        return new Response(null, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      }
       return new Response(response.body, {
         status: response.status,
         statusText: response.statusText,

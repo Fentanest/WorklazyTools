@@ -1,49 +1,65 @@
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
 import ExcelJS from "exceljs";
 import puppeteer from "puppeteer-core";
+import { parseAndValidateCfHeaders, resolveCfHeadersForUrl } from "../scripts/check-cf-pages-limits.mjs";
 import { VIDEO_STUDIO_PUBLIC } from "../src/app/publicServiceConfig.mjs";
 
+const run = promisify(execFile);
 const distributionRoot = path.resolve("dist");
 const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "worklazy-xls-first-load-"));
 const serverRequests = [];
 const fixturePaths = [];
 
-const server = http.createServer(async (request, response) => {
-  try {
-    const requestUrl = new URL(request.url || "/", "http://127.0.0.1");
-    const pathname = decodeURIComponent(requestUrl.pathname);
-    const requestedPath = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
-    const resolvedPath = path.resolve(distributionRoot, `.${requestedPath}`);
-    const withinDistribution = resolvedPath === distributionRoot || resolvedPath.startsWith(`${distributionRoot}${path.sep}`);
-    let filePath = withinDistribution ? resolvedPath : "";
-    let status = 200;
-    let fallback = false;
+function createStaticServer(headerRules = null, requestLog = null) {
+  return http.createServer(async (request, response) => {
+    try {
+      const requestUrl = new URL(request.url || "/", "http://127.0.0.1");
+      const pathname = decodeURIComponent(requestUrl.pathname);
+      const requestedPath = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
+      const resolvedPath = path.resolve(distributionRoot, `.${requestedPath}`);
+      const withinDistribution = resolvedPath === distributionRoot || resolvedPath.startsWith(`${distributionRoot}${path.sep}`);
+      let filePath = withinDistribution ? resolvedPath : "";
+      let status = 200;
+      let fallback = false;
 
-    if (!filePath || !(await isFile(filePath))) {
-      filePath = path.join(distributionRoot, "404.html");
-      status = 404;
-      fallback = true;
+      if (!filePath || !(await isFile(filePath))) {
+        filePath = path.join(distributionRoot, "404.html");
+        status = 404;
+        fallback = true;
+      }
+
+      const body = await fs.readFile(filePath);
+      requestLog?.push({ method: request.method, pathname, status, fallback });
+      const headers = {
+        "Content-Length": body.length,
+        "Content-Type": contentType(filePath),
+        "Cache-Control": "no-store",
+      };
+      if (headerRules) {
+        for (const [name, value] of resolveCfHeadersForUrl(pathname, headerRules)) {
+          headers[name] = value;
+        }
+      }
+      response.writeHead(status, headers);
+      if (request.method === "HEAD") response.end();
+      else response.end(body);
+    } catch (error) {
+      response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("Static test server error");
+      console.error(error);
     }
+  });
+}
 
-    const body = await fs.readFile(filePath);
-    serverRequests.push({ method: request.method, pathname, status, fallback });
-    response.writeHead(status, {
-      "Content-Length": body.length,
-      "Content-Type": contentType(filePath),
-      "Cache-Control": "no-store",
-    });
-    if (request.method === "HEAD") response.end();
-    else response.end(body);
-  } catch (error) {
-    response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end("Static test server error");
-    console.error(error);
-  }
-});
+const server = createStaticServer(null, serverRequests);
+let cfHeadersServer = null;
 
 try {
   for (let index = 1; index <= 4; index += 1) {
@@ -51,13 +67,27 @@ try {
     await createFixture(filePath, index);
     fixturePaths.push(filePath);
   }
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
+  const directBiffXlsPath = await createBiffFixture(temporaryDirectory);
+  const cfHeadersRules = parseAndValidateCfHeaders(await fs.readFile(path.join(distributionRoot, "_headers"), "utf8"));
+  cfHeadersServer = createStaticServer(cfHeadersRules);
+
+  await Promise.all([
+    new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    }),
+    new Promise((resolve, reject) => {
+      cfHeadersServer.once("error", reject);
+      cfHeadersServer.listen(0, "127.0.0.1", resolve);
+    }),
+  ]);
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Plain static server did not expose a TCP port.");
+  const cfAddress = cfHeadersServer.address();
+  if (!address || typeof address === "string" || !cfAddress || typeof cfAddress === "string") {
+    throw new Error("Static test servers did not expose TCP ports.");
+  }
   const baseUrl = `http://127.0.0.1:${address.port}`;
+  const cfBaseUrl = `http://127.0.0.1:${cfAddress.port}`;
   const fallbackResponse = await fetch(`${baseUrl}/production-fallback-check/`);
   const fallbackProbe = {
     status: fallbackResponse.status,
@@ -200,6 +230,9 @@ try {
       }
     }
 
+    const directBiffHeaderless = await verifyDirectBiffConversion(browser, baseUrl, directBiffXlsPath, true);
+    const directBiffCfHeaders = await verifyDirectBiffConversion(browser, cfBaseUrl, directBiffXlsPath, false);
+
     const timeline = await page.evaluate(() => JSON.parse(localStorage.getItem("worklazy_xls_coi_timeline") || "[]"));
     const evidence = {
       fallbackProbe: { ...fallbackProbe, body: "404.html" },
@@ -208,6 +241,8 @@ try {
       afterManualReload,
       videoState,
       directEntry,
+      directBiffHeaderless,
+      directBiffCfHeaders,
       serverRequests: serverRequests.filter((item) => item.pathname.includes("xls-preserve") || item.pathname.includes("excel.worker") || item.pathname.includes("video-studio")),
       responseTrace,
       requestFailures,
@@ -238,13 +273,60 @@ try {
     if (requestFailures.length || pageErrors.length) {
       throw new Error(`XLS first-load browser errors: ${JSON.stringify({ requestFailures, pageErrors })}`);
     }
-    console.log("XLS preservation first-load smoke passed: four synthetic workbooks inspected without a manual reload on a headerless static server.");
+    console.log("XLS preservation first-load smoke passed: four synthetic workbooks and direct-entry BIFF8 XLS conversion verified on both headerless and _headers servers.");
   } finally {
     await browser.close();
   }
 } finally {
   await new Promise((resolve) => server.close(resolve));
+  if (cfHeadersServer) await new Promise((resolve) => cfHeadersServer.close(resolve));
   await fs.rm(temporaryDirectory, { recursive: true, force: true });
+}
+
+async function verifyDirectBiffConversion(browser, targetBaseUrl, xlsFilePath, expectVendorServiceWorker) {
+  const context = await browser.createBrowserContext();
+  try {
+    const directPage = await context.newPage();
+    directPage.setDefaultTimeout(180_000);
+    const pageErrors = [];
+    directPage.on("pageerror", (error) => pageErrors.push(error.message));
+
+    await directPage.goto(`${targetBaseUrl}/en/tools/excel-merger/xls-preserve/?formula=1&format=1`, { waitUntil: "domcontentloaded" });
+    await directPage.waitForFunction(() => window.crossOriginIsolated === true
+      && navigator.serviceWorker.controller?.scriptURL.endsWith("/coi-serviceworker.js"));
+    await directPage.waitForSelector('input[type="file"]');
+
+    await (await directPage.$('input[type="file"]')).uploadFile(xlsFilePath);
+    await directPage.waitForFunction(() => {
+      const cards = [...document.querySelectorAll("[data-testid=excel-file-item]")];
+      return cards.length === 1 && !cards[0].querySelector("[data-testid=excel-file-status][data-state=checking]");
+    }, { timeout: 180_000 });
+
+    const inspection = await inspectionState(directPage);
+    const browserSnapshot = await browserState(directPage);
+    const vendorSwActive = await directPage.evaluate(async () => {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      return registrations.some((reg) => reg.scope.endsWith("/vendor/") && reg.active?.state === "activated");
+    });
+
+    if (inspection.ready !== 1
+      || inspection.errors.length > 0
+      || inspection.banner
+      || pageErrors.length > 0
+      || !browserSnapshot.controller.endsWith("/en/tools/excel-merger/xls-preserve/coi-serviceworker.js")
+      || vendorSwActive !== expectVendorServiceWorker) {
+      throw new Error(`Direct-entry BIFF8 XLS conversion failed on ${targetBaseUrl}: ${JSON.stringify({
+        expectVendorServiceWorker,
+        vendorSwActive,
+        inspection,
+        browserSnapshot,
+        pageErrors,
+      })}`);
+    }
+    return { targetBaseUrl, vendorSwActive, inspection, controller: browserSnapshot.controller };
+  } finally {
+    await context.close();
+  }
 }
 
 async function isFile(filePath) {
@@ -259,12 +341,14 @@ function contentType(filePath) {
   const extension = path.extname(filePath).toLowerCase();
   return {
     ".css": "text/css; charset=utf-8",
+    ".gz": "application/gzip",
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
     ".mjs": "text/javascript; charset=utf-8",
     ".png": "image/png",
     ".svg": "image/svg+xml",
+    ".ttf": "font/ttf",
     ".wasm": "application/wasm",
   }[extension] || "application/octet-stream";
 }
@@ -276,6 +360,23 @@ async function createFixture(filePath, index) {
   sheet.getCell("A2").value = index + 1;
   sheet.getCell("A3").value = { formula: "SUM(A1:A2)", result: index * 2 + 1 };
   await workbook.xlsx.writeFile(filePath);
+}
+
+async function createBiffFixture(directory) {
+  const xlsxPath = path.join(directory, "direct-biff.xlsx");
+  const profileDir = path.join(directory, "libreoffice-profile");
+  await fs.mkdir(profileDir, { recursive: true });
+  await createFixture(xlsxPath, 7);
+  await run("/usr/bin/libreoffice", [
+    "--headless",
+    `-env:UserInstallation=${pathToFileURL(profileDir).href}`,
+    "--convert-to",
+    "xls:MS Excel 97",
+    "--outdir",
+    directory,
+    xlsxPath,
+  ], { timeout: 60_000 });
+  return path.join(directory, "direct-biff.xls");
 }
 
 async function browserState(page) {

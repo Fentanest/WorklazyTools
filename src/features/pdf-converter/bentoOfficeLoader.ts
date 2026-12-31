@@ -1,5 +1,6 @@
 import { WorkerBrowserConverter, type InputFormat } from "@matbee/libreoffice-converter/browser";
-import { ChunkedAssetError, fetchChunkedAssetBytes, sha256Hex } from "../../lib/chunkedAssetLoader";
+import { ChunkedAssetError, fetchChunkedAssetBytes, sha256Hex } from "../../lib/chunkedAssetLoader.ts";
+import { ensureVendorCoiServiceWorker } from "../../lib/vendorCoiServiceWorker.ts";
 import { hasOleCompoundSignatureBytes, hasSpreadsheetMlSignature } from "../spreadsheet-core/signatures.ts";
 
 // Adapted from BentoPDF src/js/utils/libreoffice-loader.ts at
@@ -71,6 +72,8 @@ export class BentoOfficeLoader {
     this.emit(60, { phase: "initializing" });
     this.controller.signal.throwIfAborted();
     const base = new URL(this.assetBase);
+    await ensureVendorCoiServiceWorker(import.meta.env?.BASE_URL ?? "/", new URL("browser.worker.global.js", base).href);
+    this.controller.signal.throwIfAborted();
     const converter = new WorkerBrowserConverter({
       sofficeJs: new URL("soffice.js", base).href,
       sofficeWasm: wasmUrl,
@@ -100,11 +103,17 @@ export class BentoOfficeLoader {
     if (!["doc", "docx", "xls", "xlsx", "ppt", "pptx"].includes(extension)) throw new Error("unsupported-office-format");
     const bytes = new Uint8Array(await file.arrayBuffer());
     this.controller.signal.throwIfAborted();
+    if (extension === "xls" && hasOleCompoundSignatureBytes(bytes) && !validateOleSpreadsheetIntegrity(bytes)) {
+      throw new BentoConvertError("convert-failed", true);
+    }
     let converted: Uint8Array;
     try {
-      if (hasOleCompoundSignatureBytes(bytes) && bytes.length < 512) throw new Error("convert-failed");
       const spreadsheetMl = extension === "xls" && hasSpreadsheetMlSignature(bytes);
       const inputBytes = spreadsheetMl ? await normalizeSpreadsheetMl(bytes) : bytes;
+      if (spreadsheetMl && outputFormat === "xlsx") {
+        this.verifyOutput(inputBytes, "xlsx");
+        return inputBytes;
+      }
       const inputFormat = (spreadsheetMl ? "xlsx" : extension) as InputFormat;
       const inputName = spreadsheetMl ? file.name.replace(/\.[^.]+$/, ".xlsx") : file.name;
       const result = await this.converter!.convert(inputBytes, { outputFormat, inputFormat }, inputName);
@@ -135,6 +144,7 @@ export class BentoOfficeLoader {
     if (this.controller.signal.aborted || isAbortError(reason)) {
       return reason instanceof Error ? reason : new DOMException("Cancelled", "AbortError");
     }
+    if (reason instanceof BentoConvertError) return reason;
     const message = conversionFailureMessage(reason);
     if (message === "office-operation-timeout") return new BentoConvertError(message, false, { cause: reason });
     const alive = Boolean(this.converter?.isReady()) && await this.waitForCleanup(10_000);
@@ -245,15 +255,87 @@ function conversionFailureMessage(reason: unknown): string {
   return "convert-failed";
 }
 
-async function normalizeSpreadsheetMl(bytes: Uint8Array): Promise<Uint8Array> {
-  const { readSpreadsheetMlWorkbook } = await import("../excel-merger/excelWorkerHelpers.ts");
-  const workbook = readSpreadsheetMlWorkbook(bytes);
-  applySpreadsheetMlStyles(workbook, new TextDecoder("utf-8").decode(bytes));
-  return new Uint8Array(await workbook.xlsx.writeBuffer());
+type XmlDomParserLike = {
+  parseFromString(source: string, mimeType: "application/xml"): Document;
+};
+
+async function resolveXmlDomParser(): Promise<XmlDomParserLike> {
+  if (typeof globalThis.DOMParser !== "undefined") {
+    return new globalThis.DOMParser();
+  }
+  const { DOMParser: NodeDomParser } = await import("@xmldom/xmldom");
+  return new NodeDomParser() as unknown as XmlDomParserLike;
 }
 
-function applySpreadsheetMlStyles(workbook: { worksheets: any[]; getWorksheet(name?: string): any }, xml: string) {
-  const document = new DOMParser().parseFromString(xml, "application/xml");
+const SPREADSHEET_ML_NAMED_FORMATS: Record<string, string | null> = {
+  general: null,
+  "general number": "0.############",
+  "general date": "m/d/yyyy h:mm",
+  "long date": "dddd, mmmm dd, yyyy",
+  "medium date": "dd-mmm-yy",
+  "short date": "m/d/yyyy",
+  "long time": "h:mm:ss AM/PM",
+  "medium time": "h:mm AM/PM",
+  "short time": "hh:mm",
+  currency: "$#,##0.00;($#,##0.00)",
+  "euro currency": "[$€-2] #,##0.00;([$€-2] #,##0.00)",
+  fixed: "0.00",
+  standard: "#,##0.00",
+  percent: "0.00%",
+  scientific: "0.00E+00",
+  "yes/no": "\"Yes\";\"Yes\";\"No\"",
+  "true/false": "\"True\";\"True\";\"False\"",
+  "on/off": "\"On\";\"On\";\"Off\"",
+};
+
+function resolveSpreadsheetMlNumberFormat(format: string | undefined): string | null | undefined {
+  if (!format) return undefined;
+  const key = format.trim().toLowerCase();
+  if (!key) return undefined;
+  if (Object.prototype.hasOwnProperty.call(SPREADSHEET_ML_NAMED_FORMATS, key)) {
+    return SPREADSHEET_ML_NAMED_FORMATS[key];
+  }
+  return format;
+}
+
+export async function normalizeSpreadsheetMl(bytes: Uint8Array): Promise<Uint8Array> {
+  const [{ readSpreadsheetMlWorkbook }, { default: JSZip }, domParser] = await Promise.all([
+    import("../excel-merger/excelWorkerHelpers.ts"),
+    import("jszip"),
+    resolveXmlDomParser(),
+  ]);
+  const workbook = readSpreadsheetMlWorkbook(bytes);
+  applySpreadsheetMlStyles(workbook, new TextDecoder("utf-8").decode(bytes), domParser);
+  const rawXlsx = new Uint8Array(await workbook.xlsx.writeBuffer());
+  const archive = await JSZip.loadAsync(rawXlsx);
+  const stylesFile = archive.file("xl/styles.xml");
+  if (stylesFile) {
+    // ExcelJS writes default font 0 with `<color theme="1"/>` while emitting `xl/theme/theme1.xml`
+    // in `<a:dk1>, <a:lt1>` order where index 1 resolves to `FFFFFF` in LibreOffice Calc and theme bakers.
+    const stylesXml = await stylesFile.async("string");
+    const normalizedStylesXml = stylesXml.replace(
+      /<color\b(?=[^>]*\btheme=(?:"1"|'1'))[^>]*\/>/gi,
+      '<color rgb="FF000000"/>',
+    );
+    if (normalizedStylesXml !== stylesXml) {
+      archive.file("xl/styles.xml", normalizedStylesXml);
+      return await archive.generateAsync({ type: "uint8array" });
+    }
+  }
+  return rawXlsx;
+}
+
+function applySpreadsheetMlStyles(
+  workbook: { worksheets: any[]; getWorksheet(name?: string): any },
+  xml: string,
+  domParser: XmlDomParserLike,
+) {
+  let document: Document;
+  try {
+    document = domParser.parseFromString(xml, "application/xml");
+  } catch {
+    return;
+  }
   if (document.getElementsByTagName("parsererror").length) return;
   const styleElements = new Map<string, Element>();
   for (const element of elementsByLocalName(document, "Style")) {
@@ -291,11 +373,20 @@ function applySpreadsheetMlStyles(workbook: { worksheets: any[]; getWorksheet(na
           break;
         }
         case "NumberFormat": {
-          const format = attribute(child, "Format");
-          if (format && format !== "General") style.numFmt = format;
+          const mapped = resolveSpreadsheetMlNumberFormat(attribute(child, "Format"));
+          if (mapped === null) {
+            delete style.numFmt;
+            style.clearNumFmt = true;
+          } else if (mapped !== undefined) {
+            style.numFmt = mapped;
+            delete style.clearNumFmt;
+          }
           break;
         }
       }
+    }
+    if (style.font && !style.font.color) {
+      style.font = { ...style.font, color: { argb: "FF000000" } };
     }
     cache.set(id, style);
     return style;
@@ -328,23 +419,24 @@ function applySpreadsheetMlStyles(workbook: { worksheets: any[]; getWorksheet(na
         if (style.alignment) target.alignment = style.alignment;
         if (style.borders) target.border = style.borders;
         if (style.numFmt) target.numFmt = style.numFmt;
+        else if (style.clearNumFmt && target.style) delete target.style.numFmt;
       }
     }
   }
 }
 
 function elementsByLocalName(root: Document | Element, name: string): Element[] {
-  return [...root.getElementsByTagName("*")].filter((element) => element.localName === name);
+  return Array.from(root.getElementsByTagName("*")).filter((element) => element.localName === name);
 }
 
 function childrenByLocalName(element: Element): Element[] {
-  return [...element.childNodes].filter((node): node is Element => node.nodeType === 1);
+  return Array.from(element.childNodes).filter((node): node is Element => node.nodeType === 1);
 }
 
 function attribute(element: Element, name: string): string | undefined {
   const direct = element.getAttribute(`ss:${name}`) ?? element.getAttribute(name);
   if (direct !== null) return direct;
-  for (const item of [...element.attributes]) if (item.localName === name) return item.value;
+  for (const item of Array.from(element.attributes)) if (item.localName === name) return item.value;
   return undefined;
 }
 
@@ -367,15 +459,22 @@ function parseSpreadsheetMlFont(element: Element): Record<string, unknown> {
   if (["1", "true", "on"].includes((attribute(element, "StrikeThrough") ?? "").toLowerCase())) font.strike = true;
   const underline = (attribute(element, "Underline") ?? "").toLowerCase();
   if (underline && underline !== "none") font.underline = underline === "double" ? "double" : "single";
-  const color = parseSpreadsheetMlColor(attribute(element, "Color"));
+  const rawColor = attribute(element, "Color");
+  const color = rawColor?.trim().toLowerCase() === "automatic"
+    ? "FF000000"
+    : parseSpreadsheetMlColor(rawColor);
   if (color) font.color = { argb: color };
   return font;
 }
 
 function parseSpreadsheetMlFill(element: Element): Record<string, unknown> | undefined {
-  const color = parseSpreadsheetMlColor(attribute(element, "Color"));
-  const rawPattern = (attribute(element, "Pattern") ?? "Solid").toLowerCase();
-  if (!color && (!rawPattern || rawPattern === "none")) return undefined;
+  const rawColor = attribute(element, "Color");
+  const rawPatternAttr = attribute(element, "Pattern");
+  if (!rawColor && !rawPatternAttr) return undefined;
+  const color = parseSpreadsheetMlColor(rawColor);
+  const rawPattern = (rawPatternAttr ?? "Solid").toLowerCase();
+  if (!rawPattern || rawPattern === "none") return undefined;
+  if (!color && rawPattern === "solid") return undefined;
   const patterns: Record<string, string> = {
     solid: "solid",
     none: "none",
@@ -432,4 +531,278 @@ function parseSpreadsheetMlBorders(element: Element): Record<string, unknown> {
     borders[side] = entry;
   }
   return borders;
+}
+
+const OLE_CFB_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] as const;
+const CFB_MAX_REG_SECT = 0xfffffffa;
+const CFB_END_OF_CHAIN = 0xfffffffe;
+const CFB_FREE_SECT = 0xffffffff;
+
+function isBiffBofRecord(recordId: number): boolean {
+  return recordId === 0x0809 || recordId === 0x0409 || recordId === 0x0209 || recordId === 0x0009;
+}
+
+/** Verify MS-CFB sector chains and BIFF Workbook/Book substream boundaries before invoking LibreOffice WASM. */
+export function validateOleSpreadsheetIntegrity(bytes: Uint8Array): boolean {
+  if (bytes.length < 512) return false;
+  for (let index = 0; index < OLE_CFB_SIGNATURE.length; index += 1) {
+    if (bytes[index] !== OLE_CFB_SIGNATURE[index]) return false;
+  }
+
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const sectorShift = view.getUint16(0x1e, true);
+  if (sectorShift !== 9 && sectorShift !== 12) return false;
+  const miniSectorShift = view.getUint16(0x20, true);
+  if (miniSectorShift !== 6) return false;
+
+  const sectorSize = 1 << sectorShift;
+  const miniSectorSize = 1 << miniSectorShift;
+  const headerSize = sectorSize;
+  if (bytes.length - headerSize < sectorSize) return false;
+
+  const totalFullSectors = Math.floor((bytes.length - headerSize) / sectorSize);
+  const isValidPhysicalSector = (secId: number): boolean => (
+    secId >= 0
+    && secId <= CFB_MAX_REG_SECT
+    && secId < totalFullSectors
+    && headerSize + (secId + 1) * sectorSize <= bytes.length
+  );
+
+  const numFatSectors = view.getUint32(0x2c, true);
+  const firstDirSecId = view.getUint32(0x30, true);
+  const miniStreamCutoffSize = view.getUint32(0x38, true);
+  const firstMiniFatSecId = view.getUint32(0x3c, true);
+  const numMiniFatSectors = view.getUint32(0x40, true);
+  const firstDifatSecId = view.getUint32(0x44, true);
+  const numDifatSectors = view.getUint32(0x48, true);
+
+  if (numFatSectors === 0 || numFatSectors > totalFullSectors || miniStreamCutoffSize === 0) return false;
+  if (!isValidPhysicalSector(firstDirSecId)) return false;
+
+  const fatSectorIds: number[] = [];
+  for (let index = 0; index < 109; index += 1) {
+    const secId = view.getUint32(0x4c + index * 4, true);
+    if (secId === CFB_FREE_SECT || secId === CFB_END_OF_CHAIN) continue;
+    if (!isValidPhysicalSector(secId)) return false;
+    fatSectorIds.push(secId);
+  }
+
+  if (numDifatSectors > 0 || (firstDifatSecId !== CFB_END_OF_CHAIN && firstDifatSecId !== CFB_FREE_SECT)) {
+    let difatSec = firstDifatSecId;
+    const visitedDifat = new Set<number>();
+    const pointersPerDifatSector = (sectorSize >>> 2) - 1;
+    while (difatSec !== CFB_END_OF_CHAIN && difatSec !== CFB_FREE_SECT) {
+      if (!isValidPhysicalSector(difatSec) || visitedDifat.has(difatSec)) return false;
+      visitedDifat.add(difatSec);
+      const sectorOffset = headerSize + difatSec * sectorSize;
+      for (let slot = 0; slot < pointersPerDifatSector; slot += 1) {
+        const secId = view.getUint32(sectorOffset + slot * 4, true);
+        if (secId === CFB_FREE_SECT || secId === CFB_END_OF_CHAIN) continue;
+        if (!isValidPhysicalSector(secId)) return false;
+        fatSectorIds.push(secId);
+      }
+      difatSec = view.getUint32(sectorOffset + sectorSize - 4, true);
+    }
+    if (numDifatSectors > 0 && visitedDifat.size !== numDifatSectors) return false;
+  }
+
+  if (fatSectorIds.length !== numFatSectors) return false;
+
+  const entriesPerSector = sectorSize >>> 2;
+  const fat = new Uint32Array(fatSectorIds.length * entriesPerSector);
+  for (let index = 0; index < fatSectorIds.length; index += 1) {
+    const sectorOffset = headerSize + fatSectorIds[index] * sectorSize;
+    const baseIndex = index * entriesPerSector;
+    for (let slot = 0; slot < entriesPerSector; slot += 1) {
+      fat[baseIndex + slot] = view.getUint32(sectorOffset + slot * 4, true);
+    }
+  }
+
+  for (let secId = 0; secId < fat.length; secId += 1) {
+    const next = fat[secId];
+    if (next === CFB_FREE_SECT) continue;
+    if (!isValidPhysicalSector(secId)) return false;
+    if (next <= CFB_MAX_REG_SECT && !isValidPhysicalSector(next)) return false;
+  }
+
+  const readFatChain = (startSecId: number): number[] | null => {
+    if (startSecId === CFB_END_OF_CHAIN) return [];
+    const chain: number[] = [];
+    const visited = new Set<number>();
+    let current = startSecId;
+    while (current !== CFB_END_OF_CHAIN) {
+      if (!isValidPhysicalSector(current) || current >= fat.length || visited.has(current)) return null;
+      visited.add(current);
+      chain.push(current);
+      current = fat[current];
+    }
+    return chain;
+  };
+
+  const dirChain = readFatChain(firstDirSecId);
+  if (!dirChain || dirChain.length === 0) return false;
+
+  let rootEntry: { startSecId: number; streamSize: number } | undefined;
+  let workbookEntry: { startSecId: number; streamSize: number } | undefined;
+  let bookFallbackEntry: { startSecId: number; streamSize: number } | undefined;
+  const dirEntriesPerSector = sectorSize >>> 7;
+
+  for (const dirSecId of dirChain) {
+    const sectorOffset = headerSize + dirSecId * sectorSize;
+    for (let slot = 0; slot < dirEntriesPerSector; slot += 1) {
+      const entryOffset = sectorOffset + slot * 128;
+      const objectType = bytes[entryOffset + 0x42];
+      if (objectType === 0) continue;
+      const nameByteLength = view.getUint16(entryOffset + 0x40, true);
+      if (nameByteLength < 2 || nameByteLength > 64 || (nameByteLength & 1) !== 0) return false;
+      const startSecId = view.getUint32(entryOffset + 0x74, true);
+      // MS-CFB v3 ignores the upper 32 bits of qwSize because legacy writers may leave them uninitialized.
+      const streamSize = sectorShift === 9
+        ? view.getUint32(entryOffset + 0x78, true)
+        : view.getUint32(entryOffset + 0x7c, true) * 0x100000000 + view.getUint32(entryOffset + 0x78, true);
+      if (!Number.isSafeInteger(streamSize) || streamSize < 0) return false;
+
+      if (objectType === 5 && !rootEntry) {
+        rootEntry = { startSecId, streamSize };
+        continue;
+      }
+      if (objectType !== 2) continue;
+
+      let name = "";
+      for (let pos = 0; pos + 2 < nameByteLength; pos += 2) {
+        const code = view.getUint16(entryOffset + pos, true);
+        if (code === 0) break;
+        name += String.fromCharCode(code);
+      }
+      const lower = name.toLowerCase();
+      if (lower === "workbook" && !workbookEntry) {
+        workbookEntry = { startSecId, streamSize };
+      } else if (lower === "book" && !bookFallbackEntry) {
+        bookFallbackEntry = { startSecId, streamSize };
+      }
+    }
+  }
+
+  const targetEntry = workbookEntry ?? bookFallbackEntry;
+  if (!targetEntry || targetEntry.streamSize < 8) return false;
+
+  const streamSize = targetEntry.streamSize;
+  const biffStream = new Uint8Array(streamSize);
+
+  if (streamSize >= miniStreamCutoffSize) {
+    const chain = readFatChain(targetEntry.startSecId);
+    if (!chain || chain.length * sectorSize < streamSize) return false;
+    let written = 0;
+    for (const secId of chain) {
+      if (written >= streamSize) break;
+      const chunkLength = Math.min(sectorSize, streamSize - written);
+      const sourceStart = headerSize + secId * sectorSize;
+      biffStream.set(bytes.subarray(sourceStart, sourceStart + chunkLength), written);
+      written += chunkLength;
+    }
+    if (written < streamSize) return false;
+  } else {
+    if (!rootEntry || rootEntry.streamSize < streamSize) return false;
+    const rootChain = readFatChain(rootEntry.startSecId);
+    if (!rootChain || rootChain.length * sectorSize < rootEntry.streamSize) return false;
+
+    const miniStream = new Uint8Array(rootEntry.streamSize);
+    let rootWritten = 0;
+    for (const secId of rootChain) {
+      if (rootWritten >= rootEntry.streamSize) break;
+      const chunkLength = Math.min(sectorSize, rootEntry.streamSize - rootWritten);
+      const sourceStart = headerSize + secId * sectorSize;
+      miniStream.set(bytes.subarray(sourceStart, sourceStart + chunkLength), rootWritten);
+      rootWritten += chunkLength;
+    }
+    if (rootWritten < rootEntry.streamSize) return false;
+
+    if (firstMiniFatSecId === CFB_END_OF_CHAIN || firstMiniFatSecId === CFB_FREE_SECT) return false;
+    const miniFatChain = readFatChain(firstMiniFatSecId);
+    if (!miniFatChain || miniFatChain.length === 0) return false;
+    if (numMiniFatSectors > 0 && miniFatChain.length !== numMiniFatSectors) return false;
+
+    const miniFat = new Uint32Array(miniFatChain.length * entriesPerSector);
+    for (let index = 0; index < miniFatChain.length; index += 1) {
+      const sectorOffset = headerSize + miniFatChain[index] * sectorSize;
+      const baseIndex = index * entriesPerSector;
+      for (let slot = 0; slot < entriesPerSector; slot += 1) {
+        miniFat[baseIndex + slot] = view.getUint32(sectorOffset + slot * 4, true);
+      }
+    }
+
+    const miniChain: number[] = [];
+    const visitedMini = new Set<number>();
+    let currentMini = targetEntry.startSecId;
+    while (currentMini !== CFB_END_OF_CHAIN) {
+      if (
+        currentMini < 0
+        || currentMini > CFB_MAX_REG_SECT
+        || currentMini >= miniFat.length
+        || (currentMini + 1) * miniSectorSize > miniStream.length
+        || visitedMini.has(currentMini)
+      ) {
+        return false;
+      }
+      visitedMini.add(currentMini);
+      miniChain.push(currentMini);
+      currentMini = miniFat[currentMini];
+    }
+    if (miniChain.length * miniSectorSize < streamSize) return false;
+
+    let written = 0;
+    for (const miniSecId of miniChain) {
+      if (written >= streamSize) break;
+      const chunkLength = Math.min(miniSectorSize, streamSize - written);
+      const sourceStart = miniSecId * miniSectorSize;
+      biffStream.set(miniStream.subarray(sourceStart, sourceStart + chunkLength), written);
+      written += chunkLength;
+    }
+    if (written < streamSize) return false;
+  }
+
+  const streamView = new DataView(biffStream.buffer, biffStream.byteOffset, biffStream.byteLength);
+  const boundSheetOffsets: number[] = [];
+
+  const walkSubstream = (startOffset: number, collectBoundsheets: boolean): number => {
+    if (startOffset < 0 || startOffset + 4 > streamSize) return -1;
+    const firstRecordId = streamView.getUint16(startOffset, true);
+    const firstRecordLength = streamView.getUint16(startOffset + 2, true);
+    if (!isBiffBofRecord(firstRecordId) || startOffset + 4 + firstRecordLength > streamSize) return -1;
+
+    let offset = startOffset + 4 + firstRecordLength;
+    let depth = 1;
+    while (depth > 0) {
+      if (offset + 4 > streamSize) return -1;
+      const recordId = streamView.getUint16(offset, true);
+      const recordLength = streamView.getUint16(offset + 2, true);
+      if (offset + 4 + recordLength > streamSize) return -1;
+      if (isBiffBofRecord(recordId)) {
+        depth += 1;
+      } else if (recordId === 0x000a) {
+        depth -= 1;
+      } else if (collectBoundsheets && depth === 1 && recordId === 0x0085) {
+        if (recordLength < 6) return -1;
+        boundSheetOffsets.push(streamView.getUint32(offset + 4, true));
+      }
+      offset += 4 + recordLength;
+    }
+    return offset;
+  };
+
+  const globalsEnd = walkSubstream(0, true);
+  if (globalsEnd < 0) return false;
+
+  const globalsBofId = streamView.getUint16(0, true);
+  const globalsBofLen = streamView.getUint16(2, true);
+  if (globalsBofId === 0x0809 && globalsBofLen >= 4 && streamView.getUint16(6, true) === 0x0005 && boundSheetOffsets.length === 0) {
+    return false;
+  }
+
+  for (const sheetOffset of boundSheetOffsets) {
+    if (sheetOffset < globalsEnd || sheetOffset >= streamSize) return false;
+    if (walkSubstream(sheetOffset, false) < 0) return false;
+  }
+
+  return true;
 }

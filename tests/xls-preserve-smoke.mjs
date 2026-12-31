@@ -199,7 +199,13 @@ try {
     await page.waitForFunction(() => location.search.includes("formula=1") && location.search.includes("format=1"));
     const formattedSpreadsheetMl = await mergeAndInspect(page);
     const formattedXmlSheet = formattedSpreadsheetMl.worksheets.find((sheet) => sheet.a1 === "SpreadsheetML <CDATA> & merged");
-    if (!formattedXmlSheet || formattedXmlSheet.fill !== "FFFFE699" || formattedXmlSheet.bold !== true) {
+    if (!formattedXmlSheet
+      || formattedXmlSheet.fill !== "FFFFE699"
+      || formattedXmlSheet.bold !== true
+      || formattedXmlSheet.a1Color === "FFFFFFFF"
+      || formattedXmlSheet.a1Color !== "FF000000"
+      || formattedXmlSheet.row3Colors.some((color) => color === "FFFFFFFF" || color !== "FF000000")
+      || JSON.stringify(formattedXmlSheet.row3Formats) !== JSON.stringify(["m/d/yyyy", "0.00%", "0.00", "#,##0.00"])) {
       throw new Error(`Converted SpreadsheetML formatting was not preserved: ${JSON.stringify(formattedSpreadsheetMl.worksheets)}`);
     }
     await page.click('[data-ui-part="toggle-switch"][aria-label="XLS 서식 보존"]');
@@ -388,6 +394,39 @@ try {
         formula: { a1: biffFormula.getCell("A1").value, a2: biffFormula.getCell("A2").value, a3: biffFormula.getCell("A3").formula, a1Fmt: biffFormula.getCell("A1").numFmt, a2Fmt: biffFormula.getCell("A2").numFmt, b1Fmt: biffFormula.getCell("B1").numFmt, a1Border: biffFormula.getCell("A1").border?.top?.style, b1Border: biffFormula.getCell("B1").border?.bottom?.style },
       })}`);
     }
+
+    const fullBiffBytes = await fs.readFile(sourceXls);
+    const truncatedPaths = [];
+    for (const [percent, ratio] of [[50, 0.5], [60, 0.6], [90, 0.9]]) {
+      const truncatedPath = path.join(temporaryDirectory, `truncated-${percent}.xls`);
+      await fs.writeFile(truncatedPath, fullBiffBytes.subarray(0, Math.floor(fullBiffBytes.length * ratio)));
+      truncatedPaths.push(truncatedPath);
+    }
+    await withRetentionDialogs(page, "beforeunload", () => page.reload({ waitUntil: "networkidle0" }));
+    await page.waitForSelector('input[type="file"]');
+    const truncatedBatchStart = Date.now();
+    await (await page.$('input[type="file"]')).uploadFile(biffStyleXls, ...truncatedPaths);
+    await page.waitForFunction(() => {
+      const cards = [...document.querySelectorAll("[data-testid=excel-file-item]")];
+      return cards.length === 4 && cards.every((card) => !card.querySelector("[data-testid=excel-file-status][data-state=checking]"));
+    }, { timeout: 30_000 });
+    const truncatedBatchElapsedMs = Date.now() - truncatedBatchStart;
+    const truncatedBatch = await page.evaluate(() => ({
+      banner: document.querySelector(":is(.error-banner,[data-testid=excel-merge-error])")?.textContent || "",
+      cards: [...document.querySelectorAll("[data-testid=excel-file-item]")].map((card) => ({
+        name: card.querySelector("[data-testid=excel-file-meta] strong")?.textContent || "",
+        state: card.querySelector("[data-testid=excel-file-status]")?.dataset.state || "",
+      })),
+    }));
+    const validCardInTruncatedBatch = truncatedBatch.cards.find((card) => card.name === path.basename(biffStyleXls));
+    const truncatedCards = truncatedBatch.cards.filter((card) => card.name.startsWith("truncated-"));
+    if (truncatedBatchElapsedMs >= 30_000
+      || truncatedBatch.banner
+      || validCardInTruncatedBatch?.state !== "ready"
+      || truncatedCards.length !== 3
+      || truncatedCards.some((card) => card.state !== "degradedLegacy" && card.state !== "error")) {
+      throw new Error(`Truncated XLS files were not isolated cleanly within 30s: ${JSON.stringify({ truncatedBatchElapsedMs, truncatedBatch })}`);
+    }
     await withRetentionDialogs(page, "beforeunload", () => page.goto(`${baseUrl}/ko/tools/excel-merger/`, { waitUntil: "networkidle0" }));
     await page.waitForFunction(() => location.pathname.endsWith("/tools/excel-merger/"));
     if (pageErrors.length) throw new Error(`XLS preservation browser errors:\n${pageErrors.join("\n")}`);
@@ -465,9 +504,12 @@ async function mergeAndInspect(page) {
     worksheets: merged.worksheets.map((worksheet) => ({
       name: worksheet.name,
       a1: worksheet.getCell("A1").value,
+      a1Color: worksheet.getCell("A1").font?.color?.argb,
       formula: worksheet.getCell("A3").formula,
       bold: worksheet.getCell("A1").font?.bold,
       fill: worksheet.getCell("A1").fill?.fgColor?.argb,
+      row3Colors: ["A3", "B3", "C3", "D3"].map((address) => worksheet.getCell(address).font?.color?.argb),
+      row3Formats: ["A3", "B3", "C3", "D3"].map((address) => worksheet.getCell(address).numFmt),
     })),
   };
 }
@@ -549,11 +591,21 @@ async function createSpreadsheetMl(filePath) {
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
  <Styles>
   <Style ss:ID="Header"><Font ss:Bold="1"/><Interior ss:Color="#FFE699" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="ShortDate"><NumberFormat ss:Format="Short Date"/></Style>
+  <Style ss:ID="PercentFmt"><NumberFormat ss:Format="Percent"/></Style>
+  <Style ss:ID="FixedFmt"><NumberFormat ss:Format="Fixed"/></Style>
+  <Style ss:ID="StandardFmt"><NumberFormat ss:Format="Standard"/></Style>
  </Styles>
  <Worksheet ss:Name="XML 혼합 시트">
   <Table>
    <Row><Cell ss:StyleID="Header"><Data ss:Type="String"><![CDATA[SpreadsheetML <CDATA> & merged]]></Data></Cell></Row>
    <Row><Cell><Data ss:Type="Number">858</Data></Cell></Row>
+   <Row>
+    <Cell ss:StyleID="ShortDate"><Data ss:Type="DateTime">2026-03-15T00:00:00.000</Data></Cell>
+    <Cell ss:StyleID="PercentFmt"><Data ss:Type="Number">0.25</Data></Cell>
+    <Cell ss:StyleID="FixedFmt"><Data ss:Type="Number">12.3</Data></Cell>
+    <Cell ss:StyleID="StandardFmt"><Data ss:Type="Number">1234.5</Data></Cell>
+   </Row>
   </Table>
  </Worksheet>
 </Workbook>

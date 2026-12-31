@@ -1303,7 +1303,7 @@
       "formattingLabel": "Preserve XLS formatting",
       "formattingOff": "Off (default): omit visual formatting from XLS input.",
       "formattingOn": "On: prioritize common XLS cell styles and row and column layout.",
-      "reloadNotice": "Turning on the first XLS preservation option or turning both off reloads the page and clears selected files. Switching between one and both options does not reload. The first actual XLS selection needs about 250 MB of additional files.",
+      "reloadNotice": "Turning on the first XLS preservation option or turning both off reloads the page and clears selected files. Switching between one and both options does not reload. The first actual XLS selection needs about 77 MB of additional files.",
       "switchConfirm": "This change reloads the page and clears the selected files. Switch and choose the files again?",
       "cancel": "Cancel XLS preparation",
       "status": {

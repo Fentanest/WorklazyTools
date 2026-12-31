@@ -392,11 +392,13 @@ export function ExcelMergerPage() {
           if (controller.signal.aborted || (typeof reason === "object" && reason !== null && (reason as { name?: unknown }).name === "AbortError")) throw reason;
           const code = reason instanceof Error ? reason.message : "";
           const recoverableValue = typeof reason === "object" && reason !== null ? (reason as { recoverable?: unknown }).recoverable : undefined;
-          const degrade = recoverableValue !== false
-            && (recoverableValue === true || code === "convert-failed" || code === "office-convert-verification-failed")
+          const degrade = (
+            code === "office-operation-timeout"
+            || (recoverableValue !== false && (recoverableValue === true || code === "convert-failed" || code === "office-convert-verification-failed"))
+          )
             && code !== "isolation-required"
             && code !== "asset-download-failed"
-            && code !== "office-operation-timeout";
+            && code !== "cache-unavailable";
           if (!degrade) throw reason;
           degradedIds.add(entry.id);
         }

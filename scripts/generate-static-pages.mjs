@@ -212,6 +212,9 @@ for (const language of languages) {
   }
 }
 await fs.writeFile(path.join(unprefixedExcelPreserveDirectory, "coi-serviceworker.js"), officeCoiSourceText);
+const vendorCoiTarget = path.join(outputDirectory, "vendor", "coi-serviceworker.js");
+await fs.mkdir(path.dirname(vendorCoiTarget), { recursive: true });
+await fs.writeFile(vendorCoiTarget, officeCoiSourceText);
 
 await fs.writeFile(path.join(outputDirectory, "sitemap.xml"), createSitemap(generated));
 await fs.writeFile(path.join(outputDirectory, "robots.txt"), `User-agent: *\nAllow: /\n\n# RSS feeds (register these in Naver SearchAdvisor):\n# ${new URL("ko/rss.xml", siteUrl).href}\n# ${new URL("en/rss.xml", siteUrl).href}\n\nSitemap: ${new URL("sitemap.xml", siteUrl).href}\n`);
