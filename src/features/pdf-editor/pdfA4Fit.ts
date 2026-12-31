@@ -651,6 +651,12 @@ function hasNonEmptyTextOrChoiceValue(document: PDFDocument, dictionary: PDFDict
   return false;
 }
 
+function widgetHasFlattenableNormalAppearance(document: PDFDocument, widget: PDFDict): boolean {
+  const appearance = selectedNormalAppearance(document, widget);
+  if (!appearance) return false;
+  return appearanceTransform(document, widget, appearance.stream) !== undefined;
+}
+
 function widgetHasRenderedTextAppearance(document: PDFDocument, widget: PDFDict): boolean {
   const appearance = selectedNormalAppearance(document, widget);
   if (!appearance) return false;
@@ -778,7 +784,9 @@ async function bakePageAppearancesInternal(
         (widget) => hasNonEmptyTextOrChoiceValue(document, widget) && !widgetHasRenderedTextAppearance(document, widget),
       );
       const missingVisibleAppearance = pageVisibleWidgets.some(
-        (widget) => !widgetHasNormalAppearanceForState(document, widget),
+        (widget) => (field instanceof PDFButton
+          ? !widgetHasFlattenableNormalAppearance(document, widget)
+          : !widgetHasNormalAppearanceForState(document, widget)),
       );
       if (
         !state.needAppearances
@@ -815,6 +823,12 @@ async function bakePageAppearancesInternal(
           ...(choiceResolution?.resolvedSelected ?? []),
         ];
       } else if (field instanceof PDFButton) {
+        if (
+          !state.dirtyFieldNames.has(field.getName())
+          && pageVisibleWidgets.every((widget) => widgetHasFlattenableNormalAppearance(document, widget))
+        ) {
+          continue;
+        }
         textsToRender = collectWidgetButtonCaptions(document, pageVisibleWidgets);
       } else {
         textsToRender = collectWidgetButtonCaptions(document, pageVisibleWidgets);

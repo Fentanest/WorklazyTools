@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { PNG } from "pngjs";
 import {
   PDFArray,
   PDFBool,
@@ -991,4 +992,110 @@ test("A4 fitting resolves /Ch /Opt [exportValue, displayName] and /I selections 
   assert.match(optionListText, /을제1호증/);
   assert.doesNotMatch(optionListText, /\b01\b/);
   assert.doesNotMatch(optionListText, /\b02\b/);
+});
+
+test("A4 fitting preserves captionless image PDFButton /AP /N Form XObjects under NeedAppearances", async () => {
+  const draft = await PDFDocument.create({ updateMetadata: false });
+  const page = draft.addPage([612, 792]);
+  const form = draft.getForm();
+
+  const png = new PNG({ width: 8, height: 6 });
+  for (let index = 0; index < png.data.length; index += 4) {
+    png.data[index] = 18;
+    png.data[index + 1] = 104;
+    png.data[index + 2] = 214;
+    png.data[index + 3] = 255;
+  }
+  const embeddedPhoto = await draft.embedPng(PNG.sync.write(png));
+
+  const photoButton = form.createButton("applicant.photo");
+  photoButton.addToPage("", page, { x: 420, y: 620, width: 120, height: 140, borderWidth: 0 });
+  photoButton.setImage(embeddedPhoto);
+
+  const submitButton = form.createButton("applicant.submit");
+  submitButton.addToPage("", page, { x: 48, y: 620, width: 100, height: 32, borderWidth: 0 });
+  const submitWidget = submitButton.acroField.getWidgets()[0].dict;
+  submitWidget.lookup(PDFName.of("MK"), PDFDict).set(PDFName.of("CA"), PDFHexString.fromText("제출"));
+  submitWidget.delete(PDFName.of("AP"));
+
+  form.acroForm.dict.set(PDFName.of("NeedAppearances"), PDFBool.True);
+
+  const source = await PDFDocument.load(
+    await draft.save({ updateFieldAppearances: false }),
+    { updateMetadata: false },
+  );
+  const output = await PDFDocument.create({ updateMetadata: false });
+  await copyOrFitPage(
+    output,
+    source,
+    { sourceId: "photo-button", pageIndex: 0, rotation: 0 },
+    { enabled: true },
+  );
+
+  const outputBytes = await output.save();
+  const loaded = await PDFDocument.load(outputBytes, { updateMetadata: false });
+  approx(loaded.getPage(0).getWidth(), A4_PORTRAIT_WIDTH);
+  approx(loaded.getPage(0).getHeight(), A4_PORTRAIT_HEIGHT);
+  assert.equal(loaded.getPage(0).node.lookupMaybe(PDFName.of("Annots"), PDFArray)?.size() ?? 0, 0);
+
+  const escapePdfName = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hasDoInvocation = (streamContent: string, xObjectName: PDFName) =>
+    new RegExp(`${escapePdfName(xObjectName.toString())}\\s+Do\\b`).test(streamContent);
+
+  let matchedFlattenedImageButtons = 0;
+  const topContent = decodedContent(loaded, 0);
+  const topXObjects = loaded.getPage(0).node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+  assert.ok(topXObjects);
+
+  for (const [pageFormName, pageFormRef] of topXObjects.entries()) {
+    if (!hasDoInvocation(topContent, pageFormName)) continue;
+    const pageForm = loaded.context.lookup(pageFormRef);
+    if (!(pageForm instanceof PDFRawStream) || pageForm.dict.get(PDFName.of("Subtype")) !== PDFName.of("Form")) {
+      continue;
+    }
+    const pageFormContent = Buffer.from(decodePDFRawStream(pageForm).decode()).toString("latin1");
+    const pageFormResources = loaded.context.lookup(pageForm.dict.get(PDFName.of("Resources")));
+    if (!(pageFormResources instanceof PDFDict)) continue;
+    const annotXObjects = pageFormResources.lookupMaybe(PDFName.of("XObject"), PDFDict);
+    if (!annotXObjects) continue;
+
+    for (const [annotFormName, annotFormRef] of annotXObjects.entries()) {
+      if (!hasDoInvocation(pageFormContent, annotFormName)) continue;
+      const annotForm = loaded.context.lookup(annotFormRef);
+      if (!(annotForm instanceof PDFRawStream) || annotForm.dict.get(PDFName.of("Subtype")) !== PDFName.of("Form")) {
+        continue;
+      }
+      const annotFormContent = Buffer.from(decodePDFRawStream(annotForm).decode()).toString("latin1");
+      const annotFormResources = loaded.context.lookup(annotForm.dict.get(PDFName.of("Resources")));
+      if (!(annotFormResources instanceof PDFDict)) continue;
+      const childXObjects = annotFormResources.lookupMaybe(PDFName.of("XObject"), PDFDict);
+      if (!childXObjects) continue;
+
+      for (const [imageName, imageRef] of childXObjects.entries()) {
+        if (!hasDoInvocation(annotFormContent, imageName)) continue;
+        const imageObj = loaded.context.lookup(imageRef);
+        if (!(imageObj instanceof PDFRawStream) || imageObj.dict.get(PDFName.of("Subtype")) !== PDFName.of("Image")) {
+          continue;
+        }
+        const width = imageObj.dict.lookup(PDFName.of("Width"), PDFNumber).asNumber();
+        const height = imageObj.dict.lookup(PDFName.of("Height"), PDFNumber).asNumber();
+        if (width === 8 && height === 6) {
+          matchedFlattenedImageButtons += 1;
+          assert.doesNotMatch(annotFormContent, /0\.75\s+0\.75\s+0\.75\s+rg/);
+          const decodedPixels = decodePDFRawStream(imageObj).decode();
+          assert.equal(decodedPixels.length, 8 * 6 * 3);
+          assert.deepEqual([...decodedPixels.slice(0, 3)], [18, 104, 214]);
+        }
+      }
+    }
+  }
+
+  assert.equal(
+    matchedFlattenedImageButtons,
+    1,
+    "flattened page must retain the button's original /AP /N Form XObject with its embedded PNG Image XObject and Do operator",
+  );
+
+  const [renderedText] = await extractPdfJsTexts(outputBytes);
+  assert.match(renderedText, /제출/);
 });
