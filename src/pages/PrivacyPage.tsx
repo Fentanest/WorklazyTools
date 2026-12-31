@@ -4,8 +4,7 @@ import { clearAllWorkDeskData } from "../app/workDeskStore";
 import { FileLock2, Globe2, ShieldCheck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { clearRecipes } from "../features/excel-cleaner/recipeStore";
-import { clearOfficeFontCache } from "../features/office-editor/officeTrack1Bridge";
-import { clearPhotoCraftBrowserStorage, type PhotoCraftStorageClearStatus } from "../features/photo-editor/photocraftBridge";
+import { clearAdvancedEditorBrowserStorage, type AdvancedEditorStorageClearStatus } from "../app/advancedEditorStorage";
 import { Button } from "../components/ui/button";
 import { useTranslation } from "react-i18next";
 
@@ -23,8 +22,7 @@ export function PrivacyPage() {
   const { t } = useTranslation("pages");
   const [clearStatus, setClearStatus] = useState<"ok" | "storage">();
   const [workDeskStatus, setWorkDeskStatus] = useState<"ok" | "storage">();
-  const [photoEditorStatus, setPhotoEditorStatus] = useState<PhotoCraftStorageClearStatus>();
-  const [officeFontCacheStatus, setOfficeFontCacheStatus] = useState<"ok" | "error">();
+  const [advancedEditorStatus, setAdvancedEditorStatus] = useState<AdvancedEditorStorageClearStatus>();
   const personal = usePersonalization();
   const sections = t("privacy.sections", { returnObjects: true }) as PolicySection[];
   return (
@@ -61,33 +59,20 @@ export function PrivacyPage() {
           </Button>
           {workDeskStatus && <p role="status">{t(`privacy.workDesk.${workDeskStatus}`)}</p>}
         </section>
-        <section data-testid="privacy-photocraft-storage">
+        <section data-testid="privacy-photocraft-storage" data-advanced-editors-storage="true">
           <h2>{t("privacy.photoEditorStorage.title")}</h2>
           <p>{t("privacy.photoEditorStorage.description")}</p>
           <Button
             type="button"
             variant="outline"
+            data-testid="privacy-advanced-editors-clear"
             onClick={() => {
-              void clearPhotoCraftBrowserStorage().then(({ status }) => setPhotoEditorStatus(status));
+              void clearAdvancedEditorBrowserStorage().then(({ status }) => setAdvancedEditorStatus(status));
             }}
           >
             {t("privacy.photoEditorStorage.clear")}
           </Button>
-          {photoEditorStatus && <p role="status">{t(`privacy.photoEditorStorage.${photoEditorStatus}`)}</p>}
-        </section>
-        <section data-testid="privacy-office-font-cache">
-          <h2>{t("privacy.officeFontCache.title")}</h2>
-          <p>{t("privacy.officeFontCache.description")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              void clearOfficeFontCache().then(({ status }) => setOfficeFontCacheStatus(status));
-            }}
-          >
-            {t("privacy.officeFontCache.clear")}
-          </Button>
-          {officeFontCacheStatus && <p role="status">{t(`privacy.officeFontCache.${officeFontCacheStatus}`)}</p>}
+          {advancedEditorStatus && <p role="status">{t(`privacy.photoEditorStorage.${advancedEditorStatus}`)}</p>}
         </section>
         <section>
           <h2>{t("privacy.providerLinksTitle")}</h2>

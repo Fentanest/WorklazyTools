@@ -1,39 +1,68 @@
 # 브라우저 오피스 편집 자산 운영
 
-브라우저 오피스 편집기와 XLS 정밀 보존은 GitHub Pages의 정적 파일만 사용한다. `npm run build`의 사전 단계가 공식 ZetaOffice 배포본을 내려받아 크기와 SHA-256을 확인한 뒤 `public/vendor/zetaoffice/2026-10-07/`에 복사하고, `soffice.wasm`과 `soffice.data`를 각 16 MiB 이하 조각으로 분할한다. 이 디렉터리와 로컬 다운로드 캐시는 Git에 포함하지 않는다.
+브라우저 오피스 편집기는 외부 CDN이나 백엔드 없이 같은 출처(same-origin) 정적 파일만 사용하는 **투트랙(Track 1 빠른 편집 · Track 2 PC 고급 편집)** 구조로 운영한다. 빌드 사전 단계(`prebuild`)와 전용 벤더 스크립트가 각 자산의 크기와 SHA-256을 전수 검증하며, 생성되는 `public/vendor/**` 디렉터리와 `.cache/**` 로컬 다운로드 캐시는 Git에 추적하지 않는다.
 
-## 고정 스냅샷
+## Track 1 — 빠른 오피스 편집기 및 공용 한글 글꼴
 
-| 파일 | 바이트 | SHA-256 |
-| --- | ---: | --- |
-| `soffice.js` | 858,124 | `5143e5354f470b87f86ba272bcfef857bd13e6f07b59666e48a7ccb89643cd77` |
-| `soffice.wasm`(논리 전체, `soffice.wasm.parts.json` 10조각) | 161,667,499 | `9ebd9a487e849a24b9c69f843ebdb451709c27b7722c010e36846433474a5bd4` |
-| `soffice.data`(논리 전체, `soffice.data.parts.json` 6조각) | 99,520,604 | `3dab0a5448e599dccc1b1e69f4f86ea9eb30777c3f1ed7b9c386a5f4163e361c` |
-| `soffice.data.js.metadata` | 215,180 | `5d9d909d0b9b38443c0f19704032d0fc12d654f6c9c24c2c3b237739c4848ae3` |
+모바일과 데스크톱에서 즉시 열리는 빠른 오피스 편집기(DOCX · XLSX · CSV · PPTX)와 공용 한글 글꼴 스냅샷은 다음 세 경로로 구성한다.
 
-분할 매니페스트는 `schemaVersion: 1`, 원본 이름·MIME·전체 바이트·전체 SHA-256과 조각별 파일명·바이트·SHA-256을 담는다. 원본 `soffice.wasm`·`soffice.data` 단일 파일은 남기지 않는다.
+| 구분 | 배포 경로 | 구성 패키지 / 업스트림 | 라이선스 | 생성 · 검증 스크립트 및 매니페스트 |
+| --- | --- | --- | --- | --- |
+| 워드 빠른 편집 (`docx`) | `public/vendor/office-fast/1.0.0/docx/` | `@docx-editor.dev/core`, `@docx-editor.dev/react`, `@docx-editor.dev/i18n` `2.46.0` | `Apache-2.0` | `scripts/vendor-office-fast.mjs`, `scripts/validate-office-fast-vendor.mjs`, `scripts/office-fast-manifest.json` |
+| 시트 빠른 편집 (`sheet`) | `public/vendor/office-fast/1.0.0/sheet/` | `@ironcalc/workbook`, `@ironcalc/wasm-xlsx` `0.9.1` | `MIT OR Apache-2.0` | `scripts/vendor-office-fast.mjs`, `scripts/validate-office-fast-vendor.mjs`, `scripts/office-fast-manifest.json` |
+| 프레젠테이션 빠른 편집 (`pptist`) | `public/vendor/pptist/2.0.0/` | `PPTist v2.0.0` (`pipipi-pikachu/PPTist` 커밋 `34bc6cc4e485e10c986a09e1594daa784e25cd41` + 로컬 오버레이 `scripts/pptist-overlay`) | `AGPL-3.0` | `scripts/vendor-pptist.mjs`, `scripts/validate-pptist-vendor.mjs`, `scripts/pptist-manifest.json` |
+| 공용 한글 글꼴 (`NanumGothic`) | `public/vendor/fonts/nanumgothic/` | `NanumGothic-Regular.ttf` (`2,054,744` B, SHA-256 `76f45ef4a6bcff344c837c95a7dcc26e017e38b5846d5ae0cdcb5b86be2e2d31`), `NanumGothic-OFL.txt` (`4,534` B, SHA-256 `eeacf16032901d0ed0456876ec77b8f0fda6b3fecec7d972f8543eb602e6c30f`) | `SIL OFL 1.1` | `scripts/vendor-nanumgothic.mjs` |
 
-| 분할 매니페스트 | 조각 수 | 매니페스트 바이트 | SHA-256 | 조각 바이트 |
-| --- | ---: | ---: | --- | --- |
-| `soffice.wasm.parts.json` | 10 | 1,897 | `0c4c4d55338426af033ca5122120cf2ed056ef9b7ec1432c3c71dd8d481c74a7` | `soffice.wasm.9ebd9a48.part-00`~`08` 각 16,777,216, `part-09` 10,672,555 |
-| `soffice.data.parts.json` | 6 | 1,232 | `2d019e01e9dcd09beb5d3acac18c54dd4d4a669c50906d412165164800824067` | `soffice.data.3dab0a54.part-00`~`04` 각 16,777,216, `part-05` 15,634,524 |
+- `PPTist v2.0.0`은 격리된 iframe 웹 앱(`/vendor/pptist/2.0.0/`)으로만 동작하며 호스트 화면과 `postMessage` / `MessageChannel` 문서 바이트 메시지로만 통신한다. AGPL-3.0 제13조에 따른 완전한 대응 소스(고정 업스트림 커밋 + 오버레이 소스 `scripts/pptist-overlay` 및 빌드 스크립트 `scripts/vendor-pptist.mjs`)는 공개 저장소(<https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay>)에서 제공한다.
+- 워드 빠른 편집기는 로컬 `NanumGothic-Regular.ttf`만 브라우저 `Cache Storage`(`docx-editor-fonts`, 약 2 MB, 문서 원문 `0 byte`)에 캐시할 수 있으며, 시트·프레젠테이션 빠른 편집기는 영구 저장을 사용하지 않는다(`0 byte`).
 
-공식 무료 CDN은 `zetaoffice_latest` 주소만 제공한다. 따라서 배포 스크립트는 위 해시와 다른 응답을 조용히 채택하지 않고 빌드를 중단한다. Actions 캐시는 검증된 스냅샷을 재사용한다. 별도 보관한 동일 스냅샷을 사용할 때는 빌드 환경의 `ZETAOFFICE_ASSET_BASE_URL`을 해당 디렉터리 URL로 지정한다. URL은 네 논리 자산을 같은 경로에서 제공해야 한다.
+## Track 2 — PC 고급 오피스 편집기 (Craft 3종 고정 스냅샷)
 
-스냅샷을 갱신할 때는 다음 항목을 한 변경으로 처리한다.
+데스크톱(WebGPU 또는 WebGL2 지원 환경)의 레거시 포맷(`.doc`, `.odt`, `.rtf`, `.xls`, `.xlsb`, `.ods`, `.ppt`, `.potx`, `.ppsx`) 직접 열기와 `.docx`·`.xlsx`·`.csv`·`.pptx` 정밀 편집 전환은 고정 릴리스 ZIP을 검증·분할한 정적 WebAssembly 번들 3종을 사용한다(`.odp`는 미지원).
 
-1. 별도 브랜치에서 공식 배포 파일을 내려받고 브라우저 편집 열기·저장을 검증한다.
-2. `scripts/vendor-browser-runtimes.mjs`, `src/features/office-editor/officeAssets.ts`, `scripts/validate-static-output.mjs`의 버전·크기·해시를 함께 갱신한다.
-3. GitHub Actions 캐시 키와 개인정보처리방침의 스냅샷 설명, 라이선스·원본 소스 링크를 검토한다.
-4. 첫 다운로드 진행률, 취소 후 재시도, 캐시 재사용, 저장 파일 재열기를 Chrome과 Edge에서 확인한다.
+| 앱 / 버전 | 배포 경로 | 업스트림 릴리스 ZIP (바이트 / SHA-256) | 원본 `_bg.wasm` (바이트 / SHA-256) | 분할 청크 (`<= 16 MiB`) | 배포 트리 용량 |
+| --- | --- | --- | --- | ---: | ---: |
+| `WordCraft v0.22.0` | `public/vendor/wordcraft/0.22.0/` | `wordcraft-web-0.22.0.zip`<br>`45,911,168` B<br>`ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40` | `wordcraft-web-31334cfd0ac1d6f9_bg.wasm`<br>`133,267,928` B<br>`2381dfa2f2a84b7e628268dafd2cf244073d6d8a49c7799753731a1861fcf5f0` | `8`청크 (`part-00`~`07` + `.parts.json`) | `34`파일 · `127.55 MiB` |
+| `GridCraft v0.20.0` | `public/vendor/gridcraft/0.20.0/` | `gridcraft-web-0.20.0.zip`<br>`14,452,431` B<br>`0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e` | `gridcraft-web-1e8d4f6cb124dea7_bg.wasm`<br>`38,855,681` B<br>`251cd50d84806735db1844ce1ae24ace470121871a2b848578a8a2846d2d78e3` | `3`청크 (`part-00`~`02` + `.parts.json`) | `16`파일 · `37.34 MiB` |
+| `DeckCraft v0.21.0` | `public/vendor/deckcraft/0.21.0/` | `deckcraft-web-0.21.0.zip`<br>`26,288,979` B<br>`d23f0dc62b087b09fbed2c8cecd2428117efda5f81abfc7efac32fb8e168ef62` | `deckcraft-web-198cfe667568c801_bg.wasm`<br>`82,716,677` B<br>`0fd9a9dfe1d0b950f3aec80c06800896768d113cd2c24d61d12395e925cf938f` | `5`청크 (`part-00`~`04` + `.parts.json`) | `17`파일 · `79.14 MiB` |
+
+### `<= 16 MiB` 분할 계약 및 운영 절차
+
+1. **정본 매니페스트 (`scripts/craft-office-manifest.json`)**: 앱별 버전, 업스트림 ZIP URL·바이트·SHA-256, 논리 `_bg.wasm` 바이트·SHA-256·`partCount`, 그리고 배포 디렉터리 내 모든 파일(`archive` / `patched` / `chunked`)의 정확한 바이트와 SHA-256을 고정한다.
+2. **생성 및 패치 (`node scripts/vendor-craft-office.mjs`)**:
+   - 로컬 캐시(`.cache/craft-office/<app>/<version>/`) 또는 공식 릴리스 URL에서 ZIP을 읽어 바이트·SHA-256·CRC32·경로 안전성을 검증한다.
+   - `scripts/lib/chunk-asset.mjs`(`chunkFileToParts`, 최대 조각 크기 `16,777,216` 바이트 = `16 MiB`)로 단일 `_bg.wasm`을 분할해 `.part-XX`와 `.parts.json`을 생성하고 원본 단일 `.wasm`은 즉시 삭제한다(Cloudflare Pages 25 MiB 및 GitHub Pages 100 MB 제한 충족).
+   - `index.html`의 부트 모듈을 결정론적으로 패치해 `.parts.json` 기반 청크 스트리밍·진행률 보고, `crypto.subtle.digest("SHA-256")` 무결성 검증 후 `WebAssembly.compile` 부팅, 로컬 상대 경로(`../../fonts/nanumgothic/NanumGothic-Regular.ttf`) 한글 글꼴 자동 등록(`WordCraft`·`DeckCraft`) 및 로케일·호스트 `postMessage` 제어를 배선한다.
+   - 임시 스테이징 디렉터리에서 검증을 마친 뒤 원자적 `rename`으로 `public/vendor/<app>/<version>/`을 교체한다.
+3. **무결성 검증 (`node scripts/validate-craft-office-vendor.mjs`, 빌드 후 `--require-dist`)**:
+   - 매니페스트 스키마와 실제 파일 집합의 1:1 일치(누락·추가 파일 `0`개), 모든 파일의 바이트·SHA-256 일치, 모든 파일 `<= 16,777,216` 바이트, 미분할 `.wasm` `0`개, 자체 서비스 워커/매니페스트(`sw.js`, `registerSW.js`, `manifest.webmanifest`, `workbox-*.js`) `0`개를 강제한다.
+4. **스냅샷 갱신 절차**:
+   - 별도 작업 브랜치에서 새 릴리스 ZIP의 바이트·SHA-256과 아카이브 파일 목록, 패치된 `index.html` 및 청크 해시를 `scripts/craft-office-manifest.json`에 반영한다.
+   - `node scripts/vendor-craft-office.mjs && node scripts/validate-craft-office-vendor.mjs`로 결정론적 재현성을 확인한다.
+   - `scripts/generate-third-party-licenses.mjs`, `src/locales/{ko,en}/pages.json`(개인정보처리방침 §1·§4·§10 및 라이선스 목록)의 버전과 라이선스 파일(`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md`) 구성을 함께 대조한다.
+   - 무-COI 및 COI 정적 서버 양쪽에서 외부 요청 `0 byte`, 한글 본문 두부 `0`건, 열기·저장 왕복과 저장소 원문 미잔류를 실브라우저 스모크로 검증한다.
 
 ## 배포·정책 경계
 
-- 편집 안내 페이지는 일반 색인·광고·동의 정책을 따른다.
-- `/ko/tools/office-editor/app/`와 `/en/tools/office-editor/app/`는 편집 전용 문서이며 `noindex`이고 사이트맵에서 제외한다. 초기 격리·재로드 준비 중에는 광고·방문 분석을 요청하지 않는다. 준비된 공개 작업 화면의 공급자 적용은 `PROJECT_RULES.md`의 현재 정책과 실제 호환성 검증을 따른다.
-- 문서는 네트워크 업로드나 Cache Storage에 넣지 않는다. Cache Storage에는 편집 프로그램 정적 자산만 저장한다.
-- 문서를 열 때 매크로 실행과 외부 문서 갱신을 차단한다. 저장 결과는 ZIP 또는 Compound File 컨테이너 서명을 확인한 뒤 다운로드한다.
-- 정확한 글꼴, 페이지 나눔, 수식, 매크로, 고급 Microsoft Office 개체 호환은 보장하지 않는다.
+- 오피스 편집 안내 페이지(`/ko/tools/office-editor/`, `/en/tools/office-editor/`)는 일반 공개 색인·광고 적격 정책을 따른다.
+- 오피스 편집 작업 화면(`/ko/tools/office-editor/app/`, `/en/tools/office-editor/app/`)은 `noindex`(사이트맵·RSS 제외) 및 비광고(`data-ad-unavailable`) 화면이며 **무-COI**(교차 출처 격리 헤더 미적용)로 운영한다. 헤더 규칙이 없는 정적 호스팅 및 기존 서비스 워커와의 공존을 위해 `/vendor/` 스코프 보조 워커 점검만 수행한다.
+- 교차 출처 격리(COOP/COEP)는 `public/vendor/libreoffice-converter/2.3.1/` (`@matbee/libreoffice-converter@2.3.1`)을 사용하는 나머지 3개 전용 작업 라우트(`/tools/pdf-converter/document-to-pdf/`, `/tools/excel-merger/xls-preserve/`, `/tools/document-compare/page-view/`)에만 보존한다.
+- 편집기 부팅과 문서 편집·저장 전 과정에서 외부 네트워크 요청은 `0 byte`다(호스트 프레임 가드와 메타 CSP로 외부 팝업·외부 탐색도 차단).
+- 사용자가 열거나 편집한 문서 원문은 네트워크로 전송하지 않으며 `localStorage`·`sessionStorage`·`IndexedDB`·`Cache Storage` 어디에도 영구 잔류하지 않는다(`0 byte`). 광고 스크립트가 이미 로드된 화면에서 파일을 넘길 때만 이 기기의 `IndexedDB`(`worklazy-document-transition`)에 최대 30초간 임시 보관하고 수신 작업 화면 마운트 즉시 읽어 삭제한다.
+- 브라우저에 남을 수 있는 오피스 관련 영구 항목은 빠른 워드 글꼴 캐시(`Cache Storage` `docx-editor-fonts`), `WordCraft` 설정·로컬 글꼴 DB(`localStorage` `wordcraft/config.toml`·`wordcraft/config.toml.bak`, `IndexedDB` `wordcraft`), `GridCraft` UI 설정(`localStorage` `gridcraft.prefs`·`gridcraft.ui`)뿐이며(`DeckCraft`는 영구 저장 `0 byte`), 개인정보처리방침 §10 통합 원클릭 초기화(`src/app/advancedEditorStorage.ts`)로 구 `worklazy-office-*` 잔류 캐시까지 한 번에 삭제할 수 있다.
+
+## 라이선스 원본
+
+- `@docx-editor.dev/core` · `@docx-editor.dev/react` · `@docx-editor.dev/i18n` `2.46.0`: Apache-2.0, <https://github.com/eigenpal/docx-editor>
+- `@ironcalc/workbook` · `@ironcalc/wasm-xlsx` `0.9.1`: MIT OR Apache-2.0, <https://github.com/ironcalc/IronCalc>
+- `PPTist` `2.0.0`: AGPL-3.0, 업스트림 <https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41>, 대응 오버레이 소스 <https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay>
+- `WordCraft` `0.22.0`: MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md`), <https://github.com/storytold/wordcraft>
+- `GridCraft` `0.20.0`: MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md`), <https://github.com/storytold/gridcraft>
+- `DeckCraft` `0.21.0`: MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`), <https://github.com/storytold/deckcraft>
+- `@matbee/libreoffice-converter` `2.3.1` (XLS 보존 · 문서→PDF 변환 · 비교 쪽 보기 전용): MPL-2.0, <https://github.com/matbeedotcom/libreoffice-document-converter> 및 LibreOffice 라이선스 안내 <https://www.libreoffice.org/about-us/licenses/>
+- `Nanum Gothic`: SIL Open Font License 1.1, <https://github.com/google/fonts/tree/main/ofl/nanumgothic>
+
+`npm run build`는 `scripts/generate-third-party-licenses.mjs`를 실행해 `public/legal/third-party-licenses.txt`와 `THIRD_PARTY_NOTICES.md`를 재생성한다. 스냅샷을 교체할 때는 실제 배포 바이너리와 위 소스·고지 파일의 대응 관계를 다시 확인해야 한다.
 
 ## QR 라벨 PDF 한글 글꼴 스냅샷
 
@@ -54,14 +83,6 @@ QR 일괄 생성의 라벨 PDF는 Noto CJK 저장소의 고정 태그 `Sans2.004
 일반 `npm run vendor:qr-font`와 prebuild는 Python을 실행하지 않는다. 추적된 gzip·coverage·provenance를 먼저 검증하고 bounded gunzip한 뒤 원본 전체 OTF·OFL까지 확인해 두 소유 snapshot을 staging에서 교체한다. 서브셋을 의도적으로 갱신할 때만 `/tmp` 가상환경에 `scripts/requirements-fonts.txt`를 `--require-hashes`로 설치하고 `scripts/build-qr-label-font-subset.py`를 실행한다. 이 스크립트는 fontTools 4.59.2, GNU gzip 1.12, 입력·출력 SHA, cmap 3,394개, GID·hmtx·outline 불변을 모두 확인한 뒤 추적 입력만 원자적으로 교체한다.
 
 rhwp Studio WOFF2와 pdf-lib 런타임 subset은 Poppler에서 빈 글리프 또는 한글 누락을 일으켜 계속 기각한다. 현재 빌드 타임 subset은 GID를 보존하고 layout closure의 원본 cmap 매핑을 포함한다. 고정 회귀는 전체 OTF와 subset OTF를 각각 `subset: false`로 임베드해 sample·inventory·expanded 17페이지에서 Poppler 픽셀 차이 0과 PDF.js 추출 결과 동일을 요구한다.
-
-## 라이선스 원본
-
-- ZetaJS: MIT, <https://github.com/allotropia/zetajs>
-- ZetaOffice에 사용된 LibreOffice 소스: <https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2>
-- LibreOffice 라이선스 안내: <https://www.libreoffice.org/about-us/licenses/>
-
-`npm run build`는 `public/legal/third-party-licenses.txt`도 다시 생성한다. 스냅샷을 교체할 때는 실제 배포 바이너리와 위 소스 링크의 대응 관계를 다시 확인해야 한다.
 
 ## RHWP Studio 고정 스냅샷
 

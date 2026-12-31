@@ -139,10 +139,10 @@
           "Results are offered through temporary browser download URLs",
           "Text, payroll and password inputs are not sent to a server or permanently stored",
           "Ordinary task state disappears on reload or tab close; the official rhwp editor may keep a local recovery draft in IndexedDB",
-          "When handing files to Office editing, document redaction, document-to-PDF conversion or XLS preservation screens, files may be kept temporarily in IndexedDB on this device. They are deleted from storage as soon as the receiving screen retrieves them. Files that could not be opened are deleted on the next visit after 15 minutes and may remain after the tab closes until then. Files are not sent to a server.",
-          "The Quick Office Editor (DOCX, XLSX, CSV, PPTX) stores only the Word editor's local Korean font cache (docx-editor-fonts, about 2 MB, 0 bytes of document content) in Cache Storage, while the spreadsheet and presentation quick editors use no persistent storage",
-          "The desktop-only legacy and precision office editing screen may cache about 250 MB of shared application assets plus about 2 MB of Korean font data, and the XLS preservation and document-to-PDF conversion screens may cache shared LibreOffice conversion assets (about 77 MB) in Cache Storage; site-data settings can remove them, and opened documents or XLS files are not placed in that cache",
-          "When handing a file to the Layered Photo Editor (Beta), it is kept temporarily only from a screen where the ad script is already loaded in IndexedDB (worklazy-document-transition) on this device for up to 30 seconds. The receiving workspace reads and deletes it from storage as soon as it mounts. Files are never sent to a server."
+          "When handing files to document redaction, document-to-PDF conversion or XLS preservation screens, files may be kept temporarily in IndexedDB on this device. They are deleted from storage as soon as the receiving screen retrieves them. Files that could not be opened are deleted on the next visit after 15 minutes and may remain after the tab closes until then. Files are not sent to a server.",
+          "When handing a file to the Office Editor or the Layered Photo Editor (Beta), it is kept temporarily in IndexedDB (worklazy-document-transition) on this device for up to 30 seconds only when moving from a screen where the ad script is already loaded, and the receiving workspace reads and deletes it from storage as soon as it mounts. Transitions from screens without the ad script transfer the file in memory only, and files are never sent to a server.",
+          "The Quick Office Editor (DOCX, XLSX, CSV, PPTX) stores only the Word editor's local Korean font cache (docx-editor-fonts, about 2 MB, 0 bytes of document content) in Cache Storage, while the spreadsheet and presentation quick editors use no persistent storage. The desktop Advanced Office Editor stores only Word settings and local font cache data (localStorage wordcraft/config.toml and wordcraft/config.toml.bak, IndexedDB wordcraft) and spreadsheet UI settings (localStorage gridcraft.prefs and gridcraft.ui), while the presentation editor uses no persistent storage (0 bytes); none of these editors ever store user document content (0 bytes).",
+          "The XLS preservation and document-to-PDF conversion screens may cache shared LibreOffice conversion assets (about 77 MB) in Cache Storage, which can be removed through browser site-data settings; opened documents or XLS files are never placed in that cache."
         ]
       },
       {
@@ -162,11 +162,11 @@
         "title": "4. Self-hosted editing and processing components",
         "paragraphs": [
           "Official rhwp JavaScript, WebAssembly, UI and fonts are bundled as pinned static assets. HWP files move to the same-site editor iframe through an in-browser MessageChannel, not an upload request.",
-          "Word comparison, PDF OCR, FFmpeg and LibreOffice-based editor files are served from the same origin as this site. Office editor files are a pinned snapshot whose size and SHA-256 are verified at build time. A first offline visit cannot start features whose required files are not yet cached.",
+          "Word comparison, PDF OCR, FFmpeg and the LibreOffice conversion assets used for XLS preservation and document-to-PDF conversion are also served from the same origin as this site. These runtime and conversion files are pinned snapshots whose sizes and SHA-256 digests are verified at build time. A first offline visit cannot start features whose required files are not yet cached.",
           "Choosing a Google font in the image editor may send a font request and ordinary connection information to Google Fonts. Images and entered text are not sent. Default and system fonts do not require external requests.",
           "Background removal shows the size of missing model and runtime files before you choose Download from this site (about 41 MB for portraits or 127 MB for objects and products). Verified assets may be kept in Cache Storage (worklazy-models-v1). Use Delete saved models in the editor or clear browser site data to remove them. If storage is unavailable, processing still uses the downloaded files and they must be downloaded again next time. Your images and results are never stored in this cache.",
-          "The layered photo editor serves the PhotoCraft 0.25.0 static WebAssembly bundle and the NanumGothic Korean font directly from this site and runs only inside your browser with no external communication from the editor itself.",
-          "Static assets for the Quick Office Editor (DOCX, XLSX, CSV, PPTX) and the shared NanumGothic Korean font are also served directly from this site and run only inside your browser with no external communication."
+          "The layered photo editor serves the PhotoCraft 0.25.0 static WebAssembly bundle and the shared NanumGothic Korean font directly from the same origin as this site and runs only inside your browser with no external communication from the editor itself.",
+          "Static assets for the Quick Office Editor (DOCX, XLSX, CSV, PPTX), the desktop Advanced Office Editor (WordCraft 0.22.0, GridCraft 0.20.0 and DeckCraft 0.21.0 chunked static WebAssembly bundles) and the shared NanumGothic Korean font are all served directly from the same origin as this site and run only inside your browser with no external communication."
         ]
       },
       {
@@ -215,19 +215,17 @@
         ]
       },
       {
-        "title": "10. Layered Photo Editor (Beta) data stored in your browser",
+        "title": "10. Advanced editors (Layered Photo Editor and Office Editors) data stored in your browser",
         "paragraphs": [
-          "The layered photo editor stores its preferences as JSON in this browser's localStorage key photocraft.preferences, including interface, shortcut and color settings. Worklazy host code never writes a value to this key and only provides a clear function.",
-          "Brush presets, custom brush tips and patterns (which may include fragments of user images), text styles and actions that you register or save are stored in this browser's IndexedDB database photocraft.presets (v2, files store).",
-          "None of these values are sent to a server, advertising or analytics service. You can clear them with the one-click clear button below or by clearing site data in your browser. If the layered photo editor is open in another tab, deletion may be held up until you close that tab and try again."
-        ]
-      },
-      {
-        "title": "11. Quick Office Editor data stored in your browser",
-        "paragraphs": [
-          "Within the Quick Office Editor, the Word (DOCX) editor caches only the local NanumGothic Korean font file served from this site (about 2 MB) in this browser's Cache Storage (docx-editor-fonts), storing 0 bytes of user document content.",
-          "The spreadsheet (XLSX, CSV) and presentation (PPTX) quick editors write 0 bytes of persistent data to localStorage, sessionStorage, IndexedDB or Cache Storage.",
-          "The font cache is never sent to a server, advertising or analytics service, and you can clear it at any time with the one-click reset button below or by clearing site data in your browser."
+          "Preferences, presets and local font caches used by the Layered Photo Editor (Beta), the Quick Office Editor and the desktop Advanced Office Editor are stored only in this browser and are never sent to a server, advertising or analytics service. Aside from custom brush tips or patterns registered in the Layered Photo Editor (which may include fragments of user images), none of the Office editors ever write user document content to persistent storage (0 bytes).",
+          "You can clear all of the items below (including any leftover legacy worklazy-office-* caches) at once using the unified one-click reset button below or by clearing site data in your browser. If the Layered Photo Editor or the desktop Word editor (WordCraft) is open in another tab, IndexedDB deletion may be blocked (onblocked); close the open editor tabs and try again."
+        ],
+        "items": [
+          "PhotoCraft (Layered Photo Editor) — localStorage photocraft.preferences (interface, shortcut and color settings JSON; host code never writes to this key and only provides deletion) and IndexedDB photocraft.presets (brush presets, custom brush tips and patterns that may contain fragments of user images, text styles and actions)",
+          "Quick Office Editor — only the Word (DOCX) quick editor stores a local Korean font cache in Cache Storage docx-editor-fonts (about 2 MB, 0 bytes of document content); the spreadsheet (XLSX, CSV) and presentation (PPTX) quick editors use no persistent storage (0 bytes)",
+          "WordCraft (desktop Advanced Word Editor) — localStorage wordcraft/config.toml and wordcraft/config.toml.bak (UI and language settings) and IndexedDB wordcraft (local Korean font cache, 0 bytes of document content)",
+          "GridCraft (desktop Advanced Spreadsheet Editor) — localStorage gridcraft.prefs and gridcraft.ui (UI preferences, 0 bytes of document content)",
+          "DeckCraft (desktop Advanced Presentation Editor) — no persistent storage (0 bytes, 0 bytes of document content)"
         ]
       }
     ],
@@ -254,19 +252,12 @@
       "storage": "Browser storage is blocked, so some data could not be cleared."
     },
     "photoEditorStorage": {
-      "title": "Layered Photo Editor (Beta) data stored in your browser",
-      "description": "Clears all preferences and presets stored in this browser for the layered photo editor, including image fragments that may be part of brush tips or patterns. If the editor is open in another tab, deletion may be held up.",
-      "clear": "Clear all layered photo editor data",
-      "ok": "All layered photo editor browser data has been cleared.",
-      "blocked": "The layered photo editor is open in another tab. Close the other tab and try again.",
-      "error": "Browser storage is blocked, so the layered photo editor data could not be cleared."
-    },
-    "officeFontCache": {
-      "title": "Quick Office Editor font cache",
-      "description": "Clears the local NanumGothic Korean font cache (about 2 MB, 0 bytes of document content) stored in this browser's Cache Storage (docx-editor-fonts) by the Word quick editor.",
-      "clear": "Clear Quick Office font cache",
-      "ok": "The Quick Office Editor font cache has been cleared.",
-      "error": "Browser storage is blocked, so the font cache could not be cleared."
+      "title": "Reset advanced editor (photo and office) local storage",
+      "description": "Clears all browser data for the Layered Photo Editor (PhotoCraft preferences and presets, which may include brush-tip or pattern image fragments), the Quick Word font cache (docx-editor-fonts) and the desktop Advanced Office Editors (WordCraft settings and font DB, GridCraft preferences; 0 bytes of document content) at once. If an editor is open in another tab, IndexedDB deletion may be blocked.",
+      "clear": "Reset all advanced editor local storage",
+      "ok": "All browser storage data and font caches for the photo and office editors have been reset.",
+      "blocked": "A photo or office editor is open in another tab, blocking database deletion. Close the other tab and try again.",
+      "error": "Browser storage is blocked, so some editor data or font caches could not be reset."
     }
   },
   "terms": {
@@ -294,7 +285,7 @@
         "items": [
           "XLS formula-and-formatting preservation prioritizes common cell properties; macros, charts, images, links, pivots and advanced objects may be omitted or simplified",
           "Complex Word fields, numbering, shapes, comments and merged tables can differ from Microsoft Word comparison",
-          "Fonts, pagination, formulas and advanced Microsoft Office features saved by the LibreOffice-based browser editor can differ from the original application",
+          "Fonts, pagination, formulas, charts, macros and advanced Microsoft Office objects saved by the browser Office editors (Quick Edit and desktop Advanced Edit) can differ from the original application",
           "PDF conversion infers reading order and tables from coordinates; OCR can contain errors",
           "Editing a PDF invalidates existing digital signatures and may omit forms or bookmarks",
           "HWP rendering and saving follow the current official rhwp feature boundary",
@@ -389,14 +380,24 @@
         "url": "https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay"
       },
       {
-        "name": "ZetaOffice / LibreOffice browser build snapshot 2026-08-25",
-        "license": "MPL-2.0",
-        "url": "https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2"
+        "name": "WordCraft 0.22.0",
+        "license": "MIT OR Apache-2.0",
+        "url": "https://github.com/storytold/wordcraft"
       },
       {
-        "name": "ZetaJS 1.2.0",
-        "license": "MIT",
-        "url": "https://github.com/allotropia/zetajs"
+        "name": "GridCraft 0.20.0",
+        "license": "MIT OR Apache-2.0",
+        "url": "https://github.com/storytold/gridcraft"
+      },
+      {
+        "name": "DeckCraft 0.21.0",
+        "license": "MIT OR Apache-2.0",
+        "url": "https://github.com/storytold/deckcraft"
+      },
+      {
+        "name": "@matbee/libreoffice-converter 2.3.1",
+        "license": "MPL-2.0",
+        "url": "https://github.com/matbeedotcom/libreoffice-document-converter"
       },
       {
         "name": "Nanum Gothic",

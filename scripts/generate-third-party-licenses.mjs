@@ -29,7 +29,9 @@ const sections = [
   "@docx-editor.dev/core, @docx-editor.dev/react, @docx-editor.dev/i18n 2.46.0 — Apache-2.0 — https://github.com/eigenpal/docx-editor",
   "@ironcalc/workbook, @ironcalc/wasm-xlsx 0.9.1 — MIT OR Apache-2.0 — https://github.com/ironcalc/IronCalc",
   "PPTist 2.0.0 (commit 34bc6cc4e485e10c986a09e1594daa784e25cd41) — AGPL-3.0 — Upstream: https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41 — Corresponding overlay source: https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay",
-  "ZetaOffice / LibreOffice browser build snapshot 2026-08-25 — MPL-2.0 — https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2",
+  "WordCraft 0.22.0 — MIT OR Apache-2.0 — https://github.com/storytold/wordcraft",
+  "GridCraft 0.20.0 — MIT OR Apache-2.0 — https://github.com/storytold/gridcraft",
+  "DeckCraft 0.21.0 — MIT OR Apache-2.0 — https://github.com/storytold/deckcraft",
   "LibreOffice source and license information — https://www.libreoffice.org/about-us/licenses/",
   `rhwp Studio / @rhwp/core / @rhwp/editor ${versionOf("@rhwp/core")} — MIT; bundled component/font notices: /vendor/rhwp-studio/${versionOf("@rhwp/core")}/notices/THIRD_PARTY_LICENSES.md`,
   "Nanum Gothic — SIL Open Font License 1.1 — https://github.com/google/fonts/tree/main/ofl/nanumgothic",
@@ -94,6 +96,44 @@ sections.push("", "=".repeat(78), "PhotoCraft 0.25.0", "Declared license: MIT OR
 for (const fileName of ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "ATTRIBUTION.md"]) {
   const content = await fs.readFile(path.join(photoCraftDirectory, fileName), "utf8");
   sections.push("", `--- ${fileName} ---`, content.trim().replace(/[ \t]+$/gm, ""));
+}
+
+const craftOfficeComponents = [
+  {
+    title: "WordCraft 0.22.0",
+    directory: path.join(projectRoot, "public", "vendor", "wordcraft", "0.22.0"),
+    source: "https://github.com/storytold/wordcraft",
+  },
+  {
+    title: "GridCraft 0.20.0",
+    directory: path.join(projectRoot, "public", "vendor", "gridcraft", "0.20.0"),
+    source: "https://github.com/storytold/gridcraft",
+  },
+  {
+    title: "DeckCraft 0.21.0",
+    directory: path.join(projectRoot, "public", "vendor", "deckcraft", "0.21.0"),
+    source: "https://github.com/storytold/deckcraft",
+  },
+];
+for (const component of craftOfficeComponents) {
+  sections.push(
+    "",
+    "=".repeat(78),
+    component.title,
+    "Declared license: MIT OR Apache-2.0",
+    `Source: ${component.source}`,
+  );
+  for (const fileName of ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]) {
+    const content = await fs.readFile(path.join(component.directory, fileName), "utf8");
+    sections.push("", `--- ${fileName} ---`, content.trim().replace(/[ \t]+$/gm, ""));
+  }
+  const attribution = await fs.readFile(path.join(component.directory, "ATTRIBUTION.md"), "utf8").catch((error) => {
+    if (error.code === "ENOENT") return undefined;
+    throw error;
+  });
+  if (attribution) {
+    sections.push("", "--- ATTRIBUTION.md ---", attribution.trim().replace(/[ \t]+$/gm, ""));
+  }
 }
 
 const stickerLicense = await fs.readFile(path.join(projectRoot, "public", "vendor", "emoji", stickerManifest.version, stickerManifest.license.file), "utf8");
@@ -216,9 +256,18 @@ function buildRootNotices() {
     "  is hosted locally under `/vendor/office-fast/1.0.0/sheet/` and loaded on demand for XLSX and CSV editing.",
     "- `PPTist 2.0.0 (commit 34bc6cc4e485e10c986a09e1594daa784e25cd41) — AGPL-3.0 — Upstream: https://github.com/pipipi-pikachu/PPTist/tree/34bc6cc4e485e10c986a09e1594daa784e25cd41 — Corresponding overlay source: https://github.com/Fentanest/WorklazyTools/tree/main/scripts/pptist-overlay`",
     "  is hosted locally under `/vendor/pptist/2.0.0/` as an isolated iframe presentation editor.",
-    "- ZetaOffice / LibreOffice browser build snapshot 2026-08-25 (MPL-2.0) is hosted locally and loaded",
-    "  on demand on desktop for legacy Office/ODF formats and precision editing.",
-    "  Source: <https://git.libreoffice.org/core/+/refs/heads/distro/allotropia/zeta-24-2>",
+    "- WordCraft 0.22.0 is hosted locally under `/vendor/wordcraft/0.22.0/` and loaded on demand on desktop",
+    "  for Word (DOCX, DOC, ODT, RTF) editing. It is distributed under MIT OR Apache-2.0 with its",
+    "  LICENSE-MIT, LICENSE-APACHE, NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/wordcraft>",
+    "- GridCraft 0.20.0 is hosted locally under `/vendor/gridcraft/0.20.0/` and loaded on demand on desktop",
+    "  for spreadsheet (XLSX, XLS, XLSB, ODS, CSV) editing. It is distributed under MIT OR Apache-2.0 with its",
+    "  LICENSE-MIT, LICENSE-APACHE, NOTICE and ATTRIBUTION.md files. Source: <https://github.com/storytold/gridcraft>",
+    "- DeckCraft 0.21.0 is hosted locally under `/vendor/deckcraft/0.21.0/` and loaded on demand on desktop",
+    "  for presentation (PPTX, PPT, POTX, PPSX) editing. It is distributed under MIT OR Apache-2.0 with its",
+    "  LICENSE-MIT, LICENSE-APACHE and NOTICE files. Source: <https://github.com/storytold/deckcraft>",
+    "- `@matbee/libreoffice-converter` 2.3.1 (MPL-2.0) is hosted locally under `/vendor/libreoffice-converter/2.3.1/`",
+    "  and loaded on demand for XLS preservation, document-to-PDF conversion and comparison page view.",
+    "  Source: <https://github.com/matbeedotcom/libreoffice-document-converter>",
     "- Nanum Gothic (`public/vendor/fonts/nanumgothic/NanumGothic-OFL.txt`, SIL Open Font License 1.1) is",
     "  hosted locally as the shared Korean display and fallback font. Source: <https://github.com/google/fonts/tree/main/ofl/nanumgothic>",
     "- Google AdSense is an external service and is governed by Google's terms; it is",
