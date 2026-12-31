@@ -3016,6 +3016,67 @@ export function workbookFromCsv(bytesOrText, name, lang = "ko", ModelCtor = Mode
 }
 
 const modelRevisionMap = new WeakMap();
+let probeModel = null;
+
+function getProbeModel(targetModel) {
+  if (!probeModel) {
+    probeModel = new Model("Probe", MODEL_LOCALE, MODEL_TIMEZONE, MODEL_LANGUAGE);
+  }
+  if (typeof targetModel?.getLocale === "function" && typeof probeModel.setLocale === "function") {
+    const locale = targetModel.getLocale();
+    if (locale && probeModel.getLocale() !== locale) probeModel.setLocale(locale);
+  }
+  if (typeof targetModel?.getTimezone === "function" && typeof probeModel.setTimezone === "function") {
+    const timezone = targetModel.getTimezone();
+    if (timezone && probeModel.getTimezone() !== timezone) probeModel.setTimezone(timezone);
+  }
+  if (typeof targetModel?.getLanguage === "function" && typeof probeModel.setLanguage === "function") {
+    const language = targetModel.getLanguage();
+    if (language && probeModel.getLanguage() !== language) probeModel.setLanguage(language);
+  }
+  return probeModel;
+}
+
+function readCellNumFmt(model, sheet, row, column) {
+  const cellStyle = model.getCellStyle(sheet, row, column);
+  return cellStyle?.style?.num_fmt ?? cellStyle?.num_fmt ?? "";
+}
+
+function isTrueNoOpCellInput(targetModel, sheet, row, column, nextStr) {
+  if (
+    typeof targetModel.getCellContent !== "function" ||
+    typeof targetModel.getCellType !== "function" ||
+    typeof targetModel.getFormattedCellValue !== "function" ||
+    typeof targetModel.getCellStyle !== "function"
+  ) {
+    return false;
+  }
+  const existingContent = targetModel.getCellContent(sheet, row, column);
+  if (existingContent !== nextStr) return false;
+  if (nextStr.startsWith("=")) {
+    return targetModel.getFormattedCellValue(sheet, row, column) !== existingContent;
+  }
+  let probe = null;
+  try {
+    probe = getProbeModel(targetModel);
+    probe.rangeClearAll(0, 1, 1, 1, 1);
+    const beforeNumFmt = readCellNumFmt(targetModel, sheet, row, column);
+    if (beforeNumFmt) {
+      probe.updateRangeStyle({ sheet: 0, row: 1, column: 1, width: 1, height: 1 }, "num_fmt", beforeNumFmt);
+    }
+    probe.setUserInput(0, 1, 1, nextStr);
+    return (
+      targetModel.getCellType(sheet, row, column) === probe.getCellType(0, 1, 1) &&
+      targetModel.getCellContent(sheet, row, column) === probe.getCellContent(0, 1, 1) &&
+      targetModel.getFormattedCellValue(sheet, row, column) === probe.getFormattedCellValue(0, 1, 1) &&
+      beforeNumFmt === readCellNumFmt(probe, 0, 1, 1)
+    );
+  } catch {
+    return false;
+  } finally {
+    probe?.flushSendQueue?.();
+  }
+}
 
 // IronCalc WASM flushSendQueue() bitcode-encodes an empty Vec as Uint8Array([0]).
 function readQueuedDiffCount(delta) {
@@ -3059,10 +3120,8 @@ function attachModelRevisionTracker(targetModel, onRevisionChanged) {
   const origSetUserInput = targetModel.setUserInput;
   if (typeof origSetUserInput === "function") {
     targetModel.setUserInput = function wrappedSetUserInput(sheet, row, column, value) {
-      if (typeof targetModel.getCellContent === "function") {
-        const existing = targetModel.getCellContent(sheet, row, column);
-        if (existing === String(value ?? "")) return;
-      }
+      const nextStr = String(value ?? "");
+      if (isTrueNoOpCellInput(targetModel, sheet, row, column, nextStr)) return;
       return origSetUserInput.call(this, sheet, row, column, value);
     };
   }

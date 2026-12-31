@@ -181,6 +181,20 @@ async function createLargeXlsxBuffer(rowCount = 5000, colCount = 10) {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
+async function createTextCoercionXlsxBuffer() {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("형변환검증");
+  sheet.getCell("A1").value = "123";
+  sheet.getCell("A2").value = "77";
+  sheet.getCell("A3").value = "2026-01-15";
+  sheet.getCell("A4").value = "25%";
+  sheet.getCell("A5").value = "TRUE";
+  sheet.getCell("B1").value = { formula: "SUM(A1:A2)", result: 0 };
+  sheet.getCell("C1").value = 50;
+  sheet.getCell("D1").value = { formula: "SUM(C1:C1)", result: 50 };
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
 async function createLossyXlsxBuffer() {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("보고서");
@@ -474,6 +488,44 @@ async function editSheetFormulaBar(page, frame, text) {
   await formulaBar.locator("input, textarea").first().evaluate((element) => element.select());
   await page.keyboard.insertText(text);
   await page.keyboard.press("Enter");
+}
+
+function parseSheetCellAddress(address) {
+  const match = /^([A-Z]+)(\d+)$/.exec((address || "").trim());
+  assert.ok(match, `unexpected sheet cell address: ${address}`);
+  let col = 0;
+  for (const ch of match[1]) {
+    col = col * 26 + (ch.charCodeAt(0) - 64);
+  }
+  return { col, row: Number(match[2]) };
+}
+
+async function navigateSheetToCell(page, frame, targetAddress) {
+  const target = parseSheetCellAddress(targetAddress);
+  const hasContainerFocus = await frame.evaluate(
+    () => document.hasFocus() && Boolean(document.activeElement?.classList?.contains("ic-workbook-container")),
+  );
+  if (!hasContainerFocus) {
+    await frame.locator(".sheet-host canvas, .sheet-host").first().click({ position: { x: 120, y: 120 } });
+  }
+  const addressLocator = frame.locator(".ic-formula-bar-address").first();
+  await addressLocator.waitFor({ state: "visible", timeout: 10_000 });
+  for (let step = 0; step < 40; step += 1) {
+    const currentText = ((await addressLocator.textContent()) || "").trim();
+    if (currentText === targetAddress) return;
+    const current = parseSheetCellAddress(currentText);
+    if (current.col < target.col) {
+      await page.keyboard.press("ArrowRight");
+    } else if (current.col > target.col) {
+      await page.keyboard.press("ArrowLeft");
+    } else if (current.row < target.row) {
+      await page.keyboard.press("ArrowDown");
+    } else if (current.row > target.row) {
+      await page.keyboard.press("ArrowUp");
+    }
+  }
+  const finalText = ((await addressLocator.textContent()) || "").trim();
+  assert.equal(finalText, targetAddress, `failed to navigate sheet to ${targetAddress}`);
 }
 
 async function verifyUnsavedGuardBlocksLeave(page, expectedPathname, label) {
@@ -1323,6 +1375,155 @@ async function runSmoke() {
         assertCleanEnvironment(session, "50000-cell xlsx latency");
         summary.largeSheet50kLatency = { cells: 50000, committedDirtyMs, typingDirtyMs };
         console.log(`PASS 50,000-cell XLSX edit responsiveness (committed=${committedDirtyMs}ms, typing=${typingDirtyMs}ms < 250ms)`);
+      } finally {
+        await session.context.close();
+      }
+    }
+
+    // 7d. Text-stored numbers, dates, percentages, and booleans: F2+Enter & re-entry coercion vs unchanged F2+Enter clean retention.
+    {
+      const session = await createSession(browser, server);
+      try {
+        await startTrack1Flow(session, server, {
+          source: "drop",
+          fileName: "text-coercion.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: await createTextCoercionXlsxBuffer(),
+        });
+        await waitForTrack1Ready(session.page, "/ko/tools/office-editor/app/", "text coercion xlsx");
+        const frame = await frameFor(session.page);
+
+        const isToolbarDirty = async () =>
+          ((await session.page.locator('[data-testid="office-toolbar-document"]').textContent()) || "").includes(
+            "저장하지 않은 변경 있음",
+          );
+        const saveAndLoadWorkbook = async () => {
+          const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.locator('[data-testid="office-save"]').click();
+          const bytes = await readDownload(await dlPromise);
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load(bytes);
+          await session.page.waitForFunction(
+            () => !(document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+            null,
+            { timeout: 10_000 },
+          );
+          return wb.worksheets[0];
+        };
+        const pressF2AndEnter = async (address, expectedEditorText) => {
+          await navigateSheetToCell(session.page, frame, address);
+          await session.page.keyboard.press("F2");
+          const textarea = frame
+            .locator(".sheet-host .ic-editor-container:not(.ic-editor-container--hidden) textarea")
+            .first();
+          await textarea.waitFor({ state: "visible", timeout: 5_000 });
+          if (expectedEditorText !== undefined) {
+            assert.equal(await textarea.inputValue(), expectedEditorText, `${address} editor text mismatch`);
+          }
+          await session.page.keyboard.press("Enter");
+        };
+
+        assert.equal(await isToolbarDirty(), false, "text-coercion workbook must open clean");
+
+        // Initial export preserves text "123"/"77" and SUM(A1:A2) result 0.
+        const wsInitial = await saveAndLoadWorkbook();
+        assert.equal(typeof wsInitial.getCell("A1").value, "string", "initial A1 must be stored as string");
+        assert.equal(wsInitial.getCell("A1").value, "123");
+        assert.equal(typeof wsInitial.getCell("A2").value, "string", "initial A2 must be stored as string");
+        assert.equal(wsInitial.getCell("A2").value, "77");
+        assert.equal(wsInitial.getCell("B1").formula, "SUM(A1:A2)");
+        assert.equal(wsInitial.getCell("B1").result, 0, "initial B1 SUM(A1:A2) over text cells must evaluate to 0");
+
+        // Unchanged F2+Enter on already numeric C1 and formula D1 must remain clean.
+        await pressF2AndEnter("C1", "50");
+        await session.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on numeric C1 must remain clean");
+
+        await pressF2AndEnter("D1", "=SUM(C1:C1)");
+        await session.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on formula D1 must remain clean");
+
+        // F2+Enter on text "123" in A1 must coerce to numeric 123, mark dirty, and update B1 SUM to 123.
+        await pressF2AndEnter("A1", "123");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        const wsAfterA1 = await saveAndLoadWorkbook();
+        const a1Converted = wsAfterA1.getCell("A1").value;
+        assert.equal(typeof a1Converted, "number", "A1 after F2+Enter must serialize as number");
+        assert.equal(a1Converted, 123);
+        assert.equal(wsAfterA1.getCell("B1").result, 123, "B1 SUM(A1:A2) must update to 123 after A1 coercion");
+
+        // Re-typing "77" + Enter on text "77" in A2 must coerce to numeric 77, mark dirty, and update B1 SUM to 200.
+        await navigateSheetToCell(session.page, frame, "A2");
+        await session.page.keyboard.type("77", { delay: 10 });
+        await session.page.keyboard.press("Enter");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        const wsAfterA2 = await saveAndLoadWorkbook();
+        const a2Converted = wsAfterA2.getCell("A2").value;
+        assert.equal(typeof a2Converted, "number", "A2 after re-typing '77'+Enter must serialize as number");
+        assert.equal(a2Converted, 77);
+        assert.equal(wsAfterA2.getCell("B1").result, 200, "B1 SUM(A1:A2) must update to 200 after A2 coercion");
+
+        // Unchanged F2+Enter on converted numeric A1 and formula B1 must now remain clean.
+        await pressF2AndEnter("A1", "123");
+        await session.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on converted numeric A1 must remain clean");
+
+        await pressF2AndEnter("B1", "=SUM(A1:A2)");
+        await session.page.waitForTimeout(200);
+        assert.equal(await isToolbarDirty(), false, "unchanged F2+Enter on formula B1 must remain clean");
+
+        // F2+Enter on text date ("2026-01-15"), percentage ("25%"), and boolean ("TRUE") must coerce types & formats.
+        await pressF2AndEnter("A3", "2026-01-15");
+        await session.page.waitForFunction(
+          () => (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes("저장하지 않은 변경 있음"),
+          null,
+          { timeout: 5_000 },
+        );
+        await pressF2AndEnter("A4", "25%");
+        await pressF2AndEnter("A5", "TRUE");
+
+        const wsAfterExtras = await saveAndLoadWorkbook();
+        const a3Cell = wsAfterExtras.getCell("A3");
+        assert.ok(a3Cell.value instanceof Date, "A3 after F2+Enter must serialize as Date");
+        assert.equal(a3Cell.value.toISOString().slice(0, 10), "2026-01-15");
+        assert.equal(a3Cell.numFmt, "yyyy-mm-dd");
+
+        const a4Cell = wsAfterExtras.getCell("A4");
+        assert.equal(typeof a4Cell.value, "number", "A4 after F2+Enter must serialize as numeric percentage");
+        assert.equal(a4Cell.value, 0.25);
+        assert.equal(a4Cell.numFmt, "#,##0%");
+
+        const a5Cell = wsAfterExtras.getCell("A5");
+        assert.equal(typeof a5Cell.value, "boolean", "A5 after F2+Enter must serialize as boolean");
+        assert.equal(a5Cell.value, true);
+
+        // Subsequent unchanged F2+Enter on converted date/percentage/boolean cells must remain clean.
+        await pressF2AndEnter("A3", "2026-01-15");
+        await pressF2AndEnter("A4", "0.25");
+        await pressF2AndEnter("A5", "TRUE");
+        await session.page.waitForTimeout(200);
+        assert.equal(
+          await isToolbarDirty(),
+          false,
+          "unchanged F2+Enter on already converted date, percentage, and boolean cells must remain clean",
+        );
+
+        assertCleanEnvironment(session, "sheet text coercion");
+        summary.sheetTextCoercion = {
+          textNumberF2EnterTo123: true,
+          textNumberRetypeTo200: true,
+          datePercentBooleanCoerced: true,
+          unchangedConvertedCellsClean: true,
+        };
+        console.log("PASS sheet text-stored number/date/percentage/boolean F2+Enter & re-entry coercion and no-op clean retention");
       } finally {
         await session.context.close();
       }
