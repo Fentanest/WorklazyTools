@@ -54,7 +54,7 @@ interface PendingRequest {
 }
 
 const FAST_EXTENSIONS = new Set<Track1Extension>(["docx", "xlsx", "csv", "pptx"]);
-const LEGACY_EXTENSIONS = new Set(["doc", "odt", "xls", "ods", "ppt", "odp"]);
+const LEGACY_EXTENSIONS = new Set(["doc", "odt", "rtf", "xls", "xlsb", "ods", "ppt", "potx", "ppsx"]);
 const HOST_REQUEST_DEBOUNCE_MS = 120;
 
 export function isTrack1Extension(extension: string): extension is Track1Extension {

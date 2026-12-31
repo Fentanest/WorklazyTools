@@ -15,7 +15,7 @@ const zipFiles = fileAccepts["folder-compare"].extensions as readonly string[];
 const preSendFiles = fileAccepts["pre-send-check"].extensions as readonly string[];
 const tableExtractorFiles = fileAccepts["table-extractor"].extensions as readonly string[];
 const compressorFiles = fileAccepts["document-compressor"].extensions as readonly string[];
-const office = ["docx", "doc", "odt", "pptx", "ppt", "odp", "ods", "xlsx", "xls"];
+const office = ["docx", "doc", "odt", "rtf", "pptx", "ppt", "potx", "ppsx", "ods", "xlsx", "xls", "xlsb"];
 const extension = (file: File) => file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
 const documentFamily = (ext: string) => ext === "hwp" || ext === "hwpx" ? "hangul" : ext === "docx" || ext === "doc" ? "word" : "";
 

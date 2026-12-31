@@ -5,11 +5,11 @@ export function editorError(reason: unknown, language: "ko" | "en") {
     case "abort":
       return language === "en"
         ? "Preparation was cancelled. Press Try again to restart."
-        : "준비를 취소했습니다. 다시 준비하려면 재시도를 눌러 주세요.";
+        : "준비를 취소했습니다. 다시 준비하려면 다시 시도를 눌러 주세요.";
     case "insecure-context":
       return language === "en"
-        ? "The editor cannot be started in this environment. A secure connection (HTTPS or port forwarding) is required."
-        : "현재 접속 환경에서는 편집기를 실행할 수 없습니다. 신뢰 가능한 HTTPS 환경이나 서버 포트 전달이 필요합니다.";
+        ? "The editor cannot be started in this environment. A secure connection (HTTPS or localhost) is required."
+        : "현재 접속 환경에서는 편집기를 실행할 수 없습니다. 신뢰 가능한 HTTPS 환경이나 로컬 접속이 필요합니다.";
     case "isolation-required":
       return language === "en"
         ? "The office editor cannot start under the current browser security settings. Refresh the page in a recent version of Chrome, Edge, or Safari and try again."
@@ -21,7 +21,7 @@ export function editorError(reason: unknown, language: "ko" | "en") {
     case "asset-download-failed":
       return language === "en"
         ? "Required editor files could not be downloaded. Check the connection and available storage, then retry."
-        : "필요한 편집 파일을 내려받지 못했습니다. 인터넷 연결과 저장 공간을 확인한 뒤 다시 시도해 주세요.";
+        : "필요한 편집기 파일을 내려받지 못했습니다. 인터넷 연결과 저장 공간을 확인한 뒤 다시 시도해 주세요.";
     case "office-operation-timeout":
       return language === "en"
         ? "Preparation took longer than expected. Keep this tab open and try again."
@@ -54,7 +54,7 @@ export function officeDropzoneHint(state: EditorState, language: "ko" | "en") {
   if (state === "error") {
     return language === "en"
       ? "Please select the file again or check the error below."
-      : "파일을 다시 선택하거나 아래 로그의 오류를 확인해 주세요.";
+      : "파일을 다시 선택하거나 아래 오류 안내를 확인해 주세요.";
   }
   if (state === "ready") {
     return language === "en"

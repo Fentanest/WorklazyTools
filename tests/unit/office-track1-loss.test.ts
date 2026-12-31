@@ -210,7 +210,7 @@ test("pptx loss scanner separates chart-backed workbooks, standalone embedded ob
   const slideXml = await zip.file("ppt/slides/slide1.xml")!.async("string");
   zip.file(
     "ppt/slides/slide1.xml",
-    slideXml.replace("</p:sld>", "<p:transition spd=\"med\"/><p:timing><p:tnLst/></p:timing></p:sld>"),
+    slideXml.replace("</p:sld>", '<p:transition spd="med"/><p:timing><p:tnLst/></p:timing></p:sld>'),
   );
 
   const richPptx = new File([await zip.generateAsync({ type: "uint8array" })], "rich.pptx");
@@ -233,14 +233,18 @@ test("pptx loss scanner separates chart-backed workbooks, standalone embedded ob
   );
 });
 
-test("track1PathFor appends explicit language parameter for docx, sheet, and pptist", async () => {
-  const { track1PathFor } = await loadTrack1Bridge();
+test("track1PathFor and isLegacyOfficeExtension align with .odp removal and Craft formats", async () => {
+  const { track1PathFor, isLegacyOfficeExtension } = await loadTrack1Bridge();
   assert.equal(track1PathFor("docx", "/", "ko"), "/vendor/office-fast/1.0.0/docx/?lang=ko");
   assert.equal(track1PathFor("docx", "/", "en"), "/vendor/office-fast/1.0.0/docx/?lang=en");
   assert.equal(track1PathFor("sheet", "/", "ko"), "/vendor/office-fast/1.0.0/sheet/?lang=ko");
   assert.equal(track1PathFor("sheet", "/", "en"), "/vendor/office-fast/1.0.0/sheet/?lang=en");
   assert.equal(track1PathFor("pptist", "/sub/", "ko"), "/sub/vendor/pptist/2.0.0/?lang=ko");
   assert.equal(track1PathFor("pptist", "/sub/", "en"), "/sub/vendor/pptist/2.0.0/?lang=en");
+  for (const ext of ["doc", "odt", "rtf", "xls", "xlsb", "ods", "ppt", "potx", "ppsx"]) {
+    assert.equal(isLegacyOfficeExtension(ext), true, ext);
+  }
+  assert.equal(isLegacyOfficeExtension("odp"), false);
 });
 
 test("connectOfficeTrack1Frame awaits vendor COI check, deduplicates host requests, and forwards markSaved and csvMeta", async () => {
@@ -249,7 +253,7 @@ test("connectOfficeTrack1Frame awaits vendor COI check, deduplicates host reques
     coiCalls.push([baseUrl, probeUrl]);
   });
 
-  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
     url: "https://worklazy.test/ko/tools/office-editor/app/",
   });
   const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -367,7 +371,7 @@ test("connectOfficeTrack1Frame awaits vendor COI check, deduplicates host reques
   }
 });
 
-test("OfficeEditorAppPage preserves saved edits across precision switch, recovers on cancel/error, keeps qtcanvas mounted across repeated switches, and renders loss/CSV notices", async () => {
+test("OfficeEditorAppPage supports bidirectional Track 1 <-> Track 2 Craft switching, cancel/error recovery, save/PDF export, DeckCraft beta badge, and .odp rejection", async () => {
   const stubs: Record<string, string> = {
     "react-i18next": `export function useTranslation() { return { t: (k) => String(k), i18n: { language: "ko" } }; }`,
     "src/i18n/routing": `
@@ -377,6 +381,16 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
     "src/app/persistentHandoff": `
       export class PersistentHandoffError extends Error { constructor(code){ super(code); this.code = code; } }
       export async function purgeExpired() {}
+    `,
+    "src/app/documentHandoff": `
+      export function hasDocumentHandoff() { return false; }
+      export async function takeDocumentHandoff() { return undefined; }
+      export async function purgeExpiredDocumentHandoffs() {}
+    `,
+    "src/features/office-editor/useOfficeHandoffReceiver": `
+      export function useOfficeHandoffReceiver() {
+        return { notReceived: false, result: undefined, recoveryFiles: [], dismiss: () => {} };
+      }
     `,
     "src/app/toolState": `
       export function useUnsavedWorkGuard(_id, hasWork) {
@@ -400,25 +414,41 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
         return React.createElement("div", props, children);
       }
     `,
-    "src/features/office-editor/officeAssetLoader": `
-      export async function prepareOfficeAssets(_onProgress, signal) {
-        return globalThis.__wlHostTest.prepareOfficeAssets(signal);
-      }
-    `,
-    "src/features/office-editor/officeAssets": `export const OFFICE_EDITOR_FONT_ASSETS = [];`,
-    "src/features/office-editor/officeRuntime": `
-      export async function launchOfficeRuntime(canvas) {
-        return globalThis.__wlHostTest.launchOfficeRuntime(canvas);
-      }
-    `,
     "src/features/office-editor/pendingOfficeFile": `
       export async function takePendingOfficeFile() {
         return globalThis.__wlHostTest.initialPendingFile;
       }
     `,
+    "src/features/office-editor/craftOfficeBridge": `
+      export const CRAFT_OFFICE_APPS = {
+        wordcraft: { app: "wordcraft", version: "0.22.0", extensions: ["docx", "doc", "odt", "rtf"], approxDownloadMb: 46, approxDownloadBytes: 45911168, track1Format: "docx", betaEnglishMenu: false },
+        gridcraft: { app: "gridcraft", version: "0.20.0", extensions: ["xlsx", "xls", "xlsb", "ods", "csv"], approxDownloadMb: 14, approxDownloadBytes: 14452431, track1Format: "xlsx", betaEnglishMenu: false },
+        deckcraft: { app: "deckcraft", version: "0.21.0", extensions: ["pptx", "ppt", "potx", "ppsx"], approxDownloadMb: 26, approxDownloadBytes: 26288979, track1Format: "pptx", betaEnglishMenu: true },
+      };
+      export function craftAppForExtension(name) {
+        const ext = name.split(".").pop()?.toLowerCase() ?? "";
+        if (["docx", "doc", "odt", "rtf"].includes(ext)) return "wordcraft";
+        if (["xlsx", "xls", "xlsb", "ods", "csv"].includes(ext)) return "gridcraft";
+        if (["pptx", "ppt", "potx", "ppsx"].includes(ext)) return "deckcraft";
+        return undefined;
+      }
+      export function craftIframeUrl(app, _base, lang) {
+        const ver = CRAFT_OFFICE_APPS[app].version;
+        return "/vendor/" + app + "/" + ver + "/?host=parent&lang=" + lang + (app === "deckcraft" ? "&presenter=false" : "");
+      }
+      export function isCraftDesktopSupported() { return true; }
+      export function syncWordCraftLanguagePreference() { return true; }
+      export async function purgeLegacyOfficeCaches() {
+        globalThis.__wlHostTest.purgedLegacyCaches += 1;
+        return [];
+      }
+      export async function connectCraftOfficeFrame(frame, options) {
+        return globalThis.__wlHostTest.connectCraft(frame, options);
+      }
+    `,
     "src/features/office-editor/officeTrack1Bridge": `
       export function isTrack1Extension(ext) { return ["docx", "xlsx", "csv", "pptx"].includes(ext); }
-      export function isLegacyOfficeExtension(ext) { return ["doc", "odt", "xls", "ods", "ppt", "odp"].includes(ext); }
+      export function isLegacyOfficeExtension(ext) { return ["doc", "odt", "rtf", "xls", "xlsb", "ods", "ppt", "potx", "ppsx"].includes(ext); }
       export function fileExtension(name) { return name.split(".").pop()?.toLowerCase() ?? ""; }
       export function track1EngineFor(ext) { return ext === "docx" ? "docx" : ext === "pptx" ? "pptist" : "sheet"; }
       export function track1PathFor(engine, _base, lang) {
@@ -501,19 +531,22 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
   });
 
   let latestBridgeOptions: any;
+  let latestCraftOptions: any;
   let currentExportPayload = "EDITED_V1";
+  let currentCraftSavePayload = "CRAFT_SAVED_XLSX_V2";
   let nextFlushDirty = false;
   let flushStateCount = 0;
   let exportBytesCount = 0;
   let markSavedCount = 0;
+  let craftExportPdfCount = 0;
   const loadedFilesInTrack1: File[] = [];
-  const openedFilesInLegacy: File[] = [];
-  const launchedCanvases: HTMLCanvasElement[] = [];
-  let prepareBehavior: "hold" | "fail" | "ok" = "hold";
-  let releaseHeldPrepare: (() => void) | undefined;
+  const openedFilesInCraft: Array<{ app: string; file: File; frame: HTMLIFrameElement }> = [];
+  const downloadedFiles: string[] = [];
+  let craftBootBehavior: "hold" | "fail" | "ok" = "hold";
 
   (globalThis as any).__wlHostTest = {
     unsavedGuard: false,
+    purgedLegacyCaches: 0,
     initialPendingFile: initialFile,
     async connectTrack1(options: any) {
       latestBridgeOptions = options;
@@ -541,34 +574,46 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
         close() {},
       };
     },
-    prepareOfficeAssets(signal: AbortSignal) {
-      if (prepareBehavior === "ok") return Promise.resolve("https://worklazy.test/office/");
-      if (prepareBehavior === "fail") return Promise.reject(new Error("asset-download-failed"));
-      return new Promise<string>((resolve, reject) => {
-        const abortHandler = () => reject(new DOMException("Aborted", "AbortError"));
-        signal.addEventListener("abort", abortHandler, { once: true });
-        releaseHeldPrepare = () => {
-          signal.removeEventListener("abort", abortHandler);
-          resolve("https://worklazy.test/office/");
-        };
+    connectCraft(frame: HTMLIFrameElement, options: any) {
+      latestCraftOptions = options;
+      if (craftBootBehavior === "fail") {
+        return Promise.reject(new Error("asset-download-failed"));
+      }
+      if (craftBootBehavior === "hold") {
+        return new Promise((_resolve, reject) => {
+          options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), {
+            once: true,
+          });
+        });
+      }
+      return Promise.resolve({
+        app: options.app,
+        src: options.src,
+        async openFile(f: File) {
+          openedFilesInCraft.push({ app: options.app, file: f, frame });
+        },
+        async saveBytes(saveOptions?: { format?: string; fileName?: string }) {
+          const ext = saveOptions?.format || (options.app === "wordcraft" ? "docx" : options.app === "deckcraft" ? "pptx" : "xlsx");
+          const base = (saveOptions?.fileName || "document").replace(/\.[^.]+$/, "");
+          return {
+            name: `${base}.${ext}`,
+            bytes: new TextEncoder().encode(currentCraftSavePayload).buffer,
+            saveAs: false,
+          };
+        },
+        async exportPdf(pdfName?: string) {
+          craftExportPdfCount += 1;
+          return {
+            name: pdfName || "document.pdf",
+            bytes: new TextEncoder().encode("%PDF-1.7").buffer,
+            saveAs: false,
+          };
+        },
+        setLanguage() {
+          return { appliedLive: true, requiresReload: false };
+        },
+        close() {},
       });
-    },
-    async launchOfficeRuntime(canvas: HTMLCanvasElement) {
-      launchedCanvases.push(canvas);
-      return {
-        async open(f: File) {
-          openedFilesInLegacy.push(f);
-        },
-        async save() {
-          return { bytes: new Uint8Array([0x50, 0x4b, 3, 4]), fileName: "saved.xlsx" };
-        },
-        async convertToPdf() {
-          return { bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), fileName: "saved.pdf" };
-        },
-        async convertLegacySpreadsheet() {
-          return { bytes: new Uint8Array([0x50, 0x4b, 3, 4]), fileName: "saved.xlsx" };
-        },
-      };
     },
   };
 
@@ -577,14 +622,19 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
   Object.defineProperty(dom.window, "crossOriginIsolated", { configurable: true, value: true });
   dom.window.URL.createObjectURL = () => "blob:test";
   dom.window.URL.revokeObjectURL = () => {};
-  dom.window.HTMLAnchorElement.prototype.click = () => {};
-  dom.window.confirm = () => true;
+  dom.window.HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+    downloadedFiles.push(this.download);
+  };
+  let confirmCalls = 0;
+  dom.window.confirm = () => {
+    confirmCalls += 1;
+    return true;
+  };
 
   const savedGlobals = new Map(
-    ["window", "document", "navigator", "Event", "CustomEvent", "SharedArrayBuffer", "IS_REACT_ACT_ENVIRONMENT"].map((key) => [
-      key,
-      Object.getOwnPropertyDescriptor(globalThis, key),
-    ]),
+    ["window", "document", "navigator", "Event", "CustomEvent", "SharedArrayBuffer", "IS_REACT_ACT_ENVIRONMENT"].map(
+      (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)],
+    ),
   );
   Object.defineProperty(globalThis, "window", { configurable: true, value: dom.window });
   Object.defineProperty(globalThis, "document", { configurable: true, value: dom.window.document });
@@ -603,20 +653,26 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
   const root = createRoot(dom.window.document.getElementById("root")!);
   try {
     await React.act(async () => {
-      root.render(React.createElement(MemoryRouter, { initialEntries: ["/ko/tools/office-editor/app/"] }, React.createElement(OfficeEditorAppPage)));
+      root.render(
+        React.createElement(
+          MemoryRouter,
+          { initialEntries: ["/ko/tools/office-editor/app/"] },
+          React.createElement(OfficeEditorAppPage),
+        ),
+      );
     });
     await flush(50);
 
-    const initialCanvas = dom.window.document.getElementById("qtcanvas") as HTMLCanvasElement;
-    assert.ok(initialCanvas, "qtcanvas must remain mounted while Track 1 is active");
-    assert.equal(initialCanvas.hidden, true);
+    assert.equal((globalThis as any).__wlHostTest.purgedLegacyCaches, 1, "purgeLegacyOfficeCaches must run once on mount");
 
     const lossNotice = dom.window.document.querySelector('[data-testid="office-track1-loss-notice"]');
     assert.ok(lossNotice, "loss notice must render for landscape + comment xlsx");
     assert.ok(lossNotice.textContent?.includes("메모, 인쇄 설정"));
-    assert.ok(lossNotice.textContent?.includes("빠른 편집기에서 저장하면 위 항목이 제외되거나 단순화됩니다"));
 
-    // Edit -> Save -> Switch to precision editor -> Cancel download -> verify saved edits were forwarded (not originalFile)
+    const switchBtn = dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement;
+    assert.ok(switchBtn);
+    assert.match(switchBtn.textContent ?? "", /PC 고급 편집으로 전환.*약 14 MB/);
+
     await React.act(async () => {
       latestBridgeOptions.onDirty(true);
     });
@@ -627,38 +683,37 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
       (dom.window.document.querySelector('[data-testid="office-save"]') as HTMLButtonElement).click();
     });
     await flush();
-    assert.equal(markSavedCount, 1, "save() must notify iframe via session.markSaved()");
+    assert.equal(markSavedCount, 1);
     assert.equal((globalThis as any).__wlHostTest.unsavedGuard, false);
 
-    prepareBehavior = "hold";
+    craftBootBehavior = "hold";
     await React.act(async () => {
       (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
     });
     await flush();
     const cancelBtn = dom.window.document.querySelector('[data-testid="office-cancel-download"]') as HTMLButtonElement;
-    assert.ok(cancelBtn, "cancel download button must appear during precision download");
+    assert.ok(cancelBtn, "cancel button must appear during Track 2 download");
 
     await React.act(async () => {
       cancelBtn.click();
     });
     await flush();
-    assert.equal(dom.window.document.querySelector('[role="alert"]'), null, "cancel must not trap user on error screen");
+    assert.equal(dom.window.document.querySelector('[role="alert"]'), null);
     assert.equal(new TextDecoder().decode(await loadedFilesInTrack1.at(-1)!.arrayBuffer()), "SAVED_EDITS_PAYLOAD");
 
-    // Unsaved edit -> Switch to precision editor -> Fail download -> verify recovery buttons & guard inheritance
     await React.act(async () => {
       latestBridgeOptions.onDirty(true);
     });
     currentExportPayload = "UNSAVED_RECOVERY_PAYLOAD";
-    prepareBehavior = "fail";
+    craftBootBehavior = "fail";
     await React.act(async () => {
       (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
     });
     await flush();
-    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, true, "unsaved guard must persist across legacy switch");
+    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, true);
     const returnBtn = dom.window.document.querySelector('[data-testid="office-return-track1"]') as HTMLButtonElement;
     const dlRecoveryBtn = dom.window.document.querySelector('[data-testid="office-download-recovery"]') as HTMLButtonElement;
-    assert.ok(returnBtn && dlRecoveryBtn, "error banner must provide return-to-track1 and download-recovery buttons");
+    assert.ok(returnBtn && dlRecoveryBtn);
 
     await React.act(async () => {
       returnBtn.click();
@@ -667,69 +722,99 @@ test("OfficeEditorAppPage preserves saved edits across precision switch, recover
     assert.equal(
       dom.window.document.querySelector('[data-testid="office-toolbar-document"]')?.textContent?.includes("저장하지 않은 변경 있음"),
       true,
-      "returning after unsaved switch must restore dirty indicator",
     );
 
-    // 1st successful precision switch -> open CSV in Track 1 -> 2nd precision switch must reuse existing runtime and same qtcanvas
-    prepareBehavior = "ok";
+    // Track 1 -> Track 2 -> edit/save/exportPdf -> Track 2 -> Track 1 -> Track 2 round-trip
+    craftBootBehavior = "ok";
     await React.act(async () => {
       (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
     });
     await flush();
-    assert.equal(launchedCanvases.length, 1);
-    assert.equal(launchedCanvases[0], initialCanvas);
-    assert.equal(openedFilesInLegacy.length, 1);
+    assert.equal(openedFilesInCraft.length, 1);
+    assert.equal(openedFilesInCraft[0].app, "gridcraft");
+    const firstCraftFrame = openedFilesInCraft[0].frame;
 
+    await React.act(async () => {
+      latestCraftOptions.onDirty(true);
+    });
+    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, true);
+
+    await React.act(async () => {
+      (dom.window.document.querySelector('[data-testid="office-export-pdf"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    assert.equal(craftExportPdfCount, 1);
+    assert.equal(downloadedFiles.at(-1), "report.pdf");
+
+    currentCraftSavePayload = "CRAFT_TO_TRACK1_XLSX_BYTES";
+    const confirmBefore = confirmCalls;
+    await React.act(async () => {
+      (dom.window.document.querySelector('[data-testid="office-switch-track1"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    assert.equal(confirmCalls, confirmBefore + 1, "Track 2 -> Track 1 must ask confirmation");
+    assert.equal(new TextDecoder().decode(await loadedFilesInTrack1.at(-1)!.arrayBuffer()), "CRAFT_TO_TRACK1_XLSX_BYTES");
+
+    currentExportPayload = "RESWITCH_TO_CRAFT_BYTES";
+    await React.act(async () => {
+      (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
+    });
+    await flush();
+    assert.equal(openedFilesInCraft.length, 2);
+    assert.notEqual(openedFilesInCraft[1].frame, firstCraftFrame, "Track 2 -> Track 1 -> Track 2 must recreate a fresh iframe");
+    assert.equal(new TextDecoder().decode(await openedFilesInCraft[1].file.arrayBuffer()), "RESWITCH_TO_CRAFT_BYTES");
+
+    // Legacy .ppt automatic Track 2 entry shows DeckCraft Korean beta badge without confirmation modal
     const picker = dom.window.document.querySelector('[data-testid="office-file-picker"]') as HTMLInputElement;
+    await React.act(async () => {
+      latestCraftOptions.onDirty(false);
+    });
+    const confirmBeforeLegacy = confirmCalls;
+    const pptFile = new File(["legacy-ppt"], "slides.ppt");
+    await React.act(async () => {
+      Object.defineProperty(picker, "files", { configurable: true, value: [pptFile] });
+      picker.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    await flush();
+    assert.equal(confirmCalls, confirmBeforeLegacy, "desktop legacy .ppt must enter Track 2 automatically with 0 modals");
+    assert.equal(openedFilesInCraft.at(-1)?.app, "deckcraft");
+    const betaNotice = dom.window.document.querySelector('[data-testid="office-craft-beta-notice"]');
+    assert.ok(betaNotice?.textContent?.includes("베타 · 영문 메뉴 · 한글 본문 지원"));
+
+    // CSV in Track 1 -> uncommitted typing -> switch to Track 2 flushes and converts to .xlsx
     const csvFile = new File(["사번,이름\n00123,홍길동"], "staff.csv", { type: "text/csv" });
-    currentExportPayload = "CSV_CONVERTED_XLSX_BYTES";
+    nextFlushDirty = false;
     await React.act(async () => {
       Object.defineProperty(picker, "files", { configurable: true, value: [csvFile] });
       picker.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
     });
     await flush();
-
     const csvNotice = dom.window.document.querySelector('[data-testid="office-track1-csv-notice"]');
-    assert.ok(csvNotice, "CSV notice must render when csvMeta is returned");
-    assert.ok(csvNotice.textContent?.includes("CP949"));
-    assert.ok(csvNotice.textContent?.includes("저장 시 XLSX 형식으로 내려받습니다"));
-
-    await React.act(async () => {
-      (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
-    });
-    await flush();
-    assert.equal(launchedCanvases.length, 1, "2nd precision switch must not re-launch runtime");
-    assert.equal(dom.window.document.getElementById("qtcanvas"), initialCanvas, "qtcanvas element identity must never change");
-    assert.equal(openedFilesInLegacy.length, 2, "2nd precision switch must directly call runtime.open()");
-    assert.equal(openedFilesInLegacy[1].name, "staff.xlsx", "CSV precision switch must convert file name to .xlsx");
-    assert.equal(new TextDecoder().decode(await openedFilesInLegacy[1].arrayBuffer()), "CSV_CONVERTED_XLSX_BYTES");
-
-    // Uncommitted typing (before onDirty(true) fires): flushState() -> { dirty: true } must force exportBytes() and keep unsavedGuard
-    const uncommittedXlsx = new File([lossXlsxBytes], "uncommitted.xlsx", {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    });
-    nextFlushDirty = false;
-    await React.act(async () => {
-      Object.defineProperty(picker, "files", { configurable: true, value: [uncommittedXlsx] });
-      picker.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
-    });
-    await flush();
-    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, false);
+    assert.ok(csvNotice?.textContent?.includes("CP949"));
 
     const flushBefore = flushStateCount;
     const exportBefore = exportBytesCount;
     nextFlushDirty = true;
-    currentExportPayload = "FLUSHED_TYPING_WITHOUT_ENTER";
+    currentExportPayload = "FLUSHED_CSV_XLSX_BYTES";
     await React.act(async () => {
       (dom.window.document.querySelector('[data-testid="office-switch-legacy"]') as HTMLButtonElement).click();
     });
     await flush();
-    assert.equal(flushStateCount, flushBefore + 1, "switchToLegacy must call session.flushState()");
-    assert.equal(exportBytesCount, exportBefore + 1, "flushState({ dirty: true }) must export latest uncommitted edits");
-    assert.equal(openedFilesInLegacy.length, 3);
-    assert.equal(new TextDecoder().decode(await openedFilesInLegacy[2].arrayBuffer()), "FLUSHED_TYPING_WITHOUT_ENTER");
-    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, true, "flushState({ dirty: true }) must carry unsavedGuard into legacy view");
-    void releaseHeldPrepare;
+    assert.equal(flushStateCount, flushBefore + 1);
+    assert.equal(exportBytesCount, exportBefore + 1);
+    assert.equal(openedFilesInCraft.at(-1)?.file.name, "staff.xlsx");
+    assert.equal(new TextDecoder().decode(await openedFilesInCraft.at(-1)!.file.arrayBuffer()), "FLUSHED_CSV_XLSX_BYTES");
+    assert.equal((globalThis as any).__wlHostTest.unsavedGuard, true);
+
+    // Unsupported .odp file shows explicit rejection alert
+    const odpFile = new File(["unsupported"], "deck.odp");
+    await React.act(async () => {
+      Object.defineProperty(picker, "files", { configurable: true, value: [odpFile] });
+      picker.dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    });
+    await flush();
+    const alert = dom.window.document.querySelector('[role="alert"]');
+    assert.ok(alert?.textContent?.includes(".odp(OpenDocument 프레젠테이션) 형식은 지원하지 않습니다"));
   } finally {
     await React.act(async () => {
       root.unmount();

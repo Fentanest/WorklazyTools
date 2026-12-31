@@ -1,0 +1,621 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { JSDOM } from "jsdom";
+
+import {
+  CRAFT_META_CSP,
+  CRAFT_OFFICE_APPS,
+  craftAppForExtension,
+  craftIframeUrl,
+  injectCraftMetaCsp,
+  installCraftFrameGuards,
+  isAllowedCraftPath,
+  isCraftDesktopSupported,
+  isUnsupportedLegacyOfficeExtension,
+  patchWordCraftConfigToml,
+  purgeLegacyOfficeCaches,
+} from "../../src/features/office-editor/craftOfficeBridge.ts";
+import {
+  isSupportedOfficeFile,
+  unsupportedOdpMessage,
+  unsupportedOfficeFileMessage,
+} from "../../src/features/office-editor/officeEditorHelpers.ts";
+
+const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const require = createRequire(import.meta.url);
+
+function setGlobal(name: string, value: unknown): () => void {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+  Object.defineProperty(globalThis, name, { configurable: true, value });
+  return () => {
+    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+    else Reflect.deleteProperty(globalThis, name);
+  };
+}
+
+async function loadCraftBridgeWithCoiSpy(coiHook: (baseUrl: string, probeUrl?: string) => Promise<void>) {
+  const result = await build({
+    entryPoints: [path.join(repositoryRoot, "src/features/office-editor/craftOfficeBridge.ts")],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "cjs",
+    logLevel: "silent",
+    define: {
+      "import.meta.env.BASE_URL": '"/"',
+    },
+    plugins: [
+      {
+        name: "coi-spy",
+        setup(builder) {
+          builder.onResolve({ filter: /vendorCoiServiceWorker(?:\.ts)?$/ }, () => ({
+            path: "coi-spy",
+            namespace: "coi-spy",
+          }));
+          builder.onLoad({ filter: /.*/, namespace: "coi-spy" }, () => ({
+            contents: "export async function ensureVendorCoiServiceWorker(b, p) { return globalThis.__wlCraftCoiSpy(b, p); }",
+            loader: "ts",
+          }));
+        },
+      },
+    ],
+  });
+  (globalThis as Record<string, unknown>).__wlCraftCoiSpy = coiHook;
+  const mod = { exports: {} as Record<string, any> };
+  new Function("require", "module", "exports", result.outputFiles[0].text)(require, mod, mod.exports);
+  return mod.exports as typeof import("../../src/features/office-editor/craftOfficeBridge.ts");
+}
+
+test("extension routing maps Word, Spreadsheet, and Presentation formats to Craft apps and rejects .odp", () => {
+  for (const ext of ["docx", ".DOCX", "doc", "report.doc", "odt", "rtf"]) {
+    assert.equal(craftAppForExtension(ext), "wordcraft", ext);
+  }
+  for (const ext of ["xlsx", "xls", "xlsb", "ods", "csv", "sheet.XLSB"]) {
+    assert.equal(craftAppForExtension(ext), "gridcraft", ext);
+  }
+  for (const ext of ["pptx", "ppt", "potx", "ppsx", "slides.POTX"]) {
+    assert.equal(craftAppForExtension(ext), "deckcraft", ext);
+  }
+
+  assert.equal(craftAppForExtension("odp"), undefined);
+  assert.equal(craftAppForExtension("deck.ODP"), undefined);
+  assert.equal(isUnsupportedLegacyOfficeExtension("odp"), true);
+  assert.equal(isUnsupportedLegacyOfficeExtension(".ODP"), true);
+  assert.equal(isUnsupportedLegacyOfficeExtension("pptx"), false);
+  assert.equal(isSupportedOfficeFile(new File(["x"], "slides.odp")), false);
+  assert.equal(isSupportedOfficeFile(new File(["x"], "notes.rtf")), true);
+  assert.equal(isSupportedOfficeFile(new File(["x"], "book.xlsb")), true);
+  assert.equal(isSupportedOfficeFile(new File(["x"], "template.potx")), true);
+  assert.equal(isSupportedOfficeFile(new File(["x"], "show.ppsx")), true);
+
+  assert.equal(CRAFT_OFFICE_APPS.wordcraft.version, "0.22.0");
+  assert.equal(CRAFT_OFFICE_APPS.wordcraft.approxDownloadMb, 46);
+  assert.equal(CRAFT_OFFICE_APPS.gridcraft.version, "0.20.0");
+  assert.equal(CRAFT_OFFICE_APPS.gridcraft.approxDownloadMb, 14);
+  assert.equal(CRAFT_OFFICE_APPS.deckcraft.version, "0.21.0");
+  assert.equal(CRAFT_OFFICE_APPS.deckcraft.approxDownloadMb, 26);
+  assert.equal(CRAFT_OFFICE_APPS.deckcraft.betaEnglishMenu, true);
+
+  assert.equal(
+    unsupportedOfficeFileMessage(new File(["x"], "legacy.odp"), "ko"),
+    unsupportedOdpMessage("ko"),
+  );
+  assert.equal(
+    unsupportedOfficeFileMessage(new File(["x"], "legacy.odp"), "en"),
+    unsupportedOdpMessage("en"),
+  );
+});
+
+test("craftIframeUrl builds pinned ?host=parent&lang=ko|en URLs and disables presenter popup on deckcraft", () => {
+  assert.equal(
+    craftIframeUrl("wordcraft", "/", "ko"),
+    "/vendor/wordcraft/0.22.0/?host=parent&lang=ko",
+  );
+  assert.equal(
+    craftIframeUrl("wordcraft", "/worklazytools/", "en"),
+    "/worklazytools/vendor/wordcraft/0.22.0/?host=parent&lang=en",
+  );
+  assert.equal(
+    craftIframeUrl("gridcraft", "/", "ko"),
+    "/vendor/gridcraft/0.20.0/?host=parent&lang=ko",
+  );
+  assert.equal(
+    craftIframeUrl("gridcraft", "/", "en"),
+    "/vendor/gridcraft/0.20.0/?host=parent&lang=en",
+  );
+  assert.equal(
+    craftIframeUrl("deckcraft", "/", "ko"),
+    "/vendor/deckcraft/0.21.0/?host=parent&lang=ko&presenter=false",
+  );
+  assert.equal(
+    craftIframeUrl("deckcraft", "/sub/", "en"),
+    "/sub/vendor/deckcraft/0.21.0/?host=parent&lang=en&presenter=false",
+  );
+
+  assert.equal(
+    isAllowedCraftPath("/vendor/wordcraft/0.22.0/", "/vendor/wordcraft/0.22.0/?host=parent&lang=ko"),
+    true,
+  );
+  assert.equal(
+    isAllowedCraftPath("/vendor/wordcraft/0.22.0/index.html", "/vendor/wordcraft/0.22.0/?host=parent&lang=ko"),
+    true,
+  );
+  assert.equal(
+    isAllowedCraftPath("/vendor/wordcraft/0.23.0/", "/vendor/wordcraft/0.22.0/?host=parent&lang=ko"),
+    false,
+  );
+});
+
+test("isCraftDesktopSupported gates out mobile/coarse pointer viewports and requires WebGPU or WebGL2", () => {
+  const restoreMobile = setGlobal("window", {
+    matchMedia: (q: string) => ({ matches: q === "(max-width: 820px)" }),
+  });
+  const restoreNavGpu = setGlobal("navigator", { gpu: {} });
+  try {
+    assert.equal(isCraftDesktopSupported(), false);
+  } finally {
+    restoreMobile();
+    restoreNavGpu();
+  }
+
+  const restoreCoarse = setGlobal("window", {
+    matchMedia: (q: string) => ({ matches: q === "(pointer: coarse)" }),
+  });
+  const restoreNavGpu2 = setGlobal("navigator", { gpu: {} });
+  try {
+    assert.equal(isCraftDesktopSupported(), false);
+  } finally {
+    restoreCoarse();
+    restoreNavGpu2();
+  }
+
+  const restoreDesktop = setGlobal("window", { matchMedia: () => ({ matches: false }) });
+  const restoreGpu = setGlobal("navigator", { gpu: {} });
+  try {
+    assert.equal(isCraftDesktopSupported(), true);
+  } finally {
+    restoreGpu();
+    restoreDesktop();
+  }
+
+  const restoreDesktopWebgl = setGlobal("window", { matchMedia: () => ({ matches: false }) });
+  const restoreNoGpu = setGlobal("navigator", { userAgent: "Mozilla/5.0 Chrome" });
+  const restoreDocWebgl = setGlobal("document", {
+    createElement: (tag: string) => ({
+      getContext: (kind: string) => (tag === "canvas" && kind === "webgl2" ? {} : null),
+    }),
+  });
+  try {
+    assert.equal(isCraftDesktopSupported(), true);
+  } finally {
+    restoreDocWebgl();
+    restoreNoGpu();
+    restoreDesktopWebgl();
+  }
+
+  const restoreDesktopNone = setGlobal("window", { matchMedia: () => ({ matches: false }) });
+  const restoreNoGpu2 = setGlobal("navigator", { userAgent: "Mozilla/5.0 Chrome" });
+  const restoreDocNone = setGlobal("document", {
+    createElement: () => ({ getContext: () => null }),
+  });
+  try {
+    assert.equal(isCraftDesktopSupported(), false);
+  } finally {
+    restoreDocNone();
+    restoreNoGpu2();
+    restoreDesktopNone();
+  }
+});
+
+test("patchWordCraftConfigToml updates top-level language, showDiscord, and fontDownloadNotice while preserving user sections", () => {
+  const created = patchWordCraftConfigToml(null, "en");
+  assert.equal(
+    created,
+    'schema_version = 1\nlanguage = "en"\nshowDiscord = false\nfontDownloadNotice = false\n',
+  );
+
+  const existing = [
+    "schema_version = 1",
+    'language = "en"',
+    "showDiscord = true",
+    'tab = "Insert"',
+    "",
+    "[general]",
+    'theme = "light"',
+  ].join("\n");
+  const patched = patchWordCraftConfigToml(existing, "ko");
+  assert.match(patched, /^schema_version = 1\nfontDownloadNotice = false\nlanguage = "ko"\nshowDiscord = false\ntab = "Insert"/);
+  assert.match(patched, /\[general\]\ntheme = "light"$/);
+});
+
+test("installCraftFrameGuards blocks external window.open and external target=_blank clicks, injects CSP, and forwards focus escape keys", () => {
+  const hostDom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const frameDom = new JSDOM(
+    '<!doctype html><html><head></head><body><a id="ext" target="_blank" href="https://discord.gg/storytold">Discord</a><a id="same" href="/ko/tools/office-editor">Guide</a></body></html>',
+    { url: "https://worklazy.test/vendor/wordcraft/0.22.0/?host=parent&lang=ko" },
+  );
+
+  const openedCalls: Array<[string, string | undefined, string | undefined]> = [];
+  frameDom.window.open = ((url?: string | URL, target?: string, features?: string) => {
+    openedCalls.push([String(url ?? ""), target, features]);
+    return null;
+  }) as typeof frameDom.window.open;
+
+  const restoreWindow = setGlobal("window", hostDom.window);
+  try {
+    let escapeCount = 0;
+    const loadListeners = new Set<() => void>();
+    const iframe = {
+      src: "/vendor/wordcraft/0.22.0/?host=parent&lang=ko",
+      contentWindow: frameDom.window,
+      contentDocument: frameDom.window.document,
+      addEventListener(type: string, fn: () => void) {
+        if (type === "load") loadListeners.add(fn);
+      },
+      removeEventListener(type: string, fn: () => void) {
+        if (type === "load") loadListeners.delete(fn);
+      },
+    } as unknown as HTMLIFrameElement;
+
+    const cleanup = installCraftFrameGuards(
+      iframe,
+      "/vendor/wordcraft/0.22.0/?host=parent&lang=ko",
+      () => {
+        escapeCount += 1;
+      },
+    );
+
+    const metas = frameDom.window.document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]');
+    assert.equal(metas.length, 1);
+    assert.equal(metas[0].getAttribute("content"), CRAFT_META_CSP);
+    injectCraftMetaCsp(frameDom.window.document);
+    assert.equal(frameDom.window.document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]').length, 1);
+
+    const discordResult = frameDom.window.open("https://discord.gg/invite", "_blank");
+    assert.equal(discordResult, null);
+    assert.equal(openedCalls.length, 0, "external window.open must be blocked before calling underlying open");
+
+    frameDom.window.open("blob:https://worklazy.test/1234-5678", "_blank");
+    assert.equal(openedCalls.length, 1);
+    assert.match(openedCalls[0][2] ?? "", /noopener/);
+    assert.match(openedCalls[0][2] ?? "", /noreferrer/);
+
+    const extAnchor = frameDom.window.document.getElementById("ext") as HTMLAnchorElement;
+    const extClick = new frameDom.window.MouseEvent("click", { bubbles: true, cancelable: true });
+    extAnchor.dispatchEvent(extClick);
+    assert.equal(extClick.defaultPrevented, true, "external anchor click must be prevented in capture phase");
+
+    const sameAnchor = frameDom.window.document.getElementById("same") as HTMLAnchorElement;
+    const sameClick = new frameDom.window.MouseEvent("click", { bubbles: true, cancelable: true });
+    sameAnchor.dispatchEvent(sameClick);
+    assert.equal(sameClick.defaultPrevented, false, "same-origin anchor click must not be blocked");
+
+    const altShiftH = new frameDom.window.KeyboardEvent("keydown", {
+      key: "H",
+      code: "KeyH",
+      altKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    frameDom.window.document.dispatchEvent(altShiftH);
+    assert.equal(altShiftH.defaultPrevented, true);
+    assert.equal(escapeCount, 1);
+
+    const ctrlF6 = new frameDom.window.KeyboardEvent("keydown", {
+      key: "F6",
+      code: "F6",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    frameDom.window.document.dispatchEvent(ctrlF6);
+    assert.equal(ctrlF6.defaultPrevented, true);
+    assert.equal(escapeCount, 2);
+
+    cleanup();
+    assert.equal(loadListeners.size, 0);
+  } finally {
+    restoreWindow();
+    frameDom.window.close();
+    hostDom.window.close();
+  }
+});
+
+test("purgeLegacyOfficeCaches removes only worklazy-office-* caches and preserves unrelated caches", async () => {
+  const existing = new Set([
+    "worklazy-office-2026-10-07",
+    "worklazy-office-legacy",
+    "docx-editor-fonts",
+    "worklazy-models-v1",
+  ]);
+  const restoreCaches = setGlobal("caches", {
+    keys: async () => [...existing],
+    delete: async (key: string) => existing.delete(key),
+  });
+  try {
+    const deleted = await purgeLegacyOfficeCaches();
+    assert.deepEqual(deleted, ["worklazy-office-2026-10-07", "worklazy-office-legacy"]);
+    assert.deepEqual([...existing], ["docx-editor-fonts", "worklazy-models-v1"]);
+  } finally {
+    restoreCaches();
+  }
+});
+
+test("connectCraftOfficeFrame awaits ensureVendorCoiServiceWorker before assigning frame.src and completes ?host=parent round-trip", async () => {
+  let releaseCoi!: () => void;
+  const coiCalls: Array<[string, string | undefined]> = [];
+  const { connectCraftOfficeFrame } = await loadCraftBridgeWithCoiSpy(
+    (baseUrl, probeUrl) =>
+      new Promise<void>((resolve) => {
+        coiCalls.push([baseUrl, probeUrl]);
+        releaseCoi = resolve;
+      }),
+  );
+
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const restoreWindow = setGlobal("window", dom.window);
+  const storedLocal = new Map<string, string>();
+  const restoreLocal = setGlobal("localStorage", {
+    getItem: (k: string) => storedLocal.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storedLocal.set(k, v);
+    },
+  });
+
+  try {
+    const sentToFrame: Array<{ payload: Record<string, unknown>; transferCount: number }> = [];
+    const progressEvents: Array<{ loadedBytes: number; totalBytes: number }> = [];
+    const dirtyEvents: boolean[] = [];
+    const externalSaves: Array<{ name: string; byteLength: number; saveAs: boolean }> = [];
+    const failedEvents: string[] = [];
+    let currentSrc = "";
+
+    const frameWindow = {
+      postMessage(payload: Record<string, unknown>, _origin?: string, transfer?: Transferable[]) {
+        sentToFrame.push({ payload, transferCount: transfer?.length ?? 0 });
+      },
+    };
+
+    const frame = {
+      get src() {
+        return currentSrc;
+      },
+      set src(value: string) {
+        currentSrc = value;
+      },
+      contentWindow: frameWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLIFrameElement;
+
+    const connectPromise = connectCraftOfficeFrame(frame, {
+      app: "wordcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: (dirty) => dirtyEvents.push(dirty),
+      onProgress: (info) => progressEvents.push(info),
+      onExternalSave: (saved) =>
+        externalSaves.push({ name: saved.name, byteLength: saved.bytes.byteLength, saveAs: saved.saveAs }),
+      onFailed: (detail) => failedEvents.push(detail),
+    });
+
+    assert.deepEqual(coiCalls, [["/", "/vendor/wordcraft/0.22.0/?host=parent&lang=ko"]]);
+    assert.equal(frame.src, "", "frame.src must not be assigned before ensureVendorCoiServiceWorker resolves");
+    assert.match(storedLocal.get("wordcraft/config.toml") ?? "", /language = "ko"/);
+
+    releaseCoi();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(frame.src, "/vendor/wordcraft/0.22.0/?host=parent&lang=ko");
+
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "worklazy:craft-progress", app: "wordcraft", loadedBytes: 16_777_216, totalBytes: 133_267_928 },
+      }),
+    );
+    assert.deepEqual(progressEvents, [{ loadedBytes: 16_777_216, totalBytes: 133_267_928 }]);
+
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "wordcraft:ready", version: "1", appVersion: "0.22.0" },
+      }),
+    );
+    const session = await connectPromise;
+    try {
+      await session.openFile(new File(["hello-docx"], "proposal.doc"));
+      assert.equal(sentToFrame[0].payload.type, "wordcraft:open");
+      assert.equal(sentToFrame[0].payload.name, "proposal.doc");
+      assert.equal((sentToFrame[0].payload.bytes as ArrayBuffer).byteLength, 10);
+      assert.equal(sentToFrame[0].transferCount, 1);
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      assert.deepEqual(dirtyEvents, [true]);
+
+      const savePromise = session.saveBytes();
+      const saveCommand = sentToFrame.at(-1)!.payload;
+      assert.equal(saveCommand.type, "worklazy:craft-save");
+      assert.equal(typeof saveCommand.requestId, "string");
+
+      const savedBytes = Uint8Array.from(new TextEncoder().encode("PK\x03\x04DOCX_SAVED")).buffer;
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "proposal.docx", saveAs: true, bytes: savedBytes },
+        }),
+      );
+      const saveResult = await savePromise;
+      assert.equal(saveResult.name, "proposal.docx");
+      assert.equal(saveResult.saveAs, true);
+      assert.equal(new TextDecoder().decode(saveResult.bytes), "PK\x03\x04DOCX_SAVED");
+      assert.equal(sentToFrame.at(-1)!.payload.type, "wordcraft:saved", "host must acknowledge wordcraft:save with wordcraft:saved");
+
+      const externalBytes = Uint8Array.from(new TextEncoder().encode("PK\x03\x04CTRL_S_INSIDE")).buffer;
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "proposal.docx", saveAs: false, bytes: externalBytes },
+        }),
+      );
+      assert.deepEqual(externalSaves, [{ name: "proposal.docx", byteLength: externalBytes.byteLength, saveAs: false }]);
+      assert.equal(sentToFrame.at(-1)!.payload.type, "wordcraft:saved");
+
+      const pdfPromise = session.exportPdf("proposal.pdf");
+      const pdfCommand = sentToFrame.at(-1)!.payload;
+      assert.equal(pdfCommand.type, "worklazy:craft-export-pdf");
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: {
+            type: "wordcraft:save",
+            name: "proposal.pdf",
+            saveAs: false,
+            bytes: Uint8Array.from(new TextEncoder().encode("%PDF-1.7")).buffer,
+          },
+        }),
+      );
+      const pdfResult = await pdfPromise;
+      assert.equal(pdfResult.name, "proposal.pdf");
+      assert.equal(new TextDecoder().decode(pdfResult.bytes), "%PDF-1.7");
+
+      const failingSave = session.saveBytes();
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:failed", error: "save-failed" },
+        }),
+      );
+      await assert.rejects(failingSave, /save-failed/);
+      assert.deepEqual(failedEvents, ["save-failed"]);
+
+      const langResult = session.setLanguage("en");
+      assert.deepEqual(langResult, { appliedLive: false, requiresReload: true });
+      assert.match(storedLocal.get("wordcraft/config.toml") ?? "", /language = "en"/);
+    } finally {
+      session.close();
+    }
+  } finally {
+    delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreLocal();
+    restoreWindow();
+    dom.window.close();
+  }
+});
+
+test("connectCraftOfficeFrame supports DeckCraft command-result transferable saveBytes/exportPdf and GridCraft live language switch", async () => {
+  const { connectCraftOfficeFrame } = await loadCraftBridgeWithCoiSpy(async () => {});
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const restoreWindow = setGlobal("window", dom.window);
+  try {
+    const sentToDeck: Array<Record<string, unknown>> = [];
+    const deckWindow = {
+      postMessage(payload: Record<string, unknown>) {
+        sentToDeck.push(payload);
+      },
+    };
+    const deckFrame = {
+      src: "",
+      contentWindow: deckWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLIFrameElement;
+
+    const deckPromise = connectCraftOfficeFrame(deckFrame, {
+      app: "deckcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: () => {},
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(deckFrame.src, "/vendor/deckcraft/0.21.0/?host=parent&lang=ko&presenter=false");
+
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: deckWindow as unknown as Window,
+        data: { type: "deckcraft:ready", version: "1", appVersion: "0.21.0" },
+      }),
+    );
+    const deckSession = await deckPromise;
+    await deckSession.openFile(new File(["legacy-ppt"], "slides.ppt"));
+
+    const pptxSave = deckSession.saveBytes({ format: "pptx", fileName: "slides.ppt" });
+    const reqId = sentToDeck.at(-1)!.requestId as string;
+    assert.equal(sentToDeck.at(-1)!.format, "pptx");
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: deckWindow as unknown as Window,
+        data: {
+          type: "worklazy:craft-command-result",
+          app: "deckcraft",
+          requestId: reqId,
+          ok: true,
+          bytes: new TextEncoder().encode("PK\x03\x04PPTX_OUT").buffer,
+        },
+      }),
+    );
+    const pptxOut = await pptxSave;
+    assert.equal(pptxOut.name, "slides.pptx");
+    assert.equal(new TextDecoder().decode(pptxOut.bytes), "PK\x03\x04PPTX_OUT");
+    deckSession.close();
+
+    const sentToGrid: Array<Record<string, unknown>> = [];
+    const gridWindow = {
+      postMessage(payload: Record<string, unknown>) {
+        sentToGrid.push(payload);
+      },
+    };
+    const gridFrame = {
+      src: "",
+      contentWindow: gridWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLIFrameElement;
+    const gridPromise = connectCraftOfficeFrame(gridFrame, {
+      app: "gridcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: () => {},
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: gridWindow as unknown as Window,
+        data: { type: "gridcraft:ready", version: "1", appVersion: "0.20.0" },
+      }),
+    );
+    const gridSession = await gridPromise;
+    assert.deepEqual(gridSession.setLanguage("en"), { appliedLive: true, requiresReload: false });
+    assert.deepEqual(sentToGrid.at(-1), { type: "worklazy:craft-set-lang", lang: "en" });
+    gridSession.close();
+  } finally {
+    delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreWindow();
+    dom.window.close();
+  }
+});
