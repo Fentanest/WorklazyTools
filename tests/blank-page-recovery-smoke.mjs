@@ -351,8 +351,7 @@ try {
         await page.goto(`${server.url}/${language}${tool.path.replace(/\/$/, "")}/`);
         if (tool.toolId === "excel-merger") await page.locator(".ui-page-header").waitFor();
         else if (tool.toolId === "office-editor") {
-          await page.waitForURL(/\/tools\/office-editor\/app\/$/);
-          await page.locator('[data-tool-page="office-editor-app"]').waitFor();
+          await page.locator('[data-tool-page="office-editor"]').waitFor();
         }
         else await page.locator(`[data-tool-page="${tool.toolId}"]`).waitFor();
         assert.equal(await page.locator("[data-route-error]").count(), 0);

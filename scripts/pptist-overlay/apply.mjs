@@ -79,6 +79,11 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
     "message.error('无法正确读取 / 解析该文件')",
     "message.error(getLanguage() === 'en' ? 'Could not read or parse the file.' : '파일을 올바르게 읽거나 해석하지 못했습니다.')",
   );
+  await replaceAllExact(
+    useImport,
+    "`坐标${index + 1}`",
+    "(getLanguage() === 'en' ? `Point ${index + 1}` : `좌표 ${index + 1}`)",
+  );
   await replaceOnce(
     useImport,
     "      else addSlidesFromData(slides)\n\n      exporting.value = false\n    }\n    reader.readAsArrayBuffer(file)\n  }",
@@ -115,6 +120,11 @@ export async function applyPptistOverlay(workspaceDir, overlayDir) {
     useExport,
     "message.error('导出失败')",
     "message.error(getLanguage() === 'en' ? 'Export failed.' : '내보내지 못했습니다.')",
+  );
+  await replaceAllExact(
+    useExport,
+    "'微软雅黑'",
+    "'NanumGothic'",
   );
 
   const chartConfig = path.join(workspaceDir, "src/configs/chart.ts");

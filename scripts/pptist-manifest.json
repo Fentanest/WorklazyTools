@@ -17,13 +17,13 @@
   "buildWorkspace": ".cache/pptist/build-workspace",
   "maxFileBytes": 20971520,
   "files": {
+    "assets/index-CUyY0CrL.js": {
+      "bytes": 3013647,
+      "sha256": "8ddc21c8b10e22a41e60157d67066e24737173076ccd9ebe2ca7c460ee998576"
+    },
     "assets/index-CVo7VBb-.css": {
       "bytes": 251280,
       "sha256": "95e680cf64cc8678c0056727b03405f3cfba566ae53dbce24b93ab58b4db6897"
-    },
-    "assets/index-FFNU1UWN.js": {
-      "bytes": 3013594,
-      "sha256": "0f3fe86a11cc7ca04d5d0c13c53369fb3dd281beb6e2286f30299ff01d38b8dc"
     },
     "favicon.ico": {
       "bytes": 4286,
@@ -31,7 +31,7 @@
     },
     "index.html": {
       "bytes": 1940,
-      "sha256": "e0c0eb187789e98dfaf2f5f4ea936ae87a6e6c29328a5223a7e52120d4ede52a"
+      "sha256": "824c78c8e592606397b8e27a6a757875fb2f9cc2e0c2cbd0375d31a9a5379253"
     },
     "logo.png": {
       "bytes": 17666,

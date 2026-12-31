@@ -14,10 +14,10 @@ import ts from "typescript";
 const root = path.resolve(import.meta.dirname, "../..");
 const run = promisify(execFile);
 
+const sampleOleBytes = fsSync.readFileSync(path.join(root, "tests/fixtures/document-converters/sample.xls"));
+
 function oleFile(name: string) {
-  const bytes = new Uint8Array(512);
-  bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
-  return new File([bytes], name);
+  return new File([sampleOleBytes], name);
 }
 
 function transpile(filePath: string) {
@@ -190,8 +190,16 @@ function loadOfficeClient(onCreate?: (loader: any) => void) {
     }
     dispose() { this.disposed = true; }
   }
+  class FakeBentoConvertError extends Error {
+    readonly recoverable: boolean;
+    constructor(message: string, recoverable: boolean) {
+      super(message);
+      this.name = "BentoConvertError";
+      this.recoverable = recoverable;
+    }
+  }
   const client = loadTranspiled("src/features/pdf-converter/officePdfClient.ts", {
-    overrides: { "./bentoOfficeLoader": { BentoOfficeLoader: FakeBentoOfficeLoader } },
+    overrides: { "./bentoOfficeLoader": { BentoOfficeLoader: FakeBentoOfficeLoader, BentoConvertError: FakeBentoConvertError } },
     globals: {
       crossOriginIsolated: true,
       location: { origin: "https://test" },

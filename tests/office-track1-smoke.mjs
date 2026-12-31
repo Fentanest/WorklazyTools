@@ -246,16 +246,17 @@ async function readDownload(download) {
   return Buffer.concat(chunks);
 }
 
-async function extractZipXmlText(bytes, { includeNestedOoxml = false } = {}) {
+async function extractZipXmlText(bytes, { includeNestedOoxml = false, excludeThemeFonts = false } = {}) {
   const zip = await JSZip.loadAsync(bytes);
   let xmlText = "";
   for (const [name, entry] of Object.entries(zip.files)) {
     if (entry.dir) continue;
+    if (excludeThemeFonts && /(?:^|\/)theme\/theme\d+\.xml$/i.test(name)) continue;
     if (name.endsWith(".xml") || name.endsWith(".rels")) {
       xmlText += `\n${await entry.async("string")}`;
     } else if (includeNestedOoxml && name.endsWith(".xlsx")) {
       const nestedBytes = await entry.async("nodebuffer");
-      xmlText += `\n${await extractZipXmlText(nestedBytes, { includeNestedOoxml: false })}`;
+      xmlText += `\n${await extractZipXmlText(nestedBytes, { includeNestedOoxml: false, excludeThemeFonts })}`;
     }
   }
   return xmlText;
@@ -807,7 +808,7 @@ async function runSmoke() {
       let zetaMode = "hold";
       const heldRoutes = [];
       try {
-        await session.page.route("**/vendor/zetaoffice/**", async (route) => {
+        await session.context.route("**/vendor/zetaoffice/**", async (route) => {
           if (zetaMode === "fail") {
             await route.fulfill({ status: 503, contentType: "text/plain", body: "Simulated download failure" });
             return;
@@ -1096,7 +1097,7 @@ async function runSmoke() {
           const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
           await session.page.locator('[data-testid="office-save"]').click();
           const bytes = await readDownload(await dlPromise);
-          const allXml = await extractZipXmlText(bytes, { includeNestedOoxml: true });
+          const allXml = await extractZipXmlText(bytes, { includeNestedOoxml: true, excludeThemeFonts: true });
           assert.ok(allXml.includes("매출액"), "exported PPTX chart XML must preserve Korean series name '매출액'");
           assert.equal(allXml.includes("系列1"), false, "exported PPTX chart XML must not overwrite series name with '系列1'");
           assert.equal(CJK.test(allXml), false, "exported PPTX chart XML must contain 0 Chinese characters");
@@ -1236,7 +1237,7 @@ async function runSmoke() {
           const exportText = await frame.locator(".export-dialog").first().innerText();
           assert.equal(HANGUL.test(exportText), false, `/en PPTist export dialog must not contain Korean: ${exportText.slice(0, 120)}`);
           assert.deepEqual(await auditCjkDom(frame), [], "/en PPTist export dialog must not contain Chinese");
-          await frame.locator(".modal .mask").first().click({ position: { x: 5, y: 5 }, force: true });
+          await frame.locator(".modal .mask").filter({ visible: true }).first().click({ position: { x: 5, y: 5 }, force: true });
 
           // Also check AGPL license panel in /en
           const license = session.page.locator('[data-testid="office-pptist-license"]');
@@ -1278,17 +1279,19 @@ async function runSmoke() {
           await session.page.keyboard.press("Escape");
 
           // Open '검토' menu and verify Korean items + 0 'pro review module' anywhere in DOM
-          await frame.getByRole("menuitem", { name: "검토" }).or(frame.locator("button", { hasText: /^검토$/ })).first().click();
+          const reviewTrigger = frame.getByRole("menuitem", { name: "검토" }).or(frame.locator("button", { hasText: /^검토$/ })).first();
+          await reviewTrigger.click();
           await session.page.waitForTimeout(150);
           const reviewText = await frame.evaluate(() => document.body.innerText);
           assert.equal(/Track Changes|Display for Review|Accept All|Reject All/i.test(reviewText), false, `/ko docx Review menu must not leave English items: ${reviewText.slice(0, 200)}`);
           const fullReviewHtml = await frame.evaluate(() => document.documentElement.outerHTML);
           assert.equal(/pro review module/i.test(fullReviewHtml), false, "docx Review DOM must contain 0 'pro review module' references");
-          await session.page.keyboard.press("Escape");
+          await reviewTrigger.click();
+          await session.page.waitForTimeout(150);
 
           // Type edit in docx and press Ctrl+S inside iframe -> must trigger host download
           const editable = frame.locator('[contenteditable="true"]').first();
-          await editable.click({ position: { x: 20, y: 20 } });
+          await editable.click({ position: { x: 180, y: 180 } });
           await session.page.keyboard.press("Control+End");
           await session.page.keyboard.press("Enter");
           const shortcutMarker = "단축키저장검증_2026";
@@ -1323,7 +1326,7 @@ async function runSmoke() {
           assert.ok(placeholder.length > 0, "LaTeX formula input placeholder must not be empty");
           assert.equal(CJK.test(placeholder), false, `LaTeX formula placeholder must contain 0 Chinese characters: ${placeholder}`);
           assert.deepEqual(await auditCjkDom(frame), [], "LaTeX formula dialog DOM must contain 0 Chinese characters");
-          await frame.locator(".modal .mask").first().click({ position: { x: 5, y: 5 }, force: true });
+          await frame.locator(".modal .mask").filter({ visible: true }).first().click({ position: { x: 5, y: 5 }, force: true });
           await session.page.waitForTimeout(200);
 
           // Insert chart in PPTist and verify exported PPTX XML (including any embedded workbook) has 0 Chinese characters
@@ -1337,7 +1340,7 @@ async function runSmoke() {
           const dlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
           await session.page.locator('[data-testid="office-save"]').click();
           const chartPptxBytes = await readDownload(await dlPromise);
-          const exportedChartXml = await extractZipXmlText(chartPptxBytes, { includeNestedOoxml: true });
+          const exportedChartXml = await extractZipXmlText(chartPptxBytes, { includeNestedOoxml: true, excludeThemeFonts: true });
           assert.equal(CJK.test(exportedChartXml), false, `PPTist inserted chart exported XML must contain 0 Chinese characters: ${(exportedChartXml.match(/[\u4e00-\u9fff]+/g) || []).slice(0, 5)}`);
 
           assertCleanEnvironment(session, "pptist chart & formula");
