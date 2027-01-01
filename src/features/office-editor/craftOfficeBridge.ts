@@ -676,7 +676,7 @@ export function connectCraftOfficeFrame(
       return true;
     };
 
-    const acknowledgeSaved = (seq: number) => {
+    const acknowledgeSaved = (seq: number, dirtyAfterSnapshot = false) => {
       if (closed) return;
       clearPendingSavedAck();
       const timer = setTimeout(() => {
@@ -686,7 +686,10 @@ export function connectCraftOfficeFrame(
       }, SAVED_ACK_GUARD_MS);
       (timer as unknown as { unref?: () => void }).unref?.();
       pendingSavedAck = { seq, timer };
-      postToFrame({ type: `${app}:saved` });
+      postToFrame({
+        type: `${app}:saved`,
+        ...(dirtyAfterSnapshot ? { dirtyAfterSnapshot: true } : {}),
+      });
     };
 
     let readyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -862,12 +865,12 @@ export function connectCraftOfficeFrame(
             defaultName,
           );
           await verifySavedCraftOoxmlBytes(app, internalPayload.name, internalPayload.bytes);
-          if (!closed && internalPayload.needsSavedAck) {
-            acknowledgeSaved(seqAtStart);
-          }
-          lastOpenedFileName = internalPayload.name;
           const dirtyAfterSnapshot =
             Boolean(internalPayload.dirtyAfterSnapshot) || dirtyMutationSeq > seqAtStart;
+          if (!closed && internalPayload.needsSavedAck) {
+            acknowledgeSaved(seqAtStart, dirtyAfterSnapshot);
+          }
+          lastOpenedFileName = internalPayload.name;
           return {
             name: internalPayload.name,
             bytes: internalPayload.bytes,
@@ -1048,16 +1051,16 @@ export function connectCraftOfficeFrame(
             .saveBytes({ format: expectedFormat, fileName: normalizedTargetName })
             .then((normalized) => {
               if (closed) return;
-              if (pendingSavedAck !== null) {
-                pendingSavedAck.seq = Math.min(pendingSavedAck.seq, seqAtArrival);
-              } else {
-                acknowledgeSaved(seqAtArrival);
-              }
-              lastOpenedFileName = normalized.name;
               const dirtyAfterSnapshot =
                 payloadDirtyAfter
                 || Boolean(normalized.dirtyAfterSnapshot)
                 || dirtyMutationSeq > seqAtArrival;
+              if (pendingSavedAck !== null) {
+                pendingSavedAck.seq = Math.min(pendingSavedAck.seq, seqAtArrival);
+              } else {
+                acknowledgeSaved(seqAtArrival, dirtyAfterSnapshot);
+              }
+              lastOpenedFileName = normalized.name;
               onExternalSave?.({
                 name: normalized.name,
                 bytes: normalized.bytes,
@@ -1083,9 +1086,9 @@ export function connectCraftOfficeFrame(
             .then(() => {
               inFlightSaveSeqs.delete(flightToken);
               if (closed) return;
-              acknowledgeSaved(seqAtArrival);
-              lastOpenedFileName = resolvedName;
               const dirtyAfterSnapshot = payloadDirtyAfter || dirtyMutationSeq > seqAtArrival;
+              acknowledgeSaved(seqAtArrival, dirtyAfterSnapshot);
+              lastOpenedFileName = resolvedName;
               onExternalSave?.({
                 name: resolvedName,
                 bytes,

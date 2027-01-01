@@ -1185,7 +1185,7 @@ test("connectCraftOfficeFrame preserves post-snapshot dirty state across async O
       const raceSaved1 = await saveWithDirtyMsg;
       assert.equal(raceSaved1.verified, true);
       assert.equal(raceSaved1.dirtyAfterSnapshot, true);
-      assert.equal(sentToFrame.at(-1)?.type, "wordcraft:saved");
+      assert.deepEqual(sentToFrame.at(-1), { type: "wordcraft:saved", dirtyAfterSnapshot: true });
 
       dom.window.dispatchEvent(
         new dom.window.MessageEvent("message", {
@@ -1233,6 +1233,7 @@ test("connectCraftOfficeFrame preserves post-snapshot dirty state across async O
       const raceSaved2 = await saveWithEditActivity;
       assert.equal(raceSaved2.verified, true);
       assert.equal(raceSaved2.dirtyAfterSnapshot, true);
+      assert.deepEqual(sentToFrame.at(-1), { type: "wordcraft:saved", dirtyAfterSnapshot: true });
 
       dom.window.dispatchEvent(
         new dom.window.MessageEvent("message", {
@@ -1270,6 +1271,7 @@ test("connectCraftOfficeFrame preserves post-snapshot dirty state across async O
         verified: true,
         dirtyAfterSnapshot: true,
       });
+      assert.deepEqual(sentToFrame.at(-1), { type: "wordcraft:saved", dirtyAfterSnapshot: true });
       dom.window.dispatchEvent(
         new dom.window.MessageEvent("message", {
           origin: "https://worklazy.test",
@@ -1300,6 +1302,7 @@ test("connectCraftOfficeFrame preserves post-snapshot dirty state across async O
         verified: true,
         dirtyAfterSnapshot: true,
       });
+      assert.deepEqual(sentToFrame.at(-1), { type: "wordcraft:saved", dirtyAfterSnapshot: true });
       dom.window.dispatchEvent(
         new dom.window.MessageEvent("message", {
           origin: "https://worklazy.test",
