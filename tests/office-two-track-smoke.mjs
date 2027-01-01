@@ -1795,12 +1795,135 @@ async function run() {
           assert.equal(await checkBeforeUnloadPrevented(), false);
         }
 
+        // 13e: large GridCraft sheet Ctrl+R right-fill during save must not lose dirty & beforeunload
+        let gridcraftLargeCtrlR = null;
+        {
+          const largeWorkbook = new ExcelJS.Workbook();
+          const largeSheet = largeWorkbook.addWorksheet("Sheet1");
+          for (let r = 1; r <= 4000; r += 1) {
+            const row = [];
+            for (let c = 1; c <= 4; c += 1) row.push(`텍스트 ${r}-${c}`);
+            for (let c = 5; c <= 8; c += 1) row.push(r * c);
+            largeSheet.addRow(row);
+          }
+          const largeXlsxBuffer = Buffer.from(await largeWorkbook.xlsx.writeBuffer());
+          const extractGridParts = async (buffer) => {
+            const zip = await JSZip.loadAsync(buffer);
+            const parts = [];
+            for (const name of ["xl/worksheets/sheet1.xml", "xl/sharedStrings.xml", "xl/styles.xml"]) {
+              const entry = zip.files[name];
+              parts.push(entry && !entry.dir ? await entry.async("string") : null);
+            }
+            return JSON.stringify(parts);
+          };
+
+          await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+            name: "large-sheet.xlsx",
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            buffer: largeXlsxBuffer,
+          });
+          await waitTrack1Editing(session.page, "13e gridcraft large xlsx track1");
+          await waitActiveFileName("large-sheet.xlsx", "13e gridcraft large track1 name");
+          await session.page.locator('[data-testid="office-switch-legacy"]').click();
+          const lgFrame = await waitCraftEditing(session.page, "gridcraft", "13e gridcraft large xlsx");
+          await waitActiveFileName("large-sheet.xlsx", "13e gridcraft large craft name");
+          const lgUi = await lgFrame.evaluate(() => window.gridcraft.uiInspect());
+          const lgRect = Array.isArray(lgUi?.grid) ? lgUi.grid : [28, 215, 1100, 545];
+
+          await lgFrame.locator("#gridcraft_canvas").click({
+            position: { x: Math.round(lgRect[0] + 220), y: Math.round(lgRect[1] + 55) },
+          });
+          await session.page.keyboard.press("F2");
+          await lgFrame.waitForFunction(
+            async () => (await window.gridcraft.uiInspect())?.editor !== null,
+            null,
+            { timeout: 10_000 },
+          );
+          await session.page.keyboard.type("GC_LARGE_CLEAN", { delay: 15 });
+          await session.page.keyboard.press("Enter");
+          await waitToolbarDirty(true, "13e gridcraft large pre-clean-save");
+
+          const cleanStart = Date.now();
+          const cleanDl = session.page.waitForEvent("download", { timeout: 60_000 });
+          await session.page.keyboard.press("Control+s");
+          const cleanDownload = await cleanDl;
+          await readDownload(cleanDownload);
+          const cleanSaveMs = Date.now() - cleanStart;
+          await waitToolbarDirty(false, "13e gridcraft large after clean save");
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), false, "13e gridcraft large clean save must have 0 false-positive dirty");
+          assert.equal(await checkBeforeUnloadPrevented(), false, "13e gridcraft large clean save must clear beforeunload");
+
+          const ratios = [0.25, 0.45, 0.65, 0.85, 1.0];
+          let attempts = 0;
+          let postSnapshotHits = 0;
+          for (let attempt = 0; attempt < ratios.length; attempt += 1) {
+            attempts += 1;
+            await lgFrame.locator("#gridcraft_canvas").click({
+              position: {
+                x: Math.round(lgRect[0] + 220),
+                y: Math.round(lgRect[1] + 55 + attempt * 20),
+              },
+            });
+            await session.page.keyboard.type(`RFILL${attempt}`, { delay: 15 });
+            await session.page.keyboard.press("Enter");
+            await session.page.waitForTimeout(300);
+            await session.page.keyboard.press("ArrowUp");
+            await session.page.waitForTimeout(300);
+
+            const delayMs = Math.max(120, Math.min(1200, Math.round(cleanSaveMs * ratios[attempt])));
+            const dlPromise = session.page.waitForEvent("download", { timeout: 60_000 });
+            await session.page.keyboard.press("Control+s");
+            await session.page.waitForTimeout(delayMs);
+            await session.page.keyboard.press("Control+r");
+            const savedBuffer = await readDownload(await dlPromise);
+            const liveBase64 = await lgFrame.evaluate(async () => {
+              const result = await window.gridcraft.execute("file.saveBytes", { format: "xlsx" });
+              return typeof result?.base64 === "string"
+                ? result.base64
+                : (typeof result?.data === "string" ? result.data : "");
+            });
+            assert.ok(liveBase64, "13e gridcraft large live saveBytes must return xlsx payload");
+            const savedBody = await extractGridParts(savedBuffer);
+            const liveBody = await extractGridParts(Buffer.from(liveBase64, "base64"));
+            await session.page.waitForTimeout(800);
+            if (savedBody !== liveBody) {
+              postSnapshotHits += 1;
+              assert.equal(
+                await isToolbarDirty(),
+                true,
+                "13e gridcraft large post-snapshot Ctrl+R must keep unsaved indicator",
+              );
+              assert.equal(
+                await checkBeforeUnloadPrevented(),
+                true,
+                "13e gridcraft large post-snapshot Ctrl+R must preserve beforeunload guard",
+              );
+            }
+          }
+          assert.ok(
+            postSnapshotHits >= 1,
+            `13e gridcraft large Ctrl+R after save snapshot must be observed at least once (attempts=${attempts})`,
+          );
+
+          const finalDl = session.page.waitForEvent("download", { timeout: 60_000 });
+          await session.page.keyboard.press("Control+s");
+          await readDownload(await finalDl);
+          await waitToolbarDirty(false, "13e gridcraft large final clean save");
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), false, "13e gridcraft large final save must clear unsaved indicator");
+          assert.equal(await checkBeforeUnloadPrevented(), false, "13e gridcraft large final save must clear beforeunload");
+
+          gridcraftLargeCtrlR = { attempts, postSnapshotHits, lost: 0 };
+        }
+
         assertClean(session, "post-save continuous typing dirty & beforeunload preservation");
         summary.postSaveContinuousTyping = {
           wordcraftDocx: true,
           wordcraftOdt: true,
           gridcraftXlsx: true,
           deckcraftPptx: true,
+          gridcraftLargeCtrlR,
         };
         console.log("PASS 13: Clean Ctrl+S + immediate 0.25s continuous typing preserves dirty & beforeunload across WordCraft (.docx/.odt), GridCraft (.xlsx), and DeckCraft (.pptx)");
       } finally {

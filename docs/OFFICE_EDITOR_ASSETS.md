@@ -22,15 +22,15 @@
 
 | 앱 / 버전 | 배포 경로 | 업스트림 릴리스 ZIP (바이트 / SHA-256) | 원본 `_bg.wasm` (바이트 / SHA-256) | 분할 청크 (`<= 16 MiB`) | 배포 트리 용량 |
 | --- | --- | --- | --- | ---: | ---: |
-| `WordCraft v0.22.0` | `public/vendor/wordcraft/0.22.0/` | `wordcraft-web-0.22.0.zip`<br>`45,911,168` B<br>`ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40` | `wordcraft-web-31334cfd0ac1d6f9_bg.wasm`<br>`133,267,928` B<br>`2381dfa2f2a84b7e628268dafd2cf244073d6d8a49c7799753731a1861fcf5f0` | `8`청크 (`part-00`~`07` + `.parts.json`) | `34`파일 · `127.55 MiB` |
-| `GridCraft v0.20.0` | `public/vendor/gridcraft/0.20.0/` | `gridcraft-web-0.20.0.zip`<br>`14,452,431` B<br>`0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e` | `gridcraft-web-1e8d4f6cb124dea7_bg.wasm`<br>`38,855,681` B<br>`251cd50d84806735db1844ce1ae24ace470121871a2b848578a8a2846d2d78e3` | `3`청크 (`part-00`~`02` + `.parts.json`) | `16`파일 · `37.34 MiB` |
-| `DeckCraft v0.21.0` | `public/vendor/deckcraft/0.21.0/` | `deckcraft-web-0.21.0.zip`<br>`26,288,979` B<br>`d23f0dc62b087b09fbed2c8cecd2428117efda5f81abfc7efac32fb8e168ef62` | `deckcraft-web-198cfe667568c801_bg.wasm`<br>`82,716,677` B<br>`0fd9a9dfe1d0b950f3aec80c06800896768d113cd2c24d61d12395e925cf938f` | `5`청크 (`part-00`~`04` + `.parts.json`) | `17`파일 · `79.14 MiB` |
+| `WordCraft v0.22.0` | `public/vendor/wordcraft/0.22.0/` | `wordcraft-web-0.22.0.zip` (로컬 분할 아카이브 `vendor/wordcraft/0.22.0-worklazy.1/`)<br>`45,722,842` B<br>`eaaa6d55950cea4097c51c49c1c28630bb3fb717bffc9c6602587f0469f0eb22` | `wordcraft-web-9fd4b75a4e055104_bg.wasm`<br>`133,008,167` B<br>`6c4576917c8c8ee26b3881ee1113d2179c16761d0f38a9843d065821471c36a4` | `8`청크 (`part-00`~`07` + `.parts.json`) | `34`파일 · `127.32 MiB` |
+| `GridCraft v0.20.0` | `public/vendor/gridcraft/0.20.0/` | `gridcraft-web-0.20.0.zip`<br>`14,452,431` B<br>`0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e` | `gridcraft-web-1e8d4f6cb124dea7_bg.wasm`<br>`38,855,681` B<br>`251cd50d84806735db1844ce1ae24ace470121871a2b848578a8a2846d2d78e3` | `3`청크 (`part-00`~`02` + `.parts.json`) | `16`파일 · `37.37 MiB` |
+| `DeckCraft v0.21.0` | `public/vendor/deckcraft/0.21.0/` | `deckcraft-web-0.21.0.zip`<br>`26,288,979` B<br>`d23f0dc62b087b09fbed2c8cecd2428117efda5f81abfc7efac32fb8e168ef62` | `deckcraft-web-198cfe667568c801_bg.wasm`<br>`82,716,677` B<br>`0fd9a9dfe1d0b950f3aec80c06800896768d113cd2c24d61d12395e925cf938f` | `5`청크 (`part-00`~`04` + `.parts.json`) | `17`파일 · `79.17 MiB` |
 
 ### `<= 16 MiB` 분할 계약 및 운영 절차
 
-1. **정본 매니페스트 (`scripts/craft-office-manifest.json`)**: 앱별 버전, 업스트림 ZIP URL·바이트·SHA-256, 논리 `_bg.wasm` 바이트·SHA-256·`partCount`, 그리고 배포 디렉터리 내 모든 파일(`archive` / `patched` / `chunked`)의 정확한 바이트와 SHA-256을 고정한다.
+1. **정본 매니페스트 (`scripts/craft-office-manifest.json`)**: 앱별 버전, 업스트림 ZIP URL·바이트·SHA-256, 논리 `_bg.wasm` 바이트·SHA-256·`partCount`, 그리고 배포 디렉터리 내 모든 파일(`archive` / `patched` / `chunked`)의 정확한 바이트와 SHA-256을 고정한다. `archive.localPartsManifest`(예: `vendor/wordcraft/0.22.0-worklazy.1/wordcraft-web-0.22.0.zip.parts.json`, `<= 16 MiB` 3개 파트 + `wordcraft-font-catalog.patch` + `README.md`)가 지정된 앱은 저장소 내 분할 아카이브의 파트 매니페스트를 검증·조립하는 것을 정본으로 삼는다.
 2. **생성 및 패치 (`node scripts/vendor-craft-office.mjs`)**:
-   - 로컬 캐시(`.cache/craft-office/<app>/<version>/`) 또는 공식 릴리스 URL에서 ZIP을 읽어 바이트·SHA-256·CRC32·경로 안전성을 검증한다.
+   - `archive.localPartsManifest`가 지정된 앱은 외부 내려받기 없이 저장소 내 분할 아카이브를 파트별 바이트·SHA-256으로 검증·조립하고, 미지정 앱은 로컬 캐시(`.cache/craft-office/<app>/<version>/`) 또는 공식 릴리스 URL에서 ZIP을 읽는다. 어느 경로든 조립·읽기한 ZIP의 바이트·SHA-256·CRC32·경로 안전성을 검증한다.
    - `scripts/lib/chunk-asset.mjs`(`chunkFileToParts`, 최대 조각 크기 `16,777,216` 바이트 = `16 MiB`)로 단일 `_bg.wasm`을 분할해 `.part-XX`와 `.parts.json`을 생성하고 원본 단일 `.wasm`은 즉시 삭제한다(Cloudflare Pages 25 MiB 및 GitHub Pages 100 MB 제한 충족).
    - `index.html`의 부트 모듈을 결정론적으로 패치해 `.parts.json` 기반 청크 스트리밍·진행률 보고, `crypto.subtle.digest("SHA-256")` 무결성 검증 후 `WebAssembly.compile` 부팅, 로컬 상대 경로(`../../fonts/nanumgothic/NanumGothic-Regular.ttf`) 한글 글꼴 자동 등록(`WordCraft`·`DeckCraft`) 및 로케일·호스트 `postMessage` 제어를 배선한다.
    - 임시 스테이징 디렉터리에서 검증을 마친 뒤 원자적 `rename`으로 `public/vendor/<app>/<version>/`을 교체한다.
