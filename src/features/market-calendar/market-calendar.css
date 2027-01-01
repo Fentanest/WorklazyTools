@@ -14,9 +14,14 @@
 .market-calendar td { border: 1px solid var(--border); padding: 2px; vertical-align: top; }
 .market-calendar .mcal-day { width: 100%; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; border-radius: .5rem; }
 .market-calendar .mcal-day span { font-size: .8rem; }
+.market-calendar .mcal-legend { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem 1rem; padding: 0; margin: 0 auto 1rem; max-width: 32rem; font-size: .8rem; }
+.market-calendar .mcal-legend-item { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; }
+.market-calendar .mcal-legend-swatch { display: inline-block; width: 1rem; height: 1rem; flex: none; border-radius: .25rem; border: 1px solid var(--border); }
 .market-calendar .mcal-open { background: var(--brand-soft); color: var(--brand-on-bg); }
 .market-calendar .mcal-closed { background: var(--muted); }
 .market-calendar .mcal-unknown { background: var(--orange-soft); color: var(--foreground); border: 1px dashed var(--muted-foreground); }
+.market-calendar .mcal-hours-changed { background: #ffecb8; color: #5c3700; border: 2px solid #c47a00; }
+:root[data-theme^="dark-"] .market-calendar .mcal-hours-changed { background: #473612; color: #ffe39e; border: 2px solid #e5a31a; }
 .market-calendar .mcal-day[aria-pressed="true"] { outline: 2px solid var(--primary); outline-offset: -2px; }
 .market-calendar .mcal-special { line-height: .5; }
 .market-calendar :is(.mcal-detail, .mcal-metadata) { overflow-wrap: anywhere; }
@@ -33,9 +38,13 @@
 .market-calendar .mcal-annual { width: 100%; border-collapse: collapse; }
 .market-calendar .mcal-annual th, .market-calendar .mcal-annual td { border: 1px solid var(--border); padding: .4rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .market-calendar .mcal-annual-unknown { background: var(--muted); color: var(--muted-foreground); }
+.market-calendar .mcal-annual-hours-changed { background: #fff6db; }
+:root[data-theme^="dark-"] .market-calendar .mcal-annual-hours-changed { background: rgba(229, 163, 26, 0.16); }
 .market-calendar .mcal-export { margin-top: .75rem; display: grid; gap: .5rem; justify-items: start; }
 @media (max-width: 480px) {
+  .market-calendar .mcal-grid td { padding: 1px; }
   .market-calendar .mcal-day { min-height: 65px; padding: .25rem 0; }
-  .market-calendar .mcal-day span { max-width: 100%; white-space: nowrap; font-size: .56rem; letter-spacing: -.02em; }
+  .market-calendar .mcal-day span { max-width: 100%; white-space: nowrap; font-size: .5rem; letter-spacing: -.03em; }
+  .market-calendar .mcal-legend { font-size: .75rem; }
   .market-calendar .ui-section-card { padding: .75rem; }
 }

@@ -75,6 +75,13 @@
         // A definitive module load error has no timeout false positive on slow connections.
         window.addEventListener("error", function (event) {
           if (event.target && event.target.tagName === "SCRIPT" && event.target.type === "module") {
+            var src = event.target.getAttribute("src");
+            if (!src || event.target.hasAttribute("data-cf-beacon")) return;
+            try {
+              if (new URL(src, location.href).origin !== location.origin) return;
+            } catch (error) {
+              return;
+            }
             failed = true;
             showHelp();
           }

@@ -19,6 +19,13 @@ export interface MarketCalendarExtraCopy {
   icsDisabledStale: string;
   icsDisabledPending: string;
   yearNavLabel: string;
+  hoursChangedShort: string;
+  hoursChangedAria: string;
+  legendLabel: string;
+  legendOpen: string;
+  legendHoursChanged: string;
+  legendClosed: string;
+  legendUnknown: string;
 }
 
 const ko: MarketCalendarExtraCopy = {
@@ -42,6 +49,13 @@ const ko: MarketCalendarExtraCopy = {
   icsDisabledStale: "최신 확인이 필요한 일정이라 .ics를 내려받을 수 없어요.",
   icsDisabledPending: "공개된 일정 범위가 없어 .ics를 내려받을 수 없어요.",
   yearNavLabel: "연도 이동",
+  hoursChangedShort: "시간변동",
+  hoursChangedAria: "개장 (거래 시간 변동)",
+  legendLabel: "달력 색상 안내",
+  legendOpen: "개장",
+  legendHoursChanged: "시간 변동 (조기폐장·늦은 개장)",
+  legendClosed: "휴장",
+  legendUnknown: "미정",
 };
 
 const en: MarketCalendarExtraCopy = {
@@ -65,6 +79,13 @@ const en: MarketCalendarExtraCopy = {
   icsDisabledStale: "This schedule needs a fresh check, so the .ics file cannot be downloaded.",
   icsDisabledPending: "No published calendar scope is available, so the .ics file cannot be downloaded.",
   yearNavLabel: "Change year",
+  hoursChangedShort: "Modified",
+  hoursChangedAria: "Open (modified hours)",
+  legendLabel: "Calendar color legend",
+  legendOpen: "Open",
+  legendHoursChanged: "Modified hours (early close / late open)",
+  legendClosed: "Closed",
+  legendUnknown: "Pending",
 };
 
 export function marketCalendarExtraCopy(language: string): MarketCalendarExtraCopy {

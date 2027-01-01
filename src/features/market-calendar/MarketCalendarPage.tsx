@@ -8,7 +8,7 @@ import { UtilityPage } from '../../components/UtilitySurface'
 import { ToolGuideWrapper } from '../../components/ToolGuideWrapper'
 import type { TranslationResources } from '../../i18n/resources'
 import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
-import { dateDescriptions, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
+import { dateDescriptions, dateHasModifiedHours, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
 import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection, type CalendarViewMode } from './calendarSelection'
 import { annualCalendarEntries, buildMarketCalendarIcs, calendarDayDiffCompact, calendarIcsAvailability, formatDdayBadge, isoDateFromCompact, kstDateStamp, kstSessionStartChanges, marketCalendarIcsFilename, upcomingKstSessionStartChanges, upcomingMarketEvents } from './marketCalendarAnnual'
 import { formatExtraCopy, marketCalendarExtraCopy, marketCalendarSummaryEmptyCopy } from './marketCalendarExtraCopy'
@@ -165,7 +165,9 @@ export function MarketCalendarPage() {
                 <th scope="col">{extra.detailColumn}</th>
                 <th scope="col">{extra.koreaSessionColumn}</th>
               </tr></thead>
-              <tbody>{annualEntries.map(entry => <tr key={entry.row.date} className={`mcal-annual-${entry.status}`}>
+              <tbody>{annualEntries.map(entry => {
+                const modifiedHours = entry.status === 'open' && view.status === 'ready' && dateHasModifiedHours(entry.row, view.rows)
+                return <tr key={entry.row.date} className={`mcal-annual-${entry.status}${modifiedHours ? ' mcal-annual-hours-changed' : ''}`}>
                 <td><button type="button" className="mcal-event-button" onClick={() => select({
                   year: Number(entry.row.date.slice(0, 4)), month: Number(entry.row.date.slice(4, 6)), day: Number(entry.row.date.slice(6, 8)), view: 'monthly',
                 })}>{entry.date}</button></td>
@@ -173,7 +175,8 @@ export function MarketCalendarPage() {
                 <td>{entry.descriptions.map((description, i) => <p key={description} className={i === 0 ? 'font-bold' : undefined}>{description}</p>)}</td>
                 <td>{entry.sessions.length === 0 ? extra.noSessions : entry.sessions.map((session, i) =>
                   <span key={i} className="block"><strong>{session.label}</strong> · {session.korea ?? session.clock}</span>)}</td>
-              </tr>)}</tbody>
+              </tr>
+              })}</tbody>
             </table>
           </div>
         </> : <>
@@ -187,6 +190,12 @@ export function MarketCalendarPage() {
               </button>
             })}
           </div>
+          <ul className="mcal-legend" aria-label={extra.legendLabel}>
+            <li className="mcal-legend-item"><span className="mcal-legend-swatch mcal-open" aria-hidden="true" />{extra.legendOpen}</li>
+            <li className="mcal-legend-item"><span className="mcal-legend-swatch mcal-open mcal-hours-changed" aria-hidden="true" />{extra.legendHoursChanged}</li>
+            <li className="mcal-legend-item"><span className="mcal-legend-swatch mcal-closed" aria-hidden="true" />{extra.legendClosed}</li>
+            <li className="mcal-legend-item"><span className="mcal-legend-swatch mcal-unknown" aria-hidden="true" />{extra.legendUnknown}</li>
+          </ul>
           <table className="mcal-grid">
             <caption>{venue.toUpperCase()} · {year}-{String(month).padStart(2, '0')}</caption>
             <thead><tr>{weekdays.map((label, i) => <th scope="col" key={i}>{label}</th>)}</tr></thead>
@@ -194,10 +203,11 @@ export function MarketCalendarPage() {
               {Array.from({ length: 7 }, (_, column) => {
                 const d = week * 7 + column - offset + 1
                 const row = byDay.get(d)
+                const modifiedHours = Boolean(row && view.status === 'ready' && dateHasModifiedHours(row, view.rows))
                 return <td key={column}>{d > 0 && d <= count && <button
-                  className={`mcal-day mcal-${row?.status ?? 'missing'}`} aria-pressed={d === day}
-                  aria-label={`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} ${text(row?.status ?? 'missing')}`}
-                  onClick={() => select({ day: d })}><strong>{d}</strong><span>{text(!row ? 'missingShort' : row.status === 'unknown' ? 'unknownShort' : row.status)}</span>{row && dateHasSpecialMark(row, nyseByDay.get(d)) && <span className="mcal-special">•</span>}</button>}</td>
+                  className={`mcal-day mcal-${row?.status ?? 'missing'}${modifiedHours ? ' mcal-hours-changed' : ''}`} aria-pressed={d === day}
+                  aria-label={`${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')} ${modifiedHours ? extra.hoursChangedAria : text(row?.status ?? 'missing')}`}
+                  onClick={() => select({ day: d })}><strong>{d}</strong><span>{modifiedHours ? extra.hoursChangedShort : text(!row ? 'missingShort' : row.status === 'unknown' ? 'unknownShort' : row.status)}</span>{row && dateHasSpecialMark(row, nyseByDay.get(d)) && <span className="mcal-special">•</span>}</button>}</td>
               })}
             </tr>)}</tbody>
           </table>

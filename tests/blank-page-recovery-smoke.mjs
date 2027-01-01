@@ -232,6 +232,25 @@ try {
         record.detectionMs = record.helpShown[0]?.time - record.network.find((item) => item.status === 404)?.time;
         assert.ok(record.detectionMs >= 0 && record.detectionMs < 2000);
       });
+      await attempt("B-third-party-beacon-blocked", profile, async ({ page, record }) => {
+        const beacon = '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015" data-cf-beacon=\'{"token":"test"}\' crossorigin="anonymous"></script>';
+        server.state.transform = (pathname, text, bytes) => {
+          if (typeof text !== "string" || !text.includes("</body>")) return bytes;
+          const isHtml = /\.html$|\/$/.test(pathname) || !pathname.split("/").pop().includes(".");
+          return isHtml ? text.replace("</body>", `${beacon}</body>`) : bytes;
+        };
+        await page.route("https://static.cloudflareinsights.com/**", (route) => route.abort("blockedbyclient"));
+        await page.addInitScript(() => { localStorage.setItem("worklazy_lang", "ko"); });
+        await page.goto(server.url);
+        await page.locator(".home-page").waitFor();
+        assert.equal(new URL(page.url()).pathname, "/ko/");
+        assert.equal(record.helpShown.length, 0, "blocked third-party beacon must not show startup help");
+        assert.equal(await page.locator("#startup-help").isVisible(), false);
+        await page.goto(`${server.url}/ko/tools/document-redactor/`);
+        await page.locator('[data-tool-page="document-redactor"]').waitFor();
+        assert.equal(record.helpShown.length, 0, "blocked third-party beacon must not show startup help on a tool page");
+        assert.ok(record.external.some((u) => u.startsWith("https://static.cloudflareinsights.com/beacon.min.js/")), "beacon request should reach the blocked route");
+      });
       await attempt("B-slow-normal", profile, async ({ page, record }) => {
         server.state.asset = "/assets/index-"; server.state.delay = 15_000;
         await page.goto(`${server.url}/en/tools/audio-studio/`);

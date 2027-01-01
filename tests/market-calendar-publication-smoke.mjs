@@ -8,6 +8,7 @@ const output = process.env.MCAL_OUTPUT_DIR || '.review-tmp/mcal-copy';
 await fs.mkdir(output, { recursive: true });
 const krxRegular = [{ code: 'regular', start: '09:00:00', end: '15:30:00', tz: 'Asia/Seoul' }];
 const usRegular = [{ code: 'regular', start: '09:30:00', end: '13:00:00', tz: 'America/New_York' }];
+const usFullRegular = [{ code: 'regular', start: '09:30:00', end: '16:00:00', tz: 'America/New_York' }];
 // Deterministic v2 publication states; rows never carry `sources`.
 const scenarios = [
   { name: 'new-year', venue: 'krx', month: 1, day: 1,
@@ -17,13 +18,21 @@ const scenarios = [
     rows: [{ date: '20260103', venue: 'krx', status: 'closed', sessions: [], special: null, reason: null, notes: [] }],
     ko: /주말 휴장/, en: /Closed for Weekend/, dot: true },
   { name: 'csat', venue: 'krx', month: 11, day: 19,
-    rows: [{ date: '20261119', venue: 'krx', status: 'open', sessions: krxRegular, special: '대학수학능력시험', reason: null, notes: [] }],
+    rows: [
+      { date: '20261119', venue: 'krx', status: 'open', sessions: krxRegular, special: '대학수학능력시험', reason: null, notes: [] },
+      { date: '20261117', venue: 'krx', status: 'open', sessions: krxRegular, special: null, reason: null, notes: [] },
+      { date: '20261118', venue: 'krx', status: 'open', sessions: krxRegular, special: null, reason: null, notes: [] },
+    ],
     ko: /대학수학능력시험일/, en: /College Scholastic Ability Test day/, dot: true },
   { name: 'year-end-closed', venue: 'krx', month: 12, day: 31,
     rows: [{ date: '20261231', venue: 'krx', status: 'closed', sessions: [], special: '연말휴장일', reason: null, notes: [] }],
     ko: /연말 휴장/, en: /Closed for the year-end holiday/, dot: true },
   { name: 'early-close', venue: 'nyse', month: 11, day: 27,
-    rows: [{ date: '20261127', venue: 'nyse', status: 'open', sessions: usRegular, special: 'Early Close', reason: null, notes: [] }],
+    rows: [
+      { date: '20261127', venue: 'nyse', status: 'open', sessions: usRegular, special: 'Early Close', reason: null, notes: [] },
+      { date: '20261124', venue: 'nyse', status: 'open', sessions: usFullRegular, special: null, reason: null, notes: [] },
+      { date: '20261125', venue: 'nyse', status: 'open', sessions: usFullRegular, special: null, reason: null, notes: [] },
+    ],
     ko: /조기폐장.*13:00.*마감/, en: /Early close at 13:00/, dot: true },
   { name: 'nasdaq-overnight', venue: 'nasdaq', month: 12, day: 7,
     rows: [{ date: '20261207', venue: 'nasdaq', status: 'open', special: null, reason: null,
@@ -56,6 +65,25 @@ try {
       // v2 rows no longer render a source-excerpt area at all.
       assert.equal(await page.locator('.mcal-sources').count(), 0, '.mcal-sources must never render');
       assert.equal(await page.locator('.mcal-day[aria-pressed="true"] .mcal-special').count(), scenario.dot ? 1 : 0, 'special dot follows the v2 day-name rule');
+      if (scenario.name === 'csat' || scenario.name === 'early-close') {
+        assert.equal(await page.locator('.mcal-day[aria-pressed="true"]').evaluate(el => el.classList.contains('mcal-hours-changed')), true, 'selected modified-hours day is highlighted');
+        const normalDay = page.locator('.mcal-day.mcal-open:not(.mcal-hours-changed)').first();
+        assert.equal(await normalDay.count(), 1, 'a normal open weekday is shown in the same month');
+        const [selectedColor, normalColor] = await Promise.all([
+          page.locator('.mcal-day[aria-pressed="true"]').evaluate(el => getComputedStyle(el).backgroundColor),
+          normalDay.evaluate(el => getComputedStyle(el).backgroundColor),
+        ]);
+        assert.notEqual(selectedColor, normalColor, 'modified-hours color differs from normal open color');
+      }
+      if (scenario.name === 'nasdaq-overnight') {
+        assert.equal(await page.locator('.mcal-day[aria-pressed="true"]').evaluate(el => el.classList.contains('mcal-hours-changed')), false, 'overnight provisional day stays in the normal open style');
+      }
+      assert.equal(await page.locator('.mcal-legend').count(), 1);
+      assert.equal(await page.locator('.mcal-legend').isVisible(), true);
+      if (lang === 'en') {
+        assert.doesNotMatch(await page.locator('.mcal-legend').innerText(), /[가-힣]/);
+        assert.doesNotMatch(await page.locator('.mcal-grid').innerText(), /[가-힣]/);
+      }
       // Calendar explanations remain free of internal notes. Official names and
       // excerpts are source data; every other visible EN UI string stays checked.
       const { detail, visibleUI } = await page.locator('.mcal-detail').evaluate(element => {

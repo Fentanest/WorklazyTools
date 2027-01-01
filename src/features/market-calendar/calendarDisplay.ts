@@ -167,6 +167,65 @@ export function koreaSessionRange(date: string, session: CalendarRow['sessions']
   return `${from.toFormat(pattern)}–${to.toFormat(from.hasSame(to, 'day') ? precision : pattern)}`
 }
 
+const modifiedHoursReasonKeys = new Set<CalendarTextKey>(['earlyClose', 'yearOpen', 'csatDayLabel', 'noPreMarket'])
+const sessionSignature = (row: CalendarRow) => sortSessions(row.sessions).map(s => `${s.code}:${s.start}-${s.end}`).join('|')
+const normalSessionSignatures = new WeakMap<readonly CalendarRow[], Map<Venue, Set<string>>>()
+
+function openSessionSignatures(venueRows: readonly CalendarRow[], venue: Venue): Set<string> {
+  let byVenue = normalSessionSignatures.get(venueRows)
+  if (!byVenue) {
+    byVenue = new Map()
+    normalSessionSignatures.set(venueRows, byVenue)
+  }
+  const cached = byVenue.get(venue)
+  if (cached) return cached
+  const openRows = venueRows
+    .filter(item => item.venue === venue && item.status === 'open')
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const normal = new Set<string>()
+  let runSignature = ''
+  let runLength = 0
+  for (const item of openRows) {
+    const signature = sessionSignature(item)
+    if (signature === runSignature) runLength += 1
+    else {
+      runSignature = signature
+      runLength = 1
+    }
+    if (runLength >= 5) normal.add(signature)
+  }
+  if (normal.size === 0 && openRows.length >= 2) {
+    const counts = new Map<string, number>()
+    for (const item of openRows) {
+      const signature = sessionSignature(item)
+      counts.set(signature, (counts.get(signature) ?? 0) + 1)
+    }
+    let topSignature: string | null = null
+    let topCount = 0
+    let tied = false
+    for (const [signature, count] of counts) {
+      if (count > topCount) {
+        topSignature = signature
+        topCount = count
+        tied = false
+      } else if (count === topCount) tied = true
+    }
+    if (topSignature !== null && !tied && topCount > openRows.length / 2) normal.add(topSignature)
+  }
+  byVenue.set(venue, normal)
+  return normal
+}
+
+export function dateHasModifiedHours(row: CalendarRow, venueRows?: readonly CalendarRow[]): boolean {
+  if (row.status !== 'open') return false
+  if (dateReasonKeys(row).some(key => modifiedHoursReasonKeys.has(key))) return true
+  if (!venueRows) return false
+  const normal = openSessionSignatures(venueRows, row.venue)
+  if (normal.size > 0) return !normal.has(sessionSignature(row))
+  const openCount = venueRows.reduce((count, item) => count + (item.venue === row.venue && item.status === 'open' ? 1 : 0), 0)
+  return openCount >= 2
+}
+
 // Display transformations only; keep the published rows unchanged.
 export function sortSessions(sessions: CalendarRow['sessions']) {
   return [...sessions].sort((a, b) =>
