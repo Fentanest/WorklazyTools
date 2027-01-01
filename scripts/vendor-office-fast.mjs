@@ -4199,9 +4199,17 @@ async function verifyInstalledDependencies() {
   return installedVersions;
 }
 
+export function sanitizedSubprocessEnv(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("VITE_")));
+}
+
 function runVite(config) {
   const viteBin = path.join(workspace, "node_modules", "vite", "bin", "vite.js");
-  execFileSync(process.execPath, [viteBin, "build", "--config", config], { cwd: workspace, stdio: "inherit" });
+  execFileSync(process.execPath, [viteBin, "build", "--config", config], {
+    cwd: workspace,
+    env: sanitizedSubprocessEnv(process.env),
+    stdio: "inherit",
+  });
 }
 
 async function collectFiles(root) {
@@ -4240,7 +4248,11 @@ async function main() {
     }
   }
   await writeWorkspaceSources();
-  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts"], { cwd: workspace, stdio: "inherit" });
+  execFileSync("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts"], {
+    cwd: workspace,
+    env: sanitizedSubprocessEnv(process.env),
+    stdio: "inherit",
+  });
   const packageVersions = await verifyInstalledDependencies();
   const docxKeyCount = await verifyDocxKoreanCatalog();
   const sheetKeyCount = await verifyIronCalcKoreanCatalog();
@@ -4314,4 +4326,6 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  await main();
+}

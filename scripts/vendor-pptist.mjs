@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import JSZip from "jszip";
 
 import { applyPptistOverlay } from "./pptist-overlay/apply.mjs";
@@ -34,6 +35,10 @@ const destination = path.join(outputRoot, version);
 const workspace = path.join(projectRoot, ".cache", "pptist", "build-workspace");
 const forbiddenUrls = ["server.pptist.cn", "fonts.googleapis.com", "fonts.gstatic.com"];
 const forbiddenRuntimeTokens = ["indexedDB", "Dexie", "localStorage", "loadGoogleFonts"];
+
+export function sanitizedSubprocessEnv(env = process.env) {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("VITE_")));
+}
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -132,9 +137,17 @@ async function main() {
     throw new Error(`Unexpected PPTist package version: ${packageJson.version}`);
   }
 
-  execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: workspace, stdio: "inherit" });
+  execFileSync("npm", ["install", "--ignore-scripts", "--no-audit", "--no-fund"], {
+    cwd: workspace,
+    env: sanitizedSubprocessEnv(process.env),
+    stdio: "inherit",
+  });
   const viteBin = path.join(workspace, "node_modules", "vite", "bin", "vite.js");
-  execFileSync(process.execPath, [viteBin, "build", "--base=./"], { cwd: workspace, stdio: "inherit" });
+  execFileSync(process.execPath, [viteBin, "build", "--base=./"], {
+    cwd: workspace,
+    env: sanitizedSubprocessEnv(process.env),
+    stdio: "inherit",
+  });
 
   const distRoot = path.join(workspace, "dist");
   const stagedFiles = await collectFiles(distRoot);
@@ -198,4 +211,6 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  await main();
+}
