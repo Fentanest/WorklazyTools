@@ -221,9 +221,8 @@ export function dateHasModifiedHours(row: CalendarRow, venueRows?: readonly Cale
   if (dateReasonKeys(row).some(key => modifiedHoursReasonKeys.has(key))) return true
   if (!venueRows) return false
   const normal = openSessionSignatures(venueRows, row.venue)
-  if (normal.size > 0) return !normal.has(sessionSignature(row))
-  const openCount = venueRows.reduce((count, item) => count + (item.venue === row.venue && item.status === 'open' ? 1 : 0), 0)
-  return openCount >= 2
+  if (normal.size === 0) return false
+  return !normal.has(sessionSignature(row))
 }
 
 // Display transformations only; keep the published rows unchanged.

@@ -46,7 +46,7 @@ test('unlabeled NXT launch and CSAT days differ from the normal session signatur
 
   const csat = openRow('20251113', 'nxt', [
     { code: 'main', start: '10:00:30', end: '16:20:00', tz: 'Asia/Seoul' },
-    { code: 'main', start: '16:40:00', end: '20:00:00', tz: 'Asia/Seoul' },
+    { code: 'after', start: '16:40:00', end: '20:00:00', tz: 'Asia/Seoul' },
   ])
   const csatHistory = [...weekdayRows('2025-11-03', 8, 'nxt', nxtNormal), csat]
   assert.equal(dateHasModifiedHours(csat, csatHistory), true)
@@ -96,6 +96,18 @@ test('normal weekdays, permanent KRX hour reform, Nasdaq overnight, and DST chan
   const dstRows = [...beforeDst, ...afterDst]
   assert.equal(dateHasModifiedHours(beforeDst[0], dstRows), false)
   assert.equal(dateHasModifiedHours(afterDst[0], dstRows), false)
+})
+
+test('one-to-one ties without a confirmed normal signature do not flag regular days', () => {
+  const regular = openRow('20261124', 'nyse', usRegularFull)
+  const earlyClose = openRow('20261127', 'nyse', usEarlyClose, { special: 'Early Close' })
+  assert.equal(dateHasModifiedHours(earlyClose, [regular, earlyClose]), true)
+  assert.equal(dateHasModifiedHours(regular, [regular, earlyClose]), false)
+
+  const unlabeledModified = openRow('20261125', 'krx', sessions(['10:00:00', '15:30:00']))
+  const regularKrx = openRow('20261124', 'krx', krxRegular)
+  assert.equal(dateHasModifiedHours(regularKrx, [regularKrx, unlabeledModified]), false)
+  assert.equal(dateHasModifiedHours(unlabeledModified, [regularKrx, unlabeledModified]), false)
 })
 
 test('closed and undecided days are never modified hours', () => {
