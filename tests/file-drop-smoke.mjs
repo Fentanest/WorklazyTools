@@ -36,9 +36,12 @@ async function environment() {
     throw error;
   }
 }
-async function home(env, language = "ko", width = 1280, dark = false) {
+async function home(env, language = "ko", width = 1280, dark = false, mockProviders = false) {
   const context = await env.browser.newContext({ viewport: { width, height: 940 }, serviceWorkers: "block" });
-  await context.addInitScript(dark => { if (dark) localStorage.setItem("worklazy-theme", "dark-mint"); }, dark);
+  await context.addInitScript(({ dark, mockProviders }) => {
+    if (mockProviders) window.__WORKLAZY_MOCK_PROVIDERS__ = true;
+    if (dark) localStorage.setItem("worklazy-theme", "dark-mint");
+  }, { dark, mockProviders });
   const requests = []; const errors = [];
   context.on("request", request => requests.push({ url: request.url(), body: request.postData() }));
   await context.route("**/*", route => new URL(route.request().url()).origin === new URL(env.base).origin ? route.continue() : route.abort());
@@ -61,7 +64,7 @@ export async function runHomeAssets() {
         assert.equal(await page.locator(".wl-hero-assure small").innerText(),copy.noUploadBody);
         assert.equal(await page.locator(".wl-hero-art img").count(),0);
         assert.equal(await page.locator('[data-testid="home-dropzone"]').count(),1);
-        assert.equal(await page.locator(".tool-grid a.ui-tool-card").count(),language==="ko"?13:14);
+        assert.equal(await page.locator(".tool-grid a.ui-tool-card").count(),12);
         assert.equal(await page.locator(".home-how-grid > div").count(),3);
         assert.ok((await page.locator(".wl-cta").getAttribute("href")).endsWith(`/${language}/tools`));
         assert.equal(await page.locator("h1").count(),1);
@@ -151,17 +154,17 @@ async function runDropSmoke() {
       }finally{await context.close();}
     });
     await test("Office uses persistent handoff and file-free URL",async()=>{
-      const {context,page,requests}=await home(env);try{
+      const {context,page,requests}=await home(env,"ko",1280,false,true);try{
         // Hold the application document: inspect the record after sender staging,
         // before the existing Office receiver consumes it and loads its runtime.
         await page.route('**/tools/office-editor/app',route=>route.fulfill({status:200,contentType:"text/html",body:"<title>Office handoff capture</title>"}));
         await dropFiles(page,[docx]);await page.locator('[data-receiver="office"]').click();await page.waitForURL('**/tools/office-editor/app');
         assert.ok(!page.url().includes("private"));
-        const record=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("worklazy-office-handoff");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});const rows=await new Promise(resolve=>{const req=db.transaction("records").objectStore("records").getAll();req.onsuccess=()=>resolve(req.result);});db.close();return rows.map(row=>({name:row.file?.name,receiver:row.receiverId}));});
-        assert.deepEqual(record,[{name:docx.name,receiver:"office-editor"}]);assert.ok(!requests.some(req=>JSON.stringify(req).includes(docx.name)));
+        const record=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const req=indexedDB.open("worklazy-document-transition");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});const rows=await new Promise(resolve=>{const req=db.transaction("handoffs").objectStore("handoffs").getAll();req.onsuccess=()=>resolve(req.result);});db.close();return rows.map(row=>({name:row.payload?.file?.name,owner:row.owner}));});
+        assert.deepEqual(record,[{name:docx.name,owner:"office-editor"}]);assert.ok(!requests.some(req=>JSON.stringify(req).includes(docx.name)));
         await page.unroute('**/tools/office-editor/app');await page.reload({waitUntil:"domcontentloaded"});
         const toolbar=page.locator('[data-testid="office-toolbar-document"]');await toolbar.waitFor();assert.ok((await toolbar.innerText()).includes(docx.name));
-        const remaining=await page.evaluate(async()=>{const db=await new Promise(resolve=>{const request=indexedDB.open("worklazy-office-handoff");request.onsuccess=()=>resolve(request.result)});const count=await new Promise(resolve=>{const request=db.transaction("records").objectStore("records").count();request.onsuccess=()=>resolve(request.result)});db.close();return count;});assert.equal(remaining,0);assert.ok(!requests.some(req=>JSON.stringify(req).includes(docx.name)));
+        const remaining=await page.evaluate(async()=>{const db=await new Promise(resolve=>{const request=indexedDB.open("worklazy-document-transition");request.onsuccess=()=>resolve(request.result)});const count=await new Promise(resolve=>{const request=db.transaction("handoffs").objectStore("handoffs").count();request.onsuccess=()=>resolve(request.result)});db.close();return count;});assert.equal(remaining,0);assert.ok(!requests.some(req=>JSON.stringify(req).includes(docx.name)));
       }finally{await context.close();}
     });
     if (!process.env.FILE_DROP_HOME_ONLY) await runLegacyDropSmoke(env.base);

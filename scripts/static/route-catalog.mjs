@@ -1,5 +1,6 @@
-import { VIDEO_DIRECT_PATHS } from "../../src/features/video-studio/videoDirectPaths.ts";
 import { VIDEO_STUDIO_PUBLIC, isComparisonToolPublished } from "../../src/app/publicServiceConfig.mjs";
+
+const VIDEO_DIRECT_PATHS = ["/tools/video-studio", "/tools/video-studio/trim", "/tools/video-studio/merge", "/tools/video-studio/extract-audio"];
 
 export const TOOL_CATEGORY = {
   "market-calendar": "investment-research",
@@ -40,7 +41,19 @@ export const TOOL_CATEGORY = {
   "data-converter": "spreadsheets",
 };
 
-export const HOME_TOOLS = ["document-compare", "pre-send-check", "document-redactor", "table-extractor"];
+export const HOME_TOOLS = [
+  "office-editor",
+  "hwp-editor",
+  "pdf-editor",
+  "document-compare",
+  "excel-merger",
+  "excel-lookup",
+  "excel-compare",
+  "table-extractor",
+  "image-studio",
+  "photo-editor",
+  "foliotrace",
+];
 export const CATEGORY_ORDER = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
 
 export const toolRoutes = ["image-studio", "photo-editor", "product-banner",

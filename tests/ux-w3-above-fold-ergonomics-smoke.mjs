@@ -63,54 +63,71 @@ const inputRect = (page, selector) => page.locator(selector).evaluate((element) 
 });
 
 test("empty-home hides personalization synchronously and reappears after a tool visit", async () => {
-  const { context, page } = await openPage({ viewport: { width: 1440, height: 900 } });
-  try {
-    await page.goto(`${server.url}/ko/`, { waitUntil: "domcontentloaded" });
-    await page.locator(".wl-hero").waitFor();
-    await ready(page);
-    assert.equal(await page.locator('[data-testid="home-personalization"]').count(), 0);
-    const firstCards = await page.evaluate(() => {
-      const heading = [...document.querySelectorAll(".home-section-head h2")].find((element) => element.textContent?.trim() === "바로 사용할 도구");
-      const section = heading?.closest(".home-section");
-      const cards = [...(section?.querySelectorAll(".ui-tool-card") ?? [])].map((card) => {
-        const rect = card.getBoundingClientRect();
-        return { top: rect.top, bottom: rect.bottom };
+  const expectedSlugs = ["office-editor", "hwp-editor", "pdf-editor", "document-compare", "excel-merger", "excel-lookup", "excel-compare", "table-extractor", "image-studio", "photo-editor", "foliotrace"];
+  for (const language of ["ko", "en"]) {
+    const { context, page } = await openPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      await page.goto(`${server.url}/${language}/`, { waitUntil: "domcontentloaded" });
+      await page.locator(".wl-hero").waitFor();
+      await ready(page);
+      assert.equal(await page.locator('[data-testid="home-personalization"]').count(), 0);
+      const home = await page.evaluate(() => {
+        const section = document.querySelector('[data-testid="home-featured-tools"]');
+        const slugs = [...(section?.querySelectorAll('[data-ui-component="tool-card"]') ?? [])].map((card) => card.getAttribute("href")?.split("/").at(-1));
+        const cards = [...(section?.querySelectorAll(".ui-tool-card") ?? [])].map((card) => {
+          const rect = card.getBoundingClientRect();
+          return { top: rect.top, bottom: rect.bottom };
+        });
+        const hero = document.querySelector(".home-page .wl-hero")?.getBoundingClientRect();
+        return {
+          slugs,
+          cards,
+          heroHeight: hero?.height ?? Infinity,
+          viewport: innerHeight,
+          shifts: window.__w3LayoutShifts.reduce((sum, value) => sum + value, 0),
+        };
       });
-      return { cards, viewport: innerHeight, shifts: window.__w3LayoutShifts.reduce((sum, value) => sum + value, 0) };
-    });
-    assert.ok(firstCards.cards.length > 0, "featured tools must render on an empty home");
-    assert.ok(firstCards.cards[0].top < firstCards.viewport, `first tool card row must enter the first screen: ${JSON.stringify(firstCards)}`);
-    assert.equal(firstCards.shifts, 0, "initial home paint must not shift");
+      assert.deepEqual(home.slugs, expectedSlugs);
+      assert.ok(home.heroHeight <= 235, `desktop hero must stay within 235px (${language}): ${JSON.stringify(home)}`);
+      assert.ok(home.cards[0].top < 380, `first tool card row must enter the first screen (${language}): ${JSON.stringify(home)}`);
+      assert.ok(home.cards[7].bottom <= 900, `second tool card row must fit the first screen (${language}): ${JSON.stringify(home)}`);
+      assert.equal(home.shifts, 0, "initial home paint must not shift");
 
-    await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
-    await page.locator('[data-testid="text-tools-input"]').waitFor();
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem("worklazy:recent-tools") || "[]").includes("text-tools"));
-    await page.goto(`${server.url}/ko/`, { waitUntil: "domcontentloaded" });
-    await page.locator('[data-testid="home-personalization"]').waitFor();
-    assert.equal(await page.locator('[data-testid="home-personalization"] [data-personalization="recent"] a').count(), 1);
-  } finally {
-    await context.close();
+      await page.goto(`${server.url}/${language}/tools/text-tools/`, { waitUntil: "domcontentloaded" });
+      await page.locator('[data-testid="text-tools-input"]').waitFor();
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem("worklazy:recent-tools") || "[]").includes("text-tools"));
+      await page.goto(`${server.url}/${language}/`, { waitUntil: "domcontentloaded" });
+      await page.locator('[data-testid="home-personalization"]').waitFor();
+      assert.equal(await page.locator('[data-testid="home-personalization"] [data-personalization="recent"] a').count(), 1);
+    } finally {
+      await context.close();
+    }
   }
 });
 
 test("mobile home choose button stays above bottom tabs", async () => {
-  const { context, page } = await openPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  try {
-    await page.goto(`${server.url}/ko/`, { waitUntil: "domcontentloaded" });
-    await page.locator('[data-testid="home-dropzone"]').waitFor();
-    await page.locator(".bottom-tabs").waitFor();
-    await ready(page);
-    const layout = await page.evaluate(() => {
-      const button = document.querySelector('[data-testid="home-dropzone"] button');
-      const tabs = document.querySelector(".bottom-tabs");
-      return {
-        buttonBottom: button?.getBoundingClientRect().bottom ?? Infinity,
-        tabsTop: tabs?.getBoundingClientRect().top ?? -Infinity,
-      };
-    });
-    assert.ok(layout.buttonBottom <= layout.tabsTop, `home choose button is covered by bottom tabs: ${JSON.stringify(layout)}`);
-  } finally {
-    await context.close();
+  for (const language of ["ko", "en"]) {
+    const { context, page } = await openPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      await page.goto(`${server.url}/${language}/`, { waitUntil: "domcontentloaded" });
+      await page.locator('[data-testid="home-dropzone"]').waitFor();
+      await page.locator(".bottom-tabs").waitFor();
+      await ready(page);
+      const layout = await page.evaluate(() => {
+        const button = document.querySelector('[data-testid="home-dropzone"] button');
+        const tabs = document.querySelector(".bottom-tabs");
+        const card = document.querySelector('[data-testid="home-featured-tools"] [data-ui-component="tool-card"]');
+        return {
+          buttonBottom: button?.getBoundingClientRect().bottom ?? Infinity,
+          tabsTop: tabs?.getBoundingClientRect().top ?? -Infinity,
+          firstCardTop: card?.getBoundingClientRect().top ?? Infinity,
+        };
+      });
+      assert.ok(layout.buttonBottom <= layout.tabsTop, `home choose button is covered by bottom tabs (${language}): ${JSON.stringify(layout)}`);
+      assert.ok(layout.firstCardTop <= layout.tabsTop - 70, `first featured tool card must sit above bottom tabs (${language}): ${JSON.stringify(layout)}`);
+    } finally {
+      await context.close();
+    }
   }
 });
 
@@ -539,6 +556,7 @@ test("english 1280x800 editors stay above the fold, selects do not clip, and tex
     const koDialectSelect = await measureSelect(koDialectSelectLocator);
     assert.ok(koDialectSelect.innerWidth >= koDialectSelect.textWidth + 16, `ko formatter SQL dialect select clips: ${JSON.stringify(koDialectSelect)}`);
 
+    await context.addInitScript(() => localStorage.setItem("worklazy:retention-dismissed", JSON.stringify({ v: 1, toolIds: ["text-tools"] })));
     await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
     await page.locator('[data-testid="text-tools-input"]').waitFor();
     await ready(page);

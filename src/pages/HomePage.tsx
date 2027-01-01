@@ -18,16 +18,16 @@ import { useAppLanguage } from "../i18n/routing";
 import { useToolCatalog } from "../i18n/useToolCatalog";
 
 const HOME_TOOL_IDS = [
-  "document-compare",
-  "pre-send-check",
-  "document-redactor",
-  "table-extractor",
-  "document-compressor",
+  "office-editor",
+  "hwp-editor",
   "pdf-editor",
-  "pdf-converter",
-  "excel-cleaner",
+  "document-compare",
   "excel-merger",
-  "market-calendar",
+  "excel-lookup",
+  "excel-compare",
+  "table-extractor",
+  "image-studio",
+  "photo-editor",
   "foliotrace",
 ] as const;
 
@@ -96,13 +96,29 @@ export function HomePage() {
         </div>
       </section>
 
-      <nav className="home-scenarios" aria-label={t("home.scenariosLabel")}>
-        <h2>{t("home.scenariosLabel")}</h2>
-        <div>{toolCategories.filter((category) => scenarioLabels.has(category.id)).map((category) => {
-          const Icon = category.icon;
-          return <Link key={category.id} data-scenario-id={category.id} to={`${localizedPath(language, "/tools")}?category=${category.id}`}><Icon size={16} aria-hidden="true" />{scenarioLabels.get(category.id)}</Link>;
-        })}</div>
-      </nav>
+      <section className="home-section home-featured-section" data-testid="home-featured-tools">
+        <div className="home-section-head">
+          <div>
+            <h2>{t("home.availableTitle")}</h2>
+            <p>{t("home.availableSubtitle")}</p>
+          </div>
+          <Link className="home-section-link" to={localizedPath(language, "/tools")}>{t("actions.viewAll")} <ArrowRight size={16} /></Link>
+        </div>
+        <div className="tool-grid">
+          {featuredTools.map((tool) => <ToolCard key={tool.id} tool={tool} featured />)}
+          <Link to={localizedPath(language, "/tools")} className="ui-tool-card flex h-full flex-col justify-between hover:bg-muted/50 transition-colors">
+            <div className="ui-tool-card-top flex items-center justify-between w-full">
+              <span className="grid place-items-center rounded-2xl" style={{ width: 46, height: 46, color: "var(--brand-on-bg)", background: "var(--brand-soft)" }}>
+                <ArrowRight size={24} aria-hidden="true" />
+              </span>
+            </div>
+            <div className="ui-tool-card-copy">
+              <h2>{language === "ko" ? "전체 도구 보기" : "View All Tools"}</h2>
+              <p>{language === "ko" ? "문서·이미지·텍스트·계산 등 모든 도구를 살펴보세요." : "Browse all tools for documents, media, text, and calculations."}</p>
+            </div>
+          </Link>
+        </div>
+      </section>
 
       {showPersonalization && <section className="home-section grid gap-4 md:grid-cols-2" aria-label={t("personalization.title")} data-testid="home-personalization">
         {(["favorites", "recent"] as const).map(kind => <div key={kind} className="min-w-0 rounded-2xl border border-[var(--separator)] bg-card p-4">
@@ -145,29 +161,13 @@ export function HomePage() {
         </div>
       </section>}
 
-      <section className="home-section">
-        <div className="home-section-head">
-          <div>
-            <h2>{t("home.availableTitle")}</h2>
-            <p>{t("home.availableSubtitle")}</p>
-          </div>
-          <Link className="home-section-link" to={localizedPath(language, "/tools")}>{t("actions.viewAll")} <ArrowRight size={16} /></Link>
-        </div>
-        <div className="tool-grid">
-          {featuredTools.map((tool) => <ToolCard key={tool.id} tool={tool} featured />)}
-          <Link to={localizedPath(language, "/tools")} className="ui-tool-card flex h-full flex-col justify-between hover:bg-muted/50 transition-colors">
-            <div className="ui-tool-card-top flex items-center justify-between w-full">
-              <span className="grid place-items-center rounded-2xl" style={{ width: 46, height: 46, color: "var(--brand-on-bg)", background: "var(--brand-soft)" }}>
-                <ArrowRight size={24} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="ui-tool-card-copy">
-              <h2>{language === "ko" ? "전체 도구 보기" : "View All Tools"}</h2>
-              <p>{language === "ko" ? "문서·이미지·텍스트·계산 등 모든 도구를 살펴보세요." : "Browse all tools for documents, media, text, and calculations."}</p>
-            </div>
-          </Link>
-        </div>
-      </section>
+      <nav className="home-scenarios" aria-label={t("home.scenariosLabel")}>
+        <h2>{t("home.scenariosLabel")}</h2>
+        <div>{toolCategories.filter((category) => scenarioLabels.has(category.id)).map((category) => {
+          const Icon = category.icon;
+          return <Link key={category.id} data-scenario-id={category.id} to={`${localizedPath(language, "/tools")}?category=${category.id}`}><Icon size={16} aria-hidden="true" />{scenarioLabels.get(category.id)}</Link>;
+        })}</div>
+      </nav>
 
       <section className="home-how">
         <div className="mb-[17px] flex items-end justify-between px-[5px]"><div><p className="mb-2 text-sm font-extrabold tracking-[.14em] text-muted-foreground">HOW IT WORKS</p><h2 className="m-0 text-[25px] font-bold tracking-[-.045em]">{t("home.howTitle")}</h2></div></div>

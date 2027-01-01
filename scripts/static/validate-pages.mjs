@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { assertRedactorStatic } from "../redactor-static-contract.mjs";
+import { HOME_TOOLS } from "./route-catalog.mjs";
 import {
   assertStaticChangelogHtml,
   assertStaticFaqHtml,
@@ -151,7 +152,7 @@ export function createPageValidators({
     // The catalog lists all public tools; the home offers a sample and every category.
     const categoryIds = ["spreadsheets", "documents", "media", "text-data", "work", "security-share", "investment-research"];
     for (const language of ["ko", "en"]) {
-      const homeTools = ["document-compare", "pre-send-check", "document-redactor", "table-extractor"].map((slug) => `tools/${slug}`);
+      const homeTools = HOME_TOOLS.map((slug) => `tools/${slug}`);
       const catalogTools = routes.filter((route) => /^tools\/[^/]+$/.test(route) || route.startsWith("tools/video-studio/"));
       for (const [hubRoute, expectedRoutes] of [["", homeTools], ["tools", catalogTools]]) {
         const filePath = path.join("dist", language, hubRoute, "index.html");
