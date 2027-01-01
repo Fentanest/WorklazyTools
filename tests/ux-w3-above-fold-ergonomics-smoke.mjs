@@ -125,6 +125,21 @@ test("mobile home choose button stays above bottom tabs", async () => {
       });
       assert.ok(layout.buttonBottom <= layout.tabsTop, `home choose button is covered by bottom tabs (${language}): ${JSON.stringify(layout)}`);
       assert.ok(layout.firstCardTop <= layout.tabsTop - 70, `first featured tool card must sit above bottom tabs (${language}): ${JSON.stringify(layout)}`);
+
+      await page.locator('[data-testid="home-dropzone"] input[type="file"]').setInputFiles([
+        { name: "sample.png", mimeType: "image/png", buffer: railImage },
+        { name: "sample.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from("sample docx") },
+      ]);
+      await page.locator(".home-drop-actions button").first().waitFor();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+      const actionHeights = await page.locator(".home-drop-actions button").evaluateAll((elements) => elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return { label: element.textContent?.trim() ?? "", height: Math.round(rect.height * 100) / 100 };
+      }));
+      assert.ok(actionHeights.length >= 2, `home dropzone actions missing on mobile (${language}): ${JSON.stringify(actionHeights)}`);
+      for (const item of actionHeights) {
+        assert.ok(item.height >= 44, `mobile dropzone action shorter than 44px (${language}): ${JSON.stringify(item)}`);
+      }
     } finally {
       await context.close();
     }
@@ -509,6 +524,76 @@ test("narrow desktop 834px and 960px keep headings below topbar and converter fo
   }
 });
 
+test("home hero clears the fixed topbar at 821-1020px and mixed file dropzone actions stay inside the dropzone", async () => {
+  for (const width of [821, 834, 960, 1020]) {
+    for (const language of ["ko", "en"]) {
+      const { context, page } = await openPage({ viewport: { width, height: 900 } });
+      try {
+        await page.goto(`${server.url}/${language}/`, { waitUntil: "domcontentloaded" });
+        await page.locator(".wl-hero").waitFor();
+        await page.locator(".wl-hero-badge").waitFor();
+        await ready(page);
+        await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+        const clearance = await page.evaluate(() => {
+          const topbar = document.querySelector(".wl-topbar")?.getBoundingClientRect();
+          const hero = document.querySelector(".wl-hero")?.getBoundingClientRect();
+          const badge = document.querySelector(".wl-hero-badge")?.getBoundingClientRect();
+          return {
+            scrollY: window.scrollY,
+            topbarBottom: topbar?.bottom ?? Infinity,
+            heroTop: hero?.top ?? -1,
+            badgeTop: badge?.top ?? -1,
+            overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          };
+        });
+        assert.equal(clearance.scrollY, 0, `${language} home did not start at the top at ${width}px`);
+        assert.ok(clearance.heroTop >= clearance.topbarBottom, `${language} home hero covered by topbar at ${width}px: ${JSON.stringify(clearance)}`);
+        assert.ok(clearance.badgeTop >= clearance.topbarBottom + 8, `${language} home hero badge too close to topbar at ${width}px: ${JSON.stringify(clearance)}`);
+        assert.ok(clearance.overflow <= 1, `${language} home overflows horizontally at ${width}px: ${clearance.overflow}px`);
+      } finally {
+        await context.close();
+      }
+    }
+  }
+
+  for (const width of [821, 834, 960, 1020]) {
+    const { context, page } = await openPage({ viewport: { width, height: 900 } });
+    try {
+      await page.goto(`${server.url}/en/`, { waitUntil: "domcontentloaded" });
+      await page.locator('[data-testid="home-dropzone"]').waitFor();
+      await ready(page);
+      await page.locator('[data-testid="home-dropzone"] input[type="file"]').setInputFiles([
+        { name: "sample.png", mimeType: "image/png", buffer: railImage },
+        { name: "sample.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from("sample docx") },
+      ]);
+      await page.locator(".home-drop-actions button").first().waitFor();
+      await ready(page);
+      const layout = await page.evaluate(() => {
+        const dropzone = document.querySelector('[data-testid="home-dropzone"]').getBoundingClientRect();
+        const buttons = [...document.querySelectorAll(".home-drop-actions button")].map((button) => {
+          const rect = button.getBoundingClientRect();
+          return { receiver: button.getAttribute("data-receiver") ?? "", label: button.textContent?.trim() ?? "", right: rect.right };
+        });
+        return {
+          dropzoneRight: dropzone.right,
+          buttons,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      assert.ok(layout.buttons.length >= 1, `en dropzone actions missing at ${width}px: ${JSON.stringify(layout)}`);
+      const receivers = layout.buttons.map((button) => button.receiver);
+      assert.ok(receivers.includes("photo-editor"), `en dropzone photo-editor action missing at ${width}px: ${JSON.stringify(layout)}`);
+      assert.ok(receivers.includes("document-to-pdf"), `en dropzone document-to-pdf action missing at ${width}px: ${JSON.stringify(layout)}`);
+      for (const button of layout.buttons) {
+        assert.ok(button.right <= layout.dropzoneRight + 0.5, `en dropzone action overflows dropzone at ${width}px: ${JSON.stringify({ ...button, dropzoneRight: layout.dropzoneRight })}`);
+      }
+      assert.equal(layout.overflow, 0, `en dropzone page overflows horizontally at ${width}px: ${layout.overflow}px`);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("english 1280x800 editors stay above the fold, selects do not clip, and text-tools copy does not shift layout", async () => {
   const { context, page } = await openPage({ viewport: { width: 1280, height: 800 } });
   try {
@@ -556,7 +641,7 @@ test("english 1280x800 editors stay above the fold, selects do not clip, and tex
     const koDialectSelect = await measureSelect(koDialectSelectLocator);
     assert.ok(koDialectSelect.innerWidth >= koDialectSelect.textWidth + 16, `ko formatter SQL dialect select clips: ${JSON.stringify(koDialectSelect)}`);
 
-    await context.addInitScript(() => localStorage.setItem("worklazy:retention-dismissed", JSON.stringify({ v: 1, toolIds: ["text-tools"] })));
+    await context.grantPermissions(["clipboard-write"], { origin: server.url });
     await page.goto(`${server.url}/ko/tools/text-tools/`, { waitUntil: "domcontentloaded" });
     await page.locator('[data-testid="text-tools-input"]').waitFor();
     await ready(page);
@@ -565,18 +650,23 @@ test("english 1280x800 editors stay above the fold, selects do not clip, and tex
     await page.keyboard.press("Control+Enter");
     await page.waitForFunction(() => document.querySelector('[data-testid="text-tools-output"]')?.value === "hello world");
     await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
-    const topsBefore = await page.evaluate(() => ({
+    const measureTops = () => page.evaluate(() => ({
       input: document.querySelector('[data-testid="text-tools-input"]').getBoundingClientRect().top + window.scrollY,
       metrics: document.querySelector('[data-testid="text-metrics-bar"]').getBoundingClientRect().top + window.scrollY,
     }));
+    const topsBeforeFirstCopy = await measureTops();
     await page.locator('[data-testid="text-tools-editors"] button').filter({ hasText: "복사" }).click();
     await page.waitForFunction(() => (document.querySelector('[data-tool-page="text-tools"] [role="status"]')?.textContent?.trim().length ?? 0) > 0);
-    const topsAfter = await page.evaluate(() => ({
-      input: document.querySelector('[data-testid="text-tools-input"]').getBoundingClientRect().top + window.scrollY,
-      metrics: document.querySelector('[data-testid="text-metrics-bar"]').getBoundingClientRect().top + window.scrollY,
-    }));
-    assert.ok(Math.abs(topsAfter.input - topsBefore.input) <= 1, `text-tools copy shifted input by ${topsAfter.input - topsBefore.input}px`);
-    assert.ok(Math.abs(topsAfter.metrics - topsBefore.metrics) <= 1, `text-tools copy shifted metrics bar by ${topsAfter.metrics - topsBefore.metrics}px`);
+    await page.locator('[data-testid="post-action-retention-bar"]').waitFor();
+    const topsAfterFirstCopy = await measureTops();
+    assert.ok(Math.abs(topsAfterFirstCopy.input - topsBeforeFirstCopy.input) <= 1, `first text-tools copy shifted input by ${topsAfterFirstCopy.input - topsBeforeFirstCopy.input}px`);
+
+    const topsBeforeSecondCopy = await measureTops();
+    await page.locator('[data-testid="text-tools-editors"] button').filter({ hasText: "복사" }).click();
+    await ready(page);
+    const topsAfterSecondCopy = await measureTops();
+    assert.ok(Math.abs(topsAfterSecondCopy.input - topsBeforeSecondCopy.input) <= 1, `second text-tools copy shifted input by ${topsAfterSecondCopy.input - topsBeforeSecondCopy.input}px`);
+    assert.ok(Math.abs(topsAfterSecondCopy.metrics - topsBeforeSecondCopy.metrics) <= 1, `second text-tools copy shifted metrics bar by ${topsAfterSecondCopy.metrics - topsBeforeSecondCopy.metrics}px`);
   } finally {
     await context.close();
   }

@@ -801,7 +801,7 @@ input:focus-visible {
 .home-drop-files small { flex-shrink: 0; color: var(--muted-foreground); }
 .home-drop-group { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
 .home-drop-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.home-drop-actions button { white-space: normal; height: auto; min-height: 40px; }
+.home-drop-actions button { white-space: normal; height: auto; min-height: 40px; flex-shrink: 1; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .home-drop-actions a { color: var(--brand-on-bg); text-decoration: underline; }
 .home-dropzone .home-drop-bundle-note { margin-bottom: 0; }
 @media (max-width: 620px) { .home-dropzone { padding: 18px; } .home-drop-actions button { min-height: 44px; } }
@@ -1063,8 +1063,12 @@ html:has(.app-shell.editor-mode) { scroll-padding-block: 0; }
   height: 11px;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 960px) {
   .home-page .wl-hero { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 821px) and (max-width: 1020px) {
+  .home-page { padding-top: 80px; }
 }
 
 @media (max-width: 620px) {
@@ -1140,6 +1144,7 @@ html:has(.app-shell.editor-mode) { scroll-padding-block: 0; }
     line-height: 1.4;
   }
   .home-page .home-dropzone button { min-height: 40px; }
+  .home-page .home-dropzone .home-drop-actions button { min-height: 44px; }
   .home-page .home-dropzone > small {
     margin-top: 4px;
     font-size: 10px;

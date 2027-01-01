@@ -1,6 +1,6 @@
 import { VIDEO_STUDIO_PUBLIC, isComparisonToolPublished } from "../../src/app/publicServiceConfig.mjs";
 
-const VIDEO_DIRECT_PATHS = ["/tools/video-studio", "/tools/video-studio/trim", "/tools/video-studio/merge", "/tools/video-studio/extract-audio"];
+export const VIDEO_DIRECT_PATHS = ["/tools/video-studio", "/tools/video-studio/trim", "/tools/video-studio/merge", "/tools/video-studio/extract-audio"];
 
 export const TOOL_CATEGORY = {
   "market-calendar": "investment-research",
