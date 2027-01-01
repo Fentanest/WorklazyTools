@@ -103,12 +103,13 @@ export function patchIndexHtml(originalBytes, appKey, app) {
     throw new Error(`Craft office index.html is not valid UTF-8 (${appKey})`);
   }
   const wasmName = app.chunkedWasm.originalName;
-  const scriptPattern = /<script type="module">\s*import init, \* as bindings from '\.\/([^']+\.js)';\s*const wasm = await init\(\{ module_or_path: '\.\/([^']+)' \}\);\s*window\.wasmBindings = bindings;\s*dispatchEvent\(new CustomEvent\("TrunkApplicationStarted", \{detail: \{wasm\}\}\)\);\s*<\/script>/;
+  const scriptPattern = /<script type="module">\s*import init, \* as bindings from '\.\/([^']+\.js)';\s*(?:const wasm = await init\(\{ module_or_path: '\.\/([^']+)' \}\);\s*window\.wasmBindings = bindings;|window\.wasmBindings = bindings;\s*let wasm;\s*try \{\s*wasm = await init\(\{ module_or_path: '\.\/([^']+)' \}\);\s*\} catch \(error\) \{\s*dispatchEvent\(new CustomEvent\("TrunkApplicationStartupFailed", \{detail: \{error\}\}\)\);\s*throw error;\s*\})\s*dispatchEvent\(new CustomEvent\("TrunkApplicationStarted", \{detail: \{wasm\}\}\)\);\s*<\/script>/;
   const scriptMatch = html.match(scriptPattern);
   if (!scriptMatch) throw new Error(`Craft office index.html module boot script was not found (${appKey})`);
   if (html.split(scriptMatch[0]).length !== 2) throw new Error(`Craft office index.html module boot script is not unique (${appKey})`);
-  if (scriptMatch[2] !== wasmName) {
-    throw new Error(`Craft office index.html wasm reference mismatch (${appKey}): expected ${wasmName}, found ${scriptMatch[2]}`);
+  const matchedWasmName = scriptMatch[2] || scriptMatch[3];
+  if (matchedWasmName !== wasmName) {
+    throw new Error(`Craft office index.html wasm reference mismatch (${appKey}): expected ${wasmName}, found ${matchedWasmName}`);
   }
   const glueName = scriptMatch[1];
   const preloadPattern = new RegExp(`<link\\b[^>]*\\bhref="\\.\\/${escapeRegExp(wasmName)}"[^>]*>\\s*`, "g");

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "originalName": "wordcraft-web-0.22.0.zip",
+  "mimeType": "application/zip",
+  "totalBytes": 45722842,
+  "sha256": "eaaa6d55950cea4097c51c49c1c28630bb3fb717bffc9c6602587f0469f0eb22",
+  "parts": [
+    {
+      "file": "wordcraft-web-0.22.0.zip.eaaa6d55.part-00",
+      "bytes": 16777216,
+      "sha256": "93f9ef486c50fa5e99c345ed7b0c935c8434537a5398638c3ee97cbd6aa113f6"
+    },
+    {
+      "file": "wordcraft-web-0.22.0.zip.eaaa6d55.part-01",
+      "bytes": 16777216,
+      "sha256": "bd0e0968adbbece916c24a4f05ca43ef30c48a5979573f79459cfe2a1266e883"
+    },
+    {
+      "file": "wordcraft-web-0.22.0.zip.eaaa6d55.part-02",
+      "bytes": 12168410,
+      "sha256": "be03bcd63e7499ce83251c6c94a1598b69badb8d52e7c42a20d9b3bb81b181fc"
+    }
+  ]
+}

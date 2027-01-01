@@ -1808,6 +1808,208 @@ async function run() {
       }
     }
 
+    // 14. Craft font picker readiness:
+    //     - WordCraft 0.22.0 with uninstalled Malgun Gothic Korean+English DOCX:
+    //       fonts ready, font.list includes bundled+NanumGothic families, ribbon ComboBox & dropdown & Ctrl+D Font Dialog
+    //       never stall on "Loading fonts", and picking a font via the UI dropdown updates format.state and saved DOCX.
+    //     - DeckCraft 0.21.0 with text shape selected:
+    //       font ComboBox never stalls on "Loading fonts", both normally and when NanumGothic-Regular.ttf is unavailable.
+    {
+      const malgunDocxZip = new JSZip();
+      malgunDocxZip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`);
+      malgunDocxZip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`);
+      malgunDocxZip.file("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>`);
+      malgunDocxZip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:r>
+        <w:rPr><w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:eastAsia="Malgun Gothic"/></w:rPr>
+        <w:t>한글 글꼴 피커 회귀 검증 Hello World</w:t>
+      </w:r>
+    </w:p>
+    <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+  </w:body>
+</w:document>`);
+      const malgunDocxBuffer = await malgunDocxZip.generateAsync({ type: "nodebuffer" });
+
+      const malgunPptx = new PptxGenJS();
+      malgunPptx.addSlide().addText("한글 프레젠테이션 글꼴 검증 Hello", {
+        x: 0.6,
+        y: 0.6,
+        w: 8,
+        h: 1.2,
+        fontSize: 28,
+        fontFace: "Malgun Gothic",
+      });
+      const malgunPptxBuffer = Buffer.from(await malgunPptx.write({ outputType: "uint8array" }));
+
+      const hasLoadingFontsNode = (tree) =>
+        (tree?.nodes || []).some((node) => JSON.stringify(node).toLowerCase().includes("loading fonts"));
+
+      const wcSession = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await wcSession.page.addInitScript(() => {
+          window.__craftFontsReady = [];
+          window.addEventListener("message", (event) => {
+            if (event.data?.type === "worklazy:craft-fonts-ready") {
+              window.__craftFontsReady.push(event.data.app);
+            }
+          });
+        });
+        await wcSession.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        await wcSession.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "malgun-font-picker.docx",
+          mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          buffer: malgunDocxBuffer,
+        });
+        await waitTrack1Editing(wcSession.page, "14 wordcraft malgun track1");
+        await wcSession.page.locator('[data-testid="office-switch-legacy"]').click();
+        const wcFrame = await waitCraftEditing(wcSession.page, "wordcraft", "14 wordcraft malgun");
+        await wcFrame.waitForFunction(() => window.__worklazyFontsReady === true, null, { timeout: 30_000 });
+        await wcSession.page.waitForFunction(
+          () => Array.isArray(window.__craftFontsReady) && window.__craftFontsReady.includes("wordcraft"),
+          null,
+          { timeout: 15_000 },
+        );
+
+        const wcFontList = await wcFrame.evaluate(() => window.wordcraft.execute("font.list", { all: true }));
+        const wcFamilies = Array.isArray(wcFontList?.families) ? wcFontList.families : [];
+        for (const requiredFamily of ["NanumGothic", "Inter", "Source Serif 4", "Source Sans 3", "JetBrains Mono"]) {
+          assert.ok(
+            wcFamilies.includes(requiredFamily),
+            `WordCraft font.list({ all: true }) missing ${requiredFamily}: ${JSON.stringify(wcFamilies)}`,
+          );
+        }
+
+        const closedTree = await wcFrame.evaluate(() => window.wordcraft.request("ui.accessTree", {}));
+        assert.equal(hasLoadingFontsNode(closedTree), false, "WordCraft ribbon must not display Loading fonts");
+        const fontCombo = (closedTree?.nodes || []).find((node) => node.role === "ComboBox" && node.name === "글꼴");
+        assert.ok(fontCombo, "WordCraft ribbon Font ComboBox must exist");
+        assert.equal(fontCombo.value, "Malgun Gothic", `Expected Malgun Gothic in Font ComboBox, got ${fontCombo.value}`);
+
+        const wcEl = wcSession.page.locator('[data-testid="office-craft-frame"][data-app="wordcraft"]');
+        const wcBox = await wcEl.boundingBox();
+        assert.ok(wcBox, "WordCraft frame boundingBox missing");
+
+        await wcFrame.locator("#wordcraft_canvas").click({ position: { x: 450, y: 350 } });
+        await wcSession.page.keyboard.press("Control+a");
+        await wcSession.page.waitForTimeout(150);
+
+        await wcSession.page.mouse.click(Math.round(wcBox.x + 274), Math.round(wcBox.y + 86));
+        await wcSession.page.waitForTimeout(350);
+        const openTree = await wcFrame.evaluate(() => window.wordcraft.request("ui.accessTree", {}));
+        assert.equal(hasLoadingFontsNode(openTree), false, "WordCraft open font dropdown must not display Loading fonts");
+        const openNames = (openTree?.nodes || []).map((node) => node.name || "");
+        for (const expectedItem of ["나눔고딕", "Inter", "Source Serif 4", "Source Sans 3", "JetBrains Mono"]) {
+          assert.ok(
+            openNames.includes(expectedItem),
+            `WordCraft font dropdown missing ${expectedItem}: ${JSON.stringify(openNames.filter(Boolean).slice(0, 40))}`,
+          );
+        }
+
+        await wcSession.page.mouse.click(Math.round(wcBox.x + 181), Math.round(wcBox.y + 175));
+        await wcSession.page.waitForTimeout(350);
+        const fmtAfterPick = await wcFrame.evaluate(() => window.wordcraft.execute("format.state", {}));
+        assert.equal(
+          fmtAfterPick?.font,
+          "JetBrains Mono",
+          `Expected UI dropdown pick to set JetBrains Mono, got ${JSON.stringify(fmtAfterPick)}`,
+        );
+
+        const wcFontSaveDl = wcSession.page.waitForEvent("download", { timeout: 30_000 });
+        await wcSession.page.locator('[data-testid="office-save"]').click();
+        const wcFontSavedXml = await extractZipXmlText(await readDownload(await wcFontSaveDl));
+        assert.ok(wcFontSavedXml.includes("JetBrains Mono"), "Saved DOCX must persist font picked from WordCraft dropdown");
+
+        await wcFrame.locator("#wordcraft_canvas").click({ position: { x: 450, y: 350 } });
+        await wcSession.page.keyboard.press("Control+d");
+        await wcSession.page.waitForTimeout(400);
+        const dialogTree = await wcFrame.evaluate(() => window.wordcraft.request("ui.accessTree", {}));
+        assert.equal(hasLoadingFontsNode(dialogTree), false, "WordCraft Ctrl+D font dialog must not display Loading fonts");
+        const latinDialogCombo = (dialogTree?.nodes || []).find(
+          (node) => node.role === "ComboBox" && node.name === "라틴 문자 글꼴:",
+        );
+        assert.equal(latinDialogCombo?.value, "JetBrains Mono");
+
+        assertClean(wcSession, "wordcraft font picker readiness & UI selection");
+      } finally {
+        await wcSession.context.close();
+      }
+
+      for (const blockNanumFont of [false, true]) {
+        const dcSession = await createSession(browser, cfServer, { locale: "ko-KR" });
+        try {
+          if (blockNanumFont) {
+            await dcSession.context.route("**/NanumGothic-Regular.ttf", (route) => route.abort());
+          }
+          await dcSession.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+          await dcSession.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+            name: blockNanumFont ? "deck-font-blocked.pptx" : "deck-font-ready.pptx",
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            buffer: malgunPptxBuffer,
+          });
+          await waitTrack1Editing(dcSession.page, `14 deckcraft track1 block=${blockNanumFont}`);
+          await dcSession.page.locator('[data-testid="office-switch-legacy"]').click();
+          const dcFrame = await waitCraftEditing(dcSession.page, "deckcraft", `14 deckcraft block=${blockNanumFont}`);
+          await dcFrame.waitForFunction(() => window.__worklazyFontsReady === true, null, { timeout: 30_000 });
+          const dcUi = await dcFrame.evaluate(() => window.deckcraft.uiInspect());
+          const slideRect = Array.isArray(dcUi?.slideRect) ? dcUi.slideRect : [320, 190, 738, 415];
+          await dcFrame.locator("#deckcraft_canvas").click({
+            position: {
+              x: Math.round(slideRect[0] + slideRect[2] * 0.2),
+              y: Math.round(slideRect[1] + slideRect[3] * 0.18),
+            },
+          });
+          await dcSession.page.waitForTimeout(350);
+          const dcTree = await dcFrame.evaluate(() => window.deckcraft.request("ui.accessTree", {}));
+          assert.equal(
+            hasLoadingFontsNode(dcTree),
+            false,
+            `DeckCraft (blockFont=${blockNanumFont}) must not display Loading fonts`,
+          );
+          const dcFontCombo = (dcTree?.nodes || []).find((node) => node.role === "ComboBox" && node.name === "Font");
+          assert.ok(dcFontCombo, `DeckCraft (blockFont=${blockNanumFont}) Font ComboBox missing`);
+          assert.equal(
+            dcFontCombo.value,
+            "Malgun Gothic",
+            `DeckCraft (blockFont=${blockNanumFont}) expected Malgun Gothic, got ${dcFontCombo.value}`,
+          );
+          if (blockNanumFont) {
+            assert.deepEqual(dcSession.externalRequests, []);
+            assert.deepEqual(dcSession.pageErrors, []);
+            assert.deepEqual(dcSession.errorResponses, []);
+            const unexpectedConsoleErrors = dcSession.consoleErrors.filter(
+              (msg) => !msg.includes("ERR_FAILED") && !msg.includes("NanumGothic-Regular.ttf"),
+            );
+            assert.deepEqual(unexpectedConsoleErrors, []);
+          } else {
+            assertClean(dcSession, "deckcraft font picker readiness");
+          }
+        } finally {
+          await dcSession.context.close();
+        }
+      }
+
+      summary.craftFontPickers = {
+        wordcraftReady: true,
+        wordcraftUiPickSaved: "JetBrains Mono",
+        wordcraftFontDialogReady: true,
+        deckcraftReady: true,
+        deckcraftBlockedFontReady: true,
+      };
+      console.log("PASS 14: WordCraft & DeckCraft font pickers ready without Loading fonts stall (including UI selection, Ctrl+D dialog, and blocked font fetch)");
+    }
+
     console.log("OFFICE_TWO_TRACK_SMOKE_PASS", JSON.stringify(summary));
   } finally {
     await browser.close();

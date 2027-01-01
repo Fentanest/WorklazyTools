@@ -8,15 +8,16 @@
         "fileName": "wordcraft-web-0.22.0.zip",
         "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-web-0.22.0.zip",
         "cachePath": ".cache/craft-office/wordcraft/0.22.0/wordcraft-web-0.22.0.zip",
-        "bytes": 45911168,
-        "sha256": "ea3eeb3b4239964de05b27264e46fe0b2722f68b3bcffb3a2e7425ce5f416b40",
+        "localPartsManifest": "vendor/wordcraft/0.22.0-worklazy.1/wordcraft-web-0.22.0.zip.parts.json",
+        "bytes": 45722842,
+        "sha256": "eaaa6d55950cea4097c51c49c1c28630bb3fb717bffc9c6602587f0469f0eb22",
         "prefix": "wordcraft-web-0.22.0/"
       },
       "outputDir": "public/vendor/wordcraft/0.22.0",
       "chunkedWasm": {
-        "originalName": "wordcraft-web-31334cfd0ac1d6f9_bg.wasm",
-        "bytes": 133267928,
-        "sha256": "2381dfa2f2a84b7e628268dafd2cf244073d6d8a49c7799753731a1861fcf5f0",
+        "originalName": "wordcraft-web-9fd4b75a4e055104_bg.wasm",
+        "bytes": 133008167,
+        "sha256": "6c4576917c8c8ee26b3881ee1113d2179c16761d0f38a9843d065821471c36a4",
         "partCount": 8
       },
       "files": {
@@ -41,8 +42,8 @@
           "source": "archive"
         },
         "index.html": {
-          "bytes": 35338,
-          "sha256": "6347bac2b39a273b0a383ba5ff8b18605b6baca191a935c97f12a72f704510f5",
+          "bytes": 35449,
+          "sha256": "450f28b07671e38fd753054cd94ccd98ad4392af2003130e73e5e0dcf894c2f9",
           "source": "patched"
         },
         "LICENSE-APACHE": {
@@ -140,54 +141,54 @@
           "sha256": "53a23dcf66260f44d87d4d143d633395f3e967f391eda47e6e9cc3a52f820225",
           "source": "archive"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-00": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-00": {
           "bytes": 16777216,
-          "sha256": "fb26f9409798278de5a1318a7d20b934045fa46bb474834c74f6fce2e76006e5",
+          "sha256": "89564b631eb93d4e77045c8582a5bd48302068595d837f0e11594d0024f9c6f0",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-01": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-01": {
           "bytes": 16777216,
-          "sha256": "2a8d3f1537de7325573059404b83518de6c03e383ef4c2ba35a14d058dea2fa6",
+          "sha256": "9a18d6431e4efbb6d96e7e4b7293e03c951ca2b5e02862d2f45f4f8faf6f0205",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-02": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-02": {
           "bytes": 16777216,
-          "sha256": "5c9720c4142c132514022d11bb8d31772d33533e7a7e3e41396ff7fda7f1f164",
+          "sha256": "14b386bf05c855dddb10bf0a057c70c3cd829c62096e61ade2d8833867fefe7c",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-03": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-03": {
           "bytes": 16777216,
-          "sha256": "1b289cef938c28c71a07eabaabe52f45ceff3ca881097d209a50172415f14050",
+          "sha256": "d488cbf0a32d65ee9994fd6084f33b255828a0e9e36cf5ccf09579439da5e8e8",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-04": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-04": {
           "bytes": 16777216,
-          "sha256": "af536e9ab115292874bfde822acbe5183bced397f2147b56ff95aef7cdd1925f",
+          "sha256": "158a043c52577df3a5dcd4a7665319d892332c74a69332b8d93cb4299ee7c9b0",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-05": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-05": {
           "bytes": 16777216,
-          "sha256": "fa31d5054f53d6d1a497cfc85e24e543fd4a47fe088a3562baf321fe8d562748",
+          "sha256": "140cdfad463927d0c67af1a27a197ae8d9ad54663df8534fc00c9c2981366d36",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-06": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-06": {
           "bytes": 16777216,
-          "sha256": "3027360fe012d7048e5cb4a8182057af3abdf20115178c0f53ce9d718850e067",
+          "sha256": "06650ea82e4b4e870ba738e8082e3a28962572e0d7c479d591f46c45b925c2f9",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.2381dfa2.part-07": {
-          "bytes": 15827416,
-          "sha256": "99c3686041bc64e7b0edc82a75fcd04a939934abc5f4d9627f4bd9c0a0ee3372",
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.6c457691.part-07": {
+          "bytes": 15567655,
+          "sha256": "6a2645495bfd05f6624ca9d90fb21fa566415ab714ed5dd087ea9f42ba883bad",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9_bg.wasm.parts.json": {
+        "wordcraft-web-9fd4b75a4e055104_bg.wasm.parts.json": {
           "bytes": 1795,
-          "sha256": "fe2599cc5e7260f7c500440ed0ab780395145219f273f873d14dc16eb34ff28e",
+          "sha256": "f5008239a5a4320f67c09409ce3621acea4b0528c6a9b0974631aebef9bb9a9b",
           "source": "chunked"
         },
-        "wordcraft-web-31334cfd0ac1d6f9.js": {
-          "bytes": 194516,
-          "sha256": "d1f5685294ea22238accd839186079c6613ef44382008e0d6f85ea829fbd1bf3",
+        "wordcraft-web-b70350333a4402ba.js": {
+          "bytes": 192109,
+          "sha256": "6a183c53cb901d3c729c249454d64ea7a719d2817a94c679524135b8f3644b20",
           "source": "archive"
         }
       }
@@ -262,8 +263,8 @@
           "source": "archive"
         },
         "index.html": {
-          "bytes": 35320,
-          "sha256": "5d7412b26e5e6b090fcfedb2b30f251d7d4262efc3b421c7c6cea9f90278f4a3",
+          "bytes": 35431,
+          "sha256": "6e5db7f1019209a21848df06f5745994783c6232d53883f6db3bac8e5a56db83",
           "source": "patched"
         },
         "LICENSE-APACHE": {
@@ -368,8 +369,8 @@
           "source": "archive"
         },
         "index.html": {
-          "bytes": 35341,
-          "sha256": "f2eb255aade28537e9ee3ccf4e00509824fc7ae1260f4024dcbe87fadaac0048",
+          "bytes": 35452,
+          "sha256": "d5da5c85fedbf0c01b2a31f52f7621fbcc3e4423a5a00e935bd619dd01afd284",
           "source": "patched"
         },
         "LICENSE-APACHE": {

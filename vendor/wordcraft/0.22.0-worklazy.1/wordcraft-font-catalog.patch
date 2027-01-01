@@ -1,0 +1,221 @@
+diff --git a/crates/fonts/src/fontdb/catalog.rs b/crates/fonts/src/fontdb/catalog.rs
+index fe58809..57d99ca 100644
+--- a/crates/fonts/src/fontdb/catalog.rs
++++ b/crates/fonts/src/fontdb/catalog.rs
+@@ -150,6 +150,40 @@ impl FontDb {
+         v.into_iter().map(|t| t.2).collect()
+     }
+ 
++    /// Number of loaded faces currently held by the database.
++    pub fn face_count(&self) -> usize {
++        self.read_faces().len()
++    }
++
++    /// Loaded static font files (bundled and embedded craft-fonts), each once in load order.
++    pub fn static_font_files(&self) -> Vec<&'static [u8]> {
++        let mut seen = std::collections::HashSet::new();
++        let mut out = Vec::new();
++        for face in self.read_faces().iter() {
++            if let FontBytes::Static(bytes) = face.bytes
++                && seen.insert((bytes.as_ptr() as usize, bytes.len()))
++            {
++                out.push(bytes);
++            }
++        }
++        out
++    }
++
++    /// Loaded runtime font files (user-added, browser-loaded, and document-embedded fonts),
++    /// each once with its stable first face id and shared bytes.
++    pub fn dynamic_font_files(&self) -> Vec<(u32, Arc<Vec<u8>>)> {
++        let mut seen = std::collections::HashSet::new();
++        let mut out = Vec::new();
++        for face in self.read_faces().iter() {
++            if let FontBytes::Owned(bytes) = &face.bytes
++                && seen.insert(Arc::as_ptr(bytes) as usize)
++            {
++                out.push((face.id(), Arc::clone(bytes)));
++            }
++        }
++        out
++    }
++
+     /// Add a user font (TTF/OTF/TTC bytes). Returns the number of faces added (0 if unparseable or
+     /// every face was already present).
+     pub fn add_font(&self, bytes: Vec<u8>) -> usize {
+diff --git a/crates/ui-egui/src/app/fonts.rs b/crates/ui-egui/src/app/fonts.rs
+index 4359c6d..a1c4e0a 100644
+--- a/crates/ui-egui/src/app/fonts.rs
++++ b/crates/ui-egui/src/app/fonts.rs
+@@ -106,6 +106,8 @@ impl WordApp {
+             return;
+         }
+         self.font_generation = generation;
++        #[cfg(target_arch = "wasm32")]
++        crate::widgets::font_box::sync_wasm_font_catalog();
+         self.session.relayout();
+         self.previews.fonts_changed();
+         ctx.request_repaint();
+diff --git a/crates/ui-egui/src/widgets/font_box.rs b/crates/ui-egui/src/widgets/font_box.rs
+index 57d4ee1..f686968 100644
+--- a/crates/ui-egui/src/widgets/font_box.rs
++++ b/crates/ui-egui/src/widgets/font_box.rs
+@@ -124,6 +124,70 @@ pub fn font_box(ui: &mut Ui, app: &mut WordApp, label: impl Into<Label>, family:
+     out
+ }
+ 
++#[cfg(any(target_arch = "wasm32", test))]
++#[derive(Default)]
++pub(crate) struct DbCatalogSync {
++    initialized: bool,
++    generation: u64,
++    face_count: usize,
++    synced_dynamic: std::collections::HashSet<u32>,
++}
++
++#[cfg(any(target_arch = "wasm32", test))]
++const WASM_CATALOG_LIMITS: craft::font_manager::craft_font_catalog::Limits = craft::font_manager::craft_font_catalog::Limits {
++    max_file_bytes: 256 << 20,
++    max_faces_per_file: 256,
++    max_added_faces: 4096,
++};
++
++#[cfg(any(target_arch = "wasm32", test))]
++pub(crate) fn sync_catalog_with_db(catalog: &Catalog, db: &wordcraft_fonts::FontDb, state: &mut DbCatalogSync) {
++    use craft::font_manager::craft_font_catalog::Source;
++
++    let generation = db.generation();
++    let face_count = db.face_count();
++    if state.initialized && catalog.is_ready() && state.generation == generation && state.face_count == face_count {
++        return;
++    }
++
++    if !state.initialized {
++        for bytes in db.static_font_files() {
++            let _ = catalog.add_static(bytes, Source::Bundled);
++        }
++        state.initialized = true;
++    }
++
++    let dynamic = db.dynamic_font_files();
++    let current_ids: std::collections::HashSet<u32> = dynamic.iter().map(|(id, _)| *id).collect();
++    let any_removed = state.synced_dynamic.iter().any(|id| !current_ids.contains(id));
++
++    if any_removed {
++        catalog.remove_added(Source::User);
++        state.synced_dynamic.clear();
++    }
++
++    for (id, bytes) in dynamic {
++        if state.synced_dynamic.insert(id) {
++            let _ = catalog.add_bytes(bytes.as_ref().clone(), Source::User, &WASM_CATALOG_LIMITS);
++        }
++    }
++
++    if !catalog.is_ready() {
++        catalog.rescan();
++    }
++
++    state.generation = generation;
++    state.face_count = face_count;
++}
++
++#[cfg(target_arch = "wasm32")]
++pub(crate) fn sync_wasm_font_catalog() {
++    static SYNC: OnceLock<Mutex<DbCatalogSync>> = OnceLock::new();
++    let cell = SYNC.get_or_init(|| Mutex::new(DbCatalogSync::default()));
++    let mut state = cell.lock().unwrap_or_else(PoisonError::into_inner);
++    sync_catalog_with_db(Catalog::global(), wordcraft_fonts::FontDb::global(), &mut state);
++}
++
+ impl WordApp {
+     /// The font catalog every font box lists: the process's one catalog (or an isolated test
+     /// catalog when set).
+@@ -132,6 +196,8 @@ impl WordApp {
+         if let Some(catalog) = &self.font_catalog {
+             return Arc::clone(catalog);
+         }
++        #[cfg(target_arch = "wasm32")]
++        sync_wasm_font_catalog();
+         Arc::clone(Catalog::global())
+     }
+ 
+@@ -145,3 +211,78 @@ impl WordApp {
+         self.ui.font_picker = settings;
+     }
+ }
++
++#[cfg(test)]
++mod wasm_catalog_sync_tests {
++    use craft::font_manager::Catalog;
++    use craft::font_manager::craft_font_catalog::{FontEnv, Os};
++    use wordcraft_fonts::FontDb;
++
++    use super::{DbCatalogSync, picked_face_name, sync_catalog_with_db};
++
++    #[test]
++    fn sync_catalog_with_db_marks_ready_and_tracks_user_font_lifecycle() {
++        let env = FontEnv { os: Os::None, ..Default::default() };
++        let catalog = Catalog::new(env).with_font_service(false);
++        assert!(!catalog.is_ready());
++
++        let db = FontDb::with_font_dirs(Vec::new());
++        let mut state = DbCatalogSync::default();
++        sync_catalog_with_db(&catalog, &db, &mut state);
++
++        assert!(catalog.is_ready());
++        let families = catalog.listed_families();
++        for required in ["Inter", "Source Serif 4", "Source Sans 3", "JetBrains Mono"] {
++            assert!(families.iter().any(|f| f == required), "missing bundled family {required} in {families:?}");
++        }
++        assert_eq!(picked_face_name(&catalog, "Inter", "Medium"), "Inter Medium");
++
++        let nanum_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/JetBrainsMono-Regular.ttf");
++        let raw = std::fs::read(&nanum_path).ok().unwrap_or_default();
++        assert!(!raw.is_empty());
++
++        let renamed = rename_family_ttf(&raw, "JetBrains Mono", "TestCustomSync");
++        let installed = db.install_font("TestCustomSync.ttf", &renamed);
++        assert!(installed.is_ok(), "install_font failed: {installed:?}");
++        let gen_before = catalog.generation();
++        sync_catalog_with_db(&catalog, &db, &mut state);
++        assert!(catalog.generation() > gen_before);
++        assert!(catalog.listed_families().iter().any(|f| f == "TestCustomSync"));
++
++        let removed = db.remove_user_font("TestCustomSync");
++        assert!(removed.is_ok(), "remove_user_font failed: {removed:?}");
++        let gen_after_add = catalog.generation();
++        sync_catalog_with_db(&catalog, &db, &mut state);
++        assert!(catalog.generation() > gen_after_add);
++        assert!(!catalog.listed_families().iter().any(|f| f == "TestCustomSync"));
++        assert!(catalog.listed_families().iter().any(|f| f == "Inter"));
++    }
++
++    fn rename_family_ttf(bytes: &[u8], from: &str, to: &str) -> Vec<u8> {
++        assert_eq!(from.len(), to.len());
++        let mut out = bytes.to_vec();
++        let from_be: Vec<u8> = from.encode_utf16().flat_map(u16::to_be_bytes).collect();
++        let to_be: Vec<u8> = to.encode_utf16().flat_map(u16::to_be_bytes).collect();
++        let mut i = 0;
++        while i + from_be.len() <= out.len() {
++            if out[i..i + from_be.len()] == from_be[..] {
++                out[i..i + to_be.len()].copy_from_slice(&to_be);
++                i += to_be.len();
++            } else {
++                i += 1;
++            }
++        }
++        let from_ascii = from.as_bytes();
++        let to_ascii = to.as_bytes();
++        let mut j = 0;
++        while j + from_ascii.len() <= out.len() {
++            if out[j..j + from_ascii.len()] == from_ascii[..] {
++                out[j..j + to_ascii.len()].copy_from_slice(to_ascii);
++                j += to_ascii.len();
++            } else {
++                j += 1;
++            }
++        }
++        out
++    }
++}

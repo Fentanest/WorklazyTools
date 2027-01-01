@@ -168,4 +168,38 @@ test("patchIndexHtml runs DeckCraft font.rescan before font fetch and again afte
     { displayName: "WordCraft", chunkedWasm: { originalName: "wordcraft_wasm_bg.wasm" } },
   ).toString("utf8");
   assert.ok(wordcraftPatched.includes('name: "NanumGothic-Regular.ttf"'));
+
+  const trunk022Html = Buffer.from(
+    [
+      "<!DOCTYPE html>",
+      "<html>",
+      "<head>",
+      "<style>body { margin: 0; }</style>",
+      `<link rel="preload" href="./wordcraft-web-9fd4b75a4e055104_bg.wasm" as="fetch">`,
+      "</head>",
+      "<body>",
+      `<div id="wordcraft_loading">Loading WordCraft&hellip;</div>`,
+      `<script type="module">`,
+      `import init, * as bindings from './wordcraft-web-b70350333a4402ba.js';`,
+      `window.wasmBindings = bindings;`,
+      `let wasm;`,
+      `try {`,
+      `    wasm = await init({ module_or_path: './wordcraft-web-9fd4b75a4e055104_bg.wasm' });`,
+      `} catch (error) {`,
+      `    dispatchEvent(new CustomEvent("TrunkApplicationStartupFailed", {detail: {error}}));`,
+      `    throw error;`,
+      `}`,
+      `dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));`,
+      `</script>`,
+      "</body>",
+      "</html>",
+    ].join("\n"),
+    "utf8",
+  );
+  const patched022 = patchIndexHtml(trunk022Html, "wordcraft", {
+    displayName: "WordCraft",
+    chunkedWasm: { originalName: "wordcraft-web-9fd4b75a4e055104_bg.wasm" },
+  }).toString("utf8");
+  assert.ok(patched022.includes("import init, * as bindings from './wordcraft-web-b70350333a4402ba.js';"));
+  assert.ok(patched022.includes('const wasmBase = "./wordcraft-web-9fd4b75a4e055104_bg.wasm";'));
 });
