@@ -20,6 +20,7 @@ import {
   isUnsupportedLegacyOfficeExtension,
   patchWordCraftConfigToml,
   purgeLegacyOfficeCaches,
+  type CraftSavePayload,
 } from "../../src/features/office-editor/craftOfficeBridge.ts";
 import {
   isSupportedOfficeFile,
@@ -1053,6 +1054,406 @@ test("connectCraftOfficeFrame waits for worklazy:craft-fonts-ready and enforces 
     session.close();
   } finally {
     delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreWindow();
+    dom.window.close();
+  }
+});
+
+test("connectCraftOfficeFrame preserves post-snapshot dirty state across async OOXML verification for saveBytes and onExternalSave", async () => {
+  const { connectCraftOfficeFrame } = await loadCraftBridgeWithCoiSpy(async () => {});
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const restoreWindow = setGlobal("window", dom.window);
+  const restoreLocal = setGlobal("localStorage", {
+    getItem: () => null,
+    setItem: () => {},
+  });
+
+  try {
+    const sentToFrame: Array<Record<string, unknown>> = [];
+    const externalSaves: Array<{
+      name: string;
+      verified?: boolean;
+      dirtyAfterSnapshot?: boolean;
+    }> = [];
+    let currentDirty = false;
+    const dirtyTransitions: boolean[] = [];
+
+    const frameWindow = {
+      postMessage(payload: Record<string, unknown>) {
+        sentToFrame.push(payload);
+      },
+    };
+    const frame = {
+      src: "",
+      contentWindow: frameWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLIFrameElement;
+
+    const connectPromise = connectCraftOfficeFrame(frame, {
+      app: "wordcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: (dirty) => {
+        currentDirty = dirty;
+        dirtyTransitions.push(dirty);
+      },
+      onExternalSave: (payload) => {
+        externalSaves.push({
+          name: payload.name,
+          verified: payload.verified,
+          dirtyAfterSnapshot: payload.dirtyAfterSnapshot,
+        });
+      },
+    });
+    await waitForCondition(() => frame.src !== "");
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "wordcraft:ready", version: "1", appVersion: "0.22.0" },
+      }),
+    );
+    const session = await connectPromise;
+
+    try {
+      await session.openFile(new File([sampleDocBytes], "draft.doc"));
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      assert.equal(currentDirty, true);
+
+      const cleanSavePromise = session.saveBytes();
+      const cleanBytes = await buildMinimalOoxmlSaveBuffer("docx", "CLEAN_SAVE");
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "draft.docx", saveAs: true, bytes: cleanBytes },
+        }),
+      );
+      assert.notEqual(
+        sentToFrame.at(-1)?.type,
+        "wordcraft:saved",
+        "wordcraft:saved must not be sent before async OOXML verification completes",
+      );
+      const cleanSaved = await cleanSavePromise;
+      assert.equal(cleanSaved.verified, true);
+      assert.equal(cleanSaved.dirtyAfterSnapshot, false);
+      assert.equal(sentToFrame.at(-1)?.type, "wordcraft:saved");
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: false },
+        }),
+      );
+      assert.equal(currentDirty, false);
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      assert.equal(currentDirty, true);
+
+      const saveWithDirtyMsg = session.saveBytes();
+      const raceBytes1 = await buildMinimalOoxmlSaveBuffer("docx", "RACE_SAVE_1");
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "draft.docx", saveAs: true, bytes: raceBytes1 },
+        }),
+      );
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      const raceSaved1 = await saveWithDirtyMsg;
+      assert.equal(raceSaved1.verified, true);
+      assert.equal(raceSaved1.dirtyAfterSnapshot, true);
+      assert.equal(sentToFrame.at(-1)?.type, "wordcraft:saved");
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: false },
+        }),
+      );
+      assert.equal(currentDirty, true, "delayed stale dirty:false after saved ACK must not clear post-snapshot dirty state");
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: false },
+        }),
+      );
+      assert.equal(currentDirty, false, "subsequent normal dirty:false (e.g. undo) must pass through once saved ACK guard is consumed");
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      assert.equal(currentDirty, true);
+
+      const saveWithEditActivity = session.saveBytes();
+      const raceBytes2 = await buildMinimalOoxmlSaveBuffer("docx", "RACE_SAVE_2");
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "draft.docx", saveAs: true, bytes: raceBytes2 },
+        }),
+      );
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "worklazy:craft-edit-activity", app: "wordcraft" },
+        }),
+      );
+      const raceSaved2 = await saveWithEditActivity;
+      assert.equal(raceSaved2.verified, true);
+      assert.equal(raceSaved2.dirtyAfterSnapshot, true);
+
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: false },
+        }),
+      );
+      assert.equal(currentDirty, true, "edit activity during saveBytes must block stale dirty:false from saved ACK");
+
+      const extBytes1 = await buildMinimalOoxmlSaveBuffer("docx", "EXT_RACE_1");
+      const ackCountBeforeExt1 = sentToFrame.filter((m) => m.type === "wordcraft:saved").length;
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "draft.docx", saveAs: false, bytes: extBytes1 },
+        }),
+      );
+      assert.equal(
+        sentToFrame.filter((m) => m.type === "wordcraft:saved").length,
+        ackCountBeforeExt1,
+        "unsolicited wordcraft:save must not be acknowledged before verification",
+      );
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      await waitForCondition(() => externalSaves.length === 1);
+      assert.deepEqual(externalSaves[0], {
+        name: "draft.docx",
+        verified: true,
+        dirtyAfterSnapshot: true,
+      });
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: false },
+        }),
+      );
+      assert.equal(currentDirty, true);
+
+      const extBytes2 = await buildMinimalOoxmlSaveBuffer("docx", "EXT_RACE_2");
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:save", name: "draft.docx", saveAs: false, bytes: extBytes2 },
+        }),
+      );
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "worklazy:craft-edit-activity", app: "wordcraft" },
+        }),
+      );
+      await waitForCondition(() => externalSaves.length === 2);
+      assert.deepEqual(externalSaves[1], {
+        name: "draft.docx",
+        verified: true,
+        dirtyAfterSnapshot: true,
+      });
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: false },
+        }),
+      );
+      assert.equal(currentDirty, true);
+      assert.ok(dirtyTransitions.length >= 4);
+    } finally {
+      session.close();
+    }
+  } finally {
+    delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreLocal();
+    restoreWindow();
+    dom.window.close();
+  }
+});
+
+test("connectCraftOfficeFrame withholds saved acknowledgement and preserves dirty state when OOXML verification fails", async () => {
+  const { connectCraftOfficeFrame } = await loadCraftBridgeWithCoiSpy(async () => {});
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+    url: "https://worklazy.test/ko/tools/office-editor/app/",
+  });
+  const restoreWindow = setGlobal("window", dom.window);
+  const restoreLocal = setGlobal("localStorage", {
+    getItem: () => null,
+    setItem: () => {},
+  });
+
+  try {
+    const sentToFrame: Array<Record<string, unknown>> = [];
+    const externalSaves: CraftSavePayload[] = [];
+    const failedEvents: string[] = [];
+    let currentDirty = false;
+
+    const frameWindow = {
+      postMessage(payload: Record<string, unknown>) {
+        sentToFrame.push(payload);
+      },
+    };
+    const frame = {
+      src: "",
+      contentWindow: frameWindow,
+      addEventListener() {},
+      removeEventListener() {},
+    } as unknown as HTMLIFrameElement;
+
+    const connectPromise = connectCraftOfficeFrame(frame, {
+      app: "wordcraft",
+      baseUrl: "/",
+      language: "ko",
+      onDirty: (dirty) => {
+        currentDirty = dirty;
+      },
+      onExternalSave: (payload) => {
+        externalSaves.push(payload);
+      },
+      onFailed: (detail) => {
+        failedEvents.push(detail);
+      },
+    });
+    await waitForCondition(() => frame.src !== "");
+    dom.window.dispatchEvent(
+      new dom.window.MessageEvent("message", {
+        origin: "https://worklazy.test",
+        source: frameWindow as unknown as Window,
+        data: { type: "wordcraft:ready", version: "1", appVersion: "0.22.0" },
+      }),
+    );
+    const session = await connectPromise;
+
+    try {
+      await session.openFile(new File([sampleDocBytes], "verify-fail.doc"));
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: { type: "wordcraft:dirty", dirty: true },
+        }),
+      );
+      assert.equal(currentDirty, true);
+
+      const invalidZipBytes = await buildDeckcraftArchiveBuffer();
+      const badSaveBytes = session.saveBytes();
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: {
+            type: "wordcraft:save",
+            name: "verify-fail.docx",
+            saveAs: true,
+            bytes: invalidZipBytes,
+          },
+        }),
+      );
+      await assert.rejects(badSaveBytes, /office-save-verification-failed/);
+      assert.equal(
+        sentToFrame.some((m) => m.type === "wordcraft:saved"),
+        false,
+        "failed saveBytes verification must never send wordcraft:saved",
+      );
+      assert.equal(currentDirty, true);
+
+      const sentCountBeforeExt = sentToFrame.length;
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: {
+            type: "wordcraft:save",
+            name: "verify-fail.docx",
+            saveAs: false,
+            bytes: invalidZipBytes,
+          },
+        }),
+      );
+      await waitForCondition(
+        () => sentToFrame.length > sentCountBeforeExt && sentToFrame.at(-1)?.type === "worklazy:craft-save",
+      );
+      assert.equal(
+        sentToFrame.some((m) => m.type === "wordcraft:saved"),
+        false,
+        "failed initial external save verification must not send wordcraft:saved",
+      );
+      dom.window.dispatchEvent(
+        new dom.window.MessageEvent("message", {
+          origin: "https://worklazy.test",
+          source: frameWindow as unknown as Window,
+          data: {
+            type: "wordcraft:save",
+            name: "verify-fail.docx",
+            saveAs: true,
+            bytes: invalidZipBytes,
+          },
+        }),
+      );
+      await waitForCondition(() => failedEvents.length === 1);
+      assert.deepEqual(failedEvents, ["office-save-verification-failed"]);
+      assert.equal(externalSaves.length, 0);
+      assert.equal(
+        sentToFrame.some((m) => m.type === "wordcraft:saved"),
+        false,
+        "failed normalized external save verification must never send wordcraft:saved",
+      );
+      assert.equal(currentDirty, true);
+    } finally {
+      session.close();
+    }
+  } finally {
+    delete (globalThis as Record<string, unknown>).__wlCraftCoiSpy;
+    restoreLocal();
     restoreWindow();
     dom.window.close();
   }

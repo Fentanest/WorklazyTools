@@ -225,6 +225,8 @@ export function OfficeEditorAppPage() {
   const track1DirectFromOriginalRef = useRef(false);
   const [craftDirty, setCraftDirty] = useState(false);
   const craftDirtyRef = useRef(false);
+  const craftDirtyMutationSeqRef = useRef(0);
+  const activeCraftSaveSeqRef = useRef<number | null>(null);
   const switchedFromTrack1Ref = useRef<SwitchedFromTrack1Snapshot | undefined>(undefined);
   const [switchedFromTrack1, setSwitchedFromTrack1] = useState<SwitchedFromTrack1Snapshot | undefined>(undefined);
   const [track1LossItems, setTrack1LossItems] = useState<Track1LossItemId[]>([]);
@@ -321,6 +323,7 @@ export function OfficeEditorAppPage() {
   }, []);
 
   const stopCraft = useCallback(() => {
+    activeCraftSaveSeqRef.current = null;
     const activeController = craftControllerRef.current;
     craftControllerRef.current = undefined;
     activeController?.abort();
@@ -417,6 +420,7 @@ export function OfficeEditorAppPage() {
     options?: { initialDirty?: boolean; langOverride?: "ko" | "en" },
   ) => {
     bootFileReceivedRef.current = true;
+    activeCraftSaveSeqRef.current = null;
     stopTrack1();
     stopCraft();
     setTrack1Engine(undefined);
@@ -557,11 +561,17 @@ export function OfficeEditorAppPage() {
     }
     const activeApp = craftSessionRef.current?.app ?? craftApp;
     if (!activeApp) return;
+    const seqAtArrival = craftDirtyMutationSeqRef.current;
     void (async () => {
       try {
-        await verifySavedCraftOoxmlBytes(activeApp, payload.name, payload.bytes);
+        if (!payload.verified) {
+          await verifySavedCraftOoxmlBytes(activeApp, payload.name, payload.bytes);
+        }
         const targetFormat = CRAFT_OFFICE_APPS[activeApp].track1Format;
         const outputName = replaceFileNameExtension(payload.name, targetFormat);
+        if (payload.verified && payload.name !== outputName) {
+          await verifySavedCraftOoxmlBytes(activeApp, outputName, payload.bytes);
+        }
         const mimeType = mimeTypeForSavedFileName(outputName);
         downloadBlob(new Blob([payload.bytes], { type: mimeType }), outputName);
         const updatedFile = new File([payload.bytes], outputName, { type: mimeType });
@@ -571,7 +581,9 @@ export function OfficeEditorAppPage() {
         lastSavedTrack1FileRef.current = updatedFile;
         track1DirectFromOriginalRef.current = false;
         track1ModifiedSinceOpenRef.current = true;
-        updateCraftDirty(false);
+        const hasPostSnapshotEdit =
+          Boolean(payload.dirtyAfterSnapshot) || craftDirtyMutationSeqRef.current !== seqAtArrival;
+        updateCraftDirty(hasPostSnapshotEdit);
         clearSwitchedFromTrack1();
         operation.succeed(L("저장한 파일을 내려받았습니다.", "The saved file was downloaded."));
       } catch (reason) {
@@ -612,7 +624,18 @@ export function OfficeEditorAppPage() {
           signal: controller.signal,
           onDirty: (dirty) => {
             if (!active) return;
-            updateCraftDirty(dirty);
+            if (dirty) {
+              craftDirtyMutationSeqRef.current += 1;
+              updateCraftDirty(true);
+              return;
+            }
+            if (
+              activeCraftSaveSeqRef.current !== null
+              && craftDirtyMutationSeqRef.current > activeCraftSaveSeqRef.current
+            ) {
+              return;
+            }
+            updateCraftDirty(false);
           },
           onRequestSave: () => {
             if (!active) return;
@@ -694,6 +717,7 @@ export function OfficeEditorAppPage() {
 
     return () => {
       active = false;
+      activeCraftSaveSeqRef.current = null;
       controller.abort();
       if (craftControllerRef.current === controller) {
         craftControllerRef.current = undefined;
@@ -1018,6 +1042,8 @@ export function OfficeEditorAppPage() {
     const craftSession = craftSessionRef.current;
     if (!craftSession || view !== "craft" || state !== "editing") return;
     savingLockRef.current = true;
+    const seqBeforeSave = craftDirtyMutationSeqRef.current;
+    activeCraftSaveSeqRef.current = seqBeforeSave;
     setError(undefined);
     setState("saving");
     operation.start(L("변경 내용을 저장하는 중…", "Saving changes…"));
@@ -1030,7 +1056,9 @@ export function OfficeEditorAppPage() {
         fileName: currentName,
       });
       const outputName = replaceFileNameExtension(currentName, targetFormat);
-      await verifySavedCraftOoxmlBytes(craftSession.app, outputName, saved.bytes);
+      if (!saved.verified || saved.name !== outputName) {
+        await verifySavedCraftOoxmlBytes(craftSession.app, outputName, saved.bytes);
+      }
       const savedExt = targetFormat;
       const mimeType = mimeTypeForSavedFileName(outputName);
       const savedFile = new File([saved.bytes], outputName, { type: mimeType });
@@ -1041,7 +1069,9 @@ export function OfficeEditorAppPage() {
       track1DirectFromOriginalRef.current = false;
       track1ModifiedSinceOpenRef.current = true;
       downloadBlob(new Blob([saved.bytes], { type: mimeType }), outputName);
-      updateCraftDirty(false);
+      const hasPostSnapshotEdit =
+        Boolean(saved.dirtyAfterSnapshot) || craftDirtyMutationSeqRef.current !== seqBeforeSave;
+      updateCraftDirty(hasPostSnapshotEdit);
       clearSwitchedFromTrack1();
       setState("editing");
       const converted = Boolean(origExt && origExt !== savedExt);
@@ -1059,6 +1089,7 @@ export function OfficeEditorAppPage() {
       setState("editing");
       operation.fail(message);
     } finally {
+      activeCraftSaveSeqRef.current = null;
       savingLockRef.current = false;
     }
   };
@@ -1544,12 +1575,12 @@ export function OfficeEditorAppPage() {
         </div>
       )}
 
-      {view === "craft" && activeCraftBetaEnglishMenu && normalizedLang === "ko" && (
+      {view === "craft" && activeCraftBetaEnglishMenu && (
         <UtilityNotice className="mb-2 shrink-0" kind="info" data-testid="office-craft-beta-notice">
           <span className="text-[13px] leading-snug">
             {L(
-              "고급 프레젠테이션 편집기 (베타 · 영문 메뉴 · 한글 본문 지원) — 상단 메뉴는 영문으로 표시되며 슬라이드 한글 입력·편집·저장과 PDF 내보내기를 지원합니다.",
-              "Advanced presentation editor (Beta) — English menus with full Korean slide editing, saving, and PDF export.",
+              "고급 프레젠테이션 편집기 (베타 · 영문 메뉴 · 한글 본문 지원) — 상단 메뉴는 영문으로 표시되며 슬라이드 한글 입력·편집·저장과 PDF 내보내기를 지원합니다. 기존 글상자를 클릭해 편집을 시작할 때 첫 글자 입력 전까지 한글이 임시 기호로 보일 수 있으나 입력 및 저장 결과에는 영향이 없습니다.",
+              "Advanced presentation editor (Beta) — English menus with full Korean slide editing, saving, and PDF export. When clicking an existing text box to edit, Korean text may briefly appear as placeholder glyphs before the first keystroke, without affecting input or saved files.",
             )}
           </span>
         </UtilityNotice>

@@ -460,6 +460,8 @@ export interface CraftSavePayload {
   name: string;
   bytes: ArrayBuffer;
   saveAs: boolean;
+  verified?: boolean;
+  dirtyAfterSnapshot?: boolean;
 }
 
 export interface CraftBridgeOptions {
@@ -490,10 +492,14 @@ export interface CraftOfficeSession {
   close(): void;
 }
 
+interface InternalCraftSavePayload extends CraftSavePayload {
+  needsSavedAck?: boolean;
+}
+
 interface PendingCraftCommand {
   requestId: string;
   defaultName: string;
-  resolve: (payload: CraftSavePayload) => void;
+  resolve: (payload: InternalCraftSavePayload) => void;
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -506,6 +512,7 @@ interface PendingCraftVoidCommand {
 }
 
 const SAVE_REQUEST_DEBOUNCE_MS = 120;
+const SAVED_ACK_GUARD_MS = 1_500;
 
 function hasZipMagic(buffer: ArrayBuffer): boolean {
   if (buffer.byteLength < 4) return false;
@@ -562,7 +569,7 @@ export function connectCraftOfficeFrame(
     signal,
     readyTimeoutMs = 90_000,
     requestTimeoutMs = 60_000,
-    fontsReadyTimeoutMs = 5_000,
+    fontsReadyTimeoutMs = 15_000,
   } = options;
   const meta = CRAFT_OFFICE_APPS[app];
   const src = options.src ?? craftIframeUrl(app, baseUrl, language);
@@ -578,9 +585,19 @@ export function connectCraftOfficeFrame(
     let fontsReady = app === "gridcraft";
     let lastSaveRequestAt = -Infinity;
     let lastOpenedFileName = `document.${meta.track1Format}`;
+    let dirtyMutationSeq = 0;
+    let pendingSavedAck: { seq: number; timer: ReturnType<typeof setTimeout> } | null = null;
+    const inFlightSaveSeqs = new Set<{ seq: number }>();
     const pendingCommands: PendingCraftCommand[] = [];
     const pendingVoidCommands = new Map<string, PendingCraftVoidCommand>();
     const fontsReadyWaiters = new Set<() => void>();
+
+    const clearPendingSavedAck = () => {
+      if (pendingSavedAck !== null) {
+        clearTimeout(pendingSavedAck.timer);
+        pendingSavedAck = null;
+      }
+    };
 
     const notifyFontsReady = () => {
       if (fontsReady) return;
@@ -659,6 +676,19 @@ export function connectCraftOfficeFrame(
       return true;
     };
 
+    const acknowledgeSaved = (seq: number) => {
+      if (closed) return;
+      clearPendingSavedAck();
+      const timer = setTimeout(() => {
+        if (pendingSavedAck && pendingSavedAck.timer === timer) {
+          pendingSavedAck = null;
+        }
+      }, SAVED_ACK_GUARD_MS);
+      (timer as unknown as { unref?: () => void }).unref?.();
+      pendingSavedAck = { seq, timer };
+      postToFrame({ type: `${app}:saved` });
+    };
+
     let readyTimer: ReturnType<typeof setTimeout> | undefined;
     let stoppedPollTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -677,6 +707,8 @@ export function connectCraftOfficeFrame(
       if (closed) return;
       closed = true;
       clearBootTimers();
+      clearPendingSavedAck();
+      inFlightSaveSeqs.clear();
       notifyFontsReady();
       if (typeof window !== "undefined") {
         window.removeEventListener("message", onWindowMessage);
@@ -731,10 +763,10 @@ export function connectCraftOfficeFrame(
     const enqueueCommand = (
       message: Record<string, unknown>,
       defaultName: string,
-    ): Promise<CraftSavePayload> => {
+    ): Promise<InternalCraftSavePayload> => {
       if (closed) return Promise.reject(new Error("office-closed"));
       const requestId = nextCraftRequestId();
-      return new Promise<CraftSavePayload>((resolveCmd, rejectCmd) => {
+      return new Promise<InternalCraftSavePayload>((resolveCmd, rejectCmd) => {
         const timer = setTimeout(() => {
           removePendingById(requestId);
           rejectCmd(new Error("office-operation-timeout"));
@@ -787,6 +819,7 @@ export function connectCraftOfficeFrame(
       src,
       async openFile(file: File) {
         if (closed) throw new Error("office-closed");
+        clearPendingSavedAck();
         lastOpenedFileName = file.name || `document.${meta.track1Format}`;
         const rawBytes = await file.arrayBuffer();
         await validateCraftDocumentBytes(lastOpenedFileName, rawBytes, app);
@@ -811,26 +844,48 @@ export function connectCraftOfficeFrame(
         }
       },
       async saveBytes(saveOptions?: { format?: string; fileName?: string }) {
-        const targetFormat = saveOptions?.format
-          ? normalizeExtension(saveOptions.format) || meta.track1Format
-          : meta.track1Format;
-        const baseName = saveOptions?.fileName || lastOpenedFileName;
-        const defaultName = replaceExtension(baseName, targetFormat);
-        const payload = await enqueueCommand(
-          {
-            type: "worklazy:craft-save",
-            format: targetFormat,
-            path: defaultName,
-          },
+        const seqAtStart = dirtyMutationSeq;
+        const flightToken = { seq: seqAtStart };
+        inFlightSaveSeqs.add(flightToken);
+        try {
+          const targetFormat = saveOptions?.format
+            ? normalizeExtension(saveOptions.format) || meta.track1Format
+            : meta.track1Format;
+          const baseName = saveOptions?.fileName || lastOpenedFileName;
+          const defaultName = replaceExtension(baseName, targetFormat);
+          const internalPayload = await enqueueCommand(
+            {
+              type: "worklazy:craft-save",
+              format: targetFormat,
+              path: defaultName,
+            },
+            defaultName,
+          );
+          await verifySavedCraftOoxmlBytes(app, internalPayload.name, internalPayload.bytes);
+          if (!closed && internalPayload.needsSavedAck) {
+            acknowledgeSaved(seqAtStart);
+          }
+          lastOpenedFileName = internalPayload.name;
+          const dirtyAfterSnapshot =
+            Boolean(internalPayload.dirtyAfterSnapshot) || dirtyMutationSeq > seqAtStart;
+          return {
+            name: internalPayload.name,
+            bytes: internalPayload.bytes,
+            saveAs: internalPayload.saveAs,
+            verified: true,
+            dirtyAfterSnapshot,
+          };
+        } finally {
+          inFlightSaveSeqs.delete(flightToken);
+        }
+      },
+      async exportPdf(defaultFileName?: string) {
+        const defaultName = defaultFileName || replaceExtension(lastOpenedFileName, "pdf");
+        const { needsSavedAck: _needsSavedAck, ...payload } = await enqueueCommand(
+          { type: "worklazy:craft-export-pdf" },
           defaultName,
         );
-        await verifySavedCraftOoxmlBytes(app, payload.name, payload.bytes);
-        lastOpenedFileName = payload.name;
         return payload;
-      },
-      exportPdf(defaultFileName?: string) {
-        const defaultName = defaultFileName || replaceExtension(lastOpenedFileName, "pdf");
-        return enqueueCommand({ type: "worklazy:craft-export-pdf" }, defaultName);
       },
       setLanguage(nextLanguage: "ko" | "en") {
         const normalized = nextLanguage === "en" ? "en" : "ko";
@@ -899,9 +954,33 @@ export function connectCraftOfficeFrame(
         return;
       }
 
+      if (data.type === "worklazy:craft-edit-activity") {
+        if (data.app === undefined || data.app === app) {
+          dirtyMutationSeq += 1;
+        }
+        return;
+      }
+
       if (data.type === `${app}:dirty`) {
         if (typeof data.dirty === "boolean") {
-          onDirty(data.dirty);
+          if (data.dirty) {
+            dirtyMutationSeq += 1;
+            onDirty(true);
+          } else {
+            if (pendingSavedAck !== null) {
+              const ackSeq = pendingSavedAck.seq;
+              clearPendingSavedAck();
+              if (dirtyMutationSeq > ackSeq) {
+                return;
+              }
+            }
+            for (const token of inFlightSaveSeqs) {
+              if (dirtyMutationSeq > token.seq) {
+                return;
+              }
+            }
+            onDirty(false);
+          }
         }
         return;
       }
@@ -920,7 +999,6 @@ export function connectCraftOfficeFrame(
       }
 
       if (data.type === `${app}:save`) {
-        postToFrame({ type: `${app}:saved` });
         let bytes: ArrayBuffer;
         try {
           bytes = toArrayBuffer(data.bytes);
@@ -934,19 +1012,35 @@ export function connectCraftOfficeFrame(
         }
         const rawName = typeof data.name === "string" ? data.name : "";
         const saveAs = Boolean(data.saveAs);
+        const payloadDirtyAfter = data.dirtyAfterSnapshot === true;
         const head = pendingCommands.shift();
         if (head) {
           clearTimeout(head.timer);
           const resolvedName = cleanCraftSavedName(rawName, head.defaultName);
-          head.resolve({ name: resolvedName, bytes, saveAs });
+          if (resolvedName.toLowerCase().endsWith(".pdf")) {
+            postToFrame({ type: `${app}:saved` });
+            head.resolve({ name: resolvedName, bytes, saveAs });
+            return;
+          }
+          head.resolve({
+            name: resolvedName,
+            bytes,
+            saveAs,
+            dirtyAfterSnapshot: payloadDirtyAfter,
+            needsSavedAck: true,
+          });
           return;
         }
+        const seqAtArrival = dirtyMutationSeq;
         const fallbackName = replaceExtension(lastOpenedFileName, meta.track1Format);
         const resolvedName = cleanCraftSavedName(rawName, fallbackName);
         if (resolvedName.toLowerCase().endsWith(".pdf")) {
+          postToFrame({ type: `${app}:saved` });
           onExternalSave?.({ name: resolvedName, bytes, saveAs });
           return;
         }
+        const flightToken = { seq: seqAtArrival };
+        inFlightSaveSeqs.add(flightToken);
         const expectedFormat = meta.track1Format;
         const requestNormalizedSave = () => {
           const normalizedTargetName = replaceExtension(lastOpenedFileName, expectedFormat);
@@ -954,8 +1048,23 @@ export function connectCraftOfficeFrame(
             .saveBytes({ format: expectedFormat, fileName: normalizedTargetName })
             .then((normalized) => {
               if (closed) return;
+              if (pendingSavedAck !== null) {
+                pendingSavedAck.seq = Math.min(pendingSavedAck.seq, seqAtArrival);
+              } else {
+                acknowledgeSaved(seqAtArrival);
+              }
               lastOpenedFileName = normalized.name;
-              onExternalSave?.({ name: normalized.name, bytes: normalized.bytes, saveAs });
+              const dirtyAfterSnapshot =
+                payloadDirtyAfter
+                || Boolean(normalized.dirtyAfterSnapshot)
+                || dirtyMutationSeq > seqAtArrival;
+              onExternalSave?.({
+                name: normalized.name,
+                bytes: normalized.bytes,
+                saveAs,
+                verified: true,
+                dirtyAfterSnapshot,
+              });
             })
             .catch((err) => {
               if (closed) return;
@@ -964,17 +1073,32 @@ export function connectCraftOfficeFrame(
                   ? "office-save-verification-failed"
                   : "save-failed";
               onFailed?.(code);
+            })
+            .finally(() => {
+              inFlightSaveSeqs.delete(flightToken);
             });
         };
         if (normalizeExtension(resolvedName) === expectedFormat && hasZipMagic(bytes)) {
           void verifySavedCraftOoxmlBytes(app, resolvedName, bytes)
             .then(() => {
+              inFlightSaveSeqs.delete(flightToken);
               if (closed) return;
+              acknowledgeSaved(seqAtArrival);
               lastOpenedFileName = resolvedName;
-              onExternalSave?.({ name: resolvedName, bytes, saveAs });
+              const dirtyAfterSnapshot = payloadDirtyAfter || dirtyMutationSeq > seqAtArrival;
+              onExternalSave?.({
+                name: resolvedName,
+                bytes,
+                saveAs,
+                verified: true,
+                dirtyAfterSnapshot,
+              });
             })
             .catch(() => {
-              if (closed) return;
+              if (closed) {
+                inFlightSaveSeqs.delete(flightToken);
+                return;
+              }
               requestNormalizedSave();
             });
           return;
@@ -1003,7 +1127,13 @@ export function connectCraftOfficeFrame(
             const bytes = toArrayBuffer(data.bytes);
             const rawName = typeof data.name === "string" ? data.name : "";
             const resolvedName = cleanCraftSavedName(rawName, pending.defaultName);
-            pending.resolve({ name: resolvedName, bytes, saveAs: false });
+            pending.resolve({
+              name: resolvedName,
+              bytes,
+              saveAs: false,
+              dirtyAfterSnapshot: data.dirtyAfterSnapshot === true,
+              needsSavedAck: false,
+            });
           } catch (err) {
             pending.reject(err instanceof Error ? err : new Error("save-failed"));
           }

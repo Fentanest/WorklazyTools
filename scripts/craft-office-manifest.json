@@ -41,8 +41,8 @@
           "source": "archive"
         },
         "index.html": {
-          "bytes": 29318,
-          "sha256": "ecea286cc9b7ae9312eeb4fc3b46142cdfcdc9618a1b57fe564d16f66aa52e1e",
+          "bytes": 35310,
+          "sha256": "014be091a5009c3b047573cba3663acbb061303eb251167e09f387be53cf13be",
           "source": "patched"
         },
         "LICENSE-APACHE": {
@@ -262,8 +262,8 @@
           "source": "archive"
         },
         "index.html": {
-          "bytes": 29300,
-          "sha256": "048ea86cf0528a1e7216db21889fc9169589e35923f05afc22d9965f3f4ebf1f",
+          "bytes": 35292,
+          "sha256": "f4eed235b3cdcad6bd19d6e0182ca49d12a8a35d5cde88255e01178b3b2e66b7",
           "source": "patched"
         },
         "LICENSE-APACHE": {
@@ -368,8 +368,8 @@
           "source": "archive"
         },
         "index.html": {
-          "bytes": 29321,
-          "sha256": "c7a27b780b16f4ef3ce50b40d6fa06c2de72a72243232919accffd0a84014594",
+          "bytes": 35313,
+          "sha256": "9e7e979ae77a56d0b33c2d6f3c22d714b65d8cadcea27d9f90479908678ed719",
           "source": "patched"
         },
         "LICENSE-APACHE": {

@@ -1496,6 +1496,318 @@ async function run() {
       }
     }
 
+    // 13. Clean Ctrl+S (0 false-positive dirty, beforeunload cleared) and immediate continuous typing (0.25s intervals)
+    //     right after Ctrl+S across WordCraft (.docx & .odt), GridCraft (.xlsx), and DeckCraft (.pptx):
+    //     unsaved indicator and beforeunload defaultPrevented remain true, trailing text is absent from the first save
+    //     snapshot, and trailing text remains alive in the editor.
+    {
+      const session = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await session.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        const odtRaceBuffer = await createMinimalOdtBuffer("ODT_CONTINUOUS_BASE_2026");
+
+        const checkBeforeUnloadPrevented = () =>
+          session.page.evaluate(async () => {
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const ev = new Event("beforeunload", { cancelable: true });
+            window.dispatchEvent(ev);
+            return ev.defaultPrevented;
+          });
+        const isToolbarDirty = () =>
+          session.page.evaluate(() =>
+            (document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes(
+              "저장하지 않은 변경 있음",
+            ),
+          );
+        const waitActiveFileName = (expectedName, label) =>
+          session.page.waitForFunction(
+            (name) =>
+              document.querySelector('[data-testid="office-canvas-shell"]')?.getAttribute("data-active") === "true"
+              && !document.querySelector('[data-testid="office-save"]')?.hasAttribute("disabled")
+              && document.querySelector('[data-testid="office-toolbar-document"] strong')?.textContent === name,
+            expectedName,
+            { timeout: 90_000 },
+          ).catch((err) => {
+            throw new Error(`${label}: active file ${expectedName} did not settle (${err.message})`);
+          });
+        const waitToolbarDirty = (expected, label) =>
+          session.page.waitForFunction(
+            (exp) =>
+              ((document.querySelector('[data-testid="office-toolbar-document"]')?.textContent || "").includes(
+                "저장하지 않은 변경 있음",
+              )) === exp,
+            expected,
+            { timeout: 15_000 },
+          ).catch((err) => {
+            throw new Error(`${label}: expected dirty=${expected} (${err.message})`);
+          });
+
+        // 13a & 13b: WordCraft (.docx and .odt)
+        const wordcraftCases = [
+          {
+            key: "docx",
+            fileName: "continuous-word.docx",
+            mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            buffer: docxBuffer,
+            viaTrack1: true,
+          },
+          {
+            key: "odt",
+            fileName: "continuous-word.odt",
+            mimeType: "application/vnd.oasis.opendocument.text",
+            buffer: odtRaceBuffer,
+            viaTrack1: false,
+          },
+        ];
+
+        for (let idx = 0; idx < wordcraftCases.length; idx += 1) {
+          const wcCase = wordcraftCases[idx];
+          const tag = wcCase.key.toUpperCase();
+          const inputLocator = idx === 0
+            ? session.page.locator('[data-testid="office-app-dropzone"] input[type="file"]')
+            : session.page.locator('[data-testid="office-file-picker"]');
+          await inputLocator.setInputFiles({
+            name: wcCase.fileName,
+            mimeType: wcCase.mimeType,
+            buffer: wcCase.buffer,
+          });
+          if (wcCase.viaTrack1) {
+            await waitTrack1Editing(session.page, `13 wordcraft ${wcCase.key} track1`);
+            await waitActiveFileName(wcCase.fileName, `13 wordcraft ${wcCase.key} track1 name`);
+            await session.page.locator('[data-testid="office-switch-legacy"]').click();
+          }
+          const wcFrame = await waitCraftEditing(session.page, "wordcraft", `13 wordcraft ${wcCase.key}`);
+          await waitActiveFileName(wcCase.fileName, `13 wordcraft ${wcCase.key} craft name`);
+          await wcFrame.locator("#wordcraft_canvas").click({ position: { x: 500, y: 420 } });
+          await session.page.keyboard.press("End");
+
+          const cleanMarker = `WC_CLEAN_${tag}_2026`;
+          await session.page.keyboard.type(` ${cleanMarker}`, { delay: 15 });
+          await waitToolbarDirty(true, `wordcraft ${wcCase.key} pre-clean-save`);
+          assert.equal(await checkBeforeUnloadPrevented(), true, `wordcraft ${wcCase.key} dirty must prevent beforeunload`);
+
+          const cleanDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const cleanXml = await extractZipXmlText(await readDownload(await cleanDlPromise));
+          assert.ok(cleanXml.includes(cleanMarker), `wordcraft ${wcCase.key} clean save must contain ${cleanMarker}`);
+          await waitToolbarDirty(false, `wordcraft ${wcCase.key} after clean save`);
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), false, `wordcraft ${wcCase.key} clean save must have 0 false-positive dirty`);
+          assert.equal(await checkBeforeUnloadPrevented(), false, `wordcraft ${wcCase.key} clean save must clear beforeunload`);
+
+          const preBurstMarker = `WC_PRE_${tag}_2026`;
+          await session.page.keyboard.type(` ${preBurstMarker}`, { delay: 15 });
+          await waitToolbarDirty(true, `wordcraft ${wcCase.key} pre-burst`);
+
+          const burstDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const burstTokens = [1, 2, 3, 4].map((n) => `WC_TAIL${n}_${tag}`);
+          for (let step = 0; step < burstTokens.length; step += 1) {
+            if (step > 0) await session.page.waitForTimeout(250);
+            await session.page.keyboard.type(` ${burstTokens[step]}`);
+          }
+          const firstSavedXml = await extractZipXmlText(await readDownload(await burstDlPromise));
+          await session.page.waitForTimeout(600);
+          assert.equal(
+            await isToolbarDirty(),
+            true,
+            `wordcraft ${wcCase.key} continuous typing across Ctrl+S must keep unsaved indicator`,
+          );
+          assert.equal(
+            await checkBeforeUnloadPrevented(),
+            true,
+            `wordcraft ${wcCase.key} continuous typing across Ctrl+S must preserve beforeunload guard`,
+          );
+          assert.ok(firstSavedXml.includes(preBurstMarker), `wordcraft ${wcCase.key} first save must keep pre-save edit`);
+          const trailingToken = burstTokens.at(-1);
+          assert.equal(
+            firstSavedXml.includes(trailingToken),
+            false,
+            `wordcraft ${wcCase.key} first save must not include trailing post-save token`,
+          );
+          const liveDocText = JSON.stringify(await wcFrame.evaluate(() => window.wordcraft.docInspect()));
+          assert.ok(
+            liveDocText.includes(trailingToken),
+            `wordcraft ${wcCase.key} editor must retain trailing post-save token`,
+          );
+
+          const flushDlPromise = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const flushXml = await extractZipXmlText(await readDownload(await flushDlPromise));
+          assert.ok(flushXml.includes(trailingToken), `wordcraft ${wcCase.key} follow-up save must persist trailing token`);
+          await waitToolbarDirty(false, `wordcraft ${wcCase.key} follow-up clean save`);
+          assert.equal(await checkBeforeUnloadPrevented(), false);
+        }
+
+        // 13c: GridCraft (.xlsx)
+        {
+          await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+            name: "continuous-sheet.xlsx",
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            buffer: xlsxBuffer,
+          });
+          await waitTrack1Editing(session.page, "13c gridcraft xlsx track1");
+          await waitActiveFileName("continuous-sheet.xlsx", "13c gridcraft track1 name");
+          await session.page.locator('[data-testid="office-switch-legacy"]').click();
+          const gcFrame = await waitCraftEditing(session.page, "gridcraft", "13c gridcraft xlsx");
+          await waitActiveFileName("continuous-sheet.xlsx", "13c gridcraft craft name");
+          const gcUi = await gcFrame.evaluate(() => window.gridcraft.uiInspect());
+          const gridRect = Array.isArray(gcUi?.grid) ? gcUi.grid : [28, 215, 1100, 545];
+          const cellClickPos = {
+            x: Math.round(gridRect[0] + 220),
+            y: Math.round(gridRect[1] + 55),
+          };
+          await gcFrame.locator("#gridcraft_canvas").click({ position: cellClickPos });
+
+          const gcCleanMarker = "GC_CLEAN_XLSX_2026";
+          await session.page.keyboard.press("F2");
+          await gcFrame.waitForFunction(
+            async () => (await window.gridcraft.uiInspect())?.editor !== null,
+            null,
+            { timeout: 10_000 },
+          );
+          await session.page.keyboard.type(gcCleanMarker, { delay: 15 });
+          await session.page.keyboard.press("Enter");
+          await waitToolbarDirty(true, "gridcraft xlsx pre-clean-save");
+          assert.equal(await checkBeforeUnloadPrevented(), true);
+
+          const gcCleanDl = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const gcCleanXml = await extractZipXmlText(await readDownload(await gcCleanDl));
+          assert.ok(gcCleanXml.includes(gcCleanMarker), "gridcraft clean save must contain committed cell value");
+          await waitToolbarDirty(false, "gridcraft xlsx after clean save");
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), false, "gridcraft clean save must have 0 false-positive dirty");
+          assert.equal(await checkBeforeUnloadPrevented(), false, "gridcraft clean save must clear beforeunload");
+
+          const gcPreMarker = "GC_PRE_XLSX_2026";
+          await session.page.keyboard.press("F2");
+          await gcFrame.waitForFunction(
+            async () => (await window.gridcraft.uiInspect())?.editor !== null,
+            null,
+            { timeout: 10_000 },
+          );
+          await session.page.keyboard.type(gcPreMarker, { delay: 15 });
+          await session.page.keyboard.press("Enter");
+          await waitToolbarDirty(true, "gridcraft xlsx pre-burst");
+
+          const gcBurstDl = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const gcTokens = ["GCTAIL1", "GCTAIL2", "GCTAIL3", "GCTAIL4"];
+          for (let step = 0; step < gcTokens.length; step += 1) {
+            if (step > 0) await session.page.waitForTimeout(250);
+            await session.page.keyboard.type(gcTokens[step], { delay: 15 });
+          }
+          const gcFirstXml = await extractZipXmlText(await readDownload(await gcBurstDl));
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), true, "gridcraft continuous typing across Ctrl+S must keep unsaved indicator");
+          assert.equal(await checkBeforeUnloadPrevented(), true, "gridcraft continuous typing across Ctrl+S must preserve beforeunload guard");
+          assert.ok(gcFirstXml.includes(gcPreMarker), "gridcraft first save must include pre-save cell edit");
+          const gcTrailing = gcTokens.at(-1);
+          assert.equal(gcFirstXml.includes(gcTrailing), false, "gridcraft first save must not include trailing post-save token");
+
+          const gcLiveEditor = await gcFrame.evaluate(() => window.gridcraft.uiInspect());
+          assert.ok(
+            String(gcLiveEditor?.editor?.text ?? "").includes(gcTrailing),
+            `gridcraft live cell editor must retain trailing post-save token: ${JSON.stringify(gcLiveEditor?.editor)}`,
+          );
+          await session.page.keyboard.press("Enter");
+
+          const gcFlushDl = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const gcFlushXml = await extractZipXmlText(await readDownload(await gcFlushDl));
+          assert.ok(gcFlushXml.includes(gcTrailing), "gridcraft follow-up save must persist trailing post-save cell value");
+          await waitToolbarDirty(false, "gridcraft follow-up clean save");
+          assert.equal(await checkBeforeUnloadPrevented(), false);
+        }
+
+        // 13d: DeckCraft (.pptx)
+        {
+          await session.page.locator('[data-testid="office-file-picker"]').setInputFiles({
+            name: "continuous-slides.pptx",
+            mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            buffer: pptxBuffer,
+          });
+          await waitTrack1Editing(session.page, "13d deckcraft pptx track1");
+          await waitActiveFileName("continuous-slides.pptx", "13d deckcraft track1 name");
+          await session.page.locator('[data-testid="office-switch-legacy"]').click();
+          const dcFrame = await waitCraftEditing(session.page, "deckcraft", "13d deckcraft pptx");
+          await waitActiveFileName("continuous-slides.pptx", "13d deckcraft craft name");
+          const dcBetaNotice = (await session.page.locator('[data-testid="office-craft-beta-notice"]').textContent()) || "";
+          assert.ok(
+            dcBetaNotice.includes("첫 글자 입력 전까지 한글이 임시 기호로 보일 수 있으나"),
+            `DeckCraft beta banner must include textbox placeholder glyph guidance: ${dcBetaNotice}`,
+          );
+          const dcUi = await dcFrame.evaluate(() => window.deckcraft.uiInspect());
+          const slideRect = Array.isArray(dcUi?.slideRect) ? dcUi.slideRect : [320, 190, 738, 415];
+          const textBoxPos = {
+            x: Math.round(slideRect[0] + slideRect[2] * 0.2),
+            y: Math.round(slideRect[1] + slideRect[3] * 0.18),
+          };
+          await dcFrame.locator("#deckcraft_canvas").click({ position: textBoxPos });
+          await session.page.waitForTimeout(100);
+          await dcFrame.locator("#deckcraft_canvas").dblclick({ position: textBoxPos });
+          await dcFrame.waitForFunction(
+            async () => (await window.deckcraft.docInspect())?.selection?.text !== null,
+            null,
+            { timeout: 10_000 },
+          );
+          await session.page.keyboard.press("End");
+
+          const dcCleanMarker = "DC_CLEAN_PPTX_2026";
+          await session.page.keyboard.type(` ${dcCleanMarker}`, { delay: 15 });
+          await waitToolbarDirty(true, "deckcraft pptx pre-clean-save");
+          assert.equal(await checkBeforeUnloadPrevented(), true);
+
+          const dcCleanDl = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const dcCleanXml = await extractZipXmlText(await readDownload(await dcCleanDl));
+          assert.ok(dcCleanXml.includes(dcCleanMarker), "deckcraft clean save must contain typed slide text");
+          await waitToolbarDirty(false, "deckcraft pptx after clean save");
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), false, "deckcraft clean save must have 0 false-positive dirty");
+          assert.equal(await checkBeforeUnloadPrevented(), false, "deckcraft clean save must clear beforeunload");
+
+          const dcPreMarker = "DC_PRE_PPTX_2026";
+          await session.page.keyboard.type(` ${dcPreMarker}`, { delay: 15 });
+          await waitToolbarDirty(true, "deckcraft pptx pre-burst");
+
+          const dcBurstDl = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const dcTokens = ["DC_TAIL1", "DC_TAIL2", "DC_TAIL3", "DC_TAIL4"];
+          for (let step = 0; step < dcTokens.length; step += 1) {
+            if (step > 0) await session.page.waitForTimeout(250);
+            await session.page.keyboard.type(` ${dcTokens[step]}`);
+          }
+          const dcFirstXml = await extractZipXmlText(await readDownload(await dcBurstDl));
+          await session.page.waitForTimeout(600);
+          assert.equal(await isToolbarDirty(), true, "deckcraft continuous typing across Ctrl+S must keep unsaved indicator");
+          assert.equal(await checkBeforeUnloadPrevented(), true, "deckcraft continuous typing across Ctrl+S must preserve beforeunload guard");
+          assert.ok(dcFirstXml.includes(dcPreMarker), "deckcraft first save must include pre-save slide text");
+          const dcTrailing = dcTokens.at(-1);
+          assert.equal(dcFirstXml.includes(dcTrailing), false, "deckcraft first save must not include trailing post-save token");
+
+          const dcFlushDl = session.page.waitForEvent("download", { timeout: 30_000 });
+          await session.page.keyboard.press("Control+s");
+          const dcFlushXml = await extractZipXmlText(await readDownload(await dcFlushDl));
+          assert.ok(dcFlushXml.includes(dcTrailing), "deckcraft editor must retain trailing post-save text and save it on follow-up");
+          await waitToolbarDirty(false, "deckcraft follow-up clean save");
+          assert.equal(await checkBeforeUnloadPrevented(), false);
+        }
+
+        assertClean(session, "post-save continuous typing dirty & beforeunload preservation");
+        summary.postSaveContinuousTyping = {
+          wordcraftDocx: true,
+          wordcraftOdt: true,
+          gridcraftXlsx: true,
+          deckcraftPptx: true,
+        };
+        console.log("PASS 13: Clean Ctrl+S + immediate 0.25s continuous typing preserves dirty & beforeunload across WordCraft (.docx/.odt), GridCraft (.xlsx), and DeckCraft (.pptx)");
+      } finally {
+        await session.context.close();
+      }
+    }
+
     console.log("OFFICE_TWO_TRACK_SMOKE_PASS", JSON.stringify(summary));
   } finally {
     await browser.close();
