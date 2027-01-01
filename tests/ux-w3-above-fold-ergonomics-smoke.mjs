@@ -660,6 +660,7 @@ test("english 1280x800 editors stay above the fold, selects do not clip, and tex
     await page.locator('[data-testid="post-action-retention-bar"]').waitFor();
     const topsAfterFirstCopy = await measureTops();
     assert.ok(Math.abs(topsAfterFirstCopy.input - topsBeforeFirstCopy.input) <= 1, `first text-tools copy shifted input by ${topsAfterFirstCopy.input - topsBeforeFirstCopy.input}px`);
+    assert.ok(Math.abs(topsAfterFirstCopy.metrics - topsBeforeFirstCopy.metrics) <= 1, `first text-tools copy shifted metrics bar by ${topsAfterFirstCopy.metrics - topsBeforeFirstCopy.metrics}px`);
 
     const topsBeforeSecondCopy = await measureTops();
     await page.locator('[data-testid="text-tools-editors"] button').filter({ hasText: "복사" }).click();
@@ -667,6 +668,48 @@ test("english 1280x800 editors stay above the fold, selects do not clip, and tex
     const topsAfterSecondCopy = await measureTops();
     assert.ok(Math.abs(topsAfterSecondCopy.input - topsBeforeSecondCopy.input) <= 1, `second text-tools copy shifted input by ${topsAfterSecondCopy.input - topsBeforeSecondCopy.input}px`);
     assert.ok(Math.abs(topsAfterSecondCopy.metrics - topsBeforeSecondCopy.metrics) <= 1, `second text-tools copy shifted metrics bar by ${topsAfterSecondCopy.metrics - topsBeforeSecondCopy.metrics}px`);
+
+    await page.goto(`${server.url}/ko/tools/data-converter/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="data-converter-input"]').waitFor();
+    await ready(page);
+    await page.locator('[data-testid="data-converter-input"]').fill("name,val\nx,1");
+    await page.locator('[data-testid="data-converter-input"]').focus();
+    await page.keyboard.press("Control+Enter");
+    await page.waitForFunction(() => document.querySelector('[data-testid="data-converter-output"]')?.value.includes("\"val\""));
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+    assert.equal(await page.locator('[data-testid="post-action-retention-bar"]').count(), 0, "data-converter retention bar must stay hidden before the first copy");
+    const measureConverterTops = () => page.evaluate(() => ({
+      input: document.querySelector('[data-testid="data-converter-input"]').getBoundingClientRect().top + window.scrollY,
+      primary: document.querySelector('[data-tool-page="data-converter"] [data-ui-component="primary-button"]').getBoundingClientRect().top + window.scrollY,
+    }));
+    const converterBeforeCopy = await measureConverterTops();
+    await page.locator('[data-testid="data-converter-editors"] button').filter({ hasText: "복사" }).click();
+    await page.locator('[data-testid="post-action-retention-bar"]').waitFor();
+    await ready(page);
+    const converterAfterCopy = await measureConverterTops();
+    assert.ok(Math.abs(converterAfterCopy.primary - converterBeforeCopy.primary) <= 1, `first data-converter copy shifted convert button by ${converterAfterCopy.primary - converterBeforeCopy.primary}px`);
+    assert.ok(Math.abs(converterAfterCopy.input - converterBeforeCopy.input) <= 1, `first data-converter copy shifted input by ${converterAfterCopy.input - converterBeforeCopy.input}px`);
+
+    await page.goto(`${server.url}/ko/tools/text-formatter/`, { waitUntil: "domcontentloaded" });
+    await page.locator('[data-testid="formatter-input"]').waitFor();
+    await ready(page);
+    await page.locator('[data-testid="formatter-input"]').fill('{"ime":1}');
+    await page.locator('[data-testid="formatter-input"]').focus();
+    await page.keyboard.press("Control+Enter");
+    await page.waitForFunction(() => document.querySelector('[data-testid="formatter-output"]')?.value.includes('\n  "ime"'));
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+    assert.equal(await page.locator('[data-testid="post-action-retention-bar"]').count(), 0, "text-formatter retention bar must stay hidden before the first copy");
+    const measureFormatterTops = () => page.evaluate(() => ({
+      input: document.querySelector('[data-testid="formatter-input"]').getBoundingClientRect().top + window.scrollY,
+      actions: document.querySelector('[data-testid="formatter-actions"]').getBoundingClientRect().top + window.scrollY,
+    }));
+    const formatterBeforeCopy = await measureFormatterTops();
+    await page.locator('[data-testid="formatter-editors"] button').filter({ hasText: "복사" }).click();
+    await page.locator('[data-testid="post-action-retention-bar"]').waitFor();
+    await ready(page);
+    const formatterAfterCopy = await measureFormatterTops();
+    assert.ok(Math.abs(formatterAfterCopy.actions - formatterBeforeCopy.actions) <= 1, `first text-formatter copy shifted actions by ${formatterAfterCopy.actions - formatterBeforeCopy.actions}px`);
+    assert.ok(Math.abs(formatterAfterCopy.input - formatterBeforeCopy.input) <= 1, `first text-formatter copy shifted input by ${formatterAfterCopy.input - formatterBeforeCopy.input}px`);
   } finally {
     await context.close();
   }

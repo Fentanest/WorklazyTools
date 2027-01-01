@@ -278,7 +278,6 @@ export function TextFormatterPage() {
           </div>
         </UtilitySectionCard>
       </div>
-      {completedKey !== null && <PostActionRetentionBar toolId="text-formatter" completedKey={completedKey} />}
       <div className="mt-[11px] flex flex-wrap items-center gap-2" data-testid="formatter-actions">
         <PrimaryButton accent="violet" loading={busy} disabled={!input} onClick={() => execute("pretty")}><WandSparkles size={18} /> {t("features:formatter.pretty")}</PrimaryButton>
         <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!input || busy} onClick={() => execute("minify")}><Minimize2 size={17} /> {t("features:formatter.minify")}</Button>
@@ -289,6 +288,7 @@ export function TextFormatterPage() {
         </>}
         <span className="text-[13px] font-medium text-muted-foreground">{t("features:formatter.shortcutHint", { shortcut })}</span>
       </div>
+      {completedKey !== null && <PostActionRetentionBar toolId="text-formatter" completedKey={completedKey} className="mt-[11px] rounded-xl border border-border" />}
       <UtilitySectionCard className="mt-[15px]" title={t("features:formatter.handoffTitle")}>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="secondary" size="lg" className="rounded-xl font-bold" type="button" disabled={!hasText} onClick={() => sendCompare("left")}><Send size={16} /> {t("features:formatter.sendCompareLeft")}</Button>

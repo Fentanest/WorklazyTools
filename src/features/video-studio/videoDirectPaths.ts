@@ -1,4 +1,7 @@
-export const VIDEO_DIRECT_PATHS = ["/tools/video-studio", "/tools/video-studio/trim", "/tools/video-studio/merge", "/tools/video-studio/extract-audio"] as const;
+import { VIDEO_DIRECT_PATHS } from "./videoDirectPathsConfig.mjs";
+
+export { VIDEO_DIRECT_PATHS };
+export type VideoDirectPath = (typeof VIDEO_DIRECT_PATHS)[number];
 export function isVideoDirectPath(pathname: string, baseUrl = "/") {
   const base = baseUrl.replace(/\/+$/, "");
   const withoutBase = base && (pathname === base || pathname.startsWith(`${base}/`)) ? pathname.slice(base.length) : pathname;

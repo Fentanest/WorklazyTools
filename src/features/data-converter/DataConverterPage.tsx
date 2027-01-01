@@ -627,11 +627,11 @@ export function DataConverterPage() {
         </div>
       </UtilitySectionCard>
     </div>
-    {completedKey !== null && <PostActionRetentionBar toolId="data-converter" completedKey={completedKey} />}
     <div className="mt-[11px] flex flex-wrap items-center gap-2">
       <div className="w-[220px] max-w-full shrink-0"><PrimaryButton accent="green" disabled={!input || source === target} loading={busy} onClick={convert}><Table2 size={18} /> {t("features:converter.convert")}</PrimaryButton></div>
       <span className="text-[13px] font-medium text-muted-foreground">{t("features:converter.shortcutHint", { shortcut })}</span>
     </div>
+    {completedKey !== null && <PostActionRetentionBar toolId="data-converter" completedKey={completedKey} className="mt-[11px] mb-[11px] rounded-xl border border-border" />}
     <DataConverterPreviewCard
       preview={preview}
       previewError={previewError}
