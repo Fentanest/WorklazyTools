@@ -56,6 +56,17 @@ export function validateCraftOfficeManifest(manifest) {
     if (!archive.url.startsWith("https://")) throw new Error(`Craft office archive.url must be https: ${appKey}`);
     if (!isSafeRelativePath(archive.cachePath)) throw new Error(`Craft office archive cache path is unsafe: ${appKey}`);
     if (!archive.prefix.endsWith("/")) throw new Error(`Craft office archive.prefix must end with a slash: ${appKey}`);
+    if (archive.localPartsManifest !== undefined) {
+      if (typeof archive.localPartsManifest !== "string" || archive.localPartsManifest.length === 0) {
+        throw new Error(`Craft office archive.localPartsManifest is invalid: ${appKey}`);
+      }
+      if (!isSafeRelativePath(archive.localPartsManifest)) {
+        throw new Error(`Craft office archive.localPartsManifest path is unsafe: ${appKey}`);
+      }
+      if (!archive.localPartsManifest.endsWith(".parts.json")) {
+        throw new Error(`Craft office archive.localPartsManifest must end with .parts.json: ${appKey}`);
+      }
+    }
     if (!Number.isSafeInteger(archive.bytes) || archive.bytes <= 0) throw new Error(`Craft office archive size is invalid: ${appKey}`);
     if (!sha256Pattern.test(archive.sha256 ?? "")) throw new Error(`Craft office archive sha256 is invalid: ${appKey}`);
     if (app.outputDir !== `public/vendor/${appKey}/${app.version}`) throw new Error(`Craft office output directory is invalid: ${appKey}`);
@@ -134,7 +145,25 @@ async function pathExists(target) {
   }
 }
 
-export async function validateCraftAppDirectory(root, appKey, app) {
+export async function validateCraftLocalArchive(appKey, app, rootDir = projectRoot) {
+  if (!app.archive?.localPartsManifest) return null;
+  const partsJsonPath = path.join(rootDir, app.archive.localPartsManifest);
+  const verified = await verifyChunkedAssetManifest(partsJsonPath, {
+    maxPartBytes: DEFAULT_MAX_PART_BYTES,
+    expectedBytes: app.archive.bytes,
+    expectedSha256: app.archive.sha256,
+    requireOriginalAbsent: true,
+  });
+  if (verified.manifest.originalName !== app.archive.fileName) {
+    throw new Error(`Craft office local archive originalName mismatch (${appKey})`);
+  }
+  return verified;
+}
+
+export async function validateCraftAppDirectory(root, appKey, app, options = {}) {
+  if (app.archive?.localPartsManifest) {
+    await validateCraftLocalArchive(appKey, app, options.projectRoot ?? projectRoot);
+  }
   const stats = await fs.lstat(root).catch((error) => {
     if (error.code === "ENOENT") throw new Error(`Craft office vendor directory is missing: ${path.relative(projectRoot, root)}`);
     throw error;
@@ -195,6 +224,7 @@ async function main() {
   validateCraftOfficeManifest(manifest);
   for (const appKey of requiredApps) {
     const app = manifest.apps[appKey];
+    await validateCraftLocalArchive(appKey, app);
     const publicDir = path.join(projectRoot, app.outputDir);
     const result = await validateCraftAppDirectory(publicDir, appKey, app);
     let distLine = "";

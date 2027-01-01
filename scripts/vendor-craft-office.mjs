@@ -9,6 +9,7 @@ import {
   isForbiddenVendorArtifact,
   isSafeRelativePath,
   validateCraftAppDirectory,
+  validateCraftLocalArchive,
   validateCraftOfficeManifest,
 } from "./validate-craft-office-vendor.mjs";
 
@@ -31,9 +32,19 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export async function readArchive(appKey, app) {
+export async function readArchive(appKey, app, rootDir = projectRoot) {
   const archive = app.archive;
-  const cachePath = path.join(projectRoot, archive.cachePath);
+  if (archive.localPartsManifest) {
+    const verified = await validateCraftLocalArchive(appKey, app, rootDir);
+    const partBuffers = [];
+    for (const partFile of verified.partFiles) {
+      partBuffers.push(await fs.readFile(partFile));
+    }
+    const bytes = Buffer.concat(partBuffers, verified.totalBytes);
+    verifyBytes(bytes, archive, archive.fileName);
+    return bytes;
+  }
+  const cachePath = path.join(rootDir, archive.cachePath);
   let bytes = await fs.readFile(cachePath).catch((error) => {
     if (error.code === "ENOENT") return undefined;
     throw error;
@@ -1027,6 +1038,9 @@ export function patchIndexHtml(originalBytes, appKey, app) {
     `    ensureApiExecuteWrapped(api);`,
     `    if (app === "wordcraft" || app === "deckcraft") {`,
     `      try {`,
+    `        if (app === "deckcraft") {`,
+    `          await api.execute("font.rescan", {}).catch(() => null);`,
+    `        }`,
     `        let alreadyLoaded = false;`,
     `        if (app === "wordcraft") {`,
     `          const listed = await api.execute("font.list", {}).catch(() => null);`,
