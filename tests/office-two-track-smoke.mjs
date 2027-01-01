@@ -1946,6 +1946,37 @@ async function run() {
         await wcSession.context.close();
       }
 
+      const gcSession = await createSession(browser, cfServer, { locale: "ko-KR" });
+      try {
+        await gcSession.page.goto(`${cfServer.url}/ko/tools/office-editor/app/`, { waitUntil: "domcontentloaded" });
+        await gcSession.page.locator('[data-testid="office-app-dropzone"] input[type="file"]').setInputFiles({
+          name: "grid-font-picker.xlsx",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          buffer: xlsxBuffer,
+        });
+        await waitTrack1Editing(gcSession.page, "14 gridcraft track1");
+        await gcSession.page.locator('[data-testid="office-switch-legacy"]').click();
+        await waitCraftEditing(gcSession.page, "gridcraft", "14 gridcraft font picker");
+        const gcEl = gcSession.page.locator('[data-testid="office-craft-frame"][data-app="gridcraft"]');
+        const gcBox = await gcEl.boundingBox();
+        assert.ok(gcBox, "GridCraft frame boundingBox missing");
+        await gcSession.page.mouse.click(Math.round(gcBox.x + 200), Math.round(gcBox.y + 89));
+        await gcSession.page.waitForTimeout(350);
+        await gcSession.page.mouse.click(Math.round(gcBox.x + 200), Math.round(gcBox.y + 165));
+        await gcSession.page.waitForTimeout(350);
+        const gcFontSaveDl = gcSession.page.waitForEvent("download", { timeout: 30_000 });
+        await gcSession.page.locator('[data-testid="office-save"]').click();
+        const gcSavedZip = await JSZip.loadAsync(await readDownload(await gcFontSaveDl));
+        const gcStylesXml = await gcSavedZip.file("xl/styles.xml")?.async("string");
+        assert.ok(
+          gcStylesXml && gcStylesXml.includes('val="Aptos"'),
+          "Saved XLSX must persist font picked from GridCraft dropdown",
+        );
+        assertClean(gcSession, "gridcraft font picker UI selection");
+      } finally {
+        await gcSession.context.close();
+      }
+
       for (const blockNanumFont of [false, true]) {
         const dcSession = await createSession(browser, cfServer, { locale: "ko-KR" });
         try {
@@ -1984,6 +2015,45 @@ async function run() {
             "Malgun Gothic",
             `DeckCraft (blockFont=${blockNanumFont}) expected Malgun Gothic, got ${dcFontCombo.value}`,
           );
+
+          const dcEl = dcSession.page.locator('[data-testid="office-craft-frame"][data-app="deckcraft"]');
+          const dcBox = await dcEl.boundingBox();
+          assert.ok(dcBox, "DeckCraft frame boundingBox missing");
+          await dcSession.page.mouse.click(Math.round(dcBox.x + 478), Math.round(dcBox.y + 88));
+          await dcSession.page.waitForTimeout(400);
+          const dcOpenTree = await dcFrame.evaluate(() => window.deckcraft.request("ui.accessTree", {}));
+          assert.equal(
+            hasLoadingFontsNode(dcOpenTree),
+            false,
+            `DeckCraft open dropdown (blockFont=${blockNanumFont}) must not display Loading fonts`,
+          );
+          const dcOpenNames = (dcOpenTree?.nodes || []).map((node) => node.name || "");
+          assert.ok(dcOpenNames.includes("All Fonts"), "DeckCraft open font dropdown must show All Fonts");
+          assert.ok(dcOpenNames.includes("Calibri (Body)"), "DeckCraft open font dropdown must show theme fonts");
+
+          if (!blockNanumFont) {
+            assert.ok(dcOpenNames.includes("NanumGothic"), "DeckCraft open font dropdown must show NanumGothic");
+            await dcSession.page.mouse.click(Math.round(dcBox.x + 390), Math.round(dcBox.y + 196));
+            await dcSession.page.waitForTimeout(350);
+            const fmtNanum = await dcFrame.evaluate(() => window.deckcraft.execute("format.state", {}));
+            assert.equal(fmtNanum?.font, "NanumGothic", `DeckCraft dropdown pick expected NanumGothic, got ${JSON.stringify(fmtNanum)}`);
+            const dcNanumDl = dcSession.page.waitForEvent("download", { timeout: 30_000 });
+            await dcSession.page.locator('[data-testid="office-save"]').click();
+            const dcNanumXml = await extractZipXmlText(await readDownload(await dcNanumDl));
+            assert.ok(dcNanumXml.includes('typeface="NanumGothic"'), "Saved PPTX must persist NanumGothic picked from DeckCraft dropdown");
+
+            await dcSession.page.mouse.click(Math.round(dcBox.x + 478), Math.round(dcBox.y + 88));
+            await dcSession.page.waitForTimeout(400);
+            await dcSession.page.mouse.click(Math.round(dcBox.x + 390), Math.round(dcBox.y + 220));
+            await dcSession.page.waitForTimeout(350);
+            const fmtUbuntu = await dcFrame.evaluate(() => window.deckcraft.execute("format.state", {}));
+            assert.equal(fmtUbuntu?.font, "Ubuntu", `DeckCraft dropdown pick expected Ubuntu, got ${JSON.stringify(fmtUbuntu)}`);
+            const dcUbuntuDl = dcSession.page.waitForEvent("download", { timeout: 30_000 });
+            await dcSession.page.locator('[data-testid="office-save"]').click();
+            const dcUbuntuXml = await extractZipXmlText(await readDownload(await dcUbuntuDl));
+            assert.ok(dcUbuntuXml.includes('typeface="Ubuntu"'), "Saved PPTX must persist Ubuntu picked from DeckCraft dropdown");
+          }
+
           if (blockNanumFont) {
             assert.deepEqual(dcSession.externalRequests, []);
             assert.deepEqual(dcSession.pageErrors, []);
@@ -1993,7 +2063,7 @@ async function run() {
             );
             assert.deepEqual(unexpectedConsoleErrors, []);
           } else {
-            assertClean(dcSession, "deckcraft font picker readiness");
+            assertClean(dcSession, "deckcraft font picker readiness & UI selection");
           }
         } finally {
           await dcSession.context.close();
@@ -2004,10 +2074,12 @@ async function run() {
         wordcraftReady: true,
         wordcraftUiPickSaved: "JetBrains Mono",
         wordcraftFontDialogReady: true,
+        gridcraftUiPickSaved: "Aptos",
         deckcraftReady: true,
-        deckcraftBlockedFontReady: true,
+        deckcraftUiPickSaved: ["NanumGothic", "Ubuntu"],
+        deckcraftBlockedFontDropdownReady: true,
       };
-      console.log("PASS 14: WordCraft & DeckCraft font pickers ready without Loading fonts stall (including UI selection, Ctrl+D dialog, and blocked font fetch)");
+      console.log("PASS 14: WordCraft, GridCraft, and DeckCraft font dropdowns ready without Loading fonts stall (including UI selection, save persistence, Ctrl+D dialog, and blocked font fetch)");
     }
 
     console.log("OFFICE_TWO_TRACK_SMOKE_PASS", JSON.stringify(summary));
