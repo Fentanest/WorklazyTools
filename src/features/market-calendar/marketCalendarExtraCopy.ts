@@ -19,6 +19,7 @@ export interface MarketCalendarExtraCopy {
   icsDisabledStale: string;
   icsDisabledPending: string;
   yearNavLabel: string;
+  yearFallbackNotice: string;
   hoursChangedShort: string;
   hoursChangedAria: string;
   legendLabel: string;
@@ -49,6 +50,7 @@ const ko: MarketCalendarExtraCopy = {
   icsDisabledStale: "최신 확인이 필요한 일정이라 .ics를 내려받을 수 없어요.",
   icsDisabledPending: "공개된 일정 범위가 없어 .ics를 내려받을 수 없어요.",
   yearNavLabel: "연도 이동",
+  yearFallbackNotice: "요청한 {{requested}}년 일정은 공개 범위에 없어 가장 가까운 {{resolved}}년 달력을 표시합니다.",
   hoursChangedShort: "시간변동",
   hoursChangedAria: "개장 (거래 시간 변동)",
   legendLabel: "달력 색상 안내",
@@ -79,6 +81,7 @@ const en: MarketCalendarExtraCopy = {
   icsDisabledStale: "This schedule needs a fresh check, so the .ics file cannot be downloaded.",
   icsDisabledPending: "No published calendar scope is available, so the .ics file cannot be downloaded.",
   yearNavLabel: "Change year",
+  yearFallbackNotice: "The {{requested}} schedule is outside the published range; showing the nearest available year ({{resolved}}).",
   hoursChangedShort: "Modified",
   hoursChangedAria: "Open (modified hours)",
   legendLabel: "Calendar color legend",

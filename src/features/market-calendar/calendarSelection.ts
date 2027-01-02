@@ -10,6 +10,17 @@ export function moveCalendarSelection(selection: CalendarSelection, months: numb
   return years.includes(year) ? { ...selection, year, month: date.getUTCMonth() + 1, day: 1 } : null
 }
 
+export function resolveAvailableCalendarYear(yearChoice: number, years: readonly number[]): number {
+  if (years.length === 0 || years.includes(yearChoice)) return yearChoice
+  let best = years[0]
+  for (const candidate of years) {
+    const distance = Math.abs(candidate - yearChoice)
+    const bestDistance = Math.abs(best - yearChoice)
+    if (distance < bestDistance || (distance === bestDistance && candidate > best)) best = candidate
+  }
+  return best
+}
+
 // Public schedule selectors only. Reject unknown/duplicate keys rather than
 // allowing arbitrary URL content through the shared readiness/analytics gate.
 export function parseCalendarSelection(parameters: URLSearchParams): CalendarSelection | null {

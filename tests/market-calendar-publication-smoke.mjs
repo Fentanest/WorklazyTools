@@ -46,6 +46,37 @@ const scenarios = [
 ];
 const browser = await chromium.launch({ executablePath: process.env.WORKLAZY_CHROME_PATH || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
 const checks = [], errors = [], external = [];
+const fallbackYears = [1985, 2025, 2027];
+const fallbackRows = year => [
+  { date: `${year}1119`, venue: 'krx', status: 'open', sessions: krxRegular, special: null, reason: null, notes: [] },
+  { date: `${year}1117`, venue: 'krx', status: 'open', sessions: krxRegular, special: null, reason: null, notes: [] },
+  { date: `${year}1118`, venue: 'krx', status: 'open', sessions: krxRegular, special: null, reason: null, notes: [] },
+];
+const fallbackPayloads = new Map(fallbackYears.map(year => [year, JSON.stringify(fallbackRows(year))]));
+const fallbackManifest = {
+  schema_version: 2,
+  generation_id: 'year-fallback-fixture',
+  created_at: '2026-10-18T21:32:33Z',
+  files: fallbackYears.map(year => ({
+    year,
+    path: `calendar-${year}.json`,
+    sha256: createHash('sha256').update(fallbackPayloads.get(year)).digest('hex'),
+  })),
+  scopes: fallbackYears.map(year => ({
+    venue: 'krx', year, included: true, validity: 'valid', last_checked_at: '2026-10-18T21:32:33Z', reason: null, basis: 'library_rules',
+  })),
+};
+const openFallbackContext = async (viewport) => {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport });
+  await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : (external.push(route.request().url()), route.abort()));
+  await context.route('**/data/market-calendar/v2/**', r => {
+    const name = new URL(r.request().url()).pathname.split('/').pop();
+    const yearMatch = name.match(/^calendar-(\d+)\.json$/);
+    const body = name === 'manifest.json' ? JSON.stringify(fallbackManifest) : yearMatch ? fallbackPayloads.get(Number(yearMatch[1])) : null;
+    return body === null ? r.fulfill({ status: 404, body: 'Not Found' }) : r.fulfill({ status: 200, contentType: 'application/json', body });
+  });
+  return context;
+};
 try {
   for (const lang of ['ko', 'en']) {
     for (const scenario of scenarios) {
@@ -107,6 +138,74 @@ try {
       await page.locator('.mcal-detail').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${output}/${lang}-${scenario.name}.png` });
       checks.push({ lang, scenario: scenario.name, detail, metadata, pass: true }); console.log(`ok ${checks.length} - ${lang} ${scenario.name}`);
       await context.close();
+    }
+  }
+  for (const lang of ['ko', 'en']) {
+    const fallbackPhrase = lang === 'ko' ? /요청한 \d{4}년 일정은 공개 범위에 없어/ : /outside the published range/;
+    {
+      const context = await openFallbackContext({ width: 1920, height: 1030 });
+      try {
+        const page = await context.newPage(); page.on('pageerror', e => errors.push(String(e)));
+        await page.goto(`${origin}/${lang}/tools/market-calendar/?venue=krx&year=2030&month=11&day=19`);
+        await page.locator('.mcal-grid').waitFor();
+        assert.equal((await page.locator('.mcal-grid caption').innerText()).trim(), 'KRX · 2027-11');
+        const warnings = await page.locator('.mcal-warning[role="status"]').allTextContents();
+        const notice = warnings.find(text => text.includes('2030') && text.includes('2027'));
+        assert.ok(notice, `year=2030 fallback notice must mention 2030 and 2027: ${JSON.stringify(warnings)}`);
+        if (lang === 'en') {
+          assert.doesNotMatch(notice, /[가-힣]/);
+          assert.doesNotMatch(await page.locator('.mcal-grid').innerText(), /[가-힣]/);
+        }
+        checks.push({ lang, scenario: 'fallback-2030', notice, pass: true }); console.log(`ok ${checks.length} - ${lang} fallback-2030`);
+
+        await page.goto(`${origin}/${lang}/tools/market-calendar/?venue=krx&year=2026&month=11&day=19`);
+        await page.locator('.mcal-grid').waitFor();
+        assert.equal((await page.locator('.mcal-grid caption').innerText()).trim(), 'KRX · 2027-11');
+        const tieWarnings = await page.locator('.mcal-warning[role="status"]').allTextContents();
+        assert.ok(tieWarnings.some(text => text.includes('2026') && text.includes('2027')), `year=2026 tie fallback notice must mention 2026 and 2027: ${JSON.stringify(tieWarnings)}`);
+        checks.push({ lang, scenario: 'fallback-2026-tie', pass: true }); console.log(`ok ${checks.length} - ${lang} fallback-2026-tie`);
+
+        await page.goto(`${origin}/${lang}/tools/market-calendar/`);
+        await page.locator('.mcal-grid').waitFor();
+        const defaultWarnings = await page.locator('.mcal-warning[role="status"]').allTextContents();
+        assert.equal(defaultWarnings.some(text => fallbackPhrase.test(text)), false, `default entry must not show fallback notice: ${JSON.stringify(defaultWarnings)}`);
+        checks.push({ lang, scenario: 'fallback-default-none', pass: true }); console.log(`ok ${checks.length} - ${lang} fallback-default-none`);
+        assert.equal(errors.length, 0, JSON.stringify(errors)); assert.equal(external.length, 0, JSON.stringify(external));
+      } finally {
+        await context.close();
+      }
+    }
+    for (const { width, min, max } of [
+      { width: 390, min: 8.8, max: 9.2 },
+      { width: 360, min: 7.9, max: 8.1 },
+      { width: 320, min: 7.9, max: 8.1 },
+    ]) {
+      const context = await openFallbackContext({ width, height: 900 });
+      try {
+        const page = await context.newPage(); page.on('pageerror', e => errors.push(String(e)));
+        await page.goto(`${origin}/${lang}/tools/market-calendar/?venue=krx&year=2027&month=11&day=19`);
+        await page.locator('.mcal-grid').waitFor();
+        const metrics = await page.evaluate(() => {
+          const spans = [...document.querySelectorAll('.mcal-day span')];
+          const fontSize = parseFloat(getComputedStyle(spans[0]).fontSize);
+          const horizontalOverflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          const labelOverflow = spans.reduce((max, span) => {
+            const day = span.closest('.mcal-day');
+            if (!day) return max;
+            const spanRect = span.getBoundingClientRect();
+            const dayRect = day.getBoundingClientRect();
+            return Math.max(max, dayRect.left - spanRect.left, spanRect.right - dayRect.right);
+          }, 0);
+          return { fontSize, horizontalOverflow, labelOverflow };
+        });
+        assert.ok(metrics.fontSize >= min && metrics.fontSize <= max, `${lang} ${width}px label font-size ${metrics.fontSize} outside ${min}-${max}`);
+        assert.equal(metrics.horizontalOverflow, 0, `${lang} ${width}px horizontal overflow`);
+        assert.equal(metrics.labelOverflow, 0, `${lang} ${width}px label overflow outside cell`);
+        checks.push({ lang, scenario: `mobile-${width}`, ...metrics, pass: true }); console.log(`ok ${checks.length} - ${lang} mobile-${width}`);
+        assert.equal(errors.length, 0, JSON.stringify(errors)); assert.equal(external.length, 0, JSON.stringify(external));
+      } finally {
+        await context.close();
+      }
     }
   }
 } finally {

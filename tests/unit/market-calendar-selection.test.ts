@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { calendarSelectionSearch, moveCalendarSelection, parseCalendarSelection, readCalendarSelection } from '../../src/features/market-calendar/calendarSelection.ts'
+import { calendarSelectionSearch, moveCalendarSelection, parseCalendarSelection, readCalendarSelection, resolveAvailableCalendarYear } from '../../src/features/market-calendar/calendarSelection.ts'
+import { formatExtraCopy, marketCalendarExtraCopy } from '../../src/features/market-calendar/marketCalendarExtraCopy.ts'
 import { safeAnalyticsPage } from '../../src/app/publicService.ts'
 
 test('month arrows cross December and January; year arrows preserve month and reset day', () => {
@@ -21,6 +22,26 @@ test('arrow targets are unavailable beyond published years, including a gap or a
   assert.equal(moveCalendarSelection(selection, 12, [2026, 2028]), null)
   assert.equal(moveCalendarSelection(selection, 1, []), null)
   assert.deepEqual(moveCalendarSelection(selection, 1, [2026]), { ...selection, month: 2, day: 1 })
+})
+
+test('unpublished year resolves to the nearest published year with ties to the latest', () => {
+  assert.equal(resolveAvailableCalendarYear(1980, []), 1980)
+  assert.equal(resolveAvailableCalendarYear(2027, [1985, 2025, 2027]), 2027)
+  assert.equal(resolveAvailableCalendarYear(1980, [1985, 2025, 2027]), 1985)
+  assert.equal(resolveAvailableCalendarYear(2030, [1985, 2025, 2027]), 2027)
+  assert.equal(resolveAvailableCalendarYear(2016, [1985, 2015, 2020, 2027]), 2015)
+  assert.equal(resolveAvailableCalendarYear(2018, [1985, 2015, 2020, 2027]), 2020)
+  assert.equal(resolveAvailableCalendarYear(2026, [2025, 2027]), 2027)
+  assert.equal(resolveAvailableCalendarYear(2026, [2027, 2025]), 2027)
+  assert.equal(resolveAvailableCalendarYear(2026, [2027, 1985, 2025]), 2027)
+})
+
+test('year fallback notice copy formats requested and resolved years in Korean and English', () => {
+  const ko = formatExtraCopy(marketCalendarExtraCopy('ko').yearFallbackNotice, { requested: '2030', resolved: '2027' })
+  assert.equal(ko, '요청한 2030년 일정은 공개 범위에 없어 가장 가까운 2027년 달력을 표시합니다.')
+  const en = formatExtraCopy(marketCalendarExtraCopy('en').yearFallbackNotice, { requested: '2030', resolved: '2027' })
+  assert.equal(en, 'The 2030 schedule is outside the published range; showing the nearest available year (2027).')
+  assert.doesNotMatch(en, /[가-힣]/)
 })
 
 test('calendar selectors survive the document URL round trip, including held scopes', () => {

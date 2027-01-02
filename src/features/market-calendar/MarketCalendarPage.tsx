@@ -9,7 +9,7 @@ import { ToolGuideWrapper } from '../../components/ToolGuideWrapper'
 import type { TranslationResources } from '../../i18n/resources'
 import { loadCalendar, shouldWarnOld, venues, type Venue, type CalendarRow, type CalendarView } from './loadCalendar'
 import { dateDescriptions, dateHasModifiedHours, dateHasSpecialMark, formatLastUpdated, sessionDetails } from './calendarDisplay'
-import { calendarSelectionSearch, moveCalendarSelection, readCalendarSelection, type CalendarSelection, type CalendarViewMode } from './calendarSelection'
+import { calendarSelectionSearch, moveCalendarSelection, parseCalendarSelection, readCalendarSelection, resolveAvailableCalendarYear, type CalendarSelection, type CalendarViewMode } from './calendarSelection'
 import { annualCalendarEntries, buildMarketCalendarIcs, calendarDayDiffCompact, calendarIcsAvailability, formatDdayBadge, isoDateFromCompact, kstDateStamp, kstSessionStartChanges, marketCalendarIcsFilename, upcomingKstSessionStartChanges, upcomingMarketEvents } from './marketCalendarAnnual'
 import { formatExtraCopy, marketCalendarExtraCopy, marketCalendarSummaryEmptyCopy } from './marketCalendarExtraCopy'
 import './market-calendar.css'
@@ -22,6 +22,7 @@ export function MarketCalendarPage() {
   const [defaultDate] = useState(() => new Date())
   const [parameters, setParameters] = useSearchParams()
   const selection = readCalendarSelection(parameters, defaultDate)
+  const explicitSelection = parseCalendarSelection(parameters)
   const { venue, year: yearChoice, month, day } = selection
   const viewMode: CalendarViewMode = selection.view ?? 'monthly'
   const [reload, setReload] = useState(0)
@@ -42,7 +43,7 @@ export function MarketCalendarPage() {
 
   const manifest = view.status === 'ready' ? view.manifest : null
   const years = manifest?.files.map(file => file.year) ?? []
-  const year = years.includes(yearChoice) ? yearChoice : years[0] ?? yearChoice
+  const year = resolveAvailableCalendarYear(yearChoice, years)
   // Commit the public selection to the URL in the same navigation that renders
   // its unavailable marker. The common ad document replacement retains this URL.
   const select = (next: Partial<CalendarSelection>) => setParameters(calendarSelectionSearch({ ...selection, year, ...next }), { replace: true })
@@ -64,6 +65,9 @@ export function MarketCalendarPage() {
   const descriptions = dateDescriptions(selected, text, nyseSameDay)
   const updated = manifest ? formatLastUpdated(manifest.created_at, i18n.language) : null
   const warnings = [...new Set([
+    explicitSelection !== null && years.length > 0 && year !== explicitSelection.year
+      ? formatExtraCopy(extra.yearFallbackNotice, { requested: String(explicitSelection.year), resolved: String(year) })
+      : null,
     (!scope || !scope.included || scope.validity === 'held') ? text('pendingScope') : scope.validity === 'stale' ? text('stale') : null,
     scope && shouldWarnOld(scope, now) ? text('old') : null,
   ].filter((value): value is string => Boolean(value)))]
