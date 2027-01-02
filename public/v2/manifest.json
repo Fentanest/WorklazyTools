@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "generation_id": "20270101T210003.312545Z",
-  "created_at": "2027-01-01T21:00:03.313786+00:00",
+  "generation_id": "20270102T015811.664500Z",
+  "created_at": "2027-01-02T01:58:11.665098+00:00",
   "library_versions": {
     "pandas": "3.0.6",
     "exchange-calendars": "4.13.4",
@@ -13,7 +13,7 @@
   "cross_check": {
     "offline": {
       "status": "mismatch",
-      "checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "checked_at": "2027-01-02T01:58:11.665098+00:00",
       "mismatches": 2,
       "warnings": [
         "krx_csat_unregistered"
@@ -21,19 +21,19 @@
     },
     "online": {
       "status": "ok",
-      "checked_at": "2027-01-01T21:00:10.992888+00:00",
+      "checked_at": "2027-01-02T01:58:21.942356+00:00",
       "sources": [
         {
           "id": "kasi_holidays",
           "status": "ok",
-          "checked_at": "2027-01-01T21:00:10.992888+00:00",
+          "checked_at": "2027-01-02T01:58:21.942356+00:00",
           "error": null,
           "consecutive_failures": 0
         },
         {
           "id": "polygon_upcoming",
           "status": "ok",
-          "checked_at": "2027-01-01T21:00:10.992888+00:00",
+          "checked_at": "2027-01-02T01:58:21.942356+00:00",
           "error": null,
           "consecutive_failures": 0
         },
@@ -254,6 +254,11 @@
       "sha256": "f53c56d2364cbc954f6f7ffc0db58e37a7ddb5fc16c01b23d0f3f34563e91d88"
     },
     {
+      "path": "calendar-2026.json",
+      "year": 2026,
+      "sha256": "4de10282b9754f84971dcf3aa8181079a3b3c39bd0d84ca97bcda57e71a59874"
+    },
+    {
       "path": "calendar-2027.json",
       "year": 2027,
       "sha256": "f93f7e8f5e869849582e7ab6d12c05e3995a0becc33e2d4e5381aae923cf53d7"
@@ -270,7 +275,7 @@
       "year": 1985,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -279,7 +284,7 @@
       "year": 1986,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -288,7 +293,7 @@
       "year": 1987,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -297,7 +302,7 @@
       "year": 1988,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -306,7 +311,7 @@
       "year": 1989,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -315,7 +320,7 @@
       "year": 1990,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -324,7 +329,7 @@
       "year": 1991,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -333,7 +338,7 @@
       "year": 1992,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -342,7 +347,7 @@
       "year": 1993,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -351,7 +356,7 @@
       "year": 1994,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -360,7 +365,7 @@
       "year": 1995,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -369,7 +374,7 @@
       "year": 1996,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -378,7 +383,7 @@
       "year": 1997,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -387,7 +392,7 @@
       "year": 1998,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -396,7 +401,7 @@
       "year": 1999,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -405,7 +410,7 @@
       "year": 2000,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -414,7 +419,7 @@
       "year": 2001,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -423,7 +428,7 @@
       "year": 2002,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -432,7 +437,7 @@
       "year": 2003,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -441,7 +446,7 @@
       "year": 2004,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -450,7 +455,7 @@
       "year": 2005,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -459,7 +464,7 @@
       "year": 2006,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -468,7 +473,7 @@
       "year": 2007,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -477,7 +482,7 @@
       "year": 2008,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -486,7 +491,7 @@
       "year": 2009,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -495,7 +500,7 @@
       "year": 2010,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -504,7 +509,7 @@
       "year": 2011,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -513,7 +518,7 @@
       "year": 2011,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -522,7 +527,7 @@
       "year": 2011,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -531,7 +536,7 @@
       "year": 2012,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -540,7 +545,7 @@
       "year": 2012,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -549,7 +554,7 @@
       "year": 2012,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -558,7 +563,7 @@
       "year": 2013,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -567,7 +572,7 @@
       "year": 2013,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -576,7 +581,7 @@
       "year": 2013,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -585,7 +590,7 @@
       "year": 2014,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -594,7 +599,7 @@
       "year": 2014,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -603,7 +608,7 @@
       "year": 2014,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -612,7 +617,7 @@
       "year": 2015,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -621,7 +626,7 @@
       "year": 2015,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -630,7 +635,7 @@
       "year": 2015,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -639,7 +644,7 @@
       "year": 2016,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -648,7 +653,7 @@
       "year": 2016,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -657,7 +662,7 @@
       "year": 2016,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -666,7 +671,7 @@
       "year": 2017,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -675,7 +680,7 @@
       "year": 2017,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -684,7 +689,7 @@
       "year": 2017,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -693,7 +698,7 @@
       "year": 2018,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -702,7 +707,7 @@
       "year": 2018,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -711,7 +716,7 @@
       "year": 2018,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -720,7 +725,7 @@
       "year": 2019,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -729,7 +734,7 @@
       "year": 2019,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -738,7 +743,7 @@
       "year": 2019,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -747,7 +752,7 @@
       "year": 2020,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -756,7 +761,7 @@
       "year": 2020,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -765,7 +770,7 @@
       "year": 2020,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -774,7 +779,7 @@
       "year": 2021,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -783,7 +788,7 @@
       "year": 2021,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -792,7 +797,7 @@
       "year": 2021,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -801,7 +806,7 @@
       "year": 2022,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -810,7 +815,7 @@
       "year": 2022,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -819,7 +824,7 @@
       "year": 2022,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -828,7 +833,7 @@
       "year": 2023,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -837,7 +842,7 @@
       "year": 2023,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -846,7 +851,7 @@
       "year": 2023,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -855,7 +860,7 @@
       "year": 2024,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -864,7 +869,7 @@
       "year": 2024,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -873,7 +878,7 @@
       "year": 2024,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -882,7 +887,7 @@
       "year": 2025,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -891,7 +896,7 @@
       "year": 2025,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -900,7 +905,7 @@
       "year": 2025,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
     },
@@ -909,16 +914,52 @@
       "year": 2025,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "historical_seed"
+    },
+    {
+      "venue": "krx",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nasdaq",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nxt",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
+      "reason": null,
+      "basis": "library_rules"
+    },
+    {
+      "venue": "nyse",
+      "year": 2026,
+      "included": true,
+      "validity": "valid",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
+      "reason": null,
+      "basis": "library_rules"
     },
     {
       "venue": "krx",
       "year": 2027,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -927,7 +968,7 @@
       "year": 2027,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -936,7 +977,7 @@
       "year": 2027,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -945,7 +986,7 @@
       "year": 2027,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -954,7 +995,7 @@
       "year": 2028,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -963,7 +1004,7 @@
       "year": 2028,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -972,7 +1013,7 @@
       "year": 2028,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     },
@@ -981,7 +1022,7 @@
       "year": 2028,
       "included": true,
       "validity": "valid",
-      "last_checked_at": "2027-01-01T21:00:03.313786+00:00",
+      "last_checked_at": "2027-01-02T01:58:11.665098+00:00",
       "reason": null,
       "basis": "library_rules"
     }
